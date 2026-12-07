@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { StrictMode, Suspense, type ComponentProps, type FormEvent } from "react";
+import { StrictMode, Suspense, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
@@ -42,18 +42,15 @@ vi.mock("./components/FirstRunWizard", () => ({ FirstRunWizard: () => null, ONBO
 vi.mock("./components/knowledge/NotesEditor", () => ({ NotesEditor: () => null }));
 vi.mock("./components/ThemeProvider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("./components/InboxTab", () => ({ InboxTab: () => <div data-testid="private-mailbox">PRIVATE-MAILBOX-CONTENT</div> }));
-vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChange, onSubmit, onExecutionTargetKindChange, onArtifactDeliverablesChange, isSubmitting, runTarget, onRunTargetChange, harness, onHarnessChange }: {
-  harness?: string; onHarnessChange?: (value: string) => void;
-  runTarget?: "sandbox" | "local"; onRunTargetChange?: (value: "sandbox" | "local") => void;
-  task: string; onTaskChange: (value: string) => void; onSubmit: (event: FormEvent) => void;
-  onExecutionTargetKindChange?: (kind: "repository" | "artifact-workspace") => void; onArtifactDeliverablesChange?: (value: string) => void; isSubmitting?: boolean;
-}) => <form data-testid="task-composer" onSubmit={onSubmit}>
+vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({
+  task, onTaskChange, onSubmit, draft, onDraftChange, isSubmitting,
+}: ComponentProps<typeof import("./components/TaskComposer").TaskComposer>) => <form data-testid="task-composer" onSubmit={onSubmit}>
   <textarea data-composer-input aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
-  <button type="button" onClick={() => { onExecutionTargetKindChange?.("artifact-workspace"); onArtifactDeliverablesChange?.(""); }}>Use automatic workspace</button>
-  <button type="button" onClick={() => onRunTargetChange?.("local")}>Use local computer</button>
-  <output data-testid="selected-runtime">{runTarget}</output>
-  <output data-testid="selected-harness">{harness}</output>
-  <button type="button" onClick={() => onHarnessChange?.("claude-code")}>Choose Claude API</button>
+  <button type="button" onClick={() => onDraftChange({ executionTargetKind: "artifact-workspace", artifactDeliverables: "" })}>Use automatic workspace</button>
+  <button type="button" onClick={() => onDraftChange({ runTarget: "local" })}>Use local computer</button>
+  <output data-testid="selected-runtime">{draft.runTarget}</output>
+  <output data-testid="selected-harness">{draft.harness}</output>
+  <button type="button" onClick={() => onDraftChange({ harness: "claude-code" })}>Choose Claude API</button>
   <button type="submit" disabled={isSubmitting}>Queue fixture task</button>
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({

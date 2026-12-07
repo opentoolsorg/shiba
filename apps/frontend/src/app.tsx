@@ -2,15 +2,12 @@ import { useAgentChat } from "@cloudflare/ai-chat/react";
 import {
   type AcpProvidersSnapshot,
   COMPUTER_DISPLAYS,
-  type ComputerDisplay,
-  DEFAULT_COMPUTER_DISPLAY,
   deriveOnboardingStatus,
   MAX_RUN_ATTACHMENT_BYTES,
   MAX_RUN_ATTACHMENTS,
   MAX_RUN_ATTACHMENTS_TOTAL_BYTES,
   type OnboardingStepStatus,
   onboardingTaskText,
-  type ReasoningEffort,
   type RunAttachment,
   storedApprovalInputHash,
   type TeamOnboardingTask,
@@ -207,6 +204,7 @@ import {
   type SealedEnvironment,
 } from "./composer-submission";
 import { useApprovalsState } from "./state/approvals";
+import { type ComposerDraft, useComposerDraft } from "./state/composer-draft";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
@@ -639,9 +637,29 @@ export function App(): React.JSX.Element {
   });
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
-  const [repoUrl, setRepoUrl] = useState("");
-  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
-  const [baseBranch, setBaseBranch] = useState("main");
+  const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
+  const {
+    repoUrl,
+    selectedSkillIds,
+    baseBranch,
+    publishPullRequest,
+    reviewAfterPublish,
+    runSetup,
+    computerDisplay,
+    harness,
+    customAgentId,
+    projectContextId,
+    codingModel,
+    reasoningEffort,
+    envVars,
+    connectionId,
+    attachments,
+    runTarget,
+    appToolsWork,
+    executionTargetKind,
+    artifactWorkspaceName,
+    artifactDeliverables,
+  } = workDraft;
   // Read the prompt without consuming it during render: StrictMode and route
   // retries must see the same entry intent until the component commits.
   const [task, setTask] = useState(() => {
@@ -671,14 +689,19 @@ export function App(): React.JSX.Element {
   const [pendingOnboardingDraft, setPendingOnboardingDraft] =
     useState<SelectedOnboardingDraft | null>(null);
   const [incomingSlackTask, setIncomingSlackTask] = useState<IncomingTaskDraft | null>(null);
-  const [publishPullRequest, setPublishPullRequest] = useState(false);
-  const [reviewAfterPublish, setReviewAfterPublish] = useState(true);
-  const [runSetup, setRunSetup] = useState(false);
   const [computerDraftScope, setComputerDraftScope] = useState<string | null>(null);
-  const [computerDisplay, setComputerDisplay] = useState<ComputerDisplay>(DEFAULT_COMPUTER_DISPLAY);
-  const [harness, setHarness] = useState("opencode");
   const taskRouteChosen = useRef(false);
-  const [customAgentId, setCustomAgentId] = useState("");
+  const handleWorkDraftChange = useCallback((patch: Partial<ComposerDraft>) => {
+    if (patch.runTarget || patch.harness !== undefined || patch.codingModel !== undefined || patch.connectionId !== undefined) {
+      taskRouteChosen.current = true;
+    }
+    if (patch.appToolsWork || patch.runTarget === "local") setComputerDraftScope(null);
+    updateWorkDraft({
+      ...patch,
+      ...(patch.publishPullRequest ? { reviewAfterPublish: true } : {}),
+      ...(patch.executionTargetKind === "artifact-workspace" ? { publishPullRequest: false, runSetup: false } : {}),
+    });
+  }, [updateWorkDraft]);
   const [workspaceEmployee, setWorkspaceEmployee] = useState<CustomAgentWire | null>(null);
   // Closed until the person opens it from the header toggle.
   const [agentDetailsOpen, setAgentDetailsOpen] = useState(false);
@@ -709,7 +732,6 @@ export function App(): React.JSX.Element {
     }
     setEmployeeOnboardingDismissed(true);
   };
-  const [projectContextId, setProjectContextId] = useState("");
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
@@ -719,12 +741,7 @@ export function App(): React.JSX.Element {
   const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<
     EmployeeTemplate["id"] | null
   >(null);
-  const [codingModel, setCodingModel] = useState("");
   const [customEndpointModels, setCustomEndpointModels] = useState<string[]>([]);
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort | "">("");
-  const [envVars, setEnvVars] = useState<{ name: string; value: string }[]>([]);
-  const [connectionId, setConnectionId] = useState("");
-  const [attachments, setAttachments] = useState<RunAttachment[]>([]);
   const [attachmentsUploading, setAttachmentsUploading] = useState(false);
   const attachmentsUploadingRef = useRef(false);
   const attachmentsRef = useRef<RunAttachment[]>([]);
@@ -886,14 +903,6 @@ export function App(): React.JSX.Element {
     [selectedSessionId],
   );
 
-  // Local runs use the authenticated paired fleet in both web and desktop.
-  const [runTarget, setRunTarget] = useState<"sandbox" | "local">("sandbox");
-  const [appToolsWork, setAppToolsWork] = useState(false);
-  const [executionTargetKind, setExecutionTargetKind] = useState<
-    "repository" | "artifact-workspace"
-  >("repository");
-  const [artifactWorkspaceName, setArtifactWorkspaceName] = useState("My workspace");
-  const [artifactDeliverables, setArtifactDeliverables] = useState("deliverables/brief.md");
   const { status: desktopStatus } = useDesktopStatus();
   // Only these harnesses run locally; anything else would show as a
   // deployment pin the backend then refuses.
@@ -904,8 +913,8 @@ export function App(): React.JSX.Element {
       !customAgentId &&
       !["opencode", "claude-code", "codex"].includes(harness)
     )
-      setHarness("opencode");
-  }, [runTarget, harness, customAgentId, executionTargetKind]);
+      updateWorkDraft({ harness: "opencode" });
+  }, [runTarget, harness, customAgentId, executionTargetKind, updateWorkDraft]);
   const [sessionApiAvailable, setSessionApiAvailable] = useState(false);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   // Whose session list last settled: a ?prompt= handoff waits for this identity's.
@@ -929,8 +938,8 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     attachmentsGeneration.current += 1;
     attachmentsRef.current = [];
-    setAttachments([]);
-  }, [selectedSessionId]);
+    updateWorkDraft({ attachments: [] });
+  }, [selectedSessionId, updateWorkDraft]);
 
   const attachFiles = useCallback(
     async (files: File[]) => {
@@ -983,7 +992,7 @@ export function App(): React.JSX.Element {
               { name: data.name, sha256: data.sha256, size: data.size },
             ];
             attachmentsRef.current = next;
-            setAttachments(next);
+            updateWorkDraft({ attachments: next });
           } catch (error) {
             if (generation !== attachmentsGeneration.current) return;
             setNotice(
@@ -996,14 +1005,14 @@ export function App(): React.JSX.Element {
         setAttachmentsUploading(false);
       }
     },
-    [selectedSessionId, sessionApiAvailable],
+    [selectedSessionId, sessionApiAvailable, updateWorkDraft],
   );
 
   const removeAttachment = useCallback((name: string) => {
     const next = attachmentsRef.current.filter((a) => a.name !== name);
     attachmentsRef.current = next;
-    setAttachments(next);
-  }, []);
+    updateWorkDraft({ attachments: next });
+  }, [updateWorkDraft]);
   // Persistent workspace panel removed from the thread view; functionality promoted to standalone views.
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1541,7 +1550,7 @@ export function App(): React.JSX.Element {
     setSharedEmployeeId(undefined);
   }, [teamWorkspaceId, orchestratorName]);
   const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
-  useEffect(() => setProjectContextId(""), [signedIn, orchestratorName]);
+  useEffect(() => updateWorkDraft({ projectContextId: "" }), [signedIn, orchestratorName, updateWorkDraft]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
   const composerScope =
@@ -1804,8 +1813,10 @@ export function App(): React.JSX.Element {
         });
         const personalDefault = connectedTaskDefault(providers as AcpProvidersSnapshot | null);
         if (!taskRouteChosen.current) {
-          setHarness(personalDefault?.harness ?? "opencode");
-          setCodingModel(personalDefault?.defaultModel ?? "");
+          updateWorkDraft({
+            harness: personalDefault?.harness ?? "opencode",
+            codingModel: personalDefault?.defaultModel ?? "",
+          });
         }
       })
       .catch(() => {
@@ -1818,7 +1829,7 @@ export function App(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [privateDataEnabled, providerReadinessRevision]);
+  }, [privateDataEnabled, providerReadinessRevision, updateWorkDraft]);
   // Readiness can change in another tab or in a provider flow this view does not
   // own, so a returning window re-asks instead of trusting the first answer.
   useEffect(() => {
@@ -2197,8 +2208,8 @@ export function App(): React.JSX.Element {
     // actually opened.
     if (botPage !== "chat") return;
     // Also restore when the registry arrives after mount, not only on sidebar clicks.
-    setCustomAgentId(sessionCustomAgentId);
-  }, [selectedSessionId, sessionCustomAgentId, botPage]);
+    updateWorkDraft({ customAgentId: sessionCustomAgentId });
+  }, [selectedSessionId, sessionCustomAgentId, botPage, updateWorkDraft]);
   const builtinTaskDefaults = useRef<{
     harness: string;
     codingModel: string;
@@ -2208,13 +2219,15 @@ export function App(): React.JSX.Element {
   } | null>(null);
   const applyThreadProfile = useCallback((profile: CustomAgentWire) => {
     taskRouteChosen.current = true;
-    setHarness(profile.config.harness ?? "");
-    setCodingModel(profile.config.codingModel ?? "");
-    setConnectionId(profile.config.connectionId ?? "");
-    setRepoUrl(profile.config.defaultRepoUrl ?? "");
-    setPublishPullRequest(false);
-    setRunTarget("sandbox");
-  }, []);
+    updateWorkDraft({
+      harness: profile.config.harness ?? "",
+      codingModel: profile.config.codingModel ?? "",
+      connectionId: profile.config.connectionId ?? "",
+      repoUrl: profile.config.defaultRepoUrl ?? "",
+      publishPullRequest: false,
+      runTarget: "sandbox",
+    });
+  }, [updateWorkDraft]);
   useAgentThreadDefaults(
     selectedSessionId,
     sessionCustomAgentId,
@@ -3208,10 +3221,9 @@ export function App(): React.JSX.Element {
           saveRepo(submission.target.repoUrl, orchestratorName);
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
-          setEnvVars([]);
           attachmentsGeneration.current += 1;
           attachmentsRef.current = [];
-          setAttachments([]);
+          resetWorkDraft();
           refreshRuns();
         }
       } catch (error) {
@@ -3277,6 +3289,7 @@ export function App(): React.JSX.Element {
       localComputersError,
       restoreDraft,
       sendChatText,
+      resetWorkDraft,
     ],
   );
 
@@ -3994,7 +4007,7 @@ export function App(): React.JSX.Element {
       pushThreadUrl();
       setSelectedSessionId(id);
       writeRememberedSessionId(id);
-      setCustomAgentId(threadAgentId(session));
+      updateWorkDraft({ customAgentId: threadAgentId(session) });
       setMobileSessionsOpen(false);
       setSelectedRunId(null);
       setBotPage("chat");
@@ -4002,7 +4015,7 @@ export function App(): React.JSX.Element {
       setMainView("threads");
       return "ok";
     },
-    [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics],
+    [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
   );
 
   const openOperationalRun = useCallback(
@@ -4086,7 +4099,7 @@ export function App(): React.JSX.Element {
       setSelectedRunId(null);
       setBotPage("chat");
       setBotPageMessage(null);
-      setCustomAgentId("");
+      updateWorkDraft({ customAgentId: "" });
       setNotice(null);
       setMobileSessionsOpen(false);
       setMainView("threads");
@@ -4099,7 +4112,7 @@ export function App(): React.JSX.Element {
     } finally {
       threadCreationPending.current = false;
     }
-  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl]);
+  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft]);
   handleNewTaskRef.current = () => {
     void handleNewTask();
   };
@@ -4160,7 +4173,7 @@ export function App(): React.JSX.Element {
         setSelectedRunId(null);
         setBotPage("chat");
         setBotPageMessage(null);
-        setCustomAgentId(profile.id);
+        updateWorkDraft({ customAgentId: profile.id });
         applyThreadProfile(profile);
         setNotice(null);
         refreshCustomAgents();
@@ -4180,6 +4193,7 @@ export function App(): React.JSX.Element {
       teamWorkspaceId,
       taskCreationBlocker,
       pushThreadUrl,
+      updateWorkDraft,
     ],
   );
 
@@ -4219,7 +4233,7 @@ export function App(): React.JSX.Element {
       // Fence any reply still in flight for the conversation on screen: it must not
       // land on the bot page that is opening now.
       sessionSelectionSeq.current += 1;
-      setCustomAgentId(profile?.id ?? "");
+      updateWorkDraft({ customAgentId: profile?.id ?? "" });
       setEmployeePageOpen(true);
       if (showDetails) setAgentDetailsOpen(true);
       setMainView("threads");
@@ -4242,7 +4256,7 @@ export function App(): React.JSX.Element {
         setSelectedRunId(null);
       }
     },
-    [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions],
+    [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions, updateWorkDraft],
   );
   // Employees landing: the default employee's newest thread (or its empty conversation).
   // Shared workspaces and signed-out sessions keep the roster, which has no private threads.
@@ -5719,25 +5733,27 @@ export function App(): React.JSX.Element {
                           repoUrl,
                           runTarget,
                         };
-                      setCustomAgentId(profile.id);
+                      updateWorkDraft({ customAgentId: profile.id });
                       applyThreadProfile(profile);
                       if (!profile.config.defaultRepoUrl && !repoUrl)
-                        setRepoUrl(repoSuggestions[0] ?? "");
+                        updateWorkDraft({ repoUrl: repoSuggestions[0] ?? "" });
                     } else {
-                      setCustomAgentId("");
                       const defaults = builtinTaskDefaults.current;
-                      setHarness(defaults?.harness ?? "opencode");
-                      setCodingModel(defaults?.codingModel ?? "");
-                      setConnectionId(defaults?.connectionId ?? "");
-                      setRepoUrl(defaults?.repoUrl ?? "");
-                      setRunTarget(defaults?.runTarget ?? "sandbox");
-                      setPublishPullRequest(false);
+                      updateWorkDraft({
+                        customAgentId: "",
+                        harness: defaults?.harness ?? "opencode",
+                        codingModel: defaults?.codingModel ?? "",
+                        connectionId: defaults?.connectionId ?? "",
+                        repoUrl: defaults?.repoUrl ?? "",
+                        runTarget: defaults?.runTarget ?? "sandbox",
+                        publishPullRequest: false,
+                      });
                     }
                     setNotice(null);
                   }}
                   repoUrl={repoUrl}
                   repoSuggestions={repoSuggestions}
-                  onRepoUrlChange={setRepoUrl}
+                  onRepoUrlChange={(repoUrl) => updateWorkDraft({ repoUrl })}
                   runs={retainedRuns}
                   approvals={visibleStoredApprovals}
                   pendingApprovals={pendingApprovals}
@@ -6504,59 +6520,34 @@ export function App(): React.JSX.Element {
                                 ? "Remove the environment variables or turn off the cloud computer before sending."
                                 : null)
                             }
-                            appToolsWork={appToolsWork}
-                            onAppToolsWorkChange={(value) => {
-                              setAppToolsWork(value);
-                              if (value) setComputerDraftScope(null);
-                            }}
+                            draft={workDraft}
+                            onDraftChange={handleWorkDraftChange}
+                            workTargetPicker="work"
+                            showRuntimePicker
+                            showProjectPicker
+                            showEmployeePicker
                             appToolsWorkIssue={appToolsWorkIssue(appToolsContext)}
                             onOpenEmployeeTools={() => openView("employee-tools")}
-                            repoUrl={repoUrl}
                             task={composerVisible ? task : ""}
-                            baseBranch={baseBranch}
-                            publishPullRequest={publishPullRequest}
-                            reviewAfterPublish={reviewAfterPublish}
-                            harness={harness}
                             busy={busy}
                             repoSuggestions={repoSuggestions}
                             skills={selectableSkills}
-                            selectedSkillIds={selectedSkillIds}
                             onToggleSkill={(id) =>
-                              setSelectedSkillIds((current) =>
-                                current.includes(id)
-                                  ? current.filter((entry) => entry !== id)
-                                  : [...current, id],
-                              )
+                              updateWorkDraft(({ selectedSkillIds }) => ({
+                                selectedSkillIds: selectedSkillIds.includes(id)
+                                  ? selectedSkillIds.filter((entry) => entry !== id)
+                                  : [...selectedSkillIds, id],
+                              }))
                             }
                             isSubmitting={isSubmitting}
                             clearing={clearing}
-                            executionTargetKind={executionTargetKind}
-                            onExecutionTargetKindChange={(value) => {
-                              setExecutionTargetKind(value);
-                              if (value === "artifact-workspace") {
-                                setPublishPullRequest(false);
-                                setRunSetup(false);
-                              }
-                            }}
-                            artifactWorkspaceName={artifactWorkspaceName}
-                            onArtifactWorkspaceNameChange={setArtifactWorkspaceName}
-                            artifactDeliverables={artifactDeliverables}
-                            onArtifactDeliverablesChange={setArtifactDeliverables}
-                            runTarget={runTarget}
-                            onRunTargetChange={(value) => {
-                              taskRouteChosen.current = true;
-                              setRunTarget(value);
-                              if (value === "local") setComputerDraftScope(null);
-                            }}
                             computer={useCloudComputer}
                             onComputerChange={
                               teamWorkspaceId
                                 ? undefined
                                 : (enabled) => setComputerDraftScope(enabled ? composerScope : null)
                             }
-                            computerDisplay={computerDisplay}
                             computerDisplayOptions={COMPUTER_DISPLAYS}
-                            onComputerDisplayChange={setComputerDisplay}
                             localRunAvailable={localRunAvailable}
                             localComputers={localComputers}
                             targetMachineId={selectedLocalMachineId}
@@ -6564,57 +6555,23 @@ export function App(): React.JSX.Element {
                             localComputersLoading={localComputersLoading}
                             localComputersError={localComputersError}
                             onRefreshLocalComputers={refreshLocalComputers}
-                            onRepoUrlChange={setRepoUrl}
                             onTaskChange={setTask}
-                            onBaseBranchChange={setBaseBranch}
-                            onPublishPullRequestChange={(value) => {
-                              setPublishPullRequest(value);
-                              if (value) setReviewAfterPublish(true);
-                            }}
-                            onReviewAfterPublishChange={setReviewAfterPublish}
-                            runSetup={runSetup}
-                            onRunSetupChange={setRunSetup}
-                            attachments={attachments}
                             attachmentsUploading={attachmentsUploading}
                             onAttachFiles={attachFiles}
                             onRemoveAttachment={removeAttachment}
-                            onHarnessChange={(value) => {
-                              taskRouteChosen.current = true;
-                              setHarness(value);
-                            }}
                             customAgents={customAgentPickerOptions}
-                            customAgentId={customAgentId}
                             projects={projectContexts}
-                            projectContextId={projectContextId}
-                            onProjectContextChange={setProjectContextId}
                             onApplyProjectDefaults={(project) => {
                               if (project.defaultCustomAgentId)
-                                setCustomAgentId(project.defaultCustomAgentId);
+                                updateWorkDraft({ customAgentId: project.defaultCustomAgentId });
                               if (project.defaultHarness) {
                                 taskRouteChosen.current = true;
-                                setHarness(project.defaultHarness);
+                                updateWorkDraft({ harness: project.defaultHarness });
                               }
                             }}
                             customAgentsLoading={customAgentsLoading}
-                            onCustomAgentChange={setCustomAgentId}
-                            routing={{
-                              codingModel,
-                              connectionId,
-                              onCodingModelChange: (value) => {
-                                taskRouteChosen.current = true;
-                                setCodingModel(value);
-                              },
-                              onConnectionChange: (value) => {
-                                taskRouteChosen.current = true;
-                                setConnectionId(value);
-                              },
-                              reasoningEffort,
-                              onReasoningEffortChange: setReasoningEffort,
-                              modelSuggestions: codingModelSuggestions,
-                              connections: modelConnections,
-                            }}
-                            envVars={envVars}
-                            onEnvVarsChange={setEnvVars}
+                            modelSuggestions={codingModelSuggestions}
+                            connections={modelConnections}
                             variant={threadHasWork ? "docked" : "hero"}
                             agentName={employeeName}
                             examplePrompts={employeeExamples(activeEmployee)}
@@ -7319,10 +7276,9 @@ export function App(): React.JSX.Element {
               onClose={() => setShowOnboardingModal(false)}
               onOpenInbox={() => setMainView("inbox")}
               onSelectStarterTask={(repo, t, h) => {
-                setRepoUrl(repo);
                 setTask(t);
                 taskRouteChosen.current = true;
-                setHarness(h);
+                updateWorkDraft({ repoUrl: repo, harness: h });
               }}
             />
           ) : null}
