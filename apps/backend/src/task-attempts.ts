@@ -272,10 +272,11 @@ function legacyFrozenTaskInputHash(approval: PendingApproval): string {
  * stored body, so a retry that changed any hashed field is still refused.
  */
 function retryMatchesPreviousInput(previous: TaskAttempt, retryInputHash: string): boolean {
-  if (retryInputHash === previous.frozen.inputHash) return true;
   const approval = previous.frozen.body as unknown as PendingApproval;
-  return previous.frozen.inputHash === legacyFrozenTaskInputHash(approval) &&
-    retryInputHash === frozenTaskInputFromApproval(approval).inputHash;
+  if (previous.frozen.inputHash === legacyFrozenTaskInputHash(approval)) {
+    return retryInputHash === runInputHash(runApprovalInput(approval));
+  }
+  return retryInputHash === previous.frozen.inputHash;
 }
 
 /** Public DTO deliberately strips the sealed run environment and frozen body. */

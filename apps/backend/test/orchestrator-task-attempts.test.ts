@@ -64,37 +64,41 @@ describe("orchestrator durable task-attempt routes", () => {
     }));
   });
 
-  it("freezes and mints a verifier, attachment, captain and env approval under one input hash", async () => {
-    const record = {
-      threadKey: "default",
-      approvalId: "run-approval-full",
-      repoUrl: "https://github.com/o/r",
-      task: "Review the repository",
-      verifierKind: "repository_evidence" as const,
-      attachments: [{ name: "brief.md", sha256: "a".repeat(64), size: 42 }],
-      captainId: "den-1",
-      envNames: ["API_TOKEN"],
-      envDigest: "b".repeat(64),
-      status: "pending" as const,
-      createdAt: Date.now(),
-    };
-    const approvalHash = storedApprovalInputHash(record as never);
-    expect(frozenTaskInputFromApproval(record as never).inputHash).toBe(approvalHash);
+  it.each([{ captainId: "den-1" }, { denId: "den-1" }, { captainId: "den-1", denId: "den-1" }])(
+    "freezes and mints the exact den fields %j and child budget", async (identity) => {
+      const record = {
+        threadKey: "default",
+        approvalId: "run-approval-full",
+        repoUrl: "https://github.com/o/r",
+        task: "Review the repository",
+        verifierKind: "repository_evidence" as const,
+        attachments: [{ name: "brief.md", sha256: "a".repeat(64), size: 42 }],
+        ...identity,
+        subagentBudget: 2,
+        envNames: ["API_TOKEN"],
+        envDigest: "b".repeat(64),
+        status: "pending" as const,
+        createdAt: Date.now(),
+      };
+      const approvalHash = storedApprovalInputHash(record as never);
+      expect(frozenTaskInputFromApproval(record as never).inputHash).toBe(approvalHash);
 
-    const owner = host({ runs: [], pendingApprovals: [record as never] } as OrchestratorState);
-    Object.assign(owner, { dispatchApprovedRun: vi.fn() });
-    const approved = await owner.onRequest(post("/api/approvals", {
-      threadKey: "default",
-      approvalId: record.approvalId,
-      approved: true,
-      decidedBy: "reviewer@example.test",
-      expectedInputHash: approvalHash,
-    }));
-    expect(approved.status).toBe(200);
-    const minted = owner.state.runs[0];
-    expect(minted?.approval?.inputHash).toBe(approvalHash);
-    expect(runInputHash(minted as never)).toBe(approvalHash);
-  });
+      const owner = host({ runs: [], pendingApprovals: [record as never] } as OrchestratorState);
+      Object.assign(owner, { dispatchApprovedRun: vi.fn() });
+      const approved = await owner.onRequest(post("/api/approvals", {
+        threadKey: "default",
+        approvalId: record.approvalId,
+        approved: true,
+        decidedBy: "reviewer@example.test",
+        expectedInputHash: approvalHash,
+      }));
+      expect(approved.status).toBe(200);
+      const minted = owner.state.runs[0];
+      expect(minted).toMatchObject({ ...identity, subagentBudget: 2 });
+      expect(minted?.approval?.inputHash).toBe(approvalHash);
+      expect(runInputHash(minted as never)).toBe(approvalHash);
+    },
+  );
 
   it("queues, retries the exact frozen approval, reloads, and cancels without executing a provider", async () => {
     const original = host();

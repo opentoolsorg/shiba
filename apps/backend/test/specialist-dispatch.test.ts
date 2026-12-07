@@ -169,4 +169,15 @@ describe("child sandbox boundary", () => {
     expect(minted.run).toMatchObject({ parentRunId: parent.runId, subagentPath: "1", publishPullRequest: false, approval: { approvalId: "human-child" } });
     expect(minted.run.subagentBudgetRemaining).toBeUndefined();
   });
+
+  it("queues a den child under the exact identity approved by the human", () => {
+    const denId = "design";
+    const input = { ...fields, task: args.input.task, parentRunId: parent.runId,
+      subagentPath: "1", subagentSandbox: "fresh" as const, denId, captainId: denId };
+    const childApproval = { approvalId: "human-child", decidedBy: "human", decidedAt: 200, inputHash: runInputHash(input) };
+    expect(mintSubagentRun({ ...args, denId, childApproval })).toMatchObject({
+      ok: true, run: { status: "pending", ...input, approval: childApproval },
+    });
+    expect(mintSubagentRun({ ...args, denId: "other", childApproval })).toMatchObject({ ok: false, status: 403 });
+  });
 });

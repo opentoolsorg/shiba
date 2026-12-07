@@ -8,6 +8,7 @@
  * recorded outcome.
  */
 import { describe, expect, it } from "vitest";
+import { historicalInputs } from "./fixtures/historical-run-inputs.js";
 import {
   applyRunEvents,
   approvalEvidenceFor,
@@ -123,6 +124,40 @@ describe("captured deliverable event folding", () => {
 });
 
 describe("decideRunTransition — queue", () => {
+  it.each(historicalInputs)("queues and starts historical $name evidence", ({ approval, runHash }) => {
+    const input = {
+      ...approval, sandboxId: INPUT.sandboxId, baseBranch: approval.baseBranch ?? "main",
+      publishPullRequest: approval.publishPullRequest ?? false,
+    };
+    const approved = evidence({ inputHash: runHash });
+    const queued = apply(null, queue({ input, approval: approved })).run!;
+    expect(queued.status).toBe("pending");
+    const retained: DelegatedRun = {
+      ...input, runId: "r1", status: "pending", generation: 0, createdAt: 3_000, updatedAt: 3_000, approval: approved,
+    };
+    for (const run of [queued, retained]) {
+      const started = apply(run, { type: "start", runId: "r1", commandId: "start", at: 4_000, approvalEvidence: approved });
+      expect(started.run?.status).toBe("running");
+    }
+  });
+
+  it("checks the continuation conflict before the evidence mismatch", () => {
+    const input = { ...INPUT, continuesKey: "previous", continuationKey: "other" };
+    expectError(null, queue({ input, approval: evidence({ inputHash: "stale" }) }), "input_conflict");
+  });
+
+  it("binds the den and original child budget at queue, replay and start", () => {
+    const input = { ...INPUT, denId: "den-1", subagentBudget: 0, testCommand: [] };
+    const approved = evidence({ inputHash: runInputHash(input) });
+    const queued = apply(null, queue({ input, approval: approved })).run!;
+    expect(queued).toMatchObject({ denId: "den-1", subagentBudget: 0 });
+    for (const change of [{ denId: "den-2" }, { subagentBudget: 1 }]) {
+      expectError(null, queue({ input: { ...input, ...change }, approval: approved }), "approval_mismatch");
+      expectError(queued, queue({ input: { ...input, ...change } }), "input_conflict");
+      expectError({ ...queued, ...change }, { type: "start", runId: "r1", commandId: "start", at: 4_000 }, "approval_mismatch");
+    }
+  });
+
   it("queues a fresh run as pending with the init receipt", () => {
     const { run, events } = apply(null, queue());
     expect(events[0]).toMatchObject({ type: "run.queued", commandId: "cmd-q1" });
@@ -649,7 +684,8 @@ describe("approvalEvidenceFor + runInputHash", () => {
     } as QueuedRunInput;
     const approvalHash = storedApprovalInputHash({
       ...full, approvalId: "ap-full", threadKey: "default", status: "pending", createdAt: 1_000,
-    } as never);
+    });
+    if (approvalHash === null) throw new Error("Expected a frozen run hash");
     expect(approvalHash).toBe(runInputHash(full));
     const fullEvidence = evidence({ approvalId: "ap-full", inputHash: approvalHash });
     const queued = apply(null, queue({ input: full, approval: fullEvidence })).run!;
