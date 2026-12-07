@@ -62,7 +62,7 @@ describe("AgentComposerShell", () => {
     const onPrepareWork = vi.fn();
     const onSubmit = vi.fn();
     render(<Harness initial="Ask @Ved to inspect the release plan" onPrepareWork={onPrepareWork} onSubmit={onSubmit} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
     expect(onPrepareWork).toHaveBeenCalledOnce();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(textbox().value).toBe("Ask @Ved to inspect the release plan");
