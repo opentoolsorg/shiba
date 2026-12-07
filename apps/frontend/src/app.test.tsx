@@ -2491,6 +2491,16 @@ describe("first-run setup reminders", () => {
     expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
   });
 
+  it("starts a brand-new setup draft at the top of the conversation", async () => {
+    const updates = installProgress({ draftTask: null });
+    render(<App />);
+    const popup = await dismissBannerForPopup();
+    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await screen.findByRole("region", { name: "First task setup" });
+    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
+    expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
+  });
+
   it("opens an offered review directly even when the saved position is earlier", async () => {
     const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
     const updates = installProgress({ draftTask: { ...reviewReadyDraft, currentStep: "name" } });

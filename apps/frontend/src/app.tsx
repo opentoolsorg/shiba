@@ -2053,12 +2053,16 @@ export function App(): React.JSX.Element {
     try {
       if (target.kind === "setup") {
         const savedStep = firstRunProgress?.draftTask?.currentStep as OutcomeStepId | undefined;
+        // A draft that does not exist yet starts at the top of the conversation; the nudge target
+        // describes the furthest incomplete outcome, not where a new writer should begin.
         // Resume in place when the saved position is earlier in the flow than
         // the nudge target, so profile questions already queued are not jumped.
         // An offered review always opens the review; only mid-flow targets yield to a saved earlier position.
-        const resumeStep = target.outcomeStep !== "review" && savedStep && OUTCOME_STEPS.includes(savedStep) && OUTCOME_STEPS.indexOf(savedStep) < OUTCOME_STEPS.indexOf(target.outcomeStep)
-          ? savedStep
-          : target.outcomeStep;
+        const resumeStep = !firstRunProgress?.draftTask
+          ? OUTCOME_STEPS[0]
+          : target.outcomeStep !== "review" && savedStep && OUTCOME_STEPS.includes(savedStep) && OUTCOME_STEPS.indexOf(savedStep) < OUTCOME_STEPS.indexOf(target.outcomeStep)
+            ? savedStep
+            : target.outcomeStep;
         if (firstRunProgress?.draftTask?.currentStep !== resumeStep) {
           await updateFirstRunProgress({
             action: "save-draft",
