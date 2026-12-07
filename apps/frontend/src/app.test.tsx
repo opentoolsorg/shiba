@@ -968,12 +968,13 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    fireEvent.click(rail.getByRole("button", { name: "Work" }));
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("keeps the details panel closed on the Employees landing and the Employees rail", async () => {
@@ -981,8 +982,9 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Employees" }));
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    fireEvent.click(rail.getByRole("button", { name: "Work" }));
+    fireEvent.click(rail.getByRole("button", { name: "Employees" }));
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
   });
@@ -1590,6 +1592,17 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
 
+  it("keeps the Employees directory aligned with the rail on the personal employee landing", async () => {
+    window.history.replaceState(null, "", "/");
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    const directory = await screen.findByRole("navigation", { name: "Employees destinations" });
+    expect(within(directory).getByRole("button", { name: "Tool policy" })).toBeTruthy();
+    expect(within(directory).getByRole("button", { name: "Chief of staff" })).toBeTruthy();
+    const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
+    expect(within(rail).getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
@@ -1603,7 +1616,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByRole("complementary", { name: "Primary Left Rail" });
     fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    await waitFor(() => expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
     for (const [digit, path] of [["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
       fireEvent.keyDown(window, { key: digit, code: `Digit${digit}`, altKey: true });
       await waitFor(() => expect(window.location.pathname).toBe(path));

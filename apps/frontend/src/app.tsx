@@ -5039,7 +5039,7 @@ export function App(): React.JSX.Element {
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   return (
     <AppShell
-      activeView={mainView}
+      activeView={railActiveView}
       onNavigate={openView}
       pendingApprovalCount={
         teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
