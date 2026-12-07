@@ -11278,6 +11278,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
           if (updated) {
             this.runControllers.get(run.runId)?.abort();
             this.stampCheckpoint(run.runId, "terminal");
+            // The writer may still be alive, so the repo claim waits for the sandbox release.
+            if (updated.status === "unknown") {
+              this.settleTerminalRun(updated, "unknown", {
+                threadText: outcomeUnknownNotice(updated),
+                reviewError: updated.error ?? "room_handoff_cancelled",
+              });
+            }
             fenced.push(updated);
           }
           outcomeUnknown = true;
@@ -11293,7 +11300,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
           // Sharing a sandbox is never itself proof this run's writer exited: cancel is
           // a request, not confirmation. Release only when the container's destruction
           // was actually confirmed earlier in this loop; otherwise lease expiry backs it up.
-          if (confirmedGone.has(run.sandboxId)) this.releaseOutputArchiveCapacity(run);
+          if (confirmedGone.has(run.sandboxId)) {
+            this.releaseOutputArchiveCapacity(run);
+            await this.releaseRunRepoClaim(run);
+          }
           continue;
         }
         released.add(run.sandboxId);
