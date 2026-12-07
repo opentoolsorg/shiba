@@ -82,7 +82,7 @@ is necessary for that **inert-text** product; it does not need the Chromium
 online-sandbox changes described above.
 
 The repository's existing “prefetch” is specifically
-`apps/backend/computer/precache-debs.mjs`, not a runtime web-content service. Its
+`apps/backend/computer/precache-debs.ts`, not a runtime web-content service. Its
 adjacent `pinned-debs/README.md`, fixed manifest validation and fixture tests prove
 that it accepts only reviewed content-addressed Debian package URLs with exact
 sizes/hashes, rejects redirects and arbitrary URL/output CLI options, and writes

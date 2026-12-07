@@ -11,7 +11,7 @@
     "preview": "astro preview --port 4321",
     "typecheck": "astro check",
     "test": "node --test test/*.test.ts",
-    "test:routes": "node scripts/verify-doc-routes.mjs"
+    "test:routes": "node scripts/verify-doc-routes.ts"
   },
   "dependencies": {
     "@cloudflare/nimbus-docs": "0.19.2",

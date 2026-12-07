@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import path from "node:path";
-import { openAppView, selectRepositoryTask } from "../.cursor/skills/verify-shiba/scripts/composer-target.mjs";
+import { openAppView, selectRepositoryTask } from "../.cursor/skills/verify-shiba/scripts/composer-target.ts";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.SHIBA_PLAYWRIGHT_MODULE || "../.cursor/skills/verify-shiba/node_modules/playwright");

@@ -54,7 +54,7 @@ Ranking is provisional expected gain for an active dashboard with growing histor
 
 **Evidence/call graph:** `SandboxRuntimeAdapter.runCodingTask` (`runtime.ts:258,263-268`) → sandbox exec `onOutput` → `streamProgress.onData` (`:679-686`) → append whole chunk and search the accumulated buffer from offset zero. Event limits constrain reporting, not pending-line length. This CPU work executes in the coding `OpenCodeAgent` context, not the parent orchestrator.
 
-**Measured synthetic evidence:** [benchmark](stream-buffer-benchmark.mjs), [raw results](stream-buffer-results.json). The script extracts the actual function, strips TypeScript using Node's built-in helper, and calls it with 1 KiB fragments lacking newlines. Node v24.13.0, three trials, median:
+**Measured synthetic evidence:** [benchmark](stream-buffer-benchmark.ts), [raw results](stream-buffer-results.json). The script extracts the actual function, strips TypeScript using Node's built-in helper, and calls it with 1 KiB fragments lacking newlines. Node v24.13.0, three trials, median:
 
 | Input | Median CPU wall time | Characters searched by algorithm |
 |---|---:|---:|
@@ -100,7 +100,7 @@ Doubling 1→2 MiB causes ~4× runtime. This is a deliberately adverse input, no
 ## Verification and artifacts
 
 - `pnpm -C apps/backend test test/runtime.test.ts test/transcript.test.ts`: **2 files, 64 tests passed**, 2026-10-15.
-- `pnpm exec biome check --formatter-enabled=false --assist-enabled=false docs/performance/stream-buffer-benchmark.mjs`: passed.
+- `pnpm exec biome check --formatter-enabled=false --assist-enabled=false docs/performance/stream-buffer-benchmark.ts`: passed.
 - Benchmark executed successfully; raw values retained above and in JSON.
 - No optimization implemented, deployment performed, sandbox launched, secrets read, or live service request made by this audit. Full typecheck/lint/build/deploy gates were not run: there are no product-code changes to validate. Targeted tests are baseline evidence, not evidence proposed fixes work.
 - An unrelated `apps/backend/test/dashboard-unknown.test.ts` modification appeared during the audit; every worker denied ownership and it was left untouched.

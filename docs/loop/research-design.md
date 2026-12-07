@@ -55,7 +55,7 @@ With the repository's pinned Node and pnpm versions, run from the root:
 
 ```sh
 pnpm install --frozen-lockfile
-node --test apps/backend/test/acceptance/research-room-fixture.test.mjs
+node --test apps/backend/test/acceptance/research-room-fixture.test.ts
 ```
 
 The test builds the dashboard, initializes a fresh loopback Worker with temporary
@@ -66,7 +66,7 @@ workspace invitations, sign-ins, handoffs, results, and review decisions use
 the real APIs. Nothing reuses a database, credentials, or a saved session.
 
 For browser automation, import `startResearchRoomFixture` from
-`apps/backend/test/acceptance/research-room-fixture.mjs`. It returns the
+`apps/backend/test/acceptance/research-room-fixture.ts`. It returns the
 `roomUrl`, two disposable sign-in identities, and `revise()`, which creates a
 new room handoff after the reviewer requests changes on the first brief. Use
 separate browser profiles and call `stop()` to remove the fixture state.

@@ -52,7 +52,7 @@ background service worker, no `chrome.scripting`, `webRequest`, `cookies`,
 `debugger`, `history`, `bookmarks`, `identity` or native messaging, and no
 `externally_connectable`. The extension injects nothing into pages and scrapes
 nothing. It cannot start a run, mint an approval, call a provider, send a
-message, reach a paired device or the local daemon. `test/handoff.test.mjs`
+message, reach a paired device or the local daemon. `test/handoff.test.ts`
 asserts each of those absences against the manifest and the sources, so adding
 one fails the suite.
 
@@ -79,10 +79,10 @@ draft waits unsent until you send it.
 
 ```bash
 node --test test/*.test.mjs          # policy, manifest and source invariants
-node test/chrome-handoff.e2e.mjs     # real Chrome, unpacked, synthetic pages
+node test/chrome-handoff.e2e.ts     # real Chrome, unpacked, synthetic pages
 ```
 
-`node test/chrome-handoff.e2e.mjs --chrome=/path/to/chrome` overrides the
+`node test/chrome-handoff.e2e.ts --chrome=/path/to/chrome` overrides the
 browser binary; with no Chrome at the default path the e2e prints a skip and
 exits 0. The e2e loads the folder through Chrome
 itself (`Extensions.loadUnpacked`), so the id it uses is the one Chrome

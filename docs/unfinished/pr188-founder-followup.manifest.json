@@ -45,7 +45,7 @@
       "sha256": "c2a784f7b2c36c336899f9bd984e6203eb610ee8ad738f182c3a9dc6f6cfc455"
     },
     {
-      "path": "apps/backend/src/founder-reconciliation-manifest.mjs",
+      "path": "apps/backend/src/founder-reconciliation-manifest.ts",
       "bytes": 1009,
       "sha256": "689d5e6681c311fd8b38bde4aa09393db0428f2786ecff3543f42814a631d95c"
     },

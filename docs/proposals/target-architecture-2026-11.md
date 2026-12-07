@@ -721,7 +721,7 @@ Rollback before step 6 means turning the flag off. After step 6, rollback means 
 - **Data:** none. **Rollback:** revert the workflow.
 
 **M02: Schema guards and migration rehearsal.** Launch
-- **Files:** `scripts/check-migrations.mjs` (unique prefixes, `0036` allowlist, no new runtime DDL), `scripts/schema-snapshot.ts`, `.github/workflows/migration-rehearsal.yml`, `ci.yml`
+- **Files:** `scripts/check-migrations.ts` (unique prefixes, `0036` allowlist, no new runtime DDL), `scripts/schema-snapshot.ts`, `.github/workflows/migration-rehearsal.yml`, `ci.yml`
 - **Size:** about 600 lines
 - **Depends on:** nothing
 - **Acceptance:** the rehearsal workflow runs on a prod export, applies the migrations to a scratch D1, prints the schema diff, and destroys the scratch D1. CI fails on a duplicate prefix or a new `CREATE TABLE` in `src/`.

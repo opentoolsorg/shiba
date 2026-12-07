@@ -20,7 +20,7 @@ pnpm --filter @shiba/backend exec vitest run test/founder-reconciliation-slack.t
 # 12 passed
 pnpm --filter @shiba/frontend exec vitest run src/founder-reconciliation-slack-client.test.ts src/components/FounderReconciliationAutomaticSlack.test.tsx src/components/FounderReconciliationSchedules.test.tsx --maxWorkers=1
 # 19 passed
-node apps/backend/src/founder-reconciliation-slack-manifest.mjs --check
+node apps/backend/src/founder-reconciliation-slack-manifest.ts --check
 # passed
 ```
 
@@ -47,7 +47,7 @@ pnpm --filter @shiba/backend exec vitest run test/founder-reconciliation-schedul
 # 15 passed across two files; one newly authored independent regression
 pnpm --filter @shiba/frontend exec vitest run src/founder-reconciliation-schedules-client.test.ts --maxWorkers=1
 # 4 passed
-node apps/backend/src/founder-reconciliation-schedule-manifest.mjs --check
+node apps/backend/src/founder-reconciliation-schedule-manifest.ts --check
 # passed
 ```
 
@@ -80,9 +80,9 @@ pnpm --filter @shiba/backend exec vitest run test/founder-stripe-slack.test.ts -
 # 9 passed
 pnpm --filter @shiba/frontend exec vitest run src/founder-hubspot-client.test.ts src/founder-reconciliation-client.test.ts src/components/FounderHubSpotReads.test.tsx src/components/FounderReconciliation.test.tsx src/components/FounderStripeAutomaticSlack.test.tsx --maxWorkers=1
 # 18 passed
-node apps/backend/src/founder-hubspot-manifest.mjs --check
-node apps/backend/src/founder-reconciliation-manifest.mjs --check
-node apps/backend/src/founder-stripe-slack-manifest.mjs --check
+node apps/backend/src/founder-hubspot-manifest.ts --check
+node apps/backend/src/founder-reconciliation-manifest.ts --check
+node apps/backend/src/founder-stripe-slack-manifest.ts --check
 ```
 
 Logs: `/tmp/shiba-v4-independent-current.log`, `/tmp/shiba-v4-independent-slack-base.log`, `/tmp/shiba-v4-independent-front.log`. A direct ESLint invocation on the new backend test was ignored by the repository configuration, so it is not claimed as lint coverage. No unresolved concrete blocker remains from this focused review.

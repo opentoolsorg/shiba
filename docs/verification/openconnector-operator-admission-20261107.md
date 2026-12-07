@@ -52,7 +52,7 @@ Commands, from the checkout unless otherwise stated:
   test/employee-openconnector-preflight.test.ts test/capability-invocations.test.ts \
   test/employee-tool-routes.test.ts
 
-node --test infra/openconnector-read-gateway.test.mjs
+node --test infra/openconnector-read-gateway.test.ts
 git diff --check
 ```
 

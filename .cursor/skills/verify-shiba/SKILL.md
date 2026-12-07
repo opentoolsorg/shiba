@@ -25,7 +25,7 @@ Run `scripts/doctor.sh` (read-only). Checks: recorded PID is alive and owns the 
 
 ## Drive
 
-`node scripts/drive.mjs --feature <name>` opens `http://localhost:$PORT/app/` in Playwright Chromium.
+`node scripts/drive.ts --feature <name>` opens `http://localhost:$PORT/app/` in Playwright Chromium.
 
 Handles: Task composer, Task description, Project, Search repositories, Create pull request, Send task, Approve/Reject, pr-card, review-findings, browser E2E manifest links on published PRs (see `browser-e2e-evidence`).
 
@@ -33,7 +33,7 @@ Features live in `features/`.
 
 ## Assert
 
-`node scripts/assert-journey.mjs` after `drive.mjs`. Polls `/api/runs`, `/api/v1/threads/:id/pr/review`, and, in recorded mock mode only, the GitHub stub `GET /__shiba/state`. Live mode uses authenticated, read-only `gh api --hostname github.com --method GET` pull/review/comment read-backs (requires an existing gh login); missing or mismatched proof fails explicitly, without consulting any stub. **Fails the process** on missing evidence. Container-only checks are marked `skipped` when `containers-mode` is disabled (CI path).
+`node scripts/assert-journey.ts` after `drive.ts`. Polls `/api/runs`, `/api/v1/threads/:id/pr/review`, and, in recorded mock mode only, the GitHub stub `GET /__shiba/state`. Live mode uses authenticated, read-only `gh api --hostname github.com --method GET` pull/review/comment read-backs (requires an existing gh login); missing or mismatched proof fails explicitly, without consulting any stub. **Fails the process** on missing evidence. Container-only checks are marked `skipped` when `containers-mode` is disabled (CI path).
 
 ## Journeys
 
@@ -63,7 +63,7 @@ node .cursor/skills/verify-shiba/scripts/drive.mjs --feature sandbox-run-and-dif
 node .cursor/skills/verify-shiba/scripts/assert-journey.mjs
 ```
 
-For the configured Bot lifecycle, set `VERIFY_AGENT_LIFECYCLE=1` with the mock CI runner. `drive-agent-lifecycle.mjs` requires declared mock GitHub, disabled containers, enabled stand-in, `VERIFY_AGENT_LIFECYCLE_MOCK=1`, and an HTTP loopback origin matching the recorded Worker port. Its 11 checks use visible navigation, Create bot, Launch bot, composer Send task and human Approve clicks. They prove failed-submit draft recovery, the same command ID on retry, exact session/configuration and approval ownership, frozen version/instructions/model on the synthetic completed run, visible provenance, and archive/restore preserving history. Successful Bot queueing uses the actual product UI, without an API submission seam. Read-only API assertions and negative authorization probes remain explicit. It writes `.verify/agent-lifecycle/` evidence and cleans only IDs it created. This is not live model or container execution proof.
+For the configured Bot lifecycle, set `VERIFY_AGENT_LIFECYCLE=1` with the mock CI runner. `drive-agent-lifecycle.ts` requires declared mock GitHub, disabled containers, enabled stand-in, `VERIFY_AGENT_LIFECYCLE_MOCK=1`, and an HTTP loopback origin matching the recorded Worker port. Its 11 checks use visible navigation, Create bot, Launch bot, composer Send task and human Approve clicks. They prove failed-submit draft recovery, the same command ID on retry, exact session/configuration and approval ownership, frozen version/instructions/model on the synthetic completed run, visible provenance, and archive/restore preserving history. Successful Bot queueing uses the actual product UI, without an API submission seam. Read-only API assertions and negative authorization probes remain explicit. It writes `.verify/agent-lifecycle/` evidence and cleans only IDs it created. This is not live model or container execution proof.
 
 ## Gates
 
@@ -88,7 +88,7 @@ Omit `VERIFY_BROWSER_EXECUTABLE_PATH` when using the Playwright-managed Chromium
 
 Set `VERIFY_DESKTOP=1` on the lifecycle driver to run the same actual dashboard journey inside the built Electron application. The desktop adapter uses a fresh local profile/run directory, enables Chromium sandboxing, and verifies the desktop bridge, renderer Node isolation, and sandbox preferences. Desktop artifacts go to `.verify/desktop-agent-lifecycle/`. Build with `pnpm -C apps/desktop build` first. Linux needs a display and a working Chromium sandbox; this cloud host uses the tested activation in `docs/audits/desktop-web-e2e.md`. Native macOS CI uses its own display and must be reported separately from Linux results.
 
-For actual local-daemon execution, `drive-local-runtime.mjs` uses an isolated local Worker with `SHIBA_LOCAL_RUNTIME=1`, local pairing/auth keys and separate D1 state. It creates a disposable authenticated dashboard account, pairs the real daemon, then uses the Bots/composer/approval/tool-permission UI to execute a native Git fixture and inspect its persisted diff. `VERIFY_DESKTOP=1` runs this same dashboard inside Electron. Only the model CLI is a deterministic Claude-protocol fixture; native Git, permission gating, file edits, diff collection, cancellation and run-owned subprocess cleanup are real. Evidence is separate under `.verify/local-daemon-e2e/ui-web/` and `ui-desktop/`. Never point this disposable-account harness at a production origin or use an operator's real Git/auth configuration. See `docs/audits/local-runtime.md` and `docs/audits/bots-e2e.md` for setup and limits.
+For actual local-daemon execution, `drive-local-runtime.ts` uses an isolated local Worker with `SHIBA_LOCAL_RUNTIME=1`, local pairing/auth keys and separate D1 state. It creates a disposable authenticated dashboard account, pairs the real daemon, then uses the Bots/composer/approval/tool-permission UI to execute a native Git fixture and inspect its persisted diff. `VERIFY_DESKTOP=1` runs this same dashboard inside Electron. Only the model CLI is a deterministic Claude-protocol fixture; native Git, permission gating, file edits, diff collection, cancellation and run-owned subprocess cleanup are real. Evidence is separate under `.verify/local-daemon-e2e/ui-web/` and `ui-desktop/`. Never point this disposable-account harness at a production origin or use an operator's real Git/auth configuration. See `docs/audits/local-runtime.md` and `docs/audits/bots-e2e.md` for setup and limits.
 
 ## Evidence
 
@@ -102,7 +102,7 @@ For actual local-daemon execution, `drive-local-runtime.mjs` uses an isolated lo
 
 - Mock boundary mode (default when SHIBA_TEST_REPO is unset): start a local GitHub stub and point the Worker at it. Evidence is not live proof.
 - Playwright is installed on demand via `npx playwright` under `.cursor/skills/verify-shiba/`.
-- **Chrome extension:** `pnpm verify:chrome-sidepanel` launches the same isolated loopback stack, loads the unpacked MV3 extension in real Chrome through `scripts/drive-chrome-sidepanel.mjs`, and writes HAR/trace/screenshots under `.verify/chrome-sidepanel/`. Stand-in mode now mints a disposable Better Auth secret/loopback URL so the authenticated dashboard bridge is exercised; fixture accounts remain local.
+- **Chrome extension:** `pnpm verify:chrome-sidepanel` launches the same isolated loopback stack, loads the unpacked MV3 extension in real Chrome through `scripts/drive-chrome-sidepanel.ts`, and writes HAR/trace/screenshots under `.verify/chrome-sidepanel/`. Stand-in mode now mints a disposable Better Auth secret/loopback URL so the authenticated dashboard bridge is exercised; fixture accounts remain local.
 - **CI:** `scripts/run-ci.sh` with `VERIFY_GITHUB=mock`, `VERIFY_SKIP_INSTALL=1`, and `VERIFY_SKIP_BUILD=1` after `pnpm build`. Wrangler runs with `--local --enable-containers=false` (no Cloudflare token). Playwright fills the composer, then queues through `POST /api/runs` (`VERIFY_USE_RUNS_API=1`) because the chat orchestrator needs the remote AI binding. Ports default to `8788` (wrangler) and `8799` (GitHub stub). Set `PLAYWRIGHT_BROWSERS_PATH` to cache browsers. GitHub Actions job `verify-shiba` in `.github/workflows/ci.yml` uploads `.verify/evidence/` and `.verify/drive/` artifacts.
 
 ## Features

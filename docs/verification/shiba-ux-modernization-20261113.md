@@ -195,7 +195,7 @@ The preview workflow was inspected. It provisions a new stack with live provider
 secrets, so it has not been triggered under the current credential restrictions.
 The existing `build:validate` workflow performs CI and fixture verification.
 Its first follow-up browser job exposed one more retired Chats rail selector
-in `drive.mjs`; that driver and the local-runtime driver now use the same
+in `drive.ts`; that driver and the local-runtime driver now use the same
 five-area navigation helper. Its next attempt exposed a stale `type=url`
 assumption for the Repository text field; the driver now uses its accessible
 label, and the fixture browser checks repository selection. A full-suite run

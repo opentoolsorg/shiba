@@ -182,7 +182,7 @@
     {
       "id": "full-browser-worker-session",
       "description": "Run Chromium against the local Wrangler Worker serving the built frontend, with real local Durable Objects, D1, built-in auth, and the supported local-runtime claim/result protocol. Cover onboarding resume, active skill reload, a persisted room/message/handoff, employee creation, exact human approval, local adapter receipt, and artifact download.",
-      "script": "apps/backend/test/acceptance/run-browser.mjs",
+      "script": "apps/backend/test/acceptance/run-browser.ts",
       "adapter": "Temporary deterministic local-runtime adapter using the authenticated pairing and claim/result APIs; returns clearly marked fixture text and no provider call."
     }
   ]

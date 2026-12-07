@@ -1,6 +1,6 @@
 # Founder recipe source readiness
 
-Source-only audit of Shiba revision `51b351c32fa2f6e51434fddebd1320fdfdf4b18a` and OpenConnector commit [`d89dc9f24f5a057bb500272d7dbf333837c77c68`](https://github.com/oomol-lab/open-connector/tree/d89dc9f24f5a057bb500272d7dbf333837c77c68), the `v1.9.4` commit pinned by [the operator helper](../infra/openconnector.mjs). Selected static upstream files were fetched at that immutable revision and checked against Git blob hashes from the complete pinned tree. No dependencies were installed, upstream code executed, account inventory read, provider operation invoked or credential created.
+Source-only audit of Shiba revision `51b351c32fa2f6e51434fddebd1320fdfdf4b18a` and OpenConnector commit [`d89dc9f24f5a057bb500272d7dbf333837c77c68`](https://github.com/oomol-lab/open-connector/tree/d89dc9f24f5a057bb500272d7dbf333837c77c68), the `v1.9.4` commit pinned by [the operator helper](../infra/openconnector.ts). Selected static upstream files were fetched at that immutable revision and checked against Git blob hashes from the complete pinned tree. No dependencies were installed, upstream code executed, account inventory read, provider operation invoked or credential created.
 
 The audit distinguishes a declared operation, its executor, compatible consent and a complete workflow. A source pin does not attest the revision actually deployed by an OpenConnector sibling. Source metadata and fixture success do not establish vendor account permissions, availability, complete pagination or live results.
 

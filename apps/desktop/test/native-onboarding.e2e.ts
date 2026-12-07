@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type ElectronApplication, _electron as electron, type Page } from "playwright-core";
 import { expect, test } from "vitest";
-import { startWorkerFixture } from "../../backend/test/acceptance/worker-fixture.mjs";
+import { startWorkerFixture } from "../../backend/test/acceptance/worker-fixture.ts";
 
 interface Progress {
   draftTaskId: string;

@@ -7,7 +7,7 @@ storage and an actual TCP WebSocket bound to an ephemeral `127.0.0.1` port.
 Run it directly:
 
 ```sh
-node --test apps/backend/test/acceptance/worker-journal-recovery.test.mjs
+node --test apps/backend/test/acceptance/worker-journal-recovery.test.ts
 ```
 
 The backend Vitest suite runs the same driver through

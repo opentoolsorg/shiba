@@ -12,7 +12,7 @@ After a publish+review run settles, stay on the thread. Findings list is data-te
 
 ## Driving it with Playwright
 
-`node scripts/drive.mjs --feature review-findings` then `node scripts/assert-journey.mjs`.
+`node scripts/drive.ts --feature review-findings` then `node scripts/assert-journey.ts`.
 
 - Records `codingRunId` from `POST /api/runs` → polls run completion and `GET /api/v1/threads/:id/pr/review`
 - Reads mock PR + review POSTs from the GitHub stub `GET /__shiba/state`

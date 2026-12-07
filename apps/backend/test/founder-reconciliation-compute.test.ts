@@ -12,4 +12,4 @@ describe("receipt-only deterministic amount comparisons",()=>{
 });
 
 import { execFileSync } from "node:child_process";
-it("keeps the reviewed reconciliation executor pin synchronized",()=>{execFileSync(process.execPath,[new URL("../src/founder-reconciliation-manifest.mjs",import.meta.url).pathname,"--check"]);});
+it("keeps the reviewed reconciliation executor pin synchronized",()=>{execFileSync(process.execPath,[new URL("../src/founder-reconciliation-manifest.ts",import.meta.url).pathname,"--check"]);});

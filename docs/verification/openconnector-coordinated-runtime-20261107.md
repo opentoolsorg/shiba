@@ -46,7 +46,7 @@ Native source: upstream v1.9.4, exact
   `api.figma.com/v1/files/{fileKey}/meta` template and `X-Figma-Token`. No native
   generic action runner, arbitrary URL, redirect, refresh or provider retry.
   Response projects only redacted name and a validated canonical UTC timestamp.
-- `infra/openconnector-coordinated-gateway.mjs`: a pure alternative-entry plan
+- `infra/openconnector-coordinated-gateway.ts`: a pure alternative-entry plan
   with one fixed Durable Object name across epochs and an append-only SQLite
   migration. Public and encoded operator execution paths always return 503.
   There is no API-key enable switch and no deploy/provision command. MCP OAuth
@@ -65,8 +65,8 @@ Run focused tests with the existing installed toolchain:
 
 ```sh
 pnpm -C packages/openconnector-read-gateway test
-node --test infra/openconnector.test.mjs infra/openconnector-read-gateway.test.mjs infra/openconnector-coordinated-gateway.test.mjs
-node packages/openconnector-read-gateway/scripts/generate-operator-manifest.mjs --check
+node --test infra/openconnector.test.ts infra/openconnector-read-gateway.test.ts infra/openconnector-coordinated-gateway.test.ts
+node packages/openconnector-read-gateway/scripts/generate-operator-manifest.ts --check
 ```
 
 Checkpoint results:
@@ -90,7 +90,7 @@ Prepare a clean, dependency-installed upstream checkout at the exact pin; genera
 its normal provider registry if needed. Then run:
 
 ```sh
-node packages/openconnector-read-gateway/scripts/verify-native-coordinator.mjs /path/to/open-connector
+node packages/openconnector-read-gateway/scripts/verify-native-coordinator.ts /path/to/open-connector
 ```
 
 The runner never downloads, deploys or creates remote resources. Without a path it
