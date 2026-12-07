@@ -810,6 +810,7 @@ export function App(): React.JSX.Element {
   const [settingsSection, setSettingsSection] = useState<string>(() =>
     settingsSectionFromSearch(typeof window === "undefined" ? "" : window.location.search),
   );
+  const [teamWorkspaceCreateOpen, setTeamWorkspaceCreateOpen] = useState(false);
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
   const [analyticsRunId, setAnalyticsRunId] = useState<string | null>(() =>
@@ -837,8 +838,13 @@ export function App(): React.JSX.Element {
           : currentNavigation.current.view;
     setMainView(view);
   }, []);
+  const openTeamWorkspaceCreate = useCallback(() => {
+    setTeamWorkspaceCreateOpen(true);
+    openView("team");
+  }, [openView]);
   useEffect(() => {
     if (mainView !== "custom-agents") setWorkspaceEmployee(null);
+    if (mainView !== "team") setTeamWorkspaceCreateOpen(false);
   }, [mainView]);
   // The Employees area opens the default employee's conversation; the roster stays at its own view.
   const employeesLandingRef = useRef<() => void>(() => {});
@@ -4777,6 +4783,16 @@ export function App(): React.JSX.Element {
       pendingApprovalCount={
         teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
       }
+      workspaceMenu={{
+        workspaces: teamDirectory.workspaces,
+        selectedWorkspaceId: teamWorkspaceId,
+        onSelect: (id) => {
+          flushDraft();
+          roomRoute.clearForWorkspaceSelection(id);
+          teamDirectory.selectWorkspace(id);
+        },
+        onCreate: openTeamWorkspaceCreate,
+      }}
     >
       <ChromeBrowserBridge sessionId={selectedSessionId} />
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
@@ -4801,6 +4817,7 @@ export function App(): React.JSX.Element {
           roomRoute.clearForWorkspaceSelection(id);
           teamDirectory.selectWorkspace(id);
         }}
+        onCreateWorkspace={openTeamWorkspaceCreate}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
         activeView={railActiveView}
@@ -6803,15 +6820,17 @@ export function App(): React.JSX.Element {
             ) : mainView === "team" ? (
               <TeamWorkspaceView
                 actorId={signedIn ? (orchestratorName?.trim().toLowerCase() ?? null) : null}
-                workspaceId={teamWorkspaceId || undefined}
+                workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  setTeamWorkspaceCreateOpen(false);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
+                  setTeamWorkspaceCreateOpen(false);
                   roomRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
