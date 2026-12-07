@@ -73,6 +73,7 @@ describe("conversational first task setup", () => {
     expect(screen.getByRole("button", { name: "Hacker News" })).toBeTruthy();
     const chips = within(screen.getByRole("group", { name: "Suggested answers" })).getAllByRole("button");
     expect(chips.at(-1)?.textContent).toBe("Somewhere else");
+    expect((composer as HTMLTextAreaElement).maxLength).toBe(200);
     expect(h.updates).toHaveLength(0);
     expect(h.dismiss).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
