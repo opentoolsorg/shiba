@@ -125,9 +125,17 @@ runs, deliverables, integrations, receipts, and audit events. Cache it in the
 client runtime, invalidate it from realtime events, and keep one owner per
 collection.
 
+The selected conversation can change before its socket identifies itself. Live
+tool runs may open review only when the socket confirms that conversation;
+changing socket identity discards buffered events from the previous one.
+
 UI state includes composer drafts, selected rows, expanded panels, local filters,
 and optimistic editing state. Keep it near the feature that uses it. Do not put
 ephemeral UI state in a global store unless several routes truly share it.
+
+The work composer owns its execution options in a local draft. A successful
+orchestrator send clears environment entries and attachments without changing
+the selected options. Chat and Work share separate per-thread text persistence.
 
 Optimistic updates are allowed only when the action has a stable client mutation
 and rollback path. Approval, cancellation, publication, integration mutation,

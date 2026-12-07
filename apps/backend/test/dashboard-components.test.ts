@@ -15,6 +15,7 @@ import {
   type SessionItem,
 } from "../../frontend/src/components/SessionsSidebar";
 import { TaskComposer } from "../../frontend/src/components/TaskComposer";
+import { createComposerDraft } from "../../frontend/src/state/composer-draft";
 import { AppNavRail } from "../../frontend/src/components/AppNavRail";
 import { DiffView } from "../../frontend/src/components/DiffView";
 import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
@@ -128,27 +129,16 @@ describe("dashboard components SSR (T14 sweep)", () => {
   it("TaskComposer renders the composer card with repo, branch, harness, and PR fields", () => {
     const html = renderToStaticMarkup(
       React.createElement(TaskComposer, {
-        repoUrl: "github.com/princepal9120/shiba",
+        draft: createComposerDraft({
+          repoUrl: "github.com/princepal9120/shiba",
+          publishPullRequest: true,
+        }),
+        onDraftChange: () => {},
         task: "Fix the inbox badge",
-        baseBranch: "main",
-        publishPullRequest: true,
-        harness: "opencode",
-        routing: {
-          codingModel: "",
-          connectionId: "",
-          onCodingModelChange: () => {},
-          onConnectionChange: () => {},
-          reasoningEffort: "",
-          onReasoningEffortChange: () => {},
-        },
         busy: false,
         isSubmitting: false,
         clearing: false,
-        onRepoUrlChange: () => {},
         onTaskChange: () => {},
-        onBaseBranchChange: () => {},
-        onPublishPullRequestChange: () => {},
-        onHarnessChange: () => {},
         onSubmit: () => {},
         onClear: () => {},
       }),

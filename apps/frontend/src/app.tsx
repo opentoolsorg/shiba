@@ -2,16 +2,12 @@ import { useAgentChat } from "@cloudflare/ai-chat/react";
 import {
   type AcpProvidersSnapshot,
   COMPUTER_DISPLAYS,
-  type ComputerDisplay,
-  DEFAULT_COMPUTER_DISPLAY,
   deriveOnboardingStatus,
-  HARNESS_REASONING_EFFORTS,
   MAX_RUN_ATTACHMENT_BYTES,
   MAX_RUN_ATTACHMENTS,
   MAX_RUN_ATTACHMENTS_TOTAL_BYTES,
   type OnboardingStepStatus,
   onboardingTaskText,
-  type ReasoningEffort,
   type RunAttachment,
   type TeamOnboardingTask,
 } from "@shiba/shared";
@@ -153,10 +149,8 @@ import { useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
 import { employeeRole, employeeRoleLabel } from "./employee-templates";
 import {
-  buildExecutionTargetFields,
   type DashboardExecutionTargetFields,
   hasComposerInput,
-  parseArtifactDeliverables,
 } from "./execution-target-input";
 import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
@@ -180,7 +174,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
+import { REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
  * Approval-gated coding tasks delegated to isolated Cloudflare Sandbox containers running OpenCode.
@@ -199,7 +193,17 @@ import {
   writeDraft,
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
+import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import {
+  type ComposerSubmissionInput,
+  composerTargetFields,
+  decideComposerSubmission,
+  orchestratorTaskMessage,
+  resolveComposerTarget,
+  type SealedEnvironment,
+} from "./composer-submission";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState } from "./state/approvals";
+import { type ComposerDraft, useComposerDraft } from "./state/composer-draft";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
@@ -632,9 +636,29 @@ export function App(): React.JSX.Element {
   });
   const currentNavigation = useRef({ view: mainView });
   if (currentNavigation.current.view !== mainView) currentNavigation.current = { view: mainView };
-  const [repoUrl, setRepoUrl] = useState("");
-  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
-  const [baseBranch, setBaseBranch] = useState("main");
+  const { draft: workDraft, update: updateWorkDraft, reset: resetWorkDraft } = useComposerDraft();
+  const {
+    repoUrl,
+    selectedSkillIds,
+    baseBranch,
+    publishPullRequest,
+    reviewAfterPublish,
+    runSetup,
+    computerDisplay,
+    harness,
+    customAgentId,
+    projectContextId,
+    codingModel,
+    reasoningEffort,
+    envVars,
+    connectionId,
+    attachments,
+    runTarget,
+    appToolsWork,
+    executionTargetKind,
+    artifactWorkspaceName,
+    artifactDeliverables,
+  } = workDraft;
   // Read the prompt without consuming it during render: StrictMode and route
   // retries must see the same entry intent until the component commits.
   const [task, setTask] = useState(() => {
@@ -664,14 +688,19 @@ export function App(): React.JSX.Element {
   const [pendingOnboardingDraft, setPendingOnboardingDraft] =
     useState<SelectedOnboardingDraft | null>(null);
   const [incomingSlackTask, setIncomingSlackTask] = useState<IncomingTaskDraft | null>(null);
-  const [publishPullRequest, setPublishPullRequest] = useState(false);
-  const [reviewAfterPublish, setReviewAfterPublish] = useState(true);
-  const [runSetup, setRunSetup] = useState(false);
   const [computerDraftScope, setComputerDraftScope] = useState<string | null>(null);
-  const [computerDisplay, setComputerDisplay] = useState<ComputerDisplay>(DEFAULT_COMPUTER_DISPLAY);
-  const [harness, setHarness] = useState("opencode");
   const taskRouteChosen = useRef(false);
-  const [customAgentId, setCustomAgentId] = useState("");
+  const handleWorkDraftChange = useCallback((patch: Partial<ComposerDraft>) => {
+    if (patch.runTarget || patch.harness !== undefined || patch.codingModel !== undefined || patch.connectionId !== undefined) {
+      taskRouteChosen.current = true;
+    }
+    if (patch.appToolsWork || patch.runTarget === "local") setComputerDraftScope(null);
+    updateWorkDraft({
+      ...patch,
+      ...(patch.publishPullRequest ? { reviewAfterPublish: true } : {}),
+      ...(patch.executionTargetKind === "artifact-workspace" ? { publishPullRequest: false, runSetup: false } : {}),
+    });
+  }, [updateWorkDraft]);
   const [workspaceEmployee, setWorkspaceEmployee] = useState<CustomAgentWire | null>(null);
   // Closed until the person opens it from the header toggle.
   const [agentDetailsOpen, setAgentDetailsOpen] = useState(false);
@@ -702,7 +731,6 @@ export function App(): React.JSX.Element {
     }
     setEmployeeOnboardingDismissed(true);
   };
-  const [projectContextId, setProjectContextId] = useState("");
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
@@ -712,12 +740,7 @@ export function App(): React.JSX.Element {
   const [initialEmployeeTemplateId, setInitialEmployeeTemplateId] = useState<
     EmployeeTemplate["id"] | null
   >(null);
-  const [codingModel, setCodingModel] = useState("");
   const [customEndpointModels, setCustomEndpointModels] = useState<string[]>([]);
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort | "">("");
-  const [envVars, setEnvVars] = useState<{ name: string; value: string }[]>([]);
-  const [connectionId, setConnectionId] = useState("");
-  const [attachments, setAttachments] = useState<RunAttachment[]>([]);
   const [attachmentsUploading, setAttachmentsUploading] = useState(false);
   const attachmentsUploadingRef = useRef(false);
   const attachmentsRef = useRef<RunAttachment[]>([]);
@@ -879,14 +902,6 @@ export function App(): React.JSX.Element {
     [selectedSessionId],
   );
 
-  // Local runs use the authenticated paired fleet in both web and desktop.
-  const [runTarget, setRunTarget] = useState<"sandbox" | "local">("sandbox");
-  const [appToolsWork, setAppToolsWork] = useState(false);
-  const [executionTargetKind, setExecutionTargetKind] = useState<
-    "repository" | "artifact-workspace"
-  >("repository");
-  const [artifactWorkspaceName, setArtifactWorkspaceName] = useState("My workspace");
-  const [artifactDeliverables, setArtifactDeliverables] = useState("deliverables/brief.md");
   const { status: desktopStatus } = useDesktopStatus();
   // Only these harnesses run locally; anything else would show as a
   // deployment pin the backend then refuses.
@@ -897,8 +912,8 @@ export function App(): React.JSX.Element {
       !customAgentId &&
       !["opencode", "claude-code", "codex"].includes(harness)
     )
-      setHarness("opencode");
-  }, [runTarget, harness, customAgentId, executionTargetKind]);
+      updateWorkDraft({ harness: "opencode" });
+  }, [runTarget, harness, customAgentId, executionTargetKind, updateWorkDraft]);
   const [sessionApiAvailable, setSessionApiAvailable] = useState(false);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   // Whose session list last settled: a ?prompt= handoff waits for this identity's.
@@ -922,8 +937,8 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     attachmentsGeneration.current += 1;
     attachmentsRef.current = [];
-    setAttachments([]);
-  }, [selectedSessionId]);
+    updateWorkDraft({ attachments: [] });
+  }, [selectedSessionId, updateWorkDraft]);
 
   const attachFiles = useCallback(
     async (files: File[]) => {
@@ -976,7 +991,7 @@ export function App(): React.JSX.Element {
               { name: data.name, sha256: data.sha256, size: data.size },
             ];
             attachmentsRef.current = next;
-            setAttachments(next);
+            updateWorkDraft({ attachments: next });
           } catch (error) {
             if (generation !== attachmentsGeneration.current) return;
             setNotice(
@@ -989,14 +1004,14 @@ export function App(): React.JSX.Element {
         setAttachmentsUploading(false);
       }
     },
-    [selectedSessionId, sessionApiAvailable],
+    [selectedSessionId, sessionApiAvailable, updateWorkDraft],
   );
 
   const removeAttachment = useCallback((name: string) => {
     const next = attachmentsRef.current.filter((a) => a.name !== name);
     attachmentsRef.current = next;
-    setAttachments(next);
-  }, []);
+    updateWorkDraft({ attachments: next });
+  }, [updateWorkDraft]);
   // Persistent workspace panel removed from the thread view; functionality promoted to standalone views.
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1530,7 +1545,7 @@ export function App(): React.JSX.Element {
     setSharedEmployeeId(undefined);
   }, [teamWorkspaceId, orchestratorName]);
   const projectContexts = useProjectContexts(privateDataEnabled ? orchestratorName : null);
-  useEffect(() => setProjectContextId(""), [signedIn, orchestratorName]);
+  useEffect(() => updateWorkDraft({ projectContextId: "" }), [signedIn, orchestratorName, updateWorkDraft]);
   // Per-session composer draft: a scope change loads that scope's draft
   // instead of writing the old text into it; otherwise edits persist after 300 ms idle.
   const composerScope =
@@ -1793,8 +1808,10 @@ export function App(): React.JSX.Element {
         });
         const personalDefault = connectedTaskDefault(providers as AcpProvidersSnapshot | null);
         if (!taskRouteChosen.current) {
-          setHarness(personalDefault?.harness ?? "opencode");
-          setCodingModel(personalDefault?.defaultModel ?? "");
+          updateWorkDraft({
+            harness: personalDefault?.harness ?? "opencode",
+            codingModel: personalDefault?.defaultModel ?? "",
+          });
         }
       })
       .catch(() => {
@@ -1807,7 +1824,7 @@ export function App(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [privateDataEnabled, providerReadinessRevision]);
+  }, [privateDataEnabled, providerReadinessRevision, updateWorkDraft]);
   // Readiness can change in another tab or in a provider flow this view does not
   // own, so a returning window re-asks instead of trusting the first answer.
   useEffect(() => {
@@ -2186,8 +2203,8 @@ export function App(): React.JSX.Element {
     // actually opened.
     if (botPage !== "chat") return;
     // Also restore when the registry arrives after mount, not only on sidebar clicks.
-    setCustomAgentId(sessionCustomAgentId);
-  }, [selectedSessionId, sessionCustomAgentId, botPage]);
+    updateWorkDraft({ customAgentId: sessionCustomAgentId });
+  }, [selectedSessionId, sessionCustomAgentId, botPage, updateWorkDraft]);
   const builtinTaskDefaults = useRef<{
     harness: string;
     codingModel: string;
@@ -2197,13 +2214,15 @@ export function App(): React.JSX.Element {
   } | null>(null);
   const applyThreadProfile = useCallback((profile: CustomAgentWire) => {
     taskRouteChosen.current = true;
-    setHarness(profile.config.harness ?? "");
-    setCodingModel(profile.config.codingModel ?? "");
-    setConnectionId(profile.config.connectionId ?? "");
-    setRepoUrl(profile.config.defaultRepoUrl ?? "");
-    setPublishPullRequest(false);
-    setRunTarget("sandbox");
-  }, []);
+    updateWorkDraft({
+      harness: profile.config.harness ?? "",
+      codingModel: profile.config.codingModel ?? "",
+      connectionId: profile.config.connectionId ?? "",
+      repoUrl: profile.config.defaultRepoUrl ?? "",
+      publishPullRequest: false,
+      runTarget: "sandbox",
+    });
+  }, [updateWorkDraft]);
   useAgentThreadDefaults(
     selectedSessionId,
     sessionCustomAgentId,
@@ -2213,6 +2232,7 @@ export function App(): React.JSX.Element {
   const chatAgentName = activeWebSession?.agentName ?? orchestratorName;
   const chatAgentNameRef = useRef(chatAgentName);
   chatAgentNameRef.current = chatAgentName;
+  const resetToolEventsRef = useRef<(() => void) | null>(null);
   const agent = useAgent({
     agent: ORCHESTRATOR_AGENT,
     // Until /api/whoami resolves, don't connect at all — the Worker 403s any
@@ -2221,6 +2241,7 @@ export function App(): React.JSX.Element {
     name: chatAgentName ?? "identity-pending",
     enabled: privateDataEnabled,
     onStateUpdate: invalidateSoon,
+    onIdentityChange: () => resetToolEventsRef.current?.(),
     minReconnectionDelay: 1000,
     maxReconnectionDelay: 30_000,
   });
@@ -2237,6 +2258,12 @@ export function App(): React.JSX.Element {
       submitFailed.current = true;
     },
   });
+  // Three views of one response, kept distinct on purpose: `chatStreaming`
+  // ignores a submitted turn that has not started streaming yet, and only
+  // `chatResponseActive` also waits out a resumable-stream recovery.
+  const chatStreaming = chat.isStreaming || chat.status === "streaming";
+  const chatInFlight = chatStreaming || chat.status === "submitted";
+  const chatResponseActive = chatInFlight || chat.isRecovering;
   const receiveRoomMessage = useCallback(
     (message: ConversationRoomMessage) => {
       chat.setMessages((current) =>
@@ -2271,6 +2298,7 @@ export function App(): React.JSX.Element {
     finishStream: finishRealtimeStream,
   } = conversationRealtime;
   const { runsById, resetLocalState: resetToolEvents } = useAgentToolEvents({ agent });
+  resetToolEventsRef.current = resetToolEvents;
   // agents/react keeps reported tool runs after the socket changes, and the socket swaps one
   // render after the thread does. Runs reported for one thread must not be shown, reviewed or
   // linked under the next, so they count only while both the thread and its socket are the ones
@@ -2278,6 +2306,7 @@ export function App(): React.JSX.Element {
   const toolEventsScope = useMemo(() => ({ agent, chatAgentName }), [agent, chatAgentName]);
   const [toolEventsReportedFor, setToolEventsReportedFor] = useState(toolEventsScope);
   const toolEventsCurrent = toolEventsReportedFor === toolEventsScope;
+  const toolSocketMatches = agent.identified && agent.name === chatAgentName;
   useEffect(() => {
     if (toolEventsCurrent) return;
     resetToolEvents();
@@ -2591,8 +2620,8 @@ export function App(): React.JSX.Element {
   );
 
   const toolRuns = useMemo(
-    () => (toolEventsCurrent ? (Object.values(runsById) as ToolRunRecord[]) : []),
-    [runsById, toolEventsCurrent],
+    () => (toolEventsCurrent && toolSocketMatches ? (Object.values(runsById) as ToolRunRecord[]) : []),
+    [runsById, toolEventsCurrent, toolSocketMatches],
   );
 
   const pendingApprovals = useMemo(
@@ -2826,38 +2855,63 @@ export function App(): React.JSX.Element {
         setNotice("Wait for your conversation draft to reconnect before sending.");
         return;
       }
-      if (
-        attachments.length > 0 &&
-        ((!options?.forceWork && conversationMode === "chat") || appToolsWork)
-      ) {
-        setNotice(
-          "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.",
-        );
+      const submissionInput: ComposerSubmissionInput = {
+        task,
+        conversationMode,
+        forceWork: options?.forceWork === true,
+        chatInFlight,
+        appToolsWork,
+        appToolsIssue: appToolsWorkIssue(appToolsContext),
+        selectedOnboardingDraftRef,
+        activeOnboardingRef,
+        onboardingExecutionIssue,
+        customAgentId: selectedCustomAgentId,
+        customAgentsLoading,
+        customAgentsError: Boolean(customAgentsError),
+        customAgentAvailable: customAgentRecords.some(
+          (profile) => profile.id === selectedCustomAgentId,
+        ),
+        executionTargetKind,
+        repoUrl,
+        baseBranch,
+        artifactWorkspaceName,
+        artifactDeliverables,
+        attachments,
+        envVars,
+        runSetup,
+        useCloudComputer,
+        computerDisplay,
+        teamWorkspaceId,
+        runTarget,
+        selectedLocalMachineId,
+        localComputersLoading,
+        localComputersError,
+        sessionApiAvailable,
+        selectedSessionId,
+        orchestratorName,
+        identityError,
+        agentConnectionError: agent.connectionError,
+        agentIdentified: agent.identified,
+        harness,
+        codingModel,
+        connectionId,
+        reasoningEffort,
+        publishPullRequest,
+        reviewAfterPublish,
+        projectContextId,
+        skillPins: selectableSkills
+          .filter((skill) => selectedSkillIds.includes(skill.id))
+          .map(activeSkillPin),
+      };
+      const submission = decideComposerSubmission(submissionInput);
+      if (submission.kind === "blocked") {
+        setNotice(submission.notice);
         return;
       }
-      if (!options?.forceWork && conversationMode === "chat") {
+      if (submission.kind === "chat") {
         return sendChatText(task, options);
       }
-      if (selectedOnboardingDraftRef && !activeOnboardingRef) {
-        setNotice(
-          "The linked first task draft is unavailable or changed. Review its saved version before sending.",
-        );
-        return;
-      }
-      if (onboardingExecutionIssue) {
-        setNotice(onboardingExecutionIssue);
-        return;
-      }
-      if (appToolsWork) {
-        if (chat.isStreaming || chat.status === "streaming" || chat.status === "submitted") {
-          setNotice("Wait for the current app task to finish before sending another.");
-          return;
-        }
-        const issue = appToolsWorkIssue(appToolsContext);
-        if (issue || !task.trim()) {
-          setNotice(issue ?? "Enter a task first.");
-          return;
-        }
+      if (submission.kind === "app-tools") {
         const draft = task;
         const draftSession = composerScope;
         submitInFlight.current = true;
@@ -2871,9 +2925,7 @@ export function App(): React.JSX.Element {
             draft,
             (message) => chat.sendMessage(message),
             activeOnboardingRef,
-            selectableSkills
-              .filter((skill) => selectedSkillIds.includes(skill.id))
-              .map(activeSkillPin),
+            submissionInput.skillPins,
           );
           if (submitFailed.current) restoreDraft(draftSession, draft, activeOnboardingRef);
         } catch (error) {
@@ -2887,129 +2939,13 @@ export function App(): React.JSX.Element {
         }
         return;
       }
-      if (
-        selectedCustomAgentId &&
-        (customAgentsLoading ||
-          customAgentsError ||
-          !customAgentRecords.some((profile) => profile.id === selectedCustomAgentId))
-      ) {
-        setNotice(
-          customAgentsLoading
-            ? "Wait for the selected employee to load before sending."
-            : "The selected employee is unavailable. Choose an available employee before sending.",
-        );
-        return;
-      }
-      if (!task.trim() || (executionTargetKind === "repository" && !repoUrl.trim())) {
-        setNotice(
-          executionTargetKind === "repository"
-            ? "Enter a repository URL and a task first."
-            : "Enter a task first.",
-        );
-        return;
-      }
-      const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
-      if (executionTargetKind === "repository" && !normalizedRepoUrl) {
-        setNotice(REPOSITORY_INPUT_ERROR);
-        return;
-      }
-      const parsedArtifactDeliverables = parseArtifactDeliverables(artifactDeliverables);
-      if (executionTargetKind === "artifact-workspace" && !parsedArtifactDeliverables.success) {
-        setNotice("Use 1–8 safe relative .md, .txt, .json, or .csv output paths.");
-        return;
-      }
-      const branch = baseBranch.trim() || "main";
-      if (
-        useCloudComputer &&
-        (teamWorkspaceId || envVars.some((entry) => entry.name.trim() !== ""))
-      ) {
-        setNotice(
-          "Cloud computers are only available for private runs without environment variables.",
-        );
-        return;
-      }
-      const effort =
-        reasoningEffort && (HARNESS_REASONING_EFFORTS[harness] ?? []).includes(reasoningEffort)
-          ? reasoningEffort
-          : "";
-      const attachedSkills = selectableSkills.filter((skill) =>
-        selectedSkillIds.includes(skill.id),
-      );
-      if (
-        runTarget === "local" ||
-        selectedCustomAgentId ||
-        executionTargetKind === "artifact-workspace"
-      ) {
-        if (
-          runTarget === "local" &&
-          (!selectedLocalMachineId || localComputersLoading || localComputersError)
-        ) {
-          setNotice(
-            localComputersError ??
-              (localComputersLoading
-                ? "Wait for paired computers to be checked before sending."
-                : "Choose an online paired computer that supports this employee before sending."),
-          );
-          return;
-        }
-        if (!sessionApiAvailable && selectedSessionId !== "default") {
-          setNotice(
-            "This conversation cannot queue tasks until its session connection is available. Retry after reconnecting.",
-          );
-          return;
-        }
-        const directTarget = runTarget === "local" ? "runs on this computer" : "cloud runs";
-        if (envVars.some((v) => v.name.trim() !== "")) {
-          setNotice(`Environment variables aren't supported for ${directTarget} yet.`);
-          return;
-        }
-        if (runSetup) {
-          setNotice(`Repo setup isn't supported for ${directTarget} yet.`);
-          return;
-        }
-        if (attachments.length > 0) {
-          setNotice("Attachments aren't supported for runs on this computer yet.");
-          return;
-        }
+      if (submission.kind === "queue-run") {
         setNotice(null);
         // A selected bot is already a configured execution route. Queue it
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
         // of the frozen task before dispatching either runtime.
-        const targetFields =
-          executionTargetKind === "repository"
-            ? buildExecutionTargetFields({
-                kind: "repository",
-                repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-                baseBranch: branch,
-              })
-            : buildExecutionTargetFields({
-                kind: "artifact-workspace",
-                workspaceName: artifactWorkspaceName,
-                expectedDeliverables: parsedArtifactDeliverables.success
-                  ? parsedArtifactDeliverables.data
-                  : [],
-              });
-        const fields = {
-          ...targetFields,
-          task: task.trim(),
-          ...(activeOnboardingRef
-            ? {
-                draftTaskId: activeOnboardingRef.draftTaskId,
-                draftTaskVersion: activeOnboardingRef.version,
-              }
-            : {}),
-          skillPins: attachedSkills.map(activeSkillPin),
-          ...(harness ? { harness } : {}),
-          ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
-          ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
-          ...(effort ? { reasoningEffort: effort } : {}),
-          publishPullRequest,
-          ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
-          ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
-          ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
-          ...(projectContextId ? { projectContextId } : {}),
-        };
+        const { fields } = submission;
         // A retry retains its command ID across daemon re-pairing, but a
         // different owner, conversation or runtime is a distinct command.
         // The automatic workspace ID is generated state, not changed intent.
@@ -3080,7 +3016,7 @@ export function App(): React.JSX.Element {
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           if (executionTargetKind === "repository")
-            saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+            saveRepo(submission.target.repoUrl, orchestratorName);
           setNotice(
             runTarget === "local"
               ? "Queued — approve the run card to execute on this computer."
@@ -3107,29 +3043,8 @@ export function App(): React.JSX.Element {
         }
         return;
       }
-      if (!orchestratorName) {
-        setNotice(
-          identityError
-            ? `Task not sent: agent identity failed to resolve (${identityError}).`
-            : "Task not sent: still resolving your agent identity.",
-        );
-        return;
-      }
-      // Without a live agent connection sendMessage resolves silently, so the
-      // task would vanish as if it had been accepted.
-      if (agent.connectionError || !agent.identified) {
-        setNotice(
-          `Task not sent: ${
-            agent.connectionError
-              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-              : "still connecting to the orchestrator"
-          }.`,
-        );
-        return;
-      }
-      let sealedEnv: { sealed: string; names: string[]; digest: string } | null = null;
-      // Unnamed rows are dropped, like the direct-run guard above; parseRunEnv rejects a blank name.
-      const namedEnvVars = envVars.filter((v) => v.name.trim() !== "");
+      let sealedEnv: SealedEnvironment | null = null;
+      const { namedEnvVars } = submission;
       if (namedEnvVars.length > 0) {
         // Claim the submit before the seal round-trip so a double-click can't queue two runs.
         submitInFlight.current = true;
@@ -3184,26 +3099,7 @@ export function App(): React.JSX.Element {
         }
       }
       setNotice(null);
-      const text = [
-        `Repository: ${normalizedRepoUrl ?? repoUrl.trim()}`,
-        `Base branch: ${branch}`,
-        `Coding agent harness: ${harness || "workspace default"}`,
-        ...(codingModel.trim() ? [`Coding model: ${codingModel.trim()}`] : []),
-        ...(effort ? [`Reasoning effort: ${effort}`] : []),
-        ...(sealedEnv ? [`Environment variables: ${sealedEnv.names.join(", ")}`] : []),
-        ...(runSetup ? ["Run repo setup: yes"] : []),
-        ...(useCloudComputer ? [`Cloud computer: yes (${computerDisplay})`] : []),
-        ...(attachments.length
-          ? [`Attachments: ${attachments.map((a) => a.name).join(", ")}`]
-          : []),
-        ...(connectionId.trim() ? [`Model connection: ${connectionId.trim()}`] : []),
-        `Open a pull request with the result: ${publishPullRequest ? "yes" : "no"}`,
-        ...(publishPullRequest
-          ? [`Read-only review after the PR opens: ${reviewAfterPublish ? "yes" : "no"}`]
-          : []),
-        "",
-        `Task: ${task.trim()}`,
-      ].join("\n");
+      const message = orchestratorTaskMessage(submissionInput, submission, sealedEnv);
       const draft = task;
       const draftSession = composerScope;
       setTask("");
@@ -3211,51 +3107,17 @@ export function App(): React.JSX.Element {
       submitFailed.current = false;
       setIsSubmitting(true);
       try {
-        // Structured copy of the composer fields so the approval card doesn't
-        // depend on the LLM echoing them back from `text`.
-        await chat.sendMessage({
-          text,
-          metadata: {
-            shibaMode: "work",
-            shibaTask: {
-              repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-              task: task.trim(),
-              ...(activeOnboardingRef
-                ? {
-                    draftTaskId: activeOnboardingRef.draftTaskId,
-                    draftTaskVersion: activeOnboardingRef.version,
-                  }
-                : {}),
-              skillPins: attachedSkills.map(activeSkillPin),
-              baseBranch: branch,
-              ...(harness ? { harness } : {}),
-              publishPullRequest,
-              ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
-              ...(codingModel.trim() ? { codingModel: codingModel.trim() } : {}),
-              ...(connectionId.trim() ? { connectionId: connectionId.trim() } : {}),
-              ...(effort ? { reasoningEffort: effort } : {}),
-              ...(sealedEnv
-                ? { environment: { sealed: sealedEnv.sealed, digest: sealedEnv.digest } }
-                : {}),
-              ...(runSetup ? { runSetup: true } : {}),
-              ...(useCloudComputer ? { computer: true, computerDisplay } : {}),
-              ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
-              ...(projectContextId ? { projectContextId } : {}),
-              ...(attachments.length ? { attachments } : {}),
-            },
-          },
-        });
+        await chat.sendMessage(message);
         // onError already surfaces chat.error in the notice banner.
         if (submitFailed.current) {
           restoreDraft(draftSession, draft, activeOnboardingRef);
         } else {
-          saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+          saveRepo(submission.target.repoUrl, orchestratorName);
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
-          setEnvVars([]);
           attachmentsGeneration.current += 1;
           attachmentsRef.current = [];
-          setAttachments([]);
+          resetWorkDraft();
           refreshRuns();
         }
       } catch (error) {
@@ -3297,6 +3159,7 @@ export function App(): React.JSX.Element {
       envVars,
       connectionId,
       chat,
+      chatInFlight,
       realtimeViewerId,
       startRealtimeStream,
       finishRealtimeStream,
@@ -3320,6 +3183,7 @@ export function App(): React.JSX.Element {
       localComputersError,
       restoreDraft,
       sendChatText,
+      resetWorkDraft,
     ],
   );
 
@@ -3349,11 +3213,6 @@ export function App(): React.JSX.Element {
   // Queued follow-ups drain one at a time, in order, only when this thread is
   // idle — never into a running stream and never across a thread switch. After
   // the person stops a response the queue stays paused until they send again.
-  const chatResponseActive =
-    chat.isStreaming ||
-    chat.isRecovering ||
-    chat.status === "streaming" ||
-    chat.status === "submitted";
   useEffect(() => {
     if (conversationMode !== "chat" || !composerVisible) return;
     if (chatResponseActive || chatQueuePaused) return;
@@ -3639,9 +3498,7 @@ export function App(): React.JSX.Element {
         !e.altKey &&
         currentNavigation.current.view === "threads"
       ) {
-        const composer = document.querySelector<HTMLTextAreaElement>(
-          '[data-testid="task-composer"] textarea',
-        );
+        const composer = visibleComposerInput();
         if (composer) {
           e.preventDefault();
           composer.focus();
@@ -3907,13 +3764,13 @@ export function App(): React.JSX.Element {
         session.id === "default" && chat.messages.length > 0 ? "Current session" : session.name,
       repoName: "web chat",
       status:
-        session.id === selectedSessionId && (chat.isStreaming || chat.status === "streaming")
+        session.id === selectedSessionId && chatStreaming
           ? "running"
           : launchBlocked
             ? "needs-provider"
             : "ready",
       updatedAt: session.updatedAt,
-      live: session.id === selectedSessionId && (chat.isStreaming || chat.status === "streaming"),
+      live: session.id === selectedSessionId && chatStreaming,
       webSession: true,
       agent: botOf(session),
     }));
@@ -3923,13 +3780,13 @@ export function App(): React.JSX.Element {
         title: "Default Session",
         repoName: "web chat",
         status:
-          selectedSessionId === "default" && (chat.isStreaming || chat.status === "streaming")
+          selectedSessionId === "default" && chatStreaming
             ? "running"
             : launchBlocked
               ? "needs-provider"
               : "ready",
         updatedAt: 0,
-        live: selectedSessionId === "default" && (chat.isStreaming || chat.status === "streaming"),
+        live: selectedSessionId === "default" && chatStreaming,
         webSession: true,
       });
     }
@@ -3964,8 +3821,7 @@ export function App(): React.JSX.Element {
     // state (task/repoUrl) must not invalidate the sidebar per keypress.
   }, [
     chat.messages.length,
-    chat.isStreaming,
-    chat.status,
+    chatStreaming,
     retainedRuns,
     toolRuns,
     seenAt,
@@ -4050,7 +3906,7 @@ export function App(): React.JSX.Element {
       pushThreadUrl();
       setSelectedSessionId(id);
       writeRememberedSessionId(id);
-      setCustomAgentId(threadAgentId(session));
+      updateWorkDraft({ customAgentId: threadAgentId(session) });
       setMobileSessionsOpen(false);
       setSelectedRunId(null);
       setBotPage("chat");
@@ -4058,7 +3914,7 @@ export function App(): React.JSX.Element {
       setMainView("threads");
       return "ok";
     },
-    [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics],
+    [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
   );
 
   const openOperationalRun = useCallback(
@@ -4142,15 +3998,11 @@ export function App(): React.JSX.Element {
       setSelectedRunId(null);
       setBotPage("chat");
       setBotPageMessage(null);
-      setCustomAgentId("");
+      updateWorkDraft({ customAgentId: "" });
       setNotice(null);
       setMobileSessionsOpen(false);
       setMainView("threads");
-      window.setTimeout(() => {
-        document
-          .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-          ?.focus();
-      }, 0);
+      focusVisibleComposerSoon();
       return body.session.id;
     } catch (error) {
       if (activeSurfaceScopeRef.current !== creationScope) return null;
@@ -4159,7 +4011,7 @@ export function App(): React.JSX.Element {
     } finally {
       threadCreationPending.current = false;
     }
-  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl]);
+  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft]);
   handleNewTaskRef.current = () => {
     void handleNewTask();
   };
@@ -4220,17 +4072,13 @@ export function App(): React.JSX.Element {
         setSelectedRunId(null);
         setBotPage("chat");
         setBotPageMessage(null);
-        setCustomAgentId(profile.id);
+        updateWorkDraft({ customAgentId: profile.id });
         applyThreadProfile(profile);
         setNotice(null);
         refreshCustomAgents();
         setMainView("threads");
         setMobileSessionsOpen(false);
-        window.setTimeout(() => {
-          document
-            .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-            ?.focus();
-        }, 0);
+        focusVisibleComposerSoon();
         return session.id;
       } finally {
         threadCreationPending.current = false;
@@ -4244,6 +4092,7 @@ export function App(): React.JSX.Element {
       teamWorkspaceId,
       taskCreationBlocker,
       pushThreadUrl,
+      updateWorkDraft,
     ],
   );
 
@@ -4283,7 +4132,7 @@ export function App(): React.JSX.Element {
       // Fence any reply still in flight for the conversation on screen: it must not
       // land on the bot page that is opening now.
       sessionSelectionSeq.current += 1;
-      setCustomAgentId(profile?.id ?? "");
+      updateWorkDraft({ customAgentId: profile?.id ?? "" });
       setEmployeePageOpen(true);
       if (showDetails) setAgentDetailsOpen(true);
       setMainView("threads");
@@ -4306,7 +4155,7 @@ export function App(): React.JSX.Element {
         setSelectedRunId(null);
       }
     },
-    [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions],
+    [handleSelectSession, openView, teamWorkspaceId, visibleWebSessions, updateWorkDraft],
   );
   // Employees landing: the default employee's newest thread (or its empty conversation).
   // Shared workspaces and signed-out sessions keep the roster, which has no private threads.
@@ -4554,13 +4403,7 @@ export function App(): React.JSX.Element {
           ? "Connected"
           : "Connecting";
 
-  const busy =
-    isSubmitting ||
-    clearing ||
-    chat.isStreaming ||
-    chat.isRecovering ||
-    chat.status === "streaming" ||
-    chat.status === "submitted";
+  const busy = isSubmitting || clearing || chatResponseActive;
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
 
@@ -4677,7 +4520,7 @@ export function App(): React.JSX.Element {
         // Only the open thread has a live stream; the rest fall back to stored session metadata.
         threadStates={{
           [selectedSessionId]:
-            chat.isStreaming || chat.status === "streaming" || chat.status === "submitted"
+            chatInFlight
               ? "working"
               : pendingApprovals.length > 0
                 ? "waiting"
@@ -5670,7 +5513,7 @@ export function App(): React.JSX.Element {
                         <>
                           <StepTimeline
                             messages={chat.messages}
-                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            isStreaming={chatStreaming}
                             pendingApprovals={pendingApprovals}
                             decisions={decisions}
                             onDecideApproval={decideApproval}
@@ -5783,25 +5626,27 @@ export function App(): React.JSX.Element {
                           repoUrl,
                           runTarget,
                         };
-                      setCustomAgentId(profile.id);
+                      updateWorkDraft({ customAgentId: profile.id });
                       applyThreadProfile(profile);
                       if (!profile.config.defaultRepoUrl && !repoUrl)
-                        setRepoUrl(repoSuggestions[0] ?? "");
+                        updateWorkDraft({ repoUrl: repoSuggestions[0] ?? "" });
                     } else {
-                      setCustomAgentId("");
                       const defaults = builtinTaskDefaults.current;
-                      setHarness(defaults?.harness ?? "opencode");
-                      setCodingModel(defaults?.codingModel ?? "");
-                      setConnectionId(defaults?.connectionId ?? "");
-                      setRepoUrl(defaults?.repoUrl ?? "");
-                      setRunTarget(defaults?.runTarget ?? "sandbox");
-                      setPublishPullRequest(false);
+                      updateWorkDraft({
+                        customAgentId: "",
+                        harness: defaults?.harness ?? "opencode",
+                        codingModel: defaults?.codingModel ?? "",
+                        connectionId: defaults?.connectionId ?? "",
+                        repoUrl: defaults?.repoUrl ?? "",
+                        runTarget: defaults?.runTarget ?? "sandbox",
+                        publishPullRequest: false,
+                      });
                     }
                     setNotice(null);
                   }}
                   repoUrl={repoUrl}
                   repoSuggestions={repoSuggestions}
-                  onRepoUrlChange={setRepoUrl}
+                  onRepoUrlChange={(repoUrl) => updateWorkDraft({ repoUrl })}
                   runs={retainedRuns}
                   approvals={visibleStoredApprovals}
                   pendingApprovals={pendingApprovals}
@@ -6008,9 +5853,7 @@ export function App(): React.JSX.Element {
                             ? {
                                 name: activeWebSession.name,
                                 state:
-                                  chat.isStreaming ||
-                                  chat.status === "streaming" ||
-                                  chat.status === "submitted"
+                                  chatInFlight
                                     ? "working"
                                     : pendingApprovals.length + threadStoredApprovals.length > 0
                                       ? "waiting"
@@ -6265,7 +6108,7 @@ export function App(): React.JSX.Element {
                         {chat.messages.length > 0 ? (
                           <StepTimeline
                             messages={chat.messages}
-                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            isStreaming={chatStreaming}
                             pendingApprovals={pendingApprovals}
                             decisions={decisions}
                             onDecideApproval={decideApproval}
@@ -6460,6 +6303,7 @@ export function App(): React.JSX.Element {
                               </div>
                             ) : null}
                             {privateDataEnabled &&
+                            !runtimeMainEmployee &&
                             chatAgentName &&
                             !busy &&
                             !chat.error &&
@@ -6497,12 +6341,7 @@ export function App(): React.JSX.Element {
                               busy={
                                 !composerVisible || isSubmitting || clearing || threadLinkPending
                               }
-                              streaming={
-                                chat.isStreaming ||
-                                chat.isRecovering ||
-                                chat.status === "streaming" ||
-                                chat.status === "submitted"
-                              }
+                              streaming={chatResponseActive}
                               failed={Boolean(chat.error)}
                               queue={{
                                 items: chatQueueItems.filter(
@@ -6543,40 +6382,25 @@ export function App(): React.JSX.Element {
                               runTarget === "sandbox" &&
                               !useCloudComputer
                                 ? () => {
-                                    const normalizedRepoUrl = normalizeRepositoryInput(repoUrl);
-                                    if (
-                                      executionTargetKind === "repository" &&
-                                      !normalizedRepoUrl
-                                    ) {
-                                      setNotice(REPOSITORY_INPUT_ERROR);
-                                      return;
-                                    }
-                                    const deliverables =
-                                      parseArtifactDeliverables(artifactDeliverables);
-                                    if (
-                                      executionTargetKind === "artifact-workspace" &&
-                                      !deliverables.success
-                                    ) {
+                                    const resolved = resolveComposerTarget({
+                                      executionTargetKind,
+                                      repoUrl,
+                                      baseBranch,
+                                      artifactWorkspaceName,
+                                      artifactDeliverables,
+                                    });
+                                    if (!resolved.ok) {
                                       setNotice(
-                                        "Choose valid deliverable paths before creating a routine.",
+                                        resolved.reason === "repository"
+                                          ? REPOSITORY_INPUT_ERROR
+                                          : "Choose valid deliverable paths before creating a routine.",
                                       );
                                       return;
                                     }
-                                    const fields =
-                                      executionTargetKind === "repository"
-                                        ? buildExecutionTargetFields({
-                                            kind: "repository",
-                                            repoUrl: normalizedRepoUrl ?? repoUrl.trim(),
-                                            baseBranch: baseBranch.trim() || "main",
-                                          })
-                                        : buildExecutionTargetFields({
-                                            kind: "artifact-workspace",
-                                            workspaceName: artifactWorkspaceName,
-                                            expectedDeliverables: deliverables.data ?? [],
-                                          });
                                     setRepeatSource({
                                       prompt: task.trim(),
-                                      executionTarget: fields.executionTarget,
+                                      executionTarget: composerTargetFields(resolved.target)
+                                        .executionTarget,
                                       customAgentId: customAgentId || undefined,
                                     });
                                   }
@@ -6588,59 +6412,34 @@ export function App(): React.JSX.Element {
                                 ? "Remove the environment variables or turn off the cloud computer before sending."
                                 : null)
                             }
-                            appToolsWork={appToolsWork}
-                            onAppToolsWorkChange={(value) => {
-                              setAppToolsWork(value);
-                              if (value) setComputerDraftScope(null);
-                            }}
+                            draft={workDraft}
+                            onDraftChange={handleWorkDraftChange}
+                            workTargetPicker="work"
+                            showRuntimePicker
+                            showProjectPicker
+                            showEmployeePicker
                             appToolsWorkIssue={appToolsWorkIssue(appToolsContext)}
                             onOpenEmployeeTools={() => openView("employee-tools")}
-                            repoUrl={repoUrl}
                             task={composerVisible ? task : ""}
-                            baseBranch={baseBranch}
-                            publishPullRequest={publishPullRequest}
-                            reviewAfterPublish={reviewAfterPublish}
-                            harness={harness}
                             busy={busy}
                             repoSuggestions={repoSuggestions}
                             skills={selectableSkills}
-                            selectedSkillIds={selectedSkillIds}
                             onToggleSkill={(id) =>
-                              setSelectedSkillIds((current) =>
-                                current.includes(id)
-                                  ? current.filter((entry) => entry !== id)
-                                  : [...current, id],
-                              )
+                              updateWorkDraft(({ selectedSkillIds }) => ({
+                                selectedSkillIds: selectedSkillIds.includes(id)
+                                  ? selectedSkillIds.filter((entry) => entry !== id)
+                                  : [...selectedSkillIds, id],
+                              }))
                             }
                             isSubmitting={isSubmitting}
                             clearing={clearing}
-                            executionTargetKind={executionTargetKind}
-                            onExecutionTargetKindChange={(value) => {
-                              setExecutionTargetKind(value);
-                              if (value === "artifact-workspace") {
-                                setPublishPullRequest(false);
-                                setRunSetup(false);
-                              }
-                            }}
-                            artifactWorkspaceName={artifactWorkspaceName}
-                            onArtifactWorkspaceNameChange={setArtifactWorkspaceName}
-                            artifactDeliverables={artifactDeliverables}
-                            onArtifactDeliverablesChange={setArtifactDeliverables}
-                            runTarget={runTarget}
-                            onRunTargetChange={(value) => {
-                              taskRouteChosen.current = true;
-                              setRunTarget(value);
-                              if (value === "local") setComputerDraftScope(null);
-                            }}
                             computer={useCloudComputer}
                             onComputerChange={
                               teamWorkspaceId
                                 ? undefined
                                 : (enabled) => setComputerDraftScope(enabled ? composerScope : null)
                             }
-                            computerDisplay={computerDisplay}
                             computerDisplayOptions={COMPUTER_DISPLAYS}
-                            onComputerDisplayChange={setComputerDisplay}
                             localRunAvailable={localRunAvailable}
                             localComputers={localComputers}
                             targetMachineId={selectedLocalMachineId}
@@ -6648,57 +6447,23 @@ export function App(): React.JSX.Element {
                             localComputersLoading={localComputersLoading}
                             localComputersError={localComputersError}
                             onRefreshLocalComputers={refreshLocalComputers}
-                            onRepoUrlChange={setRepoUrl}
                             onTaskChange={setTask}
-                            onBaseBranchChange={setBaseBranch}
-                            onPublishPullRequestChange={(value) => {
-                              setPublishPullRequest(value);
-                              if (value) setReviewAfterPublish(true);
-                            }}
-                            onReviewAfterPublishChange={setReviewAfterPublish}
-                            runSetup={runSetup}
-                            onRunSetupChange={setRunSetup}
-                            attachments={attachments}
                             attachmentsUploading={attachmentsUploading}
                             onAttachFiles={attachFiles}
                             onRemoveAttachment={removeAttachment}
-                            onHarnessChange={(value) => {
-                              taskRouteChosen.current = true;
-                              setHarness(value);
-                            }}
                             customAgents={customAgentPickerOptions}
-                            customAgentId={customAgentId}
                             projects={projectContexts}
-                            projectContextId={projectContextId}
-                            onProjectContextChange={setProjectContextId}
                             onApplyProjectDefaults={(project) => {
                               if (project.defaultCustomAgentId)
-                                setCustomAgentId(project.defaultCustomAgentId);
+                                updateWorkDraft({ customAgentId: project.defaultCustomAgentId });
                               if (project.defaultHarness) {
                                 taskRouteChosen.current = true;
-                                setHarness(project.defaultHarness);
+                                updateWorkDraft({ harness: project.defaultHarness });
                               }
                             }}
                             customAgentsLoading={customAgentsLoading}
-                            onCustomAgentChange={setCustomAgentId}
-                            routing={{
-                              codingModel,
-                              connectionId,
-                              onCodingModelChange: (value) => {
-                                taskRouteChosen.current = true;
-                                setCodingModel(value);
-                              },
-                              onConnectionChange: (value) => {
-                                taskRouteChosen.current = true;
-                                setConnectionId(value);
-                              },
-                              reasoningEffort,
-                              onReasoningEffortChange: setReasoningEffort,
-                              modelSuggestions: codingModelSuggestions,
-                              connections: modelConnections,
-                            }}
-                            envVars={envVars}
-                            onEnvVarsChange={setEnvVars}
+                            modelSuggestions={codingModelSuggestions}
+                            connections={modelConnections}
                             variant={threadHasWork ? "docked" : "hero"}
                             agentName={employeeName}
                             examplePrompts={employeeExamples(activeEmployee)}
@@ -6969,11 +6734,7 @@ export function App(): React.JSX.Element {
                 onApplyIntake={(prompt) => {
                   setTask(prompt);
                   setMainView("threads");
-                  window.setTimeout(() => {
-                    document
-                      .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-                      ?.focus();
-                  }, 0);
+                  focusVisibleComposerSoon();
                 }}
                 shareUrlFor={async (runId) => {
                   const response = await fetch("/api/swarm/share", {
@@ -7405,10 +7166,9 @@ export function App(): React.JSX.Element {
               onClose={() => setShowOnboardingModal(false)}
               onOpenInbox={() => setMainView("inbox")}
               onSelectStarterTask={(repo, t, h) => {
-                setRepoUrl(repo);
                 setTask(t);
                 taskRouteChosen.current = true;
-                setHarness(h);
+                updateWorkDraft({ repoUrl: repo, harness: h });
               }}
             />
           ) : null}
@@ -7455,16 +7215,7 @@ export function App(): React.JSX.Element {
             onOpenBot={(bot, focusComposer) => {
               if (bot.roomId) setSharedRoomId(bot.roomId);
               openView("threads");
-              if (focusComposer)
-                window.setTimeout(
-                  () =>
-                    document
-                      .querySelector<HTMLTextAreaElement>(
-                        "[data-testid='task-composer'] textarea, [data-testid='chat-composer'] textarea",
-                      )
-                      ?.focus(),
-                  0,
-                );
+              if (focusComposer) focusVisibleComposerSoon();
             }}
             onOpenChat={(hit) => {
               setSharedRoomId(hit.roomId);

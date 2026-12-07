@@ -289,4 +289,40 @@ describe("BotRuntimeChat", () => {
     streamControl.current?.close();
     expect(await screen.findByText("Employee execution was cancelled.")).toBeTruthy();
   });
+
+  it("sends the runtime message on Enter", async () => {
+    const streamBodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [], memories: [], executions: [] });
+      if (path.includes("/runtime/chat/stream")) {
+        streamBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return streamResponse([{ type: "done", execution: { ...execution, status: "completed" }, message: assistant, answer: assistant.content }]);
+      }
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    fireEvent.change(screen.getByLabelText(/Runtime message/), { target: { value: "hello?" } });
+    fireEvent.keyDown(screen.getByLabelText(/Runtime message/), { key: "Enter" });
+    await waitFor(() => expect(streamBodies).toEqual([{ conversationId: "thread-1", message: "hello?", mode: "chat" }]));
+  });
+
+  it("keeps Shift+Enter, IME-composing Enter, and keyCode 229 Enter out of the send path", async () => {
+    const streamCalls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [], memories: [], executions: [] });
+      streamCalls.push(path);
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+    const input = screen.getByLabelText(/Runtime message/);
+    fireEvent.change(input, { target: { value: "hello?" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
+    expect(streamCalls).toEqual([]);
+    expect((input as HTMLTextAreaElement).value).toBe("hello?");
+  });
 });

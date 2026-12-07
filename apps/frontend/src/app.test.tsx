@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { StrictMode, Suspense, type ComponentProps, type FormEvent } from "react";
+import { StrictMode, Suspense, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
@@ -9,18 +9,27 @@ import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
+import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
 const mocks = vi.hoisted(() => ({
   suspension: null as Promise<void> | null,
-  agent: { identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
+  agent: { name: undefined as string | undefined, identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [] as unknown[], status: "ready", isStreaming: false, isRecovering: false, setMessages: vi.fn(), sendMessage: vi.fn(), clearHistory: vi.fn(), stop: vi.fn(), regenerate: vi.fn() },
   agentName: undefined as string | undefined,
+  socketAgentName: undefined as string | undefined,
+  onIdentityChange: undefined as (() => void) | undefined,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({
-  useAgent: (options?: { name?: string }) => { if (mocks.suspension) throw mocks.suspension; mocks.agentName = options?.name; return mocks.agent; },
+  useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
+    if (mocks.suspension) throw mocks.suspension;
+    mocks.agentName = options?.name;
+    mocks.agent.name = mocks.socketAgentName;
+    mocks.onIdentityChange = options?.onIdentityChange;
+    return mocks.agent;
+  },
   useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
 }));
 vi.mock("@cloudflare/ai-chat/react", () => ({ useAgentChat: () => mocks.chat }));
@@ -41,18 +50,15 @@ vi.mock("./components/FirstRunWizard", () => ({ FirstRunWizard: () => null, ONBO
 vi.mock("./components/knowledge/NotesEditor", () => ({ NotesEditor: () => null }));
 vi.mock("./components/ThemeProvider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("./components/InboxTab", () => ({ InboxTab: () => <div data-testid="private-mailbox">PRIVATE-MAILBOX-CONTENT</div> }));
-vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChange, onSubmit, onExecutionTargetKindChange, onArtifactDeliverablesChange, isSubmitting, runTarget, onRunTargetChange, harness, onHarnessChange }: {
-  harness?: string; onHarnessChange?: (value: string) => void;
-  runTarget?: "sandbox" | "local"; onRunTargetChange?: (value: "sandbox" | "local") => void;
-  task: string; onTaskChange: (value: string) => void; onSubmit: (event: FormEvent) => void;
-  onExecutionTargetKindChange?: (kind: "repository" | "artifact-workspace") => void; onArtifactDeliverablesChange?: (value: string) => void; isSubmitting?: boolean;
-}) => <form data-testid="task-composer" onSubmit={onSubmit}>
-  <textarea aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
-  <button type="button" onClick={() => { onExecutionTargetKindChange?.("artifact-workspace"); onArtifactDeliverablesChange?.(""); }}>Use automatic workspace</button>
-  <button type="button" onClick={() => onRunTargetChange?.("local")}>Use local computer</button>
-  <output data-testid="selected-runtime">{runTarget}</output>
-  <output data-testid="selected-harness">{harness}</output>
-  <button type="button" onClick={() => onHarnessChange?.("claude-code")}>Choose Claude API</button>
+vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({
+  task, onTaskChange, onSubmit, draft, onDraftChange, isSubmitting,
+}: ComponentProps<typeof import("./components/TaskComposer").TaskComposer>) => <form data-testid="task-composer" onSubmit={onSubmit}>
+  <textarea data-composer-input aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
+  <button type="button" onClick={() => onDraftChange({ executionTargetKind: "artifact-workspace", artifactDeliverables: "" })}>Use automatic workspace</button>
+  <button type="button" onClick={() => onDraftChange({ runTarget: "local" })}>Use local computer</button>
+  <output data-testid="selected-runtime">{draft.runTarget}</output>
+  <output data-testid="selected-harness">{draft.harness}</output>
+  <button type="button" onClick={() => onDraftChange({ harness: "claude-code" })}>Choose Claude API</button>
   <button type="submit" disabled={isSubmitting}>Queue fixture task</button>
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
@@ -78,7 +84,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
         </div>
       ) : null}
-      <textarea aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+      <textarea data-composer-input aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (streaming) { enqueue(); return; }
@@ -97,6 +103,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
   mocks.agent.reconnect.mockClear();
+  mocks.socketAgentName = undefined;
   mocks.suspension = null;
   setSavedLibraryActor("test-operator");
   localStorage.clear();
@@ -402,6 +409,76 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("focuses the chat composer on / in Chat mode", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+    const composer = await screen.findByTestId("chat-composer");
+    await act(async () => {});
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(within(composer).getByRole("textbox"));
+  });
+
+  it("does not ask for chat suggestions on an employee's runtime thread", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const employee = {
+      id: "employee-1",
+      slug: "finance-auditor",
+      version: 1,
+      config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" },
+    };
+    const thread = {
+      id: "thread-budget",
+      name: "Budget review",
+      agentName: "web:test-operator:thread-budget",
+      updatedAt: 123,
+      metadata: { customAgentId: employee.id },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+      if (path.startsWith("/api/sessions") && options?.method !== "POST" && !path.includes("/thread-")) return Response.json({ sessions: [thread] });
+      if (path === "/api/sessions/thread-budget/resume") return Response.json({});
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
+      if (path.includes("/chat-suggestions")) return Response.json({ suggestions: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
+    await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });
+    expect(fetch).not.toHaveBeenCalledWith(chatSuggestionsUrl(thread.agentName), expect.anything());
+  });
+
+  it("keeps work options and unsent text when switching back to chat and into work again", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+
+    const chat = await screen.findByTestId("chat-composer");
+    const draft = () => within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    await waitFor(() => expect(draft().disabled).toBe(false));
+    fireEvent.change(draft(), { target: { value: "Summarize the release notes" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Turn into task" }));
+    const work = await screen.findByTestId("task-composer");
+    fireEvent.click(within(work).getByRole("button", { name: "Use local computer" }));
+    expect(within(work).getByTestId("selected-runtime").textContent).toBe("local");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    const restoredChat = await screen.findByTestId("chat-composer");
+    expect((within(restoredChat).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
+    fireEvent.click(within(restoredChat).getByRole("button", { name: "Turn into task" }));
+
+    const restoredWork = await screen.findByTestId("task-composer");
+    expect(within(restoredWork).getByTestId("selected-runtime").textContent).toBe("local");
+    expect((within(restoredWork).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
   });
 
   it("opens task review from an employee runtime thread and returns the draft to chat", async () => {
@@ -2809,13 +2886,15 @@ describe("bot run outputs across a thread switch", () => {
     // Only the first thread's socket reports this run, but the hook keeps reported runs
     // after the socket changes, as agents/react does.
     const liveRun = { runId: "agent-tool:live-a", toolCallId: "call-a", status: "completed", inputPreview: { task: "Write the brief" } };
+    const lateRun = { ...liveRun, runId: "agent-tool:late-a", inputPreview: { task: "Finish the first brief" } };
+    const nextRun = { ...liveRun, runId: "agent-tool:live-b", inputPreview: { task: "Write the second brief" } };
     mocks.onToolEvents = () => {
       if (mocks.agentName === threadA.agentName && !mocks.tools.runsById[liveRun.runId]) {
         mocks.tools.runsById = { ...mocks.tools.runsById, [liveRun.runId]: liveRun };
       }
     };
     mocks.tools.resetLocalState.mockImplementation(() => { mocks.tools.runsById = {}; });
-    const reviewReads: URL[] = [];
+    const prReads: URL[] = [];
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const parsed = new URL(String(url), "http://localhost");
@@ -2823,19 +2902,38 @@ describe("bot run outputs across a thread switch", () => {
       if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [research] });
       if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [threadA, threadB], defaultSessionId: "default" });
       if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
-      if (parsed.pathname.endsWith("/pr/review")) { reviewReads.push(parsed); return Response.json({ round: null }); }
+      if (/\/pr\/(?:review|status)$/.test(parsed.pathname)) { prReads.push(parsed); return Response.json({ round: null }); }
       if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
       return originalFetch(url, options);
     }));
     try {
-      render(<App />);
-      await waitFor(() => expect(reviewReads.some((read) => read.searchParams.get("session") === THREAD_A)).toBe(true));
+      mocks.socketAgentName = threadA.agentName;
+      const { rerender } = render(<App />);
+      await waitFor(() => expect(prReads.some((read) => read.pathname.endsWith("/pr/review") && read.searchParams.get("session") === THREAD_A)).toBe(true));
 
       fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
       await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
-      await act(async () => { await Promise.resolve(); });
+      mocks.tools.runsById = { [lateRun.runId]: lateRun };
+      rerender(<App />);
+      await act(async () => {});
+      const readLateRun = () => prReads.some((read) => read.pathname.startsWith(`/api/v1/threads/${encodeURIComponent(lateRun.runId)}/pr/`));
+      expect(readLateRun()).toBe(false);
 
-      const liveReads = reviewReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
+      mocks.socketAgentName = threadB.agentName;
+      act(() => {
+        mocks.onIdentityChange?.();
+        rerender(<App />);
+      });
+      expect(readLateRun()).toBe(false);
+
+      mocks.tools.runsById = { [nextRun.runId]: nextRun };
+      rerender(<App />);
+      await waitFor(() => expect(prReads.some((read) =>
+        read.pathname === `/api/v1/threads/${encodeURIComponent(nextRun.runId)}/pr/review` &&
+        read.searchParams.get("session") === THREAD_B,
+      )).toBe(true));
+
+      const liveReads = prReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
       expect(liveReads.map((read) => read.searchParams.get("session"))).toEqual(liveReads.map(() => THREAD_A));
     } finally {
       mocks.onToolEvents = null;

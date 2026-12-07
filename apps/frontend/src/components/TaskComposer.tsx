@@ -46,10 +46,11 @@ import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-
 import { formatBytes } from "../ui-helpers";
 import { AgentConversationEmpty } from "./AgentExperience";
 import type { SavedSkill } from "../saved";
-import { HARNESS_REASONING_EFFORTS, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId, type ReasoningEffort } from "@shiba/shared";
+import { HARNESS_REASONING_EFFORTS, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId } from "@shiba/shared";
 import { hasComposerInput, OUTPUT_QUICK_PICKS, parseArtifactDeliverables } from "../execution-target-input";
 import { describeTaskRoute } from "../supported-task-routes";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import type { ComposerDraft } from "../state/composer-draft";
 
 // Ambient types for browser Web Speech API.
 interface SpeechRecognitionResultItem {
@@ -94,52 +95,25 @@ function getSpeechRecognitionClass(): SpeechRecognitionConstructor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
-/** Model-by-purpose routing controls — the picker's values and its option lists. */
-export interface ModelRoutingControl {
-  codingModel: string;
-  connectionId: string;
-  onCodingModelChange: (value: string) => void;
-  onConnectionChange: (value: string) => void;
-  reasoningEffort: ReasoningEffort | "";
-  onReasoningEffortChange: (value: ReasoningEffort | "") => void;
-  /** Coding-purpose models from /api/model-config (the "auto" floor plus registered connections). */
-  modelSuggestions?: string[];
-  connections?: { id: string; label: string; status: string; service?: string }[];
-}
-
 export interface TaskComposerProps {
+  draft: ComposerDraft;
+  onDraftChange: (patch: Partial<ComposerDraft>) => void;
+  workTargetPicker?: "work" | "execution";
+  showRuntimePicker?: boolean;
+  showProjectPicker?: boolean;
+  showEmployeePicker?: boolean;
   onRepeat?: () => void;
   blockedReason?: string | null;
-  appToolsWork?: boolean;
-  onAppToolsWorkChange?: (value: boolean) => void;
   appToolsWorkIssue?: string | null;
   onOpenEmployeeTools?: () => void;
-  repoUrl: string;
   task: string;
-  baseBranch: string;
-  publishPullRequest: boolean;
-  reviewAfterPublish?: boolean;
-  runSetup?: boolean;
-  onRunSetupChange?: (value: boolean) => void;
   computer?: boolean;
   onComputerChange?: (value: boolean) => void;
-  computerDisplay?: ComputerDisplay;
   computerDisplayOptions?: readonly ComputerDisplay[];
-  onComputerDisplayChange?: (value: ComputerDisplay) => void;
-  attachments?: { name: string; size: number }[];
   attachmentsUploading?: boolean;
   onAttachFiles?: (files: File[]) => void;
   onRemoveAttachment?: (name: string) => void;
-  harness: string;
   /** Paired local computers are verified through the authenticated fleet API. */
-  executionTargetKind?: "repository" | "artifact-workspace";
-  onExecutionTargetKindChange?: (value: "repository" | "artifact-workspace") => void;
-  artifactWorkspaceName?: string;
-  onArtifactWorkspaceNameChange?: (value: string) => void;
-  artifactDeliverables?: string;
-  onArtifactDeliverablesChange?: (value: string) => void;
-  runTarget?: "sandbox" | "local";
-  onRunTargetChange?: (value: "sandbox" | "local") => void;
   localRunAvailable?: boolean;
   localComputers?: ConnectedComputer[];
   targetMachineId?: string;
@@ -147,40 +121,28 @@ export interface TaskComposerProps {
   localComputersLoading?: boolean;
   localComputersError?: string | null;
   onRefreshLocalComputers?: () => void;
-  routing: ModelRoutingControl;
+  modelSuggestions?: string[];
+  connections?: { id: string; label: string; status: string; service?: string }[];
   busy: boolean;
   isSubmitting: boolean;
   clearing: boolean;
-  onRepoUrlChange: (value: string) => void;
   onTaskChange: (value: string) => void;
-  onBaseBranchChange: (value: string) => void;
-  onPublishPullRequestChange: (value: boolean) => void;
-  onReviewAfterPublishChange?: (value: boolean) => void;
-  onHarnessChange: (value: string) => void;
   onSubmit: (event: SyntheticEvent) => void;
   onClear: () => void;
   /** Saved repos + run-history repos for the URL picker. */
   repoSuggestions?: string[];
   /** Your saved skills — toggle them onto the run. */
   skills?: SavedSkill[];
-  selectedSkillIds?: string[];
   onToggleSkill?: (id: string) => void;
   /** Org custom agents from /api/custom-agents */
   customAgents?: { id: string; name: string; slug: string; mascotPreset?: import("@shiba/shared").CustomAgentMascotPreset; look?: import("@shiba/shared").AgentMascotLook; emoji?: string; roleTemplateId?: CustomAgentRoleTemplateId; expectedDeliverables?: readonly string[] }[];
-  customAgentId?: string;
   projects?: { id: string; name: string; purpose: string; defaultCustomAgentId: string | null; defaultHarness: string | null }[];
-  projectContextId?: string;
-  onProjectContextChange?: (id: string) => void;
   onApplyProjectDefaults?: (project: { defaultCustomAgentId: string | null; defaultHarness: string | null }) => void;
   customAgentsLoading?: boolean;
-  onCustomAgentChange?: (id: string) => void;
   /** "docked" = compact bar under the timeline; "hero" = centered empty-state card. */
   variant?: "docked" | "hero";
   agentName?: string;
   examplePrompts?: readonly string[];
-  /** Optional per-run environment variables */
-  envVars?: { name: string; value: string }[];
-  onEnvVarsChange?: (vars: { name: string; value: string }[]) => void;
 }
 
 // Keep everyday API and ChatGPT routes explicit. A pinned or legacy harness
@@ -326,36 +288,23 @@ const inputClass =
   "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-sm text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
 
 export function TaskComposer({
+  draft,
+  onDraftChange,
+  workTargetPicker,
+  showRuntimePicker,
+  showProjectPicker,
+  showEmployeePicker,
   onRepeat,
   blockedReason = null,
-  appToolsWork = false,
-  onAppToolsWorkChange,
   appToolsWorkIssue = null,
   onOpenEmployeeTools,
-  repoUrl,
   task,
-  baseBranch,
-  publishPullRequest,
-  reviewAfterPublish = false,
-  runSetup = false,
   computer = false,
   onComputerChange,
-  computerDisplay,
   computerDisplayOptions = [],
-  onComputerDisplayChange,
-  attachments = [],
   attachmentsUploading = false,
   onAttachFiles,
   onRemoveAttachment,
-  harness,
-  runTarget = "sandbox",
-  executionTargetKind = "repository",
-  onExecutionTargetKindChange,
-  artifactWorkspaceName = "My workspace",
-  onArtifactWorkspaceNameChange,
-  artifactDeliverables = "deliverables/brief.md",
-  onArtifactDeliverablesChange,
-  onRunTargetChange,
   localRunAvailable = false,
   localComputers = [],
   targetMachineId,
@@ -363,39 +312,33 @@ export function TaskComposer({
   localComputersLoading = false,
   localComputersError = null,
   onRefreshLocalComputers,
-  routing,
+  modelSuggestions = [],
+  connections = [],
   busy,
   isSubmitting,
   clearing,
-  onRepoUrlChange,
   onTaskChange,
-  onBaseBranchChange,
-  onPublishPullRequestChange,
-  onReviewAfterPublishChange,
-  onRunSetupChange,
-  onHarnessChange,
   onSubmit,
   onClear,
   repoSuggestions = [],
   skills = [],
-  selectedSkillIds = [],
   onToggleSkill,
   customAgents = [],
-  customAgentId = "",
   customAgentsLoading = false,
   projects = [],
-  projectContextId = "",
-  onProjectContextChange,
   onApplyProjectDefaults,
-  onCustomAgentChange,
   variant = "docked",
   agentName,
   examplePrompts = [],
-  envVars = [],
-  onEnvVarsChange,
 }: TaskComposerProps): JSX.Element {
+  const {
+    appToolsWork, repoUrl, baseBranch, publishPullRequest, reviewAfterPublish, runSetup,
+    computerDisplay, attachments, harness, runTarget, executionTargetKind, artifactWorkspaceName,
+    artifactDeliverables, selectedSkillIds, customAgentId, projectContextId, envVars,
+    codingModel, connectionId, reasoningEffort,
+  } = draft;
   const routeDescription = describeTaskRoute({ runtime: runTarget, workType: executionTargetKind,
-    harness, model: routing.codingModel, connectionId: routing.connectionId, connections: routing.connections ?? [] });
+    harness, model: codingModel, connectionId, connections });
   const localTargetBlocked = runTarget === "local" && (
     !localRunAvailable || !targetMachineId || localComputersLoading || localComputersError !== null
   );
@@ -521,7 +464,7 @@ export function TaskComposer({
   const handleAddEnvVar = () => {
     if (!draftName.trim() && !draftValue) return;
     const next = [...envVars, { name: draftName.trim(), value: draftValue }];
-    onEnvVarsChange?.(next);
+    onDraftChange({ envVars: next });
     setDraftName("");
     setDraftValue("");
   };
@@ -534,12 +477,12 @@ export function TaskComposer({
       name: field === "name" ? val : target.name,
       value: field === "value" ? val : target.value,
     };
-    onEnvVarsChange?.(next);
+    onDraftChange({ envVars: next });
   };
 
   const handleRemoveEnvVar = (index: number) => {
     const next = envVars.filter((_, i) => i !== index);
-    onEnvVarsChange?.(next);
+    onDraftChange({ envVars: next });
   };
 
   const toggle = useCallback(
@@ -641,13 +584,11 @@ export function TaskComposer({
       ? [...harnessBase, { value: harness, label: harness, desc: harness === "claude-subscription" ? "Legacy setup-token; deployment opt-in required" : "Deployment-pinned harness; server validates availability" }]
       : harnessBase;
   const currentHarness = harnessOptions.find((h) => h.value === harness);
-  const connections = routing.connections ?? [];
-  const currentConnection = connections.find((c) => c.id === routing.connectionId);
-  const modelSuggestions = routing.modelSuggestions ?? [];
+  const currentConnection = connections.find((c) => c.id === connectionId);
   const supportedEfforts = HARNESS_REASONING_EFFORTS[harness];
   const selectedEffort =
-    routing.reasoningEffort && supportedEfforts?.includes(routing.reasoningEffort)
-      ? routing.reasoningEffort
+    reasoningEffort && supportedEfforts?.includes(reasoningEffort)
+      ? reasoningEffort
       : "";
 
   const repoSlug = repoSlugOf(repoUrl);
@@ -659,7 +600,7 @@ export function TaskComposer({
   const filteredModels = modelSuggestions.filter((model) =>
     modelFilterLower === "" ? true : model.toLowerCase().includes(modelFilterLower),
   );
-  const modelKnown = routing.codingModel === "" || modelSuggestions.includes(routing.codingModel);
+  const modelKnown = codingModel === "" || modelSuggestions.includes(codingModel);
   const selectedSkills = skills.filter((skill) => selectedSkillIds.includes(skill.id));
   const selectedCustomAgent = customAgents.find((agent) => agent.id === customAgentId);
   const namedEnvVars = envVars.filter((v) => v.name.trim() !== "");
@@ -669,16 +610,16 @@ export function TaskComposer({
     const normalized = normalizeRepositoryInput(url);
     if (!normalized) { setRepoInputError(REPOSITORY_INPUT_ERROR); return; }
     setRepoInputError(null);
-    onRepoUrlChange(normalized);
+    onDraftChange({ repoUrl: normalized });
     setOpen(null);
   };
   const applyBranch = () => {
-    onBaseBranchChange(branchDraft.trim() || "main");
+    onDraftChange({ baseBranch: branchDraft.trim() || "main" });
     setOpen(null);
   };
   const applyCustomModel = () => {
     const next = modelDraft.trim();
-    if (next) routing.onCodingModelChange(next);
+    if (next) onDraftChange({ codingModel: next });
     setOpen(null);
   };
 
@@ -718,7 +659,7 @@ export function TaskComposer({
           sublabel: agent.slug,
           icon: <Bot className="size-3.5 text-[var(--icon-muted)] shrink-0" aria-hidden="true" />,
           onSelect: () => {
-            onCustomAgentChange?.(agent.id);
+            onDraftChange({ customAgentId: agent.id });
           },
         });
       }
@@ -747,14 +688,14 @@ export function TaskComposer({
           sublabel: proj.purpose || "Project context",
           icon: <Home className="size-3.5 text-[var(--icon-muted)] shrink-0" aria-hidden="true" />,
           onSelect: () => {
-            onProjectContextChange?.(proj.id);
+            onDraftChange({ projectContextId: proj.id });
           },
         });
       }
     }
 
     return items;
-  }, [skills, selectedSkillIds, onToggleSkill, customAgents, onCustomAgentChange, repoSuggestions, repoUrl, projects, onProjectContextChange]);
+  }, [skills, selectedSkillIds, onToggleSkill, customAgents, repoSuggestions, repoUrl, projects, onDraftChange]);
 
   const filteredMentionItems = useMemo(() => {
     const q = mentionFilter.trim().toLowerCase();
@@ -787,15 +728,16 @@ export function TaskComposer({
   );
 
 
-  const workTargetPicker = onAppToolsWorkChange ? (
+  const workTargetPickerControl = workTargetPicker === "work" ? (
     <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground-2)]">
       Work target
       <select aria-label="Work target" value={appToolsWork ? "app-tools" : executionTargetKind}
         disabled={isSubmitting || busy}
         onChange={(event) => {
           const value = event.target.value;
-          onAppToolsWorkChange(value === "app-tools");
-          if (value === "repository" || value === "artifact-workspace") onExecutionTargetKindChange?.(value);
+          onDraftChange(value === "artifact-workspace" || value === "repository"
+            ? { appToolsWork: false, executionTargetKind: value }
+            : { appToolsWork: value === "app-tools" });
         }} className={inputClass}>
         <option value="repository">Repository task</option>
         <option value="artifact-workspace">Artifact workspace</option>
@@ -808,9 +750,9 @@ export function TaskComposer({
     <div className={hero ? "flex-1 flex items-center justify-center px-4 py-8" : "w-full"}>
       <form data-testid="task-composer" aria-label="Connected app task composer" onSubmit={handleSubmit}
         className="w-full max-w-[640px] rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-4 flex flex-col gap-3">
-        {workTargetPicker}
+        {workTargetPickerControl}
         <p className="text-xs text-[var(--muted-foreground-2)]">Use this employee’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
-        <textarea ref={textareaRef} aria-label="Task description" value={task}
+        <textarea ref={textareaRef} data-composer-input aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
           placeholder="Describe the outcome using the app resources granted to this employee"
           className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
@@ -829,8 +771,8 @@ export function TaskComposer({
   const connectionControls = (
     <fieldset aria-label="Execution workspace" className="flex min-w-0 flex-col gap-2 border-t border-[var(--border-1)] pt-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        {workTargetPicker}
-        {!onAppToolsWorkChange && onExecutionTargetKindChange ? (
+        {workTargetPickerControl}
+        {workTargetPicker === "execution" ? (
           <Menu open={open === "target"} onOpenChange={menuOpenChange("target")}>
             <Tooltip content="Choose where this task produces its work" side="top">
               <MenuTrigger
@@ -844,7 +786,7 @@ export function TaskComposer({
               </MenuTrigger>
             </Tooltip>
             <MenuContent side="top" align="start" className="w-72">
-              <MenuRadioGroup value={executionTargetKind} onValueChange={(kind) => onExecutionTargetKindChange(kind === "artifact-workspace" ? "artifact-workspace" : "repository")}>
+              <MenuRadioGroup value={executionTargetKind} onValueChange={(kind) => onDraftChange({ executionTargetKind: kind === "artifact-workspace" ? "artifact-workspace" : "repository" })}>
                 <MenuRadioItem value="repository" closeOnSelect className={sdkRowClass}>
                   <FolderGit2 aria-hidden="true" className={menuIconClass} />
                   <span className="flex-1 min-w-0"><span className="block font-medium">Repository</span><span className="block text-[12px] text-[var(--muted-foreground-2)]">Work in an approved GitHub repository</span></span>
@@ -968,12 +910,12 @@ export function TaskComposer({
         </div> : (
           <div className="flex items-center gap-2 rounded-button border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 text-xs text-[var(--fg)]">
             <span className="text-[var(--muted-foreground-2)]">Workspace</span>
-            <input aria-label="Artifact workspace name" maxLength={100} value={artifactWorkspaceName} onChange={(event) => onArtifactWorkspaceNameChange?.(event.target.value)} className="w-28 bg-transparent font-medium focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+            <input aria-label="Artifact workspace name" maxLength={100} value={artifactWorkspaceName} onChange={(event) => onDraftChange({ artifactWorkspaceName: event.target.value })} className="w-28 bg-transparent font-medium focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
           </div>
         )}
 
         {/* Run Target Selector (Cloud / This computer) */}
-        {onRunTargetChange ? (
+        {showRuntimePicker ? (
           <div className="relative">
             <Tooltip content="Execution target (Cloud vs Local)" side="top">
               <button
@@ -1010,7 +952,7 @@ export function TaskComposer({
                   aria-checked={runTarget === "sandbox"}
                   className={menuRowClass}
                   onClick={() => {
-                    onRunTargetChange("sandbox");
+                    onDraftChange({ runTarget: "sandbox" });
                     setOpen(null);
                   }}
                 >
@@ -1032,7 +974,7 @@ export function TaskComposer({
                   disabled={!localRunAvailable || localComputersLoading}
                   className={menuRowClass}
                   onClick={() => {
-                    onRunTargetChange("local");
+                    onDraftChange({ runTarget: "local" });
                     if (localComputers.length <= 1) setOpen(null);
                   }}
                 >
@@ -1056,7 +998,7 @@ export function TaskComposer({
                       disabled={localComputersLoading}
                       onChange={(event) => {
                         onTargetMachineChange(event.target.value);
-                        onRunTargetChange("local");
+                        onDraftChange({ runTarget: "local" });
                       }}
                       className={inputClass}>
                       <option value="" disabled>Choose a paired computer</option>
@@ -1095,13 +1037,13 @@ export function TaskComposer({
               </span>
             </span>
           </label>
-          {computer && onComputerDisplayChange ? (
+          {computer && computerDisplayOptions.length > 0 ? (
             <label className="flex min-h-11 items-center gap-2 text-[var(--muted-foreground-1)]">
               Display
               <select
                 aria-label="Cloud computer display size"
                 value={computerDisplay ?? computerDisplayOptions[1] ?? computerDisplayOptions[0]}
-                onChange={(event) => onComputerDisplayChange(event.target.value as ComputerDisplay)}
+                onChange={(event) => onDraftChange({ computerDisplay: event.target.value as ComputerDisplay })}
                 className={inputClass}
               >
                 {computerDisplayOptions.map((display) => <option key={display} value={display}>{display.replace("x", "×")}</option>)}
@@ -1118,7 +1060,7 @@ export function TaskComposer({
             id={idFor("artifact-deliverables")}
             aria-label="Artifact deliverables"
             value={artifactDeliverables}
-            onChange={(event) => onArtifactDeliverablesChange?.(event.target.value)}
+            onChange={(event) => onDraftChange({ artifactDeliverables: event.target.value })}
             rows={2}
             className={`${inputClass} resize-y font-mono`}
             placeholder="deliverables/brief.md"
@@ -1126,7 +1068,7 @@ export function TaskComposer({
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Output quick picks">
             {OUTPUT_QUICK_PICKS.map((pick) => (
               <button key={pick.path} type="button" className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[12px] text-[var(--fg)] hover:bg-[var(--card)]"
-                onClick={() => onArtifactDeliverablesChange?.(pick.path)}>
+                onClick={() => onDraftChange({ artifactDeliverables: pick.path })}>
                 {pick.label}
               </button>
             ))}
@@ -1172,10 +1114,10 @@ export function TaskComposer({
       {blockedReason ? <p role="status" className="text-xs text-[var(--warning-fg)]">{blockedReason}</p> : null}
       {onRepeat ? <button type="button" disabled={!task.trim() || busy || isSubmitting} className={`${pillClass} w-fit`} onClick={onRepeat}>Repeat this…</button> : null}
       {/* Main Textarea */}
-      {onProjectContextChange ? (
+      {showProjectPicker ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="text-[var(--muted-foreground-2)]" htmlFor={idFor("project-context")}>Project context</label>
-          <select id={idFor("project-context")} aria-label="Project context" value={projectContextId} onChange={(event) => onProjectContextChange(event.target.value)} className="max-w-64 bg-[var(--secondary)] px-2 py-1 text-[var(--fg)]">
+          <select id={idFor("project-context")} aria-label="Project context" value={projectContextId} onChange={(event) => onDraftChange({ projectContextId: event.target.value })} className="max-w-64 bg-[var(--secondary)] px-2 py-1 text-[var(--fg)]">
             <option value="">No project context</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
@@ -1184,9 +1126,10 @@ export function TaskComposer({
         </div>
       ) : null}
 
-      <input type="checkbox" checked={publishPullRequest} onChange={(e) => onPublishPullRequestChange(e.target.checked)} className="sr-only" aria-label="Create pull request" tabIndex={-1} /><span className="sr-only">Create PR OpenCode {harness}</span>
+      <input type="checkbox" checked={publishPullRequest} onChange={(e) => onDraftChange({ publishPullRequest: e.target.checked })} className="sr-only" aria-label="Create pull request" tabIndex={-1} /><span className="sr-only">Create PR OpenCode {harness}</span>
       <textarea
         ref={textareaRef}
+        data-composer-input
         value={task}
         onChange={(event) => onTaskChange(event.target.value)}
         onKeyDown={handleKeyDown}
@@ -1515,7 +1458,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 role="menuitemcheckbox"
                 aria-checked={publishPullRequest}
                 className="flex items-center gap-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary-hover)] p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                onClick={() => onPublishPullRequestChange(!publishPullRequest)}
+                onClick={() => onDraftChange({ publishPullRequest: !publishPullRequest })}
               >
                 <GitPullRequest aria-hidden="true" className={menuIconClass} />
                 <span className="flex-1">Create pull request <span className="sr-only">Create PR</span></span>
@@ -1530,7 +1473,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   aria-checked={reviewAfterPublish}
                   aria-label="Read-only review after publish"
                   className="flex items-center gap-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary-hover)] p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                  onClick={() => onReviewAfterPublishChange?.(!reviewAfterPublish)}
+                  onClick={() => onDraftChange({ reviewAfterPublish: !reviewAfterPublish })}
                 >
                   <span className="flex-1">Read-only review after publish</span>
                   {reviewAfterPublish ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
@@ -1543,7 +1486,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 aria-checked={runSetup}
                 aria-label="Run repo setup"
                 className="flex items-center gap-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary-hover)] p-1.5 rounded-button transition-colors cursor-pointer text-left"
-                onClick={() => onRunSetupChange?.(!runSetup)}
+                onClick={() => onDraftChange({ runSetup: !runSetup })}
               >
                 <span className="flex-1 min-w-0">
                   <span className="block">Run repo setup</span>
@@ -1554,7 +1497,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                 {runSetup ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
               </button> : null}
 
-              {onCustomAgentChange ? (
+              {showEmployeePicker ? (
                 <div className="border-t border-[var(--border-1)] pt-2 flex flex-col gap-1.5">
                   <span className="text-xs text-[var(--muted-foreground-1)]">Employee</span>
                   <button
@@ -1566,7 +1509,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                         ? "bg-[var(--secondary-hover)] font-medium text-[var(--fg)]"
                         : "text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)]"
                     }`}
-                    onClick={() => onCustomAgentChange("")}
+                    onClick={() => onDraftChange({ customAgentId: "" })}
                   >
                     <AgentAvatar id="shiba" name="Shiba" size={24} decorative /><span className="flex-1 truncate">Shiba</span>
                     {customAgentId === "" ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
@@ -1582,7 +1525,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                           ? "bg-[var(--secondary-hover)] font-medium text-[var(--fg)]"
                           : "text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)]"
                       }`}
-                      onClick={() => onCustomAgentChange(agent.id)}
+                      onClick={() => onDraftChange({ customAgentId: agent.id })}
                     >
                       <span className="flex-1 truncate text-left">
                         {agent.emoji ? `${agent.emoji} ` : ""}
@@ -1608,7 +1551,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                         opt.value === harness ? "bg-[var(--secondary-hover)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-1)] hover:bg-[var(--secondary)]"
                       }`}
                       onClick={() => {
-                        onHarnessChange(opt.value);
+                        onDraftChange({ harness: opt.value });
                       }}
                     >
                       <Bot aria-hidden="true" className="size-3.5 text-[var(--icon-muted)] shrink-0" />
@@ -1626,8 +1569,8 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
         <div className="relative">
           <Tooltip
             content={
-              routing.codingModel
-                ? `Model: ${routing.codingModel}${currentConnection ? ` via ${currentConnection.label}` : ""}`
+              codingModel
+                ? `Model: ${codingModel}${currentConnection ? ` via ${currentConnection.label}` : ""}`
                 : "Coding model — deployment default"
             }
             side="top"
@@ -1637,18 +1580,18 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               id={idFor("model-button")}
               aria-haspopup="menu"
               aria-expanded={open === "model"}
-              aria-label={`Model: ${routing.codingModel || "Auto"}`}
+              aria-label={`Model: ${codingModel || "Auto"}`}
               onClick={() => toggle("model")}
               className={`${pillClass} border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--fg)]`}
             >
-              {routing.codingModel.toLowerCase().includes("claude") ||
-              routing.codingModel.toLowerCase().includes("anthropic") ? (
+              {codingModel.toLowerCase().includes("claude") ||
+              codingModel.toLowerCase().includes("anthropic") ? (
                 <AnthropicIcon className="size-3.5 text-[var(--icon-muted)] shrink-0" />
               ) : (
                 <Cpu aria-hidden="true" className="size-3.5 text-[var(--icon-muted)] shrink-0" />
               )}
               <span className={`${pillLabelClass} font-mono`}>
-                {routing.codingModel ? modelTail(routing.codingModel) : "Auto"}
+                {codingModel ? modelTail(codingModel) : "Auto"}
               </span>
               {chevron}
             </button>
@@ -1675,16 +1618,16 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               <button
                 type="button"
                 role="menuitemradio"
-                aria-checked={routing.codingModel === ""}
+                aria-checked={codingModel === ""}
                 className={menuRowClass}
                 onClick={() => {
-                  routing.onCodingModelChange("");
+                  onDraftChange({ codingModel: "" });
                   setOpen(null);
                 }}
               >
                 <Cpu aria-hidden="true" className={menuIconClass} />
                 <span className="flex-1 font-medium">Auto — deployment default</span>
-                {routing.codingModel === "" ? (
+                {codingModel === "" ? (
                   <Check aria-hidden="true" className={menuCheckClass} />
                 ) : null}
               </button>
@@ -1696,15 +1639,15 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                       key={model}
                       type="button"
                       role="menuitemradio"
-                      aria-checked={model === routing.codingModel}
+                      aria-checked={model === codingModel}
                       className={`${menuRowClass} font-mono`}
                       onClick={() => {
-                        routing.onCodingModelChange(model);
+                        onDraftChange({ codingModel: model });
                         setOpen(null);
                       }}
                     >
                       <span className="flex-1 truncate text-left">{model}</span>
-                      {model === routing.codingModel ? (
+                      {model === codingModel ? (
                         <Check aria-hidden="true" className={menuCheckClass} />
                       ) : null}
                     </button>
@@ -1718,12 +1661,12 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   <button
                     type="button"
                     role="menuitemradio"
-                    aria-checked={routing.connectionId === ""}
+                    aria-checked={connectionId === ""}
                     className={menuRowClass}
-                    onClick={() => routing.onConnectionChange("")}
+                    onClick={() => onDraftChange({ connectionId: "" })}
                   >
                     <span className="flex-1">Auto route</span>
-                    {routing.connectionId === "" ? (
+                    {connectionId === "" ? (
                       <Check aria-hidden="true" className={menuCheckClass} />
                     ) : null}
                   </button>
@@ -1732,12 +1675,12 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                       key={connection.id}
                       type="button"
                       role="menuitemradio"
-                      aria-checked={connection.id === routing.connectionId}
+                      aria-checked={connection.id === connectionId}
                       className={menuRowClass}
-                      onClick={() => routing.onConnectionChange(connection.id)}
+                      onClick={() => onDraftChange({ connectionId: connection.id })}
                     >
                       <span className="flex-1 truncate">{connection.label}</span>
-                      {connection.id === routing.connectionId ? (
+                      {connection.id === connectionId ? (
                         <Check aria-hidden="true" className={menuCheckClass} />
                       ) : null}
                     </button>
@@ -1775,7 +1718,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               </div>
               {!modelKnown ? (
                 <p className="text-[12px] text-[var(--muted-foreground-2)]">
-                  Current: <span className="font-mono">{routing.codingModel}</span> (custom)
+                  Current: <span className="font-mono">{codingModel}</span> (custom)
                 </p>
               ) : null}
             </div>
@@ -1806,7 +1749,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
               </MenuTrigger>
             </Tooltip>
             <MenuContent side="top" align="start" className="w-44">
-              <MenuRadioGroup value={selectedEffort} onValueChange={(level) => routing.onReasoningEffortChange(supportedEfforts.find((option) => option === level) ?? "")}>
+              <MenuRadioGroup value={selectedEffort} onValueChange={(level) => onDraftChange({ reasoningEffort: supportedEfforts.find((option) => option === level) ?? "" })}>
                 <MenuRadioItem value="" closeOnSelect className={sdkRowClass}>
                   <span className="flex-1 truncate text-left">Default</span>
                 </MenuRadioItem>

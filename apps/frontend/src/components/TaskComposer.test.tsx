@@ -1,36 +1,24 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { type ComposerDraft, createComposerDraft } from "../state/composer-draft";
 import { TaskComposer, type TaskComposerProps } from "./TaskComposer";
 
 afterEach(() => cleanup());
 
-const routing = {
-  codingModel: "",
-  connectionId: "",
-  reasoningEffort: "" as const,
-  onCodingModelChange: vi.fn(),
-  onConnectionChange: vi.fn(),
-  onReasoningEffortChange: vi.fn(),
-};
-
-function renderComposer(variant: "hero" | "docked", overrides: Partial<TaskComposerProps> = {}) {
+function renderComposer(
+  variant: "hero" | "docked",
+  { draft, ...overrides }: Omit<Partial<TaskComposerProps>, "draft"> & { draft?: Partial<ComposerDraft> } = {},
+) {
   render(
     <TaskComposer
-      repoUrl={overrides.repoUrl ?? ""}
-      task={overrides.task ?? ""}
-      baseBranch="main"
-      publishPullRequest={false}
-      harness="opencode"
-      routing={routing}
+      draft={createComposerDraft({ reviewAfterPublish: false, ...draft })}
+      task=""
       busy={false}
       isSubmitting={false}
       clearing={false}
-      onRepoUrlChange={vi.fn()}
+      onDraftChange={vi.fn()}
       onTaskChange={vi.fn()}
-      onBaseBranchChange={vi.fn()}
-      onPublishPullRequestChange={vi.fn()}
-      onHarnessChange={vi.fn()}
       onSubmit={vi.fn()}
       onClear={vi.fn()}
       variant={variant}
@@ -42,7 +30,7 @@ function renderComposer(variant: "hero" | "docked", overrides: Partial<TaskCompo
 describe("TaskComposer", () => {
   it("normalizes repository shorthand and keeps invalid input errors in the picker", () => {
     const change = vi.fn();
-    renderComposer("hero", {onRepoUrlChange: change});
+    renderComposer("hero", { onDraftChange: change });
     fireEvent.click(screen.getByRole("button", {name: "Project: Select repository"}));
     const input = screen.getByRole("textbox", {name: "Repository"});
     fireEvent.change(input, {target: {value: "https://evil.com/a/b"}});
@@ -51,11 +39,11 @@ describe("TaskComposer", () => {
     expect(change).not.toHaveBeenCalled();
     fireEvent.change(input, {target: {value: "opentoolsorg/shiba"}});
     fireEvent.click(screen.getByRole("button", {name: "Use"}));
-    expect(change).toHaveBeenCalledWith("https://github.com/opentoolsorg/shiba");
+    expect(change).toHaveBeenCalledWith({ repoUrl: "https://github.com/opentoolsorg/shiba" });
   });
 
   it("closes the runtime menu on its trigger pointer/click sequence and on outside activation", () => {
-    renderComposer("docked", { repoUrl: "https://github.com/example/work", task: "Prepare a report", onRunTargetChange: vi.fn() });
+    renderComposer("docked", { draft: { repoUrl: "https://github.com/example/work" }, task: "Prepare a report", showRuntimePicker: true });
     const trigger = screen.getByRole("button", { name: "Run on: Cloud" });
     fireEvent.click(trigger);
     expect(screen.getByRole("menuitemradio", { name: /Cloud \(Sandbox\)/ })).toBeTruthy();
@@ -69,7 +57,7 @@ describe("TaskComposer", () => {
   });
   it("places repository and execution target below the prompt and send controls", () => {
     const onSubmit = vi.fn();
-    renderComposer("hero", { task: "Write a market report", onRunTargetChange: vi.fn(), onSubmit });
+    renderComposer("hero", { task: "Write a market report", showRuntimePicker: true, onSubmit });
     const prompt = screen.getByRole("textbox", { name: "Task description" });
     const send = screen.getByRole("button", { name: "Send task" });
     const repo = screen.getByRole("button", { name: "Project: Select repository" });
@@ -87,26 +75,24 @@ describe("TaskComposer", () => {
 
   it("keeps the work target available and explains a blocked submission", () => {
     const onSubmit = vi.fn();
-    const onAppToolsWorkChange = vi.fn();
-    const onExecutionTargetKindChange = vi.fn();
-    renderComposer("docked", { repoUrl: "https://github.com/example/work", task: "Prepare a brief",
+    const onDraftChange = vi.fn();
+    renderComposer("docked", { draft: { repoUrl: "https://github.com/example/work" }, task: "Prepare a brief",
       blockedReason: "Review the saved first task before sending.", onSubmit,
-      onAppToolsWorkChange, onExecutionTargetKindChange });
+      workTargetPicker: "work", onDraftChange });
     expect(screen.getByRole("status").textContent).toBe("Review the saved first task before sending.");
     expect(screen.getByRole("button", { name: "Send task" }).hasAttribute("disabled")).toBe(true);
     fireEvent.submit(screen.getByRole("form", { name: "Task composer" }));
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole("combobox", { name: "Work target" }), { target: { value: "artifact-workspace" } });
-    expect(onAppToolsWorkChange).toHaveBeenCalledWith(false);
-    expect(onExecutionTargetKindChange).toHaveBeenCalledWith("artifact-workspace");
+    expect(onDraftChange).toHaveBeenCalledWith({ appToolsWork: false, executionTargetKind: "artifact-workspace" });
   });
 
   it("preserves the selected employee in configuration without a bot identity line in the prompt", () => {
-    const onCustomAgentChange = vi.fn();
+    const onDraftChange = vi.fn();
     const onSubmit = vi.fn();
-    renderComposer("docked", { repoUrl: "https://github.com/example/work", task: "Prepare a launch brief",
-      customAgentId: "marketing", customAgents: [{ id: "marketing", name: "Marketing bot", slug: "marketing" }],
-      onCustomAgentChange, onSubmit });
+    renderComposer("docked", { draft: { repoUrl: "https://github.com/example/work", customAgentId: "marketing" }, task: "Prepare a launch brief",
+      customAgents: [{ id: "marketing", name: "Marketing bot", slug: "marketing" }],
+      showEmployeePicker: true, onDraftChange, onSubmit });
     expect(screen.queryByText(/Bot:/)).toBeNull();
     expect(screen.queryByText("Marketing bot")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Thread configuration" }));
@@ -114,7 +100,7 @@ describe("TaskComposer", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Thread configuration" }));
     fireEvent.click(screen.getByRole("button", { name: "Send task" }));
-    expect(onCustomAgentChange).not.toHaveBeenCalled();
+    expect(onDraftChange).not.toHaveBeenCalled();
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
@@ -152,7 +138,7 @@ describe("TaskComposer", () => {
   });
 
   it("returns environment editor focus to its menu or chip opener on Escape", () => {
-    renderComposer("docked", { envVars: [{ name: "REPORT_TOPIC", value: "Launch" }], onEnvVarsChange: vi.fn() });
+    renderComposer("docked", { draft: { envVars: [{ name: "REPORT_TOPIC", value: "Launch" }] } });
     const add = screen.getByRole("button", { name: "Add to message" });
     const chip = screen.getByRole("button", { name: "1 environment variable attached" });
     fireEvent.click(add);
@@ -184,7 +170,7 @@ describe("TaskComposer", () => {
   });
 
   it("uses the selected profile slug rather than a custom name for the empty-state role", () => {
-    renderComposer("hero", { agentName: "Evidence partner", customAgentId: "research-1", customAgents: [{ id: "research-1", name: "Evidence partner", slug: "research-bot" }] });
+    renderComposer("hero", { agentName: "Evidence partner", draft: { customAgentId: "research-1" }, customAgents: [{ id: "research-1", name: "Evidence partner", slug: "research-bot" }] });
     expect(screen.getByRole("heading", { name: "Evidence partner" })).toBeTruthy();
     expect(document.querySelector('[data-employee-role="research"]')).toBeTruthy();
     expect(document.querySelector('[data-employee-role="custom"]')).toBeNull();
@@ -228,18 +214,18 @@ describe("TaskComposer", () => {
 
 
   it("lets a user select project context and explicitly apply its employee defaults", () => {
-    const onProjectContextChange = vi.fn();
+    const onDraftChange = vi.fn();
     const onApplyProjectDefaults = vi.fn();
     renderComposer("docked", {
       task: "Fix launch issue",
-      repoUrl: "https://github.com/example/project",
-      projectContextId: "memproj_aaaaaaaaaaaaaaaaaaaaaaaa",
+      draft: { repoUrl: "https://github.com/example/project", projectContextId: "memproj_aaaaaaaaaaaaaaaaaaaaaaaa" },
       projects: [{ id: "memproj_aaaaaaaaaaaaaaaaaaaaaaaa", name: "Launch", purpose: "Release project", defaultCustomAgentId: "employee-1", defaultHarness: "opencode" }],
-      onProjectContextChange,
+      showProjectPicker: true,
+      onDraftChange,
       onApplyProjectDefaults,
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Project context" }), { target: { value: "memproj_aaaaaaaaaaaaaaaaaaaaaaaa" } });
-    expect(onProjectContextChange).toHaveBeenCalledWith("memproj_aaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(onDraftChange).toHaveBeenCalledWith({ projectContextId: "memproj_aaaaaaaaaaaaaaaaaaaaaaaa" });
     expect(onApplyProjectDefaults).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Apply project defaults" }));
     expect(onApplyProjectDefaults).toHaveBeenCalledWith({ defaultCustomAgentId: "employee-1", defaultHarness: "opencode" });
@@ -247,12 +233,9 @@ describe("TaskComposer", () => {
 
   it("allows an artifact-workspace draft without a GitHub repository and keeps connected-app unavailable", () => {
     renderComposer("docked", {
-      executionTargetKind: "artifact-workspace",
-      onExecutionTargetKindChange: vi.fn(),
-      artifactWorkspaceName: "Quarterly planning",
-      artifactDeliverables: "deliverables/brief.md",
+      draft: { executionTargetKind: "artifact-workspace", artifactWorkspaceName: "Quarterly planning", artifactDeliverables: "deliverables/brief.md" },
+      workTargetPicker: "execution",
       task: "Draft a grounded product brief",
-      repoUrl: "",
     });
     expect(screen.getByRole("button", { name: "Work in: Artifact workspace" })).toBeTruthy();
     expect(screen.getByText("Outputs are saved in an artifact workspace. No repository required.")).toBeTruthy();
@@ -267,17 +250,15 @@ describe("TaskComposer", () => {
 
   it("blocks unsafe artifact output paths before a task can be sent", () => {
     renderComposer("docked", {
-      executionTargetKind: "artifact-workspace",
-      artifactDeliverables: "../secrets.md",
+      draft: { executionTargetKind: "artifact-workspace", artifactDeliverables: "../secrets.md" },
       task: "Draft a brief",
-      repoUrl: "",
     });
     expect((screen.getByRole("button", { name: "Send task" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("quick picks fill the expected deliverables with a sensible filename", () => {
-    const onArtifactDeliverablesChange = vi.fn();
-    renderComposer("docked", { executionTargetKind: "artifact-workspace", artifactDeliverables: "", onArtifactDeliverablesChange, task: "Quarterly numbers", repoUrl: "" });
+    const onDraftChange = vi.fn();
+    renderComposer("docked", { draft: { executionTargetKind: "artifact-workspace", artifactDeliverables: "" }, onDraftChange, task: "Quarterly numbers" });
     for (const [label, path] of [
       ["Report (Markdown)", "report.md"],
       ["Dashboard (HTML)", "dashboard.html"],
@@ -287,13 +268,13 @@ describe("TaskComposer", () => {
       ["PDF", "report.pdf"],
     ] as const) {
       fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(onArtifactDeliverablesChange).toHaveBeenLastCalledWith(path);
+      expect(onDraftChange).toHaveBeenLastCalledWith({ artifactDeliverables: path });
     }
   });
 
   it.each(["", " \n\t"])("submits an ephemeral artifact task with an automatic output bundle (%j)", (artifactDeliverables) => {
     const onSubmit = vi.fn();
-    renderComposer("docked", { executionTargetKind: "artifact-workspace", artifactDeliverables, task: "Draft a brief", repoUrl: "", onSubmit });
+    renderComposer("docked", { draft: { executionTargetKind: "artifact-workspace", artifactDeliverables }, task: "Draft a brief", onSubmit });
     expect(screen.getByRole("button", { name: "Send task" }).hasAttribute("disabled")).toBe(false);
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Task description" }), { key: "Enter", ctrlKey: true });
     expect(onSubmit).toHaveBeenCalledOnce();
@@ -301,7 +282,7 @@ describe("TaskComposer", () => {
 
   it("submits valid artifact input with Ctrl+Enter without requiring a repository", () => {
     const onSubmit = vi.fn();
-    renderComposer("docked", { executionTargetKind: "artifact-workspace", artifactDeliverables: "reports/brief.md", task: "Draft a brief", repoUrl: "", onSubmit });
+    renderComposer("docked", { draft: { executionTargetKind: "artifact-workspace", artifactDeliverables: "reports/brief.md" }, task: "Draft a brief", onSubmit });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Task description" }), { key: "Enter", ctrlKey: true });
     expect(onSubmit).toHaveBeenCalledOnce();
   });
@@ -320,7 +301,7 @@ describe("TaskComposer", () => {
   });
 
   it("renders the effort chip for claude-code and lists options on open", () => {
-    renderComposer("docked", { harness: "claude-code" });
+    renderComposer("docked", { draft: { harness: "claude-code" } });
     const chip = screen.getByRole("button", { name: "Reasoning effort: default" });
     expect(chip).toBeTruthy();
     expect(chip.textContent).toContain("Effort");
@@ -331,29 +312,26 @@ describe("TaskComposer", () => {
   });
 
   it("does not render the effort chip for an unsupported harness like devin", () => {
-    renderComposer("docked", { harness: "devin" });
+    renderComposer("docked", { draft: { harness: "devin" } });
     expect(screen.queryByRole("button", { name: /reasoning effort/i })).toBeNull();
   });
 
-  it("calls onReasoningEffortChange with high when High is clicked", () => {
-    const onReasoningEffortChange = vi.fn();
+  it("patches reasoning effort when High is clicked", () => {
+    const onDraftChange = vi.fn();
     renderComposer("docked", {
-      harness: "claude-code",
-      routing: {
-        ...routing,
-        onReasoningEffortChange,
-      },
+      draft: { harness: "claude-code" },
+      onDraftChange,
     });
     const chip = screen.getByRole("button", { name: "Reasoning effort: default" });
     fireEvent.click(chip);
     const highOption = screen.getByRole("menuitemradio", { name: "High" });
     fireEvent.click(highOption);
-    expect(onReasoningEffortChange).toHaveBeenCalledWith("high");
+    expect(onDraftChange).toHaveBeenCalledWith({ reasoningEffort: "high" });
   });
 
   it("opens Environment variables from the + menu and handles adding a variable", () => {
-    const onEnvVarsChange = vi.fn();
-    renderComposer("docked", { onEnvVarsChange });
+    const onDraftChange = vi.fn();
+    renderComposer("docked", { onDraftChange });
     const addBtn = screen.getByRole("button", { name: "Add to message" });
     fireEvent.click(addBtn);
     const envMenuItem = screen.getByRole("menuitem", { name: "Environment variables" });
@@ -370,14 +348,14 @@ describe("TaskComposer", () => {
     const addVarBtn = screen.getByRole("button", { name: "Add variable" });
     fireEvent.click(addVarBtn);
 
-    expect(onEnvVarsChange).toHaveBeenCalledWith([{ name: "API_KEY", value: "secret123" }]);
+    expect(onDraftChange).toHaveBeenCalledWith({ envVars: [{ name: "API_KEY", value: "secret123" }] });
   });
 
   it("shows count chip when named env vars exist and clicking it opens the editor", () => {
-    const onEnvVarsChange = vi.fn();
+    const onDraftChange = vi.fn();
     renderComposer("docked", {
-      envVars: [{ name: "DATABASE_URL", value: "secret" }],
-      onEnvVarsChange,
+      draft: { envVars: [{ name: "DATABASE_URL", value: "secret" }] },
+      onDraftChange,
     });
     const chip = screen.getByRole("button", { name: "1 environment variable attached" });
     expect(chip.textContent).toContain("ENV ×1");
@@ -386,12 +364,12 @@ describe("TaskComposer", () => {
     const removeBtn = screen.getByRole("button", { name: "Remove DATABASE_URL" });
     expect(removeBtn).toBeTruthy();
     fireEvent.click(removeBtn);
-    expect(onEnvVarsChange).toHaveBeenCalledWith([]);
+    expect(onDraftChange).toHaveBeenCalledWith({ envVars: [] });
   });
 
-  it("opening Thread configuration shows the Run repo setup checkbox, and toggling it calls onRunSetupChange(true)", () => {
-    const onRunSetupChange = vi.fn();
-    renderComposer("docked", { onRunSetupChange });
+  it("shows the Run repo setup checkbox and patches the choice when toggled", () => {
+    const onDraftChange = vi.fn();
+    renderComposer("docked", { onDraftChange });
     const configBtn = screen.getByRole("button", { name: "Thread configuration" });
     fireEvent.click(configBtn);
 
@@ -401,7 +379,7 @@ describe("TaskComposer", () => {
     expect(screen.getByText("Runs .shiba/setup.json initialize before the agent")).toBeTruthy();
 
     fireEvent.click(setupCheckbox);
-    expect(onRunSetupChange).toHaveBeenCalledWith(true);
+    expect(onDraftChange).toHaveBeenCalledWith({ runSetup: true });
   });
 
   describe("voice dictation", () => {
@@ -527,13 +505,13 @@ describe("TaskComposer", () => {
   });
 
   it("shows an unavailable saved bot and prevents a silent fallback to the standard agent", () => {
-    renderComposer("docked", { customAgentId: "deleted-bot", repoUrl: "https://github.com/example/a", task: "Fix login" });
+    renderComposer("docked", { draft: { customAgentId: "deleted-bot", repoUrl: "https://github.com/example/a" }, task: "Fix login" });
     expect(screen.getByRole("status").textContent).toContain("Employee unavailable");
     expect(screen.getByRole("button", { name: "Send task" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("distinguishes a loading employee from a deleted bot", () => {
-    renderComposer("docked", { customAgentId: "pending-bot", customAgentsLoading: true });
+    renderComposer("docked", { draft: { customAgentId: "pending-bot" }, customAgentsLoading: true });
     expect(screen.getByRole("status").textContent).toContain("Loading employee");
     expect(screen.queryByText(/Employee unavailable/)).toBeNull();
   });
@@ -563,7 +541,7 @@ describe("TaskComposer", () => {
     it("a chip renders name and size and its remove button calls onRemoveAttachment", () => {
       const onRemoveAttachment = vi.fn();
       renderComposer("docked", {
-        attachments: [{ name: "a.txt", size: 5 }],
+        draft: { attachments: [{ name: "a.txt", size: 5, sha256: "a".repeat(64) }] },
         onRemoveAttachment,
       });
       expect(screen.getByText("a.txt")).toBeTruthy();
@@ -577,7 +555,7 @@ describe("TaskComposer", () => {
 
     it("blocks file picking, form submission and keyboard submission during uploads", () => {
       const onSubmit = vi.fn();
-      renderComposer("docked", { task: "Read the attachment", repoUrl: "https://github.com/o/r", attachmentsUploading: true, onAttachFiles: vi.fn(), onSubmit });
+      renderComposer("docked", { task: "Read the attachment", draft: { repoUrl: "https://github.com/o/r" }, attachmentsUploading: true, onAttachFiles: vi.fn(), onSubmit });
       const send = screen.getByRole("button", { name: "Send task" }) as HTMLButtonElement;
       expect(send.disabled).toBe(true);
       expect((screen.getByRole("button", { name: "Attach files" }) as HTMLButtonElement).disabled).toBe(true);
