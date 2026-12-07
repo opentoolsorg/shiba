@@ -44,6 +44,7 @@ export function enableChecklist(scope: string, firstTaskStarted: boolean) {
     done: firstTaskStarted ? [...new Set<ChecklistItemId>([...current.done, "first-task"])] : current.done });
 }
 
+<<<<<<< HEAD
 /** Team workspaces lead with inviting people; solo accounts start with the first task. */
 export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLIST_ITEMS[number][] {
   if (!teamFirst) return CHECKLIST_ITEMS;
@@ -52,6 +53,25 @@ export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLI
 }
 
 /** Real events complete items too: an item is done the moment its backing state exists. */
+||||||| parent of e12079ee (feat(onboarding): order invite-a-teammate first for team workspaces and complete it only on a created invitation)
+/** Clicking is not the only way an item completes: real workspace state counts too. */
+=======
+/** Team workspaces lead with inviting people; solo accounts start with the first task. */
+export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLIST_ITEMS[number][] {
+  if (!teamFirst) return CHECKLIST_ITEMS;
+  const invite = CHECKLIST_ITEMS.find((item) => item.id === "invite")!;
+  return [invite, ...CHECKLIST_ITEMS.filter((item) => item.id !== "invite")];
+}
+
+/** Real events complete items too: an item is done the moment its backing state exists. */
+export function markChecklistDone(scope: string, id: ChecklistItemId) {
+  const current = readChecklist(scope);
+  if (current.done.includes(id)) return;
+  writeChecklist(scope, { ...current, done: [...current.done, id] });
+}
+
+/** Clicking is not the only way an item completes: real workspace state counts too. */
+>>>>>>> e12079ee (feat(onboarding): order invite-a-teammate first for team workspaces and complete it only on a created invitation)
 export function markChecklistDone(scope: string, id: ChecklistItemId) {
   const current = readChecklist(scope);
   // Completing a real setup step surfaces the remaining steps; a dismissed checklist stays hidden.
