@@ -16,7 +16,7 @@ import type { Env } from "../src/env.js";
 import { handleAutomations } from "../src/v1/automations.js";
 import type { V1Context } from "../src/v1/context.js";
 import { handleMcp } from "../src/v1/mcp.js";
-import { handleRepositories } from "../src/v1/repositories.js";
+import { handleApiV1 } from "../src/api/v1/index.js";
 import { externalMcpD1 } from "./fixtures/external-mcp-schema.js";
 
 function makeDo() {
@@ -63,6 +63,8 @@ function stubGitHub(routes: Record<string, unknown>) {
   return fetchMock;
 }
 
+const handleRepositories = (ctx: V1Context) => handleApiV1(ctx.request, { env: ctx.env, principal: ctx.principal, forward: ctx.forward });
+
 const repo = { id: 42, full_name: "acme/repo", default_branch: "main", private: true, clone_url: "https://github.com/acme/repo.git", language: "TypeScript" };
 const PROJECT = encodeURIComponent("https://github.com/acme/repo");
 
@@ -70,7 +72,7 @@ afterEach(() => { vi.unstubAllGlobals(); queued.length = 0; });
 
 describe("v1 P3a handlers", () => {
   it("return null for unrelated paths", async () => {
-    for (const handler of [handleRepositories, handleMcp, handleAutomations]) expect(await handler(fixture("/threads/r1/runs").ctx)).toBeNull();
+    for (const handler of [handleRepositories, handleMcp, handleAutomations]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
     expect(await handleRepositories(fixture("/source-control/github/installations/1/branches").ctx)).toBeNull();
   });
 

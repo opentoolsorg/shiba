@@ -5,7 +5,7 @@ import {
   formatStandInReviewOutput,
   isReviewerStandIn,
 } from "../src/verify-standin.js";
-import { parseUnifiedDiff } from "../src/v1/diffs.js";
+import { parseUnifiedDiff } from "../src/api/v1/diffs-handler.js";
 import { parseReviewEnvelope } from "@shiba/shared";
 import type { CodingTaskInput } from "../src/opencode-input.js";
 
