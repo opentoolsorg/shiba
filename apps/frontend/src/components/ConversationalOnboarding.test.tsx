@@ -303,6 +303,17 @@ describe("conversational first task setup", () => {
     expect(h.updates[1]).toMatchObject({ action: "save-draft", draftTask: { goal: "Keep my edited answer" } });
   });
 
+  it("offers no composer edit for failures that carry no answer text", async () => {
+    const h = harness({ draft: reviewDraft, fail: async () => { throw new Error("Saved setup could not be written."); } });
+    render(<h.Harness />);
+    await screen.findByRole("heading", { name: "Your first task draft" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit brief" }));
+    await screen.findByRole("alert");
+    expect(screen.getByText(/Your pending answer:/).textContent).toContain("Return to");
+    expect(screen.getByRole("button", { name: "Retry save" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit answer" })).toBeNull();
+  });
+
   it("blocks double creation, keeps preparation separate from execution, and resumes prepared review", async () => {
     let finish: (() => void) | undefined;
     const h = harness({ draft: reviewDraft, fail: (update) => update.action === "prepare-task" ? new Promise<void>((resolve) => { finish = resolve; }) : Promise.resolve() });
