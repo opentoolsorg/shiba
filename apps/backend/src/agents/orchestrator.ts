@@ -4221,6 +4221,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
                 detail: redactSecrets(failure.message).slice(0, 1000),
                 unknown: status === "unknown",
               }),
+              releaseRepoClaim: recovery === undefined,
               reviewError: failure.message,
             });
           }),
