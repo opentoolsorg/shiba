@@ -47,7 +47,7 @@ vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChang
   task: string; onTaskChange: (value: string) => void; onSubmit: (event: FormEvent) => void;
   onExecutionTargetKindChange?: (kind: "repository" | "artifact-workspace") => void; onArtifactDeliverablesChange?: (value: string) => void; isSubmitting?: boolean;
 }) => <form data-testid="task-composer" onSubmit={onSubmit}>
-  <textarea aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
+  <textarea data-composer-input aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
   <button type="button" onClick={() => { onExecutionTargetKindChange?.("artifact-workspace"); onArtifactDeliverablesChange?.(""); }}>Use automatic workspace</button>
   <button type="button" onClick={() => onRunTargetChange?.("local")}>Use local computer</button>
   <output data-testid="selected-runtime">{runTarget}</output>
@@ -78,7 +78,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
         </div>
       ) : null}
-      <textarea aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+      <textarea data-composer-input aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (streaming) { enqueue(); return; }
@@ -402,6 +402,54 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("focuses the chat composer on / in Chat mode", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+    const composer = await screen.findByTestId("chat-composer");
+    await act(async () => {});
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(within(composer).getByRole("textbox"));
+  });
+
+  it("does not ask for chat suggestions on an employee's runtime thread", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const employee = {
+      id: "employee-1",
+      slug: "finance-auditor",
+      version: 1,
+      config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" },
+    };
+    const thread = {
+      id: "thread-budget",
+      name: "Budget review",
+      agentName: "web:test-operator:thread-budget",
+      updatedAt: 123,
+      metadata: { customAgentId: employee.id },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+      if (path.startsWith("/api/sessions") && options?.method !== "POST" && !path.includes("/thread-")) return Response.json({ sessions: [thread] });
+      if (path === "/api/sessions/thread-budget/resume") return Response.json({});
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
+      if (path.includes("/chat-suggestions")) return Response.json({ suggestions: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
+    // The default thread's suggestions request is made before the switch; only calls after it count.
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
+    vi.mocked(fetch).mockClear();
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
+    await act(async () => {});
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/chat-suggestions"))).toEqual([]);
   });
 
   it("opens the runs list from Chat after visiting the Work organization chart", async () => {
