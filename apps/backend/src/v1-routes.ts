@@ -33,7 +33,7 @@ import { handleMessages } from "./v1/messages.js";
 import { handlePreviews } from "./v1/previews.js";
 import { handlePulls } from "./v1/pulls.js";
 import { handleRuns, runDeliverableFields } from "./v1/runs.js";
-import { handleSystem } from "./v1/system.js";
+import { handleApiV1 } from "./api/v1/index.js";
 import { handleOrgAgents } from "./v1/org-agents.js";
 import { handleExtensionSkills } from "./v1/extension-skills.js";
 import { handleExtensionConnectors } from "./extensions/connectors-routes.js";
@@ -76,7 +76,7 @@ export function v1Tasks(run: DelegatedRun) {
   }))];
 }
 
-export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {}): Promise<Response | null> {
+export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {}, execution?: ExecutionContext): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/v1" && !url.pathname.startsWith("/api/v1/")) return null;
   if (url.pathname === "/api/v1/openapi.json" && request.method === "GET") {
@@ -134,6 +134,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
       detail: "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured.",
     }, { status: 501 });
   }
+  const effectResponse = await handleApiV1(request, env, principal, execution);
+  if (effectResponse) return effectResponse;
   // Public API groups first; each returns null when the path is not theirs.
   if (request.method === "POST") url.pathname = url.pathname.replace(/^(\/api\/v1\/threads\/[^/]+)\/messages$/, "$1/message");
   const ctx: V1Context = { request, env, url, principal, forward: async (method, path, input) => {
@@ -163,7 +165,6 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     handleQueuedMessagesList,
     handleSubagents,
     handleThreadStream,
-    handleSystem,
     handleThreads,
     handleMessages,
     handleRuns,
