@@ -6,6 +6,7 @@ import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
+import { readChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
@@ -1322,6 +1323,29 @@ describe("app Work and Threads routing", () => {
     await screen.findByText(/Chat with your team/);
     expect(screen.queryByRole("textbox", { name: "Task draft" })).toBeNull();
     expect(fetch).toHaveBeenCalledWith("/api/collaboration/rooms", expect.objectContaining({ headers: expect.objectContaining({ "X-Shiba-Workspace": id }) }));
+  });
+
+  it("enables the team checklist when team setup is closed without a prepared task", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
+    await screen.findByRole("heading", { name: "First task in Design team" });
+    expect(readChecklist(id).enabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
+    expect(readChecklist(id).done).not.toContain("first-task");
+    await screen.findByRole("button", { name: /Get started, 0 of 7 done/ });
   });
 
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
