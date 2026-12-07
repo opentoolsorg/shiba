@@ -61,6 +61,7 @@ import {
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AgentsView } from "./components/AgentsView";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { ApprovalsView } from "./components/ApprovalsView";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import {
@@ -181,6 +182,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
+import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
@@ -5061,6 +5063,18 @@ export function App(): React.JSX.Element {
   };
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
+  const checklistDerived: ChecklistItemId[] = [];
+  if (firstRunProgress?.draftTaskId || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
+  if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
+  if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
+  const openChecklistItem = (id: ChecklistItemId) => {
+    if (id === "first-task") openFirstRun();
+    else if (id === "provider") openView("providers");
+    else if (id === "employee") openView("custom-agents");
+    else if (id === "slack") openView("integrations");
+    else if (id === "automations") openView("automations");
+    else openView("remote");
+  };
   return (
     <AppShell
       activeView={mainView}
@@ -5097,6 +5111,13 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
+        checklist={
+          <OnboardingChecklist
+            scope={checklistScope}
+            derivedDone={checklistDerived}
+            onOpenItem={openChecklistItem}
+          />
+        }
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
