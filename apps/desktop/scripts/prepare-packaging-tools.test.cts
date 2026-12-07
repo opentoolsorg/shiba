@@ -4,7 +4,7 @@ const { createRequire } = require("node:module");
 const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
-const { toolsForHost, loadToolchain, preparePackagingTools } = require("./prepare-packaging-tools.cjs");
+const { toolsForHost, loadToolchain, preparePackagingTools } = require("./prepare-packaging-tools.cts");
 
 test("pins match the installed packaging dependencies for both host architectures", async () => {
   assert.equal(typeof loadToolchain(), "function");

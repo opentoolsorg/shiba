@@ -64,7 +64,7 @@ async function read(pageUrl: string, args: string[]): Promise<Exposed> {
   userDataDirs.push(userData);
   const app = await electron.launch({
     chromiumSandbox: false,
-    args: ["test/preload-gate-main.cjs"],
+    args: ["test/preload-gate-main.cts"],
     env: {
       ...(process.env as Record<string, string>),
       SHIBA_GATE_ARGS: JSON.stringify(args),

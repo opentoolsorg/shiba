@@ -11,15 +11,15 @@ const FAILURE_COPY = {
 };
 const FALLBACK_COPY = "Could not save that address. Check the URL and try again.";
 const params = new URLSearchParams(location.search);
-const error = document.getElementById("error");
-const form = document.getElementById("form");
-const hosted = document.getElementById("hosted");
-const selfHosted = document.getElementById("self-hosted");
-const fields = document.getElementById("self-hosted-fields");
-const input = document.getElementById("url");
-const button = form.querySelector("button");
+const error = document.getElementById("error") as HTMLElement;
+const form = document.getElementById("form") as HTMLElement;
+const hosted = document.getElementById("hosted") as HTMLInputElement;
+const selfHosted = document.getElementById("self-hosted") as HTMLInputElement;
+const fields = document.getElementById("self-hosted-fields") as HTMLElement;
+const input = document.getElementById("url") as HTMLInputElement;
+const button = form.querySelector("button")!;
 const buttonLabel = button.textContent;
-const hostedUrl = document.getElementById("hosted-url");
+const hostedUrl = document.getElementById("hosted-url") as HTMLElement;
 
 // Origin main considers "the hosted product"; the page never invents one.
 const hostedOrigin = params.get("hosted") || "";
@@ -31,7 +31,7 @@ if (hostedOrigin) {
 }
 
 // Declared before the saved-URL handling below reads it.
-const setError = (message) => {
+const setError = (message: any) => {
   error.textContent = message;
   input.setAttribute("aria-invalid", message && selfHosted.checked ? "true" : "false");
 };
@@ -57,7 +57,7 @@ syncFields();
 
 // The launcher owns the https/loopback rule; the page only rejects input that
 // is not an address at all, and shows main's exact error for the rest.
-function parseable(value) {
+function parseable(value: any) {
   try {
     const url = new URL(value);
     return !url.username && !url.password;
@@ -73,14 +73,14 @@ input.addEventListener("input", () => {
 // Match the browser behavior people expect: a bare host means secure HTTPS.
 // Scheme-like input is left unchanged so validation can reject non-HTTP(S)
 // schemes instead of hiding them inside another https:// prefix.
-function normalizeServerAddress(value) {
+function normalizeServerAddress(value: any) {
   const trimmed = value.trim();
   if (/^https?:/i.test(trimmed)) return trimmed;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 
-function bareLoopbackAddress(value) {
+function bareLoopbackAddress(value: any) {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value.trim());
 }
 
@@ -108,9 +108,9 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   button.textContent = "Connecting…";
   try {
-    const result = await window.shibaSetup.setUrl(target);
+    const result = await (window as any).shibaSetup.setUrl(target);
     if (result && !result.ok) {
-      setError(result.error || FAILURE_COPY[result.code] || FALLBACK_COPY);
+      setError(result.error || (FAILURE_COPY as Record<string, string>)[result.code] || FALLBACK_COPY);
     }
   } catch (cause) {
     setError(cause instanceof Error ? cause.message : String(cause));
