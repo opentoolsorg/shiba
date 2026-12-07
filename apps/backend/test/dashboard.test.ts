@@ -79,6 +79,12 @@ function renderApp(view?: "threads" | "work" | "tasks", mode: "chat" | "work" = 
   return renderToStaticMarkup(React.createElement(App));
 }
 
+/** A rail area button named by its visible label; `current` requires aria-current="page". */
+function railArea(label: string, current = false): RegExp {
+  const ariaCurrent = current ? ' aria-current="page"' : '(?: aria-current="page")?';
+  return new RegExp(`<button type="button"${ariaCurrent} class="[^"]*shiba-area-(?:button|heading)">(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
+}
+
 describe("dashboard rendering", () => {
   it("does not render personal conversation data before workspace verification", () => {
     mocks.workspaceVerified = false;
@@ -113,13 +119,13 @@ describe("dashboard rendering", () => {
   it("lands bare / on Employees, not the retired Home overview", () => {
     const markup = renderApp();
 
-    expect(markup).toContain('aria-label="Employees" aria-current="page"');
+    expect(markup).toMatch(railArea("Employees", true));
     expect(markup).not.toContain("Nothing waiting on you.");
     // The roster shows a loading skeleton, not a false empty state, until employees arrive.
     expect(markup).toContain('aria-label="Loading employees"');
     expect(markup).not.toContain("No employees yet.");
     expect(markup).toContain('aria-label="Create employee"');
-    expect(markup).toContain('aria-label="Chats"');
+    expect(markup).toMatch(railArea("Chats"));
   });
 
   it("shows the task composer when Threads has a saved Work mode preference", () => {
@@ -238,9 +244,13 @@ describe("dashboard rendering", () => {
     const markup = renderApp();
     // Employees, Chats and Work are rail icons; Files, Extensions and Automations sit behind More,
     // and Settings moved to the account menu.
-    for (const area of ["Employees", "Chats", "Work", "More"]) expect(markup).toContain(`aria-label="${area}"`);
-    for (const area of ["Files", "Extensions", "Automations", "Settings", "Home", "Team", "Knowledge"])
+    // Rail areas are named by their visible label; More keeps its aria-label on the menu trigger.
+    for (const area of ["Employees", "Chats", "Work"]) expect(markup).toMatch(railArea(area));
+    expect(markup).toContain('aria-label="More"');
+    for (const area of ["Files", "Extensions", "Automations", "Settings", "Home", "Team", "Knowledge"]) {
       expect(markup).not.toContain(`aria-label="${area}"`);
+      expect(markup).not.toMatch(railArea(area));
+    }
     expect(markup).not.toContain("Architecture");
     // Deduped surfaces stay deep-link reachable but are out of the nav.
     expect(markup).not.toContain("Missions &amp; Standing Goals");
@@ -273,7 +283,7 @@ describe("dashboard rendering", () => {
       })
     );
     expect(approvalsMarkup).toContain("Approvals");
-    expect(approvalsMarkup).toContain("Nothing needs you");
+    expect(approvalsMarkup).toContain("No approvals waiting");
     expect(approvalsMarkup).toContain("0 open");
     expect(approvalsMarkup).toContain("Audit log");
     expect(approvalsMarkup).not.toContain("Zero-Trust");
@@ -337,8 +347,8 @@ describe("dashboard rendering", () => {
     expect(markup).toContain('aria-label="Collapse sidebar"');
     expect(markup).toContain('aria-expanded="true"');
     expect(markup).toContain('aria-label="Search tasks"');
-    expect(markup).toContain('aria-label="Work" aria-current="page"');
-    expect(markup).toContain('aria-label="Chats"');
+    expect(markup).toMatch(railArea("Work", true));
+    expect(markup).toMatch(railArea("Chats"));
   });
 
   it("renders Tooltip component wrapping trigger elements", () => {
