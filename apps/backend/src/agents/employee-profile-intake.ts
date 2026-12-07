@@ -1,4 +1,5 @@
 import {
+  addWorkspaceOutputPrefix,
   type CustomAgentRecord,
   type ExecutionTarget,
   executionTargetSchema,
@@ -110,14 +111,14 @@ export async function applyEmployeeProfileAtIntake(
   const ephemeralWorkspace =
     executionTarget?.kind === "artifact-workspace" && executionTarget.workspaceId !== undefined;
   const profileDeliverables = ephemeralWorkspace
-    ? overrides.expectedDeliverables?.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+    ? overrides.expectedDeliverables?.map(addWorkspaceOutputPrefix)
     : overrides.expectedDeliverables;
   // The role contract is server-owned: employees saved before a ledger
   // contract existed still owe its deliverables, so the frozen approval
   // always carries the full enforced set for the role.
   const contractDeliverables = roleContract
     ? ephemeralWorkspace
-      ? roleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
+      ? roleContract.requiredDeliverables.map(addWorkspaceOutputPrefix)
       : [...roleContract.requiredDeliverables]
     : [];
   let expectedDeliverables = request.expectedDeliverables ? [...request.expectedDeliverables] : undefined;

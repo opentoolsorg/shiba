@@ -4,9 +4,9 @@ import type { RunTestEvidence } from "@shiba/shared";
  * Role-keyed verifier registry (step 2a). The verifierKind declared in
  * role-journey-contracts.ts gains its first consumers here: deliverable-file
  * validation routes through the registry instead of path literals, and the
- * repository lane's retained run evidence is assessed for honesty. Only
- * research and repository have real validators; marketing and operations
- * verifier kinds remain declared-but-unimplemented.
+ * repository lane's retained run evidence is assessed for honesty. Research,
+ * marketing (DELIVERABLE_VERIFIERS in run-deliverables.ts) and repository have
+ * real validators; the operations verifier kind remains declared-but-unimplemented.
  */
 export type { VerifierKind } from "@shiba/shared";
 
