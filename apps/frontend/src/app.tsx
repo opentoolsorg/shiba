@@ -173,7 +173,7 @@ import {
 } from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
-import { OUTCOME_STEPS, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
 import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
@@ -5036,22 +5036,20 @@ export function App(): React.JSX.Element {
   const selectJourneyEmployee = (employee: JourneyEmployee): Promise<void> => {
     // Choosing the employee here answers the draft's own employee question, so the
     // guided brief continues at the first unanswered outcome question.
-    const nextStep =
-      (["goal", "audience", "acceptance"] as const).find((id) => !journeyDraft?.[id]?.trim()) ??
-      "review";
+    const draftPatch: OnboardingDraftPatch = {
+      employeeAnswer: employee.name,
+      employeeId: employee.id,
+      employeeVersion: employee.version,
+      employeeTemplateId: null,
+      employeeTemplateVersion: null,
+      completedSteps: [
+        ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
+      ],
+    };
+    draftPatch.currentStep = nextUnresolvedOnboardingStep(journeyDraft ?? EMPTY_ONBOARDING_DRAFT, draftPatch);
     return updateFirstRunProgress({
       action: "save-draft",
-      draftTask: {
-        employeeAnswer: employee.name,
-        employeeId: employee.id,
-        employeeVersion: employee.version,
-        employeeTemplateId: null,
-        employeeTemplateVersion: null,
-        completedSteps: [
-          ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
-        ],
-        currentStep: nextStep,
-      },
+      draftTask: draftPatch,
     });
   };
   const railActiveView: AppNavView =

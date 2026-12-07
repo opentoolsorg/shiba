@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { EMPLOYEE_TEMPLATES, recommendEmployeeTemplate, type EmployeeTemplate } from "../employee-templates";
-import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, nextUnresolvedOnboardingStep, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
 import { OnboardingConflictError, type FirstRunProgressUpdate } from "../onboarding-progress-client";
 import { readDraft, writeDraft } from "../saved";
 import type { AppNavView } from "./AppNavRail";
@@ -131,30 +131,31 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     const text = step === "name" ? normalizeOnboardingName(raw) || raw.trim().slice(0, 60) : raw;
     if (!text.trim() || text.trim().length > 4000) return;
     if (scope) writeDraft(scope, text.trim());
-    const index = OUTCOME_STEPS.indexOf(step);
     const field = current.field;
     if (!field) return;
     const deferred = step === "connections" || (step === "employee" && !fields.employeeId && !fields.employeeTemplateId);
     const patch: OnboardingDraftPatch = {
       [field]: text.trim(), ...fields,
-      currentStep: OUTCOME_STEPS.slice(index + 1).find((item) => item === "review" || (!draft.completedSteps.includes(item) && !draft.skippedSteps.includes(item))) ?? "review",
       completedSteps: deferred ? draft.completedSteps.filter((item) => item !== step) : [...new Set([...draft.completedSteps, step])],
       skippedSteps: deferred ? [...new Set([...draft.skippedSteps, step])] : draft.skippedSteps.filter((item) => item !== step),
     };
     if (step === "employee" && !fields.employeeId && !fields.employeeTemplateId) {
       Object.assign(patch, { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null });
     }
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
     void perform({ action: "save-draft", draftTask: patch }, text.trim());
   };
 
   const skipQuestion = () => {
     if (REQUIRED.has(step) || step === "review") return;
     const field = current.field;
-    void perform({ action: "save-draft", draftTask: {
-      ...(field ? { [field]: "" } : {}), currentStep: OUTCOME_STEPS[OUTCOME_STEPS.indexOf(step) + 1] ?? "review",
+    const patch: OnboardingDraftPatch = {
+      ...(field ? { [field]: "" } : {}),
       completedSteps: draft.completedSteps.filter((item) => item !== step), skippedSteps: [...new Set([...draft.skippedSteps, step])],
       ...(step === "employee" ? { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null } : {}),
-    } }, `${current.label}: skipped for now`);
+    };
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
+    void perform({ action: "save-draft", draftTask: patch }, `${current.label}: skipped for now`);
   };
 
   const leave = async (navigate?: AppNavView, configure = false) => {

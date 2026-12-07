@@ -18,7 +18,7 @@ const initial: FirstRunProgressSnapshot = {
   draftTaskId: null, draftTask: null,
   evidence: { connectedProvider: false, successfulRun: false, acceptedDeliverable: false },
 };
-const reviewDraft: OnboardingDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "review", goal: "Prepare a grounded reply", audience: "A customer", acceptance: "Only supported facts; no sending", employeeTemplateId: "research", employeeTemplateVersion: 1, completedSteps: ["goal", "audience", "acceptance", "employee"] };
+const reviewDraft: OnboardingDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "review", goal: "Prepare a grounded reply", audience: "A customer", acceptance: "Only supported facts; no sending", employeeTemplateId: "research", employeeTemplateVersion: 1, completedSteps: ["goal", "audience", "acceptance", "employee"], skippedSteps: ["heard", "name", "role", "team", "help"] };
 
 function harness(options: { draft?: OnboardingDraft; configure?: boolean; progressPending?: boolean; fail?: (update: FirstRunProgressUpdate) => Promise<void> } = {}) {
   let server = { ...initial, ...(options.draft ? { draftTaskId: id, draftTask: options.draft } : {}) };
@@ -263,9 +263,17 @@ describe("conversational first task setup", () => {
     expect(h.close).toHaveBeenCalledOnce();
   });
 
+  it("returns to earlier unanswered profile questions instead of advancing through the brief", async () => {
+    const h = harness({ draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal" } });
+    render(<h.Harness />);
+    await send("Goal", "Prepare a sourced brief");
+    expect(h.updates.at(-1)).toMatchObject({ action: "save-draft", draftTask: { currentStep: "heard" } });
+    await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+  });
+
   it("preserves failed answers for explicit retry and never retries a conflict automatically", async () => {
     let attempts = 0;
-    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal" } });
+    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal", skippedSteps: ["heard", "name", "role", "team", "help"] } });
     render(<h.Harness />);
     await screen.findByRole("textbox", { name: "Your answer: Goal" });
     await send("Goal", "Keep my answer");
