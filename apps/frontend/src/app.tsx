@@ -692,10 +692,12 @@ export function App(): React.JSX.Element {
   const [incomingSlackTask, setIncomingSlackTask] = useState<IncomingTaskDraft | null>(null);
   const [computerDraftScope, setComputerDraftScope] = useState<string | null>(null);
   const taskRouteChosen = useRef(false);
+  const executionTargetChosen = useRef(false);
   const handleWorkDraftChange = useCallback((patch: Partial<ComposerDraft>) => {
     if (patch.runTarget || patch.harness !== undefined || patch.codingModel !== undefined || patch.connectionId !== undefined) {
       taskRouteChosen.current = true;
     }
+    if (patch.executionTargetKind) executionTargetChosen.current = true;
     if (patch.appToolsWork || patch.runTarget === "local") setComputerDraftScope(null);
     updateWorkDraft({
       ...patch,
@@ -2969,7 +2971,51 @@ export function App(): React.JSX.Element {
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
         // of the frozen task before dispatching either runtime.
-        const { fields } = submission;
+        let directSealedEnv: SealedEnvironment | null = null;
+        if (submission.namedEnvVars.length > 0) {
+          // Claim the submit before the seal round-trip so a double-click can't queue two runs.
+          submitInFlight.current = true;
+          setIsSubmitting(true);
+          const sealUrl = sessionApiAvailable
+            ? `/api/runs/env-seal?session=${encodeURIComponent(selectedSessionId)}`
+            : "/api/runs/env-seal";
+          try {
+            const sealRes = await fetch(sealUrl, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                environmentVariables: submission.namedEnvVars.map((v) => ({
+                  name: v.name.trim(),
+                  value: v.value,
+                })),
+              }),
+            });
+            const sealData = (await sealRes.json().catch(() => ({}))) as {
+              sealed?: string;
+              names?: string[];
+              digest?: string;
+              error?: string;
+            };
+            if (!sealRes.ok) {
+              throw new Error(sealData.error ?? `Failed to seal environment variables (${sealRes.status}).`);
+            }
+            if (!sealData.sealed || !sealData.digest || !Array.isArray(sealData.names)) {
+              throw new Error("Failed to seal environment variables: invalid server response.");
+            }
+            directSealedEnv = { sealed: sealData.sealed, names: sealData.names, digest: sealData.digest };
+          } catch (sealError) {
+            submitInFlight.current = false;
+            setIsSubmitting(false);
+            setNotice(sealError instanceof Error ? sealError.message : String(sealError));
+            return;
+          }
+        }
+        const fields = {
+          ...submission.fields,
+          ...(directSealedEnv
+            ? { environment: { sealed: directSealedEnv.sealed, digest: directSealedEnv.digest } }
+            : {}),
+        };
         // A retry retains its command ID across daemon re-pairing, but a
         // different owner, conversation or runtime is a distinct command.
         // The automatic workspace ID is generated state, not changed intent.
@@ -3043,6 +3089,11 @@ export function App(): React.JSX.Element {
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           if (executionTargetKind === "repository")
             saveRepo(submission.target.repoUrl, orchestratorName);
+          if (directSealedEnv || attachments.length) {
+            attachmentsGeneration.current += 1;
+            attachmentsRef.current = [];
+            resetWorkDraft();
+          }
           setNotice(
             runTarget === "local"
               ? "Queued — approve the run card to execute on this computer."
@@ -3781,8 +3832,8 @@ export function App(): React.JSX.Element {
   const repositoryKnown = Boolean(repoUrl.trim()) || repoSuggestions.length > 0;
   useEffect(() => {
     if (executionTargetChosen.current) return;
-    setExecutionTargetKind(repositoryKnown ? "repository" : "artifact-workspace");
-  }, [repositoryKnown]);
+    updateWorkDraft({ executionTargetKind: repositoryKnown ? "repository" : "artifact-workspace" });
+  }, [repositoryKnown, updateWorkDraft]);
 
   // Named web sessions are selectable chat contexts; retained delegated runs remain inspectable.
   const sessions = useMemo<SessionItem[]>(() => {

@@ -165,27 +165,40 @@ describe("decideComposerSubmission", () => {
     );
   });
 
-  it("blocks environment variables for direct runs, naming the target", () => {
+  it("blocks environment variables only on a run on this computer", () => {
     const envVars = [{ name: "TOKEN", value: "x" }];
     expect(blockedNotice({ ...localInput, envVars })).toBe(
       "Environment variables aren't supported for runs on this computer yet.",
     );
-    expect(blockedNotice({ ...workInput, customAgentId: "agent-1", customAgentAvailable: true, envVars })).toBe(
-      "Environment variables aren't supported for cloud runs yet.",
-    );
+    expect(decideComposerSubmission({ ...workInput, customAgentId: "agent-1", customAgentAvailable: true, envVars })).toMatchObject({
+      kind: "queue-run",
+      namedEnvVars: envVars,
+    });
   });
 
-  it("blocks repo setup for direct runs", () => {
+  it("blocks repo setup for direct repository runs but ignores it for artifact work", () => {
     expect(blockedNotice({ ...localInput, runSetup: true })).toBe("Repo setup isn't supported for runs on this computer yet.");
     expect(blockedNotice({ ...workInput, customAgentId: "agent-1", customAgentAvailable: true, runSetup: true })).toBe(
       "Repo setup isn't supported for cloud runs yet.",
     );
+    expect(decideComposerSubmission({
+      ...workInput,
+      executionTargetKind: "artifact-workspace",
+      artifactDeliverables: "brief.md",
+      runSetup: true,
+    })).toMatchObject({ kind: "queue-run" });
   });
 
-  it("blocks attachments on a run on this computer", () => {
+  it("blocks attachments on a run on this computer but carries them on cloud direct runs", () => {
     expect(blockedNotice({ ...localInput, attachments: [attachment] })).toBe(
       "Attachments aren't supported for runs on this computer yet.",
     );
+    expect(decideComposerSubmission({
+      ...workInput,
+      executionTargetKind: "artifact-workspace",
+      artifactDeliverables: "brief.md",
+      attachments: [attachment],
+    })).toMatchObject({ kind: "queue-run", fields: { attachments: [attachment] } });
   });
 
   it("queues a direct run with the resolved target and the composer fields", () => {

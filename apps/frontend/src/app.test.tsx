@@ -51,11 +51,14 @@ vi.mock("./components/knowledge/NotesEditor", () => ({ NotesEditor: () => null }
 vi.mock("./components/ThemeProvider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("./components/InboxTab", () => ({ InboxTab: () => <div data-testid="private-mailbox">PRIVATE-MAILBOX-CONTENT</div> }));
 vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({
-  task, onTaskChange, onSubmit, draft, onDraftChange, isSubmitting,
+  task, onTaskChange, onSubmit, draft, onDraftChange, isSubmitting, onAttachFiles,
 }: ComponentProps<typeof import("./components/TaskComposer").TaskComposer>) => <form data-testid="task-composer" onSubmit={onSubmit}>
   <textarea data-composer-input aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
   <button type="button" onClick={() => onDraftChange({ executionTargetKind: "artifact-workspace", artifactDeliverables: "" })}>Use automatic workspace</button>
   <button type="button" onClick={() => onDraftChange({ runTarget: "local" })}>Use local computer</button>
+  <button type="button" onClick={() => onDraftChange({ runSetup: true })}>Enable repo setup</button>
+  <button type="button" onClick={() => onDraftChange({ envVars: [{ name: "FIXTURE_KEY", value: "fixture-value" }] })}>Add environment variable</button>
+  <button type="button" onClick={() => onAttachFiles?.([new File(["fixture-bytes"], "notes.txt", { type: "text/plain" })])}>Attach fixture file</button>
   <output data-testid="selected-runtime">{draft.runTarget}</output>
   <output data-testid="selected-harness">{draft.harness}</output>
   <button type="button" onClick={() => onDraftChange({ harness: "claude-code" })}>Choose Claude API</button>
@@ -442,10 +445,10 @@ describe("app Work and Threads routing", () => {
     };
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const path = String(url);
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
       if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
       if (path.startsWith("/api/sessions") && options?.method !== "POST" && !path.includes("/thread-")) return Response.json({ sessions: [thread] });
       if (path === "/api/sessions/thread-budget/resume") return Response.json({});
-      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
       if (path.includes("/chat-suggestions")) return Response.json({ suggestions: [] });
       return originalFetch(url, options);
     }));
@@ -689,7 +692,7 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
     fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
-    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
     fireEvent.click(await screen.findByRole("button", { name: "Queue fixture task" }));
     await waitFor(() => expect(queued).toHaveLength(1));
     expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
@@ -710,7 +713,7 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
     fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
-    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
     fireEvent.click(await screen.findByRole("button", { name: "Enable repo setup" }));
     fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
     await waitFor(() => expect(queued).toHaveLength(1));
@@ -746,7 +749,7 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
     fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
-    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
     const attachButton = await screen.findByRole("button", { name: "Attach fixture file" });
     fireEvent.click(attachButton);
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/attachments"), expect.objectContaining({ method: "POST" })));

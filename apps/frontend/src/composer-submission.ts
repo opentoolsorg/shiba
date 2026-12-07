@@ -124,7 +124,7 @@ export type ComposerSubmission =
   | { kind: "chat" }
   | { kind: "app-tools" }
   /** Queue a run directly: local computer, selected employee, or artifact workspace. */
-  | (WorkPlan & { kind: "queue-run"; fields: QueuedRunFields })
+  | (WorkPlan & { kind: "queue-run"; fields: QueuedRunFields; namedEnvVars: EnvVar[] })
   /** Hand the task to the orchestrator conversation, sealing env vars first. */
   | (WorkPlan & { kind: "orchestrator"; namedEnvVars: EnvVar[] });
 
@@ -151,6 +151,7 @@ function queuedRunFields(input: ComposerSubmissionInput, plan: WorkPlan) {
     ...(publishPullRequest && input.reviewAfterPublish ? { reviewAfterPublish: true } : {}),
     ...(input.customAgentId ? { customAgentId: input.customAgentId } : {}),
     ...(input.projectContextId ? { projectContextId: input.projectContextId } : {}),
+    ...(input.attachments.length ? { attachments: input.attachments } : {}),
   };
 }
 
@@ -242,14 +243,21 @@ export function decideComposerSubmission(input: ComposerSubmissionInput): Compos
       );
     }
     const directTarget = input.runTarget === "local" ? "runs on this computer" : "cloud runs";
-    if (hasNamedEnvVars) {
+    if (input.runTarget === "local" && hasNamedEnvVars) {
       return blocked(`Environment variables aren't supported for ${directTarget} yet.`);
     }
-    if (input.runSetup) return blocked(`Repo setup isn't supported for ${directTarget} yet.`);
-    if (input.attachments.length > 0) {
+    // The setup control only exists for repository targets; a stale enabled
+    // value must not block an artifact task it cannot even apply to.
+    if (input.runSetup && repository) return blocked(`Repo setup isn't supported for ${directTarget} yet.`);
+    if (input.runTarget === "local" && input.attachments.length > 0) {
       return blocked("Attachments aren't supported for runs on this computer yet.");
     }
-    return { kind: "queue-run", ...plan, fields: queuedRunFields(input, plan) };
+    return {
+      kind: "queue-run",
+      ...plan,
+      fields: queuedRunFields(input, plan),
+      namedEnvVars: input.envVars.filter((entry) => entry.name.trim() !== ""),
+    };
   }
   if (!input.orchestratorName) {
     return blocked(
