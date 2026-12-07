@@ -1,5 +1,6 @@
 export const CHECKLIST_ITEMS = [
   { id: "first-task", label: "Prepare your first task" },
+  { id: "invite", label: "Invite a teammate" },
   { id: "provider", label: "Connect a provider" },
   { id: "employee", label: "Set up an employee" },
   { id: "slack", label: "Connect Slack" },
@@ -41,6 +42,20 @@ export function enableChecklist(scope: string, firstTaskStarted: boolean) {
   if (current.enabled && (!firstTaskStarted || current.done.includes("first-task"))) return;
   writeChecklist(scope, { ...current, enabled: true,
     done: firstTaskStarted ? [...new Set<ChecklistItemId>([...current.done, "first-task"])] : current.done });
+}
+
+/** Team workspaces lead with inviting people; solo accounts start with the first task. */
+export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLIST_ITEMS[number][] {
+  if (!teamFirst) return CHECKLIST_ITEMS;
+  const invite = CHECKLIST_ITEMS.find((item) => item.id === "invite")!;
+  return [invite, ...CHECKLIST_ITEMS.filter((item) => item.id !== "invite")];
+}
+
+/** Real events complete items too: an item is done the moment its backing state exists. */
+export function markChecklistDone(scope: string, id: ChecklistItemId) {
+  const current = readChecklist(scope);
+  if (current.done.includes(id)) return;
+  writeChecklist(scope, { ...current, done: [...current.done, id] });
 }
 
 /** Clicking is not the only way an item completes: real workspace state counts too. */
