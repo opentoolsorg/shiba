@@ -200,6 +200,7 @@ export interface DelegatedRun extends OnboardingRunFields {
    * (decremented on each budgeted spawn). Absent = per-spawn approval.
    */
   subagentBudgetRemaining?: number;
+  subagentBudget?: number;
   /** Phase 2b: den DO name when spawned under a den (pack coordinator) instance. */
   denId?: string;
   /** @deprecated Use denId — still accepted on intake and echoed on API responses. */

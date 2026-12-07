@@ -23,10 +23,11 @@ export class OrchestratorApprovals {
   frozenRunHash(approvalId: string): string | undefined {
     const approval = this.list.find((item) => item.approvalId === approvalId);
     if (!approval) return undefined;
-    // Delegate the kind policy to the shared helper so the resolver, the
-    // dashboard card presentation, and the frontend hash emitter can never
-    // drift apart again: budget_override hashes its held-run release decision,
-    // while exact side-effect kinds hash their frozen executor payloads.
+    // The shared helper owns the kind policy, so the resolver, the dashboard
+    // card, and the frontend hash emitter compute one value: budget_override
+    // hashes its held-run release decision, exact side-effect kinds hash their
+    // frozen executor payloads, and run kinds hash `runApprovalInput`, the same
+    // input the run mint stamps as evidence.
     return storedApprovalInputHash(approval) ?? undefined;
   }
 

@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { computerDisplaySchema, personalExecutionSnapshotSchema, personalExecutionClaimSchema, runOutputArchivePolicySchema } from "@shiba/shared";
-import { AGENT_ROLES, HARNESS_IDS, MAX_RUN_ATTACHMENTS, RUN_ATTACHMENT_NAME, RUN_SIGNAL_KINDS, runtimeSelectionSchema, testCommandSchema, expectedDeliverablesSchema, executionTargetSchema, isSafeDeliverablePath } from "@shiba/shared";
+import { AGENT_ROLES, HARNESS_IDS, MAX_RUN_ATTACHMENTS, RUN_ATTACHMENT_NAME, RUN_SIGNAL_KINDS, runtimeSelectionSchema, VERIFIER_KINDS, testCommandSchema, expectedDeliverablesSchema, executionTargetSchema, isSafeDeliverablePath } from "@shiba/shared";
 import { isApprovedRoute, type ApprovedRoute } from "./model-connections.js";
 import { parseGitHubRepoUrl } from "./security.js";
 import { onboardingSourceSnapshotSchema, draftTaskReferenceSchema } from "@shiba/shared";
@@ -92,7 +92,7 @@ const codingTaskInputSchema = z.object({
   testCommand: testCommandSchema.optional(),
   expectedDeliverables: expectedDeliverablesSchema.optional(),
   /** Role-keyed deliverable verifier resolved server-side at intake from the pinned employee profile. */
-  verifierKind: z.enum(["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"]).optional(),
+  verifierKind: z.enum(VERIFIER_KINDS).optional(),
   executionTarget: executionTargetSchema.optional(),
   /**
    * Run-fork lineage: `refs/shiba/checkpoints/<parentSandboxId>/<seq>` in

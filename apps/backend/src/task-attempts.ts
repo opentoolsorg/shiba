@@ -1,10 +1,16 @@
-import { onboardingRunFields } from "@shiba/shared";
 /** Durable logical-task lineage projected over the existing run registry.
  * A task is the stable conversation + frozen request identity; each attempt
  * owns a fresh approval and run ID. Legacy retained runs become one-attempt
  * tasks on read and remain fully compatible with the /api/runs contract.
  */
-import { runInputHash, type DelegatedRun, type PendingApproval, type RunInputFields } from "@shiba/shared";
+import {
+  onboardingRunFields,
+  runApprovalInput,
+  runInputHash,
+  type DelegatedRun,
+  type PendingApproval,
+  type RunInputFields,
+} from "@shiba/shared";
 
 export type TaskAttemptStatus =
   | "submitting" | "pending_approval" | "pending" | "running" | "completed"
@@ -115,7 +121,7 @@ export function appendTaskAttempt(
   const previous = task.attempts.at(-1);
   if (task.attempts.some((attempt) => attempt.commandId === input.commandId)) return task;
   if (!previous || !canRetryTaskAttempt(previous)) throw new Error("Task attempt is not safely retryable.");
-  if (input.frozen.inputHash !== previous.frozen.inputHash || input.frozen.threadKey !== previous.frozen.threadKey) {
+  if (!retryMatchesPreviousInput(previous, input.frozen.inputHash) || input.frozen.threadKey !== previous.frozen.threadKey) {
     throw new Error("Retry changed the approved input identity or conversation.");
   }
   const nextNumber = previous.attempt + 1;
@@ -204,6 +210,21 @@ export function taskVisibleToPrincipal(task: DurableTask, principal: string | nu
 
 /** Freeze the same post-default input hash that the run approval gate checks. */
 export function frozenTaskInputFromApproval(approval: PendingApproval): FrozenTaskInput {
+  return {
+    body: structuredClone(approval) as unknown as Record<string, unknown>,
+    inputHash: runInputHash(runApprovalInput(approval)),
+    threadKey: approval.threadKey,
+  };
+}
+
+/**
+ * Hand-listed hash used before the single producer above. It omitted
+ * outputArchive, personalExecution, verifierKind, computerDisplay and
+ * attachments, so attempts frozen with it still store this value. It exists
+ * only to verify that stored value against its own body; delete it once no
+ * attempt frozen before the run-approval hash unification remains.
+ */
+function legacyFrozenTaskInputHash(approval: PendingApproval): string {
   const input: RunInputFields = {
     ...(approval.routineRun ? { routineRun: { ...approval.routineRun } } : {}),
     ...onboardingRunFields(approval),
@@ -242,11 +263,20 @@ export function frozenTaskInputFromApproval(approval: PendingApproval): FrozenTa
     ...(approval.role !== undefined ? { role: approval.role } : {}),
     ...(approval.subagentBudget !== undefined ? { subagentBudget: approval.subagentBudget } : {}),
   };
-  return {
-    body: structuredClone(approval) as unknown as Record<string, unknown>,
-    inputHash: runInputHash(input),
-    threadKey: approval.threadKey,
-  };
+  return runInputHash(input);
+}
+
+/**
+ * Same-input check for retries. A stored hash that was produced by the legacy
+ * formula only matches when the retry hashes to the current formula of the
+ * stored body, so a retry that changed any hashed field is still refused.
+ */
+function retryMatchesPreviousInput(previous: TaskAttempt, retryInputHash: string): boolean {
+  const approval = previous.frozen.body as unknown as PendingApproval;
+  if (previous.frozen.inputHash === legacyFrozenTaskInputHash(approval)) {
+    return retryInputHash === runInputHash(runApprovalInput(approval));
+  }
+  return retryInputHash === previous.frozen.inputHash;
 }
 
 /** Public DTO deliberately strips the sealed run environment and frozen body. */
