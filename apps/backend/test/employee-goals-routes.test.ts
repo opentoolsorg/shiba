@@ -630,6 +630,35 @@ describe("employee goal routes", () => {
     expect(await must(response).json()).toMatchObject({ code: "versions_unavailable" });
   });
 
+  it.each([
+    ["a rejected lookup", async () => { throw new Error("Run store unavailable"); }],
+    ["invalid JSON", async () => new Response("Invalid JSON")],
+    ["a mismatched run", async () => Response.json({ run: completedGoalRun("other-run", 1_000, "a".repeat(64)) })],
+  ] as const)("does not return a renumbered history after %s for an ancestor run", async (_failure, ancestorResponse) => {
+    const f = await fixture();
+    runQueue.queue
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-1" }))
+      .mockImplementationOnce(async () => Response.json({ ok: true, approvalId: "approval-2" }));
+    const parent = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));
+    await handleEmployeeGoals(request(`/${parent.goal.goalId}/execute`, "POST", { expectedRevision: parent.goal.revision }), f.env);
+    const child = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id, { parentGoalId: parent.goal.goalId })), f.env)));
+    await handleEmployeeGoals(request(`/${child.goal.goalId}/execute`, "POST", { expectedRevision: child.goal.revision }), f.env);
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (url: string) => {
+        const runId = decodeURIComponent(url.split("/api/runs/")[1] ?? "");
+        if (runId === "agent-tool:approval-1") return ancestorResponse();
+        return Response.json({ run: completedGoalRun(runId, 2_000, "c".repeat(64)) });
+      }),
+    });
+
+    const response = must(await handleEmployeeGoals(request(`/${child.goal.goalId}/deliverable-versions`, "GET"), f.env));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "Deliverable versions are temporarily unavailable.",
+      code: "versions_unavailable",
+    });
+  });
+
   it("returns 404 for another owner's deliverable versions and omits runs outside the owner's run store", async () => {
     const f = await fixture();
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env)));

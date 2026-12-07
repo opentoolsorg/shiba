@@ -214,11 +214,13 @@ describe("EmployeeGoalsPanel", () => {
         { path: "research/deck.pdf", textDiffable: false, versions: [version(1, 1), version(2, 1)] },
       ],
     };
+    let finishDownload!: (response: Response) => void;
+    const pendingDownload = new Promise<Response>((resolve) => { finishDownload = resolve; });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/deliverable-versions")) return Response.json(versions);
       if (url === "/api/runs/agent-tool%3Aapproval-1/deliverables/0") return new Response("# Brief\nOld line\n");
-      if (url === "/api/runs/agent-tool%3Aapproval-2/deliverables/0") return new Response("# Brief\nNew line\n");
+      if (url === "/api/runs/agent-tool%3Aapproval-2/deliverables/0") return pendingDownload;
       if (url.includes("/api/employee-goals/ego_1")) return Response.json(executed);
       if (url.includes("/history")) return Response.json({ versions: [] });
       return Response.json({ goals: [{ goal: executed.goal, readiness: executed.readiness }] });
@@ -226,12 +228,18 @@ describe("EmployeeGoalsPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     await openGoals();
     const selector = await screen.findByLabelText("Version of research/report.md");
+    const baseSelector = screen.getByLabelText<HTMLSelectElement>("Compare research/report.md with version");
     expect((selector as HTMLSelectElement).value).toBe("2");
     expect(screen.getByRole("link", { name: "Download report.md v2" }).getAttribute("href")).toBe("/api/runs/agent-tool%3Aapproval-2/deliverables/0");
     fireEvent.click(screen.getByRole("button", { name: "Compare v1 → v2" }));
+    expect((selector as HTMLSelectElement).disabled).toBe(true);
+    expect(baseSelector.disabled).toBe(true);
+    finishDownload(new Response("# Brief\nNew line\n"));
     const changes = await screen.findByLabelText("Changes in research/report.md from v1 to v2");
     expect(changes.textContent).toContain("- Old line");
     expect(changes.textContent).toContain("+ New line");
+    expect((selector as HTMLSelectElement).disabled).toBe(false);
+    expect(baseSelector.disabled).toBe(false);
     fireEvent.change(selector, { target: { value: "1" } });
     expect(screen.getByRole("link", { name: "Download report.md v1" }).getAttribute("href")).toBe("/api/runs/agent-tool%3Aapproval-1/deliverables/0");
     expect(screen.getByLabelText("Version of research/deck.pdf")).toBeTruthy();
