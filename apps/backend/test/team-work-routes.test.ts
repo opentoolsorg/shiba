@@ -33,13 +33,18 @@ vi.mock("agents/routing", () => ({ getAgentByName: async (_binding: unknown, nam
     state.maxReads = Math.max(state.maxReads, ++state.activeReads);
     try {
       await state.duringRead?.();
-      if (new URL(request.url).pathname === "/api/approvals") return Response.json({ approvals: state.approvals });
+      if (isApprovalRead(request)) {
+        const approvalId = decodeURIComponent(new URL(request.url).pathname.split("/").pop()!);
+        const approval = state.approvals.find((item) => item.approvalId === approvalId);
+        return approval ? Response.json({ approval }) : Response.json({ error: "Approval not found." }, { status: 404 });
+      }
       const runId = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
       const run = state.runs.get(`${name}|${runId}`);
       return run ? Response.json({ run }) : Response.json({}, { status: 404 });
     } finally { state.activeReads--; }
   } };
 } }));
+function isApprovalRead(request: Request) { return new URL(request.url).pathname.startsWith("/api/approvals/"); }
 
 const OWNER = "owner@example.test", MEMBER = "member@example.test", OTHER = "other@example.test";
 const ROOM = `room_${"a".repeat(24)}`;
@@ -223,7 +228,7 @@ describe("authorized shared Work projection", () => {
     expect(body.tasks).toEqual([expect.objectContaining({ status: "needs-approval", approvalRequired: true, viewerCanApprove: true })]);
     expect(body.tasks[0]?.runId).toBeUndefined();
     expect(state.requests).toHaveLength(2);
-    expect(state.requests.every((request) => request.method === "GET" && new URL(request.url).pathname === "/api/approvals")).toBe(true);
+    expect(state.requests.every((request) => request.method === "GET" && isApprovalRead(request))).toBe(true);
     expect(state.names.every((name) => name === h.executorName)).toBe(true);
     expect(state.approvals[0]?.status).toBe("pending");
     expect(JSON.stringify(body)).not.toContain("Selected room note");
@@ -235,7 +240,7 @@ describe("authorized shared Work projection", () => {
     const body = await workBody(await f.send());
     expect(body.tasks[0]).toMatchObject({ status: "unknown", viewerCanApprove: false });
     expect(body.tasks[0]?.approvalRequired).not.toBe(true);
-    expect(state.requests.some((request) => new URL(request.url).pathname === "/api/approvals")).toBe(false);
+    expect(state.requests.some((request) => isApprovalRead(request))).toBe(false);
   });
 
   it.each(["expiry", "profile", "hash", "source", "capability"])("never projects approval permission after %s proof changes", async (field) => {
@@ -258,7 +263,7 @@ describe("authorized shared Work projection", () => {
     state.userId = OWNER; state.approvals = [f.pending(h.run)]; state.runs.clear();
     let approvalReads = 0;
     state.duringRead = () => {
-      if (new URL(state.requests.at(-1)!.url).pathname === "/api/approvals" && ++approvalReads === 2) state.approvals[0]!.createdAt = 1;
+      if (isApprovalRead(state.requests.at(-1)!) && ++approvalReads === 2) state.approvals[0]!.createdAt = 1;
     };
     const body = await workBody(await f.send());
     expect(approvalReads).toBe(2);

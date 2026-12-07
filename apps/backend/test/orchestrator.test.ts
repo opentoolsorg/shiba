@@ -1664,6 +1664,13 @@ describe("orchestrator run routes", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
+  it("refuses a per-id approval read after session teardown", async () => {
+    const instance = agent();
+    instance.setState({ runs: [retained()], sessionDeletedAt: Date.now() });
+    const response = await instance.onRequest(new Request("https://internal/api/approvals/ap_1"));
+    expect(response.status).toBe(410);
+  });
+
   it.each(["/api/runs/subagents/spawn", "/api/runs/r1/subagents"])("blocks agent principals before resolving a subagent parent at %s", async (path) => {
     const instance = agent();
     instance.setState({ runs: [{ ...retained(), queuedBy: "owner", subagentBudgetRemaining: 2,
@@ -2399,6 +2406,21 @@ describe("isolated team execution ownership", () => {
       f.revalidate.mockResolvedValue(false);
       const response = await f.queue(); expect(response.ok).toBe(false);
       expect(f.deploymentRead).not.toHaveBeenCalled(); expect(mocks.execute).not.toHaveBeenCalled();
+    } finally { f.revalidate.mockRestore(); }
+  });
+
+  it("serves one approval by id on an isolated personal host and keeps its sub-paths, writes, and trailing slash closed", async () => {
+    const f = await personal();
+    try {
+      const receipt = await f.approve();
+      const read = (path: string, method = "GET") => f.instance.onRequest(new Request(`https://internal${path}`, { method, body: method === "GET" ? undefined : "{}" }));
+      const allowed = await read(`/api/approvals/${receipt.approvalId}`);
+      expect(allowed.status).toBe(200);
+      expect(await allowed.json()).toMatchObject({ approval: { approvalId: receipt.approvalId } });
+      expect((await read(`/api/approvals/${receipt.approvalId}/x`)).status).toBe(403);
+      expect((await read(`/api/approvals/${receipt.approvalId}`, "POST")).status).toBe(403);
+      expect((await read(`/api/approvals/${receipt.approvalId}/`)).status).toBe(403);
+      expect(f.deploymentRead).not.toHaveBeenCalled();
     } finally { f.revalidate.mockRestore(); }
   });
 

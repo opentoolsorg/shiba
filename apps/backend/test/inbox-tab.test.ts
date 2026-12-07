@@ -926,7 +926,7 @@ describe("dashboard approval routes", () => {
       }), env, ctx);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ result });
-      expect(probes()).toEqual(["dev@example.com /internal/web-sessions", "dev@example.com /api/approvals", "dev@example.com /api/approvals"]);
+      expect(probes()).toEqual(["dev@example.com /internal/web-sessions", "dev@example.com /api/approvals/personal-run", "dev@example.com /api/approvals"]);
     } finally { orchestratorCalls.handlers = {}; }
   });
 
@@ -1028,7 +1028,40 @@ describe("dashboard approval routes", () => {
       expect((await response.json()) as { result: string }).toEqual({ result: "approved" });
       expect(probes()).toEqual([
         "dev@example.com /internal/web-sessions",
+        "dev@example.com /api/approvals/apv-default-1",
         "dev@example.com /api/approvals",
+        "default /api/approvals",
+      ]);
+    } finally {
+      orchestratorCalls.handlers = {};
+    }
+  });
+
+  it("POST /api/approvals reaches the decision owner when the caller's lookup throws", async () => {
+    orchestratorCalls.calls.length = 0;
+    orchestratorCalls.handlers = {
+      "dev@example.com": async (request) => {
+        if (new URL(request.url).pathname === "/api/approvals/apv-default-1") throw new Error("Lookup unavailable.");
+        return Response.json({ sessions: [], result: "unknown" });
+      },
+      default: async () => Response.json({ result: "approved" }),
+    };
+    try {
+      const { env } = makeEnvWithTwoMailboxes();
+      env.DASHBOARD_APPROVERS = "dev@example.com";
+      const response = await worker.fetch(new Request("http://localhost/api/approvals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Access-Authenticated-User-Email": "dev@example.com",
+        },
+        body: JSON.stringify({ threadKey: "default", approvalId: "apv-default-1", approved: true }),
+      }), env, ctx);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ result: "approved" });
+      expect(probes()).toEqual([
+        "dev@example.com /internal/web-sessions",
+        "dev@example.com /api/approvals/apv-default-1",
         "dev@example.com /api/approvals",
         "default /api/approvals",
       ]);
@@ -1046,7 +1079,7 @@ describe("dashboard approval routes", () => {
       "dev@example.com": async (request) => {
         const path = new URL(request.url).pathname;
         if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
-        if (request.method === "GET") return Response.json({ approvals: [{ approvalId: "run-1", threadKey: "dev@example.com", kind, orgId: "self-hosted", repoUrl: "https://github.com/o/r", baseBranch: "main" }] });
+        if (request.method === "GET") return Response.json({ approval: { approvalId: "run-1", threadKey: "dev@example.com", status: "pending", kind, orgId: "self-hosted", repoUrl: "https://github.com/o/r", baseBranch: "main" } });
         return Response.json({ result: "approved" });
       },
     };
@@ -1076,7 +1109,7 @@ describe("dashboard approval routes", () => {
       "dev@example.com": async (request) => {
         const path = new URL(request.url).pathname;
         if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
-        if (request.method === "GET") return Response.json({ approvals: [{ approvalId: "run-1", threadKey: "dev@example.com", kind: "run", repoUrl: "https://github.com/o/r", baseBranch: "main" }] });
+        if (request.method === "GET") return Response.json({ approval: { approvalId: "run-1", threadKey: "dev@example.com", status: "pending", kind: "run", repoUrl: "https://github.com/o/r", baseBranch: "main" } });
         return Response.json({ result: "approved" });
       },
     };

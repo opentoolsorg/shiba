@@ -48,7 +48,11 @@ The work orchestrator now exposes its run/approval control slice through
 `level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
 same definition drives the authenticated HTTP route and the MCP/tool exposure.
 The first migrated slice covers queue/list/read/cancel/archive/clear runs and
-list/resolve approvals. Run listing is hard-capped for interactive readers;
+list/read/resolve approvals. Single-approval reads use the same principal scope
+and retention as the list without returning other records. The dashboard
+approval fan-out and Needs You feed still enumerate pending work; schedule
+reconciliation reads one retained approval snapshot for all known occurrences.
+Run listing is hard-capped for interactive readers;
 usage, billing, activity, and v1 aggregate readers use explicit offset pages so
 a capped first page is never treated as complete. UI/operator callers preserve
 the existing archive-without-cancel lifecycle, while agent/MCP principals may
