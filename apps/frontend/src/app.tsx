@@ -2237,6 +2237,7 @@ export function App(): React.JSX.Element {
   const chatAgentName = activeWebSession?.agentName ?? orchestratorName;
   const chatAgentNameRef = useRef(chatAgentName);
   chatAgentNameRef.current = chatAgentName;
+  const resetToolEventsRef = useRef<(() => void) | null>(null);
   const agent = useAgent({
     agent: ORCHESTRATOR_AGENT,
     // Until /api/whoami resolves, don't connect at all — the Worker 403s any
@@ -2245,6 +2246,7 @@ export function App(): React.JSX.Element {
     name: chatAgentName ?? "identity-pending",
     enabled: privateDataEnabled,
     onStateUpdate: invalidateSoon,
+    onIdentityChange: () => resetToolEventsRef.current?.(),
     minReconnectionDelay: 1000,
     maxReconnectionDelay: 30_000,
   });
@@ -2301,6 +2303,7 @@ export function App(): React.JSX.Element {
     finishStream: finishRealtimeStream,
   } = conversationRealtime;
   const { runsById, resetLocalState: resetToolEvents } = useAgentToolEvents({ agent });
+  resetToolEventsRef.current = resetToolEvents;
   // agents/react keeps reported tool runs after the socket changes, and the socket swaps one
   // render after the thread does. Runs reported for one thread must not be shown, reviewed or
   // linked under the next, so they count only while both the thread and its socket are the ones
@@ -2308,6 +2311,7 @@ export function App(): React.JSX.Element {
   const toolEventsScope = useMemo(() => ({ agent, chatAgentName }), [agent, chatAgentName]);
   const [toolEventsReportedFor, setToolEventsReportedFor] = useState(toolEventsScope);
   const toolEventsCurrent = toolEventsReportedFor === toolEventsScope;
+  const toolSocketMatches = agent.identified && agent.name === chatAgentName;
   useEffect(() => {
     if (toolEventsCurrent) return;
     resetToolEvents();
@@ -2593,8 +2597,8 @@ export function App(): React.JSX.Element {
   );
 
   const toolRuns = useMemo(
-    () => (toolEventsCurrent ? (Object.values(runsById) as ToolRunRecord[]) : []),
-    [runsById, toolEventsCurrent],
+    () => (toolEventsCurrent && toolSocketMatches ? (Object.values(runsById) as ToolRunRecord[]) : []),
+    [runsById, toolEventsCurrent, toolSocketMatches],
   );
 
   const pendingApprovals = useMemo(

@@ -13,15 +13,23 @@ import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
 const mocks = vi.hoisted(() => ({
   suspension: null as Promise<void> | null,
-  agent: { identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
+  agent: { name: undefined as string | undefined, identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [] as unknown[], status: "ready", isStreaming: false, isRecovering: false, setMessages: vi.fn(), sendMessage: vi.fn(), clearHistory: vi.fn(), stop: vi.fn(), regenerate: vi.fn() },
   agentName: undefined as string | undefined,
+  socketAgentName: undefined as string | undefined,
+  onIdentityChange: undefined as (() => void) | undefined,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({
-  useAgent: (options?: { name?: string }) => { if (mocks.suspension) throw mocks.suspension; mocks.agentName = options?.name; return mocks.agent; },
+  useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
+    if (mocks.suspension) throw mocks.suspension;
+    mocks.agentName = options?.name;
+    mocks.agent.name = mocks.socketAgentName ?? options?.name;
+    mocks.onIdentityChange = options?.onIdentityChange;
+    return mocks.agent;
+  },
   useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
 }));
 vi.mock("@cloudflare/ai-chat/react", () => ({ useAgentChat: () => mocks.chat }));
@@ -95,6 +103,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
   mocks.agent.reconnect.mockClear();
+  mocks.socketAgentName = undefined;
   mocks.suspension = null;
   setSavedLibraryActor("test-operator");
   localStorage.clear();
@@ -2875,13 +2884,15 @@ describe("bot run outputs across a thread switch", () => {
     // Only the first thread's socket reports this run, but the hook keeps reported runs
     // after the socket changes, as agents/react does.
     const liveRun = { runId: "agent-tool:live-a", toolCallId: "call-a", status: "completed", inputPreview: { task: "Write the brief" } };
+    const lateRun = { ...liveRun, runId: "agent-tool:late-a", inputPreview: { task: "Finish the first brief" } };
+    const nextRun = { ...liveRun, runId: "agent-tool:live-b", inputPreview: { task: "Write the second brief" } };
     mocks.onToolEvents = () => {
       if (mocks.agentName === threadA.agentName && !mocks.tools.runsById[liveRun.runId]) {
         mocks.tools.runsById = { ...mocks.tools.runsById, [liveRun.runId]: liveRun };
       }
     };
     mocks.tools.resetLocalState.mockImplementation(() => { mocks.tools.runsById = {}; });
-    const reviewReads: URL[] = [];
+    const prReads: URL[] = [];
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const parsed = new URL(String(url), "http://localhost");
@@ -2889,19 +2900,38 @@ describe("bot run outputs across a thread switch", () => {
       if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [research] });
       if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [threadA, threadB], defaultSessionId: "default" });
       if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
-      if (parsed.pathname.endsWith("/pr/review")) { reviewReads.push(parsed); return Response.json({ round: null }); }
+      if (/\/pr\/(?:review|status)$/.test(parsed.pathname)) { prReads.push(parsed); return Response.json({ round: null }); }
       if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
       return originalFetch(url, options);
     }));
     try {
-      render(<App />);
-      await waitFor(() => expect(reviewReads.some((read) => read.searchParams.get("session") === THREAD_A)).toBe(true));
+      const { rerender } = render(<App />);
+      await waitFor(() => expect(prReads.some((read) => read.pathname.endsWith("/pr/review") && read.searchParams.get("session") === THREAD_A)).toBe(true));
 
+      mocks.socketAgentName = threadA.agentName;
       fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
       await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
-      await act(async () => { await Promise.resolve(); });
+      mocks.tools.runsById = { [lateRun.runId]: lateRun };
+      rerender(<App />);
+      await act(async () => {});
+      const readLateRun = () => prReads.some((read) => read.pathname.startsWith(`/api/v1/threads/${encodeURIComponent(lateRun.runId)}/pr/`));
+      expect(readLateRun()).toBe(false);
 
-      const liveReads = reviewReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
+      mocks.socketAgentName = threadB.agentName;
+      act(() => {
+        mocks.onIdentityChange?.();
+        rerender(<App />);
+      });
+      expect(readLateRun()).toBe(false);
+
+      mocks.tools.runsById = { [nextRun.runId]: nextRun };
+      rerender(<App />);
+      await waitFor(() => expect(prReads.some((read) =>
+        read.pathname === `/api/v1/threads/${encodeURIComponent(nextRun.runId)}/pr/review` &&
+        read.searchParams.get("session") === THREAD_B,
+      )).toBe(true));
+
+      const liveReads = prReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
       expect(liveReads.map((read) => read.searchParams.get("session"))).toEqual(liveReads.map(() => THREAD_A));
     } finally {
       mocks.onToolEvents = null;
