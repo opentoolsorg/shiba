@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight, CircleDashed, PanelLeft } from "lucide-react";
 import { Tooltip } from "../Tooltip";
+import { viewButtonClass } from "./button-classes";
+import { EmptyState } from "./EmptyState";
 
 /** Sidebar toggle shared by every view header. Only shown at lg+, where the side panel exists. */
 export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
@@ -49,18 +51,48 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
 
 /**
  * The one header every area uses: a 48px row aligned with the side-panel header.
- * Left: sidebar toggle and a `Workspace > Area > Item` breadcrumb. Right: the view's actions.
+ * Left: sidebar toggle and a `Workspace > Area > Item` breadcrumb. Right: the view's actions
+ * (`actions`, or `children` for existing call sites). An optional `description` line and a
+ * `tabs` row sit under the 48px row inside the same header, so the page body stays one scroller.
  */
-export function ViewHeader({ workspace = "Personal", section, view, count, children, leading, sidebarCollapsed = false, onToggleSidebar }: { workspace?: string; section: string; view?: string; count?: string; children?: ReactNode; leading?: ReactNode; sidebarCollapsed?: boolean; onToggleSidebar?: () => void }) {
-  const crumbs = view && view !== section ? [workspace, section, view] : [workspace, section];
-  return (
-    <header className="flex min-h-12 shrink-0 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1">
+export function ViewHeader({ workspace = "Personal", section, view, crumbs: crumbsOverride, count, children, actions, description, tabs, leading, sidebarCollapsed = false, onToggleSidebar }: {
+  workspace?: string;
+  section: string;
+  view?: string;
+  /** Replaces the `workspace > section > view` trail when a view needs its own crumbs. */
+  crumbs?: readonly string[];
+  count?: string;
+  children?: ReactNode;
+  actions?: ReactNode;
+  description?: ReactNode;
+  tabs?: ReactNode;
+  leading?: ReactNode;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
+}) {
+  const crumbs = crumbsOverride ?? (view && view !== section ? [workspace, section, view] : [workspace, section]);
+  const row = (
+    <>
       <div className="flex min-w-0 items-center gap-2.5">
         {onToggleSidebar ? <SidebarToggle collapsed={sidebarCollapsed} onToggle={onToggleSidebar} /> : null}
         {leading}
         <Breadcrumbs crumbs={crumbs} count={count} />
       </div>
-      {children ? <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div> : null}
+      {actions || children ? <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}{children}</div> : null}
+    </>
+  );
+  if (!description && !tabs) {
+    return (
+      <header className="flex min-h-12 shrink-0 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1">
+        {row}
+      </header>
+    );
+  }
+  return (
+    <header className="flex shrink-0 flex-col border-b border-[var(--border-1)] bg-[var(--chrome)]">
+      <div className="flex min-h-12 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1">{row}</div>
+      {description ? <p className="max-w-2xl px-4 pb-3 text-[13px] leading-5 text-[var(--muted-foreground-2)]">{description}</p> : null}
+      {tabs ? <div className="min-w-0 px-4">{tabs}</div> : null}
     </header>
   );
 }
@@ -79,15 +111,9 @@ export function ViewGroup({ title, count, children, dotClass, icon }: { title: s
   );
 }
 
-/** Quiet empty state: one line of explanation and at most one clear action. */
+/** Quiet empty state: one line of explanation and at most one clear action. Delegates to the shared `EmptyState`. */
 export function ViewEmpty({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex min-h-32 flex-col items-center justify-center gap-3 px-4 py-8 text-center text-[13px] leading-6 text-[var(--muted-foreground-2)]">
-      <CircleDashed aria-hidden="true" className="size-6 text-[var(--icon-muted)]" strokeWidth={1.5} />
-      <p className="max-w-sm text-balance">{children}</p>
-      {action ? <div className="mt-1">{action}</div> : null}
-    </div>
-  );
+  return <EmptyState icon={CircleDashed} description={children} action={action} />;
 }
 
-export const viewButtonClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-1)] bg-[var(--secondary)] px-3 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--secondary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+export { viewButtonClass };
