@@ -5626,7 +5626,7 @@ export function App(): React.JSX.Element {
               !["team", "providers", "memory"].includes(mainView) ? (
               <TeamWorkspaceView
                 actorId={orchestratorName?.trim().toLowerCase() ?? null}
-                checklistScope={checklistScope || undefined}
+                checklistScopes={[checklistScope ?? "", orchestratorName ?? ""].filter(Boolean)}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
@@ -7216,7 +7216,7 @@ export function App(): React.JSX.Element {
             ) : mainView === "team" ? (
               <TeamWorkspaceView
                 actorId={signedIn ? (orchestratorName?.trim().toLowerCase() ?? null) : null}
-                checklistScope={checklistScope || undefined}
+                checklistScopes={[checklistScope ?? "", orchestratorName ?? ""].filter(Boolean)}
                 workspaceId={teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}
