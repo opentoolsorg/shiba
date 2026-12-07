@@ -9400,12 +9400,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   private async releaseSandboxForRun(run: DelegatedRun): Promise<boolean> {
-    // Archive capacity is handed back only after the writer is confirmed gone:
-    // abort/cancel is a request, not proof of process exit, so the release below
-    // runs strictly after the destroy or the daemon cancel round-trip completes.
-    // When neither confirmation is possible (a retained shared sandbox, or a failed
-    // destroy) nothing releases here — the reservation lease expiry stays the
-    // conservative backstop and capacity is never over-admitted.
     if (run.runtime === "local") {
       // Local sandboxes are daemon worktrees, never cloud containers. Older
       // cleanup code persisted failed cloud destroys for these same IDs.
@@ -9425,11 +9419,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
           body: JSON.stringify({ sandboxId: run.sandboxId }),
         }),
       );
-      if (!response.ok && response.status !== 404) {
+      if (!response.ok) {
+        if (response.status === 404) return false;
         throw new Error(`Local run cleanup failed (${response.status}).`);
       }
+      const result = (await response.json().catch(() => null)) as { status?: unknown } | null;
+      if (result?.status !== "settled") return false;
       this.releaseOutputArchiveCapacity(run);
-      await this.releaseRunRepoClaim(run);
+      if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
       return true;
     }
     if (!shouldDestroySandboxAfterRun(run, this.store.list())) return false;
@@ -9439,7 +9436,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // Only a destroy that left no leak entry proves the container (and its writer) is gone.
     if (leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)) return false;
     this.releaseOutputArchiveCapacity(run);
-    await this.releaseRunRepoClaim(run);
+    if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
     return true;
   }
 
