@@ -2173,6 +2173,17 @@ describe("first-run setup reminders", () => {
     expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
   });
 
+  it("resumes setup in place when the saved position is earlier than the missing brief step", async () => {
+    const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "name", heardFrom: "Search", completedSteps: ["heard"] } });
+    render(<App />);
+    const popup = await dismissBannerForPopup();
+    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await screen.findByRole("region", { name: "First task setup" });
+    expect(updates).not.toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
+    expect(screen.getByRole("textbox", { name: "Your answer: Your name" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
+  });
+
   it("does not let a delayed Continue write interrupt newer navigation", async () => {
     installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
     const progressFetch = fetch;

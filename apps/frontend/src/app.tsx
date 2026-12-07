@@ -173,7 +173,7 @@ import {
 } from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
-import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
+import { OUTCOME_STEPS, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
 import {
   type FirstRunProgressUpdate,
@@ -2008,10 +2008,16 @@ export function App(): React.JSX.Element {
     const target = step.target;
     try {
       if (target.kind === "setup") {
-        if (firstRunProgress?.draftTask?.currentStep !== target.outcomeStep) {
+        const savedStep = firstRunProgress?.draftTask?.currentStep as OutcomeStepId | undefined;
+        // Resume in place when the saved position is earlier in the flow than
+        // the nudge target, so profile questions already queued are not jumped.
+        const resumeStep = savedStep && OUTCOME_STEPS.includes(savedStep) && OUTCOME_STEPS.indexOf(savedStep) < OUTCOME_STEPS.indexOf(target.outcomeStep)
+          ? savedStep
+          : target.outcomeStep;
+        if (firstRunProgress?.draftTask?.currentStep !== resumeStep) {
           await updateFirstRunProgress({
             action: "save-draft",
-            draftTask: { currentStep: target.outcomeStep },
+            draftTask: { currentStep: resumeStep },
           });
         }
         if (stillCurrent()) {
