@@ -48,7 +48,7 @@ try {
   }
   const draft = `LOCAL_UX_${Date.now()}: draft a README for human review; never publish`;
   await page.getByRole("form", { name: "Chat composer", exact: true }).locator("textarea").fill(draft);
-  await page.getByRole("button", { name: "Review as work", exact: true }).click();
+  await page.getByRole("button", { name: "Turn into task", exact: true }).click();
   const composer = page.getByRole("form", { name: "Task composer", exact: true });
   assert.equal(await composer.getByRole("textbox", { name: "Task description", exact: true }).inputValue(), draft);
   passed("Chat draft survives Work review");
