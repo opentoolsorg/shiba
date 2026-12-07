@@ -44,6 +44,12 @@ function postsOf(fetchMock: ReturnType<typeof stubApprovalsFetch>) {
   return fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 }
 
+function postAt(posts: ReturnType<typeof postsOf>, index: number) {
+  const post = posts[index];
+  if (!post) throw new Error(`expected a decision POST at index ${index}`);
+  return post;
+}
+
 function bodyOf(call: unknown[]) {
   return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
 }
@@ -68,9 +74,9 @@ describe("approvals single owner", () => {
     await first;
     const posts = postsOf(fetchMock);
     expect(posts).toHaveLength(1);
-    expect((posts[0][1] as RequestInit).headers).toEqual({ "Content-Type": "application/json", "X-Shiba-Workspace": "ws_team" });
+    expect((postAt(posts, 0)[1] as RequestInit).headers).toEqual({ "Content-Type": "application/json", "X-Shiba-Workspace": "ws_team" });
     expect(storedApprovalInputHash(pending)).toEqual(expect.any(String));
-    expect(bodyOf(posts[0])).toMatchObject({
+    expect(bodyOf(postAt(posts, 0))).toMatchObject({
       threadKey: "t1",
       approvalId: "ap-1",
       approved: true,
@@ -110,7 +116,7 @@ describe("approvals single owner", () => {
     });
     const posts = postsOf(fetchMock);
     expect(posts).toHaveLength(2);
-    expect(bodyOf(posts[1])).toMatchObject({ approvalId: "ap-1", approved: true, claimAction: "queue" });
+    expect(bodyOf(postAt(posts, 1))).toMatchObject({ approvalId: "ap-1", approved: true, claimAction: "queue" });
     expect(result.current.decisions.conflicts["ap-1"]).toBeUndefined();
   });
 
@@ -131,7 +137,7 @@ describe("approvals single owner", () => {
     });
     const posts = postsOf(fetchMock);
     expect(posts).toHaveLength(2);
-    expect(bodyOf(posts[1])).toMatchObject({ claimAction: "queue" });
+    expect(bodyOf(postAt(posts, 1))).toMatchObject({ claimAction: "queue" });
   });
 
   it("sends no workspace header for a personal scope and reads with no-store", async () => {
@@ -142,7 +148,7 @@ describe("approvals single owner", () => {
     await act(async () => {
       await result.current.decisions.decide(pending, true);
     });
-    expect((postsOf(fetchMock)[0][1] as RequestInit).headers).toEqual({ "Content-Type": "application/json" });
+    expect((postAt(postsOf(fetchMock), 0)[1] as RequestInit).headers).toEqual({ "Content-Type": "application/json" });
   });
 
   it("drops decision bookkeeping for an approval that left both lists", async () => {

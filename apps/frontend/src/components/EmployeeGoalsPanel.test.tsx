@@ -238,6 +238,7 @@ describe("EmployeeGoalsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Queue after it" }));
     await waitFor(() => expect(decisionPosts(fetchMock)).toHaveLength(2));
     const [first, second] = decisionPosts(fetchMock);
+    if (!first || !second) throw new Error("expected two decision posts");
     expect(JSON.parse(String(first[1]?.body))).not.toHaveProperty("claimAction");
     expect(JSON.parse(String(second[1]?.body))).toMatchObject({ approvalId: "approval-1", approved: true, claimAction: "queue" });
     expect(JSON.parse(String(second[1]?.body)).expectedInputHash).toBe(JSON.parse(String(first[1]?.body)).expectedInputHash);
