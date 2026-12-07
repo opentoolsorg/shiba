@@ -55,7 +55,7 @@ export function PanelNavItem({ icon: Icon, label, active = false, disabled = fal
 }): JSX.Element {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-current={active ? "page" : undefined}
-      className={`flex min-h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${active ? "bg-[var(--secondary)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]"}`}>
+      className={`flex min-h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${active ? "bg-[var(--secondary-hover)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--shiba-hover)] hover:text-[var(--fg)]"}`}>
       {Icon ? <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {trailing}

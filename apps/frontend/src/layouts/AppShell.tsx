@@ -36,10 +36,30 @@ export function AppShell({ children, ...navigation }: ShellNavigation & { childr
   );
 }
 
+const DIRECTORY_OPEN_KEY = "shiba:area-directory-open";
+
+/** Open by default so area links and the pending-approvals count are visible; keeps the user's last choice. */
+function readDirectoryOpen(): boolean {
+  try {
+    return localStorage.getItem(DIRECTORY_OPEN_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
 /** Rendered above the current surface's own filters, lists and actions. */
 export function AppAreaNavigation() {
   const shell = useContext(ShellNavigationContext);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(readDirectoryOpen);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(DIRECTORY_OPEN_KEY, String(next));
+    } catch {
+      // Storage is optional; the toggle still works for this page.
+    }
+  };
   const listId = useId();
   if (!shell) return null;
   const area = areaForView(shell.activeView);
@@ -50,7 +70,7 @@ export function AppAreaNavigation() {
           type="button"
           aria-expanded={open}
           aria-controls={listId}
-          onClick={() => setOpen((value) => !value)}
+          onClick={toggle}
           className="shiba-area-disclosure"
         >
           <span className="min-w-0 flex-1 truncate">{area.label} directory</span>
@@ -71,7 +91,6 @@ export function AppAreaNavigation() {
                   type="button"
                   key={view}
                   className="shiba-area-link"
-                  aria-label={navigationLabel(view)}
                   aria-current={shell.activeView === view ? "page" : undefined}
                   onClick={() => shell.onNavigate(view)}
                 >
@@ -83,13 +102,12 @@ export function AppAreaNavigation() {
                   ) : null}
                   <span className="min-w-0 flex-1 truncate">{navigationLabel(view)}</span>
                   {view === "approvals" && shell.pendingApprovalCount > 0 ? (
-                    <span
-                      role="status"
-                      className="font-mono text-xs tabular-nums"
-                      aria-label={`${shell.pendingApprovalCount} pending approvals`}
-                    >
-                      {shell.pendingApprovalCount}
-                    </span>
+                    <>
+                      <span className="font-mono text-xs tabular-nums" aria-hidden="true">
+                        {shell.pendingApprovalCount}
+                      </span>
+                      <span className="sr-only">, {shell.pendingApprovalCount} pending approvals</span>
+                    </>
                   ) : null}
                 </button>
               );

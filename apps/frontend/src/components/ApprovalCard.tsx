@@ -1,7 +1,7 @@
 // ApprovalCard — the sacred approval gate UI. waiting-approval tool calls
 // surface this card with Approve/Reject wired to chat.addToolApprovalResponse
 // via the parent's onDecideApproval. Never auto-approve; never hide.
-import { useState, type JSX } from "react";
+import { useRef, useState, type JSX } from "react";
 import { Ban, Check } from "lucide-react";
 import type { PendingApproval } from "../ui-helpers";
 import { Tooltip } from "./Tooltip";
@@ -44,9 +44,17 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
     rawTestCommand.every((part): part is string => typeof part === "string" && part.length > 0)
       ? rawTestCommand.join(" ")
       : undefined;
+  // Only a sandbox coding run may say "sandbox"; a local run executes on the operator's machine.
+  const sandboxRun = approval.tool === "delegate_coding_task" && input.runtime !== "local";
+  // The decided buttons become disabled, so focus moves to the result line to keep the keyboard place.
+  const statusRef = useRef<HTMLDivElement>(null);
+  const decide = (approved: boolean) => {
+    onDecideApproval(approval.approvalId, approved);
+    statusRef.current?.focus();
+  };
   const approve = async () => {
     if (!secretRequest) {
-      onDecideApproval(approval.approvalId, true);
+      decide(true);
       return;
     }
     if (!secretValue || secretBusy) {
@@ -63,7 +71,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       });
       if (!response.ok) throw new Error(response.status === 409 ? "This secret request expired. Ask Shiba to request it again." : "The secret could not be sealed.");
       setSecretValue("");
-      onDecideApproval(approval.approvalId, true);
+      decide(true);
     } catch (error) {
       setSecretError(error instanceof Error ? error.message : "The secret could not be sealed.");
     } finally {
@@ -73,7 +81,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
 
   const reject = async () => {
     if (!secretRequest) {
-      onDecideApproval(approval.approvalId, false);
+      decide(false);
       return;
     }
     if (secretBusy) return;
@@ -83,7 +91,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       const response = await fetch(`/api/browser-secret-requests?toolCallId=${encodeURIComponent(approval.toolCallId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error("The secret request could not be discarded. Try again.");
       setSecretValue("");
-      onDecideApproval(approval.approvalId, false);
+      decide(false);
     } catch (error) {
       setSecretError(error instanceof Error ? error.message : "The secret request could not be discarded. Try again.");
     } finally {
@@ -93,19 +101,17 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
 
   return (
     <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--shadow-card)]">
-      <div className="flex min-h-10 items-center border-b border-[var(--border-1)] bg-[var(--panel)] px-4 text-[12px] text-[var(--muted-foreground-2)]" role="status">
+      <div ref={statusRef} tabIndex={-1} className="flex min-h-10 items-center border-b border-[var(--border-1)] bg-[var(--panel)] px-4 text-[12px] text-[var(--muted-foreground-2)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]" role="status">
         {decided && decision !== undefined
-          ? decision ? browserSignIn ? "Approved — saved sign-in permitted" : videoGeneration ? "Approved — paid video generation permitted" : screenInput ? "Approved — screen input permitted" : "Approved — sandbox starting" : "Denied. This decision is final."
+          ? decision ? browserSignIn ? "Approved — saved sign-in permitted" : videoGeneration ? "Approved — paid video generation permitted" : screenInput ? "Approved — screen input permitted" : sandboxRun ? "Approved. The sandbox is starting." : "Approved. Work is starting." : "Rejected. This can't be undone."
           : decided ? "Decision recorded" : "Waiting for your approval"}
       </div>
       <div className="p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <div className="font-mono font-semibold text-[15px] tracking-[-0.01em] text-[var(--fg)] flex items-center gap-2 min-w-0">
-          <Tooltip content="Nothing runs until you approve" side="bottom">
-            <span className="shrink-0 cursor-default">
-              <ShibaMark className="size-5" label="Shiba Guard" />
-            </span>
-          </Tooltip>
+          <span className="shrink-0">
+            <ShibaMark className="size-5" label="Shiba Guard" />
+          </span>
           <span className="truncate">{browserSignIn ? "Confirm saved sign-in" : secretRequest ? "Enter masked secret" : approval.tool}</span>
         </div>
         {decided && decision !== undefined ? (
@@ -125,6 +131,10 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
 
       {agentName !== undefined ? (
         <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate -mt-2">via {agentName}</p>
+      ) : null}
+
+      {!decided ? (
+        <p className="text-xs font-medium text-[var(--fg)]">Nothing runs until you approve.</p>
       ) : null}
 
       {!browserSignIn && testCommand !== undefined ? (
@@ -184,7 +194,9 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
           : videoGeneration
           ? "Approve to generate this video using your connected provider. This spends money on that provider account. Reject to cancel before generation starts."
           : screenInput ? "Approve this input on the running cloud computer. Reject to leave the screen unchanged."
-          : "Approve to run this in an isolated sandbox with the payload above. Reject to cancel — no container starts."}
+          : sandboxRun
+          ? "Approve to run this in an isolated sandbox with the payload above. Reject to cancel — no container starts."
+          : "Approve to run this with the payload above. Reject to cancel — nothing runs."}
       </p>
 
       <div className="flex flex-wrap items-center gap-3 pt-1">

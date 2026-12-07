@@ -251,20 +251,19 @@ export function AppNavRail({
               <button
                 type="button"
                 onClick={() => go(area.defaultView)}
-                aria-label={area.label}
                 aria-current={activeArea.id === area.id ? "page" : undefined}
                 className={sheet ? "shiba-area-heading" : "shiba-app-rail-button shiba-area-button"}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                {/* The visible text names the button, so the pending count is read with it. */}
                 <span className={sheet ? "" : "shiba-app-rail-label"}>{area.label}</span>
                 {area.id === "work" && pendingApprovalCount > 0 ? (
-                  <span
-                    role="status"
-                    className="shiba-app-rail-badge"
-                    aria-label={`${pendingApprovalCount} pending approvals`}
-                  >
-                    {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
-                  </span>
+                  <>
+                    <span className="shiba-app-rail-badge" aria-hidden="true">
+                      {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
+                    </span>
+                    <span className="sr-only">, {pendingApprovalCount} pending approvals</span>
+                  </>
                 ) : null}
               </button>
               {sheet ? (
