@@ -1,5 +1,5 @@
 /** Deterministic capture checks; these do not assess a document's semantic quality. */
-import { deliverableBudget, deliverableBudgetLimits, deliverableByteLimit, deliverableExtension, deliverableMediaType, expectedDeliverablesSchema, extractBracketedClaimIds, extractBracketedSourceIds, hasDeliverableMagic, isBinaryDeliverablePath, MARKETING_BRIEF_REQUIRED_SECTIONS, MARKETING_CAMPAIGN_REQUIRED_SECTIONS, MARKETING_CLAIM_ID_PATTERN, RESEARCH_SOURCE_ID_PATTERN, type RunArtifactBundle, type RunDeliverable, type RunResultArtifact } from "@shiba/shared";
+import { deliverableBudget, deliverableBudgetLimits, deliverableByteLimit, deliverableExtension, deliverableMediaType, expectedDeliverablesSchema, extractBracketedClaimIds, extractBracketedSourceIds, hasDeliverableMagic, hasWorkspaceOutputPrefix, isBinaryDeliverablePath, MARKETING_BRIEF_REQUIRED_SECTIONS, MARKETING_CAMPAIGN_REQUIRED_SECTIONS, MARKETING_CLAIM_ID_PATTERN, RESEARCH_SOURCE_ID_PATTERN, type RunArtifactBundle, type RunDeliverable, type RunResultArtifact, stripWorkspaceOutputPrefix } from "@shiba/shared";
 import type { VerifierKind } from "./role-verifiers.js";
 import type { Env } from "./env.js";
 import { assertWorkspaceArtifactConfiguration, createArtifactDownloadUrl, type ArtifactDownloadClaims } from "./artifact-download.js";
@@ -18,7 +18,7 @@ export const MAX_WORKSPACE_ARCHIVE_BYTES = MAX_WORKSPACE_ARTIFACT_TOTAL_BYTES + 
 
 /** Archive names never follow hidden paths, parent traversal or platform-specific separators. */
 export function isWorkspaceArtifactPath(path: string): boolean {
-  return path.startsWith("out/") && path.length <= 240 && path === path.trim() &&
+  return hasWorkspaceOutputPrefix(path) && path.length <= 240 && path === path.trim() &&
     path.split("/").every((part) => part === part.trim() && /^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(part));
 }
 
@@ -43,13 +43,13 @@ function artifactBytes(file: CapturedFile): Uint8Array<ArrayBuffer> {
 
 /** Deterministic ZIP store format. Bounded entries avoid ZIP64 and decompression expansion. */
 function prepareCapturedWorkspaceArchive(files: readonly CapturedFile[]) {
-  const selected = files.filter((file) => file.path.startsWith("out/"));
+  const selected = files.filter((file) => hasWorkspaceOutputPrefix(file.path));
   if (selected.length > MAX_WORKSPACE_ARTIFACT_FILES) throw new Error("Workspace artifact file count exceeds its limit.");
   const names = new Set<string>();
   let totalBytes = 0;
   const entries = selected.map((file) => {
     if (!isWorkspaceArtifactPath(file.path)) throw new Error("Workspace artifact path is unsafe.");
-    const name = file.path.slice(4);
+    const name = stripWorkspaceOutputPrefix(file.path);
     if (names.has(name.toLowerCase())) throw new Error("Workspace artifact paths must be unique.");
     names.add(name.toLowerCase());
     const bytes = artifactBytes(file);
@@ -329,16 +329,6 @@ function validateResearchCitationClosure(artifacts: readonly { path: string; con
   }
 }
 
-/** Verifier contracts key on canonical workspace-relative names
- * ("research/sources.json"), while the ephemeral artifact-workspace lane
- * declares the same files under the out/ capture prefix. Strip exactly one
- * leading out/ segment so the declared shape cannot decide whether validation
- * fires; anything else is exact-matched, so unexpected shapes never validate
- * as ledger files. */
-function canonicalVerifierPath(path: string): string {
-  return path.startsWith("out/") ? path.slice(4) : path;
-}
-
 /** Only the approved paths become artifacts, in the approved order. */
 export async function verifyExpectedDeliverables(
   expected: string[] | undefined,
@@ -393,7 +383,11 @@ export async function verifyExpectedDeliverables(
       }
     }
     const verifier = deliverableVerifierFor(options.verifierKind);
-    const verifierPath = canonicalVerifierPath(path);
+    // Verifier contracts key on workspace-relative names ("research/sources.json")
+    // while ephemeral workspaces declare them under out/. Stripping exactly one
+    // prefix keeps the declared shape from deciding whether validation fires;
+    // any other shape is exact-matched and never validates as a ledger file.
+    const verifierPath = stripWorkspaceOutputPrefix(path);
     if (verifier?.validateFile) {
       verifier.validateFile(verifierPath, content);
     } else if (verifierPath === "research/sources.json") {
@@ -406,7 +400,7 @@ export async function verifyExpectedDeliverables(
     artifacts.push({ path, mediaType: mediaType(path), bytes: encoded.byteLength, sha256, content, ...(encoding ? { encoding } : {}) });
   }
   const verifier = deliverableVerifierFor(options.verifierKind);
-  const canonicalArtifacts = artifacts.map((artifact) => ({ ...artifact, path: canonicalVerifierPath(artifact.path) }));
+  const canonicalArtifacts = artifacts.map((artifact) => ({ ...artifact, path: stripWorkspaceOutputPrefix(artifact.path) }));
   if (verifier?.validateCross) {
     verifier.validateCross(canonicalArtifacts);
   } else {

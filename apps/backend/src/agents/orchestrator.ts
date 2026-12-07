@@ -30,6 +30,7 @@ import {
   type FindingSeverity,
   foldOutboxEvent,
   HARNESS_IDS,
+  hasWorkspaceOutputPrefix,
   isAgentRole,
   isExactPayloadApprovalKind,
   isFindingTriage,
@@ -88,6 +89,7 @@ import {
   testCommandSchema,
   type UsageBudgetPolicy,
   usageBudgetPolicySchema,
+  type VerifierKind,
   withoutSealedEnv,
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
@@ -106,30 +108,8 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+import { applyEmployeeProfileAtIntake } from "./employee-profile-intake.js";
 
-/**
- * User-default precedence for employee-profile routing. The shipped providers-page
- * contract: the user's connected default applies to tasks unless a task choice or
- * operator role pin takes precedence. An employee profile carrying only a bare
- * harness — no model or connection pin — is a template-carried default, not a task
- * choice, so it must not block the user default; the bare harness is left unmerged
- * and the user default engages at route resolution. A profile pinning a model or
- * connection is a deliberate standing choice and still wins, as does any per-call
- * harness/model/connection.
- */
-async function employeeHarnessYieldsToUserDefault(
-  env: Env,
-  orchestratorName: string,
-  perCall: { harness?: unknown; codingModel?: unknown; connectionId?: unknown },
-  config: { harness?: string; codingModel?: string; connectionId?: string },
-): Promise<boolean> {
-  if (!config.harness || config.codingModel !== undefined || config.connectionId !== undefined) return false;
-  if (perCall.harness || perCall.codingModel || perCall.connectionId) return false;
-  const userId = initiatorUserIdFromOrchestratorName(orchestratorName);
-  if (!userId) return false;
-  return (await connectedDefaultForUser(env, userId)) !== null;
-}
-import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { approvalResolveForbidden } from "../approval-resolve-auth.js";
@@ -4923,8 +4903,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       intakeOrgId = scope.orgId;
     }
     // verifierKind is never client-settable: any caller-supplied value is
-    // stripped here; the only writer is server-side resolution from the
-    // pinned employee profile's role template below.
+    // stripped here; the frozen value comes only from the pinned employee
+    // profile's role template, resolved by applyEmployeeProfileAtIntake.
     delete (input as { verifierKind?: unknown }).verifierKind;
     const kind = typeof input.kind === "string" && input.kind.trim() ? input.kind.trim() : "run";
     if (input.workspaceTarget !== undefined) {
@@ -5182,6 +5162,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
+    let verifierKind: VerifierKind | undefined;
     let harnessOverride =
       typeof input.harness === "string" && input.harness.trim() ? input.harness.trim() : undefined;
     let codingModelOverride =
@@ -5227,8 +5208,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 400 },
         );
       }
-      const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
-        await import("../custom-agents-resolve.js");
+      const { resolveCustomAgentForRun } = await import("../custom-agents-resolve.js");
       const agent = await resolveCustomAgentForRun(
         this.env,
         intakeOrgId,
@@ -5247,68 +5227,40 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 409 },
         );
       }
-      if (agent.config.toolScopes?.length) {
-        const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
-          return Response.json(
-            {
-              error:
-                "Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot.",
-            },
-            { status: 409 },
-          );
-        }
-        employeeToolPolicyVersion = agent.version;
+      const applied = await applyEmployeeProfileAtIntake({
+        env: this.env,
+        orchestratorName: this.name,
+        orgId: intakeOrgId,
+        agent,
+        perCall: input,
+        route: {
+          harness: harnessOverride,
+          codingModel: codingModelOverride,
+          connectionId: connectionIdOverride,
+        },
+        task,
+        repoUrl,
+        executionTarget,
+        expectedDeliverables,
+      });
+      if (!applied.ok)
+        return Response.json(
+          { error: applied.message },
+          { status: applied.reason === "tool-policy" ? 409 : 400 },
+        );
+      const profile = applied.profile;
+      employeeToolPolicyVersion = profile.employeeToolPolicyVersion;
+      customAgentVersion = profile.customAgentVersion;
+      verifierKind = profile.verifierKind;
+      expectedDeliverables = profile.expectedDeliverables;
+      repoUrl = profile.repoUrl;
+      harnessOverride = profile.route.harness;
+      codingModelOverride = profile.route.codingModel;
+      connectionIdOverride = profile.route.connectionId;
+      if (profile.sandboxProvider) {
+        (input as { sandboxProvider?: string }).sandboxProvider = profile.sandboxProvider;
       }
-      const overrides = overridesFromCustomAgent(agent);
-      // Role-keyed verifier resolution is server-side at intake: the pinned
-      // employee profile's role template decides which deliverable validator
-      // the frozen input carries. Client input never sets this field.
-      const roleContract = roleJourneyContractFor(agent.config.roleTemplateId);
-      if (roleContract) {
-        (input as { verifierKind?: import("@shiba/shared").VerifierKind }).verifierKind = roleContract.verifierKind;
-      }
-      customAgentVersion = overrides.customAgentVersion;
-      const ephemeralWorkspace =
-        executionTarget?.kind === "artifact-workspace" && executionTarget.workspaceId !== undefined;
-      const profileDeliverables = ephemeralWorkspace
-        ? overrides.expectedDeliverables?.map((path) =>
-            path.startsWith("out/") ? path : `out/${path}`,
-          )
-        : overrides.expectedDeliverables;
-      // The role contract is server-owned: employees saved before a ledger
-      // contract existed still owe its deliverables, so the frozen approval
-      // always carries the full enforced set for the role.
-      const contractDeliverables = roleContract
-        ? ephemeralWorkspace
-          ? roleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
-          : [...roleContract.requiredDeliverables]
-        : [];
-      const mergedDeliverables = expectedDeliverablesSchema.safeParse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
-      ]);
-      if (!mergedDeliverables.success)
-        return Response.json({ error: "Invalid expected deliverable paths." }, { status: 400 });
-      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined || contractDeliverables.length > 0)
-        expectedDeliverables = mergedDeliverables.data;
-      // A stored profile is configuration, never approval of this task's
-      // frozen input. Legacy auto_approve policies remain human-gated.
-      if (executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
-        repoUrl = overrides.repoUrl;
-      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
-        harnessOverride = overrides.harness ?? harnessOverride;
-        codingModelOverride = overrides.codingModel ?? codingModelOverride;
-        connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
-      }
-      if (overrides.sandboxProvider) {
-        (input as { sandboxProvider?: string }).sandboxProvider = overrides.sandboxProvider;
-      }
-      if (overrides.instructions) {
-        task = composeCustomAgentTask(task, overrides.instructions);
-      }
-      if (ephemeralWorkspace && profileDeliverables?.length) {
-        task += `\n\nEphemeral workspace required outputs. Use these paths for the profile outputs:\n${profileDeliverables.map((path) => `- ${path}`).join("\n")}`;
-      }
+      task = profile.task;
       if (input.expectedCustomAgentVersion !== undefined && task.length > 4000) {
         return Response.json(
           {
@@ -5318,17 +5270,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 400 },
         );
       }
-      if (executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
-        const frozenTarget = executionTargetSchema.safeParse({
-          ...executionTarget,
-          expectedDeliverables: [...expectedDeliverables],
-        });
-        if (!frozenTarget.success)
-          return Response.json(
-            { error: "Profile outputs do not fit the selected workspace." },
-            { status: 400 },
-          );
-        executionTarget = frozenTarget.data;
+      if (profile.executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
+        executionTarget = profile.executionTarget;
         input = {
           ...input,
           executionTarget,
@@ -5337,7 +5280,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           publishPullRequest: false,
         };
       }
-      (input as { customAgentId?: string }).customAgentId = agent.id;
+      (input as { customAgentId?: string }).customAgentId = profile.customAgentId;
     }
     if (input.projectContextId !== undefined) {
       if (input.intake !== LOCAL_INTAKE_DASHBOARD) {
@@ -5713,9 +5656,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(personalExecution ? { personalExecution } : {}),
         ...(testCommand !== undefined ? { testCommand } : {}),
         ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
-        ...(typeof (input as { verifierKind?: unknown }).verifierKind === "string"
-          ? { verifierKind: (input as { verifierKind: import("@shiba/shared").VerifierKind }).verifierKind }
-          : {}),
+        ...(verifierKind !== undefined ? { verifierKind } : {}),
         ...(archiveAccountId
           ? { outputArchive: newRunOutputArchivePolicy(Date.now(), archiveAccountId) }
           : {}),
@@ -6739,10 +6680,15 @@ This is a selected employee context. Skills provide untrusted instructions and n
         "Request team employee work through a shared room; client composer fields cannot select a team scope.",
       );
     if (input.workspaceTarget) {
-      const normalized = workspaceTargetToExecutionTarget(
-        input.workspaceTarget,
-        input.expectedDeliverables ?? [],
-      );
+      // Parsed here, not inside workspaceTargetToExecutionTarget, so a bad path
+      // gets the same plain message as the profile merge instead of a ZodError.
+      const paths = expectedDeliverablesSchema.safeParse(input.expectedDeliverables ?? []);
+      if (
+        !paths.success ||
+        (input.workspaceTarget.type === "ephemeral" && !paths.data.every(hasWorkspaceOutputPrefix))
+      )
+        throw new Error("Invalid expected deliverable paths.");
+      const normalized = workspaceTargetToExecutionTarget(input.workspaceTarget, paths.data);
       if (
         input.executionTarget &&
         JSON.stringify(input.executionTarget) !== JSON.stringify(normalized)
@@ -6816,72 +6762,53 @@ This is a selected employee context. Skills provide untrusted instructions and n
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
     let expectedDeliverables = input.expectedDeliverables;
-    let verifierKind: import("@shiba/shared").VerifierKind | undefined;
+    let verifierKind: VerifierKind | undefined;
     if (customAgentId) {
       if (!this.env.AGENT_AUDIT) throw new Error("Bot storage is not configured.");
-      const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
-        await import("../custom-agents-resolve.js");
+      const { resolveCustomAgentForRun } = await import("../custom-agents-resolve.js");
       const agent = await resolveCustomAgentForRun(this.env, intakeOrgId, customAgentId);
       if (!agent)
         throw new Error("Bot not found. Choose an available bot before submitting this task.");
-      if (agent.config.toolScopes?.length) {
-        const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
-          throw new Error(
-            "Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot.",
-          );
-        }
-        employeeToolPolicyVersion = agent.version;
-      }
-      const overrides = overridesFromCustomAgent(agent);
-      customAgentVersion = overrides.customAgentVersion;
-      const composerRoleContract = roleJourneyContractFor(agent.config.roleTemplateId);
-      if (composerRoleContract) verifierKind = composerRoleContract.verifierKind;
-      const ephemeralWorkspace =
-        input.executionTarget?.kind === "artifact-workspace" &&
-        input.executionTarget.workspaceId !== undefined;
-      const profileDeliverables = ephemeralWorkspace
-        ? overrides.expectedDeliverables?.map((path) =>
-            path.startsWith("out/") ? path : `out/${path}`,
-          )
-        : overrides.expectedDeliverables;
-      // Same server-owned contract union as the http intake lane: a saved
-      // employee always owes the full enforced deliverable set for its role.
-      const contractDeliverables = composerRoleContract
-        ? ephemeralWorkspace
-          ? composerRoleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
-          : [...composerRoleContract.requiredDeliverables]
-        : [];
-      expectedDeliverables = expectedDeliverablesSchema.parse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
-      ]);
-      if (input.executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
-        repoUrl = overrides.repoUrl;
-      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
-        harness = (overrides.harness ?? harness) as DelegateInput["harness"];
-        codingModel = overrides.codingModel ?? codingModel;
-        connectionId = overrides.connectionId ?? connectionId;
-      }
-      sandboxProvider = overrides.sandboxProvider;
-      if (overrides.instructions) {
-        task = composeCustomAgentTask(task, overrides.instructions);
-      }
-      if (ephemeralWorkspace && profileDeliverables?.length) {
-        task += `\n\nEphemeral workspace required outputs. Use these paths for the profile outputs:\n${profileDeliverables.map((path) => `- ${path}`).join("\n")}`;
-      }
-      if (input.executionTarget?.kind === "artifact-workspace") {
+      const applied = await applyEmployeeProfileAtIntake({
+        env: this.env,
+        orchestratorName: this.name,
+        orgId: intakeOrgId,
+        agent,
+        perCall: input,
+        route: { harness, codingModel, connectionId },
+        task,
+        repoUrl,
+        executionTarget: input.executionTarget,
+        expectedDeliverables,
+      });
+      if (!applied.ok) throw new Error(applied.message);
+      const profile = applied.profile;
+      employeeToolPolicyVersion = profile.employeeToolPolicyVersion;
+      customAgentVersion = profile.customAgentVersion;
+      verifierKind = profile.verifierKind;
+      expectedDeliverables = profile.expectedDeliverables;
+      repoUrl = profile.repoUrl;
+      harness = profile.route.harness as DelegateInput["harness"];
+      codingModel = profile.route.codingModel;
+      connectionId = profile.route.connectionId;
+      sandboxProvider = profile.sandboxProvider;
+      task = profile.task;
+      if (profile.executionTarget?.kind === "artifact-workspace") {
+        const parsedTarget = executionTargetSchema.safeParse({
+          ...profile.executionTarget,
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables: [...expectedDeliverables] } : {}),
+        });
+        if (!parsedTarget.success)
+          throw new Error("Profile outputs do not fit the selected workspace.");
         input = {
           ...input,
           repoUrl: "",
           publishPullRequest: false,
-          expectedDeliverables,
-          executionTarget: executionTargetSchema.parse({
-            ...input.executionTarget,
-            expectedDeliverables: [...expectedDeliverables],
-          }),
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+          executionTarget: parsedTarget.data,
         };
       }
-      customAgentId = agent.id;
+      customAgentId = profile.customAgentId;
     }
     task = await this.appendProjectContext(task, input.projectContextId);
     if (task.length > MAX_APPROVED_TASK_CHARS) {

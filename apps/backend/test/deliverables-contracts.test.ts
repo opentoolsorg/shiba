@@ -6,7 +6,10 @@ import {
   decideRunTransition,
   expectedDeliverablesSchema,
   resolvePendingApproval,
+  addWorkspaceOutputPrefix,
+  hasWorkspaceOutputPrefix,
   runInputHash,
+  stripWorkspaceOutputPrefix,
   type CustomAgentRecord,
 } from "@shiba/shared";
 import { createRun } from "../src/runs.js";
@@ -87,5 +90,19 @@ describe("expected deliverable contracts", () => {
     });
     paths[0] = "changed.md";
     expect(envelope.expectedDeliverables).toEqual(["deliverables/report.md"]);
+  });
+});
+
+describe("workspace out/ prefix helpers", () => {
+  it.each([
+    ["out/x", true, "x", "out/x"],
+    ["out", false, "out", "out/out"],
+    ["outfile/x", false, "outfile/x", "out/outfile/x"],
+    ["./out/x", false, "./out/x", "out/./out/x"],
+    ["", false, "", "out/"],
+  ])("matches the prior startsWith and slice logic for %j", (path, hasPrefix, stripped, added) => {
+    expect(hasWorkspaceOutputPrefix(path)).toBe(hasPrefix);
+    expect(stripWorkspaceOutputPrefix(path)).toBe(stripped);
+    expect(addWorkspaceOutputPrefix(path)).toBe(added);
   });
 });
