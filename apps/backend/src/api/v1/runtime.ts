@@ -1,4 +1,4 @@
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { ShibaApiV1 } from "@shiba/shared/api/v1";
@@ -12,4 +12,9 @@ export const apiV1Layer = HttpApiBuilder.layer(ShibaApiV1).pipe(
   Layer.provide(HttpServer.layerServices),
 );
 
-export const buildApiV1 = HttpRouter.toHttpEffect(apiV1Layer);
+/** Keep the legacy path semantics: long receipt ids and a leading `;` must reach the handler. */
+const routerConfig = { maxParamLength: 4096, useSemicolonDelimiter: false } as const;
+
+export const buildApiV1 = HttpRouter.toHttpEffect(apiV1Layer).pipe(
+  Effect.provideService(HttpRouter.RouterConfig, routerConfig),
+);

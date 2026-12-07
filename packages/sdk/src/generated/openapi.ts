@@ -1555,6 +1555,24 @@ export type components = {
                 [key: string]: boolean;
             };
         };
+        V1RunsConflict: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "run_active" | "environment_discarded";
+        };
+        V1RunsNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "run_not_found" | "run_failure_not_found";
+        };
+        V1RunsBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_thread" | "invalid_limit" | "invalid_cursor" | "invalid_request" | "invalid_idempotency_key";
+        };
         V1NotImplemented: {
             /** @enum {boolean} */
             ok: false;
@@ -1627,24 +1645,6 @@ export type components = {
                 attachmentMaxBytes: number | ("Infinity" | "-Infinity" | "NaN");
                 commandReceiptMaxCount: number | ("Infinity" | "-Infinity" | "NaN");
             };
-        };
-        V1RunsConflict: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "run_active" | "environment_discarded";
-        };
-        V1RunsNotFound: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "run_not_found" | "run_failure_not_found";
-        };
-        V1RunsBadRequest: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "invalid_thread" | "invalid_limit" | "invalid_cursor" | "invalid_request" | "invalid_idempotency_key";
         };
     };
     responses: never;
