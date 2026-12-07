@@ -200,6 +200,7 @@ import {
   writeDraft,
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
+import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import { useApprovalsState } from "./state/approvals";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
@@ -2242,6 +2243,12 @@ export function App(): React.JSX.Element {
       submitFailed.current = true;
     },
   });
+  // Three views of one response, kept distinct on purpose: `chatStreaming`
+  // ignores a submitted turn that has not started streaming yet, and only
+  // `chatResponseActive` also waits out a resumable-stream recovery.
+  const chatStreaming = chat.isStreaming || chat.status === "streaming";
+  const chatInFlight = chatStreaming || chat.status === "submitted";
+  const chatResponseActive = chatInFlight || chat.isRecovering;
   const receiveRoomMessage = useCallback(
     (message: ConversationRoomMessage) => {
       chat.setMessages((current) =>
@@ -2959,7 +2966,7 @@ export function App(): React.JSX.Element {
         return;
       }
       if (appToolsWork) {
-        if (chat.isStreaming || chat.status === "streaming" || chat.status === "submitted") {
+        if (chatInFlight) {
           setNotice("Wait for the current app task to finish before sending another.");
           return;
         }
@@ -3407,6 +3414,7 @@ export function App(): React.JSX.Element {
       envVars,
       connectionId,
       chat,
+      chatInFlight,
       realtimeViewerId,
       startRealtimeStream,
       finishRealtimeStream,
@@ -3459,11 +3467,6 @@ export function App(): React.JSX.Element {
   // Queued follow-ups drain one at a time, in order, only when this thread is
   // idle — never into a running stream and never across a thread switch. After
   // the person stops a response the queue stays paused until they send again.
-  const chatResponseActive =
-    chat.isStreaming ||
-    chat.isRecovering ||
-    chat.status === "streaming" ||
-    chat.status === "submitted";
   useEffect(() => {
     if (conversationMode !== "chat" || !composerVisible) return;
     if (chatResponseActive || chatQueuePaused) return;
@@ -3749,9 +3752,7 @@ export function App(): React.JSX.Element {
         !e.altKey &&
         currentNavigation.current.view === "threads"
       ) {
-        const composer = document.querySelector<HTMLTextAreaElement>(
-          '[data-testid="task-composer"] textarea',
-        );
+        const composer = visibleComposerInput();
         if (composer) {
           e.preventDefault();
           composer.focus();
@@ -4012,13 +4013,13 @@ export function App(): React.JSX.Element {
         session.id === "default" && chat.messages.length > 0 ? "Current session" : session.name,
       repoName: "web chat",
       status:
-        session.id === selectedSessionId && (chat.isStreaming || chat.status === "streaming")
+        session.id === selectedSessionId && chatStreaming
           ? "running"
           : launchBlocked
             ? "needs-provider"
             : "ready",
       updatedAt: session.updatedAt,
-      live: session.id === selectedSessionId && (chat.isStreaming || chat.status === "streaming"),
+      live: session.id === selectedSessionId && chatStreaming,
       webSession: true,
       agent: botOf(session),
     }));
@@ -4028,13 +4029,13 @@ export function App(): React.JSX.Element {
         title: "Default Session",
         repoName: "web chat",
         status:
-          selectedSessionId === "default" && (chat.isStreaming || chat.status === "streaming")
+          selectedSessionId === "default" && chatStreaming
             ? "running"
             : launchBlocked
               ? "needs-provider"
               : "ready",
         updatedAt: 0,
-        live: selectedSessionId === "default" && (chat.isStreaming || chat.status === "streaming"),
+        live: selectedSessionId === "default" && chatStreaming,
         webSession: true,
       });
     }
@@ -4069,8 +4070,7 @@ export function App(): React.JSX.Element {
     // state (task/repoUrl) must not invalidate the sidebar per keypress.
   }, [
     chat.messages.length,
-    chat.isStreaming,
-    chat.status,
+    chatStreaming,
     retainedRuns,
     toolRuns,
     seenAt,
@@ -4251,11 +4251,7 @@ export function App(): React.JSX.Element {
       setNotice(null);
       setMobileSessionsOpen(false);
       setMainView("threads");
-      window.setTimeout(() => {
-        document
-          .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-          ?.focus();
-      }, 0);
+      focusVisibleComposerSoon();
       return body.session.id;
     } catch (error) {
       if (activeSurfaceScopeRef.current !== creationScope) return null;
@@ -4331,11 +4327,7 @@ export function App(): React.JSX.Element {
         refreshCustomAgents();
         setMainView("threads");
         setMobileSessionsOpen(false);
-        window.setTimeout(() => {
-          document
-            .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-            ?.focus();
-        }, 0);
+        focusVisibleComposerSoon();
         return session.id;
       } finally {
         threadCreationPending.current = false;
@@ -4659,13 +4651,7 @@ export function App(): React.JSX.Element {
           ? "Connected"
           : "Connecting";
 
-  const busy =
-    isSubmitting ||
-    clearing ||
-    chat.isStreaming ||
-    chat.isRecovering ||
-    chat.status === "streaming" ||
-    chat.status === "submitted";
+  const busy = isSubmitting || clearing || chatResponseActive;
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
 
@@ -4782,7 +4768,7 @@ export function App(): React.JSX.Element {
         // Only the open thread has a live stream; the rest fall back to stored session metadata.
         threadStates={{
           [selectedSessionId]:
-            chat.isStreaming || chat.status === "streaming" || chat.status === "submitted"
+            chatInFlight
               ? "working"
               : pendingApprovals.length > 0
                 ? "waiting"
@@ -5781,7 +5767,7 @@ export function App(): React.JSX.Element {
                         <>
                           <StepTimeline
                             messages={chat.messages}
-                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            isStreaming={chatStreaming}
                             pendingApprovals={pendingApprovals}
                             decisions={decisions}
                             onDecideApproval={decideApproval}
@@ -6121,9 +6107,7 @@ export function App(): React.JSX.Element {
                             ? {
                                 name: activeWebSession.name,
                                 state:
-                                  chat.isStreaming ||
-                                  chat.status === "streaming" ||
-                                  chat.status === "submitted"
+                                  chatInFlight
                                     ? "working"
                                     : pendingApprovals.length + threadStoredApprovals.length > 0
                                       ? "waiting"
@@ -6377,7 +6361,7 @@ export function App(): React.JSX.Element {
                         {chat.messages.length > 0 ? (
                           <StepTimeline
                             messages={chat.messages}
-                            isStreaming={chat.isStreaming || chat.status === "streaming"}
+                            isStreaming={chatStreaming}
                             pendingApprovals={pendingApprovals}
                             decisions={decisions}
                             onDecideApproval={decideApproval}
@@ -6572,6 +6556,7 @@ export function App(): React.JSX.Element {
                               </div>
                             ) : null}
                             {privateDataEnabled &&
+                            !runtimeMainEmployee &&
                             chatAgentName &&
                             !busy &&
                             !chat.error &&
@@ -6609,12 +6594,7 @@ export function App(): React.JSX.Element {
                               busy={
                                 !composerVisible || isSubmitting || clearing || threadLinkPending
                               }
-                              streaming={
-                                chat.isStreaming ||
-                                chat.isRecovering ||
-                                chat.status === "streaming" ||
-                                chat.status === "submitted"
-                              }
+                              streaming={chatResponseActive}
                               failed={Boolean(chat.error)}
                               queue={{
                                 items: chatQueueItems.filter(
@@ -7083,11 +7063,7 @@ export function App(): React.JSX.Element {
                 onApplyIntake={(prompt) => {
                   setTask(prompt);
                   setMainView("threads");
-                  window.setTimeout(() => {
-                    document
-                      .querySelector<HTMLTextAreaElement>('[data-testid="task-composer"] textarea')
-                      ?.focus();
-                  }, 0);
+                  focusVisibleComposerSoon();
                 }}
                 shareUrlFor={async (runId) => {
                   const response = await fetch("/api/swarm/share", {
@@ -7569,16 +7545,7 @@ export function App(): React.JSX.Element {
             onOpenBot={(bot, focusComposer) => {
               if (bot.roomId) setSharedRoomId(bot.roomId);
               openView("threads");
-              if (focusComposer)
-                window.setTimeout(
-                  () =>
-                    document
-                      .querySelector<HTMLTextAreaElement>(
-                        "[data-testid='task-composer'] textarea, [data-testid='chat-composer'] textarea",
-                      )
-                      ?.focus(),
-                  0,
-                );
+              if (focusComposer) focusVisibleComposerSoon();
             }}
             onOpenChat={(hit) => {
               setSharedRoomId(hit.roomId);

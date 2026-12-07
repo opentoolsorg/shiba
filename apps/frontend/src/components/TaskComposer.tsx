@@ -810,7 +810,7 @@ export function TaskComposer({
         className="w-full max-w-[640px] rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4 flex flex-col gap-3">
         {workTargetPicker}
         <p className="text-xs text-[var(--muted-foreground-2)]">Use this employee’s granted app tools or a linked first-task brief; no repository required. Sends and coding runs still need separate approval.</p>
-        <textarea ref={textareaRef} aria-label="Task description" value={task}
+        <textarea ref={textareaRef} data-composer-input aria-label="Task description" value={task}
           onChange={(event) => onTaskChange(event.target.value)} onKeyDown={handleKeyDown}
           placeholder="Describe the outcome using the app resources granted to this employee"
           className="min-h-24 w-full resize-y bg-transparent text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
@@ -1187,6 +1187,7 @@ export function TaskComposer({
       <input type="checkbox" checked={publishPullRequest} onChange={(e) => onPublishPullRequestChange(e.target.checked)} className="sr-only" aria-label="Create pull request" tabIndex={-1} /><span className="sr-only">Create PR OpenCode {harness}</span>
       <textarea
         ref={textareaRef}
+        data-composer-input
         value={task}
         onChange={(event) => onTaskChange(event.target.value)}
         onKeyDown={handleKeyDown}

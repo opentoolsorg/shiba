@@ -472,9 +472,16 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
               <textarea
                 ref={draftRef}
                 id={draftId}
+                data-composer-input
                 value={draft}
                 rows={1}
                 onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
                 placeholder="What do you want to get done?"
                 className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline-none"
               />

@@ -1,0 +1,26 @@
+/**
+ * Every thread composer textarea (task, chat, and employee runtime chat) carries
+ * this attribute. Several can be mounted at once — the chat composer stays
+ * mounted under `display: none` while an employee runtime thread is open — so
+ * focus must go to the one the person can actually see.
+ */
+export const COMPOSER_INPUT_ATTRIBUTE = "data-composer-input";
+
+function isRendered(element: HTMLElement): boolean {
+  if (typeof element.checkVisibility === "function") return element.checkVisibility();
+  // jsdom has no layout; inline `display: none` and `hidden` are what the app uses to park a composer.
+  return !element.closest('[hidden], [style*="display: none"]');
+}
+
+/** The composer textarea currently on screen, if any. */
+export function visibleComposerInput(): HTMLTextAreaElement | null {
+  const inputs = document.querySelectorAll<HTMLTextAreaElement>(
+    `textarea[${COMPOSER_INPUT_ATTRIBUTE}]`,
+  );
+  return Array.from(inputs).find(isRendered) ?? null;
+}
+
+/** Focuses the visible composer after the current render commits. */
+export function focusVisibleComposerSoon(): void {
+  window.setTimeout(() => visibleComposerInput()?.focus(), 0);
+}

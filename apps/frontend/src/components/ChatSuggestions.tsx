@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from "react";
+import { visibleComposerInput } from "../composer-focus";
 
 export function chatSuggestionsUrl(agentName: string): string {
   return `/agents/work-orchestrator/${encodeURIComponent(agentName)}/chat-suggestions`;
@@ -55,7 +56,7 @@ export function ChatSuggestions({ agentName, refreshKey, busy = false, hidden = 
 export function focusComposerDraft(setDraft: (prompt: string) => void, prompt: string): void {
   setDraft(prompt);
   window.setTimeout(() => {
-    const composer = document.querySelector<HTMLTextAreaElement>("[data-testid='chat-composer'] textarea");
+    const composer = visibleComposerInput();
     composer?.focus();
     composer?.setSelectionRange(prompt.length, prompt.length);
   }, 0);

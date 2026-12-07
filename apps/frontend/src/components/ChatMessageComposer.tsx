@@ -188,6 +188,7 @@ export function ChatMessageComposer({
         <textarea
           ref={resolvedTextareaRef}
           id="chat-message"
+          data-composer-input
           aria-label={`Message ${agentName}`}
           value={value}
           disabled={busy && !streaming}
