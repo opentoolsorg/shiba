@@ -4,10 +4,12 @@
  * tasks on read and remain fully compatible with the /api/runs contract.
  */
 import {
+  onboardingRunFields,
   runApprovalInput,
   runInputHash,
   type DelegatedRun,
   type PendingApproval,
+  type RunInputFields,
 } from "@shiba/shared";
 
 export type TaskAttemptStatus =
@@ -119,7 +121,7 @@ export function appendTaskAttempt(
   const previous = task.attempts.at(-1);
   if (task.attempts.some((attempt) => attempt.commandId === input.commandId)) return task;
   if (!previous || !canRetryTaskAttempt(previous)) throw new Error("Task attempt is not safely retryable.");
-  if (input.frozen.inputHash !== previous.frozen.inputHash || input.frozen.threadKey !== previous.frozen.threadKey) {
+  if (!retryMatchesPreviousInput(previous, input.frozen.inputHash) || input.frozen.threadKey !== previous.frozen.threadKey) {
     throw new Error("Retry changed the approved input identity or conversation.");
   }
   const nextNumber = previous.attempt + 1;
@@ -213,6 +215,67 @@ export function frozenTaskInputFromApproval(approval: PendingApproval): FrozenTa
     inputHash: runInputHash(runApprovalInput(approval)),
     threadKey: approval.threadKey,
   };
+}
+
+/**
+ * Hand-listed hash used before the single producer above. It omitted
+ * outputArchive, personalExecution, verifierKind, computerDisplay and
+ * attachments, so attempts frozen with it still store this value. It exists
+ * only to verify that stored value against its own body; delete it once no
+ * attempt frozen before the run-approval hash unification remains.
+ */
+function legacyFrozenTaskInputHash(approval: PendingApproval): string {
+  const input: RunInputFields = {
+    ...(approval.routineRun ? { routineRun: { ...approval.routineRun } } : {}),
+    ...onboardingRunFields(approval),
+    repoUrl: approval.repoUrl,
+    ...(approval.executionTarget !== undefined ? { executionTarget: approval.executionTarget } : {}),
+    task: approval.task,
+    baseBranch: approval.baseBranch ?? "main",
+    publishPullRequest: approval.publishPullRequest ?? false,
+    ...(approval.reviewAfterPublish !== undefined ? { reviewAfterPublish: approval.reviewAfterPublish } : {}),
+    ...(approval.route !== undefined ? { route: approval.route } : {}),
+    ...(approval.authAccount !== undefined ? { authAccount: approval.authAccount } : {}),
+    ...(approval.runtime !== undefined ? { runtime: approval.runtime } : {}),
+    ...(approval.targetMachineId !== undefined ? { targetMachineId: approval.targetMachineId } : {}),
+    ...(approval.testCommand !== undefined ? { testCommand: approval.testCommand } : {}),
+    ...(approval.expectedDeliverables !== undefined ? { expectedDeliverables: approval.expectedDeliverables } : {}),
+    ...(approval.forkedFrom !== undefined ? { forkedFrom: approval.forkedFrom } : {}),
+    ...(approval.parentRunId !== undefined ? { parentRunId: approval.parentRunId } : {}),
+    ...(approval.subagentPath !== undefined ? { subagentPath: approval.subagentPath } : {}),
+    ...(approval.subagentSandbox !== undefined ? { subagentSandbox: approval.subagentSandbox } : {}),
+    ...(approval.captainId !== undefined ? { captainId: approval.captainId } : {}),
+    ...(approval.denId !== undefined ? { denId: approval.denId } : {}),
+    ...(approval.sandboxProvider !== undefined ? { sandboxProvider: approval.sandboxProvider } : {}),
+    ...(approval.customAgentId !== undefined ? { customAgentId: approval.customAgentId } : {}),
+    ...(approval.envNames !== undefined ? { envNames: approval.envNames } : {}),
+    ...(approval.envDigest !== undefined ? { envDigest: approval.envDigest } : {}),
+    ...(approval.runSetup === true ? { runSetup: true } : {}),
+    ...(approval.computer === true ? { computer: true } : {}),
+    ...(approval.customAgentVersion !== undefined ? { customAgentVersion: approval.customAgentVersion } : {}),
+    ...(approval.employeeToolPolicyVersion !== undefined
+      ? { employeeToolPolicyVersion: approval.employeeToolPolicyVersion }
+      : {}),
+    ...(approval.collaborationHandoffId !== undefined
+      ? { collaborationHandoffId: approval.collaborationHandoffId }
+      : {}),
+    ...(approval.skillPins !== undefined ? { skillPins: approval.skillPins } : {}),
+    ...(approval.role !== undefined ? { role: approval.role } : {}),
+    ...(approval.subagentBudget !== undefined ? { subagentBudget: approval.subagentBudget } : {}),
+  };
+  return runInputHash(input);
+}
+
+/**
+ * Same-input check for retries. A stored hash that was produced by the legacy
+ * formula only matches when the retry hashes to the current formula of the
+ * stored body, so a retry that changed any hashed field is still refused.
+ */
+function retryMatchesPreviousInput(previous: TaskAttempt, retryInputHash: string): boolean {
+  if (retryInputHash === previous.frozen.inputHash) return true;
+  const approval = previous.frozen.body as unknown as PendingApproval;
+  return previous.frozen.inputHash === legacyFrozenTaskInputHash(approval) &&
+    retryInputHash === frozenTaskInputFromApproval(approval).inputHash;
 }
 
 /** Public DTO deliberately strips the sealed run environment and frozen body. */
