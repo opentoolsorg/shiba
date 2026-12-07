@@ -2,7 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import type { DelegatedRun } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import type { V1Context } from "../src/v1/context.js";
-import { handleSubagents } from "../src/v1/subagents.js";
+import { ownedV1Path } from "../src/api/v1/owned-paths.js";
+import { handleV1 } from "../src/v1-routes.js";
+
+vi.mock("@cloudflare/sandbox", () => ({ Sandbox: class {}, ContainerProxy: class {}, proxyToSandbox: vi.fn().mockResolvedValue(null), getSandbox: vi.fn() }));
+vi.mock("agents/routing", () => ({ getAgentByName: vi.fn(), routeAgentRequest: vi.fn().mockResolvedValue(null) }));
+
+/** The subagent routes are served by the Effect contract, so drive them through the router. */
+const handleSubagents = (ctx: V1Context) => handleV1(ctx.request, ctx.env, {
+  authorize: async () => ctx.principal,
+  resolveTarget: async () => ({ agentName: "subagents", userId: "owner" }),
+  getStub: async () => ({ fetch: (request: Request) => { const url = new URL(request.url); return ctx.forward(request.method, `${url.pathname}${url.search}`); } }),
+});
 
 const root: DelegatedRun = {
   runId: "root", sandboxId: "root-sandbox", repoUrl: "https://github.com/acme/repo", task: "Fix the bug",
@@ -103,11 +114,13 @@ describe("persisted v1 subagent projections", () => {
   });
 
   it("rejects mutations and malformed ids", async () => {
-    expect((await result("/threads/root/subagents", { method: "POST" })).status).toBe(405);
+    const post = fixture("/threads/root/subagents", { method: "POST" });
+    post.ctx.principal.scopes = ["api:read", "api:write"];
+    expect((await handleSubagents(post.ctx))!.status).toBe(405);
     expect((await result("/threads/%E0%A4%A/subagents")).status).toBe(400);
   });
 
   it("leaves unrelated routes to other handlers", async () => {
-    expect(await handleSubagents(fixture("/threads/root/messages").ctx)).toBeNull();
+    expect(ownedV1Path("/api/v1/threads/root/messages")).toBeNull();
   });
 });

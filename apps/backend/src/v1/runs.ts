@@ -17,7 +17,7 @@ export function runDeliverableFields(run: DelegatedRun) {
   };
 }
 
-export function runStatus(run: DelegatedRun) {
+export function runStatus(run: DelegatedRun): "queued" | "running" | "completed" | "cancelled" | "failed" {
   switch (run.status) {
     case "pending": return "queued";
     case "running": return "running";
@@ -27,7 +27,7 @@ export function runStatus(run: DelegatedRun) {
   }
 }
 
-export async function readRun(ctx: V1Context, id: string): Promise<DelegatedRun | Response> {
+export async function readRun(ctx: Pick<V1Context, "forward">, id: string): Promise<DelegatedRun | Response> {
   const response = await ctx.forward("GET", `/api/runs/${encodeURIComponent(id)}`);
   if (!response.ok) return response;
   return (await response.json() as { run: DelegatedRun }).run;
@@ -167,7 +167,7 @@ export async function handleRuns(ctx: V1Context): Promise<Response | null> {
 }
 
 /** Read every visible run through the DO's explicit offset pages; aggregates must never consume a truncated first page as complete. */
-export async function readAllRuns(ctx: V1Context): Promise<DelegatedRun[] | Response> {
+export async function readAllRuns(ctx: Pick<V1Context, "forward">): Promise<DelegatedRun[] | Response> {
   const runs: DelegatedRun[] = [];
   for (let offset = 0, pages = 0; pages < 1000; pages += 1) {
     const response = await ctx.forward("GET", `/api/runs?offset=${offset}`);

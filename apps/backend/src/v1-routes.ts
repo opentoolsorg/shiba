@@ -21,10 +21,8 @@ import {
 import type { V1Context } from "./v1/context.js";
 import { handleOpenApi } from "./v1/openapi.js";
 import { handleQueuedMessagesList, handleSendMessage } from "./v1/send-message.js";
-import { handleSubagents } from "./v1/subagents.js";
 import { handleThreadStream } from "./v1/stream.js";
 import { handleAutomations } from "./v1/automations.js";
-import { handleBilling } from "./v1/billing.js";
 import { handleMcp } from "./v1/mcp.js";
 import { handleRepositories } from "./v1/repositories.js";
 import { handleDiffs } from "./v1/diffs.js";
@@ -134,8 +132,6 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
       detail: "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured.",
     }, { status: 501 });
   }
-  const effectResponse = await handleApiV1(request, env, principal, execution);
-  if (effectResponse) return effectResponse;
   // Public API groups first; each returns null when the path is not theirs.
   if (request.method === "POST") url.pathname = url.pathname.replace(/^(\/api\/v1\/threads\/[^/]+)\/messages$/, "$1/message");
   const ctx: V1Context = { request, env, url, principal, forward: async (method, path, input) => {
@@ -154,6 +150,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     await signInternalRequest(internal, env);
     return stub.fetch(internal);
   } };
+  const effectResponse = await handleApiV1(request, { env, principal, execution, forward: ctx.forward });
+  if (effectResponse) return effectResponse;
   for (const group of [
     handleOpenApi,
     handleOpenAiCompatible,
@@ -163,7 +161,6 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     handleMobileV1,
     handleSendMessage,
     handleQueuedMessagesList,
-    handleSubagents,
     handleThreadStream,
     handleThreads,
     handleMessages,
@@ -171,7 +168,6 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     handleDiffs,
     handlePulls,
     handlePreviews,
-    handleBilling,
     handleEvents,
     handleRepositories,
     handleMcp,
