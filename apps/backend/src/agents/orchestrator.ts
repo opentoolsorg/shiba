@@ -86,6 +86,7 @@ import {
   spineInputsFromDecider,
   storedApprovalInputHash,
   storedApprovalRequester,
+  terminalStatusForError,
   testCommandSchema,
   type UsageBudgetPolicy,
   usageBudgetPolicySchema,
@@ -473,7 +474,7 @@ import { workspaceFactsPromptBlock } from "../workspace-channel-facts.js";
 import { OpenCodeAgent } from "./opencode-agent.js";
 import { OrchestratorApprovals } from "./orchestrator-approvals.js";
 import { handleOrchestratorOperation, RUN_LIST_HARD_LIMIT } from "./orchestrator-operations.js";
-import { dependentRuns, serializeRun, terminalStatusFor } from "./orchestrator-projections.js";
+import { dependentRuns, serializeRun } from "./orchestrator-projections.js";
 import { OrchestratorReviews } from "./orchestrator-reviews.js";
 import { OrchestratorRuns } from "./orchestrator-runs.js";
 import { OrchestratorSessions } from "./orchestrator-sessions.js";
@@ -720,6 +721,16 @@ interface TerminalRunSettlement {
     lifecycleDetail: string;
     deliverChannelOutputs: boolean;
   };
+}
+
+/** Terminal "unknown" notice for runs that end outside `finish` (restart, reclaim). */
+function outcomeUnknownNotice(run: DelegatedRun): string {
+  return slackRunFailed({
+    repoUrl: run.repoUrl,
+    userMessage: runErrorWire(run.errorCode ?? "outcome_unknown").userMessage,
+    detail: run.error?.slice(0, 1000),
+    unknown: true,
+  });
 }
 
 // Composer fields a chat message may pin via metadata.shibaTask. Declared without
@@ -1474,8 +1485,10 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         errorCode: "outcome_unknown",
       });
       if (updated !== null) {
-        this.postOutcomeUnknown(updated);
-        if (updated.reviewOf) this.failReviewRound(updated, updated.error ?? "restart");
+        this.settleTerminalRun(updated, "unknown", {
+          threadText: outcomeUnknownNotice(updated),
+          reviewError: updated.error ?? "restart",
+        });
         interruptedRuns.push(updated);
       }
     }
@@ -3112,9 +3125,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
           )
         : current;
       if (updated) {
+        // A run already terminal here was settled by whichever path fenced it.
         if (isActiveStatus(current.status)) {
-          this.postOutcomeUnknown(updated);
-          if (updated.reviewOf) this.failReviewRound(updated, updated.error ?? "restart");
+          this.settleTerminalRun(updated, "unknown", {
+            threadText: outcomeUnknownNotice(updated),
+            reviewError: updated.error ?? "restart",
+          });
         }
         let cancelTimer: ReturnType<typeof setTimeout> | undefined;
         await Promise.race([
@@ -4083,7 +4099,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
               const failure = parsed?.errorCode
                 ? { code: parsed.errorCode, message: parsed.summary ?? output.slice(0, 4000) }
                 : classifyExecutorError(new Error(parsed?.summary ?? output.slice(0, 4000)));
-              const failureStatus = terminalStatusFor(failure.code);
+              const failureStatus = terminalStatusForError(failure.code);
               finish(
                 failureStatus,
                 {
@@ -4128,7 +4144,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             const failure = envelopeError !== undefined
               ? classifyExecutorError(new Error(envelopeError))
               : classifyRunError(new Error(message));
-            const failureStatus = terminalStatusFor(failure.code);
+            const failureStatus = terminalStatusForError(failure.code);
             finish(
               failureStatus,
               envelopeError !== undefined
@@ -4153,7 +4169,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             // continues out as the rejection.
             Effect.catchCause((cause) => {
               const failure = toRunFailure(cause);
-              const failureStatus = terminalStatusFor(failure.code);
+              const failureStatus = terminalStatusForError(failure.code);
               return Effect.andThen(
                 Effect.sync(() => {
                   finish(
@@ -4192,7 +4208,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           Effect.sync(() => {
             if (failureRun === undefined) return;
             const failure = toRunFailure(cause);
-            const status = terminalStatusFor(failure.code);
+            const status = terminalStatusForError(failure.code);
             const updated = this.store.transition(
               failureRun.runId,
               status,
@@ -4204,18 +4220,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
             );
             // The inner finish or cancellation may already have won the fence.
             if (updated === null) return;
-            this.releaseOutputArchiveCapacity(updated);
-            this.notifyCollaborationRun(updated);
-            this.postToThread(
-              slackRunFailed({
+            // No archive release here: a fresh run has dispatched no child yet,
+            // and a recovery attachment's original child may still be writing —
+            // its caller releases only after the cancel and confirmed teardown.
+            this.settleTerminalRun(updated, status, {
+              threadText: slackRunFailed({
                 repoUrl: failureRun.repoUrl,
                 userMessage: runErrorWire(failure.code).userMessage,
                 detail: redactSecrets(failure.message).slice(0, 1000),
                 unknown: status === "unknown",
               }),
-              { runId: failureRun.runId },
-            );
-            if (status === "error") this.dispatchSessionDistill(updated);
+              reviewError: failure.message,
+            });
           }),
           Effect.failCause(cause),
         ),
@@ -8175,10 +8191,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
         if (!dispatchable) {
           const latest = this.store.get(run.runId);
           if (latest && isActiveStatus(latest.status)) {
-            this.store.transition(run.runId, "cancelled", {
+            const cancelled = this.store.transition(run.runId, "cancelled", {
               error: "Room handoff was cancelled or membership changed before execution.",
               errorCode: "cancelled",
             });
+            // Nothing was dispatched, so there is no sandbox or archive writer to release.
+            if (cancelled?.status === "cancelled")
+              this.settleTerminalRun(cancelled, "cancelled", {
+                threadText: slackRunCancelled({ repoUrl: run.repoUrl }),
+                ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
+              });
           }
           return;
         }
@@ -8245,7 +8267,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         // (cancel, reclaim, or `finish` itself) is never overwritten —
         // the dropped write means this catch also distills nothing.
         const failure = classifyRunError(error);
-        const status = terminalStatusFor(failure.code);
+        const status = terminalStatusForError(failure.code);
         const updated = this.store.transition(
           run.runId,
           status,
@@ -8255,34 +8277,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
           },
           generation,
         );
+        // A landed write proves this dispatch never started the run (start
+        // bumps the generation). With no confirmed writer exit there is no
+        // archive release here; the reservation lease is the backstop.
         if (updated !== null) {
-          this.releaseOutputArchiveCapacity(updated);
-          this.notifyCollaborationRun(updated);
-          if (
-            updated.reviewOf &&
-            status !== "completed" &&
-            (status === "error" ||
-              status === "unknown" ||
-              status === "cancelled" ||
-              status === "aborted")
-          ) {
-            void this.failReviewRound(updated, redactSecrets(failure.message).slice(0, 500));
-          }
           // A pre-start failure never reaches `finish`'s slackText seam —
           // post here or the thread sees ack + card + approved, then silence.
-          this.postToThread(
-            slackRunFailed({
+          this.settleTerminalRun(updated, status, {
+            threadText: slackRunFailed({
               repoUrl: run.repoUrl,
               userMessage: runErrorWire(failure.code).userMessage,
               detail: redactSecrets(failure.message).slice(0, 1000),
               unknown: status === "unknown",
             }),
-            { runId: run.runId, ...(record?.threadKey ? { threadKey: record.threadKey } : {}) },
-          );
-          if (status === "completed" || status === "error") {
-            this.dispatchSessionDistill(updated);
-          }
-          if (status === "completed") this.dispatchLearning(updated, "turn");
+            ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
+            reviewError: failure.message,
+          });
         }
       }
     };
@@ -8607,11 +8617,22 @@ This is a selected employee context. Skills provide untrusted instructions and n
       .filter((item) => isActiveStatus(item.status))
       .map((item) => this.cancelRunRecord(item.runId));
     const released = new Set<string>();
+    const confirmedGone = new Set<string>();
     for (const item of cancelled) {
-      if (!item || released.has(item.sandboxId)) continue;
+      if (!item) continue;
+      if (released.has(item.sandboxId)) {
+        // Archive capacity is per run even when several runs share one sandbox,
+        // but only a destroy confirmed earlier in this loop proves its writer exited.
+        if (confirmedGone.has(item.sandboxId)) this.releaseOutputArchiveCapacity(item);
+        continue;
+      }
       released.add(item.sandboxId);
       // One failed release must not strand the remaining sandboxes.
-      await this.guardCleanup(() => this.releaseSandboxForRun(item));
+      let gone = false;
+      await this.guardCleanup(async () => {
+        gone = await this.releaseSandboxForRun(item);
+      });
+      if (gone) confirmedGone.add(item.sandboxId);
     }
     return this.store.get(runId);
   }
@@ -8813,8 +8834,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const { budgetHold: _cleared, ...cleared } = updated;
       this.store.replace(run.runId, cleared);
     }
-    this.stampCheckpoint(run.runId, "terminal");
-    if (run.reviewOf) this.failReviewRound(updated, "budget_exceeded");
+    this.settleTerminalRun(this.store.get(run.runId) ?? updated, "cancelled", {
+      threadText: slackRunFailed({ repoUrl: run.repoUrl, userMessage }),
+      reviewError: "budget_exceeded",
+    });
     logStructured("info", {
       event: "run.budget_stopped",
       runId: run.runId,
@@ -8822,7 +8845,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       status: "cancelled",
       errorCode: "budget_exceeded",
     });
-    this.postToThread(slackRunFailed({ repoUrl: run.repoUrl, userMessage }), { runId: run.runId });
     await this.guardCleanup(() => this.releaseSandboxForRun(updated));
   }
 
@@ -8956,14 +8978,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (!run || !isActiveStatus(run.status)) return null;
     // Cancellation is deliberately unfenced: it is allowed to win races.
     const updated = this.store.transition(runId, "cancelled", { errorCode: "cancelled" });
-    if (updated?.routineRun)
-      this.holdOpen(
-        settleRoutineWorkflowRun(this.env, updated).catch((error) => {
-          console.error("Routine outcome persistence failed", redactSecrets(String(error)));
-        }),
-      );
     this.runControllers.get(runId)?.abort();
-    this.stampCheckpoint(runId, "terminal");
+    // The sandbox is released by the caller, which dedupes shared sandboxes.
+    if (updated?.status === "cancelled")
+      this.settleTerminalRun(updated, "cancelled", {
+        threadText: slackRunCancelled({ repoUrl: run.repoUrl }),
+        reviewError: "cancelled",
+      });
     logStructured("info", {
       event: "run.cancelled",
       runId,
@@ -8971,8 +8992,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       status: "cancelled",
       errorCode: "cancelled",
     });
-    if (run.reviewOf) this.failReviewRound(updated ?? run, "cancelled");
-    this.postToThread(slackRunCancelled({ repoUrl: run.repoUrl }), { runId: run.runId });
     return this.store.get(runId) ?? updated;
   }
 
@@ -9241,19 +9260,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       );
     }
     this.setState({ ...this.state });
-  }
-
-  /** Terminal "unknown" notice for runs that end outside `finish` (restart, reclaim). */
-  private postOutcomeUnknown(run: DelegatedRun): void {
-    this.postToThread(
-      slackRunFailed({
-        repoUrl: run.repoUrl,
-        userMessage: runErrorWire(run.errorCode ?? "outcome_unknown").userMessage,
-        detail: run.error?.slice(0, 1000),
-        unknown: true,
-      }),
-      { runId: run.runId },
-    );
   }
 
   /** Wire projection for API responses: errorCode -> {status, code, userMessage}. */
@@ -9547,7 +9553,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       this.setState({ ...this.state, runs });
       const reclaimedRuns = runs.filter((run) => reclaimed.includes(run.runId));
       for (const run of reclaimedRuns) {
-        this.postOutcomeUnknown(run);
+        this.settleTerminalRun(run, "unknown", {
+          threadText: outcomeUnknownNotice(run),
+          reviewError: run.error ?? "reclaimed",
+        });
         this.runControllers.get(run.runId)?.abort();
       }
       await this.releaseEach(reclaimedRuns);

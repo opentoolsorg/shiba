@@ -1,14 +1,6 @@
 import { runTimedOut } from "../public-error.js";
-import { type RunErrorCode, type RunErrorWire, runErrorWire } from "../run-errors.js";
-import { type DelegatedRun, type RunStatus } from "../runs.js";
-
-export function terminalStatusFor(code: RunErrorCode): RunStatus {
-  return code === "cancelled"
-    ? "cancelled"
-    : code === "outcome_unknown" || code === "container_lost"
-      ? "unknown"
-      : "error";
-}
+import { type RunErrorWire, runErrorWire } from "../run-errors.js";
+import { type DelegatedRun } from "../runs.js";
 
 export function dependentRuns(runs: readonly DelegatedRun[], runId: string): DelegatedRun[] {
   const visited = new Set([runId]);

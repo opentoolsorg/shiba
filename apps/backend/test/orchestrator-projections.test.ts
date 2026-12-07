@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dependentRuns, serializeRun, terminalStatusFor } from "../src/agents/orchestrator-projections.js";
+import { terminalStatusForError } from "@shiba/shared";
+import { dependentRuns, serializeRun } from "../src/agents/orchestrator-projections.js";
 import type { DelegatedRun } from "../src/runs.js";
 
 const run = (runId: string, extra: Partial<DelegatedRun> = {}) => ({
@@ -14,10 +15,10 @@ const run = (runId: string, extra: Partial<DelegatedRun> = {}) => ({
 
 describe("orchestrator pure projections", () => {
   it("maps classified failures to their stable terminal statuses", () => {
-    expect(terminalStatusFor("cancelled")).toBe("cancelled");
-    expect(terminalStatusFor("outcome_unknown")).toBe("unknown");
-    expect(terminalStatusFor("container_lost")).toBe("unknown");
-    expect(terminalStatusFor("server_error")).toBe("error");
+    expect(terminalStatusForError("cancelled")).toBe("cancelled");
+    expect(terminalStatusForError("outcome_unknown")).toBe("unknown");
+    expect(terminalStatusForError("container_lost")).toBe("unknown");
+    expect(terminalStatusForError("server_error")).toBe("error");
   });
 
   it("finds descendants through terminal intermediaries and breaks cycles", () => {
