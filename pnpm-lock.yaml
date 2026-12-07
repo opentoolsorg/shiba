@@ -649,6 +649,9 @@ importers:
 
   packages/shared:
     dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       zod:
         specifier: 'catalog:'
         version: 4.6.7
