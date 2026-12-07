@@ -12,17 +12,17 @@ import {
   sanitizePageUrl,
 } from "./handoff.js";
 
-const noticeNode = document.querySelector("#notice");
-const pageNode = document.querySelector("#page");
-const draftFieldNode = document.querySelector("#draft-field");
-const draftNode = document.querySelector("#draft");
-const openNode = document.querySelector("#open");
-const destinationNode = document.querySelector("#destination");
-const optionsNode = document.querySelector("#options");
+const noticeNode = document.querySelector<any>("#notice");
+const pageNode = document.querySelector<any>("#page");
+const draftFieldNode = document.querySelector<any>("#draft-field");
+const draftNode = document.querySelector<any>("#draft");
+const openNode = document.querySelector<any>("#open");
+const destinationNode = document.querySelector<any>("#destination");
+const optionsNode = document.querySelector<any>("#options");
 
-let destination = null;
+let destination: any = null;
 
-function showNotice(reason) {
+function showNotice(reason: any) {
   noticeNode.textContent = REASON_MESSAGES[reason] ?? REASON_MESSAGES.malformed;
   noticeNode.hidden = false;
 }

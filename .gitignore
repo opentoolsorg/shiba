@@ -71,3 +71,6 @@ TASKS.md
 __pycache__/
 *.pyc
 apps/installer/public/app.js
+
+# Chrome extension scripts are generated from the sibling .ts sources (scripts/build-extensions.ts).
+extensions/*/*.js

@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildExtensions } from "../../../../scripts/build-extensions.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const verifyDir = process.env.VERIFY_DIR || join(root, ".verify");
@@ -13,6 +14,7 @@ const profileDir = join(verifyDir, "chrome-sidepanel-profile");
 const port = existsSync(join(verifyDir, "port")) ? readFileSync(join(verifyDir, "port"), "utf8").trim() : process.env.PORT || "8788";
 const base = `http://127.0.0.1:${port}`;
 const extensionDir = join(root, "extensions/chrome-sidepanel-browser");
+buildExtensions();
 const manifest = JSON.parse(readFileSync(join(extensionDir, "manifest.json"), "utf8"));
 const extensionId = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest("hex").slice(0, 32).split("").map((c) => "abcdefghijklmnop"[parseInt(c, 16)]).join("");
 const executablePath = process.env.VERIFY_BROWSER_EXECUTABLE_PATH || undefined;

@@ -30,7 +30,7 @@ export const REASON_MESSAGES = {
   "empty-draft": "The draft is empty, so there is nothing to open.",
 };
 
-function parseAddress(raw) {
+function parseAddress(raw: any) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (trimmed === "") return null;
@@ -41,7 +41,7 @@ function parseAddress(raw) {
   }
 }
 
-function isLoopbackHost(hostname) {
+function isLoopbackHost(hostname: any) {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   return host === "localhost" || host === "127.0.0.1" || host === "::1";
 }
@@ -52,7 +52,7 @@ function isLoopbackHost(hostname) {
  * session ids and search terms; a non-web or unparseable address is refused
  * outright instead of being guessed at.
  */
-export function sanitizePageUrl(raw) {
+export function sanitizePageUrl(raw: any) {
   const url = parseAddress(raw);
   if (url === null) return { ok: false, reason: "malformed" };
   if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -71,7 +71,7 @@ export function sanitizePageUrl(raw) {
  * handoff at a path, an embedded credential or a plaintext remote host.
  * Plain http is allowed only for a loopback address carrying local development.
  */
-export function normalizeDestination(raw) {
+export function normalizeDestination(raw: any) {
   const url = parseAddress(raw);
   if (url === null) return { ok: false, reason: "malformed" };
   if (url.protocol === "http:") {
@@ -92,14 +92,14 @@ export function normalizeDestination(raw) {
 }
 
 /** Clips at the dashboard's limit without splitting a surrogate pair, which would make the address unencodable. */
-function clipDraft(text) {
+function clipDraft(text: any) {
   if (text.length <= DRAFT_LIMIT) return text;
   const clipped = text.slice(0, DRAFT_LIMIT);
   return /[\uD800-\uDBFF]$/.test(clipped) ? clipped.slice(0, -1) : clipped;
 }
 
 /** The draft address, or null when the destination is invalid or the draft is blank. */
-export function handoffUrl(origin, draft) {
+export function handoffUrl(origin: any, draft: any) {
   const destination = normalizeDestination(origin);
   if (!destination.ok) return null;
   const text = typeof draft === "string" ? draft.trim() : "";
@@ -108,7 +108,7 @@ export function handoffUrl(origin, draft) {
 }
 
 /** The prompt a handoff address carries, decoded, for the popup's own checks and the tests. */
-export function draftFromHandoffUrl(raw) {
+export function draftFromHandoffUrl(raw: any) {
   const url = parseAddress(raw);
   if (url === null) return null;
   return url.searchParams.get("prompt");

@@ -8,10 +8,10 @@ const OWNED_TABS = "ownedTabs";
 const GROUP_ID = "groupId";
 const panelPorts = new Set();
 
-chrome.runtime.onConnect.addListener((port) => {
+chrome.runtime.onConnect.addListener((port: any) => {
   if (port.name !== "shiba.panel" || port.sender.id !== chrome.runtime.id) return;
   panelPorts.add(port);
-  port.onMessage.addListener((message) => {
+  port.onMessage.addListener((message: any) => {
     if (message?.type === "shiba.panel.reconnect" && typeof message.nonce === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.nonce)) {
       state.reconnectNonce = message.nonce;
     }
@@ -26,14 +26,14 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined));
-chrome.action?.onClicked.addListener((tab) => chrome.sidePanel?.open({ windowId: tab.windowId }).catch(() => undefined));
+chrome.action?.onClicked.addListener((tab: any) => chrome.sidePanel?.open({ windowId: tab.windowId }).catch(() => undefined));
 
 async function load() {
   const stored = await chrome.storage.local.get([DASHBOARD_ORIGIN, HOST_APPROVALS, STOPPED_AT, OWNED_TABS, GROUP_ID]);
   state.dashboardOrigin = stored[DASHBOARD_ORIGIN] ?? null;
   state.hostApprovals = stored[HOST_APPROVALS] ?? {};
   state.stoppedAt = stored[STOPPED_AT] ?? 0;
-  state.tabIds = new Map(Object.entries(stored[OWNED_TABS] ?? {}).map(([id, session]) => [Number(id), String(session)]).filter(([id]) => Number.isInteger(id) && id > 0));
+  state.tabIds = new Map(Object.entries(stored[OWNED_TABS] ?? {}).map(([id, session]): [number, string] => [Number(id), String(session)]).filter(([id]) => Number.isInteger(id) && id > 0));
   state.groupId = Number.isInteger(stored[GROUP_ID]) ? stored[GROUP_ID] : null;
   if (!state.dashboardOrigin) await closeOwnedTabs();
 }
@@ -51,7 +51,7 @@ async function saveOwnedTabs() {
 }
 const loaded = load();
 
-chrome.storage.onChanged.addListener((changes, area) => {
+chrome.storage.onChanged.addListener((changes: any, area: any) => {
   if (area !== "local") return;
   if (changes[DASHBOARD_ORIGIN]) {
     const next = changes[DASHBOARD_ORIGIN].newValue ?? null;
@@ -61,7 +61,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes[STOPPED_AT]) state.stoppedAt = changes[STOPPED_AT].newValue ?? 0;
 });
 
-function approvalSender(senderUrl) {
+function approvalSender(senderUrl: any) {
   try {
     const approval = new URL(chrome.runtime.getURL("approval.html"));
     const sender = new URL(senderUrl ?? "");
@@ -69,13 +69,13 @@ function approvalSender(senderUrl) {
   } catch { return false; }
 }
 
-function commandError(command, error) {
+function commandError(command: any, error: any) {
   return { version: PROTOCOL_VERSION, commandId: command.id, result: { ok: false, action: command.input.action, error } };
 }
-async function tab(id) {
+async function tab(id: any) {
   try { return await chrome.tabs.get(id); } catch { return null; }
 }
-async function ownTab(id, session) {
+async function ownTab(id: any, session: any) {
   if (state.tabIds.get(id) !== session) return null;
   const owned = await tab(id);
   if (!owned) {
@@ -104,7 +104,7 @@ async function group() {
   }
   return null;
 }
-async function openTab(url, session) {
+async function openTab(url: any, session: any) {
   const created = await chrome.tabs.create({ url, active: true });
   state.tabIds.set(created.id, session);
   const existing = await group();
@@ -113,7 +113,7 @@ async function openTab(url, session) {
   await saveOwnedTabs();
   return created;
 }
-function hostApproved(url) {
+function hostApproved(url: any) {
   const host = exactHost(url);
   const key = approvalKey(state.dashboardOrigin, host);
   if (state.hostApprovals[key] === true) return true;
@@ -123,11 +123,11 @@ function hostApproved(url) {
   }
   return false;
 }
-function sleep(ms) {
+function sleep(ms: any) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitApproval(url, expiresAt) {
+async function waitApproval(url: any, expiresAt: any) {
   const host = exactHost(url);
   if (hostApproved(url)) return {};
   const key = approvalKey(state.dashboardOrigin, host);
@@ -150,12 +150,12 @@ async function waitApproval(url, expiresAt) {
     if (approvalTab?.id !== undefined) await chrome.tabs.remove(approvalTab.id).catch(() => undefined);
   }
 }
-async function executeInTab(tabId, input, expectedHost) {
+async function executeInTab(tabId: any, input: any, expectedHost: any) {
   const [result] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: async (action, selector, text, host) => {
+    func: async (action: any, selector: any, text: any, host: any) => {
       if (location.host !== host) return { ok: false, action, url: location.href, error: "The owned tab navigated before Chrome could act; approval was not carried to the new host." };
-      const sensitive = (element) => {
+      const sensitive = (element: any) => {
         if (!(element instanceof HTMLElement)) return false;
         const type = element.getAttribute("type")?.toLowerCase() ?? "";
         const autocomplete = element.getAttribute("autocomplete")?.toLowerCase() ?? "";
@@ -178,7 +178,7 @@ async function executeInTab(tabId, input, expectedHost) {
       element.focus();
       if (element.isContentEditable) element.textContent = text;
       else {
-        element.value = text;
+        (element as HTMLInputElement).value = text;
         element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
       }
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -189,10 +189,10 @@ async function executeInTab(tabId, input, expectedHost) {
   return result?.result ?? { ok: false, action: input.action, error: "Chrome could not act in the tab." };
 }
 
-function cut(value, max) {
+function cut(value: any, max: any) {
   return typeof value === "string" && value.length > max ? value.slice(0, max) : value;
 }
-function normalizeResult(result, action) {
+function normalizeResult(result: any, action: any) {
   const clean = typeof result === "object" && result !== null ? { ...result } : { ok: false, error: "Chrome browser action failed." };
   clean.action = action;
   if (typeof clean.url === "string") clean.url = cut(clean.url, 2048);
@@ -207,7 +207,7 @@ function normalizeResult(result, action) {
   return clean;
 }
 
-async function execute(command) {
+async function execute(command: any) {
   const input = command.input;
   try {
     if (input.action === "stop") {
@@ -257,7 +257,7 @@ async function execute(command) {
   }
 }
 
-chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessageExternal.addListener((message: any, sender: any, sendResponse: any) => {
   void (async () => {
     await loaded;
     if (!senderUrlAllowed(sender.url, state.dashboardOrigin) || typeof message !== "object" || message === null || message.version !== PROTOCOL_VERSION) {
@@ -305,7 +305,7 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   return true;
 });
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: any, sender: any, sendResponse: any) => {
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null) return false;
   void (async () => {
     await loaded;

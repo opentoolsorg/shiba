@@ -1,9 +1,9 @@
-const connection = document.querySelector("#connection");
-const stateText = document.querySelector("#state");
-const approvals = document.querySelector("#approvals");
-const stop = document.querySelector("#stop");
-const connectActive = document.querySelector("#connect-active");
-let panelPort = null;
+const connection = document.querySelector<any>("#connection");
+const stateText = document.querySelector<any>("#state");
+const approvals = document.querySelector<any>("#approvals");
+const stop = document.querySelector<any>("#stop");
+const connectActive = document.querySelector<any>("#connect-active");
+let panelPort: any = null;
 function connectPanel() {
   let port;
   try { port = chrome.runtime.connect({ name: "shiba.panel" }); } catch { return; }
@@ -20,7 +20,7 @@ async function render() {
   stateText.textContent = response?.stoppedAt ? `Stopped at ${new Date(response.stoppedAt).toLocaleTimeString()}.` : "Ready. The agent cannot act without your Shiba Chat request.";
   approvals.textContent = "";
   const prefix = response?.origin ? `host:${response.origin}:` : "";
-  const entries = (response?.hostApprovals ?? []).filter((key) => prefix && key.startsWith(prefix)).map((key) => key.slice(prefix.length)).sort();
+  const entries = (response?.hostApprovals ?? []).filter((key: any) => prefix && key.startsWith(prefix)).map((key: any) => key.slice(prefix.length)).sort();
   if (!entries.length) {
     const li = document.createElement("li"); li.textContent = "No hosts approved."; approvals.append(li);
   }
@@ -45,3 +45,5 @@ connectActive.addEventListener("click", async () => {
 });
 stop.addEventListener("click", async () => { await chrome.runtime.sendMessage({ type: "shiba.stop" }); void render(); });
 void render(); setInterval(() => void render(), 1500);
+
+export {};

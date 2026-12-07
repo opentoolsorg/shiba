@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = 1;
 export const GROUP_TITLE = "Shiba agent";
 export const CLICK_IGNORE_MS = 700;
 
-export function normalizeDashboardOrigin(value) {
+export function normalizeDashboardOrigin(value: any) {
   if (typeof value !== "string" || !value.trim()) return { ok: false, reason: "malformed" };
   try {
     const url = new URL(value.trim());
@@ -13,7 +13,7 @@ export function normalizeDashboardOrigin(value) {
   } catch { return { ok: false, reason: "malformed" }; }
 }
 
-export function senderUrlAllowed(senderUrl, dashboardOrigin) {
+export function senderUrlAllowed(senderUrl: any, dashboardOrigin: any) {
   if (typeof senderUrl !== "string" || !dashboardOrigin) return false;
   try {
     const url = new URL(senderUrl);
@@ -21,7 +21,7 @@ export function senderUrlAllowed(senderUrl, dashboardOrigin) {
   } catch { return false; }
 }
 
-export function parsePageUrl(value) {
+export function parsePageUrl(value: any) {
   if (typeof value !== "string" || value.length > 2048) return null;
   try {
     const url = new URL(value);
@@ -30,18 +30,18 @@ export function parsePageUrl(value) {
   } catch { return null; }
 }
 
-export function exactHost(url) {
+export function exactHost(url: any) {
   return url.host.toLowerCase();
 }
 
-export function sensitiveSelector(selector) {
+export function sensitiveSelector(selector: any) {
   const value = String(selector ?? "").toLowerCase();
   return /type\s*=\s*['"]?password/.test(value) ||
     /autocomplete\s*=\s*['"]?(?:cc-|one-time-code|current-password|new-password)/.test(value) ||
     /(?:password|passwd|otp|one[-_ ]?time[-_ ]?code|cc[-_ ]?(?:number|csc|cvv|cvc)|card[-_ ]?(?:number|csc|cvv|cvc)|cvv|cvc)/.test(value);
 }
 
-export function validCommand(value) {
+export function validCommand(value: any) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const { version, id, input, createdAt, expiresAt, session } = value;
   if (version !== PROTOCOL_VERSION || typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id) ||
@@ -58,10 +58,10 @@ export function validCommand(value) {
   return null;
 }
 
-export function approvalKey(dashboardOrigin, host) {
+export function approvalKey(dashboardOrigin: any, host: any) {
   return `host:${dashboardOrigin}:${host}`;
 }
 
-export function approvalAllowedNow(shownAt, now = performance.now()) {
+export function approvalAllowedNow(shownAt: any, now = performance.now()) {
   return now - shownAt >= CLICK_IGNORE_MS;
 }

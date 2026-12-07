@@ -4,5 +4,5 @@
   "private": true,
   "description": "MV3 Chrome side-panel bridge for direct human Shiba browser requests.",
   "type": "module",
-  "scripts": { "test": "node --test test/*.test.ts" }
+  "scripts": { "test": "node ../../scripts/build-extensions.ts && node --test test/*.test.ts" }
 }

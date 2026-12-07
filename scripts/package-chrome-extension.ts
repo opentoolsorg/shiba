@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { buildExtensions } from "./build-extensions.ts";
 
 const root = resolve(new URL("..", import.meta.url).pathname);
 const source = join(root, "extensions/chrome-sidepanel-browser");
@@ -20,6 +21,7 @@ const files = [
   "policy.js",
   "style.css",
 ];
+buildExtensions();
 const expectedPermissions = ["tabs", "tabGroups", "scripting", "storage", "sidePanel"];
 
 function sha256(path) {

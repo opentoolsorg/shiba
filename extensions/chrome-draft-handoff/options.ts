@@ -5,12 +5,12 @@
  */
 import { DESTINATION_KEY, REASON_MESSAGES, normalizeDestination } from "./handoff.js";
 
-const formNode = document.querySelector("#form");
-const inputNode = document.querySelector("#destination");
-const forgetNode = document.querySelector("#forget");
-const statusNode = document.querySelector("#status");
+const formNode = document.querySelector<any>("#form");
+const inputNode = document.querySelector<any>("#destination");
+const forgetNode = document.querySelector<any>("#forget");
+const statusNode = document.querySelector<any>("#status");
 
-function setStatus(text, tone) {
+function setStatus(text: any, tone: any) {
   statusNode.textContent = text;
   statusNode.dataset.tone = tone;
   statusNode.hidden = false;

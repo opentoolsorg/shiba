@@ -78,8 +78,9 @@ draft waits unsent until you send it.
 ## Checks
 
 ```bash
-node --test test/*.test.mjs          # policy, manifest and source invariants
-node test/chrome-handoff.e2e.ts     # real Chrome, unpacked, synthetic pages
+node ../../scripts/build-extensions.ts  # emit the .js Chrome loads from the .ts sources
+node --test test/*.test.ts           # policy, manifest and source invariants
+node test/chrome-handoff.e2e.ts      # real Chrome, unpacked, synthetic pages
 ```
 
 `node test/chrome-handoff.e2e.ts --chrome=/path/to/chrome` overrides the

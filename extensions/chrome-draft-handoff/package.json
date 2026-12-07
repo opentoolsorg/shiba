@@ -5,7 +5,7 @@
   "description": "Minimal MV3 Chrome action that opens a page address as an unsent Shiba draft.",
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.ts",
-    "test:e2e": "node test/chrome-handoff.e2e.ts"
+    "test": "node ../../scripts/build-extensions.ts && node --test test/*.test.ts",
+    "test:e2e": "node ../../scripts/build-extensions.ts && node test/chrome-handoff.e2e.ts"
   }
 }

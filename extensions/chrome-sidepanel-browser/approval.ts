@@ -1,13 +1,13 @@
 import { CLICK_IGNORE_MS } from "./policy.js";
 const host = new URL(location.href).searchParams.get("host") ?? "";
-document.querySelector("#host").textContent = host;
-const approve = document.querySelector("#approve");
-const deny = document.querySelector("#deny");
+document.querySelector<any>("#host").textContent = host;
+const approve = document.querySelector<any>("#approve");
+const deny = document.querySelector<any>("#deny");
 const shown = performance.now();
 const timer = setInterval(() => {
   const left = Math.ceil((CLICK_IGNORE_MS - (performance.now() - shown)) / 100) / 10;
-  if (left <= 0) { clearInterval(timer); approve.disabled = false; document.querySelector("#count").textContent = "You can approve now."; }
-  else document.querySelector("#count").textContent = `Approval unlocks in ${left}s.`;
+  if (left <= 0) { clearInterval(timer); approve.disabled = false; document.querySelector<any>("#count").textContent = "You can approve now."; }
+  else document.querySelector<any>("#count").textContent = `Approval unlocks in ${left}s.`;
 }, 100);
 approve.addEventListener("click", async () => {
   if (performance.now() - shown < CLICK_IGNORE_MS) return;
