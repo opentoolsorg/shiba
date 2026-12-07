@@ -293,7 +293,7 @@ export function CapabilityCatalog({
                   <p className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">History stores status and an argument hash only; tool arguments and results are not retained.</p>
                 </section>
               ) : null}
-              {selectedItem.authNote ? <p className="mt-5 border-l-2 border-[var(--warning)] bg-[var(--warning-subtle)] p-3 text-xs" role="note">{selectedItem.authNote}</p> : null}
+              {selectedItem.authNote ? <p className="mt-5 border-l-2 border-[var(--warning-fg)] bg-[var(--warning-subtle)] p-3 text-xs" role="note">{selectedItem.authNote}</p> : null}
 
               <fieldset className="mt-6 flex flex-wrap gap-2 border-t border-[var(--border-1)] pt-4">
                 <legend className="sr-only">Integration actions</legend>

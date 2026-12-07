@@ -140,7 +140,7 @@ export function SlackRunCanvas({ search }: { search: string }) {
           <h1 className="font-display text-2xl">Slack run canvas</h1>
           <p className="mt-1 text-xs text-[var(--ink-2)]">Read only. Approve actions in Slack.</p>
         </header>
-        {!locator ? <p role="alert" className="text-sm text-[var(--danger)]">This run link is invalid.</p> : null}
+        {!locator ? <p role="alert" className="text-sm text-[var(--danger-fg)]">This run link is invalid.</p> : null}
         {locator && state.kind === "loading" ? <p role="status" className="text-sm text-[var(--ink-2)]">Checking access to this run…</p> : null}
         {locator && state.kind === "error" ? <LoadErrorState message={state.message} onRetry={() => setRefresh((current) => current + 1)} /> : null}
         {target ? (
@@ -152,7 +152,7 @@ export function SlackRunCanvas({ search }: { search: string }) {
             {data?.state === "pending" ? <p role="status" className="mt-4 text-sm text-[var(--ink-2)]">Awaiting approval in Slack. Execution has not started.</p> : null}
             {run ? <p role="status" className="mt-4 font-mono text-xs">{run.status.replaceAll("_", " ")}</p> : null}
             {run?.summary ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{run.summary}</p> : null}
-            {run?.error ? <p role="alert" className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--danger)]">{run.error}</p> : null}
+            {run?.error ? <p role="alert" className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--danger-fg)]">{run.error}</p> : null}
             {pullUrl ? <a className="mt-3 inline-block text-sm underline" href={pullUrl} target="_blank" rel="noreferrer">View pull request</a> : null}
           </section>
         ) : null}
