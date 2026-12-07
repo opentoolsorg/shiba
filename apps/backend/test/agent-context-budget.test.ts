@@ -553,6 +553,15 @@ it("withDeliverableInstructions injects the canonical ledger contract only when 
     expect(withMarketingClaimsContract(unrelated).task).not.toContain(MARKETING_CLAIMS_INSTRUCTIONS);
   });
 
+  it("does not append a ledger contract the task already carries from its role template", async () => {
+    const { withMarketingClaimsContract, withResearchLedgerContract } = await import("../src/runtime.js");
+    const { MARKETING_CLAIMS_INSTRUCTIONS } = await import("@shiba/shared");
+    const marketing = { task: `draft\n\n${MARKETING_CLAIMS_INSTRUCTIONS}`, repoUrl: "", verifierKind: "marketing_claim_ledger", expectedDeliverables: ["marketing/claims.json"] } as unknown as Parameters<typeof withMarketingClaimsContract>[0];
+    expect(withMarketingClaimsContract(marketing).task).toBe(marketing.task);
+    const research = { task: `investigate\n\n${RESEARCH_LEDGER_INSTRUCTIONS}`, repoUrl: "", verifierKind: "research_source_ledger", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withResearchLedgerContract>[0];
+    expect(withResearchLedgerContract(research).task).toBe(research.task);
+  });
+
   it("never double-injects the contract on the standard path", async () => {
     const { withDeliverableInstructions } = await import("../src/runtime.js");
     const base = { task: "do research", repoUrl: "https://github.com/o/r", expectedDeliverables: ["research/sources.json"] } as unknown as Parameters<typeof withDeliverableInstructions>[0];

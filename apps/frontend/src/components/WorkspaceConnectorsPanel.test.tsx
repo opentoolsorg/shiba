@@ -82,6 +82,28 @@ afterEach(() => {
 });
 
 describe("owned OpenConnector accounts through normal HTTP paths", () => {
+  it("focuses the owned account when it loads after the catalog's Manage action", async () => {
+    const { fetcher, connected } = fixture();
+    connected();
+    const normalFetch = fetcher.getMockImplementation();
+    let resolveAccounts!: (response: Response) => void;
+    const accounts = new Promise<Response>((resolve) => { resolveAccounts = resolve; });
+    fetcher.mockImplementation((input, init) =>
+      String(input).includes("includeUnavailable=1") ? accounts : normalFetch!(input, init),
+    );
+    render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
+    const manage = await screen.findByRole("button", { name: /^Manage$/ });
+    fireEvent.click(manage);
+    expect(document.getElementById("app-account-hubspot")).toBeNull();
+
+    resolveAccounts(Response.json({ ok: true, provider: "openconnector", connections: [account] }));
+    await waitFor(() => {
+      const row = document.getElementById("app-account-hubspot");
+      expect(row).not.toBeNull();
+      expect(document.activeElement).toBe(row);
+    });
+  });
+
   it("shows the catalog directly instead of burying it beneath MCP credential forms", async () => {
     fixture();
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);
