@@ -887,6 +887,8 @@ export function App(): React.JSX.Element {
   const [executionTargetKind, setExecutionTargetKind] = useState<
     "repository" | "artifact-workspace"
   >("repository");
+  // Set once the person picks a work target; the default then stops following repo state.
+  const executionTargetChosen = useRef(false);
   const [artifactWorkspaceName, setArtifactWorkspaceName] = useState("My workspace");
   const [artifactDeliverables, setArtifactDeliverables] = useState("deliverables/brief.md");
   const { status: desktopStatus } = useDesktopStatus();
@@ -4004,6 +4006,13 @@ export function App(): React.JSX.Element {
       ),
     ];
   }, [savedRepos, allRuns]);
+  // A repository task cannot be sent without a repository, so someone with none
+  // set or remembered starts on the artifact workspace instead.
+  const repositoryKnown = Boolean(repoUrl.trim()) || repoSuggestions.length > 0;
+  useEffect(() => {
+    if (executionTargetChosen.current) return;
+    setExecutionTargetKind(repositoryKnown ? "repository" : "artifact-workspace");
+  }, [repositoryKnown]);
 
   // Named web sessions are selectable chat contexts; retained delegated runs remain inspectable.
   const sessions = useMemo<SessionItem[]>(() => {
@@ -6735,6 +6744,7 @@ export function App(): React.JSX.Element {
                             clearing={clearing}
                             executionTargetKind={executionTargetKind}
                             onExecutionTargetKindChange={(value) => {
+                              executionTargetChosen.current = true;
                               setExecutionTargetKind(value);
                               if (value === "artifact-workspace") {
                                 setPublishPullRequest(false);

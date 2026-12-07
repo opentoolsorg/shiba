@@ -547,6 +547,27 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   }, 15_000);
 
+  it("sends a chat draft turned into work to the artifact workspace when no repository is known", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{ executionTarget?: { kind?: string } }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+  });
+
   it("keeps the Work inspector on the original frozen approval decision path", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/work/?view=board&task=frozen-gate&taskKind=approval&tab=approval");
