@@ -21,17 +21,10 @@ import {
 import type { V1Context } from "./v1/context.js";
 import { handleOpenApi } from "./v1/openapi.js";
 import { handleQueuedMessagesList, handleSendMessage } from "./v1/send-message.js";
-import { handleSubagents } from "./v1/subagents.js";
 import { handleThreadStream } from "./v1/stream.js";
 import { handleAutomations } from "./v1/automations.js";
-import { handleBilling } from "./v1/billing.js";
 import { handleMcp } from "./v1/mcp.js";
-import { handleRepositories } from "./v1/repositories.js";
-import { handleDiffs } from "./v1/diffs.js";
 import { handleEvents } from "./v1/events.js";
-import { handleMessages } from "./v1/messages.js";
-import { handlePreviews } from "./v1/previews.js";
-import { handlePulls } from "./v1/pulls.js";
 import { runDeliverableFields } from "./v1/runs.js";
 import { handleApiV1 } from "./api/v1/index.js";
 import { handleOrgAgents } from "./v1/org-agents.js";
@@ -42,7 +35,6 @@ import { handleStreamTicketsV1, principalForStreamTicket } from "./v1/stream-tic
 import { handleMobileV1 } from "./v1/mobile.js";
 import { handleNotificationEndpointsV1 } from "./v1/notification-endpoints.js";
 import { handleOpenAiCompatible } from "./v1/openai-compatible.js";
-import { handleThreads } from "./v1/threads.js";
 import { publicRunMessage, runTimedOut } from "./public-error.js";
 import { rejectCrossSiteDashboardMutation } from "./request-auth.js";
 import { reviewerTask } from "./review/prompt.js";
@@ -150,7 +142,7 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     await signInternalRequest(internal, env);
     return stub.fetch(internal);
   } };
-  const effectResponse = await handleApiV1(request, env, principal, execution, ctx.forward);
+  const effectResponse = await handleApiV1(request, { env, principal, execution, forward: ctx.forward });
   if (effectResponse) return effectResponse;
   // Public API groups first; each returns null when the path is not theirs.
   if (request.method === "POST") url.pathname = url.pathname.replace(/^(\/api\/v1\/threads\/[^/]+)\/messages$/, "$1/message");
@@ -163,16 +155,8 @@ export async function handleV1(request: Request, env: Env, deps: V1RouteDeps = {
     handleMobileV1,
     handleSendMessage,
     handleQueuedMessagesList,
-    handleSubagents,
     handleThreadStream,
-    handleThreads,
-    handleMessages,
-    handleDiffs,
-    handlePulls,
-    handlePreviews,
-    handleBilling,
     handleEvents,
-    handleRepositories,
     handleMcp,
     handleAutomations,
     handleOrgAgents,

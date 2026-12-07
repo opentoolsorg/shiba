@@ -1,9 +1,17 @@
-import type { Env } from "../../env.js";
-import type { V1Principal } from "../../v1-auth.js";
 import { buildApiV1 } from "./runtime.js";
-import { ownedV1Path } from "./owned-paths.js";
+import { invalidEncodingError, ownedV1Path } from "./owned-paths.js";
 import { requestContext, type V1RequestServices } from "./services.js";
 import { makeEffectHandler } from "./worker.js";
+
+/** The legacy pull-request matcher also accepted `/retry` after these actions and treated it as the action itself. */
+const RETRY_ALIAS = /^(\/api\/v1\/threads\/[^/]+\/pr\/(?:ready|status|comments|merge|review-loop))\/retry$/;
+
+function withoutRetrySuffix(request: Request): Request {
+  const url = new URL(request.url);
+  if (!RETRY_ALIAS.test(url.pathname)) return request;
+  url.pathname = url.pathname.replace(RETRY_ALIAS, "$1");
+  return new Request(url, request);
+}
 
 const handle = makeEffectHandler<V1RequestServices>(
   { build: buildApiV1 as never },
@@ -11,26 +19,19 @@ const handle = makeEffectHandler<V1RequestServices>(
   (services) => services.execution,
 );
 
-const THREAD_RUN_PATH = /^\/api\/v1\/threads\/[^/]+\/(?:runs|run-state|active-run|stop|retry)(?:\/|$)/;
-const malformedPathError = (pathname: string) => THREAD_RUN_PATH.test(pathname) ? "invalid_thread" : "invalid_operation";
-
 /**
  * Serves the /api/v1 paths the Effect contract declares. Call after
  * `handleV1` has authenticated, scope-checked and rate-limited the request.
  * Returns null when the path is not Effect's.
  */
-export async function handleApiV1(
-  request: Request,
-  env: Env,
-  principal: V1Principal,
-  execution: ExecutionContext | undefined,
-  forward: V1RequestServices["forward"],
-): Promise<Response | null> {
+export async function handleApiV1(original: Request, services: V1RequestServices): Promise<Response | null> {
+  const request = withoutRetrySuffix(original);
   const owned = ownedV1Path(new URL(request.url).pathname);
   if (!owned) return null;
-  if (!owned.methods.has(request.method)) return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
-  // The router rejects malformed percent-encoding itself; keep the documented 400 body.
-  try { decodeURIComponent(new URL(request.url).pathname); }
-  catch { return Response.json({ ok: false, error: malformedPathError(new URL(request.url).pathname) }, { status: 400 }); }
-  return handle(request, { env, principal, forward, ...(execution ? { execution } : {}) });
+  if (!owned.methods.has(request.method)) return owned.legacyMethods.has(request.method) ? null : Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  // The router rejects malformed percent-encoding itself; keep each group's documented 400 body.
+  const pathname = new URL(request.url).pathname;
+  try { decodeURIComponent(pathname); }
+  catch { return Response.json({ ok: false, error: invalidEncodingError(pathname) }, { status: 400 }); }
+  return handle(request, services);
 }

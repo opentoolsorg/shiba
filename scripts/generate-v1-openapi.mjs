@@ -17,26 +17,37 @@ const { v1EffectOpenApi } = await jiti.import(resolve(root, "apps/backend/src/ap
 
 const baseText = readFileSync(specPath, "utf8");
 const base = JSON.parse(baseText);
-// Effect owns the paths its contract declares (relative to the `/api/v1` server URL). An entry
-// without the generated marker is hand-written; two sources for one path must fail, not overwrite.
+// Effect owns the operations its contract declares (relative to the `/api/v1` server URL). Everything a previous
+// run generated is dropped first, so edited schemas update and removed endpoints disappear. A path may mix
+// methods: legacy operations stay hand-written until their group moves to Effect.
 const prefix = "/api/v1";
+const marker = "effect-httpapi";
+const isGenerated = (entry) => entry?.["x-generated-by"] === marker;
+for (const [path, item] of Object.entries(base.paths ?? {})) {
+  const kept = Object.fromEntries(Object.entries(item).filter(([, operation]) => !isGenerated(operation)));
+  if (Object.keys(kept).length) base.paths[path] = kept; else delete base.paths[path];
+}
+if (base.components?.schemas) base.components.schemas = Object.fromEntries(Object.entries(base.components.schemas).filter(([, schema]) => !isGenerated(schema)));
 // Effect emits `security: []` (anonymous) for operations it does not secure; here auth is the global
 // bearer/cookie requirement enforced by handleV1, so drop the override and inherit it.
 const withGlobalSecurity = (item) => Object.fromEntries(Object.entries(item).map(([method, operation]) =>
-  [method, { ...Object.fromEntries(Object.entries(operation).filter(([key]) => key !== "security" || operation.security.length > 0)), "x-generated-by": "effect-httpapi" }]));
+  [method, { ...Object.fromEntries(Object.entries(operation).filter(([key]) => key !== "security" || operation.security.length > 0)), "x-generated-by": marker }]));
 const effectPaths = Object.fromEntries(Object.entries(v1EffectOpenApi.paths ?? {}).map(([path, item]) =>
   [path.startsWith(prefix) ? path.slice(prefix.length) : path, withGlobalSecurity(item)]));
-const effectSchemas = v1EffectOpenApi.components?.schemas ?? {};
+const effectSchemas = Object.fromEntries(Object.entries(v1EffectOpenApi.components?.schemas ?? {}).map(([name, schema]) =>
+  [name, { ...schema, "x-generated-by": marker }]));
 const conflicts = [
-  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {})
-    && !Object.values(base.paths[path]).every((operation) => operation?.["x-generated-by"] === "effect-httpapi")),
-  ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {}) && JSON.stringify(base.components.schemas[name]) !== JSON.stringify(effectSchemas[name])),
+  ...Object.entries(effectPaths).flatMap(([path, item]) => Object.keys(item)
+    .filter((method) => base.paths?.[path]?.[method])
+    .map((method) => `${method.toUpperCase()} ${path}`)),
+  ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {})),
 ];
 if (conflicts.length) {
   console.error(`Declared by both the Effect contract and the hand-written spec: ${conflicts.join(", ")}. Remove the hand-written entry.`);
   process.exit(1);
 }
-base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths, ...effectPaths };
+base.paths = { ...(base.paths ?? {}), ...v1MobileOpenApiAddition.paths };
+for (const [path, item] of Object.entries(effectPaths)) base.paths[path] = { ...(base.paths[path] ?? {}), ...item };
 base.components = base.components ?? {};
 base.components.schemas = { ...(base.components.schemas ?? {}), ...v1MobileOpenApiAddition.schemas, ...effectSchemas };
 base.components.securitySchemes = {

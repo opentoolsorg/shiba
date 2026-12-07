@@ -1,0 +1,2210 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 threads and messages group (frozen wire format) > DELETE /threads/r1 undefined 1`] = `
+{
+  "body": {
+    "error": "Method not allowed.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > DELETE /threads/r1/messages undefined 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/%2541/export undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/%2541",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/export undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/messages undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/questions undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/a%2Fb/messages undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/boom/messages undefined 1`] = `
+{
+  "body": "store down",
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/boom",
+    },
+  ],
+  "headers": {
+    "content-type": "text/plain;charset=UTF-8",
+    "x-extra": "1",
+  },
+  "status": 503,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/export undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/messages undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/questions undefined 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/nosummary/export undefined 1`] = `
+{
+  "body": "# Fix bugs
+
+## user
+
+Fix bugs
+second line
+",
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/nosummary",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.md"",
+    "content-type": "text/markdown; charset=utf-8",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/nosummary/export?format=json&level=activity undefined 1`] = `
+{
+  "body": {
+    "exportedAt": "<now>",
+    "includeSubagents": true,
+    "level": "activity",
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "entries": [
+          {
+            "author": "user",
+            "content": "Fix bugs
+second line",
+            "createdAt": "1970-01-01T00:00:01.000Z",
+            "id": "nosummary:user",
+            "role": "user",
+            "type": "message",
+          },
+        ],
+        "id": "nosummary",
+        "status": "running",
+      },
+    ],
+    "schemaVersion": 1,
+    "thread": {
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "nosummary",
+      "title": "Fix bugs",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/nosummary",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.json"",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/nosummary/messages undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": "Fix bugs
+second line",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "nosummary:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "nosummary",
+        "threadId": "nosummary",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/nosummary",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r%31/messages undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": "Fix bugs
+second line",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1 undefined 1`] = `
+{
+  "body": {
+    "thread": {
+      "archived": false,
+      "costUsd": null,
+      "createdAt": 1000,
+      "error": null,
+      "errorCode": null,
+      "lane": "needs_review",
+      "pullUrl": null,
+      "repoUrl": "https://github.com/acme/repo",
+      "status": "completed",
+      "summary": "Fixed bugs",
+      "threadId": "r1",
+      "timedOut": false,
+      "title": "Fix bugs",
+      "updatedAt": 4000,
+      "usage": null,
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/compact undefined 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export undefined 1`] = `
+{
+  "body": "# Fix bugs
+
+## user
+
+Fix bugs
+second line
+
+## assistant
+
+Fixed bugs
+",
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.md"",
+    "content-type": "text/markdown; charset=utf-8",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?format=json undefined 1`] = `
+{
+  "body": {
+    "exportedAt": "<now>",
+    "includeSubagents": true,
+    "level": "messages",
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "entries": [
+          {
+            "author": "user",
+            "content": "Fix bugs
+second line",
+            "createdAt": "1970-01-01T00:00:01.000Z",
+            "id": "r1:user",
+            "role": "user",
+            "type": "message",
+          },
+          {
+            "author": "assistant",
+            "content": "Fixed bugs",
+            "createdAt": "1970-01-01T00:00:04.000Z",
+            "id": "r1:assistant",
+            "role": "assistant",
+            "type": "message",
+          },
+        ],
+        "id": "r1",
+        "status": "completed",
+      },
+    ],
+    "schemaVersion": 1,
+    "thread": {
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "title": "Fix bugs",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.json"",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?format=json&level=activity undefined 1`] = `
+{
+  "body": {
+    "exportedAt": "<now>",
+    "includeSubagents": true,
+    "level": "activity",
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "entries": [
+          {
+            "author": "user",
+            "content": "Fix bugs
+second line",
+            "createdAt": "1970-01-01T00:00:01.000Z",
+            "id": "r1:user",
+            "role": "user",
+            "type": "message",
+          },
+          {
+            "author": "assistant",
+            "content": "Fixed bugs",
+            "createdAt": "1970-01-01T00:00:04.000Z",
+            "id": "r1:assistant",
+            "role": "assistant",
+            "type": "message",
+          },
+          {
+            "createdAt": "1970-01-01T00:00:02.000Z",
+            "id": "r1:signal:0",
+            "label": "sandbox.ready",
+            "status": "completed",
+            "toolName": "sandbox.ready",
+            "type": "tool_call",
+          },
+          {
+            "createdAt": "1970-01-01T00:00:03.000Z",
+            "id": "r1:signal:1",
+            "label": "harness.started",
+            "status": "completed",
+            "toolName": "harness.started",
+            "type": "tool_call",
+          },
+        ],
+        "id": "r1",
+        "status": "completed",
+      },
+    ],
+    "schemaVersion": 1,
+    "thread": {
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "title": "Fix bugs",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.json"",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?format=xml undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_export_options",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?level=activity undefined 1`] = `
+{
+  "body": "# Fix bugs
+
+## user
+
+Fix bugs
+second line
+
+## assistant
+
+Fixed bugs
+
+## Activity
+
+- 1970-01-01T00:00:02.000Z sandbox.ready
+- 1970-01-01T00:00:03.000Z harness.started",
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.md"",
+    "content-type": "text/markdown; charset=utf-8",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?level=bad undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_export_options",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?level=full undefined 1`] = `
+{
+  "body": {
+    "detail": "Full harness transcripts are not persisted.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?subagents=false&format=json undefined 1`] = `
+{
+  "body": {
+    "exportedAt": "<now>",
+    "includeSubagents": false,
+    "level": "messages",
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "entries": [
+          {
+            "author": "user",
+            "content": "Fix bugs
+second line",
+            "createdAt": "1970-01-01T00:00:01.000Z",
+            "id": "r1:user",
+            "role": "user",
+            "type": "message",
+          },
+          {
+            "author": "assistant",
+            "content": "Fixed bugs",
+            "createdAt": "1970-01-01T00:00:04.000Z",
+            "id": "r1:assistant",
+            "role": "assistant",
+            "type": "message",
+          },
+        ],
+        "id": "r1",
+        "status": "completed",
+      },
+    ],
+    "schemaVersion": 1,
+    "thread": {
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "title": "Fix bugs",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "cache-control": "no-store",
+    "content-disposition": "attachment; filename="transcript.json"",
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/export?subagents=maybe undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_export_options",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": "Fix bugs
+second line",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages undefined 2`] = `
+{
+  "body": {
+    "_tag": "shiba/Forbidden",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 403,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages/ undefined 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?activityLimit=x undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?cursor=bad undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?cursor=eyJpZCI6InIxOmFzc2lzdGFudCIsImNyZWF0ZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDQuMDAwWiJ9 undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": "Fix bugs
+second line",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit= undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=0 undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=1 undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": true,
+    "messages": [
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": "eyJpZCI6InIxOmFzc2lzdGFudCIsImNyZWF0ZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDQuMDAwWiJ9",
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=1&activityLimit=2&unknown=3 undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": true,
+    "messages": [
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": "eyJpZCI6InIxOmFzc2lzdGFudCIsImNyZWF0ZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDQuMDAwWiJ9",
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=1&limit=2 undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": true,
+    "messages": [
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": "eyJpZCI6InIxOmFzc2lzdGFudCIsImNyZWF0ZWRBdCI6IjE5NzAtMDEtMDFUMDA6MDA6MDQuMDAwWiJ9",
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=9999 undefined 1`] = `
+{
+  "body": {
+    "activityHasMore": false,
+    "hasMore": false,
+    "messages": [
+      {
+        "content": "Fix bugs
+second line",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/messages?limit=abc undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/questions undefined 1`] = `
+{
+  "body": {
+    "ok": true,
+    "questions": [],
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > GET /threads/r1/questions/a1 undefined 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > HEAD /threads/r1/messages undefined 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/%E0 {} 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/a%2Fb {"archived":true} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/boom {"archived":true} 1`] = `
+{
+  "body": "store down",
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/boom",
+    },
+  ],
+  "headers": {
+    "content-type": "text/plain;charset=UTF-8",
+    "x-extra": "1",
+  },
+  "status": 503,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/failarchive {"archived":true} 1`] = `
+{
+  "body": {
+    "error": "archive failed",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/failarchive",
+    },
+    {
+      "body": "",
+      "method": "POST",
+      "path": "/api/runs/failarchive/archive",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 409,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/missing {"archived":true} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/missing {bad 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/nosummary {"archived":true} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": "1970-01-01T00:00:05.000Z",
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "nosummary",
+      "projectId": "https://github.com/acme/repo",
+      "status": "archived",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/nosummary",
+    },
+    {
+      "body": "",
+      "method": "POST",
+      "path": "/api/runs/nosummary/archive",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 [] 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":"yes"} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":false} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":true,"archived":false} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":true} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": "1970-01-01T00:00:05.000Z",
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "projectId": "https://github.com/acme/repo",
+      "status": "archived",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": "",
+      "method": "POST",
+      "path": "/api/runs/r1/archive",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"archived":true} 2`] = `
+{
+  "body": {
+    "_tag": "shiba/Forbidden",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 403,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"clientOperationId":""} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"clientOperationId":"op"} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": null,
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "projectId": "https://github.com/acme/repo",
+      "status": "ready",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"expectedArchiveVersion":0,"archived":true} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"expectedVersion":-1} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"expectedVersion":1} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"spendLimitMicros":0} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"spendLimitMicros":5} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"status":"archived","archived":true} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": "1970-01-01T00:00:05.000Z",
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "projectId": "https://github.com/acme/repo",
+      "status": "archived",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": "",
+      "method": "POST",
+      "path": "/api/runs/r1/archive",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"status":"archived"} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": "1970-01-01T00:00:05.000Z",
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "projectId": "https://github.com/acme/repo",
+      "status": "archived",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": "",
+      "method": "POST",
+      "path": "/api/runs/r1/archive",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"status":"other"} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"status":"ready","archived":true} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"status":"ready"} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"title":"New"} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"title":null} 1`] = `
+{
+  "body": {
+    "detail": "Thread metadata, unarchive, and optimistic versions require a thread registry.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {"unknown":1} 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {} 1`] = `
+{
+  "body": {
+    "ok": true,
+    "thread": {
+      "archivedAt": null,
+      "createdAt": "1970-01-01T00:00:01.000Z",
+      "id": "r1",
+      "projectId": "https://github.com/acme/repo",
+      "status": "ready",
+      "title": "Fix bugs",
+      "updatedAt": "1970-01-01T00:00:04.000Z",
+    },
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 200,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 {bad 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1 undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1/ {} 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/r1/questions/a1 {} 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/%E0/compact {} 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/%E0/questions/a1 {} 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/a%2Fb/questions/c%2Fd {} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/a%2Fb",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/missing/compact {} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/missing/messages {} 1`] = `
+{
+  "body": {
+    "_tag": "shiba/InvalidRequest",
+    "message": "text is required.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/missing/questions/a1 {} 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/missing",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1 {} 1`] = `
+{
+  "body": {
+    "error": "Method not allowed.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/compact {} 1`] = `
+{
+  "body": {
+    "detail": "The run registry does not support conversation compaction.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 501,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/compact {bad 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/compact undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/export {} 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/messages {} 1`] = `
+{
+  "body": {
+    "_tag": "shiba/InvalidRequest",
+    "message": "text is required.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/messages {bad 1`] = `
+{
+  "body": {
+    "_tag": "shiba/InvalidRequest",
+    "message": "invalid request body.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions {} 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/%E0 {} 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/a1 [] 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/a1 {"answer":"approve"} 1`] = `
+{
+  "body": {
+    "error": "question_not_found",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 404,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/a1 {bad 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/a1 null 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > POST /threads/r1/questions/a1 undefined 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "forwarded": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 400,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PUT /threads/r1 {} 1`] = `
+{
+  "body": {
+    "error": "Method not allowed.",
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PUT /threads/r1/compact {} 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;
+
+exports[`v1 threads and messages group (frozen wire format) > PUT /threads/r1/messages {} 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "forwarded": [],
+  "headers": {
+    "content-type": "application/json",
+  },
+  "status": 405,
+}
+`;

@@ -183,129 +183,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/threads/{threadId}/subagents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List persisted subagents for a thread (read-only) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Subagent page with lineage, recorded status, and nullable usage */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Thread not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/subagents/{subagentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a persisted subagent */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Subagent detail with recorded usage in tokens and USD when available */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Subagent not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/subagents/{subagentId}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a subagent's stored task and final summary (not a full harness transcript) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Stored message projection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Subagent not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/events/stream": {
         parameters: {
             query?: never;
@@ -411,7 +288,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["threads.update"];
         trace?: never;
     };
     "/org-agents": {
@@ -908,40 +785,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List durable public events */
-        get: operations["listEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/events/head": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get the current durable event-stream cursor */
-        get: operations["getEventHead"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/devices/me": {
         parameters: {
             query?: never;
@@ -1035,6 +878,390 @@ export type paths = {
         get: operations["system.operation"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["diffs.getThreadDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/checkpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["diffs.listCheckpoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/checkpoints/{checkpointId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["diffs.restoreCheckpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pulls.createPullRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pulls.getPullRequestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pulls.getPullRequestComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pulls.markPullRequestReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pulls.mergePullRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pulls.getPullRequestReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/review/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pulls.retryPullRequestReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/review-loop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pulls.getReviewLoop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["pulls.updateReviewLoop"];
+        trace?: never;
+    };
+    "/threads/{threadId}/pr/review/findings/{findingId}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["pulls.triageReviewFinding"];
+        trace?: never;
+    };
+    "/threads/{threadId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previews.getPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/preview/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previews.startPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/preview/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previews.getPreviewAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source-control/github/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repositories.listGithubInstallations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source-control/github/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repositories.listGithubRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source-control/github/repositories/{repositoryId}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repositories.listGithubBranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/source-control/github/repositories/{repositoryId}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repositories.inspectGithubRepository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.messages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/questions/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["threads.answerQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["threads.compact"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1171,6 +1398,150 @@ export type paths = {
         put?: never;
         /** Retry a finished thread run */
         post: operations["retryThreadRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["billing.plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["billing.summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["billing.orgUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["billing.threadUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/subagents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["subagents.listThreadSubagents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subagents/{subagentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["subagents.getSubagent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subagents/{subagentId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["subagents.listSubagentMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEventHead"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1555,12 +1926,557 @@ export type components = {
                 [key: string]: boolean;
             };
         };
+        V1EventHead: {
+            /** @enum {boolean} */
+            ok: true;
+            cursor: string;
+        };
+        V1EventsCursorExpired: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "cursor_expired";
+        };
+        V1EventsBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_limit" | "invalid_cursor";
+        };
+        V1EventsPage: {
+            /** @enum {boolean} */
+            ok: true;
+            events: components["schemas"]["V1PublicEvent"][];
+            hasMore: boolean;
+            nextCursor: string;
+        };
+        V1PublicEvent: {
+            id: string;
+            orgId: string;
+            projectId: string | null;
+            threadId: string | null;
+            runId: string | null;
+            sequence: string;
+            type: string;
+            data: {
+                id: string;
+                status?: string | null;
+            };
+            occurredAt: string;
+            publishedAt: string;
+            cursor: string;
+        };
+        V1SubagentBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_id" | "invalid_limit" | "invalid_cursor";
+        };
+        V1SubagentNotFound: {
+            /** @enum {string} */
+            _tag: "shiba/SubagentNotFound";
+            subagentId: string;
+        };
+        V1SubagentMessagePage: {
+            items: {
+                id: string;
+                threadId: string;
+                runId: string;
+                role: string;
+                kind: string;
+                content: string;
+                createdAt: string;
+            }[];
+            cursor: null;
+        };
+        V1Subagent: {
+            id: string;
+            threadId: string;
+            parentId: string;
+            subagentPath: string;
+            taskPath: string;
+            projectId: string;
+            title: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "cancelled" | "failed";
+            archived: boolean;
+            usage: {
+                inputTokens?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                outputTokens?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                costUsd?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            } | null;
+            role: string | null;
+            sandboxMode: string | null;
+            createdAt: string;
+            updatedAt: string;
+            lastActivityAt: string;
+        };
+        V1SubagentPage: {
+            items: components["schemas"]["V1Subagent"][];
+            cursor: string | null;
+        };
+        V1ThreadUsage: {
+            /** @enum {boolean} */
+            ok: true;
+            usage: {
+                totalCostMicros: number | ("Infinity" | "-Infinity" | "NaN");
+                spendLimitMicros: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                threadVersion: number | ("Infinity" | "-Infinity" | "NaN");
+                llmCostMicros: number | ("Infinity" | "-Infinity" | "NaN");
+                vmCostMicros: number | ("Infinity" | "-Infinity" | "NaN");
+                vmCostSource: "instance-type-rates" | null;
+                /** @enum {string} */
+                vmCostStatus: "estimated" | "not_applicable" | "not_started" | "unavailable";
+                vmCostProvenance: {
+                    /** @enum {string} */
+                    source: "instance-type-rates";
+                    instanceType: string;
+                    pricingVersion: string;
+                    startedAt: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                    endedAt: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                } | null;
+                vmCostUpdatedAt: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                vmCpuSeconds: number | ("Infinity" | "-Infinity" | "NaN");
+                vmRamGbSeconds: number | ("Infinity" | "-Infinity" | "NaN");
+                vmDiskGbSeconds: number | ("Infinity" | "-Infinity" | "NaN");
+                runCount: number | ("Infinity" | "-Infinity" | "NaN");
+                usesCodexSubscription: boolean;
+                usesGrokSubscription: boolean;
+                usesClaudeCodeSubscription: boolean;
+                usesByok: boolean;
+                usesGateway: boolean;
+                inputTokens: number | ("Infinity" | "-Infinity" | "NaN");
+                outputTokens: number | ("Infinity" | "-Infinity" | "NaN");
+                latestContextTokens: number | ("Infinity" | "-Infinity" | "NaN");
+                latestContextSource: null;
+                topModel: string | null;
+                runtimeMs: number | ("Infinity" | "-Infinity" | "NaN");
+            };
+        };
+        V1OrgUsage: {
+            /** @enum {boolean} */
+            ok: true;
+            usage: {
+                orgId: string;
+                totalCostMicros: number | ("Infinity" | "-Infinity" | "NaN");
+                inputTokens: number | ("Infinity" | "-Infinity" | "NaN");
+                outputTokens: number | ("Infinity" | "-Infinity" | "NaN");
+                events: number | ("Infinity" | "-Infinity" | "NaN");
+            };
+        };
+        V1BillingSummary: {
+            /** @enum {boolean} */
+            ok: true;
+            billing: {
+                customerId: string;
+                featureId: string;
+                grantedCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                remainingCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                usedCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                heldCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                available: boolean;
+                nextResetAt: string | null;
+                includedPeriodStart: string | null;
+                includedCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                remainingIncludedCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                prepaidCredits: number | ("Infinity" | "-Infinity" | "NaN");
+                dailyIncludedCredits: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                remainingDailyIncludedCredits: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                creditsNeededToStartRun: number | ("Infinity" | "-Infinity" | "NaN");
+            };
+        };
+        V1BillingPlan: {
+            /** @enum {boolean} */
+            ok: true;
+            plan: {
+                plan: string;
+                billingInterval: string;
+                sandboxIdleMinutes: number | ("Infinity" | "-Infinity" | "NaN");
+                seatCount: number | ("Infinity" | "-Infinity" | "NaN");
+            };
+        };
+        V1RunsConflict: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "run_active" | "environment_discarded";
+        };
+        V1RunsNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "run_not_found" | "run_failure_not_found";
+        };
+        V1RunsBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_thread" | "invalid_limit" | "invalid_cursor" | "invalid_request" | "invalid_idempotency_key";
+        };
         V1NotImplemented: {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
             error: "not_implemented";
             detail: string;
+        };
+        V1ThreadBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_request" | "invalid_thread" | "invalid_cursor" | "invalid_export_options";
+        };
+        V1ThreadUpdate: {
+            /** @enum {boolean} */
+            ok: true;
+            thread: {
+                id: string;
+                projectId: string;
+                title: string;
+                status: string;
+                archivedAt: string | null;
+                createdAt: string;
+                updatedAt: string;
+            };
+        };
+        V1ThreadUpdateRequest: {
+            archived?: boolean | null;
+            status?: ("archived" | "ready") | null;
+            title?: string | null;
+            spendLimitMicros?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedArchiveVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedTitleVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            clientOperationId?: string | null;
+        };
+        V1ThreadQuestionAnswer: Record<string, never>;
+        V1QuestionNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "question_not_found";
+        };
+        V1ThreadQuestions: {
+            /** @enum {boolean} */
+            ok: true;
+            questions: unknown[];
+        };
+        V1ThreadExport: {
+            /** @enum {number} */
+            schemaVersion: 1;
+            exportedAt: string;
+            level: string;
+            includeSubagents: boolean;
+            thread: {
+                id: string;
+                title: string;
+                createdAt: string;
+            };
+            runs: {
+                id: string;
+                status: string;
+                createdAt: string;
+                entries: Record<string, never>[];
+            }[];
+        };
+        V1ThreadMessages: {
+            /** @enum {boolean} */
+            ok: true;
+            messages: {
+                id: string;
+                threadId: string;
+                runId: string;
+                role: string;
+                kind: string;
+                content: string;
+                createdAt: string;
+            }[];
+            hasMore: boolean;
+            activityHasMore: boolean;
+            nextCursor: string | null;
+        };
+        V1GithubNotConfigured: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "github_not_configured";
+        };
+        V1GithubRequestFailed: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "github_request_failed" | "github_timeout" | "cancelled";
+            userMessage?: string;
+            /** @enum {boolean} */
+            timedOut?: true;
+        };
+        V1ResourceNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            error: string;
+            userMessage?: string;
+        };
+        V1InvalidRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_request" | "invalid_limit" | "invalid_cursor" | "invalid_idempotency_key" | "invalid_repository";
+        };
+        V1RepositoryInspection: {
+            /** @enum {boolean} */
+            ok: true;
+            inspection: {
+                framework: string | null;
+                settings: {
+                    path: string;
+                    previewPort: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                    invalid: boolean;
+                    scripts: {
+                        setup?: {
+                            enabled: boolean;
+                            command: string | null;
+                        };
+                        run?: {
+                            enabled: boolean;
+                            command: string | null;
+                        };
+                        archive?: {
+                            enabled: boolean;
+                            command: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        V1RepositoryBranches: {
+            /** @enum {boolean} */
+            ok: true;
+            branches: string[];
+        };
+        V1RepositoryList: {
+            /** @enum {boolean} */
+            ok: true;
+            repositories: {
+                id: string;
+                fullName: string;
+                defaultBranch: string;
+                private: boolean;
+            }[];
+        };
+        V1RepositoryInstallations: {
+            /** @enum {boolean} */
+            ok: true;
+            installations: {
+                id: string;
+                installationId: number | ("Infinity" | "-Infinity" | "NaN");
+                apiBaseUrl: string;
+                accountLogin: string;
+                accountType: string;
+                repositories: {
+                    id: string;
+                    installationId: string;
+                    repositoryId: number | ("Infinity" | "-Infinity" | "NaN");
+                    fullName: string;
+                    apiBaseUrl: string;
+                    cloneUrl: string;
+                    language: string | null;
+                    framework: null;
+                    defaultBranch: string;
+                    private: boolean;
+                }[];
+            }[];
+        };
+        V1Preview: {
+            /** @enum {boolean} */
+            ok: true;
+            preview: {
+                name: string;
+                /** @enum {string} */
+                status: "unsupported";
+                reason: string;
+                port?: number | ("Infinity" | "-Infinity" | "NaN");
+                gateway?: null;
+            };
+        };
+        V1NotImplementedDetail: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "not_implemented";
+            /** @enum {string} */
+            code: "not_implemented";
+            detail: string;
+        };
+        V1OrchestratorResult: Record<string, never>;
+        V1ReviewFindingTriageBody: Record<string, never>;
+        V1ReviewLoopBody: {
+            enabled?: boolean;
+            autoMerge?: boolean;
+            pullRequestId?: string;
+            clientOperationId?: string;
+        };
+        V1PullRequestMergeBody: {
+            pullRequestId?: string;
+            expectedHeadSha: string;
+            /** @enum {string} */
+            mergeMethod?: "merge" | "squash" | "rebase";
+            commitTitle?: string;
+            commitMessage?: string;
+            clientOperationId?: string;
+        };
+        V1PullRequestReady: {
+            /** @enum {boolean} */
+            ok: true;
+            result: {
+                changed: boolean;
+                /** @enum {boolean} */
+                draft: false;
+                number: number | ("Infinity" | "-Infinity" | "NaN");
+                repoFullName: string;
+                state: string;
+            };
+        };
+        V1PullRequestComments: {
+            /** @enum {boolean} */
+            ok: true;
+            pullRequestComments: {
+                number: number | ("Infinity" | "-Infinity" | "NaN");
+                repoFullName: string;
+                /** @enum {boolean} */
+                commentsAvailable: true;
+                unresolvedCount: number | ("Infinity" | "-Infinity" | "NaN");
+                comments: {
+                    id: string;
+                    authorLogin: string | null;
+                    authorAvatarUrl: string | null;
+                    body: string;
+                    createdAt: string;
+                    path: string | null;
+                    line: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                    url: string;
+                    isOutdated: boolean;
+                }[];
+            };
+        };
+        V1PullRequestStatus: {
+            /** @enum {boolean} */
+            ok: true;
+            pullRequestStatus: {
+                number: number | ("Infinity" | "-Infinity" | "NaN");
+                url: string;
+                repoFullName: string;
+                /** @enum {string} */
+                provider: "github";
+                title: string;
+                body: string | null;
+                /** @enum {boolean} */
+                descriptionAvailable: true;
+                state: string;
+                draft: boolean;
+                /** @enum {string} */
+                mergeable: "unknown" | "mergeable" | "conflicting";
+                checks: {
+                    id: number | ("Infinity" | "-Infinity" | "NaN");
+                    name: string;
+                    status: string;
+                    conclusion: string | null;
+                    startedAt: string | null;
+                    completedAt: string | null;
+                    url: string | null;
+                }[];
+                /** @enum {boolean} */
+                checksAvailable: true;
+                additions: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                deletions: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                changedFiles: number | ("Infinity" | "-Infinity" | "NaN") | null;
+                baseRef: string;
+                headRef: string;
+                headSha: string;
+            };
+        };
+        V1PullRequestCreated: {
+            /** @enum {boolean} */
+            ok: true;
+            pullRequest: {
+                id: string;
+                threadId: string;
+                number: number | ("Infinity" | "-Infinity" | "NaN");
+                url: string;
+                repoFullName: string;
+                state: string;
+                headRef: string;
+                headSha: string;
+                baseRef: string;
+                draft: boolean;
+            };
+        };
+        V1PullRequestCreateBody: {
+            title?: string | null;
+            body?: string | null;
+            draft?: boolean;
+            clientOperationId?: string;
+        };
+        V1CheckpointRestore: {
+            /** @enum {boolean} */
+            ok: true;
+            result: {
+                threadId: string;
+                checkpointId: string;
+                /** @enum {string} */
+                status: "waiting";
+                approvalId?: string;
+            };
+        };
+        V1CheckpointRestoreBody: {
+            clientOperationId?: string;
+        };
+        V1CheckpointList: {
+            /** @enum {boolean} */
+            ok: true;
+            nextCursor: string | null;
+            checkpoints: {
+                id: string;
+                threadId: string;
+                runId: string;
+                /** @enum {string} */
+                label: "baseline" | "settle";
+                gitCommitSha: null;
+                createdAt: string;
+            }[];
+        };
+        V1ThreadDiff: {
+            /** @enum {boolean} */
+            ok: true;
+            diff: {
+                threadId: string;
+                /** @enum {string} */
+                mode: "uncommitted" | "base" | "pr";
+                files: {
+                    path: string;
+                    previousPath?: string;
+                    /** @enum {string} */
+                    state: "added" | "modified" | "deleted" | "renamed" | "copied";
+                    additions: number | ("Infinity" | "-Infinity" | "NaN");
+                    deletions: number | ("Infinity" | "-Infinity" | "NaN");
+                    patch: string;
+                    /** @enum {boolean} */
+                    truncated?: true;
+                    /** @enum {string} */
+                    truncatedReason?: "binary";
+                }[];
+                stats: {
+                    files: number | ("Infinity" | "-Infinity" | "NaN");
+                    additions: number | ("Infinity" | "-Infinity" | "NaN");
+                    deletions: number | ("Infinity" | "-Infinity" | "NaN");
+                };
+                /** @enum {string} */
+                source: "run_inline" | "run_inline_tail";
+                /** @enum {string} */
+                effectiveMode: "base";
+                isFallback: boolean;
+                /** @enum {string} */
+                unavailableReason?: "no_diff_recorded";
+            };
         };
         V1InvalidOperation: {
             /** @enum {boolean} */
@@ -1628,24 +2544,6 @@ export type components = {
                 commandReceiptMaxCount: number | ("Infinity" | "-Infinity" | "NaN");
             };
         };
-        V1RunsConflict: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "run_active" | "environment_discarded";
-        };
-        V1RunsNotFound: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "run_not_found" | "run_failure_not_found";
-        };
-        V1RunsBadRequest: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "invalid_thread" | "invalid_limit" | "invalid_cursor" | "invalid_request" | "invalid_idempotency_key";
-        };
     };
     responses: never;
     parameters: never;
@@ -1655,6 +2553,50 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    "threads.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description V1ThreadUpdate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadUpdate"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
+                };
+            };
+        };
+    };
     listApprovals: {
         parameters: {
             query?: never;
@@ -2383,93 +3325,6 @@ export interface operations {
             };
         };
     };
-    listEvents: {
-        parameters: {
-            query?: {
-                cursor?: string;
-                limit?: number;
-                types?: string;
-                projectId?: string;
-                threadId?: string;
-                runId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["V1Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["V1Error"];
-                };
-            };
-        };
-    };
-    getEventHead: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["V1Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["V1Error"];
-                };
-            };
-        };
-    };
     getCurrentDevice: {
         parameters: {
             query?: never;
@@ -2652,6 +3507,1382 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1InvalidOperation"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
+                };
+            };
+        };
+    };
+    "diffs.getThreadDiff": {
+        parameters: {
+            query?: {
+                mode?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadDiff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadDiff"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+        };
+    };
+    "diffs.listCheckpoints": {
+        parameters: {
+            query?: {
+                limit?: string | string[];
+                cursor?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1CheckpointList */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1CheckpointList"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+        };
+    };
+    "diffs.restoreCheckpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+                checkpointId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1CheckpointRestoreBody"];
+            };
+        };
+        responses: {
+            /** @description V1CheckpointRestore */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1CheckpointRestore"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+        };
+    };
+    "pulls.createPullRequest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1PullRequestCreateBody"];
+            };
+        };
+        responses: {
+            /** @description V1PullRequestCreated */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1PullRequestCreated"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.getPullRequestStatus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1PullRequestStatus */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1PullRequestStatus"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.getPullRequestComments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1PullRequestComments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1PullRequestComments"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.markPullRequestReady": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1PullRequestReady */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1PullRequestReady"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.mergePullRequest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1PullRequestMergeBody"];
+            };
+        };
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.getPullRequestReview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.retryPullRequestReview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.getReviewLoop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.updateReviewLoop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ReviewLoopBody"];
+            };
+        };
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "pulls.triageReviewFinding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+                findingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ReviewFindingTriageBody"];
+            };
+        };
+        responses: {
+            /** @description V1OrchestratorResult */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrchestratorResult"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "previews.getPreview": {
+        parameters: {
+            query?: {
+                name?: string | string[];
+                port?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1Preview"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+        };
+    };
+    "previews.startPreview": {
+        parameters: {
+            query?: {
+                name?: string | string[];
+                port?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1NotImplementedDetail */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplementedDetail"];
+                };
+            };
+        };
+    };
+    "previews.getPreviewAccess": {
+        parameters: {
+            query?: {
+                name?: string | string[];
+                port?: string | string[];
+                frameOrigin?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1Preview"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+        };
+    };
+    "repositories.listGithubInstallations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1RepositoryInstallations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1RepositoryInstallations"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "repositories.listGithubRepositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1RepositoryList */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1RepositoryList"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "repositories.listGithubBranches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1RepositoryBranches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1RepositoryBranches"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "repositories.inspectGithubRepository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repositoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1RepositoryInspection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1RepositoryInspection"];
+                };
+            };
+            /** @description V1InvalidRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1InvalidRequest"];
+                };
+            };
+            /** @description V1ResourceNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ResourceNotFound"];
+                };
+            };
+            /** @description V1GithubRequestFailed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubRequestFailed"];
+                };
+            };
+            /** @description V1GithubNotConfigured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "threads.messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadMessages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadMessages"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+        };
+    };
+    "threads.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadExport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadExport"];
+                    "text/markdown": string;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
+                };
+            };
+        };
+    };
+    "threads.questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadQuestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadQuestions"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+        };
+    };
+    "threads.answerQuestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1QuestionNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1QuestionNotFound"];
+                };
+            };
+        };
+    };
+    "threads.compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
             /** @description V1NotImplemented */
@@ -3194,6 +5425,267 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1RunsConflict"];
+                };
+            };
+        };
+    };
+    "billing.plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1BillingPlan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1BillingPlan"];
+                };
+            };
+        };
+    };
+    "billing.summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1BillingSummary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1BillingSummary"];
+                };
+            };
+        };
+    };
+    "billing.orgUsage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1OrgUsage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1OrgUsage"];
+                };
+            };
+        };
+    };
+    "billing.threadUsage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadUsage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadUsage"];
+                };
+            };
+        };
+    };
+    "subagents.listThreadSubagents": {
+        parameters: {
+            query?: {
+                limit?: string | string[];
+                cursor?: string | string[];
+            };
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1SubagentPage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentPage"];
+                };
+            };
+            /** @description V1SubagentBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentBadRequest"];
+                };
+            };
+        };
+    };
+    "subagents.getSubagent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subagentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1Subagent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1Subagent"];
+                };
+            };
+            /** @description V1SubagentBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentBadRequest"];
+                };
+            };
+            /** @description V1SubagentNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentNotFound"];
+                };
+            };
+        };
+    };
+    "subagents.listSubagentMessages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subagentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1SubagentMessagePage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentMessagePage"];
+                };
+            };
+            /** @description V1SubagentBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentBadRequest"];
+                };
+            };
+            /** @description V1SubagentNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1SubagentNotFound"];
+                };
+            };
+        };
+    };
+    listEvents: {
+        parameters: {
+            query?: {
+                cursor?: string | string[];
+                limit?: string | string[];
+                types?: string | string[];
+                projectId?: string | string[];
+                threadId?: string | string[];
+                runId?: string | string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1EventsPage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EventsPage"];
+                };
+            };
+            /** @description V1EventsBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EventsBadRequest"];
+                };
+            };
+            /** @description V1EventsCursorExpired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EventsCursorExpired"];
+                };
+            };
+        };
+    };
+    getEventHead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1EventHead */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1EventHead"];
                 };
             };
         };

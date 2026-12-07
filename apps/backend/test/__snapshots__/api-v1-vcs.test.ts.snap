@@ -1,0 +1,3274 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 vcs group wire parity > checkpoint unknown suffix 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints 1`] = `
+{
+  "body": {
+    "checkpoints": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "gitCommitSha": null,
+        "id": "0",
+        "label": "baseline",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "gitCommitSha": null,
+        "id": "1",
+        "label": "settle",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints bad cursor 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints cursor 1`] = `
+{
+  "body": {
+    "checkpoints": [
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "gitCommitSha": null,
+        "id": "1",
+        "label": "settle",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints duplicate limit 1`] = `
+{
+  "body": {
+    "checkpoints": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "gitCommitSha": null,
+        "id": "0",
+        "label": "baseline",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": "0",
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints last cursor 1`] = `
+{
+  "body": {
+    "checkpoints": [],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints limit 0 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints limit 100 1`] = `
+{
+  "body": {
+    "checkpoints": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "gitCommitSha": null,
+        "id": "0",
+        "label": "baseline",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "gitCommitSha": null,
+        "id": "1",
+        "label": "settle",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints limit 101 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints limit abc 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints page 1`] = `
+{
+  "body": {
+    "checkpoints": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "gitCommitSha": null,
+        "id": "0",
+        "label": "baseline",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    ],
+    "nextCursor": "0",
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > checkpoints run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff bad mode 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff base 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [
+        {
+          "additions": 2,
+          "deletions": 1,
+          "patch": "diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-old
++new
++more
+ same
+",
+          "path": "src/a.ts",
+          "state": "modified",
+        },
+        {
+          "additions": 1,
+          "deletions": 0,
+          "patch": "diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++hi
+",
+          "path": "new.txt",
+          "state": "added",
+        },
+        {
+          "additions": 0,
+          "deletions": 0,
+          "patch": "diff --git a/img.png b/img.png
+Binary files a/img.png and b/img.png differ
+",
+          "path": "img.png",
+          "state": "modified",
+          "truncated": true,
+          "truncatedReason": "binary",
+        },
+      ],
+      "isFallback": false,
+      "mode": "base",
+      "source": "run_inline_tail",
+      "stats": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 3,
+      },
+      "threadId": "r1",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff checkpoint path 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff default 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [
+        {
+          "additions": 2,
+          "deletions": 1,
+          "patch": "diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-old
++new
++more
+ same
+",
+          "path": "src/a.ts",
+          "state": "modified",
+        },
+        {
+          "additions": 1,
+          "deletions": 0,
+          "patch": "diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++hi
+",
+          "path": "new.txt",
+          "state": "added",
+        },
+        {
+          "additions": 0,
+          "deletions": 0,
+          "patch": "diff --git a/img.png b/img.png
+Binary files a/img.png and b/img.png differ
+",
+          "path": "img.png",
+          "state": "modified",
+          "truncated": true,
+          "truncatedReason": "binary",
+        },
+      ],
+      "isFallback": true,
+      "mode": "uncommitted",
+      "source": "run_inline_tail",
+      "stats": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 3,
+      },
+      "threadId": "r1",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff duplicate mode 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [
+        {
+          "additions": 2,
+          "deletions": 1,
+          "patch": "diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-old
++new
++more
+ same
+",
+          "path": "src/a.ts",
+          "state": "modified",
+        },
+        {
+          "additions": 1,
+          "deletions": 0,
+          "patch": "diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++hi
+",
+          "path": "new.txt",
+          "state": "added",
+        },
+        {
+          "additions": 0,
+          "deletions": 0,
+          "patch": "diff --git a/img.png b/img.png
+Binary files a/img.png and b/img.png differ
+",
+          "path": "img.png",
+          "state": "modified",
+          "truncated": true,
+          "truncatedReason": "binary",
+        },
+      ],
+      "isFallback": false,
+      "mode": "base",
+      "source": "run_inline_tail",
+      "stats": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 3,
+      },
+      "threadId": "r1",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff empty mode 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff encoded id 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [
+        {
+          "additions": 2,
+          "deletions": 1,
+          "patch": "diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-old
++new
++more
+ same
+",
+          "path": "src/a.ts",
+          "state": "modified",
+        },
+        {
+          "additions": 1,
+          "deletions": 0,
+          "patch": "diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++hi
+",
+          "path": "new.txt",
+          "state": "added",
+        },
+        {
+          "additions": 0,
+          "deletions": 0,
+          "patch": "diff --git a/img.png b/img.png
+Binary files a/img.png and b/img.png differ
+",
+          "path": "img.png",
+          "state": "modified",
+          "truncated": true,
+          "truncatedReason": "binary",
+        },
+      ],
+      "isFallback": true,
+      "mode": "uncommitted",
+      "source": "run_inline_tail",
+      "stats": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 3,
+      },
+      "threadId": "r 1",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r%201",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff head 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff none recorded 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [],
+      "isFallback": true,
+      "mode": "uncommitted",
+      "source": "run_inline",
+      "stats": {
+        "additions": 0,
+        "deletions": 0,
+        "files": 0,
+      },
+      "threadId": "r1",
+      "unavailableReason": "no_diff_recorded",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff pr 1`] = `
+{
+  "body": {
+    "diff": {
+      "effectiveMode": "base",
+      "files": [
+        {
+          "additions": 2,
+          "deletions": 1,
+          "patch": "diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-old
++new
++more
+ same
+",
+          "path": "src/a.ts",
+          "state": "modified",
+        },
+        {
+          "additions": 1,
+          "deletions": 0,
+          "patch": "diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++hi
+",
+          "path": "new.txt",
+          "state": "added",
+        },
+        {
+          "additions": 0,
+          "deletions": 0,
+          "patch": "diff --git a/img.png b/img.png
+Binary files a/img.png and b/img.png differ
+",
+          "path": "img.png",
+          "state": "modified",
+          "truncated": true,
+          "truncatedReason": "binary",
+        },
+      ],
+      "isFallback": true,
+      "mode": "pr",
+      "source": "run_inline_tail",
+      "stats": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 3,
+      },
+      "threadId": "r1",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff read-only key post 1`] = `
+{
+  "body": {
+    "_tag": "shiba/Forbidden",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 403,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > diff unauthenticated 1`] = `
+{
+  "body": {
+    "_tag": "shiba/Unauthorized",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 401,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr comments 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequestComments": {
+      "comments": [
+        {
+          "authorAvatarUrl": "av",
+          "authorLogin": "bo",
+          "body": "hi",
+          "createdAt": "t",
+          "id": "1",
+          "isOutdated": false,
+          "line": null,
+          "path": null,
+          "url": "h",
+        },
+        {
+          "authorAvatarUrl": null,
+          "authorLogin": null,
+          "body": "yo",
+          "createdAt": "t",
+          "id": "2",
+          "isOutdated": true,
+          "line": 3,
+          "path": "a.ts",
+          "url": "h",
+        },
+      ],
+      "commentsAvailable": true,
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "unresolvedCount": 0,
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr comments put 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequest": {
+      "baseRef": "main",
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "PR_1",
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+      "threadId": "r1",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 201,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create array 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create bad body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create bad draft 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create bad op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create bad title 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create empty body 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequest": {
+      "baseRef": "main",
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "PR_1",
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+      "threadId": "r1",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 201,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create github 401 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+    "userMessage": "GitHub could not complete that request.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 502,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create github 404 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+    "userMessage": "GitHub could not complete that request.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create github 500 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+    "userMessage": "GitHub could not complete that request.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 502,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create github timeout 1`] = `
+{
+  "body": {
+    "error": "github_timeout",
+    "ok": false,
+    "timedOut": true,
+    "userMessage": "GitHub timed out. Retry in a moment.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 504,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create long op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create merged 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequest": {
+      "baseRef": "main",
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "PR_1",
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "merged",
+      "threadId": "r1",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 201,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create no pull url 1`] = `
+{
+  "body": {
+    "code": "not_implemented",
+    "detail": "Opening a PR for a settled run needs its captured files; queue it with publishPullRequest.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 501,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create no token 1`] = `
+{
+  "body": {
+    "error": "github_not_configured",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 503,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create null title 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequest": {
+      "baseRef": "main",
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "PR_1",
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+      "threadId": "r1",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 201,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create ok op id 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequest": {
+      "baseRef": "main",
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "PR_1",
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+      "threadId": "r1",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 201,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr create run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/merge",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "expectedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mergeMethod": "squash",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/merge",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge bad message 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge bad method 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge bad pull id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge bad title 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge empty 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge empty message 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/merge",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "commitMessage": "",
+        "expectedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/merge",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge extra key 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge full 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/merge",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "clientOperationId": "c",
+        "commitMessage": "m",
+        "commitTitle": "t",
+        "expectedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mergeMethod": "rebase",
+        "pullRequestId": "p",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/merge",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge long title 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge no body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr merge short sha 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "changed": true,
+      "draft": false,
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready body 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "changed": true,
+      "draft": false,
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready graphql errors 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+    "userMessage": "GitHub could not complete that request.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 502,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr ready not draft 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "changed": false,
+      "draft": false,
+      "number": 7,
+      "repoFullName": "acme/repo",
+      "state": "open",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review get 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1/review",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review retry 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review/retry",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": null,
+      "method": "POST",
+      "path": "/api/runs/r1/review/retry",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review retry get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review retry malformed body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review retry with body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop get 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review-loop",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1/review-loop",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review-loop",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "autoMerge": false,
+        "enabled": true,
+        "pullRequestId": "p",
+      },
+      "method": "PATCH",
+      "path": "/api/runs/r1/review-loop",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch bad enabled 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch bad op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch bad pull id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch empty 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review-loop",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {},
+      "method": "PATCH",
+      "path": "/api/runs/r1/review-loop",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch extra 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review-loop",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "other": [
+          1,
+        ],
+      },
+      "method": "PATCH",
+      "path": "/api/runs/r1/review-loop",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop patch malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr review-loop put 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequestStatus": {
+      "additions": 3,
+      "baseRef": "main",
+      "body": "b",
+      "changedFiles": 2,
+      "checks": [
+        {
+          "completedAt": "c",
+          "conclusion": "success",
+          "id": 1,
+          "name": "ci",
+          "startedAt": "s",
+          "status": "completed",
+          "url": "u",
+        },
+      ],
+      "checksAvailable": true,
+      "deletions": 1,
+      "descriptionAvailable": true,
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mergeable": "mergeable",
+      "number": 7,
+      "provider": "github",
+      "repoFullName": "acme/repo",
+      "state": "open",
+      "title": "Fix",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status no pr 1`] = `
+{
+  "body": {
+    "error": "pull_request_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status no token 1`] = `
+{
+  "body": {
+    "error": "github_not_configured",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 503,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status null mergeable 1`] = `
+{
+  "body": {
+    "ok": true,
+    "pullRequestStatus": {
+      "additions": null,
+      "baseRef": "main",
+      "body": null,
+      "changedFiles": 2,
+      "checks": [
+        {
+          "completedAt": "c",
+          "conclusion": "success",
+          "id": 1,
+          "name": "ci",
+          "startedAt": "s",
+          "status": "completed",
+          "url": "u",
+        },
+      ],
+      "checksAvailable": true,
+      "deletions": 1,
+      "descriptionAvailable": true,
+      "draft": true,
+      "headRef": "shiba/r1",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mergeable": "unknown",
+      "number": 7,
+      "provider": "github",
+      "repoFullName": "acme/repo",
+      "state": "merged",
+      "title": "Fix",
+      "url": "https://github.com/acme/repo/pull/7",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr status post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > pr unknown action 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "gateway": null,
+      "name": "x",
+      "port": 3000,
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access bad origin 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access bad port 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access no origin 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview access run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview duplicate name 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "name": "a",
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview empty name 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "name": "default",
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview empty port 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview get 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "name": "default",
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview high port 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview low port 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview named 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "name": "web",
+      "port": 3000,
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview other 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview port 9999 1`] = `
+{
+  "body": {
+    "ok": true,
+    "preview": {
+      "name": "default",
+      "port": 9999,
+      "reason": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+      "status": "unsupported",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview port abc 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start 1`] = `
+{
+  "body": {
+    "code": "not_implemented",
+    "detail": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 501,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start body 1`] = `
+{
+  "body": {
+    "code": "not_implemented",
+    "detail": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 501,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start malformed body 1`] = `
+{
+  "body": {
+    "code": "not_implemented",
+    "detail": "Run sandboxes are destroyed when a run settles; live previews need a persistent sandbox.",
+    "error": "not_implemented",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 501,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start port 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > preview start run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches 1`] = `
+{
+  "body": {
+    "branches": [
+      "main",
+      "dev",
+    ],
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches bad encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_repository",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches invalid 1`] = `
+{
+  "body": {
+    "error": "invalid_repository",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches missing 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches no token 1`] = `
+{
+  "body": {
+    "error": "github_not_configured",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 503,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches no token invalid 1`] = `
+{
+  "body": {
+    "error": "invalid_repository",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches owner repo 1`] = `
+{
+  "body": {
+    "branches": [
+      "main",
+    ],
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos branches post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos id only 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect 1`] = `
+{
+  "body": {
+    "inspection": {
+      "framework": "nextjs",
+      "settings": {
+        "invalid": false,
+        "path": ".",
+        "previewPort": 3000,
+        "scripts": {
+          "archive": {
+            "command": null,
+            "enabled": false,
+          },
+          "run": {
+            "command": "pnpm run dev",
+            "enabled": true,
+          },
+          "setup": {
+            "command": "pnpm install",
+            "enabled": true,
+          },
+        },
+      },
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect github 500 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 502,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect invalid package 1`] = `
+{
+  "body": {
+    "inspection": {
+      "framework": null,
+      "settings": {
+        "invalid": true,
+        "path": ".",
+        "previewPort": null,
+        "scripts": {},
+      },
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect missing repo 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect no package 1`] = `
+{
+  "body": {
+    "inspection": {
+      "framework": null,
+      "settings": {
+        "invalid": false,
+        "path": ".",
+        "previewPort": null,
+        "scripts": {},
+      },
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos inspect owner repo 1`] = `
+{
+  "body": {
+    "inspection": {
+      "framework": null,
+      "settings": {
+        "invalid": false,
+        "path": ".",
+        "previewPort": null,
+        "scripts": {},
+      },
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos installations 1`] = `
+{
+  "body": {
+    "installations": [
+      {
+        "accountLogin": "acme",
+        "accountType": "Organization",
+        "apiBaseUrl": "https://api.github.com",
+        "id": "pat",
+        "installationId": 0,
+        "repositories": [
+          {
+            "apiBaseUrl": "https://api.github.com",
+            "cloneUrl": "https://github.com/acme/repo.git",
+            "defaultBranch": "main",
+            "framework": null,
+            "fullName": "acme/repo",
+            "id": "42",
+            "installationId": "pat",
+            "language": "TypeScript",
+            "private": true,
+            "repositoryId": 42,
+          },
+        ],
+      },
+    ],
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos installations nested 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos installations no token 1`] = `
+{
+  "body": {
+    "error": "github_not_configured",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 503,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos installations post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos list 1`] = `
+{
+  "body": {
+    "ok": true,
+    "repositories": [
+      {
+        "defaultBranch": "main",
+        "fullName": "acme/repo",
+        "id": "42",
+        "private": true,
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos list github 401 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 502,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos list github 404 1`] = `
+{
+  "body": {
+    "error": "github_request_failed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos list no token 1`] = `
+{
+  "body": {
+    "error": "github_not_configured",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 503,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos list post 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > repos unknown suffix 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+        "commandId": "v1:restore:r1:1:op",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore array body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore bad checkpoint encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore bad thread encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore blank key 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore empty body 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore fork fails 1`] = `
+{
+  "body": {
+    "error": "no",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 409,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore get 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 405,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore header key 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+        "commandId": "v1:restore:r1:1:hk",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore header key wins 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+        "commandId": "v1:restore:r1:1:hk",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore long key 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore malformed json 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore missing checkpoint 1`] = `
+{
+  "body": {
+    "error": "checkpoint_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore no content type 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+        "commandId": "v1:restore:r1:1:t",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore null body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore null key 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore numeric key 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore run missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+  ],
+  "status": 404,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore string body 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > restore text content type 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "checkpointId": "1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": null,
+      "method": "GET",
+      "path": "/api/runs/r1",
+    },
+    {
+      "body": {
+        "checkpoint": "refs/shiba/checkpoints/s1/1",
+        "commandId": "v1:restore:r1:1:t",
+      },
+      "method": "POST",
+      "path": "/api/runs/r1/fork",
+    },
+  ],
+  "status": 202,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review/findings/f1/triage",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": {
+        "status": "fixed",
+      },
+      "method": "PATCH",
+      "path": "/api/runs/r1/review/findings/f1/triage",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage array 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage bad finding encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_id",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage bad thread encoding 1`] = `
+{
+  "body": {
+    "error": "invalid_id",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage empty 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r1/review/findings/f1/triage",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": {},
+      "method": "PATCH",
+      "path": "/api/runs/r1/review/findings/f1/triage",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage encoded ids 1`] = `
+{
+  "body": {
+    "ok": true,
+    "upstream": "/api/runs/r%201/review/findings/f%2F1/triage",
+  },
+  "contentType": "application/json",
+  "forwarded": [
+    {
+      "body": {},
+      "method": "PATCH",
+      "path": "/api/runs/r%201/review/findings/f%2F1/triage",
+    },
+  ],
+  "status": 200,
+}
+`;
+
+exports[`v1 vcs group wire parity > triage malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "forwarded": [],
+  "status": 400,
+}
+`;

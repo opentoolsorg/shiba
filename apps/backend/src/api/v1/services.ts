@@ -10,6 +10,7 @@ export class ExecutionCtx extends Context.Service<ExecutionCtx, ExecutionContext
 /** The principal `handleV1` already authenticated, scope-checked and rate-limited. */
 export class CurrentPrincipal extends Context.Service<CurrentPrincipal, V1Principal>()("shiba/api/v1/CurrentPrincipal") {}
 
+/** Signed internal call into the WorkOrchestrator DO, built by `handleV1` for the request. */
 export class V1Forward extends Context.Service<V1Forward, (method: string, path: string, input?: Record<string, unknown>) => Promise<Response>>()("shiba/api/v1/V1Forward") {}
 
 export interface V1RequestServices {
