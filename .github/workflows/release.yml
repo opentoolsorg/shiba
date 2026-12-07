@@ -101,6 +101,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           cd packages/selfhost
+          node scripts/build.ts
           node --input-type=module - <<'EOF'
           import { writeFileSync } from "node:fs";
           const version = process.env.RELEASE_VERSION;

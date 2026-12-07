@@ -39,6 +39,9 @@
     },
     {
       "path": "packages/sandbox"
+    },
+    {
+      "path": "packages/selfhost"
     }
   ]
 }

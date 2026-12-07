@@ -74,3 +74,6 @@ apps/installer/public/app.js
 
 # Chrome extension scripts are generated from the sibling .ts sources (scripts/build-extensions.ts).
 extensions/*/*.js
+# @shiba/selfhost publishes JavaScript generated from src/ by scripts/build.ts.
+packages/selfhost/bin/
+packages/selfhost/lib/

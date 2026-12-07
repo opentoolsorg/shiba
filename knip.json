@@ -101,8 +101,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts"]
     },
     "packages/selfhost": {
-      "entry": ["bin/shiba.js", "test/**/*.test.mjs"],
-      "project": ["bin/**/*.js", "lib/**/*.js", "test/**/*.mjs"]
+      "entry": ["src/bin/shiba.ts", "scripts/build.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
     }
   }
 }

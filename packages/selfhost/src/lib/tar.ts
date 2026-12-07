@@ -5,23 +5,23 @@ import { dirname, join, normalize, resolve, sep } from "node:path";
 
 const BLOCK = 512;
 
-function zero(block) {
+function zero(block: any) {
   for (const byte of block) if (byte !== 0) return false;
   return true;
 }
 
-function text(block, start, length) {
+function text(block: any, start: any, length: any) {
   const end = block.indexOf(0, start);
   return block.toString("utf8", start, end === -1 || end > start + length ? start + length : end);
 }
 
-function octal(block, start, length) {
+function octal(block: any, start: any, length: any) {
   const raw = text(block, start, length).trim();
   if (!/^[0-7]*$/.test(raw)) throw new Error("invalid tar numeric field");
   return raw ? Number.parseInt(raw, 8) : 0;
 }
 
-function parsePax(body) {
+function parsePax(body: any) {
   const out = new Map();
   let at = 0;
   while (at < body.length) {
@@ -39,19 +39,19 @@ function parsePax(body) {
   return out;
 }
 
-function cleanEntryName(name, stripComponents) {
+function cleanEntryName(name: any, stripComponents: any) {
   if (!name || name.includes("\0")) return null;
   const posix = name.replaceAll("\\", "/");
   if (posix.startsWith("/") || /^[A-Za-z]:\//.test(posix)) {
     throw new Error(`unsafe absolute archive path ${JSON.stringify(name)}`);
   }
-  const parts = posix.split("/").filter((part) => part && part !== ".");
+  const parts = posix.split("/").filter((part: any) => part && part !== ".");
   if (parts.includes("..")) throw new Error(`unsafe archive path ${JSON.stringify(name)}`);
   const stripped = parts.slice(stripComponents).join("/");
   return stripped || null;
 }
 
-function destinationWithin(dest, entry) {
+function destinationWithin(dest: any, entry: any) {
   const target = resolve(dest, entry);
   const root = resolve(dest);
   if (target !== root && !target.startsWith(`${root}${sep}`)) {
@@ -65,14 +65,18 @@ function destinationWithin(dest, entry) {
  * traversal, and gzip expansion beyond `maxBytes`. PAX path overrides and GNU
  * long names are supported because git archive can emit either for long paths.
  */
-export function extractTarGz(archive, dest, options = {}) {
+export function extractTarGz(
+  archive: any,
+  dest: any,
+  options: { stripComponents?: number; maxBytes?: number; maxFiles?: number } = {},
+) {
   const stripComponents = options.stripComponents ?? 1;
   const maxBytes = options.maxBytes ?? 1024 * 1024 * 1024;
   const maxFiles = options.maxFiles ?? 20000;
   let data;
   try {
     data = gunzipSync(archive, { maxOutputLength: maxBytes });
-  } catch (error) {
+  } catch (error: any) {
     throw new Error(`source archive is not valid gzip within the size limit: ${error.message}`);
   }
   mkdirSync(dest, { recursive: true });
@@ -93,7 +97,7 @@ export function extractTarGz(archive, dest, options = {}) {
     const storedChecksum = octal(header, 148, 8);
     let checksum = 0;
     for (let index = 0; index < BLOCK; index += 1)
-      checksum += index >= 148 && index < 156 ? 0x20 : header[index];
+      checksum += index >= 148 && index < 156 ? 0x20 : header[index]!;
     if (checksum !== storedChecksum) throw new Error("invalid tar header checksum");
     const size = octal(header, 124, 12);
     if (!Number.isSafeInteger(size) || size < 0 || bytes + size > maxBytes) {
@@ -103,7 +107,7 @@ export function extractTarGz(archive, dest, options = {}) {
     if (offset + padded > data.length) throw new Error("truncated tar archive");
     const body = data.subarray(offset, offset + size);
     offset += padded;
-    const type = String.fromCharCode(header[156]);
+    const type = String.fromCharCode(header[156]!);
 
     if (type === "x") {
       const pax = parsePax(body);
@@ -146,9 +150,9 @@ export function extractTarGz(archive, dest, options = {}) {
 }
 
 /** Build a small ustar archive in memory for tests and fixture verification. */
-export function buildTar(entries) {
+export function buildTar(entries: any) {
   const chunks = [];
-  const addHeader = (name, size, type, mode = 0o644) => {
+  const addHeader = (name: any, size: any, type: any, mode = 0o644) => {
     if (Buffer.byteLength(name) > 100) throw new Error("test tar helper only supports short names");
     const header = Buffer.alloc(BLOCK);
     header.write(name, 0, "utf8");

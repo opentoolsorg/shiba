@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stdin, stdout } from "node:process";
-import { doctor, install } from "./installer.js";
+import { doctor, install } from "./installer.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -24,12 +24,12 @@ function embeddedRelease() {
   }
 }
 
-export function parseArgs(argv) {
+export function parseArgs(argv: any) {
   const args = [...argv];
   let command = "install";
   if (["install", "doctor", "help", "--help", "-h"].includes(args[0])) command = args.shift();
   if (command === "--help" || command === "-h") command = "help";
-  const options = { dir: "shiba", yes: false, planOnly: false };
+  const options: { dir: string; yes: boolean; planOnly: boolean; sha256?: string } = { dir: "shiba", yes: false, planOnly: false };
   const rest = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
@@ -78,9 +78,9 @@ unscoped name. This installer never asks for application secret values.
 `;
 }
 
-export async function main(argv, io = {}) {
-  const out = io.log ?? ((line) => console.log(line));
-  const warn = io.warn ?? ((line) => console.error(line));
+export async function main(argv: any, io: Record<string, any> = {}) {
+  const out = io.log ?? ((line: any) => console.log(line));
+  const warn = io.warn ?? ((line: any) => console.error(line));
   const common = { input: io.input ?? stdin, output: io.output ?? stdout, log: out, warn };
   const { command, options } = parseArgs(argv);
   if (command === "help") {

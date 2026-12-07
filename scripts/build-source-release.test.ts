@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildSourceRelease } from "./build-source-release.ts";
-import { extractTarGz } from "../packages/selfhost/lib/tar.js";
+import { extractTarGz } from "../packages/selfhost/src/lib/tar.ts";
 
 test("source release artifact is deterministic-shaped, checksummed, and safely extractable", {
   timeout: 30000,
