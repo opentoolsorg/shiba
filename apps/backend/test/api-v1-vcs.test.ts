@@ -266,14 +266,26 @@ describe("v1 vcs group wire parity", () => {
   });
 });
 
-describe("v1 vcs group: paths the legacy regexes matched by accident", () => {
-  it("no longer serves /pr/ready/retry, which was an alias of /pr/ready", async () => {
-    expect(await call("/threads/r1/pr/ready/retry", { method: "POST" })).toMatchObject({ status: 404, body: { error: "Not found." } });
+describe("v1 vcs group: behaviors of the legacy path matcher", () => {
+  it.each([
+    ["ready", "POST", "/threads/r1/pr/ready"],
+    ["status", "GET", "/threads/r1/pr/status"],
+    ["comments", "GET", "/threads/r1/pr/comments"],
+    ["merge", "POST", "/threads/r1/pr/merge"],
+    ["review-loop", "GET", "/threads/r1/pr/review-loop"],
+  ])("serves /pr/%s/retry as an alias of /pr/%s", async (_action, method, path) => {
+    const body = path.endsWith("merge") ? json({ expectedHeadSha: sha }) : undefined;
+    const alias = await call(`${path}/retry`, { method, ...(body ? { body } : {}) });
+    expect(alias).toEqual(await call(path, { method, ...(body ? { body } : {}) }));
+    expect(alias.status).toBe(200);
   });
-  it("answers other methods on the triage path with 405 rather than a fallthrough 404", async () => {
+  it("still rejects the wrong method on an alias with 405", async () => {
+    expect(await call("/threads/r1/pr/status/retry", { method: "POST" })).toMatchObject({ status: 405, body: { ok: false, error: "method_not_allowed" } });
+  });
+  it("lets other methods on the triage path fall through to the generic 404", async () => {
     for (const method of ["GET", "POST", "PUT"]) {
       expect(await call("/threads/r1/pr/review/findings/f1/triage", { method, body: method === "GET" ? undefined : "{}" }))
-        .toMatchObject({ status: 405, body: { ok: false, error: "method_not_allowed" } });
+        .toMatchObject({ status: 404, body: { error: "Not found." } });
     }
   });
 });

@@ -15,3 +15,4 @@ export {
   PullRequestStatusResponse, RepositoryBranchesResponse, RepositoryInspectionResponse, RepositoryInstallationsResponse,
   RepositoryListResponse, ReviewFindingTriageBody, ReviewLoopBody, ThreadDiffResponse,
 } from "./schemas/vcs.js";
+export { ThreadsGroup } from "./groups/threads.js";

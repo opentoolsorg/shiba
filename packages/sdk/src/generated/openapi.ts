@@ -411,7 +411,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["threads.update"];
         trace?: never;
     };
     "/org-agents": {
@@ -1523,6 +1523,86 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/threads/{threadId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.messages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["threads.questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/questions/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["threads.answerQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/threads/{threadId}/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["threads.compact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 };
 export type webhooks = Record<string, never>;
 export type components = {
@@ -1901,6 +1981,88 @@ export type components = {
                 [key: string]: boolean;
             };
         };
+        V1NotImplemented: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "not_implemented";
+            detail: string;
+        };
+        V1ThreadBadRequest: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "invalid_request" | "invalid_thread" | "invalid_cursor" | "invalid_export_options";
+        };
+        V1ThreadUpdate: {
+            /** @enum {boolean} */
+            ok: true;
+            thread: {
+                id: string;
+                projectId: string;
+                title: string;
+                status: string;
+                archivedAt: string | null;
+                createdAt: string;
+                updatedAt: string;
+            };
+        };
+        V1ThreadUpdateRequest: {
+            archived?: boolean | null;
+            status?: ("archived" | "ready") | null;
+            title?: string | null;
+            spendLimitMicros?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedArchiveVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedTitleVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            expectedVersion?: number | ("Infinity" | "-Infinity" | "NaN") | null;
+            clientOperationId?: string | null;
+        };
+        V1ThreadQuestionAnswer: Record<string, never>;
+        V1QuestionNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "question_not_found";
+        };
+        V1ThreadQuestions: {
+            /** @enum {boolean} */
+            ok: true;
+            questions: unknown[];
+        };
+        V1ThreadExport: {
+            /** @enum {number} */
+            schemaVersion: 1;
+            exportedAt: string;
+            level: string;
+            includeSubagents: boolean;
+            thread: {
+                id: string;
+                title: string;
+                createdAt: string;
+            };
+            runs: {
+                id: string;
+                status: string;
+                createdAt: string;
+                entries: Record<string, never>[];
+            }[];
+        };
+        V1ThreadMessages: {
+            /** @enum {boolean} */
+            ok: true;
+            messages: {
+                id: string;
+                threadId: string;
+                runId: string;
+                role: string;
+                kind: string;
+                content: string;
+                createdAt: string;
+            }[];
+            hasMore: boolean;
+            activityHasMore: boolean;
+            nextCursor: string | null;
+        };
         V1GithubNotConfigured: {
             /** @enum {boolean} */
             ok: false;
@@ -2184,13 +2346,6 @@ export type components = {
                 unavailableReason?: "no_diff_recorded";
             };
         };
-        V1NotImplemented: {
-            /** @enum {boolean} */
-            ok: false;
-            /** @enum {string} */
-            error: "not_implemented";
-            detail: string;
-        };
         V1InvalidOperation: {
             /** @enum {boolean} */
             ok: false;
@@ -2266,6 +2421,50 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    "threads.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description V1ThreadUpdate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadUpdate"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
+                };
+            };
+        };
+    };
     listApprovals: {
         parameters: {
             query?: never;
@@ -4680,6 +4879,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1GithubNotConfigured"];
+                };
+            };
+        };
+    };
+    "threads.messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadMessages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadMessages"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+        };
+    };
+    "threads.export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadExport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadExport"];
+                    "text/markdown": string;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
+                };
+            };
+        };
+    };
+    "threads.questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description V1ThreadQuestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadQuestions"];
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+        };
+    };
+    "threads.answerQuestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1QuestionNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1QuestionNotFound"];
+                };
+            };
+        };
+    };
+    "threads.compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["V1ThreadQuestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description V1ThreadBadRequest */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1NotImplemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1NotImplemented"];
                 };
             };
         };
