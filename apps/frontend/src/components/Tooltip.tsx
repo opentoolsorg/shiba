@@ -4,6 +4,7 @@ import {
   useState,
   useRef,
   useEffect,
+  useLayoutEffect,
   useId,
   useCallback,
   cloneElement,
@@ -173,23 +174,38 @@ export function Tooltip({
     if (isOpen) updatePosition();
   }, [isOpen, updatePosition]);
 
+  // Dialogs open in the browser top layer, which paints above every z-index in
+  // the page. Showing the tooltip as a popover puts it in the top layer too,
+  // above the dialog that holds its trigger. Without popover support it stays
+  // a plain fixed element.
+  useLayoutEffect(() => {
+    const el = tooltipRef.current;
+    if (!isOpen || !el || typeof el.showPopover !== "function") return;
+    if (!el.matches(":popover-open")) el.showPopover();
+  }, [isOpen, coords]);
+
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") hide();
+      if (e.key !== "Escape") return;
+      // An open tooltip is the topmost layer; consume the first Escape before
+      // dialog bubble handlers close the surface underneath it.
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
     };
 
     const handleScrollOrResize = () => {
       updatePosition();
     };
 
-    window.addEventListener("keydown", handleKey);
+    window.addEventListener("keydown", handleKey, true);
     window.addEventListener("scroll", handleScrollOrResize, true);
     window.addEventListener("resize", handleScrollOrResize);
 
     return () => {
-      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("keydown", handleKey, true);
       window.removeEventListener("scroll", handleScrollOrResize, true);
       window.removeEventListener("resize", handleScrollOrResize);
     };
@@ -264,8 +280,14 @@ export function Tooltip({
             ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
+            popover="manual"
             style={{
               position: "fixed",
+              // Undo the browser's popover defaults (centred with inset: 0 and
+              // margin: auto) so top/left place the tooltip.
+              right: "auto",
+              bottom: "auto",
+              margin: 0,
               top: coords.top + "px",
               left: coords.left + "px",
               transform: coords.transform,
