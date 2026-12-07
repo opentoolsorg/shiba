@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const content = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-async function verifyPages(dir) {
+async function verifyPages(dir: any) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) await verifyPages(path);

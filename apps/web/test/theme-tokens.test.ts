@@ -53,7 +53,7 @@ test("explicit light selections suppress the system dark fallback", () => {
     docsLayout.includes('root.setAttribute("data-mode", mode)'),
     "docs emit data-mode for resolved light as well as dark",
   );
-  const dashboardBoot = readFileSync(join(repoRoot, "apps", "frontend", "public", "assets", "theme-bootstrap.js"), "utf8");
+  const dashboardBoot = readFileSync(join(repoRoot, "apps", "frontend", "browser", "theme-bootstrap.ts"), "utf8");
   assert.ok(dashboardBoot.includes("root.classList.toggle('light', !dark)"));
 });
 

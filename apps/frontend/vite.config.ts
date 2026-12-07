@@ -1,14 +1,18 @@
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import autoprefixer from "autoprefixer";
+import tailwindcss from "tailwindcss";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
-// PWA shell files live in public/app/ and the pre-paint theme bootstrap lives
-// in public/assets/; both must land in the client bundle, while the single
+// PWA shell files live in public/app/; the push service worker and the
+// pre-paint theme bootstrap are TypeScript in browser/ and ship with types
+// stripped. All of them must land in the client bundle, while the single
 // publicDir (../web/public) cannot cover frontend-owned files.
 const PWA_SHELL_FILES = [
   "manifest.webmanifest",
@@ -19,7 +23,6 @@ const PWA_SHELL_FILES = [
   "favicon.svg",
   "favicon-32x32.png",
   "favicon.ico",
-  "push-sw.js",
 ];
 const PWA_MIME: Record<string, string> = {
   "manifest.webmanifest": "application/manifest+json",
@@ -30,8 +33,13 @@ const PWA_MIME: Record<string, string> = {
   "favicon.svg": "image/svg+xml",
   "favicon-32x32.png": "image/png",
   "favicon.ico": "image/x-icon",
-  "push-sw.js": "text/javascript",
 };
+const BROWSER_SCRIPTS: Record<string, string> = {
+  "app/push-sw.js": "push-sw.ts",
+  "assets/theme-bootstrap.js": "theme-bootstrap.ts",
+};
+const browserScript = (source: string) =>
+  stripTypeScriptTypes(readFileSync(resolve(rootDir, "browser", source), "utf8"));
 
 export default defineConfig({
   root: rootDir,
@@ -45,6 +53,7 @@ export default defineConfig({
   },
   // The dashboard's favicon and og:image live only in apps/web/public.
   publicDir: resolve(rootDir, "../web/public"),
+  css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
   build: {
     emptyOutDir: true,
     target: "es2022",
@@ -89,11 +98,9 @@ export default defineConfig({
       name: "pwa-shell",
       applyToEnvironment: (env) => env.name === "client",
       generateBundle() {
-        this.emitFile({
-          type: "asset",
-          fileName: "assets/theme-bootstrap.js",
-          source: readFileSync(resolve(rootDir, "public", "assets", "theme-bootstrap.js")),
-        });
+        for (const [fileName, source] of Object.entries(BROWSER_SCRIPTS)) {
+          this.emitFile({ type: "asset", fileName, source: browserScript(source) });
+        }
         for (const name of PWA_SHELL_FILES) {
           this.emitFile({
             type: "asset",
@@ -106,9 +113,14 @@ export default defineConfig({
       // so /app/* 404s locally without this. Matched against the known list so
       // the dev URL is never used to build a path.
       configureServer(server) {
-        server.middlewares.use("/assets/theme-bootstrap.js", (_req, res) => {
+        server.middlewares.use((req, res, next) => {
+          const source = BROWSER_SCRIPTS[(req.url ?? "/").split("?")[0]?.slice(1) ?? ""];
+          if (!source) {
+            next();
+            return;
+          }
           res.writeHead(200, { "content-type": "text/javascript" });
-          res.end(readFileSync(resolve(rootDir, "public", "assets", "theme-bootstrap.js")));
+          res.end(browserScript(source));
         });
         server.middlewares.use("/app", (req, res, next) => {
           const name = (req.url ?? "/").split("?")[0];

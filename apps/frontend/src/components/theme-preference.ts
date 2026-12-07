@@ -1,7 +1,7 @@
 export type ThemePreference = "light" | "dark" | "system";
 const COOKIE = "shiba-theme";
 
-// The blocking pre-paint selector lives in public/assets/theme-bootstrap.js.
+// The blocking pre-paint selector lives in browser/theme-bootstrap.ts.
 
 export function readSharedThemePreference(cookie: string): ThemePreference | null {
   const value = cookie.match(/(?:^|;\s*)shiba-theme=(light|dark|system)(?:;|$)/)?.[1];

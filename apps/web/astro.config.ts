@@ -1,8 +1,8 @@
-// @ts-check
 import { defineConfig, passthroughImageService } from 'astro/config';
 import nimbus, { defineConfig as defineNimbusConfig } from '@cloudflare/nimbus-docs';
 import { tableScroll } from '@cloudflare/nimbus-docs/markdown';
 import tailwindcss from '@tailwindcss/vite';
+import autoprefixer from 'autoprefixer';
 
 const nimbusConfig = defineNimbusConfig({
   site: 'https://tryshiba.dev',
@@ -25,7 +25,7 @@ const nimbusConfig = defineNimbusConfig({
 export default defineConfig({
 	site: 'https://tryshiba.dev',
 	srcDir: './src',
-	vite: { plugins: [tailwindcss()] },
+	vite: { plugins: [tailwindcss()], css: { postcss: { plugins: [autoprefixer()] } } },
 	outDir: 'dist',
 	output: 'static',
 	// sharp's native dep is unavailable in CI; marketing images ship as authored.

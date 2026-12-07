@@ -1,9 +1,9 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Config } from "tailwindcss";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-/** @type {import('tailwindcss').Config} */
 export default {
   future: {
     // Prevent persistent :hover styles after taps on touchscreens.
@@ -165,4 +165,4 @@ export default {
     },
   },
   plugins: [],
-}
+} satisfies Config;

@@ -8,7 +8,7 @@
     "build": "vite build",
     "dev": "vite",
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p browser/tsconfig.json && tsc -p browser/tsconfig.sw.json",
     "test": "vitest run"
   },
   "dependencies": {
