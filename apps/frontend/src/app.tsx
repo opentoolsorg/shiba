@@ -1472,6 +1472,9 @@ export function App(): React.JSX.Element {
     setMainView("threads");
     setConversationMode("work");
   };
+  const enableTeamChecklist = (firstTaskStarted: boolean) => {
+    if (teamWorkspaceId) enableChecklist(teamWorkspaceId, firstTaskStarted);
+  };
   const stageTeamSetupTask = (draft: TeamOnboardingTask) => {
     if (
       activeSurfaceScopeRef.current !== slackTaskSurface ||
@@ -1483,6 +1486,7 @@ export function App(): React.JSX.Element {
       draft.expiresAt <= Date.now()
     )
       return;
+    enableTeamChecklist(true);
     setIncomingSlackTask({
       id: crypto.randomUUID(),
       workspaceId: draft.workspaceId,
@@ -5440,14 +5444,19 @@ export function App(): React.JSX.Element {
                 onConfigureEmployee={
                   teamWorkspace && ["owner", "admin"].includes(teamWorkspace.membership.role)
                     ? (templateId) => {
+                        enableTeamChecklist(false);
                         setInitialEmployeeTemplateId(templateId);
                         setShowFirstRun(false);
                         openView("custom-agents");
                       }
                     : undefined
                 }
-                onClose={() => setShowFirstRun(false)}
+                onClose={() => {
+                  enableTeamChecklist(false);
+                  setShowFirstRun(false);
+                }}
                 onOpenRooms={() => {
+                  enableTeamChecklist(false);
                   setShowFirstRun(false);
                   openView("threads");
                 }}
