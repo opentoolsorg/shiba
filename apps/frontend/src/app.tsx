@@ -165,10 +165,8 @@ import {
 } from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
-import { OUTCOME_STEPS, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
-import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
-import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -4855,38 +4853,24 @@ export function App(): React.JSX.Element {
   const selectJourneyEmployee = (employee: JourneyEmployee): Promise<void> => {
     // Choosing the employee here answers the draft's own employee question, so the
     // guided brief continues at the first unanswered outcome question.
-    const nextStep =
-      (["goal", "audience", "acceptance"] as const).find((id) => !journeyDraft?.[id]?.trim()) ??
-      "review";
+    const draftPatch: OnboardingDraftPatch = {
+      employeeAnswer: employee.name,
+      employeeId: employee.id,
+      employeeVersion: employee.version,
+      employeeTemplateId: null,
+      employeeTemplateVersion: null,
+      completedSteps: [
+        ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
+      ],
+    };
+    draftPatch.currentStep = nextUnresolvedOnboardingStep(journeyDraft ?? EMPTY_ONBOARDING_DRAFT, draftPatch);
     return updateFirstRunProgress({
       action: "save-draft",
-      draftTask: {
-        employeeAnswer: employee.name,
-        employeeId: employee.id,
-        employeeVersion: employee.version,
-        employeeTemplateId: null,
-        employeeTemplateVersion: null,
-        completedSteps: [
-          ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
-        ],
-        currentStep: nextStep,
-      },
+      draftTask: draftPatch,
     });
   };
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
-  const checklistDerived: ChecklistItemId[] = [];
-  if (firstRunProgress?.draftTaskId || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
-  if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
-  if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
-  const openChecklistItem = (id: ChecklistItemId) => {
-    if (id === "first-task") openFirstRun();
-    else if (id === "provider") openView("providers");
-    else if (id === "employee") openView("custom-agents");
-    else if (id === "slack") openView("integrations");
-    else if (id === "automations") openView("automations");
-    else openView("remote");
-  };
   return (
     <AppShell
       activeView={railActiveView}
@@ -4934,13 +4918,6 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        checklist={
-          <OnboardingChecklist
-            scope={checklistScope}
-            derivedDone={checklistDerived}
-            onOpenItem={openChecklistItem}
-          />
-        }
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }

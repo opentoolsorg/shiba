@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_GOAL_CHOICES, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, goalSuggestionsFor, normalizeOnboardingName } from "./onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_GOAL_CHOICES, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, goalSuggestionsFor, nextUnresolvedOnboardingStep, normalizeOnboardingName, type OnboardingDraft } from "./onboarding-draft";
 
 describe("normalizeOnboardingName", () => {
   it.each([
@@ -55,6 +55,21 @@ describe("goalSuggestionsFor", () => {
     expect(goalSuggestionsFor("", "")).toEqual([...ONBOARDING_GOAL_CHOICES]);
     expect(goalSuggestionsFor("Design", "Meetings")).toEqual([...ONBOARDING_GOAL_CHOICES]);
     expect(goalSuggestionsFor("Engineering", "Planning")).toEqual(goalSuggestionsFor("Engineering", "Planning"));
+  });
+});
+
+describe("nextUnresolvedOnboardingStep", () => {
+  it("returns leading profile questions before the brief", () => {
+    expect(nextUnresolvedOnboardingStep(EMPTY_ONBOARDING_DRAFT, { employeeAnswer: "Scout", completedSteps: ["employee"] })).toBe("heard");
+  });
+
+  it("respects explicitly skipped profile questions", () => {
+    const draft: OnboardingDraft = { ...EMPTY_ONBOARDING_DRAFT, skippedSteps: ["heard", "name", "role", "team", "help"] };
+    expect(nextUnresolvedOnboardingStep(draft)).toBe("goal");
+  });
+
+  it("uses patched answers without requiring a completed-step write first", () => {
+    expect(nextUnresolvedOnboardingStep(EMPTY_ONBOARDING_DRAFT, { heardFrom: "Search", completedSteps: ["heard"] })).toBe("name");
   });
 });
 

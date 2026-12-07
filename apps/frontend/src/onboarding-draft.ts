@@ -68,6 +68,39 @@ export interface OnboardingDraft {
 }
 
 export type OnboardingDraftPatch = Partial<Omit<OnboardingDraft, "schemaVersion" | "sourceRefs" | "version" | "preparedAt">>;
+
+type OnboardingAnswerField = {
+  [Key in keyof OnboardingDraft]: OnboardingDraft[Key] extends string ? Key : never;
+}[keyof OnboardingDraft];
+
+const OUTCOME_STEP_FIELDS: Record<Exclude<OutcomeStepId, "review">, OnboardingAnswerField> = {
+  heard: "heardFrom",
+  name: "name",
+  role: "roleAnswer",
+  team: "team",
+  help: "helpAnswer",
+  goal: "goal",
+  audience: "audience",
+  acceptance: "acceptance",
+  employee: "employeeAnswer",
+  context: "contextAnswer",
+  connections: "connectionAnswer",
+};
+
+/** First question that still needs attention, in canonical conversation order. */
+export function nextUnresolvedOnboardingStep(draft: OnboardingDraft, patch: OnboardingDraftPatch = {}): OutcomeStepId {
+  const completedSteps = patch.completedSteps ?? draft.completedSteps;
+  const skippedSteps = patch.skippedSteps ?? draft.skippedSteps;
+  return OUTCOME_STEPS.find((step) => {
+    if (step === "review") return true;
+    if (completedSteps.includes(step) || skippedSteps.includes(step)) return false;
+    const field = OUTCOME_STEP_FIELDS[step];
+    const patched = patch[field];
+    const value = typeof patched === "string" ? patched : draft[field];
+    return !value.trim();
+  }) ?? "review";
+}
+
 export interface SelectedOnboardingDraft {
   draftTaskId: string;
   version: number;

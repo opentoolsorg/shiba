@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { EMPLOYEE_TEMPLATES, recommendEmployeeTemplate, type EmployeeTemplate } from "../employee-templates";
-import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, nextUnresolvedOnboardingStep, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
 import { OnboardingConflictError, type FirstRunProgressUpdate } from "../onboarding-progress-client";
 import { readDraft, writeDraft } from "../saved";
 import type { AppNavView } from "./AppNavRail";
@@ -58,8 +58,14 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   const [roleQuery, setRoleQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null } | null>(null);
+  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null; step: OutcomeStepId } | null>(null);
   const [conflict, setConflict] = useState(false);
+  // Edit answer exists only for failures of an actual question answer; navigation or source-selection
+  // failures carry no composer text, and restoring their summary would clobber unsent input.
+  const pendingIsAnswer = pending?.update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
+    const field = QUESTIONS[item].field;
+    return field && Object.hasOwn((pending.update as { draftTask?: Record<string, unknown> }).draftTask ?? {}, field);
+  });
   const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -111,7 +117,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true); setError(null); setConflict(false);
-    setPending({ update, summary, scope: answerScope });
+    setPending({ update, summary, scope: answerScope, step });
     try {
       await onUpdate(update);
       const savedAnswer = update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
@@ -131,30 +137,31 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     const text = step === "name" ? normalizeOnboardingName(raw) || raw.trim().slice(0, 60) : raw;
     if (!text.trim() || text.trim().length > 4000) return;
     if (scope) writeDraft(scope, text.trim());
-    const index = OUTCOME_STEPS.indexOf(step);
     const field = current.field;
     if (!field) return;
     const deferred = step === "connections" || (step === "employee" && !fields.employeeId && !fields.employeeTemplateId);
     const patch: OnboardingDraftPatch = {
       [field]: text.trim(), ...fields,
-      currentStep: OUTCOME_STEPS.slice(index + 1).find((item) => item === "review" || (!draft.completedSteps.includes(item) && !draft.skippedSteps.includes(item))) ?? "review",
       completedSteps: deferred ? draft.completedSteps.filter((item) => item !== step) : [...new Set([...draft.completedSteps, step])],
       skippedSteps: deferred ? [...new Set([...draft.skippedSteps, step])] : draft.skippedSteps.filter((item) => item !== step),
     };
     if (step === "employee" && !fields.employeeId && !fields.employeeTemplateId) {
       Object.assign(patch, { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null });
     }
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
     void perform({ action: "save-draft", draftTask: patch }, text.trim());
   };
 
   const skipQuestion = () => {
     if (REQUIRED.has(step) || step === "review") return;
     const field = current.field;
-    void perform({ action: "save-draft", draftTask: {
-      ...(field ? { [field]: "" } : {}), currentStep: OUTCOME_STEPS[OUTCOME_STEPS.indexOf(step) + 1] ?? "review",
+    const patch: OnboardingDraftPatch = {
+      ...(field ? { [field]: "" } : {}),
       completedSteps: draft.completedSteps.filter((item) => item !== step), skippedSteps: [...new Set([...draft.skippedSteps, step])],
       ...(step === "employee" ? { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null } : {}),
-    } }, `${current.label}: skipped for now`);
+    };
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
+    void perform({ action: "save-draft", draftTask: patch }, `${current.label}: skipped for now`);
   };
 
   const leave = async (navigate?: AppNavView, configure = false) => {
@@ -263,7 +270,16 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
           </article>
           </>}
           {error ? <section aria-label="Setup recovery" className="rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
-            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button><button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
+            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button>{pendingIsAnswer ? <button type="button" disabled={busy} onClick={() => {
+                // Edit belongs to the question the answer was written for: navigate back to it first,
+                // so the restored text can never be saved under a different question.
+                if (pending.scope) writeDraft(pending.scope, pending.summary);
+                setInput(pending.summary);
+                const target = pending.step;
+                setPending(null); setError(null); setConflict(false);
+                if (target !== step) void perform({ action: "save-draft", draftTask: { currentStep: target } }, `Return to ${QUESTIONS[target].label.toLowerCase()}`);
+                window.setTimeout(() => inputRef.current?.focus());
+              }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
           <div ref={endRef} />

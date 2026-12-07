@@ -18,7 +18,7 @@ const initial: FirstRunProgressSnapshot = {
   draftTaskId: null, draftTask: null,
   evidence: { connectedProvider: false, successfulRun: false, acceptedDeliverable: false },
 };
-const reviewDraft: OnboardingDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "review", goal: "Prepare a grounded reply", audience: "A customer", acceptance: "Only supported facts; no sending", employeeTemplateId: "research", employeeTemplateVersion: 1, completedSteps: ["goal", "audience", "acceptance", "employee"] };
+const reviewDraft: OnboardingDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "review", goal: "Prepare a grounded reply", audience: "A customer", acceptance: "Only supported facts; no sending", employeeTemplateId: "research", employeeTemplateVersion: 1, completedSteps: ["goal", "audience", "acceptance", "employee"], skippedSteps: ["heard", "name", "role", "team", "help"] };
 
 function harness(options: { draft?: OnboardingDraft; configure?: boolean; progressPending?: boolean; fail?: (update: FirstRunProgressUpdate) => Promise<void> } = {}) {
   let server = { ...initial, ...(options.draft ? { draftTaskId: id, draftTask: options.draft } : {}) };
@@ -263,9 +263,17 @@ describe("conversational first task setup", () => {
     expect(h.close).toHaveBeenCalledOnce();
   });
 
+  it("returns to earlier unanswered profile questions instead of advancing through the brief", async () => {
+    const h = harness({ draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal" } });
+    render(<h.Harness />);
+    await send("Goal", "Prepare a sourced brief");
+    expect(h.updates.at(-1)).toMatchObject({ action: "save-draft", draftTask: { currentStep: "heard" } });
+    await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+  });
+
   it("preserves failed answers for explicit retry and never retries a conflict automatically", async () => {
     let attempts = 0;
-    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal" } });
+    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal", skippedSteps: ["heard", "name", "role", "team", "help"] } });
     render(<h.Harness />);
     await screen.findByRole("textbox", { name: "Your answer: Goal" });
     await send("Goal", "Keep my answer");
@@ -276,6 +284,34 @@ describe("conversational first task setup", () => {
     await screen.findByRole("textbox", { name: "Your answer: Audience" });
     expect(h.updates).toHaveLength(2);
     expect(h.server.draftTask?.goal).toBe("Keep my answer");
+  });
+
+  it("lets the writer edit a rejected pending answer before saving it again", async () => {
+    let attempts = 0;
+    const h = harness({ fail: async () => { if (++attempts === 1) throw new Error("Invalid draft task answers, references or completion state."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal", skippedSteps: ["heard", "name", "role", "team", "help"] } });
+    render(<h.Harness />);
+    await send("Goal", "Keep my answer");
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Edit answer" }));
+    const composer = screen.getByRole("textbox", { name: "Your answer: Goal" }) as HTMLTextAreaElement;
+    expect(composer.disabled).toBe(false);
+    expect(composer.value).toBe("Keep my answer");
+    fireEvent.change(composer, { target: { value: "Keep my edited answer" } });
+    fireEvent.keyDown(composer, { key: "Enter", ctrlKey: true });
+    await screen.findByRole("textbox", { name: "Your answer: Audience" });
+    expect(h.updates).toHaveLength(2);
+    expect(h.updates[1]).toMatchObject({ action: "save-draft", draftTask: { goal: "Keep my edited answer" } });
+  });
+
+  it("offers no composer edit for failures that carry no answer text", async () => {
+    const h = harness({ draft: reviewDraft, fail: async () => { throw new Error("Saved setup could not be written."); } });
+    render(<h.Harness />);
+    await screen.findByRole("heading", { name: "Your first task draft" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit brief" }));
+    await screen.findByRole("alert");
+    expect(screen.getByText(/Your pending answer:/).textContent).toContain("Return to");
+    expect(screen.getByRole("button", { name: "Retry save" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit answer" })).toBeNull();
   });
 
   it("blocks double creation, keeps preparation separate from execution, and resumes prepared review", async () => {

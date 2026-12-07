@@ -2478,6 +2478,26 @@ describe("first-run setup reminders", () => {
     expect(screen.getByRole("region", { name: "First task draft review" })).toBeTruthy();
   });
 
+  it("returns guided employee selection to the first unanswered profile question", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    const updates = installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "heard" } });
+    const progressFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") {
+        return Response.json({ agents: [{ id: "employee_1", orgId: "self-hosted", slug: "scout", version: 3, config: { name: "Scout", instructions: "Research carefully.", harness: "opencode" } }] });
+      }
+      return progressFetch(url, options);
+    }));
+    render(<App />);
+    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
+    fireEvent.click(within(within(journey).getByRole("navigation", { name: "Onboarding steps" })).getByRole("button", { name: /Pick an AI employee/ }));
+    fireEvent.click(await within(journey).findByRole("button", { name: /Scout/ }));
+    await waitFor(() => expect(updates).toHaveBeenCalledWith(expect.objectContaining({
+      action: "save-draft",
+      draftTask: expect.objectContaining({ employeeId: "employee_1", currentStep: "heard" }),
+    })));
+  });
+
   it("does not let a delayed Continue write interrupt newer navigation", async () => {
     installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
     const progressFetch = fetch;
