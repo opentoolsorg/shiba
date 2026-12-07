@@ -132,6 +132,18 @@ describe("chat gate artifact-workspace intake", () => {
     await expect(gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["../escape.md"] }))
       .rejects.toThrow(/^Invalid expected deliverable paths\.$/);
   });
+
+  it("rejects an ephemeral workspace deliverable outside out/ with the plain message", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    await expect(gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["research/sources.json"] }))
+      .rejects.toThrow(/^Invalid expected deliverable paths\.$/);
+  });
+
+  it("accepts an ephemeral workspace deliverable inside out/", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    const { record } = await gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["out/sources.json"] });
+    expect(record?.executionTarget).toMatchObject({ kind: "artifact-workspace", expectedDeliverables: expect.arrayContaining(["out/sources.json"]) });
+  });
 });
 
 describe("liveness ping", () => {

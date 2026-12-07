@@ -31,6 +31,7 @@ import {
   type FindingSeverity,
   foldOutboxEvent,
   HARNESS_IDS,
+  hasWorkspaceOutputPrefix,
   isAgentRole,
   isExactPayloadApprovalKind,
   isFindingTriage,
@@ -6683,7 +6684,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
       // Parsed here, not inside workspaceTargetToExecutionTarget, so a bad path
       // gets the same plain message as the profile merge instead of a ZodError.
       const paths = expectedDeliverablesSchema.safeParse(input.expectedDeliverables ?? []);
-      if (!paths.success) throw new Error("Invalid expected deliverable paths.");
+      if (
+        !paths.success ||
+        (input.workspaceTarget.type === "ephemeral" && !paths.data.every(hasWorkspaceOutputPrefix))
+      )
+        throw new Error("Invalid expected deliverable paths.");
       const normalized = workspaceTargetToExecutionTarget(input.workspaceTarget, paths.data);
       if (
         input.executionTarget &&
