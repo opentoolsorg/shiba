@@ -76,6 +76,12 @@ export function deliverableMediaType(path: string): string | undefined {
   return formatOf(path)?.mime;
 }
 
+const TEXT_DIFFABLE_EXTENSIONS: ReadonlySet<string> = new Set(["md", "txt", "json", "csv"]);
+/** Plain-text deliverables whose versions can be compared line by line. */
+export function isTextDiffableDeliverablePath(path: string): boolean {
+  return TEXT_DIFFABLE_EXTENSIONS.has(deliverableExtension(path));
+}
+
 export function isBinaryDeliverablePath(path: string): boolean {
   return formatOf(path)?.signature !== undefined;
 }
