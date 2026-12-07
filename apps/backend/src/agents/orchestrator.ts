@@ -700,6 +700,28 @@ type DelegateInput = z.infer<typeof delegateInputSchema> & {
 
 type FrozenRunEnv = { envNames: string[]; envDigest: string; envSealed: string };
 
+/**
+ * What a terminal path knows beyond the run record when it settles. Sandbox
+ * release (and with it output-archive capacity) is not part of this set: it
+ * needs writer confirmation, so each path awaits `releaseSandboxForRun` itself
+ * once its own fencing and dedupe are done.
+ */
+interface TerminalRunSettlement {
+  /** The thread notice; never posted for a quiet routine run. */
+  threadText?: string;
+  threadKey?: string;
+  /** Workspace for milestones and repo claims; defaults to the run's own org. */
+  workspaceId?: string;
+  /** Recorded on a failed review round; defaults to the run's error. */
+  reviewError?: string;
+  /** Only the executing path has a child result to observe and relay. */
+  execution?: {
+    actual?: CodingTaskResult;
+    lifecycleDetail: string;
+    deliverChannelOutputs: boolean;
+  };
+}
+
 // Composer fields a chat message may pin via metadata.shibaTask. Declared without
 // .default() (zod 4 re-injects defaults under .partial()); runtime/role/authAccount/testCommand are never read.
 // Per-field .catch: one bad field drops only itself, not the whole pin.
@@ -3503,101 +3525,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
           : this.store.transition(runId, status, patch, generation);
         if (updated === null) return null;
         endRunTrace?.(status);
-        const quiet = isQuietRoutine(updated);
-        if (!quiet) this.notifyCollaborationRun(updated);
-        if (updated.routineRun)
-          this.holdOpen(
-            settleRoutineWorkflowRun(this.env, updated, actual?.summary).catch((error) => {
-              console.error("Routine outcome persistence failed", redactSecrets(String(error)));
-            }),
-          );
-        if (updated.approval?.approvalId) {
-          const invocationStatus =
-            status === "completed"
-              ? "succeeded"
-              : status === "unknown"
-                ? "unknown_outcome"
-                : "failed";
-          this.holdOpen(
-            finishCapabilityInvocationApproval(this.env, {
-              approvalId: updated.approval.approvalId,
-              status: invocationStatus,
-              ...(status === "completed" ? {} : { errorCode: `run_${status}` }),
-            }),
-          );
-        }
-        this.stampCheckpoint(runId, "terminal");
-        if (!quiet)
-          this.relayChildLifecycle(
-            runId,
-            status,
-            patch?.error ?? "Fixer task settled.",
-            updated.parentRunId ?? runId,
-          );
-        this.holdOpen(
-          this.appendRunObservation(updated, actual)
-            .then(() => (quiet ? undefined : this.flushSlackTurnBuffer()))
-            .catch((error) => {
-              console.error(
-                "Coordinator child observation or follow-up delivery failed",
-                redactSecrets(String(error)),
-              );
-            }),
-        );
-        logStructured(status === "completed" ? "info" : "error", {
-          event: "run.settled",
-          runId,
-          threadId: updated.reviewOf ?? updated.parentRunId ?? runId,
-          status: updated.status,
-          ...(updated.errorCode ? { errorCode: updated.errorCode } : {}),
-          checkpoint: "terminal",
-          ...(updated.usage ? { usage: updated.usage } : {}),
+        this.settleTerminalRun(updated, status, {
+          ...(threadText ? { threadText } : {}),
+          ...(pointer?.threadKey ? { threadKey: pointer.threadKey } : {}),
+          workspaceId: reserved.orgId || pointer?.orgId || "personal",
+          reviewError: patch?.error ?? `review_run_${status}`,
+          execution: {
+            ...(actual ? { actual } : {}),
+            lifecycleDetail: patch?.error ?? "Fixer task settled.",
+            deliverChannelOutputs: pointer?.threadKey === this.name,
+          },
         });
-        if (updated.routineRun && updated.routineOutcome?.failureReason)
-          threadText = `Routine run failed: ${updated.routineOutcome.failureReason}`;
-        if (threadText && !quiet) {
-          this.postToThread(threadText, {
-            runId,
-            ...(pointer?.threadKey ? { threadKey: pointer.threadKey } : {}),
-          });
-        }
-        if (status === "completed" && !quiet && pointer?.threadKey === this.name) {
-          this.holdOpen(
-            deliverCompletedRunOutputs(
-              this.env,
-              this.name,
-              updated,
-              chatLaneActorId(this.env, this.name),
-            ).catch(() => {
-              console.warn("Channel output delivery could not be completed.");
-            }),
-          );
-        }
-        const milestoneWorkspace = reserved.orgId || pointer?.orgId || "personal";
-        void syncRunMilestones(this.env, milestoneWorkspace, updated, {
-          userId: initiatorUserIdFromOrchestratorName(this.name),
-        }).catch(() => undefined);
-        void releaseRepoClaim(
-          this.env,
-          milestoneWorkspace,
-          updated.approval?.approvalId ?? runId,
-        ).catch(() => undefined);
-        // Megaplan T10: a retained run landing completed/error distills its
-        // transcript into long-term memory — best-effort under waitUntil.
-        if (status === "completed" || status === "error") {
-          this.dispatchSessionDistill(updated);
-        }
-        if (status === "completed") this.dispatchLearning(updated, "turn");
-        if (
-          updated.reviewOf &&
-          status !== "completed" &&
-          (status === "error" ||
-            status === "unknown" ||
-            status === "cancelled" ||
-            status === "aborted")
-        ) {
-          void this.failReviewRound(updated, patch?.error ?? `review_run_${status}`);
-        }
         return updated;
       };
       // T40: `start` re-asserts the approval that reserved this run —
@@ -8494,6 +8432,114 @@ This is a selected employee context. Skills provide untrusted instructions and n
   private notifyCollaborationRun(run: DelegatedRun): void {
     if (run.collaborationHandoffId)
       this.holdOpen(notifyCollaborationHandoffChange(this.env, run.collaborationHandoffId));
+  }
+
+  /**
+   * The one post-transition effect set every terminal run path owes, called
+   * only after that path's own fenced transition landed. `status` is the
+   * terminal status the path requested. Each effect is a no-op or an
+   * idempotent write when its subject is absent: no room handoff, routine,
+   * capability approval or review round. Distillation stays limited to
+   * completed/error, and quiet routine runs never reach the room or thread.
+   */
+  private settleTerminalRun(
+    run: DelegatedRun,
+    status: RunStatus,
+    settlement: TerminalRunSettlement = {},
+  ): void {
+    const { runId } = run;
+    const { execution } = settlement;
+    const quiet = isQuietRoutine(run);
+    if (!quiet) this.notifyCollaborationRun(run);
+    if (run.routineRun)
+      this.holdOpen(
+        settleRoutineWorkflowRun(this.env, run, execution?.actual?.summary).catch((error) => {
+          console.error("Routine outcome persistence failed", redactSecrets(String(error)));
+        }),
+      );
+    if (run.approval?.approvalId) {
+      const invocationStatus =
+        status === "completed"
+          ? "succeeded"
+          : status === "unknown"
+            ? "unknown_outcome"
+            : "failed";
+      this.holdOpen(
+        finishCapabilityInvocationApproval(this.env, {
+          approvalId: run.approval.approvalId,
+          status: invocationStatus,
+          ...(status === "completed" ? {} : { errorCode: `run_${status}` }),
+        }),
+      );
+    }
+    this.stampCheckpoint(runId, "terminal");
+    if (execution) {
+      if (!quiet)
+        this.relayChildLifecycle(runId, status, execution.lifecycleDetail, run.parentRunId ?? runId);
+      this.holdOpen(
+        this.appendRunObservation(run, execution.actual)
+          .then(() => (quiet ? undefined : this.flushSlackTurnBuffer()))
+          .catch((error) => {
+            console.error(
+              "Coordinator child observation or follow-up delivery failed",
+              redactSecrets(String(error)),
+            );
+          }),
+      );
+      logStructured(status === "completed" ? "info" : "error", {
+        event: "run.settled",
+        runId,
+        threadId: run.reviewOf ?? run.parentRunId ?? runId,
+        status: run.status,
+        ...(run.errorCode ? { errorCode: run.errorCode } : {}),
+        checkpoint: "terminal",
+        ...(run.usage ? { usage: run.usage } : {}),
+      });
+    }
+    const threadText =
+      run.routineRun && run.routineOutcome?.failureReason
+        ? `Routine run failed: ${run.routineOutcome.failureReason}`
+        : settlement.threadText;
+    if (threadText && !quiet) {
+      this.postToThread(threadText, {
+        runId,
+        ...(settlement.threadKey ? { threadKey: settlement.threadKey } : {}),
+      });
+    }
+    if (status === "completed" && !quiet && execution?.deliverChannelOutputs) {
+      this.holdOpen(
+        deliverCompletedRunOutputs(
+          this.env,
+          this.name,
+          run,
+          chatLaneActorId(this.env, this.name),
+        ).catch(() => {
+          console.warn("Channel output delivery could not be completed.");
+        }),
+      );
+    }
+    const workspaceId =
+      settlement.workspaceId ||
+      run.orgId ||
+      this.approvals.find((approval) => approval.approvalId === run.approval?.approvalId)
+        ?.orgId ||
+      "personal";
+    void syncRunMilestones(this.env, workspaceId, run, {
+      userId: initiatorUserIdFromOrchestratorName(this.name),
+    }).catch(() => undefined);
+    void releaseRepoClaim(this.env, workspaceId, run.approval?.approvalId ?? runId).catch(
+      () => undefined,
+    );
+    // Megaplan T10: a retained run landing completed/error distills its
+    // transcript into long-term memory — best-effort under waitUntil.
+    if (status === "completed" || status === "error") this.dispatchSessionDistill(run);
+    if (status === "completed") this.dispatchLearning(run, "turn");
+    if (
+      run.reviewOf &&
+      (status === "error" || status === "unknown" || status === "cancelled" || status === "aborted")
+    ) {
+      this.failReviewRound(run, settlement.reviewError ?? run.error ?? `review_run_${status}`);
+    }
   }
 
   /** Archive a terminal retained run. Returns null when unknown. */
