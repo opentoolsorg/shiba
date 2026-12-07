@@ -4231,9 +4231,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
             );
             // The inner finish or cancellation may already have won the fence.
             if (updated === null) return;
-            // No archive release here: a fresh run has dispatched no child yet,
-            // and a recovery attachment's original child may still be writing —
-            // its caller releases only after the cancel and confirmed teardown.
+            // A fresh run has dispatched no child, so no writer exists. A recovery
+            // attachment's original child may still be writing: its caller releases
+            // only after the cancel and confirmed teardown.
+            if (recovery === undefined) this.releaseOutputArchiveCapacity(updated);
             this.settleTerminalRun(updated, status, {
               threadText: slackRunFailed({
                 repoUrl: failureRun.repoUrl,
@@ -8290,9 +8291,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
           generation,
         );
         // A landed write proves this dispatch never reached `running` (every
-        // transition bumps the generation), so no writer can exist: the claim
-        // is released here. Archive release still waits for a confirmed writer exit.
+        // transition bumps the generation), so no writer can exist: the archive
+        // capacity and the claim are released here.
         if (updated !== null) {
+          this.releaseOutputArchiveCapacity(updated);
           // A pre-start failure never reaches `finish`'s slackText seam —
           // post here or the thread sees ack + card + approved, then silence.
           this.settleTerminalRun(updated, status, {
@@ -9420,8 +9422,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         }),
       );
       if (!response.ok) {
-        if (response.status === 404) return false;
-        throw new Error(`Local run cleanup failed (${response.status}).`);
+        if (response.status !== 404) throw new Error(`Local run cleanup failed (${response.status}).`);
+        // No mailbox record: the run was never dispatched, so no writer exists.
+        this.releaseOutputArchiveCapacity(run);
+        if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
+        return true;
       }
       const result = (await response.json().catch(() => null)) as { status?: unknown } | null;
       if (result?.status !== "settled") return false;
