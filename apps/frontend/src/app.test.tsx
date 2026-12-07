@@ -470,6 +470,53 @@ describe("app Work and Threads routing", () => {
     expect((within(restoredWork).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
   });
 
+  it("opens task review from an employee runtime thread and returns the draft to chat", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const employee = {
+      id: "employee-1",
+      slug: "finance-auditor",
+      version: 1,
+      config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" },
+    };
+    const thread = {
+      id: "thread-budget",
+      name: "Budget review",
+      agentName: "web:test-operator:thread-budget",
+      updatedAt: 123,
+      metadata: { customAgentId: employee.id },
+    };
+    const fetchMock = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+      if (path === "/api/sessions/thread-budget/resume") return Response.json({});
+      if (path.startsWith("/api/sessions") && options?.method !== "POST" && !path.includes("/thread-")) return Response.json({ sessions: [thread] });
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
+      return originalFetch(url, options);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
+    const message = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" });
+    const draft = "Check the budget totals";
+    const turnIntoTask = screen.getByRole<HTMLButtonElement>("button", { name: "Turn into task" });
+    expect(turnIntoTask.disabled).toBe(true);
+    fireEvent.change(message, { target: { value: draft } });
+    expect(turnIntoTask.disabled).toBe(false);
+    fireEvent.click(turnIntoTask);
+    expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" })).value).toBe(draft);
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" })).value).toBe(draft);
+    expect(fetchMock.mock.calls.filter(([url, options]) =>
+      options?.method === "POST" && (String(url).includes("/api/runs") || String(url).includes("/runtime/chat/stream")),
+    )).toEqual([]);
+    expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
   it("opens the runs list from Chat after visiting the Work organization chart", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     const originalFetch = fetch;

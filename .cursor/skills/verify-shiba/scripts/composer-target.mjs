@@ -1,10 +1,15 @@
 /** Select the existing repository mode before exercising coding controls. */
 export async function selectRepositoryTask(page) {
-  // Chat is the only composer; a draft becomes a reviewable task through "Turn into task".
-  if (!(await page.getByTestId("task-composer").isVisible())) {
-    const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea");
-    await draft.waitFor({ state: "visible" });
-    if (!(await draft.inputValue()).trim()) await draft.fill("Prepare a repository task");
+  // Chat is the default composer; a draft becomes a reviewable task through "Turn into task".
+  // An employee's own thread uses the runtime composer; every other thread uses the chat composer.
+  // A thread reopened in its remembered task mode shows the task composer directly, so wait for
+  // whichever settles before deciding.
+  const taskComposer = page.getByTestId("task-composer");
+  const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea")
+    .or(page.getByLabel("Runtime message", { exact: true }));
+  await taskComposer.or(draft).first().waitFor({ state: "visible" });
+  if (!(await taskComposer.isVisible())) {
+    if (!(await draft.first().inputValue()).trim()) await draft.first().fill("Prepare a repository task");
     await page.getByRole("button", { name: "Turn into task", exact: true }).click();
   }
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });

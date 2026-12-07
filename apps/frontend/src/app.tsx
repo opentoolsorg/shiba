@@ -3708,6 +3708,7 @@ export function App(): React.JSX.Element {
         updatedAt: r.updatedAt,
         summary: r.summary,
         error: r.error,
+        ...(r.errorDetail !== undefined ? { errorDetail: r.errorDetail } : {}),
         diff: r.diff,
         hasDiff: r.hasDiff ?? Boolean(r.diff),
       });
@@ -3716,10 +3717,14 @@ export function App(): React.JSX.Element {
       const existing = map.get(tr.runId);
       const completedDiff = extractCompletedDiff(tr);
       if (existing) {
-        if (!existing.computer) existing.status = normalizeRunStatus(tr.status || existing.status);
+        const hasFailureDetail = existing.errorDetail !== undefined;
+        if (!existing.computer && !hasFailureDetail) existing.status = normalizeRunStatus(tr.status || existing.status);
         if (!existing.diff?.trim() && completedDiff) existing.diff = completedDiff;
-        if (tr.summary) existing.summary = tr.summary;
-        if (tr.error) existing.error = tr.error;
+        // Keep the retained failure and its projected user-facing text together.
+        if (!hasFailureDetail) {
+          if (tr.summary) existing.summary = tr.summary;
+          if (tr.error) existing.error = tr.error;
+        }
       } else {
         const input = toolRunInput(tr);
         const at = seenAt(tr.runId);
@@ -4800,6 +4805,7 @@ export function App(): React.JSX.Element {
         status: journeyRunRecord.status,
         summary: journeyRunRecord.summary,
         error: journeyRunRecord.error,
+        ...(journeyRunRecord.errorDetail !== undefined ? { errorDetail: journeyRunRecord.errorDetail } : {}),
         deliverables: journeyRunRecord.deliverables,
       }
     : null;
@@ -6188,6 +6194,7 @@ export function App(): React.JSX.Element {
                             variant="main"
                             draft={task}
                             onDraftChange={setTask}
+                            onPrepareWork={() => setConversationMode("work")}
                             employeeNames={employeeNameById}
                             employee={{
                               ...chatAgent,

@@ -166,6 +166,8 @@ export interface VMRun {
   updatedAt: number;
   summary?: string;
   error?: string;
+  /** Preserved raw technical failure text (secret-redacted) from the retained run. */
+  errorDetail?: string;
   diff?: string;
   hasDiff?: boolean;
   pullUrl?: string;
@@ -192,6 +194,8 @@ export interface RunProgressRecord {
   customAgentVersion?: number;
   pullUrl?: string;
   error?: string;
+  /** Preserved raw technical failure text (secret-redacted); shown collapsed beneath `error`. */
+  errorDetail?: string;
   expectedDeliverables?: string[];
   deliverables?: RunDeliverable[];
   artifactBundle?: RunArtifactBundle;

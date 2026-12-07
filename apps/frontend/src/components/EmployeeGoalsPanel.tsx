@@ -8,6 +8,7 @@ import type {
 } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { RunDeliverables } from "./RunDeliverables";
+import { RunFailureDetails } from "./RunFailureDetails";
 import { StoredApprovalCard } from "./WorkspacePanel";
 import type { StoredApproval } from "../types";
 import { confirmAction } from "./ui/ConfirmDialog";
@@ -403,6 +404,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
               {detail.execution.state === "approval_pending" && !goalApproval ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
               {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}
               {detail.execution.error ? <p className="text-xs text-[var(--danger-fg)]">{detail.execution.error}</p> : null}
+              {detail.execution.state === "failed" ? <RunFailureDetails detail={detail.execution.errorDetail} reason={detail.execution.error} /> : null}
               <RunDeliverables
                 runId={detail.execution.runId}
                 status={detail.execution.runStatus ?? "pending"}

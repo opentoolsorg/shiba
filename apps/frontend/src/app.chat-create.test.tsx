@@ -22,6 +22,11 @@ vi.mock("./conversation-room-realtime", () => ({
 }));
 
 const thread = { id: "11111111-1111-4111-8111-111111111111", name: "Another conversation", agentName: "another-agent", createdAt: 1, updatedAt: 1 };
+// Microtask-only responses: real Response.json() bodies resolve through
+// happy-dom stream reads that queue behind every other task on a loaded CI
+// worker, so the ~25 startup requests of a whole-App render stretched the
+// per-test budget. These resolve in microtasks, like FilesView.test.tsx.
+const json = (data: unknown) => ({ ok: true, status: 200, headers: new Headers({ "Content-Type": "application/json" }), json: async () => data }) as Response;
 beforeEach(() => {
   window.history.replaceState(null, "", "/threads/");
   localStorage.clear();
@@ -30,53 +35,74 @@ beforeEach(() => {
   mocks.chat.sendMessage.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, _init?: RequestInit) => {
     const path = String(url);
-    if (path === "/api/outputs") return Response.json({ items: [] });
-    if (path === "/api/outputs/media-options") return Response.json({ imageModels: [], imageAspectRatios: [], video: { enabled: true, aspectRatios: ["16:9", "9:16"] } });
-    if (path === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
-    if (path === "/api/sessions") return Response.json({ sessions: [thread], defaultSessionId: "default" });
-    if (path === `/api/sessions/${thread.id}/resume`) return Response.json({ session: thread, resumed: true });
-    if (path.endsWith("/chat-suggestions")) return Response.json({ suggestions: ["Discuss the agenda"] });
-    return Response.json({ workspaces: [], runs: [], approvals: [], decided: [], agents: [], connections: [], computers: [], entries: [] });
+    if (path === "/api/outputs") return json({ items: [] });
+    if (path === "/api/outputs/media-options") return json({ imageModels: [], imageAspectRatios: [], video: { enabled: true, aspectRatios: ["16:9", "9:16"] } });
+    if (path === "/api/whoami") return json({ agent: "test-operator", auth: "access" });
+    if (path === "/api/sessions") return json({ sessions: [thread], defaultSessionId: "default" });
+    if (path === `/api/sessions/${thread.id}/resume`) return json({ session: thread, resumed: true });
+    if (path.endsWith("/chat-suggestions")) return json({ suggestions: ["Discuss the agenda"] });
+    return json({ workspaces: [], runs: [], approvals: [], decided: [], agents: [], connections: [], computers: [], entries: [] });
   }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+// Composer-scoped queries: a by-role name query computes the accessible name of
+// every candidate, and happy-dom recomputes styles for each node it visits.
+// Scanning only the composer form instead of the whole App keeps the dozens of
+// polled lookups below from dominating the test's CPU time on a loaded worker.
+const composer = () => within(screen.getByRole("form", { name: "Chat composer" }));
 const create = () => waitFor(() => {
-  const trigger = screen.getByRole("button", { name: "Add to message" });
+  const trigger = composer().getByRole("button", { name: "Add to message" });
   expect(trigger).toHaveProperty("disabled", false);
   return trigger;
 });
 const menu = () => {
-  if (!screen.queryByRole("menu", { name: "Add to message" })) fireEvent.click(screen.getByRole("button", { name: "Add to message" }));
+  if (!screen.queryByRole("menu", { name: "Add to message" })) fireEvent.click(composer().getByRole("button", { name: "Add to message" }));
   return within(screen.getByRole("menu", { name: "Add to message" }));
 };
 const choose = (name: string) => fireEvent.click(menu().getByRole("menuitemradio", { name }));
-const activeCreate = () => screen.queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
-const edit = (text: string) => fireEvent.change(screen.getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
+const activeCreate = () => composer().queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
+const edit = (text: string) => fireEvent.change(composer().getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
 const send = async (text: string) => {
   edit(text);
   const count = mocks.chat.sendMessage.mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  fireEvent.click(composer().getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledTimes(count + 1));
   return mocks.chat.sendMessage.mock.lastCall?.[0];
 };
 
-it("sends exactly one Create choice, leaves it out by default, and keeps lookup choices independent", async () => {
-  render(<App />);
-  await create();
-  const metadata = { shibaMode: "chat", shibaRoomViewerId: "viewer" };
-  expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
-  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
+const metadata = { shibaMode: "chat", shibaRoomViewerId: "viewer" };
+const withLookups = { ...metadata, shibaChatTools: ["web_search", "knowledge_search"] };
+const turnOnLookups = () => {
   fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Web" }));
   fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Knowledge" }));
-  const withLookups = { ...metadata, shibaChatTools: ["web_search", "knowledge_search"] };
-  for (const choice of ["image", "video", "report", "page"]) {
-    choose(choice.charAt(0).toUpperCase() + choice.slice(1));
-    expect(activeCreate()).toBe(`Turn off Create ${choice}`);
-    expect(await send("Make this")).toEqual({ text: "Make this", metadata: { ...withLookups, shibaChatCreate: choice } });
-    await waitFor(() => expect(activeCreate()).toBe(""));
-  }
+};
+
+// Each whole-App interaction re-renders the full shell, so these cases stay
+// separate: one long sequence of ~40 interactions outgrew the per-test budget
+// on a loaded CI worker even though every step is synchronous CPU work.
+it("leaves the Create choice out by default and offers one choice per output kind", async () => {
+  render(<App />);
+  await create();
+  expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
+  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
+});
+
+it.each(["image", "video", "report", "page"])("sends exactly one Create choice (%s) for one message and keeps lookup choices independent", async (choice) => {
+  render(<App />);
+  await create();
+  turnOnLookups();
+  choose(choice.charAt(0).toUpperCase() + choice.slice(1));
+  expect(activeCreate()).toBe(`Turn off Create ${choice}`);
+  expect(await send("Make this")).toEqual({ text: "Make this", metadata: { ...withLookups, shibaChatCreate: choice } });
+  await waitFor(() => expect(activeCreate()).toBe(""));
   expect(await send("Continue")).toEqual({ text: "Continue", metadata: withLookups });
+});
+
+it("turns a Create choice off when it is chosen again and keeps lookup choices", async () => {
+  render(<App />);
+  await create();
+  turnOnLookups();
   choose("Page");
   choose("Page");
   expect(activeCreate()).toBe("");

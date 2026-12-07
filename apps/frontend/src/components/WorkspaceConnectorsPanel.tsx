@@ -75,6 +75,8 @@ function OwnedAppAccounts({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [manageProvider, setManageProvider] = useState<string | null>(null);
+  const [manageNotice, setManageNotice] = useState<string | null>(null);
   const [connectionRevision, setConnectionRevision] = useState(0);
   const epoch = useRef(0),
     alive = useRef(true),
@@ -175,6 +177,17 @@ function OwnedAppAccounts({
       value?.toLowerCase().includes(query),
     ),
   );
+  useEffect(() => {
+    if (!manageProvider || loading) return;
+    const account = document.getElementById(`app-account-${manageProvider}`);
+    if (account) {
+      account.scrollIntoView?.({ block: "center" });
+      account.focus({ preventScroll: true });
+    } else {
+      setManageNotice("This app account could not be opened. Check Your app accounts for its current status.");
+    }
+    setManageProvider(null);
+  }, [manageProvider, loading]);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[var(--ink)]">
       <section
@@ -247,7 +260,9 @@ function OwnedAppAccounts({
               {shown.map((connection) => (
                 <li
                   key={connection.id}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 border border-[var(--line)] p-4"
+                  id={`app-account-${connection.providerKey}`}
+                  tabIndex={-1}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--line)] p-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2"><IntegrationLogo providerKey={connection.providerKey} /><h4 className="break-words text-sm font-semibold">{connection.providerKey}</h4></div>
@@ -290,17 +305,24 @@ function OwnedAppAccounts({
       </section>
       {actorId !== null && (
         <div className="flex flex-col gap-6 p-4 lg:p-8">
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-3">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-3">
             <div>
-              <h3 className="text-lg">Integration catalog</h3>
-              <p className="mt-1 text-xs text-[var(--ink-2)]">Browse reference integrations below, or open the provider catalog for all available services.</p>
+              <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Discover</p>
+              <h3 className="mt-1 text-xl font-semibold tracking-[-0.015em]">Integration catalog</h3>
+              <p className="mt-1 text-sm text-[var(--ink-2)]">Browse reference integrations below, or open the provider catalog for all available services.</p>
             </div>
             <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>
           </div>
+          {manageNotice && <p role="status" className="mx-auto w-full max-w-6xl text-sm text-[var(--ink-2)]">{manageNotice}</p>}
           <IntegrationCatalogDirectory
             bindingInputs={bindingInputs}
             actorId={actorId}
             connectionRevision={connectionRevision}
+            onManageConnected={(providerKey) => {
+              setManageNotice(null);
+              setSearch("");
+              setManageProvider(providerKey);
+            }}
             onRequestConnect={(item) => {
               setNotice(null);
               setError(null);
