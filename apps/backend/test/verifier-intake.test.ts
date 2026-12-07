@@ -5,7 +5,7 @@ import type { Env } from "../src/env.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 import { createRun, transitionRun } from "../src/runs.js";
 import { formatAgentToolInput, parseAgentToolInput } from "../src/opencode-input.js";
-import { runInputHash } from "@shiba/shared";
+import { runInputHash, storedApprovalInputHash } from "@shiba/shared";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), resolveCustom: vi.fn() }));
 vi.mock("@cloudflare/think", () => ({ Think: class {
@@ -147,6 +147,25 @@ describe("verifierKind intake wiring", () => {
     const approval = f.instance.state.pendingApprovals?.[0] as { expectedDeliverables?: string[] } | undefined;
     expect(approval?.expectedDeliverables).toContain("out/research/report.md");
     expect(approval?.expectedDeliverables).toContain("out/research/sources.json");
+  });
+
+  it("freezes the same approval input hash for a profile with no deliverables through http and chat", async () => {
+    const profile = {
+      ...RESEARCH_PROFILE,
+      config: { ...RESEARCH_PROFILE.config, roleTemplateId: undefined, expectedDeliverables: undefined },
+    } as CustomAgentRecord;
+    const request = { repoUrl: "https://github.com/acme/workspace", workspaceTarget: undefined, expectedDeliverables: undefined };
+    const http = fixture();
+    mocks.resolveCustom.mockResolvedValue(profile);
+    expect((await http.queue(request)).status).toBe(200);
+    const chat = fixture();
+    await expect(chat.gate(request)).resolves.toBe(true);
+    const httpApproval = http.instance.state.pendingApprovals?.[0];
+    const chatApproval = chat.instance.state.pendingApprovals?.[0];
+    if (!httpApproval || !chatApproval) throw new Error("Both lanes must freeze an approval");
+    expect(httpApproval).not.toHaveProperty("expectedDeliverables");
+    expect(chatApproval).not.toHaveProperty("expectedDeliverables");
+    expect(storedApprovalInputHash(chatApproval)).toBe(storedApprovalInputHash(httpApproval));
   });
 
   it("adds no deliverables for a roleless employee even when the client supplies none", async () => {
