@@ -5,8 +5,8 @@
   --canvas-deep: #e7e9f0;
   --foreground: #0a0a0a;
   --muted: #4a4d60;
-  --muted-light: #636879;
-  --muted-faint: #8e94a6;
+  --muted-light: #585c6e;
+  --muted-faint: #636879;
   --border: #dfe2ea;
   --border-strong: #c7ccd9;
   --surface-elevated: #ffffff;
@@ -156,8 +156,8 @@
   --canvas-deep: #060607;
   --foreground: #f5f5f5;
   --muted: #a1a1aa;
-  --muted-light: #8a8a94;
-  --muted-faint: #62626d;
+  --muted-light: #93939d;
+  --muted-faint: #83838d;
   --border: #27272a;
   --border-strong: #3f3f46;
   --surface-elevated: #111113;
@@ -308,8 +308,8 @@
   --canvas-deep: #060607;
   --foreground: #f5f5f5;
   --muted: #a1a1aa;
-  --muted-light: #8a8a94;
-  --muted-faint: #62626d;
+  --muted-light: #93939d;
+  --muted-faint: #83838d;
   --border: #27272a;
   --border-strong: #3f3f46;
   --surface-elevated: #111113;

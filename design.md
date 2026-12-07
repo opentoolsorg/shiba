@@ -8,8 +8,8 @@ colors:
     canvas-deep: "#e7e9f0"
     foreground: "#0a0a0a"
     muted: "#4a4d60"
-    muted-light: "#636879"
-    muted-faint: "#8e94a6"
+    muted-light: "#585c6e"
+    muted-faint: "#636879"
     border: "#dfe2ea"
     border-strong: "#c7ccd9"
     surface-elevated: "#ffffff"
@@ -44,8 +44,8 @@ colors:
     canvas-deep: "#060607"
     foreground: "#f5f5f5"
     muted: "#a1a1aa"
-    muted-light: "#8a8a94"
-    muted-faint: "#62626d"
+    muted-light: "#93939d"
+    muted-faint: "#83838d"
     border: "#27272a"
     border-strong: "#3f3f46"
     surface-elevated: "#111113"
@@ -204,10 +204,10 @@ values, not token names.
 - `sidebar-surface` is the navigation fill.
 - `foreground` is primary text. Three muted levels, each distinct in both
   themes: `muted` is secondary text (`--muted-foreground-1`), `muted-light` is
-  tertiary text (`--muted-foreground-2`), and `muted-faint` is placeholder,
-  disabled, and decorative marks only (`--muted-foreground-3`). `muted` and
-  `muted-light` are at least 4.5:1 on every surface; `muted-faint` is not
-  readable text.
+  tertiary text (`--muted-foreground-2`), and `muted-faint` is the quietest
+  readable text: captions, hints, and placeholders (`--muted-foreground-3`).
+  All three are at least 4.5:1 on every surface, because the faint level is
+  used for small readable text across the dashboard.
 - `border` is reserved for inputs, the composer, and rare separation that fill
   cannot communicate.
 - `accent` is the one brand accent: indigo `#3b32e8` in light theme and tint
