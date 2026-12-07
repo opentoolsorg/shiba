@@ -118,7 +118,9 @@ describe("Work flow", () => {
     fakeWorkBackend();
     render(<WorkHarness />);
     expect(await screen.findByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("Add a task below. It lands in Todo.")).toBeTruthy();
+    expect(screen.getByText("New tasks land in Todo.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write a task…" }));
     expect(everything().getByText("No open tasks")).toBeTruthy();
   });
 

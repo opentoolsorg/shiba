@@ -66,7 +66,7 @@ describe("TaskComposer", () => {
     expect(send.compareDocumentPosition(repo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(prompt.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(repo.textContent).toContain("Connect repository");
-    expect(screen.getByText(/required for execution, including reports and research/)).toBeTruthy();
+    expect(screen.getByText("Choose a GitHub repository for this code task.")).toBeTruthy();
     expect(send.hasAttribute("disabled")).toBe(true);
     fireEvent.submit(screen.getByRole("form", { name: "Task composer" }));
     fireEvent.keyDown(prompt, { key: "Enter", ctrlKey: true });
@@ -289,7 +289,7 @@ describe("TaskComposer", () => {
 
   it("explains the approval gate and labels the deployment default truthfully", () => {
     renderComposer("hero");
-    expect(screen.getByText("Plan a campaign, prepare sales materials, research a question, or build something. Connect a repository for execution. Planning can start before approval; standard sandbox execution requires approval.")).toBeTruthy();
+    expect(screen.getByText("Plan a campaign, prepare sales materials, research a question, or build something. This task runs in a GitHub repository. Planning can start before approval; standard sandbox execution requires approval.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Model: Auto" }).textContent).toContain("Auto");
     expect(screen.getByRole("button", { name: "Send task" }).className).toContain("size-11");
 

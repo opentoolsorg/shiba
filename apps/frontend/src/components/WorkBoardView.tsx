@@ -271,7 +271,7 @@ export function WorkBoardView({
                         <button
                           type="button"
                           onClick={() => onOpen(task.id)}
-                          className="block w-full text-left text-sm font-medium leading-snug text-[var(--fg)] outline-none line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
+                          className="block w-full text-left text-sm font-medium leading-normal text-[var(--fg)] outline-none line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
                         >
                           {task.title}
                         </button>
