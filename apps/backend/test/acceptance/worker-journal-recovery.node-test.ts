@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { startJournalWorkerFixture, waitFor } from "./worker-journal-fixture.ts";
 
-const digest = (text) => createHash("sha256").update(text).digest("hex");
-const bytesFor = (frames, stream) => Buffer.concat(frames.filter((frame) => frame.stream === stream).map((frame) => Buffer.from(frame.dataBase64, "base64")));
-const terminal = (frames) => frames.filter((frame) => frame.type === "run:event" && frame.event.kind === "terminal");
-const textFor = (frames, stream) => terminal(frames).filter((frame) => frame.event.stream === stream).map((frame) => frame.event.data).join("");
+const digest = (text: any) => createHash("sha256").update(text).digest("hex");
+const bytesFor = (frames: any, stream: any) => Buffer.concat(frames.filter((frame: any) => frame.stream === stream).map((frame: any) => Buffer.from(frame.dataBase64, "base64")));
+const terminal = (frames: any) => frames.filter((frame: any) => frame.type === "run:event" && frame.event.kind === "terminal");
+const textFor = (frames: any, stream: any) => terminal(frames).filter((frame: any) => frame.event.stream === stream).map((frame: any) => frame.event.data).join("");
 
 test("actual local workerd restart retains journal acknowledgments and TCP WebSocket replay", { timeout: 120_000, skip: process.platform !== "linux" && "Production supervisor uses Linux process identity" }, async (context) => {
   const sourceFiles = ["../../src/conversation-room-do.ts", "../../src/run-journal-publisher.ts", "../../src/sandbox/execution-journal.ts", "../../../../packages/sandbox/src/adapters/cloudflare-journal.ts", "./worker-journal-fixture-entry.ts", "./worker-journal-fixture.ts"];
@@ -19,10 +19,10 @@ test("actual local workerd restart retains journal acknowledgments and TCP WebSo
     assert.deepEqual(fixture.trace.deniedNetwork, ["https://example.invalid"]);
     await fixture.start();
     const sourceIdentity = await fixture.sourceIdentity();
-    const first = await waitFor(fixture.read, (page) => bytesFor(page.frames, "stdout").includes(Buffer.from("fixture-secret-")) && bytesFor(page.frames, "stderr").includes(Buffer.from("stderr-before\n")));
+    const first = await waitFor(fixture.read, (page: any) => bytesFor(page.frames, "stdout").includes(Buffer.from("fixture-secret-")) && bytesFor(page.frames, "stderr").includes(Buffer.from("stderr-before\n")));
     const viewer = await fixture.socket();
     assert.equal((await fixture.api("/publish", { frames: first.frames })).status, 200);
-    await waitFor(() => terminal(viewer.frames), (frames) => frames.length >= 2);
+    await waitFor(() => terminal(viewer.frames), (frames: any) => frames.length >= 2);
     assert(!JSON.stringify(viewer.frames).includes("fixture-secret"), "Incomplete raw secret bytes never cross the room binding");
     const priorEvents = terminal(viewer.frames), priorCursor = priorEvents.at(-1).sequence;
     viewer.client.close();
@@ -33,16 +33,16 @@ test("actual local workerd restart retains journal acknowledgments and TCP WebSo
     assert.deepEqual(await fixture.sourceIdentity(), sourceIdentity);
     assert.equal(await fixture.launches(), 1);
     await fixture.release(1); await fixture.phaseReady(2);
-    const middle = await waitFor(fixture.read, (page) => bytesFor(page.frames, "stdout").subarray(-2).equals(Buffer.from([0xf0, 0x9f])));
+    const middle = await waitFor(fixture.read, (page: any) => bytesFor(page.frames, "stdout").subarray(-2).equals(Buffer.from([0xf0, 0x9f])));
     assert.equal((await fixture.api("/publish", { frames: middle.frames })).status, 200);
     const beforeAck = (await fixture.api("/ack")).body.acknowledged;
     await fixture.release(2);
-    const finished = await waitFor(fixture.read, (page) => page.done);
+    const finished = await waitFor(fixture.read, (page: any) => page.done);
     assert.equal(finished.state, "exited"); assert.equal(finished.exitCode, 0);
     const rawStdout = "before\nfixture-secret-value\n🙂\nafter\n", rawStderr = "stderr-before\nstderr-after\n";
     assert.equal(bytesFor(finished.frames, "stdout").toString("utf8"), rawStdout);
     assert.equal(bytesFor(finished.frames, "stderr").toString("utf8"), rawStderr);
-    assert(middle.frames.some((frame) => frame.stream === "stdout" && Buffer.from(frame.dataBase64, "base64").subarray(-2).equals(Buffer.from([0xf0, 0x9f]))), "The Unicode code point crosses a real source-frame boundary");
+    assert(middle.frames.some((frame: any) => frame.stream === "stdout" && Buffer.from(frame.dataBase64, "base64").subarray(-2).equals(Buffer.from([0xf0, 0x9f]))), "The Unicode code point crosses a real source-frame boundary");
 
     // Both append attempts commit, then lose their replies. A later owner adopts the durable ack.
     const lost = await fixture.api("/publish", { frames: finished.frames, end: true, loseAck: true });
@@ -61,7 +61,7 @@ test("actual local workerd restart retains journal acknowledgments and TCP WebSo
     assert.equal((await fixture.api("/ack")).body.acknowledged, finished.cursor, "Reattachment durably publishes the remaining source suffix");
     const replay = await fixture.socket();
     const suffix = await replay.replay(priorCursor);
-    assert(!suffix.some((frame) => frame.type === "run:replay_gap"));
+    assert(!suffix.some((frame: any) => frame.type === "run:replay_gap"));
     const events = [...priorEvents, ...terminal(suffix)];
     assert.equal(new Set(events.map((event) => event.eventId)).size, events.length, "Uncertain delivery and source replay produce no duplicate event");
     for (let index = 0; index < events.length; index++) assert.equal(events[index].sequence, index + 1);
@@ -77,7 +77,7 @@ test("actual local workerd restart retains journal acknowledgments and TCP WebSo
     // The display history is deliberately smaller than the bounded source journal.
     assert.equal((await fixture.api("/retention?retention=1", {})).body.events, 2049);
     const bounded = await fixture.socket(true), gap = await bounded.replay(0);
-    assert(gap.some((frame) => frame.type === "run:replay_gap"), "Retention loss is explicitly signaled over the real socket");
+    assert(gap.some((frame: any) => frame.type === "run:replay_gap"), "Retention loss is explicitly signaled over the real socket");
     assert.equal(terminal(gap).length, 2048);
     assert.equal(gap.at(-1).type, "run:replay_complete"); assert.equal(gap.at(-1).sequence, 2049);
     assert.deepEqual(fixture.trace.deniedNetwork, ["https://example.invalid"], "No provider, model, metadata or other outbound request occurred");
@@ -92,7 +92,7 @@ test("actual local workerd restart retains journal acknowledgments and TCP WebSo
 
 test("early fixture cleanup waits for the owned detached source group to exit", { timeout: 45_000, skip: process.platform !== "linux" && "Production supervisor uses Linux process identity" }, async () => {
   const fixture = await startJournalWorkerFixture();
-  let pin;
+  let pin: any;
   const identity = async () => {
     if (!pin) return null;
     try {

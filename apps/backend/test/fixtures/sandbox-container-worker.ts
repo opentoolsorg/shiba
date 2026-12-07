@@ -26,7 +26,7 @@ export class Sandbox extends ShibaSandbox {
         branch: "master",
         targetDir: "/workspace/Hello-World",
       });
-    } catch (error) {
+    } catch (error: any) {
       return { tls, error: error.message };
     }
     const repo = await this.exec("git -C /workspace/Hello-World rev-parse HEAD && git -C /workspace/Hello-World status --short", { cwd: "/" });
@@ -35,14 +35,14 @@ export class Sandbox extends ShibaSandbox {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request: any, env: any) {
     const sandbox = getSandbox(env.Sandbox, "sandbox-container-test");
     try {
       const result = new URL(request.url).pathname === "/clone"
         ? await sandbox.cloneApprovedRepo()
         : await sandbox.probeContainer();
       return Response.json(result);
-    } catch (error) {
+    } catch (error: any) {
       return Response.json({ error: error.message }, { status: 500 });
     } finally {
       await sandbox.destroy();

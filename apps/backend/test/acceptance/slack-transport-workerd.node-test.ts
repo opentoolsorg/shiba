@@ -12,7 +12,7 @@ test("actual workerd executes fixed Slack transports and refuses every redirect"
   const { build } = require("esbuild"), { Miniflare, convertV4MiniflareOptions, Log, LogLevel } = require("miniflare");
   const root = await mkdtemp(path.join(os.tmpdir(), "shiba-slack-transport-"));
   let worker;
-  const calls = [];
+  const calls: any[] = [];
   try {
     const bundle = path.join(root, "worker.mjs");
     await build({ entryPoints: [fileURLToPath(new URL("./slack-transport-fixture-entry.ts", import.meta.url))], outfile: bundle,
@@ -20,7 +20,7 @@ test("actual workerd executes fixed Slack transports and refuses every redirect"
     worker = new Miniflare(convertV4MiniflareOptions({ modules: true, script: await readFile(bundle,"utf8"), compatibilityDate: "2026-06-01", compatibilityFlags: ["nodejs_compat"],
       host: "127.0.0.1", port: 0, inspectorPort: 0, cf: false, telemetry: { enabled: false }, logRequests: false, log: new Log(LogLevel.ERROR),
       resourcePersistencePath: path.join(root, "state"), isolatedResourcePersistencePath: path.join(root, "isolated"), resourceTmpPath: path.join(root, "tmp"), unsafeDevRegistryPath: path.join(root, "dev-registry"),
-      outboundService: async (request) => {
+      outboundService: async (request: any) => {
         const url = new URL(request.url); calls.push(url.origin + url.pathname);
         assert.equal(url.origin, "https://slack.com", "No external network or redirect destination is reachable");
         assert.equal(request.method, "POST");

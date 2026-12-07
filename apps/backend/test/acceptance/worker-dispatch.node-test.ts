@@ -7,7 +7,7 @@ import { startWorkerFixture } from "./worker-fixture.ts";
 test("isolated Worker signs one approved local dispatch and retains its result", { timeout: 180_000 }, async () => {
   const fixture = await startWorkerFixture({ localRuntime: true });
   let cookie = "";
-  async function api(route, body, bearer) {
+  async function api(route: any, body: any, bearer: any) {
     const response = await fetch(`${fixture.origin}${route}`, {
       method: body === undefined ? "GET" : "POST",
       headers: { "content-type": "application/json", origin: fixture.origin,
@@ -28,7 +28,7 @@ test("isolated Worker signs one approved local dispatch and retains its result",
     const queued = await api("/api/runs", { repoUrl: "https://github.com/opentoolsorg/shiba", task, publishPullRequest: false,
       runtime: "local", harness: "opencode", targetMachineId: paired.machineId });
     const pointers = await api("/api/approvals");
-    const approval = pointers.approvals.find((item) => item.approvalId === queued.approvalId);
+    const approval = pointers.approvals.find((item: any) => item.approvalId === queued.approvalId);
     assert(approval, "Pending approval exists");
     assert(!(await api("/api/local/claim", { operator: "fixture-dispatch" }, paired.adapterToken)).envelope, "No claim before fixture owner approval");
     assert.equal((await api("/api/approvals", { approvalId: approval.approvalId, threadKey: approval.threadKey, approved: true })).result, "approved");
@@ -37,7 +37,7 @@ test("isolated Worker signs one approved local dispatch and retains its result",
     const claimDeadline = Date.now() + 15_000;
     do {
       claim = await api("/api/local/claim", { operator: "fixture-dispatch" }, paired.adapterToken);
-      const run = (await api("/api/runs")).runs.find((item) => item.runId === runId);
+      const run = (await api("/api/runs")).runs.find((item: any) => item.runId === runId);
       assert(!run || !["error", "unknown", "aborted"].includes(run.status), `Dispatch failed: ${run?.error ?? run?.status}`);
       if (claim.envelope) break;
       await delay(100);
@@ -58,7 +58,7 @@ test("isolated Worker signs one approved local dispatch and retains its result",
     let completed;
     const finishDeadline = Date.now() + 15_000;
     do {
-      completed = (await api("/api/runs")).runs.find((item) => item.runId === runId);
+      completed = (await api("/api/runs")).runs.find((item: any) => item.runId === runId);
       assert(!completed || !["error", "unknown", "aborted"].includes(completed.status), `Completion failed: ${completed?.error ?? completed?.status}`);
       if (completed?.status === "completed") break;
       await delay(100);

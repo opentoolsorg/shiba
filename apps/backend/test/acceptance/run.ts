@@ -15,13 +15,13 @@ const outputDir = mkdtempSync(path.join(tmpdir(), "shiba-e2e-acceptance-"));
 
 const filesByApp = {
   backend: plan.journeys
-    .flatMap((journey) => journey.tests ?? [])
-    .filter((test) => test.startsWith("apps/backend/"))
-    .map((test) => path.relative(path.join(repoRoot, "apps/backend"), path.join(repoRoot, test))),
+    .flatMap((journey: any) => journey.tests ?? [])
+    .filter((test: any) => test.startsWith("apps/backend/"))
+    .map((test: any) => path.relative(path.join(repoRoot, "apps/backend"), path.join(repoRoot, test))),
   frontend: plan.journeys
-    .flatMap((journey) => journey.tests ?? [])
-    .filter((test) => test.startsWith("apps/frontend/"))
-    .map((test) => path.relative(path.join(repoRoot, "apps/frontend"), path.join(repoRoot, test))),
+    .flatMap((journey: any) => journey.tests ?? [])
+    .filter((test: any) => test.startsWith("apps/frontend/"))
+    .map((test: any) => path.relative(path.join(repoRoot, "apps/frontend"), path.join(repoRoot, test))),
 };
 
 for (const app of Object.keys(filesByApp)) {
@@ -50,7 +50,7 @@ for (const [app, files] of Object.entries(filesByApp)) {
     report = null;
   }
   const testFiles = new Map(
-    (report?.testResults ?? []).map((item) => [
+    (report?.testResults ?? []).map((item: any) => [
       path.resolve(appRoot, item.name),
       item.status === "passed" ? "passed" : "failed",
     ]),
@@ -64,18 +64,18 @@ for (const [app, files] of Object.entries(filesByApp)) {
   if (result.status !== 0 || result.error) failed = true;
 }
 
-const journeys = plan.journeys.map((journey) => {
+const journeys = plan.journeys.map((journey: any) => {
   if (journey.status === "blocked") return { ...journey, status: "blocked" };
   if (journey.script) return { ...journey, status: "not_run" };
-  const testResults = (journey.tests ?? []).map((test) => {
+  const testResults = (journey.tests ?? []).map((test: any) => {
     const app = test.startsWith("apps/backend/") ? "backend" : "frontend";
     const absolute = path.resolve(repoRoot, test);
     const status = appResults[app]?.testFiles?.[absolute] ?? "not_run";
     return { path: test, status };
   });
-  const status = testResults.every((test) => test.status === "passed")
+  const status = testResults.every((test: any) => test.status === "passed")
     ? "passed"
-    : testResults.some((test) => test.status === "failed")
+    : testResults.some((test: any) => test.status === "failed")
       ? "failed"
       : "not_run";
   if (status !== "passed") failed = true;
@@ -83,7 +83,7 @@ const journeys = plan.journeys.map((journey) => {
 });
 
 const browserJourney = plan.journeys.find(
-  (journey) => journey.id === "full-browser-worker-session",
+  (journey: any) => journey.id === "full-browser-worker-session",
 );
 let browserEvidence = null;
 let browserStatus = "not_run";
@@ -128,7 +128,7 @@ const evidence = {
   finishedRevision,
   dirtyHarnessChangesIncluded: dirtyHarnessFiles.length > 0,
   result: failed ? "failed" : "passed_with_blockers",
-  journeys: journeys.map((journey) =>
+  journeys: journeys.map((journey: any) =>
     journey.id === "full-browser-worker-session"
       ? { ...journey, status: browserStatus, evidence: browserEvidence }
       : journey,

@@ -74,7 +74,7 @@ export async function startWorkerFixture({ repoRoot = defaultRoot, buildAssets =
   const origin = `http://127.0.0.1:${port}`;
   const authSecret = `fixture-only-auth-${"a".repeat(48)}`;
   const adapterToken = `fixture-only-adapter-${"b".repeat(48)}`;
-  const signingKey = randomBytes(32).toString("hex");
+  const signingKey = Array.from(randomBytes(32), (byte: number) => byte.toString(16).padStart(2, "0")).join("");
   const env = {
     PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: path.join(tempRoot, "home"), TMPDIR: tmpdir(), CI: "1",
     XDG_CONFIG_HOME: path.join(tempRoot, "config"), XDG_CACHE_HOME: path.join(tempRoot, "cache"),

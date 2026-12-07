@@ -11,7 +11,7 @@ import { startWorkerFixture } from "./worker-fixture.ts";
 test("saved team onboarding reaches one approved employee result through native Worker HTTP", { timeout: 180_000 }, async () => {
   const fixture = await startWorkerFixture({ localRuntime: true });
   let cookie = "", workspaceId = "";
-  async function request(route, body, { bearer, team = true, status = 200 } = {}) {
+  async function request(route: any, body: any, { bearer, team = true, status = 200 } = {}) {
     const response = await fetch(`${fixture.origin}${route}`, {
       method: body === undefined ? "GET" : "POST",
       headers: { "content-type": "application/json", origin: fixture.origin,
@@ -27,7 +27,7 @@ test("saved team onboarding reaches one approved employee result through native 
     assert.equal(response.status, status, `${route}: ${JSON.stringify(value)}`);
     return value;
   }
-  async function until(label, operation) {
+  async function until(label: any, operation: any) {
     const deadline = Date.now() + 15_000;
     do { const value = await operation(); if (value) return value; await delay(100); } while (Date.now() < deadline);
     assert.fail(`Timed out waiting for ${label}`);
@@ -36,7 +36,7 @@ test("saved team onboarding reaches one approved employee result through native 
     await request("/api/auth/sign-up/email", { name: "Fixture Owner", email: "native-owner@example.test", password: "fixture-team-password-only-2026!" });
     const pairing = await request("/api/computers/pairing-token", {}, { team: false });
     const paired = await request("/api/local/pair", { pairingToken: pairing.token, hostname: "team-fixture", platform: "linux-x64", daemonVersion: "fixture", harnesses: ["opencode"] }, { team: false });
-    const local = (route, body) => request(`/api/local/${route}`, body, { bearer: paired.adapterToken, team: false });
+    const local = (route: any, body: any) => request(`/api/local/${route}`, body, { bearer: paired.adapterToken, team: false });
     await local("heartbeat", { machineId: paired.machineId, hostname: "team-fixture", platform: "linux-x64", daemonVersion: "fixture", harnesses: ["opencode"] });
     const team = await request("/api/workspaces", { name: "Native team journey" }, { status: 201 });
     workspaceId = team.workspace.workspaceId;
@@ -108,16 +108,16 @@ test("saved team onboarding reaches one approved employee result through native 
     } });
     const completed = await until("persisted team result", async () => {
       const detail = await request(roomPath);
-      const current = detail.handoffs.find((item) => item.handoffId === handoff.handoffId);
+      const current = detail.handoffs.find((item: any) => item.handoffId === handoff.handoffId);
       assert(!["error", "unknown", "aborted"].includes(current?.execution?.runStatus), `Team dispatch failed: ${JSON.stringify(current)}`);
       return current?.execution?.runStatus === "completed" ? detail : null;
     });
-    const reply = completed.messages.find((message) => message.sourceHandoffId === handoff.handoffId);
+    const reply = completed.messages.find((message: any) => message.sourceHandoffId === handoff.handoffId);
     assert(reply, "Completed employee output becomes a durable room reply");
     assert.equal(reply.senderKind, "agent");
     assert.equal(reply.sourceRunId, handoff.runId);
     assert.match(reply.body, /Synthetic team launch brief/);
-    assert.equal((await request(roomPath)).messages.filter((message) => message.sourceHandoffId === handoff.handoffId).length, 1, "Reload does not duplicate the employee reply");
+    assert.equal((await request(roomPath)).messages.filter((message: any) => message.sourceHandoffId === handoff.handoffId).length, 1, "Reload does not duplicate the employee reply");
     assert.equal((await local("claim", { operator: "team-fixture" })).envelope, null, "Reading completed team work never redispatches it");
     assert.equal((await request("/api/onboarding/progress")).revision, saved.revision, "Execution does not falsely advance setup activation evidence");
   } catch (error) {

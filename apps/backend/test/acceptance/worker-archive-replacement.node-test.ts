@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { startJournalWorkerFixture, waitFor } from "./worker-journal-fixture.ts";
-const digest = (value) => createHash("sha256").update(value).digest("hex");
-const sourceText = (page, stream = "stdout") => page.frames.filter((frame) => frame.stream === stream).map((frame) => Buffer.from(frame.dataBase64, "base64").toString("utf8")).join("");
-const archiveText = (page, stream = "stdout") => page.events.filter((frame) => frame.event.stream === stream).map((frame) => frame.event.data).join("");
-async function readPages(fixture, first = undefined) {
+const digest = (value: any) => createHash("sha256").update(value).digest("hex");
+const sourceText = (page: any, stream = "stdout") => page.frames.filter((frame: any) => frame.stream === stream).map((frame: any) => Buffer.from(frame.dataBase64, "base64").toString("utf8")).join("");
+const archiveText = (page: any, stream = "stdout") => page.events.filter((frame: any) => frame.event.stream === stream).map((frame: any) => frame.event.data).join("");
+async function readPages(fixture: any, first = undefined) {
   const pages = [first ?? (await fixture.api("/archive")).body];
   while (pages.at(-1).hasMore) {
     const previous = pages.at(-1);
@@ -41,7 +41,7 @@ test("actual workerd replacement archive retains committed sanitized prefix and 
     assert.equal((await fixture.api("/network-probe")).body.status, 502);
     await fixture.start(); const identity = await fixture.sourceIdentity();
     assert.equal((await fixture.api("/setup", { digest: identity.digest, commandIdentity: digest(fixture.input.command), deadline: fixture.input.deadline })).status, 200);
-    const first = await waitFor(fixture.read, (page) => sourceText(page).includes("prefix\n") && sourceText(page, "stderr").includes("stderr-prefix\n"));
+    const first = await waitFor(fixture.read, (page: any) => sourceText(page).includes("prefix\n") && sourceText(page, "stderr").includes("stderr-prefix\n"));
     const socket = await fixture.socket();
     assert.equal((await fixture.api("/publish", { frames: first.frames, loseAck: true })).status, 503);
     const committed = (await fixture.api("/archive")).body;
@@ -50,8 +50,8 @@ test("actual workerd replacement archive retains committed sanitized prefix and 
     const recovered = (await fixture.api("/archive")).body;
     assert.equal(recovered.acknowledgedThrough, committed.acknowledgedThrough);
     await fixture.release(1); await fixture.phaseReady(2);
-    const middle = await waitFor(fixture.read, (page) => {
-      const stdout = Buffer.concat(page.frames.filter((frame) => frame.stream === "stdout").map((frame) => Buffer.from(frame.dataBase64, "base64"))).toString("utf8");
+    const middle = await waitFor(fixture.read, (page: any) => {
+      const stdout = Buffer.concat(page.frames.filter((frame: any) => frame.stream === "stdout").map((frame: any) => Buffer.from(frame.dataBase64, "base64"))).toString("utf8");
       return stdout.includes("fixture-secret-value\n🙂\n");
     });
     assert.equal((await fixture.api("/publish", { frames: middle.frames })).status, 200);
@@ -63,7 +63,7 @@ test("actual workerd replacement archive retains committed sanitized prefix and 
     assert.equal(beforeLoss.acknowledgedThrough, middle.cursor);
     assert(!JSON.stringify(beforeLoss).includes("fixture-secret"));
     await fixture.release(2);
-    const unacknowledged = await waitFor(fixture.read, (page) => sourceText(page).includes("unacknowledged-tail\n"));
+    const unacknowledged = await waitFor(fixture.read, (page: any) => sourceText(page).includes("unacknowledged-tail\n"));
     assert(unacknowledged.cursor > beforeLoss.acknowledgedThrough);
     await fixture.destroySource(); assert.equal(fixture.sourceAlive(), false); assert.equal(await fixture.launches(), 1);
     assert.equal((await fixture.api("/replace", {})).status, 200); await fixture.restart();
@@ -77,7 +77,7 @@ test("actual workerd replacement archive retains committed sanitized prefix and 
     assert.equal((await fixture.api("/publish", { frames: unacknowledged.frames })).status, 409);
     assert.equal((await fixture.api("/stats")).body.starts, 0); assert.equal(await fixture.launches(), 1);
     const freshSocket = await fixture.socket(), replay = await freshSocket.replay(0);
-    const wire = replay.filter((frame) => frame.type === "run:event").map((frame) => frame.event.data ?? "").join("");
+    const wire = replay.filter((frame: any) => frame.type === "run:event").map((frame: any) => frame.event.data ?? "").join("");
     assert(!wire.includes("fixture-secret")); assert(!wire.includes("unacknowledged-tail"));
     assert.equal((await fixture.api("/revoke", {})).status, 200); assert.equal((await fixture.api("/archive")).status, 409);
     assert.deepEqual(fixture.trace.deniedNetwork, ["https://example.invalid"]);

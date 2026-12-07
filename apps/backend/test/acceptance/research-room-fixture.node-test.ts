@@ -12,7 +12,7 @@ test("invited reviewer can review exact private brief revisions, then loses room
     const reviewerView = await request(reviewer, firstPath);
     assert.deepEqual(reviewerView, ownerView);
     const note = "Add a recommendation and explicitly separate the five-seat price gap.";
-    const decide = (actor, route, revision, decision = {}) => request(actor, route, {
+    const decide = (actor: any, route: any, revision: any, decision = {}) => request(actor, route, {
       body: { status: "approved", expectedRevision: revision, ...decision },
     });
     await decide(reviewer, firstPath, reviewerView.review.revision, { status: "changes_requested", note });

@@ -27,32 +27,32 @@ await mkdir(path.dirname(evidencePath), { recursive: true });
 
 const varsPath = path.join(backendDir, ".dev.vars");
 let varsOwned = false;
-const children = [];
-const logs = [];
-const checkpoints = [];
-const adapterEvents = [];
-const browserEvents = [];
-const externalFontRequests = [];
-let adapterTimer;
-let heartbeatTimer;
-let managedContext = null;
-let browser;
+const children: any[] = [];
+const logs: any[] = [];
+const checkpoints: any[] = [];
+const adapterEvents: any[] = [];
+const browserEvents: any[] = [];
+const externalFontRequests: any[] = [];
+let adapterTimer: any;
+let heartbeatTimer: any;
+let managedContext: any = null;
+let browser: any;
 
-function logChild(child, name) {
-  const collect = (stream, level) =>
-    stream.on("data", (chunk) => {
+function logChild(child: any, name: any) {
+  const collect = (stream: any, level: any) =>
+    stream.on("data", (chunk: any) => {
       const lines = String(chunk).split(/\r?\n/).filter(Boolean);
       for (const line of lines) logs.push(`${name} ${level}: ${line}`);
       if (logs.length > 250) logs.splice(0, logs.length - 250);
     });
   collect(child.stdout, "out");
   collect(child.stderr, "err");
-  child.on("exit", (code, signal) => logs.push(`${name} exit: ${code ?? signal}`));
+  child.on("exit", (code: any, signal: any) => logs.push(`${name} exit: ${code ?? signal}`));
   children.push({ child, name });
   return child;
 }
 
-function start(name, command, args, cwd, env = process.env) {
+function start(name: any, command: any, args: any, cwd: any, env = process.env) {
   const child = spawn(command, args, {
     cwd,
     env,
@@ -62,7 +62,7 @@ function start(name, command, args, cwd, env = process.env) {
   return logChild(child, name);
 }
 
-async function waitFor(description, operation, { timeoutMs = 75_000, intervalMs = 500 } = {}) {
+async function waitFor(description: any, operation: any, { timeoutMs = 75_000, intervalMs = 500 } = {}) {
   const end = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < end) {
@@ -85,7 +85,7 @@ async function waitFor(description, operation, { timeoutMs = 75_000, intervalMs 
   );
 }
 
-async function jsonPost(url, token, payload) {
+async function jsonPost(url: any, token: any, payload: any) {
   const response = await fetch(url, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -123,13 +123,13 @@ async function stopAll() {
   if (varsOwned) await rm(varsPath, { force: true });
 }
 
-async function nav(page, view) {
+async function nav(page: any, view: any) {
   await page.goto(`${workerOrigin}/${view === "tasks" ? "" : `${view}/`}`, {
     waitUntil: "domcontentloaded",
   });
 }
 
-async function apiJson(page, url, init) {
+async function apiJson(page: any, url: any, init: any) {
   return page.evaluate(
     async ({ url, init }) => {
       const response = await fetch(url, init);
@@ -255,23 +255,23 @@ try {
   // Prove app startup does not require external font hosts. The application
   // should not request them; if a future change adds a request, block it and
   // fail the acceptance assertion below rather than supplying replacement CSS.
-  await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, async (route) => {
+  await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, async (route: any) => {
     externalFontRequests.push(route.request().url());
     await route.abort("blockedbyclient");
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
-  const recordBrowserEvent = (event) => {
+  const recordBrowserEvent = (event: any) => {
     browserEvents.push({ at: new Date().toISOString(), ...event });
     if (browserEvents.length > 300) browserEvents.splice(0, browserEvents.length - 300);
   };
-  page.on("request", (request) => recordBrowserEvent({ kind: "request", url: request.url(), resourceType: request.resourceType() }));
-  page.on("response", (response) => recordBrowserEvent({ kind: "response", url: response.url(), status: response.status() }));
-  page.on("requestfailed", (request) => recordBrowserEvent({ kind: "requestfailed", url: request.url(), error: request.failure()?.errorText ?? "unknown" }));
+  page.on("request", (request: any) => recordBrowserEvent({ kind: "request", url: request.url(), resourceType: request.resourceType() }));
+  page.on("response", (response: any) => recordBrowserEvent({ kind: "response", url: response.url(), status: response.status() }));
+  page.on("requestfailed", (request: any) => recordBrowserEvent({ kind: "requestfailed", url: request.url(), error: request.failure()?.errorText ?? "unknown" }));
   page.on("domcontentloaded", () => recordBrowserEvent({ kind: "domcontentloaded", url: page.url() }));
   page.on("load", () => recordBrowserEvent({ kind: "load", url: page.url() }));
-  page.on("console", (message) => recordBrowserEvent({ kind: "console", level: message.type(), text: message.text().slice(0, 500) }));
-  page.on("pageerror", (error) => logs.push(`browser pageerror: ${error.message}`));
+  page.on("console", (message: any) => recordBrowserEvent({ kind: "console", level: message.type(), text: message.text().slice(0, 500) }));
+  page.on("pageerror", (error: any) => logs.push(`browser pageerror: ${error.message}`));
   await page.goto(`${workerOrigin}/app/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   assert.deepEqual(externalFontRequests, [], "App bootstrap must not request external fonts.");
@@ -284,7 +284,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const goalText = "A reply draft grounded in a selected email";
   let failedSetupSave = false;
-  await page.route("**/api/onboarding/progress", async (route) => {
+  await page.route("**/api/onboarding/progress", async (route: any) => {
     const request = route.request();
     if (!failedSetupSave && request.method() === "POST" && request.postDataJSON()?.action === "save-draft") {
       failedSetupSave = true;
@@ -326,11 +326,11 @@ try {
   await page.getByRole("button", { name: "I will use supplied context first", exact: true }).click();
   await page.getByRole("region", { name: "First task draft review" }).waitFor();
   let prepareRequests = 0;
-  const countPrepare = (request) => {
+  const countPrepare = (request: any) => {
     if (request.url().endsWith("/api/onboarding/progress") && request.method() === "POST" && request.postDataJSON()?.action === "prepare-task") prepareRequests += 1;
   };
   page.on("request", countPrepare);
-  await page.getByRole("button", { name: "Create first task draft", exact: true }).evaluate((button) => { button.click(); button.click(); });
+  await page.getByRole("button", { name: "Create first task draft", exact: true }).evaluate((button: any) => { button.click(); button.click(); });
   await page.getByRole("heading", { name: "First task draft saved", exact: true }).waitFor();
   page.off("request", countPrepare);
   const preparedSetup = await apiJson(page, "/api/onboarding/progress");
@@ -401,8 +401,8 @@ try {
   await apiJson(page, "/api/onboarding/progress", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "prepare-task", expectedRevision: changedSetup.revision }) });
   let staleRunRequests = 0;
   let staleAppMessages = 0;
-  const countStaleRun = (request) => { if (request.method() === "POST" && new URL(request.url()).pathname === "/api/runs") staleRunRequests += 1; };
-  const countStaleSocket = (socket) => socket.on("framesent", ({ payload }) => { if (String(payload).includes("cf_agent_use_chat_request")) staleAppMessages += 1; });
+  const countStaleRun = (request: any) => { if (request.method() === "POST" && new URL(request.url()).pathname === "/api/runs") staleRunRequests += 1; };
+  const countStaleSocket = (socket: any) => socket.on("framesent", ({ payload }) => { if (String(payload).includes("cf_agent_use_chat_request")) staleAppMessages += 1; });
   page.on("request", countStaleRun);
   page.on("websocket", countStaleSocket);
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -466,16 +466,16 @@ try {
   await page.getByRole("heading", { name: "Model routing" }).waitFor();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("heading", { name: "Your first employee" }).waitFor();
-  await page.getByRole("button", { name: "Set up research →" }).evaluate((button) => { button.click(); button.click(); });
+  await page.getByRole("button", { name: "Set up research →" }).evaluate((button: any) => { button.click(); button.click(); });
   await page.getByRole("heading", { name: "Bots", exact: true }).waitFor();
   const interruptedName = "Interrupted onboarding research draft";
   await page.getByLabel("Name", { exact: true }).fill(interruptedName);
   const advancedSettings = page.getByText("Advanced settings", { exact: true });
-  assert.equal(await advancedSettings.evaluate((summary) => summary.closest("details").open), false);
+  assert.equal(await advancedSettings.evaluate((summary: any) => summary.closest("details").open), false);
   await advancedSettings.focus();
   await advancedSettings.press("Enter");
-  assert.equal(await advancedSettings.evaluate((summary) => summary.closest("details").open), true);
-  assert.equal(await advancedSettings.evaluate((summary) => document.activeElement === summary), true);
+  assert.equal(await advancedSettings.evaluate((summary: any) => summary.closest("details").open), true);
+  assert.equal(await advancedSettings.evaluate((summary: any) => document.activeElement === summary), true);
   await page.getByLabel("Default repository").fill("https://github.com/example/onboarding-draft");
   await nav(page, "providers");
   await page.getByRole("heading", { name: /Providers/ }).first().waitFor();
@@ -514,7 +514,7 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByText("Acceptance research rules", { exact: true }).waitFor();
   const skillsApi = await apiJson(page, "/api/skills");
-  const activeSkill = skillsApi.skills.find((skill) => skill.name === "Acceptance research rules");
+  const activeSkill = skillsApi.skills.find((skill: any) => skill.name === "Acceptance research rules");
   assert.equal(activeSkill?.status, "active");
   checkpoints.push({
     id: "skill-review-activate-reload",
@@ -579,7 +579,7 @@ try {
   await page.getByRole("button", { name: "Queue exact approved send" }).click();
   const reasonOperation = await waitFor("approved Reason operation queued", async () => {
     const operations = await apiJson(page, "/api/reason-network/v1/operations");
-    return operations.operations?.find((item) => item.state === "queued");
+    return operations.operations?.find((item: any) => item.state === "queued");
   });
   const wrongPairing = await apiJson(page, "/api/computers/pairing-token", {
     method: "POST",
@@ -607,7 +607,7 @@ try {
   assert.equal(wrongClaim.operation, null, "a different paired machine cannot claim this send");
   const claim = await jsonPost(`${workerOrigin}/api/local/reason-network/v1/claim`, daemonToken, {});
   assert.equal(claim.operation.operationId, reasonOperation.operationId);
-  const fakeCalls = [];
+  const fakeCalls: any[] = [];
   const fakeCompanion = createReasonNetworkCompanion({
     connect: async () => ({
       listTools: async () => ({ tools: [{ name: "send_message" }] }),
@@ -658,7 +658,7 @@ try {
     void heartbeat().catch((error) => logs.push(`adapter heartbeat: ${error.message}`));
   }, 2_000);
   let adapterClaims = 0;
-  let adapterError = null;
+  let adapterError: any = null;
   const pollAdapter = async () => {
     if (adapterError) return;
     try {
@@ -677,7 +677,7 @@ try {
         expectedDeliverables: envelope.expectedDeliverables,
       });
       const paths = envelope.expectedDeliverables ?? ["reports/acceptance.md"];
-      const files = paths.map((filePath) => ({
+      const files = paths.map((filePath: any) => ({
         path: filePath,
         content: `# Deterministic acceptance output\n\n${managedContext ? `${managedContext.citation}\n\n` : ""}Task: ${envelope.task}\nEmployee: ${envelope.customAgentId}@v${envelope.customAgentVersion}\n`,
         encoding: "utf8",
@@ -694,7 +694,7 @@ try {
           changedFiles: paths,
           diff: paths
             .map(
-              (filePath) =>
+              (filePath: any) =>
                 `diff --git a/${filePath} b/${filePath}\n+deterministic acceptance output\n`,
             )
             .join(""),
@@ -730,7 +730,7 @@ try {
   await page.getByRole("button", { name: "Create bot" }).click();
   const employee = await waitFor("employee creation persists in the Worker store", async () => {
     const bots = await apiJson(page, "/api/custom-agents");
-    return bots.agents.find((item) => item.config?.name === "Acceptance Researcher");
+    return bots.agents.find((item: any) => item.config?.name === "Acceptance Researcher");
   });
   assert.ok(employee, "Created employee profile must persist in the Worker store.");
   const employeeVersion = employee.version;
@@ -751,7 +751,7 @@ try {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.locator("li").filter({ hasText: "Acceptance Researcher · agent" }).waitFor();
   const createdRoom = (await apiJson(page, "/api/collaboration/rooms")).rooms.find(
-    (item) => item.title === "Acceptance room",
+    (item: any) => item.title === "Acceptance room",
   );
   assert.ok(createdRoom, "Room must be durable before adding the employee member.");
   const roomMemberState = await apiJson(
@@ -759,7 +759,7 @@ try {
     `/api/collaboration/rooms/${encodeURIComponent(createdRoom.roomId)}`,
   );
   const employeeActorId = roomMemberState.members.find(
-    (member) => member.actorKind === "agent",
+    (member: any) => member.actorKind === "agent",
   )?.actorId;
   assert.ok(employeeActorId, "Room employee must be bound to a real configured profile.");
   await page.getByLabel("Message").fill("Please review the acceptance report.");
@@ -782,7 +782,7 @@ try {
       page,
       `/api/collaboration/rooms/${encodeURIComponent(createdRoom.roomId)}`,
     );
-    return detail.handoffs?.find((handoff) => handoff.taskId === "acceptance-room-task") ?? null;
+    return detail.handoffs?.find((handoff: any) => handoff.taskId === "acceptance-room-task") ?? null;
   });
   assert.ok(
     queuedRoomHandoff.approvalId,
@@ -793,7 +793,7 @@ try {
     async () => {
       const approvals = await apiJson(page, "/api/approvals");
       return approvals.approvals?.find(
-        (approval) => approval.approvalId === queuedRoomHandoff.approvalId,
+        (approval: any) => approval.approvalId === queuedRoomHandoff.approvalId,
       );
     },
   );
@@ -809,11 +809,11 @@ try {
   );
   const linkedRoomRun = await waitFor("room handoff links a completed run", async () => {
     const tasks = await apiJson(page, "/api/tasks");
-    const revision = tasks.tasks?.find((task) =>
-      task.attempts?.some((attempt) => attempt.approvalId === roomApprovalId),
+    const revision = tasks.tasks?.find((task: any) =>
+      task.attempts?.some((attempt: any) => attempt.approvalId === roomApprovalId),
     );
     const runId = revision?.attempts?.find(
-      (attempt) => attempt.approvalId === roomApprovalId,
+      (attempt: any) => attempt.approvalId === roomApprovalId,
     )?.runId;
     if (!runId) return null;
     const result = await apiJson(page, `/api/runs/${encodeURIComponent(runId)}`);
@@ -821,7 +821,7 @@ try {
   });
   assert.equal(linkedRoomRun.run.customAgentId, employee.id);
   const roomsApi = await apiJson(page, "/api/collaboration/rooms");
-  const room = roomsApi.rooms.find((item) => item.title === "Acceptance room");
+  const room = roomsApi.rooms.find((item: any) => item.title === "Acceptance room");
   assert.ok(room, "Room must be durable in the Worker store.");
   await nav(page, "collaboration");
   await page.getByRole("heading", { name: "Acceptance room" }).waitFor();
@@ -831,7 +831,7 @@ try {
     `/api/collaboration/rooms/${encodeURIComponent(room.roomId)}`,
   );
   assert.equal(roomApi.messages[0]?.body, "Please review the acceptance report.");
-  const employeeReply = roomApi.messages.find((message) => message.senderKind === "agent");
+  const employeeReply = roomApi.messages.find((message: any) => message.senderKind === "agent");
   assert.ok(
     employeeReply,
     "A completed linked employee run must create a persisted employee reply.",
@@ -855,7 +855,7 @@ try {
   assert.equal(roomAfterReload.handoffs[0]?.status, "cancelled");
   assert.equal(roomAfterReload.handoffs[0]?.execution?.runStatus, "completed");
   assert.equal(
-    roomAfterReload.messages.filter((message) => message.sourceRunId === linkedRoomRun.run.runId)
+    roomAfterReload.messages.filter((message: any) => message.sourceRunId === linkedRoomRun.run.runId)
       .length,
     1,
     "Polling and reload must not duplicate the employee reply.",
@@ -906,12 +906,12 @@ try {
   await page.getByRole("tab", { name: "Work", exact: true }).click();
   await waitFor("new project context appears in Work intake", async () => {
     const projects = await apiJson(page, "/api/memory/projects");
-    return projects.projects?.some((project) => project.id === projectId);
+    return projects.projects?.some((project: any) => project.id === projectId);
   });
   await waitFor("local paired computer visible to dashboard", async () => {
     const computers = await apiJson(page, "/api/computers");
     return computers.computers?.some(
-      (computer) => computer.machineId === machineId && computer.status === "idle",
+      (computer: any) => computer.machineId === machineId && computer.status === "idle",
     );
   });
   const composer = page.getByTestId("task-composer");
@@ -960,7 +960,7 @@ try {
     "the exact task appears in the pending approval payload",
     async () => {
       const approvalApi = await apiJson(page, "/api/approvals");
-      return approvalApi.approvals.find((approval) => JSON.stringify(approval).includes(taskText));
+      return approvalApi.approvals.find((approval: any) => JSON.stringify(approval).includes(taskText));
     },
   );
   assert.ok(
@@ -1020,11 +1020,11 @@ try {
   await waitFor("approved employee task completes in the real orchestrator DO", async () => {
     if (adapterError) throw new Error(adapterError);
     const runs = await apiJson(page, "/api/runs");
-    return runs.runs?.find((run) => run.task?.includes(taskText) && run.status === "completed");
+    return runs.runs?.find((run: any) => run.task?.includes(taskText) && run.status === "completed");
   });
   const runList = await apiJson(page, "/api/runs");
   const completedRun = runList.runs.find(
-    (run) => run.task?.includes(taskText) && run.status === "completed",
+    (run: any) => run.task?.includes(taskText) && run.status === "completed",
   );
   assert.equal(completedRun.customAgentId, employee.id);
   assert.ok(
@@ -1080,8 +1080,8 @@ try {
   assert.equal(reviewAfterReload.versions?.[0]?.review.status, "changes_requested");
   assert.equal(reviewAfterReload.versions?.[0]?.review.note, revisionNote);
   assert.equal(reviewAfterReload.versions?.[0]?.review.revision, 1);
-  const sourceTask = (await apiJson(page, "/api/tasks")).tasks?.find((task) =>
-    task.attempts?.some((attempt) => attempt.runId === completedRun.runId),
+  const sourceTask = (await apiJson(page, "/api/tasks")).tasks?.find((task: any) =>
+    task.attempts?.some((attempt: any) => attempt.runId === completedRun.runId),
   );
   assert.ok(sourceTask, "Completed run must be retained in durable task history.");
   await page.getByRole("button", { name: "Create revision approval" }).click();
@@ -1089,7 +1089,7 @@ try {
     "artifact revision creates a new linked approval task",
     async () => {
       const tasks = await apiJson(page, "/api/tasks");
-      return tasks.tasks?.find((task) => task.revisionOf?.runId === completedRun.runId) ?? null;
+      return tasks.tasks?.find((task: any) => task.revisionOf?.runId === completedRun.runId) ?? null;
     },
   );
   assert.notEqual(revisionTask.taskId, sourceTask.taskId, "Revision work must be a new task.");
@@ -1101,7 +1101,7 @@ try {
   const revisionApproval = await waitFor("revision task appears in Approvals", async () => {
     const approvals = await apiJson(page, "/api/approvals");
     return (
-      approvals.approvals?.find((approval) => approval.approvalId === revisionApprovalId) ?? null
+      approvals.approvals?.find((approval: any) => approval.approvalId === revisionApprovalId) ?? null
     );
   });
   assert.ok(JSON.stringify(revisionApproval).includes(revisionNote));
@@ -1117,9 +1117,9 @@ try {
   );
   const revisionRun = await waitFor("revision run produces its new artifact", async () => {
     const tasks = await apiJson(page, "/api/tasks");
-    const current = tasks.tasks?.find((task) => task.taskId === revisionTask.taskId);
+    const current = tasks.tasks?.find((task: any) => task.taskId === revisionTask.taskId);
     const runId = current?.attempts?.find(
-      (attempt) => attempt.approvalId === revisionApprovalId,
+      (attempt: any) => attempt.approvalId === revisionApprovalId,
     )?.runId;
     if (!runId) return null;
     const result = await apiJson(page, `/api/runs/${encodeURIComponent(runId)}`);
@@ -1131,7 +1131,7 @@ try {
     `/api/runs/${encodeURIComponent(revisionRun.run.runId)}/deliverables/0/history`,
   );
   assert.deepEqual(
-    revisedHistory.versions.map((version) => version.version),
+    revisedHistory.versions.map((version: any) => version.version),
     [1, 2],
   );
   assert.equal(revisedHistory.versions[0].runId, completedRun.runId);
@@ -1160,13 +1160,13 @@ try {
   });
   assert.ok(
     completedRun.signals?.some(
-      (signal) =>
+      (signal: any) =>
         signal.kind === "exec.settled" &&
         signal.detail?.includes("acceptance deterministic adapter"),
     ),
     "Run must retain the local executor receipt.",
   );
-  const deliverable = await page.evaluate(async (runId) => {
+  const deliverable = await page.evaluate(async (runId: any) => {
     const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/deliverables/0`);
     return { status: response.status, text: await response.text() };
   }, completedRun.runId);
@@ -1180,18 +1180,18 @@ try {
     employeeId: completedRun.customAgentId,
     employeeVersion,
     skillPins: [{ skillId: activeSkill.id, version: activeSkill.version }],
-    receipt: completedRun.signals.find((signal) => signal.kind === "exec.settled"),
+    receipt: completedRun.signals.find((signal: any) => signal.kind === "exec.settled"),
     deliverablePath: completedRun.deliverables?.[0]?.path,
     deliverableBytes: deliverable.text.length,
   });
 
   // Transport fault only: exercise the installed useAgentChat onError + resolved promise
   // without forwarding this synthetic app task to any model or connected app.
-  let pendingAppFailure;
+  let pendingAppFailure: any;
   let appFailureRequests = 0;
-  await context.routeWebSocket("**/agents/**", (socket) => {
+  await context.routeWebSocket("**/agents/**", (socket: any) => {
     const server = socket.connectToServer();
-    socket.onMessage((message) => {
+    socket.onMessage((message: any) => {
       let frame;
       try { frame = JSON.parse(String(message)); } catch { server.send(message); return; }
       const body = frame.type === "cf_agent_use_chat_request" ? JSON.parse(frame.init.body) : null;
@@ -1246,7 +1246,7 @@ try {
   await otherOwnerPage.getByLabel("Password").fill("e2e-password-2026!");
   await otherOwnerPage.getByRole("button", { name: "Sign in", exact: true }).click();
   await waitFor("second authenticated owner session", async () => (await apiJson(otherOwnerPage, "/api/auth/get-session")).user?.email === "acceptance-other@example.test");
-  managedContext = await runManagedContextProof({ page, origin: workerOrigin, api: (url, init) => apiJson(page, url, init), report: (checkpoint) => checkpoints.push(checkpoint), fixture: { otherOwnerPage } });
+  managedContext = await runManagedContextProof({ page, origin: workerOrigin, api: (url: any, init: any) => apiJson(page, url, init), report: (checkpoint: any) => checkpoints.push(checkpoint), fixture: { otherOwnerPage } });
   await otherContext.close();
   await page.getByRole("button", { name: "New thread", exact: true }).click();
   await nav(page, "tasks");
@@ -1300,27 +1300,27 @@ try {
   await composer.getByLabel("Local computer").selectOption(machineId);
   await page.keyboard.press("Escape");
   const beforeGoalClaims = adapterClaims;
-  const goalQueued = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/runs" && response.request().method() === "POST");
+  const goalQueued = page.waitForResponse((response: any) => new URL(response.url()).pathname === "/api/runs" && response.request().method() === "POST");
   await composer.getByRole("button", { name: "Send task", exact: true }).click();
   const queuedGoalResponse = await goalQueued;
   assert.equal(queuedGoalResponse.status(), 200);
   const goalSessionId = new URL(queuedGoalResponse.url()).searchParams.get("session");
   const goalQuery = goalSessionId ? `?${new URLSearchParams({ session: goalSessionId })}` : "";
-  const goalApproval = await waitFor("source-bound first goal approval", async () => (await apiJson(page, `/api/approvals${goalQuery}`)).approvals.find((item) => item.draftTaskId === sourceGoal.draftTaskId && item.draftTaskVersion === sourceGoal.draftTask.version));
+  const goalApproval = await waitFor("source-bound first goal approval", async () => (await apiJson(page, `/api/approvals${goalQuery}`)).approvals.find((item: any) => item.draftTaskId === sourceGoal.draftTaskId && item.draftTaskVersion === sourceGoal.draftTask.version));
   const boundGoal = { draftTaskId: sourceGoal.draftTaskId, version: sourceGoal.draftTask.version, approvalId: goalApproval.approvalId, sessionId: goalSessionId };
-  await verifyManagedContextApproval({ page, api: (url, init) => apiJson(page, url, init), report: (checkpoint) => checkpoints.push(checkpoint), context: managedContext, goal: boundGoal });
+  await verifyManagedContextApproval({ page, api: (url: any, init: any) => apiJson(page, url, init), report: (checkpoint: any) => checkpoints.push(checkpoint), context: managedContext, goal: boundGoal });
   assert.equal(adapterClaims, beforeGoalClaims, "The prepared goal must still wait for explicit approval.");
   assert.equal((await apiJson(page, "/api/onboarding/progress")).activatedAt, null, "An unrelated approved artifact must not activate this goal.");
   await page.goto(`${workerOrigin}/approvals/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  const goalRun = await waitFor("source-bound first goal artifact", async () => (await apiJson(page, `/api/runs${goalQuery}`)).runs.find((item) => item.draftTaskId === boundGoal.draftTaskId && item.draftTaskVersion === boundGoal.version && item.status === "completed"));
+  const goalRun = await waitFor("source-bound first goal artifact", async () => (await apiJson(page, `/api/runs${goalQuery}`)).runs.find((item: any) => item.draftTaskId === boundGoal.draftTaskId && item.draftTaskVersion === boundGoal.version && item.status === "completed"));
   boundGoal.runId = goalRun.runId;
-  await verifyManagedContextDraft({ page, api: (url, init) => apiJson(page, url, init), report: (checkpoint) => checkpoints.push(checkpoint), context: managedContext, goal: boundGoal });
+  await verifyManagedContextDraft({ page, api: (url: any, init: any) => apiJson(page, url, init), report: (checkpoint: any) => checkpoints.push(checkpoint), context: managedContext, goal: boundGoal });
   await nav(page, "tasks");
   const goalDownload = `/api/runs/${encodeURIComponent(goalRun.runId)}/deliverables/0${goalQuery}`;
   await waitFor("the owning thread's exact goal output is visible", async () => (await page.getByRole("link", { name: "Download reports/acceptance.md", exact: true }).getAttribute("href")) === goalDownload);
   await page.getByLabel("Review decision for reports/acceptance.md").selectOption("approved");
-  const goalReviewed = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/runs/${encodeURIComponent(goalRun.runId)}/deliverables/0/review` && response.request().method() === "POST");
+  const goalReviewed = page.waitForResponse((response: any) => new URL(response.url()).pathname === `/api/runs/${encodeURIComponent(goalRun.runId)}/deliverables/0/review` && response.request().method() === "POST");
   await page.getByRole("button", { name: "Save review", exact: true }).click();
   const reviewedGoalResponse = await goalReviewed;
   assert.equal(reviewedGoalResponse.status(), 200);
@@ -1347,7 +1347,7 @@ try {
     error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
   if (browser) {
     try {
-      const pages = browser.contexts().flatMap((context) => context.pages());
+      const pages = browser.contexts().flatMap((context: any) => context.pages());
       if (pages[0]) {
         await pages[0].screenshot({ path: screenshotPath, fullPage: true });
         evidence.screenshots.push(screenshotPath);

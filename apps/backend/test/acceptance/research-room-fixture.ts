@@ -18,13 +18,13 @@ const sources = [
   { title: "S5: Software Lifecycle Jira review", url: "https://www.software-lifecycle.com/sites/jira", excerpt: "Standard $9.70 and Premium $19.60 per user a month for the first 100 users on monthly billing" },
 ];
 const captureDate = "2026-11-25";
-const citation = (index) => `[${sources[index].title}](${sources[index].url}) (${captureDate})`;
+const citation = (index: any) => `[${sources[index].title}](${sources[index].url}) (${captureDate})`;
 const evidence = [
   "# Synthetic fixture: evidence handoff",
   "",
   ...sources.map((source, index) => `- ${citation(index)}: ${source.excerpt}`),
 ].join("\n");
-const brief = (revision) => [
+const brief = (revision: any) => [
   `# Synthetic fixture: Linear vs Jira brief — revision ${revision}`,
   "",
   "Prewritten fixture; no model generated this brief.",
@@ -40,7 +40,7 @@ const brief = (revision) => [
   ...(revision === 2 ? ["Recommendation: trial both free tiers; get a five-seat Jira quote before using price to decide."] : []),
 ].join("\n");
 
-async function waitFor(label, read) {
+async function waitFor(label: any, read: any) {
   const deadline = Date.now() + 20_000;
   do {
     const value = await read();
@@ -50,7 +50,7 @@ async function waitFor(label, read) {
   assert.fail(`Timed out waiting for ${label}`);
 }
 
-async function seedVerifiedInvitee(persistDir, reviewer, invitation) {
+async function seedVerifiedInvitee(persistDir: any, reviewer: any, invitation: any) {
   const authRequire = createRequire(new URL("../../../../packages/auth/package.json", import.meta.url));
   const { hashPassword } = await import(pathToFileURL(authRequire.resolve("better-auth/crypto")).href);
   const hash = await hashPassword(reviewer.password);
@@ -82,12 +82,12 @@ async function seedVerifiedInvitee(persistDir, reviewer, invitation) {
 
 export async function startResearchRoomFixture(options = {}) {
   const worker = await startWorkerFixture({ ...options, localRuntime: true });
-  const identity = (name, email) => ({ name, email, password: randomBytes(24).toString("base64url") });
+  const identity = (name: any, email: any) => ({ name, email, password: randomBytes(24).toString("base64url") });
   const owner = identity("Fixture Owner", ownerEmail);
   const reviewer = identity("Fixture Reviewer", reviewerEmail);
   const sessions = new Map();
-  let workspaceId;
-  const request = async (actor, route, { body, method = body === undefined ? "GET" : "POST", status = 200, bearer, text = false } = {}) => {
+  let workspaceId: any;
+  const request = async (actor: any, route: any, { body, method = body === undefined ? "GET" : "POST", status = 200, bearer, text = false } = {}) => {
     const url = new URL(route, worker.origin);
     assert.equal(url.origin, worker.origin, "Fixture requests must stay on the isolated Worker");
     const response = await fetch(url, {
@@ -105,7 +105,7 @@ export async function startResearchRoomFixture(options = {}) {
     }
     return text ? response.text() : response.json();
   };
-  const post = (actor, route, body, status = 200) => request(actor, route, { body, status });
+  const post = (actor: any, route: any, body: any, status = 200) => request(actor, route, { body, status });
   try {
     await post(owner, "/api/auth/sign-up/email", owner);
     const { workspace } = await post(owner, "/api/workspaces", { name: "Research fixture workspace" }, 201);
@@ -118,7 +118,7 @@ export async function startResearchRoomFixture(options = {}) {
     const roomPath = `/api/collaboration/rooms/${room.roomId}`;
     const { member: reviewerMember } = await post(owner, `${roomPath}/members`, { userId: reviewer.email }, 201);
     await post(owner, `${roomPath}/messages`, { body: question }, 201);
-    const memoryRefs = [];
+    const memoryRefs: any[] = [];
     for (const source of sources) {
       const { memory } = await post(owner, `${roomPath}/memory`, {
         id: `ctx_${randomBytes(12).toString("hex")}`, title: source.title,
@@ -127,7 +127,7 @@ export async function startResearchRoomFixture(options = {}) {
       memoryRefs.push({ id: memory.id, version: memory.version, sha256: memory.sha256 });
     }
 
-    async function addEmployee(slug, name) {
+    async function addEmployee(slug: any, name: any) {
       const { agent } = await post(owner, "/api/custom-agents", { slug, config: {
         name, instructions: "Use only approved room sources. Never publish.", harness: "opencode",
       } }, 201);
@@ -139,7 +139,7 @@ export async function startResearchRoomFixture(options = {}) {
     const pairing = await post(owner, "/api/computers/pairing-token", {});
     const machine = { hostname: "research-fixture", platform: "linux-x64", daemonVersion: "fixture", harnesses: ["opencode"] };
     const paired = await post(owner, "/api/local/pair", { ...machine, pairingToken: pairing.token });
-    const local = (route, body) => request(null, `/api/local/${route}`, { body, bearer: paired.adapterToken });
+    const local = (route: any, body: any) => request(null, `/api/local/${route}`, { body, bearer: paired.adapterToken });
     const claim = () => local("claim", { operator: "research-fixture" });
     async function produce({ handoffId, recipientActorId, parent, task, file, content }) {
       // A person may leave the first revision open longer than the adapter's heartbeat TTL.
@@ -168,9 +168,9 @@ export async function startResearchRoomFixture(options = {}) {
       } });
       const reply = await waitFor("completed handoff shared in the room", async () => {
         const detail = await request(owner, roomPath);
-        const runStatus = detail.handoffs.find((entry) => entry.handoffId === handoffId)?.execution?.runStatus;
+        const runStatus = detail.handoffs.find((entry: any) => entry.handoffId === handoffId)?.execution?.runStatus;
         assert(!["error", "unknown", "aborted"].includes(runStatus), `${handoffId} did not complete`);
-        return detail.messages.find((message) => message.sourceHandoffId === handoffId && message.sourceArtifactRefs?.length === 1);
+        return detail.messages.find((message: any) => message.sourceHandoffId === handoffId && message.sourceArtifactRefs?.length === 1);
       });
       assert.equal(reply.senderActorId, recipientActorId);
       const artifactPath = `${roomPath}/handoffs/${handoffId}/artifacts/0`;

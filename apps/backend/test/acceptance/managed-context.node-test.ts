@@ -8,16 +8,16 @@ const snapshot = { sources: [{ ...sourceRef, title: "Brand", content: "Orion fac
 const context = { sourceIds: [sourceRef.id], sourceRefs: [sourceRef], snapshot, citation: `[source:${sourceRef.id}@v3:L3 sha256:${sourceRef.sha256}]` };
 const goal = { draftTaskId: "draft-goal", version: 7, runId: "local:owned", approvalId: "approval-owned", sessionId: "12345678-1234-1234-1234-123456789abc" };
 const text = `Internal draft\n${context.citation}\n`;
-const fileFor = (content) => ({ path: "drafts/brief.md", bytes: Buffer.byteLength(content), sha256: createHash("sha256").update(content).digest("hex"), provenance: { onboarding: { draftTaskId: goal.draftTaskId, version: goal.version, sources: context.sourceRefs } } });
-const runFor = (file) => ({ status: "completed", draftTaskId: goal.draftTaskId, draftTaskVersion: goal.version, onboardingSourceSnapshot: structuredClone(snapshot), deliverables: [file] });
+const fileFor = (content: any) => ({ path: "drafts/brief.md", bytes: Buffer.byteLength(content), sha256: createHash("sha256").update(content).digest("hex"), provenance: { onboarding: { draftTaskId: goal.draftTaskId, version: goal.version, sources: context.sourceRefs } } });
+const runFor = (file: any) => ({ status: "completed", draftTaskId: goal.draftTaskId, draftTaskVersion: goal.version, onboardingSourceSnapshot: structuredClone(snapshot), deliverables: [file] });
 
 test("draft proof checks raw bytes and provenance without claiming semantic validation", async () => {
-  const reports = [];
+  const reports: any[] = [];
   const file = fileFor(text);
   const result = await verifyManagedContextDraft({
-    context, goal, report: (item) => reports.push(item),
-    api: async (path) => { assert.equal(path, `/api/runs/local%3Aowned?session=${goal.sessionId}`); return { run: runFor(file) }; },
-    page: { evaluate: async (_fn, path) => { assert.equal(path, `/api/runs/local%3Aowned/deliverables/0?session=${goal.sessionId}`); return { status: 200, bytes: [...Buffer.from(text)] }; } },
+    context, goal, report: (item: any) => reports.push(item),
+    api: async (path: any) => { assert.equal(path, `/api/runs/local%3Aowned?session=${goal.sessionId}`); return { run: runFor(file) }; },
+    page: { evaluate: async (_fn: any, path: any) => { assert.equal(path, `/api/runs/local%3Aowned/deliverables/0?session=${goal.sessionId}`); return { status: 200, bytes: [...Buffer.from(text)] }; } },
   });
   assert.equal(result.literalCitationPresent, true);
   assert.equal(result.semanticCitationValidation, false);
@@ -42,8 +42,8 @@ test("approval proof preserves frozen bytes after revoking future selection", as
   let disabled = false;
   const approval = { approvalId: goal.approvalId, draftTaskId: goal.draftTaskId, draftTaskVersion: goal.version, onboardingSourceSnapshot: structuredClone(snapshot) };
   await verifyManagedContextApproval({
-    context, goal, disableAfterFreeze: true, report: (item) => assert.equal(item.futureSelectionRevoked, true),
-    api: async (path, init) => {
+    context, goal, disableAfterFreeze: true, report: (item: any) => assert.equal(item.futureSelectionRevoked, true),
+    api: async (path: any, init: any) => {
       if (path.startsWith("/api/approvals")) return { approvals: [approval] };
       assert.equal(path, `/api/memory/sources/${sourceRef.id}`);
       assert.equal(init.method, "PATCH");
