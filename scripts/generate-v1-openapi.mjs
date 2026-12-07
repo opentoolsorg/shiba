@@ -26,11 +26,15 @@ const withGlobalSecurity = (item) => Object.fromEntries(Object.entries(item).map
   [method, { ...Object.fromEntries(Object.entries(operation).filter(([key]) => key !== "security" || operation.security.length > 0)), "x-generated-by": "effect-httpapi" }]));
 const effectPaths = Object.fromEntries(Object.entries(v1EffectOpenApi.paths ?? {}).map(([path, item]) =>
   [path.startsWith(prefix) ? path.slice(prefix.length) : path, withGlobalSecurity(item)]));
-const effectSchemas = v1EffectOpenApi.components?.schemas ?? {};
+const effectSchemas = Object.fromEntries(Object.entries(v1EffectOpenApi.components?.schemas ?? {}).map(([name, schema]) =>
+  [name, { ...schema, "x-generated-by": "effect-httpapi" }]));
+// Drop everything a previous run generated first, so edited schemas update and removed endpoints disappear.
+const isGenerated = (entry) => entry?.["x-generated-by"] === "effect-httpapi";
+base.paths = Object.fromEntries(Object.entries(base.paths ?? {}).filter(([, item]) => !Object.values(item).every(isGenerated)));
+if (base.components?.schemas) base.components.schemas = Object.fromEntries(Object.entries(base.components.schemas).filter(([, schema]) => !isGenerated(schema)));
 const conflicts = [
-  ...Object.keys(effectPaths).filter((path) => path in (base.paths ?? {})
-    && !Object.values(base.paths[path]).every((operation) => operation?.["x-generated-by"] === "effect-httpapi")),
-  ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {}) && JSON.stringify(base.components.schemas[name]) !== JSON.stringify(effectSchemas[name])),
+  ...Object.keys(effectPaths).filter((path) => path in base.paths),
+  ...Object.keys(effectSchemas).filter((name) => name in (base.components?.schemas ?? {})),
 ];
 if (conflicts.length) {
   console.error(`Declared by both the Effect contract and the hand-written spec: ${conflicts.join(", ")}. Remove the hand-written entry.`);

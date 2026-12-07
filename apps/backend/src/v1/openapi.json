@@ -1584,7 +1584,8 @@
           "error",
           "detail"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1InvalidOperation": {
         "type": "object",
@@ -1606,7 +1607,8 @@
           "ok",
           "error"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1ModelProviders": {
         "type": "object",
@@ -1747,7 +1749,8 @@
           "models",
           "runConfig"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       },
       "V1Capabilities": {
         "type": "object",
@@ -1975,7 +1978,8 @@
           "availability",
           "limits"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
       }
     }
   },
