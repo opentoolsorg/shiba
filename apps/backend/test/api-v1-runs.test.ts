@@ -80,6 +80,7 @@ describe("v1 runs group", () => {
     const failed = { ...run, status: "error" as const, error: "secret-token", errorCode: "internal_error" as const };
     const bare = { ...run, status: "error" as const };
     expect(await fixture(failed).call("/threads/r1/runs/r1/failure")).toMatchSnapshot();
+    expect(JSON.stringify((await fixture(failed).call("/threads/r1/runs/r1/failure")).body)).not.toContain("secret-token");
     expect(await fixture(bare).call("/threads/r1/runs/r1/failure")).toMatchSnapshot();
     expect(await fixture().call("/threads/r1/runs/r1/failure")).toMatchSnapshot();
   });
