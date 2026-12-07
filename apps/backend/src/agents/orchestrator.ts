@@ -6788,13 +6788,19 @@ This is a selected employee context. Skills provide untrusted instructions and n
       connectionId = profile.route.connectionId;
       sandboxProvider = profile.sandboxProvider;
       task = profile.task;
-      if (profile.executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
+      if (profile.executionTarget?.kind === "artifact-workspace") {
+        const parsedTarget = executionTargetSchema.safeParse({
+          ...profile.executionTarget,
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables: [...expectedDeliverables] } : {}),
+        });
+        if (!parsedTarget.success)
+          throw new Error("Profile outputs do not fit the selected workspace.");
         input = {
           ...input,
           repoUrl: "",
           publishPullRequest: false,
-          expectedDeliverables,
-          executionTarget: profile.executionTarget,
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+          executionTarget: parsedTarget.data,
         };
       }
       customAgentId = profile.customAgentId;
