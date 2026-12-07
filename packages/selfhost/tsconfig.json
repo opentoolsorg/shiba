@@ -4,7 +4,8 @@
     "allowImportingTsExtensions": true,
     "lib": ["ES2022"],
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": ["src"]
 }
