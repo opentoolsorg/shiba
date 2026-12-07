@@ -32,7 +32,11 @@ it("offers personal and verified team choices with separate management", () => {
   expect(screen.getByRole("option", { name: "Acme · Shared · member" })).toBeTruthy();
   expect(screen.getByRole("option", { name: "Personal · Private" })).toBeTruthy();
   expect(screen.getByText("Changes apply across the app.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Switch" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Switch workspace"), { target: { value: "" } });
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Switch" }));
+  expect(select).toHaveBeenCalledTimes(1);
   expect(select).toHaveBeenCalledWith("");
   fireEvent.click(screen.getByRole("button", { name: "Manage team workspaces" }));
   expect(manage).toHaveBeenCalledTimes(1);

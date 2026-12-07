@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkspaceDetail, TeamWorkspaceRole } from "@shiba/shared";
 import { TeamWorkspaceView } from "./TeamWorkspaceView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
 
 const idA = `ws_${"a".repeat(24)}`,
   idB = `ws_${"b".repeat(24)}`;
@@ -126,7 +127,9 @@ describe("team workspace settings", () => {
   });
 
   it("protects the last owner and sends member role changes with that member's version", async () => {
-    const fetcher = vi.fn(async () => Response.json({ workspace: detail() }));
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ workspace: detail() }),
+    );
     vi.stubGlobal("fetch", fetcher);
     render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />);
     await loaded();
@@ -136,9 +139,12 @@ describe("team workspace settings", () => {
     expect(
       (screen.getByRole("button", { name: "Leave workspace" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    const patches = () => fetcher.mock.calls.filter((call) => call[1]?.method === "PATCH");
     fireEvent.change(screen.getByLabelText("Role for member@example.com"), {
       target: { value: "admin" },
     });
+    expect(patches()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Save role for member@example.com" }));
     await waitFor(() =>
       expect(fetcher).toHaveBeenCalledWith(
         `/api/workspaces/${idA}/members/member%40example.com`,
@@ -148,6 +154,46 @@ describe("team workspace settings", () => {
         }),
       ),
     );
+    expect(patches()).toHaveLength(1);
+  });
+
+  it("promotes a member to owner only after the confirm dialog", async () => {
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ workspace: detail() }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(
+      <>
+        <TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />
+        <ConfirmHost />
+      </>,
+    );
+    await loaded();
+    const patches = () => fetcher.mock.calls.filter((call) => call[1]?.method === "PATCH");
+    fireEvent.change(screen.getByLabelText("Role for member@example.com"), {
+      target: { value: "owner" },
+    });
+    const save = screen.getByRole("button", { name: "Save role for member@example.com" });
+    fireEvent.click(save);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Make member@example.com an owner?")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(patches()).toHaveLength(0);
+    fireEvent.click(save);
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Make owner" }),
+    );
+    await waitFor(() =>
+      expect(fetcher).toHaveBeenCalledWith(
+        `/api/workspaces/${idA}/members/member%40example.com`,
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ expectedVersion: 4, role: "owner" }),
+        }),
+      ),
+    );
+    expect(patches()).toHaveLength(1);
   });
 
   it("gives admins only member-level invite and roster controls; hides manager data from members", async () => {
