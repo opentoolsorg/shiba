@@ -55,7 +55,7 @@ With the repository's pinned Node and pnpm versions, run from the root:
 
 ```sh
 pnpm install --frozen-lockfile
-node --test apps/backend/test/acceptance/research-room-fixture.test.ts
+node --test apps/backend/test/acceptance/research-room-fixture.node-test.ts
 ```
 
 The test builds the dashboard, initializes a fresh loopback Worker with temporary
