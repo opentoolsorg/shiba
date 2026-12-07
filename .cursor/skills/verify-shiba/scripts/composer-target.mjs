@@ -56,12 +56,13 @@ export async function openAppView(page, view) {
     return;
   }
   if (view !== "Approvals") throw new Error(`Unsupported fixture destination: ${view}`);
-  // Approvals sits under Work, in the area directory, which starts collapsed.
-  await rail.getByRole("button", { name: "Work", exact: true }).click();
+  // Approvals sits under Work, in the area directory (open unless the user closed it).
+  // Both buttons append ", N pending approvals" to their names while approvals wait.
+  await rail.getByRole("button", { name: /^Work(?: ?, \d+ pending approvals)?$/ }).click();
   const destinations = page.getByRole("navigation", { name: "Work destinations", exact: true }).filter({ visible: true }).first();
   const directory = destinations.getByRole("button", { name: "Work directory", exact: true });
   if (await directory.getAttribute("aria-expanded") !== "true") await directory.click();
-  await destinations.getByRole("button", { name: "Approvals", exact: true }).click();
+  await destinations.getByRole("button", { name: /^Approvals(?: ?, \d+ pending approvals)?$/ }).click();
 }
 
 /** Pull requests left navigation but stays routable: open the Work diff surface by URL, keeping the session. */

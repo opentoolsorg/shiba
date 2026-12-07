@@ -48,12 +48,12 @@ describe("ApprovalsView", () => {
   it("does not claim the queue is empty when loading failed", () => {
     renderApprovals({ storedApprovalsError: "backend down" });
     expect(screen.getByRole("alert").textContent).toContain("backend down");
-    expect(screen.queryByText("Nothing needs you")).toBeNull();
+    expect(screen.queryByText("No approvals waiting")).toBeNull();
   });
   it("shows an empty waiting state without marketing copy", () => {
     renderApprovals();
     expect(screen.getByRole("heading", { name: "Approvals" })).toBeTruthy();
-    expect(screen.getByText("Nothing needs you")).toBeTruthy();
+    expect(screen.getByText("No approvals waiting")).toBeTruthy();
     expect(screen.getByText("0 open")).toBeTruthy();
     expect(screen.queryByText(/Zero-Trust/)).toBeNull();
     expect(screen.queryByText(/Decision Center/)).toBeNull();
@@ -99,7 +99,7 @@ describe("ApprovalsView", () => {
   it("does not count locally resolved approvals as open", () => {
     renderApprovals({ storedApprovals: [pending], storedApprovalDecisions: { decisions: { "ap-1": false }, conflicts: {}, receipts: {}, decide: vi.fn() } });
     expect(screen.getByText("0 open")).toBeTruthy();
-    expect(screen.getByText("Denied. This decision is final.").getAttribute("role")).toBe("status");
+    expect(screen.getByText("Rejected. This can't be undone.").getAttribute("role")).toBe("status");
   });
 
   it("filters decided rows", () => {

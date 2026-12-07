@@ -122,7 +122,7 @@ export function ApprovalsView({
               </li>
               <li className="hidden min-w-0 items-center gap-1.5 sm:flex">
                 <ChevronRight className="size-3.5 text-[var(--muted-foreground-2)]  shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span className="text-[14px] text-[var(--muted-foreground-2)] truncate">Insights</span>
+                <span className="text-[14px] text-[var(--muted-foreground-2)] truncate">Work</span>
               </li>
               <li className="flex items-center gap-1.5 min-w-0">
                 <ChevronRight className="hidden size-3.5 shrink-0 text-[var(--muted-foreground-2)]  sm:block" strokeWidth={1.5} aria-hidden="true" />
@@ -215,7 +215,10 @@ export function ApprovalsView({
                     <span className="grid size-11 place-items-center rounded-full bg-[var(--panel)]">
                       <CheckCheck aria-hidden="true" className="size-5 text-[var(--success-fg)]" />
                     </span>
-                    <p className="text-[13px] font-medium text-[var(--fg)]">Nothing needs you</p>
+                    <p className="text-[13px] font-medium text-[var(--fg)]">No approvals waiting</p>
+                    <p className="max-w-sm text-xs text-[var(--muted-foreground-2)]">
+                      When a task needs your OK before it runs, it appears here.
+                    </p>
                   </div>
                 ) : visiblePending.length + visibleStored.length === 0 ? (
                   <p className="py-12 text-center text-sm text-[var(--muted-foreground-2)] ">
@@ -226,7 +229,7 @@ export function ApprovalsView({
                     Only publication approvals are waiting. Review them under Publication review below.
                   </p>
                 ) : (
-                  <div className="flex flex-col divide-y divide-[var(--border-1)]border-y border-[var(--border-1)]  ">
+                  <div className="flex flex-col divide-y divide-[var(--border-1)] border-y border-[var(--border-1)]  ">
                     {visiblePending.map((approval) => (
                       <ApprovalCard
                         key={approval.approvalId}
@@ -239,23 +242,16 @@ export function ApprovalsView({
                       />
                     ))}
                     {queueStored.map((approval) => (
-                      <div key={approval.approvalId}>
-                        {onOpenInWork ? (
-                          <div className="flex justify-end px-4 pt-2">
-                            <button type="button" className={workLinkClass} onClick={() => onOpenInWork(approval)}>
-                              Open in Work
-                            </button>
-                          </div>
-                        ) : null}
-                        <StoredApprovalCard
-                          approval={approval}
-                          decided={storedDecisions[approval.approvalId] !== undefined}
-                          decision={storedDecisions[approval.approvalId]}
-                          onDecide={onDecideStoredApproval}
-                          conflict={claimConflicts[approval.approvalId] ?? null}
-                          onClaimChoice={(choice) => onDecideStoredApproval(approval, choice !== "cancel", choice)}
-                        />
-                      </div>
+                      <StoredApprovalCard
+                        key={approval.approvalId}
+                        approval={approval}
+                        decided={storedDecisions[approval.approvalId] !== undefined}
+                        decision={storedDecisions[approval.approvalId]}
+                        onDecide={onDecideStoredApproval}
+                        conflict={claimConflicts[approval.approvalId] ?? null}
+                        onClaimChoice={(choice) => onDecideStoredApproval(approval, choice !== "cancel", choice)}
+                        onOpenInWork={onOpenInWork ? () => onOpenInWork(approval) : undefined}
+                      />
                     ))}
                   </div>
                 )}
@@ -267,16 +263,7 @@ export function ApprovalsView({
             <section aria-label="Publication review" className="border-t border-[var(--border-1)] py-4">
               <h2 className="mb-3 text-sm font-medium">Publication review</h2>
               {publicationStored.map((approval) => (
-                <div key={approval.approvalId}>
-                  {onOpenInWork ? (
-                    <div className="flex justify-end px-4 pt-2">
-                      <button type="button" className={workLinkClass} onClick={() => onOpenInWork(approval)}>
-                        Open in Work
-                      </button>
-                    </div>
-                  ) : null}
-                  <StoredApprovalCard approval={approval} decided={storedDecisions[approval.approvalId] !== undefined} decision={storedDecisions[approval.approvalId]} onDecide={onDecideStoredApproval} onInspectDiff={onInspectRunDiff} onOpenEvidence={onOpenRunEvidence} />
-                </div>
+                <StoredApprovalCard key={approval.approvalId} approval={approval} decided={storedDecisions[approval.approvalId] !== undefined} decision={storedDecisions[approval.approvalId]} onDecide={onDecideStoredApproval} onInspectDiff={onInspectRunDiff} onOpenEvidence={onOpenRunEvidence} onOpenInWork={onOpenInWork ? () => onOpenInWork(approval) : undefined} />
               ))}
             </section>
           ) : null}
@@ -290,7 +277,7 @@ export function ApprovalsView({
                     {decidedStoredApprovals.length}
                   </span>
                 </h2>
-                <div className="flex flex-wrap items-center gap-0.5rounded-lg bg-[var(--secondary)] p-0.5">
+                <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-[var(--secondary)] p-0.5">
                   {(["all", "approved", "rejected", "executed"] as OutcomeFilter[]).map((f) => (
                     <button
                       key={f}

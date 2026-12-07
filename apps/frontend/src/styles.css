@@ -1140,8 +1140,11 @@ select:focus-visible,
 
 /* Five workspace areas share one contextual column with the existing surface controls. */
 .shiba-area-button { position: relative; display: flex; width: 40px; min-height: 32px; height: auto; flex-direction: column; justify-content: center; align-items: center; gap: 0; margin-bottom: 4px; border-radius: var(--radius-md); color: var(--muted-foreground-2); }
-.shiba-area-button[aria-current="page"], .shiba-area-heading[aria-current="page"], .shiba-area-link[aria-current="page"] { background: var(--secondary); color: var(--fg); }
-.shiba-area-button .shiba-app-rail-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* --secondary equals --sidebar-surface, so the selected item takes the stronger step and hover the lighter one. */
+.shiba-area-button[aria-current="page"], .shiba-area-heading[aria-current="page"], .shiba-area-link[aria-current="page"] { background: var(--secondary-hover); color: var(--fg); }
+.shiba-area-link[aria-current="page"] { font-weight: 500; }
+/* Stays in the accessibility tree at every height: it is the rail button's accessible name. */
+.shiba-area-button .shiba-app-rail-label { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .shiba-shell-icon { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; flex-shrink: 0; color: var(--muted-foreground-2); }
 .shiba-area-link { display: flex; width: 100%; min-height: 32px; align-items: center; gap: 9px; padding: 0 10px; border-radius: var(--radius-md); text-align: left; font-size: 13px; color: var(--muted-foreground-2); }
 .shiba-area-disclosure { display: flex; text-align: left; width: 100%; min-height: 32px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: var(--radius-md); font-size: 12px; font-weight: 500; color: var(--muted-foreground-2); }
@@ -1157,7 +1160,7 @@ select:focus-visible,
 .shiba-account-menu-sheet { left: auto; right: 0; bottom: 100%; margin: 0 0 8px; }
 :is(.shiba-area-button, .shiba-area-heading, .shiba-area-link, .shiba-area-disclosure, .shiba-shell-icon):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 @media (hover: hover) {
-  :is(.shiba-area-button, .shiba-area-heading, .shiba-area-link, .shiba-shell-icon):hover { background: var(--secondary-hover); color: var(--fg); }
+  :is(.shiba-area-button, .shiba-area-heading, .shiba-area-link, .shiba-shell-icon):not([aria-current="page"]):hover { background: var(--shiba-hover); color: var(--fg); }
 }
 
 .shiba-navigation-sheet .shiba-area-link, .shiba-navigation-sheet .shiba-area-heading { min-height: 44px; }
