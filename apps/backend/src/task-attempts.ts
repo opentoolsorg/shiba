@@ -1,10 +1,14 @@
-import { onboardingRunFields } from "@shiba/shared";
 /** Durable logical-task lineage projected over the existing run registry.
  * A task is the stable conversation + frozen request identity; each attempt
  * owns a fresh approval and run ID. Legacy retained runs become one-attempt
  * tasks on read and remain fully compatible with the /api/runs contract.
  */
-import { runInputHash, type DelegatedRun, type PendingApproval, type RunInputFields } from "@shiba/shared";
+import {
+  runApprovalInput,
+  runInputHash,
+  type DelegatedRun,
+  type PendingApproval,
+} from "@shiba/shared";
 
 export type TaskAttemptStatus =
   | "submitting" | "pending_approval" | "pending" | "running" | "completed"
@@ -204,47 +208,9 @@ export function taskVisibleToPrincipal(task: DurableTask, principal: string | nu
 
 /** Freeze the same post-default input hash that the run approval gate checks. */
 export function frozenTaskInputFromApproval(approval: PendingApproval): FrozenTaskInput {
-  const input: RunInputFields = {
-    ...(approval.routineRun ? { routineRun: { ...approval.routineRun } } : {}),
-    ...onboardingRunFields(approval),
-    repoUrl: approval.repoUrl,
-    ...(approval.executionTarget !== undefined ? { executionTarget: approval.executionTarget } : {}),
-    task: approval.task,
-    baseBranch: approval.baseBranch ?? "main",
-    publishPullRequest: approval.publishPullRequest ?? false,
-    ...(approval.reviewAfterPublish !== undefined ? { reviewAfterPublish: approval.reviewAfterPublish } : {}),
-    ...(approval.route !== undefined ? { route: approval.route } : {}),
-    ...(approval.authAccount !== undefined ? { authAccount: approval.authAccount } : {}),
-    ...(approval.runtime !== undefined ? { runtime: approval.runtime } : {}),
-    ...(approval.targetMachineId !== undefined ? { targetMachineId: approval.targetMachineId } : {}),
-    ...(approval.testCommand !== undefined ? { testCommand: approval.testCommand } : {}),
-    ...(approval.expectedDeliverables !== undefined ? { expectedDeliverables: approval.expectedDeliverables } : {}),
-    ...(approval.forkedFrom !== undefined ? { forkedFrom: approval.forkedFrom } : {}),
-    ...(approval.parentRunId !== undefined ? { parentRunId: approval.parentRunId } : {}),
-    ...(approval.subagentPath !== undefined ? { subagentPath: approval.subagentPath } : {}),
-    ...(approval.subagentSandbox !== undefined ? { subagentSandbox: approval.subagentSandbox } : {}),
-    ...(approval.captainId !== undefined ? { captainId: approval.captainId } : {}),
-    ...(approval.denId !== undefined ? { denId: approval.denId } : {}),
-    ...(approval.sandboxProvider !== undefined ? { sandboxProvider: approval.sandboxProvider } : {}),
-    ...(approval.customAgentId !== undefined ? { customAgentId: approval.customAgentId } : {}),
-    ...(approval.envNames !== undefined ? { envNames: approval.envNames } : {}),
-    ...(approval.envDigest !== undefined ? { envDigest: approval.envDigest } : {}),
-    ...(approval.runSetup === true ? { runSetup: true } : {}),
-    ...(approval.computer === true ? { computer: true } : {}),
-    ...(approval.customAgentVersion !== undefined ? { customAgentVersion: approval.customAgentVersion } : {}),
-    ...(approval.employeeToolPolicyVersion !== undefined
-      ? { employeeToolPolicyVersion: approval.employeeToolPolicyVersion }
-      : {}),
-    ...(approval.collaborationHandoffId !== undefined
-      ? { collaborationHandoffId: approval.collaborationHandoffId }
-      : {}),
-    ...(approval.skillPins !== undefined ? { skillPins: approval.skillPins } : {}),
-    ...(approval.role !== undefined ? { role: approval.role } : {}),
-    ...(approval.subagentBudget !== undefined ? { subagentBudget: approval.subagentBudget } : {}),
-  };
   return {
     body: structuredClone(approval) as unknown as Record<string, unknown>,
-    inputHash: runInputHash(input),
+    inputHash: runInputHash(runApprovalInput(approval)),
     threadKey: approval.threadKey,
   };
 }

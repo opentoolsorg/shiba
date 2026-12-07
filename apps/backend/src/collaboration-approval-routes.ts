@@ -1,4 +1,4 @@
-import { isApprovalExpired, isTeamWorkspaceId, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runInputHash, type PendingApproval } from "@shiba/shared";
+import { isApprovalExpired, isTeamWorkspaceId, LOCAL_INTAKE_DASHBOARD, LOCAL_INTAKE_HEADER, runApprovalInput, runInputHash, type PendingApproval } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { isCollaborationApprovalDispatchable } from "./collaboration-context.js";
 import { collaborationExecutorIdentity } from "./collaboration-executor.js";
@@ -116,7 +116,7 @@ export async function handleCollaborationApproval(request: Request, env: Env): P
     const candidates = body.approvals?.filter((item) => item.approvalId === handoff.approvalId) ?? [];
     const approval = candidates.length === 1 ? candidates[0] : undefined;
     if (!boundApproval(approval, scope, executor.agentName, handoff) || !await current(request, env, scope, owner, handoff, approval)) return unavailable();
-    const inputHash = runInputHash({ ...approval, baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest ?? false });
+    const inputHash = runInputHash(runApprovalInput(approval));
     if (!decision) {
       const { envSealed: _sealed, ...publicApproval } = approval;
       return json({ approval: publicApproval, inputHash, requesterUserId: scope.userId, handoffId: handoff.handoffId });

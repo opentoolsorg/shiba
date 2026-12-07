@@ -1,5 +1,6 @@
 import {
   isApprovalExpired,
+  runApprovalInput,
   runInputHash,
   type PendingApproval,
   type DelegatedRun,
@@ -364,11 +365,7 @@ async function readObserved(env: Env, row: Row) {
     .bind(row.workspace_id, p.roomId)
     .first<{ value: string }>();
   if (!links) return null;
-  const inputHash = runInputHash({
-    ...approval,
-    baseBranch: approval.baseBranch ?? "main",
-    publishPullRequest: approval.publishPullRequest ?? false,
-  });
+  const inputHash = runInputHash(runApprovalInput(approval));
   if (approval.status === "pending")
     return !isApprovalExpired(approval, Date.now())
       ? { status: "awaiting_review" as const, handoff, v, p, inputHash, links: links.value }

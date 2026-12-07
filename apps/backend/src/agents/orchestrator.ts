@@ -74,6 +74,7 @@ import {
   type RunSignal,
   resolveDenId,
   resolveMaxConcurrentRuns,
+  runApprovalInput,
   runInputHash,
   runtimeSelectionSchema,
   type ScreenTakeoverReason,
@@ -688,7 +689,7 @@ export const delegateInputSchema = z.object({
 
 type DelegateInput = z.infer<typeof delegateInputSchema> & {
   /** Server-resolved only; deliberately absent from the model tool schema. */
-  verifierKind?: "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
+  verifierKind?: import("@shiba/shared").VerifierKind;
   personalExecution?: PersonalExecutionSnapshot;
   draftTaskId?: string;
   draftTaskVersion?: number;
@@ -7086,69 +7087,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       decisionTap: (command, decision) => this.spineTap(command, decision),
       // T40: the run carries its approval evidence from birth — who decided,
       // when, and the hash of the exact frozen input they approved.
-      approval: approvalEvidenceFor(record, {
-        ...onboardingRunFields(record),
-        repoUrl: record.repoUrl,
-        ...(record.executionTarget !== undefined
-          ? { executionTarget: record.executionTarget }
-          : {}),
-        ...(record.outputArchive !== undefined
-          ? { outputArchive: { ...record.outputArchive } }
-          : {}),
-        ...(record.routineRun ? { routineRun: { ...record.routineRun } } : {}),
-        task: record.task,
-        baseBranch: record.baseBranch ?? "main",
-        publishPullRequest: record.publishPullRequest ?? false,
-        ...(record.reviewAfterPublish !== undefined
-          ? { reviewAfterPublish: record.reviewAfterPublish }
-          : {}),
-        ...(record.route ? { route: record.route } : {}),
-        ...(record.authAccount ? { authAccount: record.authAccount } : {}),
-        ...(record.runtime !== undefined ? { runtime: record.runtime } : {}),
-        ...(record.targetMachineId !== undefined
-          ? { targetMachineId: record.targetMachineId }
-          : {}),
-        ...(record.personalExecution !== undefined
-          ? { personalExecution: structuredClone(record.personalExecution) }
-          : {}),
-        ...(record.testCommand !== undefined ? { testCommand: record.testCommand } : {}),
-        ...(record.expectedDeliverables !== undefined
-          ? { expectedDeliverables: record.expectedDeliverables }
-          : {}),
-        ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
-        ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
-        ...(record.role !== undefined ? { role: record.role } : {}),
-        ...(record.sandboxProvider !== undefined
-          ? { sandboxProvider: record.sandboxProvider }
-          : {}),
-        ...(record.customAgentId !== undefined ? { customAgentId: record.customAgentId } : {}),
-        ...(record.collaborationHandoffId !== undefined
-          ? { collaborationHandoffId: record.collaborationHandoffId }
-          : {}),
-        ...(record.customAgentVersion !== undefined
-          ? { customAgentVersion: record.customAgentVersion }
-          : {}),
-        ...(record.employeeToolPolicyVersion !== undefined
-          ? { employeeToolPolicyVersion: record.employeeToolPolicyVersion }
-          : {}),
-        ...(record.skillPins !== undefined ? { skillPins: record.skillPins } : {}),
-        ...(record.subagentBudget !== undefined ? { subagentBudget: record.subagentBudget } : {}),
-        ...(record.parentRunId !== undefined ? { parentRunId: record.parentRunId } : {}),
-        ...(record.subagentPath !== undefined ? { subagentPath: record.subagentPath } : {}),
-        ...(record.subagentSandbox !== undefined
-          ? { subagentSandbox: record.subagentSandbox }
-          : {}),
-        ...denIdWireFields(resolveDenId(record)),
-        ...(record.envDigest !== undefined
-          ? { envNames: record.envNames ?? [], envDigest: record.envDigest }
-          : {}),
-        ...(record.runSetup === true ? { runSetup: true } : {}),
-        ...(record.computer === true ? { computer: true } : {}),
-        ...(record.computerDisplay !== undefined
-          ? { computerDisplay: record.computerDisplay }
-          : {}),
-        ...(record.attachments?.length ? { attachments: record.attachments } : {}),
-      }),
+      approval: approvalEvidenceFor(record, runApprovalInput(record)),
     });
     return {
       ...run,
