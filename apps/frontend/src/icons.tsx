@@ -97,7 +97,6 @@ import {
   LockKeyholeIcon,
   Mail01Icon,
   Maximize02Icon,
-  MessageCircleIcon,
   MessageSquareIcon,
   Mic01Icon,
   MonitorIcon,
@@ -237,7 +236,6 @@ export const LoaderCircle = defineIcon("LoaderCircle", LoaderCircleIcon);
 export const Lock = defineIcon("Lock", LockIcon);
 export const LockKeyhole = defineIcon("LockKeyhole", LockKeyholeIcon);
 export const Maximize2 = defineIcon("Maximize2", Maximize02Icon);
-export const MessageCircle = defineIcon("MessageCircle", MessageCircleIcon);
 export const MessageSquare = defineIcon("MessageSquare", MessageSquareIcon);
 export const Mic = defineIcon("Mic", Mic01Icon);
 export const Monitor = defineIcon("Monitor", MonitorIcon);
