@@ -231,9 +231,12 @@ describe("WorkView", () => {
   });
 
   it("renders centered empty state when there are zero tasks", () => {
-    render(<WorkView runs={[]} storedApprovals={[]} sessions={[]} />);
+    const onNewTask = vi.fn();
+    render(<WorkView runs={[]} storedApprovals={[]} sessions={[]} onNewTask={onNewTask} />);
     expect(screen.getByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("Add a task below to start a thread.")).toBeTruthy();
+    expect(screen.getByText("Each task starts its own thread.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
+    expect(onNewTask).toHaveBeenCalledOnce();
   });
 
   it("shows Review for pending approvals in Board and Timeline as well as List", () => {
