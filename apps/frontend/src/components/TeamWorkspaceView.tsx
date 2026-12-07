@@ -29,6 +29,8 @@ const PANEL =
 export interface TeamWorkspaceViewProps {
   actorId: string | null;
   workspaceId?: string;
+  /** Scope keys of onboarding checklists the viewer may be working from; invitation completion credits each. */
+  checklistScopes?: readonly string[];
   invitationToken?: string;
   onInvitationAccepted?: (workspaceId: string) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -110,6 +112,7 @@ export function TeamWorkspaceView(props: TeamWorkspaceViewProps): JSX.Element {
 function TeamWorkspaceSurface({
   actorId,
   workspaceId,
+  checklistScopes,
   invitationToken,
   onInvitationAccepted,
   onSelectWorkspace,
@@ -346,10 +349,12 @@ function TeamWorkspaceSurface({
         invitationId: created.invitation.invitationId,
       });
       // The checklist invite item completes only here: an invitation exists, verified.
-      // Credit both the team checklist and the actor's personal checklist when they differ.
-      const actorScope = actorId?.trim().toLowerCase();
-      if (workspaceId) markChecklistDone(workspaceId, "invite");
-      if (actorScope && actorScope !== workspaceId) markChecklistDone(actorScope, "invite");
+      const completionScopes = new Set(
+        [...(checklistScopes ?? []), workspaceId ?? "", actorId?.trim().toLowerCase() ?? ""].filter(Boolean),
+      );
+      // Credit every checklist the viewer could have followed here: workspace creation re-scopes
+      // mid-flow, so the active scope alone no longer names the checklist the invite step came from.
+      for (const completionScope of completionScopes) markChecklistDone(completionScope, "invite");
       setEmail("");
       setNotice(
         "Invitation created. Copy and share its link with the exact email address below. No email was sent.",

@@ -54,8 +54,10 @@ export function orderChecklistItems(teamFirst: boolean): readonly typeof CHECKLI
 /** Real events complete items too: an item is done the moment its backing state exists. */
 export function markChecklistDone(scope: string, id: ChecklistItemId) {
   const current = readChecklist(scope);
-  if (current.done.includes(id)) return;
-  writeChecklist(scope, { ...current, done: [...current.done, id] });
+  // Completing a real setup step surfaces the remaining steps; a dismissed checklist stays hidden.
+  const enabled = current.dismissed ? current.enabled : true;
+  if (current.done.includes(id) && enabled === current.enabled) return;
+  writeChecklist(scope, { ...current, enabled, done: [...new Set<ChecklistItemId>([...current.done, id])] });
 }
 
 /** Clicking is not the only way an item completes: real workspace state counts too. */
