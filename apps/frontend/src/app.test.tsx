@@ -7,6 +7,7 @@ import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
+import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
@@ -2284,6 +2285,20 @@ describe("first-run setup reminders", () => {
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
     const firstTaskItem = within(dialog).getByRole("button", { name: /Prepare your first task/ });
     expect(firstTaskItem.querySelector(".line-through")).toBeNull();
+  });
+
+  it("counts the desktop checklist step as done inside the desktop shell", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
+    installProgress();
+    render(<App />);
+    const control = await screen.findByRole("button", { name: /Get started, \d+ of 7 done/ });
+    fireEvent.click(control);
+    const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
+    const desktopItem = within(dialog).getByRole("button", { name: /Get the desktop app/ });
+    expect(desktopItem.textContent).toContain("Get the desktop app");
+    expect(desktopItem.querySelector(".line-through")).not.toBeNull();
+    delete window.shibaDesktop;
   });
 
   it("opens an offered review directly even when the saved position is earlier", async () => {
