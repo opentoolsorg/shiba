@@ -1037,6 +1037,39 @@ describe("dashboard approval routes", () => {
     }
   });
 
+  it("POST /api/approvals reaches the decision owner when the caller's lookup throws", async () => {
+    orchestratorCalls.calls.length = 0;
+    orchestratorCalls.handlers = {
+      "dev@example.com": async (request) => {
+        if (new URL(request.url).pathname === "/api/approvals/apv-default-1") throw new Error("Lookup unavailable.");
+        return Response.json({ sessions: [], result: "unknown" });
+      },
+      default: async () => Response.json({ result: "approved" }),
+    };
+    try {
+      const { env } = makeEnvWithTwoMailboxes();
+      env.DASHBOARD_APPROVERS = "dev@example.com";
+      const response = await worker.fetch(new Request("http://localhost/api/approvals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Access-Authenticated-User-Email": "dev@example.com",
+        },
+        body: JSON.stringify({ threadKey: "default", approvalId: "apv-default-1", approved: true }),
+      }), env, ctx);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ result: "approved" });
+      expect(probes()).toEqual([
+        "dev@example.com /internal/web-sessions",
+        "dev@example.com /api/approvals/apv-default-1",
+        "dev@example.com /api/approvals",
+        "default /api/approvals",
+      ]);
+    } finally {
+      orchestratorCalls.handlers = {};
+    }
+  });
+
   it.each([
     ["run", ["self-hosted"]],
     ["pr_publish", []],

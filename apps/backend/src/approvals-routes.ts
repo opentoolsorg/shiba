@@ -162,8 +162,8 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
       );
     }
     if (body.approved === true) {
-      const read = await readOrchestratorApproval(userStub, body.approvalId);
-      const approval = read.status === "found" && read.approval.status === "pending" ? read.approval : undefined;
+      const read = await readOrchestratorApproval(userStub, body.approvalId).catch(() => undefined);
+      const approval = read?.status === "found" && read.approval.status === "pending" ? read.approval : undefined;
       const workspaceId = approval?.orgId || "personal";
       const repo = approval && (approval.kind ?? "run") === "run" ? approval.repoUrl?.trim() : undefined;
       const branch = approval?.baseBranch?.trim() || "main";

@@ -87,17 +87,18 @@ describe("orchestrator operation layer", () => {
   it("reads one approval by id from the pending arm or the decided arm of the principal's listing", async () => {
     const operations = host();
     operations.listApprovals = vi.fn(async (_principal: string | null) => Response.json({
-      approvals: [{ approvalId: "ap_pending", task: "pending work" }],
+      approvals: [{ approvalId: "ap_pending", task: "pending work", status: "pending" }],
       decided: [{ approvalId: "ap_decided", task: "decided work", status: "approved" }],
     }));
     const pending = await handleOrchestratorOperation(
       new Request("https://internal/api/approvals/ap_pending"), new URL("https://internal/api/approvals/ap_pending"), "agent:a", { signed: true }, operations,
     );
     expect(pending?.status).toBe(200);
-    expect(await pending?.json()).toEqual({ approval: { approvalId: "ap_pending", task: "pending work" } });
+    expect(await pending?.json()).toEqual({ approval: { approvalId: "ap_pending", task: "pending work", status: "pending" } });
     const decided = await handleOrchestratorOperation(
       new Request("https://internal/api/approvals/ap_decided"), new URL("https://internal/api/approvals/ap_decided"), "agent:a", { signed: true }, operations,
     );
+    expect(decided?.status).toBe(200);
     expect(await decided?.json()).toEqual({ approval: { approvalId: "ap_decided", task: "decided work", status: "approved" } });
   });
 
@@ -136,7 +137,7 @@ describe("orchestrator operation layer", () => {
     expect(await response?.json()).toEqual({ error: "Store unavailable." });
   });
 
-  it("forwards the agent principal so one principal cannot read another principal's approval", async () => {
+  it("forwards the principal so one principal cannot read another principal's approval", async () => {
     const operations = host();
     operations.listApprovals = vi.fn(async (principal: string | null) => Response.json({
       approvals: principal === "agent:owner" ? [{ approvalId: "ap_owner", task: "owner only" }] : [],
@@ -169,7 +170,10 @@ describe("orchestrator operation layer", () => {
         return Response.json({ approval: { approvalId: "ap_a/b", task: "encoded" } });
       }),
     };
-    const prepare = vi.fn(async (request: Request) => { request.headers.set("X-Signed", "yes"); });
+    const prepare = vi.fn(async (request: Request) => {
+      await Promise.resolve();
+      request.headers.set("X-Signed", "yes");
+    });
     const result = await readOrchestratorApproval(orchestrator, "ap_a/b", { headers: { [LOCAL_INTAKE_HEADER]: "dashboard" }, prepare });
     expect(result.status).toBe("found");
     expect(prepare).toHaveBeenCalledTimes(1);
