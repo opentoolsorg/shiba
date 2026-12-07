@@ -50,7 +50,7 @@ Everyday copy across 16 guides decreased from 10,156 to 4,355 whitespace-delimit
 - `pages/index.astro`, `components/HeroDemo.astro`, `components/AgentCast.astro`: company-wide positioning and honest custom Finance/Revenue examples; simulated controls retained.
 - `pages/why-shiba.astro`, `waitlist.astro`: shorter story, practical evaluation questions, clearer signup copy without changing submission behavior.
 - `pages/integrations.astro`, `data/integrations.ts`, `pages/network.astro`, `pages/blog/index.astro`: consistent company-work language and canonical catalog copy.
-- `layouts/MarketingPage.astro`, `components/starlight/Head.astro`, `pages/llms.txt.ts`, `README.md`, `scripts/generate-og.mjs`, and the generated social image: aligned descriptions, links, and public previews.
+- `layouts/MarketingPage.astro`, `components/starlight/Head.astro`, `pages/llms.txt.ts`, `README.md`, `scripts/generate-og.ts`, and the generated social image: aligned descriptions, links, and public previews.
 - `.agents/product-marketing.md`: records audience, voice, and source-grounded feature boundaries. `.gitignore` allows that repo-authored context file.
 - `apps/backend/test/marketing.test.ts`: existing copy expectations updated to the requested positioning; functional and safety checks retained.
 

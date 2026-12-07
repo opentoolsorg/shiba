@@ -354,7 +354,7 @@ export function GmailConnection(): JSX.Element {
             </label>
             <p id="gmail-token-hint" className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">
               Mint one for a dedicated agent name (lowercase letters, digits, - or _):{" "}
-              <code className="font-mono">node scripts/mint-token.mjs --agent &lt;name&gt; --scopes gmail:read --write</code>.
+              <code className="font-mono">node scripts/mint-token.ts --agent &lt;name&gt; --scopes gmail:read --write</code>.
               The token is verified and not stored.
             </p>
             <div className="flex flex-wrap gap-2">

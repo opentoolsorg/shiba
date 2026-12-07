@@ -48,7 +48,7 @@ GITHUB_TOKEN=ghp_yourTokenHere`,
     detail:
       "Use this form only for a ComputeSDK runner you operate. Configure its HTTPS endpoint and bearer token, then test before saving. A saved endpoint does not prove that a selected employee task can execute. Cloudflare and paired-computer setup have separate requirements.",
     codeSnippet: `# Example runner sidecar:
-SHIBA_COMPUTESDK_PROVIDER=e2b E2B_API_KEY=... SHIBA_COMPUTESDK_RUNNER_TOKEN=secret node scripts/computesdk-runner.mjs`,
+SHIBA_COMPUTESDK_PROVIDER=e2b E2B_API_KEY=... SHIBA_COMPUTESDK_RUNNER_TOKEN=secret node scripts/computesdk-runner.ts`,
     planRef: "PLAN.md §5 (T1, T2)",
     docAnchor: "2-infrastructure-setup-planmd-5-t1t2",
   },

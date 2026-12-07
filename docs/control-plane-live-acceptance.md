@@ -38,7 +38,7 @@ Spend execution remains out of scope until the user supplies the pending provide
 
 ## Gated metadata observer and blocked run observation
 
-`node scripts/control-plane-live-acceptance.mjs` prints all seven cases as blocked and performs zero network requests. Even after explicit live opt-in, the command requests only identity and deployment metadata, then reports `non_waking_observation_unavailable`. It never requests approvals, run detail, a session registry or room connection. The current generic approval endpoint fans out to the owner, owned sessions and default orchestrators; reading those agents can wake approved run, email or publication recovery outside the selected fixture. A dedicated non-waking observation contract is missing. A broad consent flag to recover unrelated work would not fix this scope gap.
+`node scripts/control-plane-live-acceptance.ts` prints all seven cases as blocked and performs zero network requests. Even after explicit live opt-in, the command requests only identity and deployment metadata, then reports `non_waking_observation_unavailable`. It never requests approvals, run detail, a session registry or room connection. The current generic approval endpoint fans out to the owner, owned sessions and default orchestrators; reading those agents can wake approved run, email or publication recovery outside the selected fixture. A dedicated non-waking observation contract is missing. A broad consent flag to recover unrelated work would not fix this scope gap.
 
 Before sampling a live test deployment, review the exact origin and owner, expected Git revision and Worker version. Session, approval, frozen input hash and image digest remain explicit fixture selectors for the blocked future run observation. This command does not verify those run selectors. Keep the configuration and evidence outside the repository. The configuration contains no credentials:
 
@@ -69,7 +69,7 @@ The example identifiers are placeholders. Both `expectedApproval` modes remain b
 Only when the operator is authorized to sample that test host's identity and deployment metadata, supply its existing cookies through the secret environment variable `SHIBA_LIVE_COOKIE`, set `SHIBA_CONTROL_PLANE_LIVE=1`, then invoke:
 
 ```bash
-node scripts/control-plane-live-acceptance.mjs \
+node scripts/control-plane-live-acceptance.ts \
   --config /private/shiba-live-config.json \
   --execute-read-only \
   --output /private/shiba-live-evidence.json
@@ -87,7 +87,7 @@ Raw source sequences and durable acknowledgments remain binding-only. The report
 
 Normalized progress is a separate display projection. Harness parsers classify original JSON before sanitizing complete extracted text, error details, tool names and session labels, then retain a 500-character tail plus any truncation marker. Sanitization precedes whitespace trimming as well as truncation. The application-owned native runner replaces oversized 200/500/4,000-character display fields with generic notices, and the ACP driver uses a generic notice for errors over 900 characters; neither emits an unmatchable raw secret prefix. Native quota classification survives those notices as a nonsecret error flag. Approval review limits and their incomplete-review refusal stay unchanged. The source journal retains the application runner's stdout and stderr as produced; it does not reconstruct upstream provider messages already normalized into generic notices. These display bounds neither remove the source journal's explicit transport bounds nor establish live source-frame completeness.
 
-Focused local verification is `node --test scripts/control-plane-live-acceptance.test.mjs`. Its injected observers and protocol fixtures exercise the safety gates and replay comparison without Cloudflare, model, container or Slack calls. The backend's `test/acceptance/control-plane-live-driver.test.ts` runs these same regressions in aggregate CI. They do not satisfy the seven live cases. An executed metadata observation exits `2` with `non_waking_observation_unavailable`, every live scenario blocked and `fullPlanAccepted: false`; a configuration, identity or revision failure exits `1`. The default offline checklist exits `0` without accepting any case. `pnpm test:live` still covers the separately opted-in TypeSafe test only, and `pnpm test:ephemeral` still establishes reachability only.
+Focused local verification is `node --test scripts/control-plane-live-acceptance.test.ts`. Its injected observers and protocol fixtures exercise the safety gates and replay comparison without Cloudflare, model, container or Slack calls. The backend's `test/acceptance/control-plane-live-driver.test.ts` runs these same regressions in aggregate CI. They do not satisfy the seven live cases. An executed metadata observation exits `2` with `non_waking_observation_unavailable`, every live scenario blocked and `fullPlanAccepted: false`; a configuration, identity or revision failure exits `1`. The default offline checklist exits `0` without accepting any case. `pnpm test:live` still covers the separately opted-in TypeSafe test only, and `pnpm test:ephemeral` still establishes reachability only.
 
 ## Authorized preview continuation
 

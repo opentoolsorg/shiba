@@ -1,4 +1,4 @@
-/* GENERATED from design.md by scripts/generate-theme-tokens.mjs. Do not edit directly. */
+/* GENERATED from design.md by scripts/generate-theme-tokens.ts. Do not edit directly. */
 :root {
   color-scheme: light;
   --background: #f3f4f8;

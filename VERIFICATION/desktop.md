@@ -103,7 +103,7 @@ Record a dated pass/fail in `docs/verification/verification.md` when complete. D
 | Run never claims | Multiple daemons / wrong machine | Single paired computer; pin `targetMachineId` in composer |
 | Notification but run stays pending | Expected — notifications do not approve | Open Approvals tab and approve on card |
 
-### CLI daemon exit codes (`scripts/shiba-local-daemon.mjs`)
+### CLI daemon exit codes (`scripts/shiba-local-daemon.ts`)
 
 | Code | Meaning |
 | --- | --- |
@@ -114,4 +114,4 @@ Record a dated pass/fail in `docs/verification/verification.md` when complete. D
 | 78 | Adapter token revoked — re-pair from Remote Access |
 | 79 | Local runtime disabled on the Worker (`SHIBA_LOCAL_RUNTIME=1`) |
 
-Run `node scripts/shiba-local-daemon.mjs --help` for the full list.
+Run `node scripts/shiba-local-daemon.ts --help` for the full list.

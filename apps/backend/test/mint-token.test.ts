@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { hashToken, SCOPES, TOKEN_PREFIX, verifyToken } from "../src/agent-tokens.js";
 
-const script = fileURLToPath(new URL("../../../scripts/mint-token.mjs", import.meta.url));
+const script = fileURLToPath(new URL("../../../scripts/mint-token.ts", import.meta.url));
 const mint = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
 
-describe("scripts/mint-token.mjs", () => {
+describe("scripts/mint-token.ts", () => {
   it("builds a KV record the Worker's verifyToken accepts", async () => {
     const out = mint("--agent", "claude-code", "--scopes", "sandbox:exec,memory:read,mcp:external", "--host", "https://shiba.example.dev/");
     expect(out.status).toBe(0);

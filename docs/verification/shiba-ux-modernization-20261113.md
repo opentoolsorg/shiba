@@ -70,7 +70,7 @@ directory, then run:
 ```sh
 pnpm -C apps/frontend build
 SHIBA_PLAYWRIGHT_MODULE=/absolute/path/to/playwright \
-  node scripts/verify-ux-fixtures.mjs --built
+  node scripts/verify-ux-fixtures.ts --built
 ```
 
 The harness runs real local Chromium against production dashboard bytes. It
@@ -149,7 +149,7 @@ The repository's browser helpers now use the five-area shell, including closing
 the inspector before navigating. App and inspector regression tests cover the
 receipt handoff, linked run, history and uncertain-response retry behavior.
 
-`scripts/verify-ux-local-backend.mjs` exercises actual local Worker APIs without
+`scripts/verify-ux-local-backend.ts` exercises actual local Worker APIs without
 API interception. An empty env file, `wrangler dev --local`, disabled containers,
 and an ephemeral Vite proxy avoid production configuration changes. The normal
 no-secret Worker correctly rejects intake because no provider route exists.
@@ -162,15 +162,15 @@ storage/routing evidence, not completed provider execution. Example drivers:
 ```sh
 SHIBA_PLAYWRIGHT_MODULE=/absolute/path/to/playwright \
   SHIBA_UX_ORIGIN=http://127.0.0.1:5173 \
-  node scripts/verify-ux-local-backend.mjs
+  node scripts/verify-ux-local-backend.ts
 SHIBA_PLAYWRIGHT_MODULE=/absolute/path/to/playwright \
   SHIBA_UX_ORIGIN=http://127.0.0.1:5174 \
   SHIBA_UX_OUTPUT=.verify/ux-local-standin \
-  node scripts/verify-ux-local-backend.mjs --standin-unconfigured
+  node scripts/verify-ux-local-backend.ts --standin-unconfigured
 SHIBA_PLAYWRIGHT_MODULE=/absolute/path/to/playwright \
   SHIBA_UX_ORIGIN=http://127.0.0.1:5174 \
   SHIBA_UX_OUTPUT=.verify/ux-local-owned \
-  node scripts/verify-ux-local-backend.mjs --owned-standin
+  node scripts/verify-ux-local-backend.ts --owned-standin
 ```
 
 The normal owned-thread path was also exercised through the UI: create a named

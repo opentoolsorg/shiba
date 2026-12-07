@@ -63,7 +63,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm lint:imports
-      - run: node --test scripts/schema-snapshot.test.mjs scripts/ci-workflow.test.mjs
+      - run: node --test scripts/schema-snapshot.test.ts scripts/ci-workflow.test.ts
       - run: pnpm test:serial
       - name: Verify personal native account isolation and daemon controls
         run: pnpm test:personal-daemon
@@ -86,7 +86,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: pnpm check:source-layout
       - run: cp .env.example .env
-      - run: node scripts/check-dev-vars-example.mjs
+      - run: node scripts/check-dev-vars-example.ts
       - name: Validate example environment with a synthetic account
         # Schema checks use no Cloudflare credentials or deployment command.
         env:

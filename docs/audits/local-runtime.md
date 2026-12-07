@@ -107,7 +107,7 @@ pnpm -C apps/backend test \
 pnpm -C apps/backend typecheck
 ```
 
-Result: **59 tests passed in 4 files**; backend source and test TypeScript checks passed. The session-source synchronization test also passed after intentionally regenerating `apps/backend/src/harness/agent-harness-source.ts` from `scripts/agent-harness.mjs`.
+Result: **59 tests passed in 4 files**; backend source and test TypeScript checks passed. The session-source synchronization test also passed after intentionally regenerating `apps/backend/src/harness/agent-harness-source.ts` from `scripts/agent-harness.ts`.
 
 To repeat the real Worker fixture, start a separate local Worker using an **absolute** `--env-file` path, `--local --enable-containers=false`, an isolated `--persist-to` directory, and locally generated `PAIRING_SECRET`, `BETTER_AUTH_SECRET` (32+ characters), and `INTERNAL_SIGNING_KEY`. Set `SHIBA_LOCAL_RUNTIME=1` and `BETTER_AUTH_URL` to that local origin. Keep remote provider credentials absent. Then run:
 

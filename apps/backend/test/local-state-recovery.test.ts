@@ -9,10 +9,10 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 
-import { lsofNoMatchIsBenign } from "../../../scripts/local-state-recovery.mjs";
+import { lsofNoMatchIsBenign } from "../../../scripts/local-state-recovery.ts";
 
 const exec = promisify(execFile);
-const SCRIPT = fileURLToPath(new URL("../../../scripts/local-state-recovery.mjs", import.meta.url));
+const SCRIPT = fileURLToPath(new URL("../../../scripts/local-state-recovery.ts", import.meta.url));
 const WRANGLER = fileURLToPath(new URL("../../../node_modules/wrangler/bin/wrangler.js", import.meta.url));
 
 // Actual Wrangler persistence, with no Shiba execution, cron, provider or remote binding.

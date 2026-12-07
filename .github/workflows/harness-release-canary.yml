@@ -34,7 +34,7 @@ jobs:
         env:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: node scripts/harness-release-smoke.mjs "$RUNNER_TEMP/harness-release-evidence/canary.json" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER"
+        run: node scripts/harness-release-smoke.ts "$RUNNER_TEMP/harness-release-evidence/canary.json" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER"
       - name: Stop leftover isolated smoke processes
         if: ${{ always() }}
         run: sudo pkill -u shiba-canary 2>/dev/null || true

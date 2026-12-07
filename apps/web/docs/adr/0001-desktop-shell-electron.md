@@ -3,7 +3,7 @@
 ## Context
 
 Shiba Desktop (macOS) wraps the existing dashboard and adds one-click pairing that runs
-`scripts/shiba-local-daemon.mjs` on the user's machine. It must add no ingress surface and no
+`scripts/shiba-local-daemon.ts` on the user's machine. It must add no ingress surface and no
 approval path (`spec/GOAL.md` item 15; invariants D1–D8 in `docs/plans/desktop.md` §4).
 
 ## Options

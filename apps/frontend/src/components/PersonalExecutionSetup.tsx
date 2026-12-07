@@ -154,7 +154,7 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
         ) : (
           <>
             <label className="mt-2 block text-xs">Native CLI to pair<select className={FIELD} value={pairHarness} disabled={busy} onChange={(event) => { setPairHarness(event.target.value as typeof pairHarness); setPairFingerprint(""); setPairing(null); }}><option value="">Choose a native CLI</option><option value="claude-code">Claude Code native subscription</option><option value="codex">Codex ChatGPT subscription</option></select></label>
-            {pairHarness && <p className="mt-2 text-xs">From your Shiba checkout, inspect without starting a task:<code className="mt-1 block whitespace-pre-wrap break-all">node scripts/shiba-local-daemon.mjs --inspect-personal-auth {pairHarness}</code></p>}
+            {pairHarness && <p className="mt-2 text-xs">From your Shiba checkout, inspect without starting a task:<code className="mt-1 block whitespace-pre-wrap break-all">node scripts/shiba-local-daemon.ts --inspect-personal-auth {pairHarness}</code></p>}
             <label className="mt-2 block text-xs">Locally inspected account fingerprint<input className={FIELD} value={pairFingerprint} disabled={busy} maxLength={64} autoComplete="off" spellCheck={false} onChange={(event) => { setPairFingerprint(event.target.value); setPairing(null); }} /></label>
             <button type="button" className={`${BUTTON} mt-2`} disabled={busy || !pairHarness || !/^[a-f0-9]{64}$/.test(pairFingerprint.trim())} onClick={() => { void pair(); }}>Generate my personal pairing code</button>
           </>

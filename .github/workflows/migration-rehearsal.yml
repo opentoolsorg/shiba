@@ -129,11 +129,11 @@ jobs:
 
       - name: Snapshot schema — imported state
         run: |
-          QUERY="$(node scripts/schema-snapshot.mjs --print-sql)"
+          QUERY="$(node scripts/schema-snapshot.ts --print-sql)"
           pnpm exec wrangler d1 execute AGENT_AUDIT --remote \
             --config wrangler.rehearsal.jsonc --json --command "$QUERY" \
             > .rehearsal/before.json
-          node scripts/schema-snapshot.mjs --from-json .rehearsal/before.json \
+          node scripts/schema-snapshot.ts --from-json .rehearsal/before.json \
             --label "$SOURCE" > .rehearsal/before.snapshot.txt
           wc -l .rehearsal/before.snapshot.txt
 
@@ -142,11 +142,11 @@ jobs:
 
       - name: Snapshot schema — after migrations and diff
         run: |
-          QUERY="$(node scripts/schema-snapshot.mjs --print-sql)"
+          QUERY="$(node scripts/schema-snapshot.ts --print-sql)"
           pnpm exec wrangler d1 execute AGENT_AUDIT --remote \
             --config wrangler.rehearsal.jsonc --json --command "$QUERY" \
             > .rehearsal/after.json
-          node scripts/schema-snapshot.mjs --from-json .rehearsal/after.json \
+          node scripts/schema-snapshot.ts --from-json .rehearsal/after.json \
             --label "$SOURCE" > .rehearsal/after.snapshot.txt
           if diff -u .rehearsal/before.snapshot.txt .rehearsal/after.snapshot.txt \
                > .rehearsal/schema-diff.txt; then

@@ -482,7 +482,7 @@ export async function install(options) {
       // nonstandard/rollback installs and avoids the committed upstream id.
       if (parseEnvValue(resolve(appDir, ".env"), "SHIBA_SELF_HOST") === "1")
         return { appliedBy: "alchemy-bootstrap" };
-      return run(process.execPath, ["scripts/apply-remote-d1-migrations.mjs"], {
+      return run(process.execPath, ["scripts/apply-remote-d1-migrations.ts"], {
         cwd: appDir,
         env: pnpm.env,
       });

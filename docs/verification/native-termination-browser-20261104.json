@@ -2,8 +2,8 @@
   "recordedAt": "2026-11-04T20:21:50.432Z",
   "sourceBase": "0138a49f8410ff9325171a7b03d5b6254c9c5c6c plus the reviewed termination repair",
   "sourceHashes": {
-    "scripts/shiba-local-daemon.mjs": "aeee9836304cadba10275cded9fa8313c98fe41db63992153817bc8b75e524e1",
-    "scripts/agent-harness.mjs": "0eb14ab85f89e81b3c0f0a0afb1fda14e1aae2325287fc7df42dea086bb53e7a",
+    "scripts/shiba-local-daemon.ts": "aeee9836304cadba10275cded9fa8313c98fe41db63992153817bc8b75e524e1",
+    "scripts/agent-harness.ts": "0eb14ab85f89e81b3c0f0a0afb1fda14e1aae2325287fc7df42dea086bb53e7a",
     ".cursor/skills/verify-shiba/scripts/drive-local-runtime.mjs": "20762dd772e3e5438a319b9d9302835ce29247af9399db2c83fb0dbcb9b4dcd4"
   },
   "passed": true,

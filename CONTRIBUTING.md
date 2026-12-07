@@ -30,7 +30,7 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
 
    ```sh
    pnpm check:deploy
-   node scripts/check-dev-vars-example.mjs
+   node scripts/check-dev-vars-example.ts
    ```
 
    Binding contract: edit **`apps/backend/wrangler.jsonc` first**, then mirror `alchemy.run.ts`. Secret names: keep **`apps/backend/worker-secrets.json`** in sync with `secrets([...])`. Owner deploy steps: **`docs/DEPLOY.md`**.
@@ -41,7 +41,7 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
    pnpm docs:check
    ```
 
-5. **Do not** commit secrets, `.dev.vars`, or `.env`. Keep `.dev.vars.example` in sync (`check-dev-vars-example.mjs`).
+5. **Do not** commit secrets, `.dev.vars`, or `.env`. Keep `.dev.vars.example` in sync (`check-dev-vars-example.ts`).
 
 6. Describe user-visible changes under `## [Unreleased]` in `CHANGELOG.md`
    (Added/Changed/Fixed/Deprecated/Removed/Security). Internal-only changes

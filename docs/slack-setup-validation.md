@@ -67,7 +67,7 @@ From the repository root, with secrets available in `.env` or the process
 environment:
 
 ```bash
-node scripts/check-slack-setup.mjs \
+node scripts/check-slack-setup.ts \
   --manifest /tmp/shiba-slack-manifest.yaml \
   --operator-env .env
 ```
@@ -81,7 +81,7 @@ booleans/counts and setting names, never secret values.
 After deploying the Worker with the same signing secret:
 
 ```bash
-node scripts/check-slack-setup.mjs \
+node scripts/check-slack-setup.ts \
   --manifest /tmp/shiba-slack-manifest.yaml \
   --operator-env .env \
   --base-url https://shiba-example.workers.dev
@@ -105,7 +105,7 @@ on the signed probes means the local and deployed signing secrets differ. A
 Only when the operator explicitly asks for the Slack API check:
 
 ```bash
-node scripts/check-slack-setup.mjs \
+node scripts/check-slack-setup.ts \
   --manifest /tmp/shiba-slack-manifest.yaml \
   --operator-env .env \
   --base-url https://shiba-example.workers.dev \

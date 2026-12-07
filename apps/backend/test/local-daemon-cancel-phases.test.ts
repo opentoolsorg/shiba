@@ -115,7 +115,7 @@ it.each(["collect-cancel", "collect-deadline", "test-cancel", "test-deadline", "
     });
     const daemon = spawn(process.execPath, [
       ...(denied ? ["--import", deniedSignals] : []),
-      fileURLToPath(new URL("../../../scripts/shiba-local-daemon.mjs", import.meta.url)),
+      fileURLToPath(new URL("../../../scripts/shiba-local-daemon.ts", import.meta.url)),
       ...(denied ? [] : ["--once"]),
     ], {
       env: { ...process.env, HOME: operatorHome, PATH: `${bin}:${process.env.PATH}`,

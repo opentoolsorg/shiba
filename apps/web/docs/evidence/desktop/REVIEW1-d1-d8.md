@@ -1,7 +1,7 @@
 # REVIEW1 — D1–D8 static security review (pre-wiring pass)
 
 Reviewer: worker-4 · task 10 · read-only, no code changed.
-Scope: apps/desktop/src/* + scripts/shiba-local-daemon.mjs diff.
+Scope: apps/desktop/src/* + scripts/shiba-local-daemon.ts diff.
 State note: main.ts:224 still awaits leader wiring of supervisor/tray/poller/updater and registerDesktopIpc — daemon IPC channels exist in pairing.ts but are not yet registered in main.ts. Re-verify handler registration in the final pass.
 
 ## Verdict table

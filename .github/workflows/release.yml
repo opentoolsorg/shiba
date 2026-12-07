@@ -40,7 +40,7 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_CHANNEL: ${{ inputs.channel }}
         run: |
-          node scripts/release.mjs plan "$RELEASE_VERSION" "$RELEASE_CHANNEL" > "$RUNNER_TEMP/release-plan"
+          node scripts/release.ts plan "$RELEASE_VERSION" "$RELEASE_CHANNEL" > "$RUNNER_TEMP/release-plan"
           release_tag=$(sed -n 's/^tag=//p' "$RUNNER_TEMP/release-plan")
           release_title=$(sed -n 's/^title=//p' "$RUNNER_TEMP/release-plan")
           release_prerelease=$(sed -n 's/^prerelease=//p' "$RUNNER_TEMP/release-plan")
@@ -53,11 +53,11 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_CHANNEL: ${{ inputs.channel }}
-        run: node scripts/release.mjs stamp "$RELEASE_VERSION" "$RELEASE_CHANNEL"
+        run: node scripts/release.ts stamp "$RELEASE_VERSION" "$RELEASE_CHANNEL"
       - name: Validate release content before tagging
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: node scripts/release.mjs check "$RELEASE_VERSION" pre-tag
+        run: node scripts/release.ts check "$RELEASE_VERSION" pre-tag
       - name: Commit and tag the release
         run: |
           git -c user.name="github-actions[bot]" \
@@ -73,8 +73,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          node scripts/release.mjs check "$RELEASE_VERSION" post-tag
-          node scripts/release.mjs notes "$RELEASE_VERSION" > /tmp/notes.md
+          node scripts/release.ts check "$RELEASE_VERSION" post-tag
+          node scripts/release.ts notes "$RELEASE_VERSION" > /tmp/notes.md
           release_flags=(--latest)
           if [ "$RELEASE_PRERELEASE" = "true" ]; then release_flags=(--prerelease); fi
           gh release create "$RELEASE_TAG" \
@@ -86,7 +86,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          node scripts/build-source-release.mjs "$RELEASE_VERSION" "$RUNNER_TEMP/release-dist" | tee "$RUNNER_TEMP/source-artifact"
+          node scripts/build-source-release.ts "$RELEASE_VERSION" "$RUNNER_TEMP/release-dist" | tee "$RUNNER_TEMP/source-artifact"
           artifact_sha=$(sed -n 's/^sha256=//p' "$RUNNER_TEMP/source-artifact")
           test -n "$artifact_sha"
           artifact="$RUNNER_TEMP/release-dist/shiba-source-v$RELEASE_VERSION.tar.gz"

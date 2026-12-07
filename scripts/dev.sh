@@ -2,4 +2,4 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-exec node scripts/shiba.mjs dev "$@"
+exec node scripts/shiba.ts dev "$@"

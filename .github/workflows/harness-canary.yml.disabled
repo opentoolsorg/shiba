@@ -60,7 +60,7 @@ jobs:
           SHIBA_CANARY_IMAGE_INPUTS_SHA256: ${{ vars.SHIBA_CANARY_IMAGE_INPUTS_SHA256 }}
         run: |
           test "$(node -p process.versions.node)" = 24.22.3
-          node scripts/harness-canary-probe.mjs image "$RUNNER_TEMP/canary-image.json"
+          node scripts/harness-canary-probe.ts image "$RUNNER_TEMP/canary-image.json"
           node -p '"report=" + JSON.stringify(require(process.argv[1]))' "$RUNNER_TEMP/canary-image.json" >> "$GITHUB_OUTPUT"
 
   models:
@@ -86,7 +86,7 @@ jobs:
           SHIBA_CANARY_GOOGLE_KEY: ${{ secrets.SHIBA_CANARY_GOOGLE_KEY }}
           SHIBA_CANARY_XAI_KEY: ${{ secrets.SHIBA_CANARY_XAI_KEY }}
         run: |
-          node scripts/harness-canary-probe.mjs models "$RUNNER_TEMP/canary-models.json"
+          node scripts/harness-canary-probe.ts models "$RUNNER_TEMP/canary-models.json"
           node -p '"report=" + JSON.stringify(require(process.argv[1]))' "$RUNNER_TEMP/canary-models.json" >> "$GITHUB_OUTPUT"
 
   report:
@@ -111,7 +111,7 @@ jobs:
           IMAGE_REPORT: ${{ needs.image.outputs.report }}
           MODEL_REPORT: ${{ needs.models.outputs.report }}
         run: |
-          node scripts/harness-canary-incidents.mjs evaluate "$RUNNER_TEMP/shiba-harness-canary.json"
+          node scripts/harness-canary-incidents.ts evaluate "$RUNNER_TEMP/shiba-harness-canary.json"
           node -p '"report=" + JSON.stringify(require(process.argv[1]))' "$RUNNER_TEMP/shiba-harness-canary.json" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -144,4 +144,4 @@ jobs:
           SHIBA_CANARY_ISSUES_TOKEN: ${{ github.token }}
         run: |
           printf '%s\n' "$CANARY_REPORT" > "$RUNNER_TEMP/shiba-harness-canary.json"
-          node scripts/harness-canary-incidents.mjs record "$RUNNER_TEMP/shiba-harness-canary.json"
+          node scripts/harness-canary-incidents.ts record "$RUNNER_TEMP/shiba-harness-canary.json"

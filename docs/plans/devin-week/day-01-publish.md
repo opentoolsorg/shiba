@@ -33,7 +33,7 @@ If any check differs, stop and report the difference before starting — the day
 | L1 | **human** | 30 min | — | — | tag `v0.1.0`, published package |
 | L2 | agent | 2 h | L1 | `d1/l2-verify-artifact` | `docs/verification/install-2026-12-03.md` |
 | L3 | agent | 2 h | — | `d1/l3-node-floor` | 4 docs fixed |
-| L4 | agent | 3 h | L3 | `d1/l4-drift-check` | `scripts/check-node-docs.mjs`, `check:ci` |
+| L4 | agent | 3 h | L3 | `d1/l4-drift-check` | `scripts/check-node-docs.ts`, `check:ci` |
 | L5 | agent | 2 h | L4 | `d1/l5-docs-sweep` | docs sweep |
 
 L3 starts immediately, in parallel with the human publish. L1 and L3 touch disjoint files, so this is the only safe parallel window before L2 lands.
@@ -47,7 +47,7 @@ L3 starts immediately, in parallel with the human publish. L1 and L3 touch disjo
 2. Repo settings -> Secrets -> Actions -> NPM_TOKEN (used at .github/workflows/release.yml:101).
 3. Actions -> Release -> Run workflow: version=0.1.0, channel=stable.
    The job stamps CHANGELOG.md, root package.json and packages/selfhost/package.json
-   (scripts/release.mjs:124-128), commits, tags, creates the GitHub release, builds
+   (scripts/release.ts:124-128), commits, tags, creates the GitHub release, builds
    shiba-source-v0.1.0.tar.gz + .sha256, then npm publish --access public --provenance.
 4. Verify: git tag lists v0.1.0; registry returns 200.
 ```
@@ -93,7 +93,7 @@ Leave `self-hosting.md:20` alone (already correct). Sweep the same docs for pnpm
 
 ### D1-L4 — Drift check · agent · 3 h · depends L3
 
-New `scripts/check-node-docs.mjs`:
+New `scripts/check-node-docs.ts`:
 
 1. Read `engines.node` from the root `package.json`.
 2. Scan `apps/web/src/content/docs/docs/*.md` for `/Node(?:\.js)?\s*(\d+\.\d+\.\d+)/`.
@@ -163,4 +163,4 @@ git checkout -- apps/web/src/content/docs/docs/deployment.md
 
 ## 8. Handoff to Day 2
 
-Day 2 consumes: the published version string, the exact install command that worked, and the list of manual steps from the release/install path that `scripts/setup.mjs` still does not automate. Write those three things at the top of the install doc — Day 2-L1 reads them, not this file.
+Day 2 consumes: the published version string, the exact install command that worked, and the list of manual steps from the release/install path that `scripts/setup.ts` still does not automate. Write those three things at the top of the install doc — Day 2-L1 reads them, not this file.

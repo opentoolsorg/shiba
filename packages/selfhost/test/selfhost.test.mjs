@@ -62,12 +62,12 @@ test("tar extraction strips the release root and writes normal files", () => {
     const archive = gz([
       { name: "shiba-0.2.0/", type: "dir" },
       { name: "shiba-0.2.0/package.json", body: '{"name":"shiba"}' },
-      { name: "shiba-0.2.0/scripts/setup.mjs", body: "console.log('setup')", mode: 0o755 },
+      { name: "shiba-0.2.0/scripts/setup.ts", body: "console.log('setup')", mode: 0o755 },
     ]);
     const entries = extractTarGz(archive, join(dir, "out"));
     assert.deepEqual(
       entries.map((entry) => entry.path),
-      ["package.json", "scripts/setup.mjs"],
+      ["package.json", "scripts/setup.ts"],
     );
     assert.equal(readFileSync(join(dir, "out/package.json"), "utf8"), '{"name":"shiba"}');
   } finally {

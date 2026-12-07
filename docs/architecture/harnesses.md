@@ -131,7 +131,7 @@ separate credential and runner isolation approvals.
 
 Vendor and model names belong in harness/model/provider adapters. The operation,
 MCP gateway/catalog, employee policy, runtime-store, and delegation cores are
-kept vendor-neutral by `scripts/check-vendor-boundaries.mjs`, wired into
+kept vendor-neutral by `scripts/check-vendor-boundaries.ts`, wired into
 `pnpm lint:imports`. That check is a ratchet for the migrated core seams; broad
 legacy orchestrator and routing modules still require inventory and migration
 before a repository-wide vendor-name ban would be honest.

@@ -13,7 +13,7 @@ import {
   createSessionManager,
   readEventLog,
   runSessionJob,
-} from "../../../scripts/agent-harness.mjs";
+} from "../../../scripts/agent-harness.ts";
 import { AGENT_HARNESS_SOURCE } from "../src/harness/agent-harness-source.js";
 import { claudeCodeHarness } from "../src/harness/claude-code.js";
 import { parseCodexEvent } from "../src/harness/codex.js";
@@ -542,7 +542,7 @@ describe("session stdout", () => {
 describe("sandbox and local wiring", () => {
   it("embeds the same script the daemon imports", async () => {
     const source = await readFile(
-      new URL("../../../scripts/agent-harness.mjs", import.meta.url),
+      new URL("../../../scripts/agent-harness.ts", import.meta.url),
       "utf8",
     );
     expect(AGENT_HARNESS_SOURCE).toBe(source);

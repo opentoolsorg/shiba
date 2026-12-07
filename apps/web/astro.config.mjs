@@ -20,7 +20,7 @@ const nimbusConfig = defineNimbusConfig({
   ] },
 });
 
-// Static site built to dist/ then merged into public/ (see scripts/assemble-public.mjs).
+// Static site built to dist/ then merged into public/ (see scripts/assemble-public.ts).
 // Static output is Astro's default; no adapter, no SSR.
 export default defineConfig({
 	site: 'https://tryshiba.dev',

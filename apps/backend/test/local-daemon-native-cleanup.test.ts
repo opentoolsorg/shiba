@@ -148,7 +148,7 @@ it.each(["confirmed", "kill-denied", "stop-during-startup", "owned-termination",
     unrelated.stdout.once("data", (chunk) => resolve(Number(String(chunk).trim())));
   });
   const daemon = spawn(process.execPath, ["--import", preloader,
-    fileURLToPath(new URL("../../../scripts/shiba-local-daemon.mjs", import.meta.url)), ...(denyKill || startupStop || ownedTermination ? ["--poll", "500"] : ["--once"]),
+    fileURLToPath(new URL("../../../scripts/shiba-local-daemon.ts", import.meta.url)), ...(denyKill || startupStop || ownedTermination ? ["--poll", "500"] : ["--once"]),
   ], {
     env: { ...process.env, HOME: operatorHome, PATH: `${bin}:${process.env.PATH}`,
       SHIBA_LOCAL_RUN_ROOT: path.join(root, "run"), SHIBA_WORKER_URL: `http://127.0.0.1:${address.port}`,

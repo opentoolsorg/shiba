@@ -24,7 +24,7 @@ Alchemy deploys create a second Access application (`MachineBypass`) that covers
 2. Copy the connect command. It looks like this:
 
    ```sh
-   SHIBA_PAIRING_TOKEN='<token>' node scripts/shiba-local-daemon.mjs --connect https://shiba.example.com --pair
+   SHIBA_PAIRING_TOKEN='<token>' node scripts/shiba-local-daemon.ts --connect https://shiba.example.com --pair
    ```
 
 3. Run it from a checkout of this repository on the machine you want to pair.
@@ -45,7 +45,7 @@ The same rule covers the personal pairing code used for personal-subscription ex
 
 ## Outbound Agent Host control-plane slice
 
-The repository also contains the first outbound Agent Host lane for a user-controlled Mac or VPS. It uses the same `shiba-local-daemon.mjs` process with `SHIBA_AGENT_HOST=1`, but replaces the deployment-wide adapter bearer with a per-device Ed25519 key, a single-use pairing code, operator comparison of a three-word phrase, and fifteen-minute renewable credentials. All traffic is outbound HTTPS; the daemon opens no inbound listener.
+The repository also contains the first outbound Agent Host lane for a user-controlled Mac or VPS. It uses the same `shiba-local-daemon.ts` process with `SHIBA_AGENT_HOST=1`, but replaces the deployment-wide adapter bearer with a per-device Ed25519 key, a single-use pairing code, operator comparison of a three-word phrase, and fifteen-minute renewable credentials. All traffic is outbound HTTPS; the daemon opens no inbound listener.
 
 This slice is currently API/CLI-first rather than a finished dashboard pairing flow. An operator can mint a pairing code through `POST /api/agent-hosts/pairing-codes`, approve the exact host with `POST /api/agent-hosts/<hostId>/approve` after comparing the phrase and choosing absolute folder roots, and revoke it through the existing fleet revoke action or `POST /api/agent-hosts/<hostId>/revoke`. Unlike legacy pairing tokens, Agent Host pairing requires `PAIRING_SECRET` to be at least 32 characters; it does not fall back to `LOCAL_ADAPTER_TOKEN` because that would confuse machine and deployment authority.
 
@@ -62,7 +62,7 @@ export SHIBA_LOCAL_EXECUTOR=docker
 # optional overrides:
 # export SHIBA_RUNNER_IMAGE=shiba-sandbox:local
 # export SHIBA_DOCKER_BINARY=/path/to/docker
-node scripts/shiba-local-daemon.mjs --once   # or the normal long-running command
+node scripts/shiba-local-daemon.ts --once   # or the normal long-running command
 ```
 
 The operator key stays in the daemon host process. The daemon creates one internal Docker network per run, binds a provider egress proxy on that network's gateway, and launches setup, harness, and test commands in containers that drop Linux capabilities, disallow privilege escalation, run as the host uid/gid where available, and mount only the per-run directory. Containers receive `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` as `shiba-dummy-key` and a base URL on the isolated network gateway pointing at the host-side proxy. The proxy requires a per-run opaque capability path, allows only pinned inference API path prefixes, and removes container-supplied credential headers/query keys before attaching the real key.
@@ -203,6 +203,6 @@ Return to [Remote access](/docs/remote-access/).
 | Pairing command or daemon logs show HTML | Add an Access **Bypass** (or equivalent) for `<your-host>/api/local/*` so the daemon reaches the Worker API, not the IdP login page. |
 | Fleet list empty but tray says connected | Wait for the next heartbeat (up to ~30s) and fleet poll (10s). Revoke stale rows if you reinstalled without revoking. |
 | Local run queued but never starts | Pair only one machine for testing; choose **Local (Paired computer)** and the correct hostname in the composer so `targetMachineId` matches. Approve on the dashboard card — notifications only open Approvals. |
-| **Another daemon is running** | Stop a CLI `shiba-local-daemon.mjs` or another Shiba Desktop instance; only one process may hold `daemon.lock`. |
+| **Another daemon is running** | Stop a CLI `shiba-local-daemon.ts` or another Shiba Desktop instance; only one process may hold `daemon.lock`. |
 
 For the full manual acceptance checklist (signing, fuses, notifications), see `VERIFICATION/desktop.md` at the repository root.

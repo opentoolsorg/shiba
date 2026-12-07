@@ -23,7 +23,7 @@ from the earlier source snapshot.
   in the background, with one in-flight cleanup per actor and recovery after
   failure. The focused cleanup/runtime regression suite passed **152 tests**.
 - Ignored Morph vendor skills can now be restored with the tracked
-  `scripts/setup-morph-skills.mjs`. Five manual checks cover fresh/repeated
+  `scripts/setup-morph-skills.ts`. Five manual checks cover fresh/repeated
   restoration, archive integrity failure, preservation of customized skills,
   and symlink refusal. The restored provenance is valid JSON.
 - Independent review fixed v1 approval ownership and dashboard organization

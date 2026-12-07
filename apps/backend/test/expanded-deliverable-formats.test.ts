@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const daemonHelper = new URL("../../../scripts/local-deliverables.mjs", import.meta.url);
+const daemonHelper = new URL("../../../scripts/local-deliverables.ts", import.meta.url);
 const { captureExpectedDeliverables } = await import(daemonHelper.href) as {
   captureExpectedDeliverables(root: string, paths: string[]): Promise<CapturedFile[]>;
 };

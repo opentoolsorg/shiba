@@ -1,6 +1,6 @@
 # REVIEW2 — D1–D8 final pass on wired main.ts
 
-Reviewer: worker-4 · task 13 · read-only. Scope: apps/desktop/src/{main,pairing,preload,tray,supervisor,controller,approvals-poller,run-notify,updater,navigation,logs}.ts + setup.js + electron-builder.yml + scripts/shiba-local-daemon.mjs diff.
+Reviewer: worker-4 · task 13 · read-only. Scope: apps/desktop/src/{main,pairing,preload,tray,supervisor,controller,approvals-poller,run-notify,updater,navigation,logs}.ts + setup.js + electron-builder.yml + scripts/shiba-local-daemon.ts diff.
 
 ## IPC channel → sender check (re-check #1)
 

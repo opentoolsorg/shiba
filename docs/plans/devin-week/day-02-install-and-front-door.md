@@ -29,7 +29,7 @@ Day 1's install doc must name every step that is still manual. Open it first:
 
 | Lane | Owner | Budget | Blocked by | Branch | Produces |
 |---|---|---|---|---|---|
-| L1 | agent | 6 h | Day 1 | `d2/l1-bootstrap` | `scripts/setup.mjs`, `self-hosting.md` |
+| L1 | agent | 6 h | Day 1 | `d2/l1-bootstrap` | `scripts/setup.ts`, `self-hosting.md` |
 | L2 | agent | 2 h | L1 | `d2/l2-prereqs` | prerequisites table |
 | L3 | agent | 3 h | — | `d2/l3-hero` | `index.astro`, `MarketingNav.astro` |
 | L4 | agent | 4 h | — | `d2/l4-pricing` | `/pricing` |
@@ -42,7 +42,7 @@ L3, L4 and L5 are independent of the bootstrap work and should start at H0. L1 i
 
 ### D2-L1 — Idempotent bootstrap with a dry run · agent · 6 h
 
-Audit `scripts/setup.mjs` against the manual steps Day 1 documented, then automate each with an existence check:
+Audit `scripts/setup.ts` against the manual steps Day 1 documented, then automate each with an existence check:
 
 | Resource | Check before create |
 |---|---|

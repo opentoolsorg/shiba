@@ -1,9 +1,9 @@
 /**
  * Alchemy v2 deploy definition — mirrors `apps/backend/wrangler.jsonc`
  * (the binding/source-of-truth contract). Edit wrangler first, then align
- * this file; CI runs `node scripts/check-alchemy-drift.mjs`.
+ * this file; CI runs `node scripts/check-alchemy-drift.ts`.
  *
- * Primary deploy: `pnpm deploy:alchemy`. Rollback: `node scripts/deploy.mjs
+ * Primary deploy: `pnpm deploy:alchemy`. Rollback: `node scripts/deploy.ts
  * --stage=prod --wrangler` (see docs/DEPLOY.md).
  *
  * wrangler.jsonc -> props mapping:
@@ -165,7 +165,7 @@ const MachineBypass = manageAccess
     })
   : undefined;
 
-// Hoisted so the stack can print its id: scripts/mint-token.mjs writes tokens into it.
+// Hoisted so the stack can print its id: scripts/mint-token.ts writes tokens into it.
 const AgentTokens = Cloudflare.KV.Namespace("AGENT_TOKENS", {
   title: `shiba-agent-tokens${resSuffix}`,
 });
@@ -524,7 +524,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     // Email Routing catch-all domain through the deploy environment.
     EMPLOYEE_EMAIL_DOMAIN: "",
     // T56 (PLAN.md §20): the shipped role pin, as a LITERAL env member — the
-    // drift guard compares declared vars by value (scripts/check-alchemy-drift.mjs),
+    // drift guard compares declared vars by value (scripts/check-alchemy-drift.ts),
     // so a configVars() spread would read as an absent var.
     //   orchestrator → codex-subscription + openai-subscription/gpt-6.2-sol
     //                  (the operator's ChatGPT plan; auth rides

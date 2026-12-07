@@ -11,7 +11,7 @@ import { handleReasonNetwork } from "../src/reason-network/routes.js";
 import { createReasonNetworkGrant, listReasonNetworkGrants, revokeReasonNetworkGrant } from "../src/reason-network/approval-store.js";
 import { handleReasonNetworkCompanion } from "../src/reason-network/companion-routes.js";
 import { handleLocalAdapter } from "../src/local-routes.js";
-import { createReasonNetworkCompanion } from "../../../scripts/reason-network-companion.mjs";
+import { createReasonNetworkCompanion } from "../../../scripts/reason-network-companion.ts";
 import { D1ReasonNetworkOperationStore, REASON_NETWORK_RECOVERY_WINDOW_MS } from "../src/reason-network/operation-store.js";
 
 const MACHINE="paired-machine-1";

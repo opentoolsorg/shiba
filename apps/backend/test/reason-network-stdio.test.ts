@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { expect, it } from "vitest";
 
 const exec = promisify(execFile);
-const COMPANION = pathToFileURL(fileURLToPath(new URL("../../../scripts/reason-network-companion.mjs", import.meta.url))).href;
+const COMPANION = pathToFileURL(fileURLToPath(new URL("../../../scripts/reason-network-companion.ts", import.meta.url))).href;
 
 it.each(["request", "notification"])("handles a %s EPIPE after the writable check without crashing its host", async (mode) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "shiba-mcp-pipe-"));

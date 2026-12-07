@@ -66,7 +66,7 @@ jobs:
         # vars with keep_vars.
         run: |
           if [ "$DEPLOY_OPERATION" = "plan" ]; then
-            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --wrangler --plan
+            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler --plan
           else
-            node scripts/deploy.mjs --stage="$ALCHEMY_STAGE" --wrangler
+            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
           fi

@@ -22,7 +22,7 @@ pnpm lint
 pnpm test
 pnpm docs:check
 pnpm build
-node scripts/check-dev-vars-example.mjs
+node scripts/check-dev-vars-example.ts
 npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 ```
 
@@ -43,7 +43,7 @@ Write technical claims from `apps/backend/src/`, `apps/backend/wrangler.jsonc`, 
 The combined build builds the dashboard and documentation, merges
 `apps/frontend/dist/client` then `apps/web/dist` into `public/` (the second
 copy wins on name collisions), and verifies the assembled site.
-Source: root `package.json`, `apps/frontend/vite.config.ts`, and `scripts/assemble-public.mjs`.
+Source: root `package.json`, `apps/frontend/vite.config.ts`, and `scripts/assemble-public.ts`.
 
 ## Review and publication
 
