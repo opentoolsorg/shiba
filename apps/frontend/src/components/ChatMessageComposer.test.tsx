@@ -53,15 +53,15 @@ describe("ChatMessageComposer", () => {
     const onChange = vi.fn();
     const props = { onChange, onSubmit, onStop: vi.fn(), onRetry: vi.fn(), onPrepareWork, busy: false, streaming: false, failed: false };
     const view = render(<ChatMessageComposer value="Review the release plan" {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
     expect(onPrepareWork).toHaveBeenCalledOnce();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Review the release plan");
-    expect(screen.getByRole("button", { name: "Review as work" }).title).toContain("Execution requires human approval");
+    expect(screen.getByRole("button", { name: "Turn into task" }).title).toContain("Execution requires human approval");
     for (const state of [{ value: "" }, { value: "Draft", busy: true }, { value: "Draft", streaming: true }]) {
       view.rerender(<ChatMessageComposer {...props} {...state} />);
-      expect((screen.getByRole("button", { name: "Review as work" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole("button", { name: "Turn into task" }) as HTMLButtonElement).disabled).toBe(true);
     }
   });
 

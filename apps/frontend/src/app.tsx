@@ -18,7 +18,7 @@ import {
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
-import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -77,7 +77,6 @@ import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
 import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
-import { ConversationModeSwitch } from "./components/ConversationModeSwitch";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import {
@@ -6202,16 +6201,16 @@ export function App(): React.JSX.Element {
                                 }
                               />
                             ) : null}
-                            <ConversationModeSwitch
-                              value={conversationMode}
-                              onChange={setConversationMode}
-                              disabled={
-                                !runtimeMainEmployee &&
-                                (chat.isStreaming ||
-                                  chat.status === "streaming" ||
-                                  chat.status === "submitted")
-                              }
-                            />
+                            {conversationMode === "work" ? (
+                              <button
+                                type="button"
+                                onClick={() => setConversationMode("chat")}
+                                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
+                              >
+                                <ArrowLeft className="size-4" aria-hidden="true" />
+                                Back to chat
+                              </button>
+                            ) : null}
                           </>
                         }
                         actions={[
@@ -6380,6 +6379,7 @@ export function App(): React.JSX.Element {
                             variant="main"
                             draft={task}
                             onDraftChange={setTask}
+                            onPrepareWork={() => setConversationMode("work")}
                             employeeNames={employeeNameById}
                             employee={{
                               ...chatAgent,

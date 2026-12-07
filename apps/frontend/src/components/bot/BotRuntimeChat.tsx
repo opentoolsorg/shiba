@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Activity, Bot, Check, ChevronDown, Copy, Eraser, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
@@ -85,13 +85,15 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, employeeNames, employee }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
   variant?: "panel" | "main";
   draft?: string;
   onDraftChange?: (value: string) => void;
+  /** Opens the task review for the current draft; nothing runs until a human approves it. */
+  onPrepareWork?: () => void;
   employeeNames?: Readonly<Record<string, string>>;
   employee?: { id: string; name: string; slug?: string; role?: EmployeeRole; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
 }) {
@@ -486,6 +488,18 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <div className="flex flex-wrap items-center gap-2 px-3 pb-1.5 pt-0.5">
               <span className="hidden font-mono text-[12px] text-[var(--muted-foreground-3)] sm:inline-flex">{contextPercent}% context · {draft.length.toLocaleString()}/{EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()}</span>
               <div className="ml-auto flex flex-wrap items-center gap-1">
+                {onPrepareWork ? (
+                  <button
+                    type="button"
+                    onClick={onPrepareWork}
+                    disabled={busy || activeExecution !== null || !draft.trim()}
+                    title="Review the employee, target and instructions before anything runs. Execution requires human approval."
+                    className={`${QUIET_BUTTON} gap-1.5 px-2 text-[12px] disabled:opacity-50 sm:min-h-8 touch:min-h-11`}
+                  >
+                    <ListChecks className="size-3.5" aria-hidden="true" />
+                    Turn into task
+                  </button>
+                ) : null}
                 {confirmingClear ? (
                   <>
                     <button type="button" disabled={busy || activeExecution !== null} onClick={() => void clear()} className="min-h-11 rounded-full border border-[var(--destructive)] px-3 text-[12px] font-medium text-[var(--destructive)] disabled:opacity-50">Confirm clear</button>

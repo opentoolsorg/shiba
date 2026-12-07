@@ -58,8 +58,14 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   const [roleQuery, setRoleQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null } | null>(null);
+  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null; step: OutcomeStepId } | null>(null);
   const [conflict, setConflict] = useState(false);
+  // Edit answer exists only for failures of an actual question answer; navigation or source-selection
+  // failures carry no composer text, and restoring their summary would clobber unsent input.
+  const pendingIsAnswer = pending?.update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
+    const field = QUESTIONS[item].field;
+    return field && Object.hasOwn((pending.update as { draftTask?: Record<string, unknown> }).draftTask ?? {}, field);
+  });
   const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -111,7 +117,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true); setError(null); setConflict(false);
-    setPending({ update, summary, scope: answerScope });
+    setPending({ update, summary, scope: answerScope, step });
     try {
       await onUpdate(update);
       const savedAnswer = update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
@@ -264,7 +270,16 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
           </article>
           </>}
           {error ? <section aria-label="Setup recovery" className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
-            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button><button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, pending.summary); setInput(pending.summary); setPending(null); setError(null); setConflict(false); window.setTimeout(() => inputRef.current?.focus()); }} className={BUTTON}>Edit answer</button><button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
+            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button>{pendingIsAnswer ? <button type="button" disabled={busy} onClick={() => {
+                // Edit belongs to the question the answer was written for: navigate back to it first,
+                // so the restored text can never be saved under a different question.
+                if (pending.scope) writeDraft(pending.scope, pending.summary);
+                setInput(pending.summary);
+                const target = pending.step;
+                setPending(null); setError(null); setConflict(false);
+                if (target !== step) void perform({ action: "save-draft", draftTask: { currentStep: target } }, `Return to ${QUESTIONS[target].label.toLowerCase()}`);
+                window.setTimeout(() => inputRef.current?.focus());
+              }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
           <div ref={endRef} />
