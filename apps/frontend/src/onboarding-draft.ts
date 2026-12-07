@@ -23,17 +23,21 @@ export function goalSuggestionsFor(role: string, help: string): string[] {
   return lead ? [lead, ...ONBOARDING_GOAL_CHOICES.filter((choice) => choice !== lead)] : [...ONBOARDING_GOAL_CHOICES];
 }
 
-const NAME_LEAD = /^(?:you\s+can\s+call\s+me|you\s+may\s+call\s+me|just\s+call\s+me|please\s+call\s+me|call\s+me|i\s*'?\s*m|i\s+am|im|my\s+name\s+is|my\s+name'?s|name'?s|it'?s|this\s+is|i\s+go\s+by)(?:\s+|$)/i;
+const NAME_LEAD = /^(?:you\s+can\s+call\s+me|you\s+may\s+call\s+me|just\s+call\s+me|please\s+call\s+me|call\s+me|i\s+am|i'm|my\s+name\s+is|my\s+name'?s|name'?s|it'?s|this\s+is|i\s+go\s+by)(?:\s+|$)/i;
+/* Bare "im" is only conversational in lowercase; capitalized "Im" can be part of a real name. */
+const NAME_LEAD_LOWER = /^im(?:\s+|$)/;
 
 /** Turns a conversational answer into a display name: "You can call me ada." becomes "Ada". */
 export function normalizeOnboardingName(raw: string): string {
   let value = raw.trim().replace(/\s+/g, " ");
-  value = value.replace(/^(?:hi|hey|hello|yo)\b[\s,!.]*(?:there\b[\s,!.]*)?/i, "");
-  value = value.replace(NAME_LEAD, "");
+  value = value.replace(/^(?:hi|hey|hello|yo)(?=$|[\s,!.])[\s,!.]*(?:there\b[\s,!.]*)?/i, "");
+  value = value.replace(NAME_LEAD, "").replace(NAME_LEAD_LOWER, "");
   value = value.replace(/\s*(?:,|\bbut\b|\band\b|\bthough\b).*$/i, "");
   value = value.replace(/\s+(?:please|thanks|thank\s+you)$/i, "").replace(/[.!?;:"'`]+$/g, "").replace(/^["'`]+/, "");
-  const words = value.split(" ").filter(Boolean).slice(0, 3);
-  return words.map((word) => (word === word.toLowerCase() ? word[0]!.toUpperCase() + word.slice(1) : word)).join(" ").slice(0, 60);
+  const words = value.split(" ").filter(Boolean);
+  // Mixed-case input is a name as its owner writes it; only all-lowercase answers get title-cased.
+  const typed = words.some((word) => /\p{Lu}/u.test(word));
+  return (typed ? words : words.map((word) => word[0]!.toUpperCase() + word.slice(1))).join(" ").slice(0, 60);
 }
 
 /** Browser mirror of the authenticated onboarding-progress DTO. No execution authority. */

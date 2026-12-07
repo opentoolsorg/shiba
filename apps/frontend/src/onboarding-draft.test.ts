@@ -16,6 +16,10 @@ describe("normalizeOnboardingName", () => {
     ["Ada Lovelace", "Ada Lovelace"],
     ["just call me ada please", "Ada"],
     ["i go by ada lovelace hopper", "Ada Lovelace Hopper"],
+    ["Im Soo-jung", "Im Soo-jung"],
+    ["Yo-Yo Ma", "Yo-Yo Ma"],
+    ["im ada", "Ada"],
+    ["Ada Lovelace Countess of Code", "Ada Lovelace Countess of Code"],
   ])("normalizes %j to %j", (raw, expected) => {
     expect(normalizeOnboardingName(raw)).toBe(expected);
   });
