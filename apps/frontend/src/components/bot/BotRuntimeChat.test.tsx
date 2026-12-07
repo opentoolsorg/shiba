@@ -198,8 +198,8 @@ describe("BotRuntimeChat", () => {
       throw new Error(`unexpected fetch ${path}`);
     }));
     render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Clear runtime conversation" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear all messages" }));
     await waitFor(() => expect(clearBodies).toEqual([{ conversationId: "thread-1" }]));
   });
 
