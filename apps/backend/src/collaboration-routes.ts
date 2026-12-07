@@ -61,6 +61,7 @@ import { resolveRequestIdentity } from "./request-auth.js";
 import { queueCollaborationRun } from "./runs-routes.js";
 import { hasEmployeeRunToolGrants, isSupportedEmployeeToolScope, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { signInternalRequest } from "./edge-identity.js";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import { bindCollaborationContextApproval, freezeCollaborationContext, isCollaborationContextCurrent, prepareCollaborationEmployeeContext, prepareCollaborationHumanAssignment, readCollaborationHumanAssignment } from "./collaboration-context.js";
 import { consumeSlackCoworkerSubmission, bindSlackCoworkerApproval } from "./slack-coworker-execution.js";
 import { createCollaborationMemory, listCollaborationMemory, revokeCollaborationMemory } from "./collaboration-memory.js";
@@ -175,11 +176,9 @@ async function handoffExecutor(
   const matches: string[] = [];
   for (const name of candidates) {
     const stub = await getAgentByName(env.WorkOrchestrator, name);
-    const approvals = await stub.fetch("https://internal/api/approvals");
-    if (!approvals.ok) continue;
-    const body = await approvals.json() as { approvals?: Array<{ approvalId: string; collaborationHandoffId?: string }>; decided?: Array<{ approvalId: string; collaborationHandoffId?: string }> };
-    const approval = [...(body.approvals ?? []), ...(body.decided ?? [])]
-      .find(item => item.approvalId === handoff.approvalId);
+    const read = await readOrchestratorApproval(stub, handoff.approvalId);
+    if (read.status === "unavailable") continue;
+    const approval = read.status === "found" ? read.approval : undefined;
     if (approval && approval.collaborationHandoffId !== handoff.handoffId) continue;
     const runResponse = await stub.fetch(`https://internal/api/runs/${encodeURIComponent(handoff.runId)}`);
     if (runResponse.ok) {
@@ -676,20 +675,11 @@ export async function handleCollaboration(
             const executor = await handoffExecutor(env, handoff, resolvedUserId);
             if (!executor) return { ...handoff, execution: { unavailable: true, runStatus: "unknown", error: "The historical executor owner has not been verified. Sign in as the requesting owner to reconcile it." } };
             const owner = await getAgentByName(env.WorkOrchestrator, executor);
-            const [approvalResponse, runResponse] = await Promise.all([
-              owner.fetch("https://internal/api/approvals"),
+            const [approvalRead, runResponse] = await Promise.all([
+              readOrchestratorApproval(owner, handoff.approvalId),
               owner.fetch(`https://internal/api/runs/${encodeURIComponent(handoff.runId)}`),
             ]);
-            const approvalBody = approvalResponse.ok
-              ? ((await approvalResponse.json().catch(() => ({}))) as {
-                  approvals?: Array<{ approvalId: string; status: string }>;
-                  decided?: Array<{ approvalId: string; status: string }>;
-                })
-              : {};
-            const approval = [
-              ...(approvalBody.approvals ?? []),
-              ...(approvalBody.decided ?? []),
-            ].find((item) => item.approvalId === handoff.approvalId);
+            const approval = approvalRead.status === "found" ? approvalRead.approval : undefined;
             const runBody = runResponse.ok
               ? ((await runResponse.json().catch(() => ({}))) as {
                   run?: {

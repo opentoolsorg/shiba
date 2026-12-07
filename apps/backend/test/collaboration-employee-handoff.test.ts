@@ -110,13 +110,8 @@ vi.mock("agents/routing", () => ({
           outcomeUnknown: false,
         });
       }
-      if (url.pathname === "/api/approvals") {
-        const item = { approvalId: "approval-employee-1", status: state.approvalStatus };
-        return Response.json(
-          state.approvalStatus === "pending"
-            ? { approvals: [item], decided: [] }
-            : { approvals: [], decided: [item] },
-        );
+      if (url.pathname === "/api/approvals/approval-employee-1") {
+        return Response.json({ approval: { approvalId: "approval-employee-1", status: state.approvalStatus } });
       }
       if (
         url.pathname.startsWith("/api/runs/") &&

@@ -40,8 +40,8 @@ vi.mock("agents/routing", async (original) => ({
   ...(await original<typeof import("agents/routing")>()),
   getAgentByName: async () => ({
     fetch: async (request: Request) =>
-      new URL(request.url).pathname === "/api/approvals"
-        ? Response.json({ approvals: state.approval ? [state.approval] : [], decided: [] })
+      state.approval && new URL(request.url).pathname === `/api/approvals/${state.approval.approvalId}`
+        ? Response.json({ approval: state.approval })
         : new Response("", { status: 404 }),
   }),
 }));
