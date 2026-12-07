@@ -964,14 +964,14 @@ describe("orchestrator run routes", () => {
       const events: string[] = [];
       const host = instance as unknown as {
         runControllers: Map<string, AbortController>;
-        postOutcomeUnknown: (run: DelegatedRun) => void;
+        settleTerminalRun: (run: DelegatedRun) => void;
       };
       for (const run of stale(2)) {
         const controller = new AbortController();
         controller.signal.addEventListener("abort", () => events.push(`abort:${run.runId}`));
         host.runControllers.set(run.runId, controller);
       }
-      vi.spyOn(host, "postOutcomeUnknown").mockImplementation((run) => { events.push(`post:${run.runId}`); });
+      vi.spyOn(host, "settleTerminalRun").mockImplementation((run) => { events.push(`post:${run.runId}`); });
       mocks.destroy.mockImplementation(async () => { events.push("destroy"); });
       await instance.reclaimRuns();
       const firstDestroy = events.indexOf("destroy");
