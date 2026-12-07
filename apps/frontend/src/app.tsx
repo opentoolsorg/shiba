@@ -151,7 +151,7 @@ import {
   type ConversationRoomMessage,
   useConversationRoomRealtime,
 } from "./conversation-room-realtime";
-import { useDesktopStatus } from "./desktop-status";
+import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
 import { employeeRole, employeeRoleLabel } from "./employee-templates";
 import {
@@ -5075,6 +5075,8 @@ export function App(): React.JSX.Element {
   if (firstRunProgress?.draftTaskId || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
+  // Inside the desktop shell the desktop step is already satisfied by definition.
+  if (isDesktopShell()) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
