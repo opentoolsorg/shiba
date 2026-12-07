@@ -41,15 +41,21 @@ vi.mock("./components/FirstRunWizard", () => ({ FirstRunWizard: () => null, ONBO
 vi.mock("./components/knowledge/NotesEditor", () => ({ NotesEditor: () => null }));
 vi.mock("./components/ThemeProvider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("./components/InboxTab", () => ({ InboxTab: () => <div data-testid="private-mailbox">PRIVATE-MAILBOX-CONTENT</div> }));
-vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChange, onSubmit, onExecutionTargetKindChange, onArtifactDeliverablesChange, isSubmitting, runTarget, onRunTargetChange, harness, onHarnessChange }: {
+vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChange, onSubmit, onExecutionTargetKindChange, onArtifactDeliverablesChange, isSubmitting, runTarget, onRunTargetChange, harness, onHarnessChange, onRunSetupChange, onEnvVarsChange, onAttachFiles }: {
   harness?: string; onHarnessChange?: (value: string) => void;
   runTarget?: "sandbox" | "local"; onRunTargetChange?: (value: "sandbox" | "local") => void;
   task: string; onTaskChange: (value: string) => void; onSubmit: (event: FormEvent) => void;
   onExecutionTargetKindChange?: (kind: "repository" | "artifact-workspace") => void; onArtifactDeliverablesChange?: (value: string) => void; isSubmitting?: boolean;
+  onRunSetupChange?: (value: boolean) => void;
+  onEnvVarsChange?: (vars: { name: string; value: string }[]) => void;
+  onAttachFiles?: (files: File[]) => void;
 }) => <form data-testid="task-composer" onSubmit={onSubmit}>
   <textarea aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
   <button type="button" onClick={() => { onExecutionTargetKindChange?.("artifact-workspace"); onArtifactDeliverablesChange?.(""); }}>Use automatic workspace</button>
   <button type="button" onClick={() => onRunTargetChange?.("local")}>Use local computer</button>
+  <button type="button" onClick={() => onRunSetupChange?.(true)}>Enable repo setup</button>
+  <button type="button" onClick={() => onEnvVarsChange?.([{ name: "FIXTURE_KEY", value: "fixture-value" }])}>Add environment variable</button>
+  <button type="button" onClick={() => onAttachFiles?.([new File(["fixture-bytes"], "notes.txt", { type: "text/plain" })])}>Attach fixture file</button>
   <output data-testid="selected-runtime">{runTarget}</output>
   <output data-testid="selected-harness">{harness}</output>
   <button type="button" onClick={() => onHarnessChange?.("claude-code")}>Choose Claude API</button>
@@ -566,6 +572,71 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Queue fixture task" }));
     await waitFor(() => expect(queued).toHaveLength(1));
     expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+  });
+
+  it("queues an artifact task even when a hidden repo setup selection stayed enabled", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{ executionTarget?: { kind?: string }; runSetup?: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable repo setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+    expect(queued[0]?.runSetup).toBeUndefined();
+  });
+
+  it("seals environment variables and attaches files on a cloud artifact task", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{
+      executionTarget?: { kind?: string };
+      environment?: { sealed?: string; digest?: string };
+      attachments?: { name: string; sha256: string; size: number }[];
+    }> = [];
+    let sealRequests = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/runs/env-seal") && options?.method === "POST") {
+        sealRequests += 1;
+        return Response.json({ sealed: "sealed-fixture", names: ["FIXTURE_KEY"], digest: "digest-fixture" });
+      }
+      if (path.startsWith("/api/runs/attachments") && options?.method === "POST") {
+        return Response.json({ name: "notes.txt", sha256: "a".repeat(64), size: 13 });
+      }
+      if (path.startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+    const attachButton = await screen.findByRole("button", { name: "Attach fixture file" });
+    fireEvent.click(attachButton);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/attachments"), expect.objectContaining({ method: "POST" })));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Add environment variable" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(sealRequests).toBe(1);
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+    expect(queued[0]?.environment).toEqual({ sealed: "sealed-fixture", digest: "digest-fixture" });
+    expect(queued[0]?.attachments).toEqual([{ name: "notes.txt", sha256: "a".repeat(64), size: 13 }]);
   });
 
   it("keeps the Work inspector on the original frozen approval decision path", async () => {

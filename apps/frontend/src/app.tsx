@@ -3072,17 +3072,65 @@ export function App(): React.JSX.Element {
           return;
         }
         const directTarget = runTarget === "local" ? "runs on this computer" : "cloud runs";
-        if (envVars.some((v) => v.name.trim() !== "")) {
+        const namedDirectEnvVars = envVars.filter((v) => v.name.trim() !== "");
+        if (runTarget === "local" && namedDirectEnvVars.length > 0) {
           setNotice(`Environment variables aren't supported for ${directTarget} yet.`);
           return;
         }
-        if (runSetup) {
+        // The setup control only exists for repository targets; a stale enabled
+        // value must not block an artifact task it cannot even apply to.
+        if (runSetup && executionTargetKind === "repository") {
           setNotice(`Repo setup isn't supported for ${directTarget} yet.`);
           return;
         }
-        if (attachments.length > 0) {
+        if (runTarget === "local" && attachments.length > 0) {
           setNotice("Attachments aren't supported for runs on this computer yet.");
           return;
+        }
+        // Cloud direct runs take the same sealed environment the planner lane
+        // uses; the server opens it for this orchestrator at intake.
+        let directSealedEnv: { sealed: string; digest: string } | null = null;
+        if (namedDirectEnvVars.length > 0) {
+          submitInFlight.current = true;
+          setIsSubmitting(true);
+          const sealUrl = sessionApiAvailable
+            ? `/api/runs/env-seal?session=${encodeURIComponent(selectedSessionId)}`
+            : "/api/runs/env-seal";
+          try {
+            const sealRes = await fetch(sealUrl, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                environmentVariables: namedDirectEnvVars.map((v) => ({
+                  name: v.name.trim(),
+                  value: v.value,
+                })),
+              }),
+            });
+            const sealData = (await sealRes.json().catch(() => ({}))) as {
+              sealed?: string;
+              digest?: string;
+              error?: string;
+            };
+            if (!sealRes.ok) {
+              throw new Error(
+                sealData.error ?? `Failed to seal environment variables (${sealRes.status}).`,
+              );
+            }
+            if (!sealData.sealed || !sealData.digest) {
+              throw new Error("Failed to seal environment variables: invalid server response.");
+            }
+            directSealedEnv = { sealed: sealData.sealed, digest: sealData.digest };
+          } catch (sealError) {
+            submitInFlight.current = false;
+            setIsSubmitting(false);
+            setNotice(
+              sealError instanceof Error ? sealError.message : String(sealError),
+            );
+            return;
+          }
+          // Keep the submit claimed through the queue request below; the
+          // finally block releases it like the planner lane does.
         }
         setNotice(null);
         // A selected bot is already a configured execution route. Queue it
@@ -3122,6 +3170,10 @@ export function App(): React.JSX.Element {
           ...(publishPullRequest && reviewAfterPublish ? { reviewAfterPublish: true } : {}),
           ...(selectedCustomAgentId ? { customAgentId: selectedCustomAgentId } : {}),
           ...(projectContextId ? { projectContextId } : {}),
+          ...(directSealedEnv
+            ? { environment: { sealed: directSealedEnv.sealed, digest: directSealedEnv.digest } }
+            : {}),
+          ...(attachments.length ? { attachments } : {}),
         };
         // A retry retains its command ID across daemon re-pairing, but a
         // different owner, conversation or runtime is a distinct command.
@@ -3133,6 +3185,8 @@ export function App(): React.JSX.Element {
             : fields.executionTarget;
         const key = JSON.stringify({
           ...fields,
+          // The sealed blob is re-minted per attempt; the digest is the intent.
+          ...(directSealedEnv ? { environment: directSealedEnv.digest } : {}),
           executionTarget: keyTarget,
           owner: orchestratorName,
           runtime: runTarget,
@@ -3194,6 +3248,12 @@ export function App(): React.JSX.Element {
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           if (executionTargetKind === "repository")
             saveRepo(normalizedRepoUrl ?? repoUrl.trim(), orchestratorName);
+          if (directSealedEnv) setEnvVars([]);
+          if (attachments.length) {
+            attachmentsGeneration.current += 1;
+            attachmentsRef.current = [];
+            setAttachments([]);
+          }
           setNotice(
             runTarget === "local"
               ? "Queued — approve the run card to execute on this computer."
