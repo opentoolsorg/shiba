@@ -196,6 +196,56 @@ describe("EmployeeGoalsPanel", () => {
     expect(body.plan.requiredResources).toEqual([{ capabilityId: "web", resourceId: "search" }]);
   });
 
+  it("selects goal deliverable versions, diffs text versions, and only lists binary versions", async () => {
+    const executed = detail({
+      goal: { ...detail().goal, state: "awaiting_review", deliverableContract: { kind: "workspace-files", requiredPaths: ["research/report.md", "research/deck.pdf"] } },
+      execution: { approvalId: "approval-2", runId: "agent-tool:approval-2", state: "awaiting_review", runStatus: "completed", deliverables: [] },
+    });
+    const version = (n: number, index: number) => ({
+      version: n, goalId: "ego_1", runId: `agent-tool:approval-${n}`, index, createdAt: n * 1_000, bytes: 10, sha256: String(n).repeat(64),
+      mediaType: "text/markdown; charset=utf-8", reviewStatus: n === 1 ? "approved" : "pending_review",
+      downloadPath: `/api/runs/agent-tool%3Aapproval-${n}/deliverables/${index}`,
+    });
+    const versions = {
+      goalId: "ego_1",
+      lineageGoalIds: ["ego_1"],
+      deliverables: [
+        { path: "research/report.md", textDiffable: true, versions: [version(1, 0), version(2, 0)] },
+        { path: "research/deck.pdf", textDiffable: false, versions: [version(1, 1), version(2, 1)] },
+      ],
+    };
+    let finishDownload!: (response: Response) => void;
+    const pendingDownload = new Promise<Response>((resolve) => { finishDownload = resolve; });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/deliverable-versions")) return Response.json(versions);
+      if (url === "/api/runs/agent-tool%3Aapproval-1/deliverables/0") return new Response("# Brief\nOld line\n");
+      if (url === "/api/runs/agent-tool%3Aapproval-2/deliverables/0") return pendingDownload;
+      if (url.includes("/api/employee-goals/ego_1")) return Response.json(executed);
+      if (url.includes("/history")) return Response.json({ versions: [] });
+      return Response.json({ goals: [{ goal: executed.goal, readiness: executed.readiness }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await openGoals();
+    const selector = await screen.findByLabelText("Version of research/report.md");
+    const baseSelector = screen.getByLabelText<HTMLSelectElement>("Compare research/report.md with version");
+    expect((selector as HTMLSelectElement).value).toBe("2");
+    expect(screen.getByRole("link", { name: "Download report.md v2" }).getAttribute("href")).toBe("/api/runs/agent-tool%3Aapproval-2/deliverables/0");
+    fireEvent.click(screen.getByRole("button", { name: "Compare v1 → v2" }));
+    expect((selector as HTMLSelectElement).disabled).toBe(true);
+    expect(baseSelector.disabled).toBe(true);
+    finishDownload(new Response("# Brief\nNew line\n"));
+    const changes = await screen.findByLabelText("Changes in research/report.md from v1 to v2");
+    expect(changes.textContent).toContain("- Old line");
+    expect(changes.textContent).toContain("+ New line");
+    expect((selector as HTMLSelectElement).disabled).toBe(false);
+    expect(baseSelector.disabled).toBe(false);
+    fireEvent.change(selector, { target: { value: "1" } });
+    expect(screen.getByRole("link", { name: "Download report.md v1" }).getAttribute("href")).toBe("/api/runs/agent-tool%3Aapproval-1/deliverables/0");
+    expect(screen.getByLabelText("Version of research/deck.pdf")).toBeTruthy();
+    expect(screen.queryByLabelText("Compare research/deck.pdf with version")).toBeNull();
+  });
+
   it("shows stale-version conflicts instead of pretending a plan was saved", async () => {
     const original = detail();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
