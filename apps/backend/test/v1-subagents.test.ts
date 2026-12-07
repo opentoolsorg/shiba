@@ -121,6 +121,6 @@ describe("persisted v1 subagent projections", () => {
   });
 
   it("leaves unrelated routes to other handlers", async () => {
-    expect(ownedV1Path("/api/v1/threads/root/messages")).toBeNull();
+    expect(ownedV1Path("/api/v1/subagents/child/other")).toBeNull();
   });
 });

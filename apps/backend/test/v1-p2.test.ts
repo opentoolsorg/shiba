@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DelegatedRun } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import type { V1Context } from "../src/v1/context.js";
-import { handleDiffs, parseUnifiedDiff } from "../src/v1/diffs.js";
-import { handlePreviews } from "../src/v1/previews.js";
-import { handlePulls } from "../src/v1/pulls.js";
+import { handleApiV1 } from "../src/api/v1/index.js";
+import { parseUnifiedDiff } from "../src/api/v1/diffs-handler.js";
+
+const viaEffect = (ctx: V1Context) => handleApiV1(ctx.request, { env: ctx.env, principal: ctx.principal, forward: ctx.forward });
+const handleDiffs = viaEffect;
+const handlePulls = viaEffect;
+const handlePreviews = viaEffect;
 
 const DIFF = [
   "diff --git a/src/a.ts b/src/a.ts", "index 1..2 100644", "--- a/src/a.ts", "+++ b/src/a.ts", "@@ -1,2 +1,2 @@", "-old", "+new", "+more", " same",

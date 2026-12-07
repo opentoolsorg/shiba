@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { DelegatedRun } from "@shiba/shared";
 import type { Env } from "../src/env.js";
 import type { V1Context } from "../src/v1/context.js";
-import { handleMessages } from "../src/v1/messages.js";
 import { handleRuns } from "../src/v1/runs.js";
-import { handleThreads } from "../src/v1/threads.js";
+import { handleV1 } from "../src/v1-routes.js";
+
+vi.mock("@cloudflare/sandbox", () => ({ Sandbox: class {}, ContainerProxy: class {}, proxyToSandbox: vi.fn().mockResolvedValue(null), getSandbox: vi.fn() }));
+vi.mock("agents/routing", () => ({ getAgentByName: vi.fn(), routeAgentRequest: vi.fn().mockResolvedValue(null) }));
 
 const run: DelegatedRun = { runId: "r1", sandboxId: "s1", repoUrl: "https://github.com/acme/repo", task: "Fix bugs",
   baseBranch: "main", publishPullRequest: false, generation: 2, status: "completed", createdAt: 1000, updatedAt: 4000,
@@ -26,9 +28,19 @@ function fixture(path: string, method = "GET", body?: unknown, current = run) {
   return { ctx, forward };
 }
 
+// Threads and messages are served by the Effect contract; drive them through the dispatcher with the fixture's forward.
+async function handleThreads(ctx: V1Context): Promise<Response | null> {
+  return handleV1(ctx.request, ctx.env, {
+    authorize: async () => ctx.principal,
+    resolveTarget: async () => ({ agentName: "agent", userId: "test" }),
+    getStub: async () => ({ fetch: async (internal) => ctx.forward(internal.method, new URL(internal.url).pathname) }),
+  });
+}
+const handleMessages = handleThreads;
+
 describe("v1 core run facade", () => {
   it("returns null for unrelated groups", async () => {
-    for (const handler of [handleRuns, handleMessages, handleThreads]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
+    for (const handler of [handleRuns]) expect(await handler(fixture("/unrelated").ctx)).toBeNull();
   });
   it.each([["pending", "queued"], ["running", "running"], ["error", "failed"], ["unknown", "failed"], ["aborted", "cancelled"], ["completed", "completed"]] as const)("maps %s without inventing start timestamps", async (status, expected) => {
     const response = await handleRuns(fixture("/threads/r1/runs", "GET", undefined, { ...run, status, signals: [] }).ctx);

@@ -2823,6 +2823,1919 @@
         "additionalProperties": false,
         "x-generated-by": "effect-httpapi"
       },
+      "V1ThreadBadRequest": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_thread",
+              "invalid_cursor",
+              "invalid_export_options"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdate": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "title",
+              "status",
+              "archivedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "thread"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "archived",
+                  "ready"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spendLimitMicros": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedArchiveVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedTitleVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clientOperationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestionAnswer": {
+        "type": "object",
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1QuestionNotFound": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "question_not_found"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadQuestions": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "questions": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadExport": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "exportedAt": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "includeSubagents": {
+            "type": "boolean"
+          },
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "createdAt",
+                "entries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "exportedAt",
+          "level",
+          "includeSubagents",
+          "thread",
+          "runs"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadMessages": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "threadId",
+                "runId",
+                "role",
+                "kind",
+                "content",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "activityHasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "messages",
+          "hasMore",
+          "activityHasMore",
+          "nextCursor"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1GithubNotConfigured": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "github_not_configured"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1GithubRequestFailed": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "github_request_failed",
+              "github_timeout",
+              "cancelled"
+            ]
+          },
+          "userMessage": {
+            "type": "string"
+          },
+          "timedOut": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ResourceNotFound": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "userMessage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1InvalidRequest": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_limit",
+              "invalid_cursor",
+              "invalid_idempotency_key",
+              "invalid_repository"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1RepositoryInspection": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "inspection": {
+            "type": "object",
+            "properties": {
+              "framework": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "settings": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "previewPort": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "invalid": {
+                    "type": "boolean"
+                  },
+                  "scripts": {
+                    "type": "object",
+                    "properties": {
+                      "setup": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "command": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "enabled",
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "run": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "command": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "enabled",
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "archive": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "command": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "enabled",
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "path",
+                  "previewPort",
+                  "invalid",
+                  "scripts"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "framework",
+              "settings"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "inspection"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1RepositoryBranches": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "branches"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1RepositoryList": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fullName": {
+                  "type": "string"
+                },
+                "defaultBranch": {
+                  "type": "string"
+                },
+                "private": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "fullName",
+                "defaultBranch",
+                "private"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "repositories"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1RepositoryInstallations": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "installations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "installationId": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ]
+                    }
+                  ]
+                },
+                "apiBaseUrl": {
+                  "type": "string"
+                },
+                "accountLogin": {
+                  "type": "string"
+                },
+                "accountType": {
+                  "type": "string"
+                },
+                "repositories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "installationId": {
+                        "type": "string"
+                      },
+                      "repositoryId": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "Infinity",
+                              "-Infinity",
+                              "NaN"
+                            ]
+                          }
+                        ]
+                      },
+                      "fullName": {
+                        "type": "string"
+                      },
+                      "apiBaseUrl": {
+                        "type": "string"
+                      },
+                      "cloneUrl": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "framework": {
+                        "type": "null"
+                      },
+                      "defaultBranch": {
+                        "type": "string"
+                      },
+                      "private": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "installationId",
+                      "repositoryId",
+                      "fullName",
+                      "apiBaseUrl",
+                      "cloneUrl",
+                      "language",
+                      "framework",
+                      "defaultBranch",
+                      "private"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "installationId",
+                "apiBaseUrl",
+                "accountLogin",
+                "accountType",
+                "repositories"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "installations"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1Preview": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "preview": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unsupported"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "port": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "gateway": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "name",
+              "status",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "preview"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1NotImplementedDetail": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "not_implemented"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "not_implemented"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "code",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1OrchestratorResult": {
+        "type": "object",
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ReviewFindingTriageBody": {
+        "type": "object",
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ReviewLoopBody": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "autoMerge": {
+            "type": "boolean"
+          },
+          "pullRequestId": {
+            "type": "string"
+          },
+          "clientOperationId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestMergeBody": {
+        "type": "object",
+        "properties": {
+          "pullRequestId": {
+            "type": "string"
+          },
+          "expectedHeadSha": {
+            "type": "string"
+          },
+          "mergeMethod": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "squash",
+              "rebase"
+            ]
+          },
+          "commitTitle": {
+            "type": "string"
+          },
+          "commitMessage": {
+            "type": "string"
+          },
+          "clientOperationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedHeadSha"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestReady": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "changed": {
+                "type": "boolean"
+              },
+              "draft": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "repoFullName": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "changed",
+              "draft",
+              "number",
+              "repoFullName",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "result"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestComments": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "pullRequestComments": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "repoFullName": {
+                "type": "string"
+              },
+              "commentsAvailable": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "unresolvedCount": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "authorLogin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "authorAvatarUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "line": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "Infinity",
+                            "-Infinity",
+                            "NaN"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "isOutdated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "authorLogin",
+                    "authorAvatarUrl",
+                    "body",
+                    "createdAt",
+                    "path",
+                    "line",
+                    "url",
+                    "isOutdated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "number",
+              "repoFullName",
+              "commentsAvailable",
+              "unresolvedCount",
+              "comments"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "pullRequestComments"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestStatus": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "pullRequestStatus": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "repoFullName": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "descriptionAvailable": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "state": {
+                "type": "string"
+              },
+              "draft": {
+                "type": "boolean"
+              },
+              "mergeable": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "mergeable",
+                  "conflicting"
+                ]
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "Infinity",
+                            "-Infinity",
+                            "NaN"
+                          ]
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "conclusion": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "conclusion",
+                    "startedAt",
+                    "completedAt",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "checksAvailable": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "additions": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "deletions": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "changedFiles": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "baseRef": {
+                "type": "string"
+              },
+              "headRef": {
+                "type": "string"
+              },
+              "headSha": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "number",
+              "url",
+              "repoFullName",
+              "provider",
+              "title",
+              "body",
+              "descriptionAvailable",
+              "state",
+              "draft",
+              "mergeable",
+              "checks",
+              "checksAvailable",
+              "additions",
+              "deletions",
+              "changedFiles",
+              "baseRef",
+              "headRef",
+              "headSha"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "pullRequestStatus"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestCreated": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "pullRequest": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "threadId": {
+                "type": "string"
+              },
+              "number": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ]
+                  }
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "repoFullName": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "headRef": {
+                "type": "string"
+              },
+              "headSha": {
+                "type": "string"
+              },
+              "baseRef": {
+                "type": "string"
+              },
+              "draft": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "threadId",
+              "number",
+              "url",
+              "repoFullName",
+              "state",
+              "headRef",
+              "headSha",
+              "baseRef",
+              "draft"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "pullRequest"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1PullRequestCreateBody": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "clientOperationId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1CheckpointRestore": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "threadId": {
+                "type": "string"
+              },
+              "checkpointId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              },
+              "approvalId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "threadId",
+              "checkpointId",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "result"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1CheckpointRestoreBody": {
+        "type": "object",
+        "properties": {
+          "clientOperationId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1CheckpointList": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "enum": [
+                    "baseline",
+                    "settle"
+                  ]
+                },
+                "gitCommitSha": {
+                  "type": "null"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "threadId",
+                "runId",
+                "label",
+                "gitCommitSha",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "nextCursor",
+          "checkpoints"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
+      "V1ThreadDiff": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "diff": {
+            "type": "object",
+            "properties": {
+              "threadId": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "uncommitted",
+                  "base",
+                  "pr"
+                ]
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "previousPath": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "added",
+                        "modified",
+                        "deleted",
+                        "renamed",
+                        "copied"
+                      ]
+                    },
+                    "additions": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "Infinity",
+                            "-Infinity",
+                            "NaN"
+                          ]
+                        }
+                      ]
+                    },
+                    "deletions": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "Infinity",
+                            "-Infinity",
+                            "NaN"
+                          ]
+                        }
+                      ]
+                    },
+                    "patch": {
+                      "type": "string"
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "truncatedReason": {
+                      "type": "string",
+                      "enum": [
+                        "binary"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "state",
+                    "additions",
+                    "deletions",
+                    "patch"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "stats": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ]
+                      }
+                    ]
+                  },
+                  "additions": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ]
+                      }
+                    ]
+                  },
+                  "deletions": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "files",
+                  "additions",
+                  "deletions"
+                ],
+                "additionalProperties": false
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "run_inline",
+                  "run_inline_tail"
+                ]
+              },
+              "effectiveMode": {
+                "type": "string",
+                "enum": [
+                  "base"
+                ]
+              },
+              "isFallback": {
+                "type": "boolean"
+              },
+              "unavailableReason": {
+                "type": "string",
+                "enum": [
+                  "no_diff_recorded"
+                ]
+              }
+            },
+            "required": [
+              "threadId",
+              "mode",
+              "files",
+              "stats",
+              "source",
+              "effectiveMode",
+              "isFallback"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "diff"
+        ],
+        "additionalProperties": false,
+        "x-generated-by": "effect-httpapi"
+      },
       "V1InvalidOperation": {
         "type": "object",
         "properties": {
@@ -3368,6 +5281,65 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.update",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadUpdate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadUpdate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
       }
     },
     "/org-agents": {
@@ -5218,6 +7190,1910 @@
               }
             }
           }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/diff": {
+      "get": {
+        "tags": [
+          "diffs"
+        ],
+        "operationId": "diffs.getThreadDiff",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadDiff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadDiff"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/checkpoints": {
+      "get": {
+        "tags": [
+          "diffs"
+        ],
+        "operationId": "diffs.listCheckpoints",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1CheckpointList",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1CheckpointList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/checkpoints/{checkpointId}/restore": {
+      "post": {
+        "tags": [
+          "diffs"
+        ],
+        "operationId": "diffs.restoreCheckpoint",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "checkpointId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "V1CheckpointRestore",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1CheckpointRestore"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1CheckpointRestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.createPullRequest",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "V1PullRequestCreated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1PullRequestCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1PullRequestCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/status": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.getPullRequestStatus",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1PullRequestStatus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1PullRequestStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/comments": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.getPullRequestComments",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1PullRequestComments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1PullRequestComments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/ready": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.markPullRequestReady",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1PullRequestReady",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1PullRequestReady"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/merge": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.mergePullRequest",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1PullRequestMergeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/review": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.getPullRequestReview",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/review/retry": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.retryPullRequestReview",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/review-loop": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.getReviewLoop",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      },
+      "patch": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.updateReviewLoop",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ReviewLoopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/pr/review/findings/{findingId}/triage": {
+      "patch": {
+        "tags": [
+          "pulls"
+        ],
+        "operationId": "pulls.triageReviewFinding",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "findingId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1OrchestratorResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1OrchestratorResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ReviewFindingTriageBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/preview": {
+      "get": {
+        "tags": [
+          "previews"
+        ],
+        "operationId": "previews.getPreview",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "port",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1Preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/preview/start": {
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "operationId": "previews.startPreview",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "port",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplementedDetail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplementedDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/preview/access": {
+      "get": {
+        "tags": [
+          "previews"
+        ],
+        "operationId": "previews.getPreviewAccess",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "port",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "frameOrigin",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1Preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/source-control/github/installations": {
+      "get": {
+        "tags": [
+          "repositories"
+        ],
+        "operationId": "repositories.listGithubInstallations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "V1RepositoryInstallations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1RepositoryInstallations"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/source-control/github/repositories": {
+      "get": {
+        "tags": [
+          "repositories"
+        ],
+        "operationId": "repositories.listGithubRepositories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "V1RepositoryList",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1RepositoryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/source-control/github/repositories/{repositoryId}/branches": {
+      "get": {
+        "tags": [
+          "repositories"
+        ],
+        "operationId": "repositories.listGithubBranches",
+        "parameters": [
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1RepositoryBranches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1RepositoryBranches"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/source-control/github/repositories/{repositoryId}/inspect": {
+      "get": {
+        "tags": [
+          "repositories"
+        ],
+        "operationId": "repositories.inspectGithubRepository",
+        "parameters": [
+          {
+            "name": "repositoryId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1RepositoryInspection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1RepositoryInspection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1InvalidRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1InvalidRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1ResourceNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ResourceNotFound"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "V1GithubRequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubRequestFailed"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "V1GithubNotConfigured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1GithubNotConfigured"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/messages": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.messages",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadMessages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/export": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.export",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadExport",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadExport"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/questions": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.questions",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "V1ThreadQuestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadQuestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          }
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/questions/{questionId}": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.answerQuestion",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "V1QuestionNotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1QuestionNotFound"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadQuestionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "x-generated-by": "effect-httpapi"
+      }
+    },
+    "/threads/{threadId}/compact": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "operationId": "threads.compact",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "V1ThreadBadRequest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1ThreadBadRequest"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "V1NotImplemented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1NotImplemented"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ThreadQuestionAnswer"
+              }
+            }
+          },
+          "required": true
         },
         "x-generated-by": "effect-httpapi"
       }
