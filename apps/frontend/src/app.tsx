@@ -56,6 +56,7 @@ import {
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AgentsView } from "./components/AgentsView";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { ApprovalsView } from "./components/ApprovalsView";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import {
@@ -168,7 +169,6 @@ import { startDashboardObservability } from "./observability";
 import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
 import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
-import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
