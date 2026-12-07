@@ -1,4 +1,4 @@
-const $ = (id) => document.getElementById(id);
+const $ = (id: string): any => document.getElementById(id);
 const elements = {
   notice: $("notice"),
   sessionCard: $("session-card"),
@@ -36,27 +36,27 @@ const STEP_DESCRIPTIONS = {
   wake: "Require a public machine health response without the locked-bootstrap header.",
 };
 
-let snapshot = null;
+let snapshot: any = null;
 let csrfToken = "";
 let pollTimer = 0;
 
-function showNotice(text, isError = false) {
+function showNotice(text: any, isError = false) {
   elements.notice.textContent = text;
   elements.notice.hidden = !text;
   elements.notice.classList.toggle("is-error", isError);
 }
-function errorText(error) {
+function errorText(error: any) {
   if (error && typeof error.message === "string") return error.message;
   return "The installer request failed.";
 }
-async function api(path, options = {}) {
+async function api(path: string, options: RequestInit = {}): Promise<any> {
   const headers = new Headers(options.headers || {});
   if (options.body) headers.set("content-type", "application/json");
   if (csrfToken && options.method && options.method !== "GET")
     headers.set("x-installer-csrf", csrfToken);
   const response = await fetch(path, { credentials: "same-origin", ...options, headers });
   const text = await response.text();
-  let body = {};
+  let body: any = {};
   try {
     body = text ? JSON.parse(text) : {};
   } catch {
@@ -68,22 +68,22 @@ async function api(path, options = {}) {
     );
   return body;
 }
-function snapshotFromResponse(body) {
+function snapshotFromResponse(body: any) {
   if (!body || typeof body !== "object") return null;
   if (body.snapshot && typeof body.snapshot === "object") return body.snapshot;
   return typeof body.csrfToken === "string" ? body : null;
 }
-function updateSnapshot(next) {
+function updateSnapshot(next: any) {
   const nextSnapshot = snapshotFromResponse(next);
   if (!nextSnapshot) return;
   snapshot = nextSnapshot;
   csrfToken = typeof nextSnapshot.csrfToken === "string" ? nextSnapshot.csrfToken : csrfToken;
   render();
 }
-function stepClass(status) {
+function stepClass(status: any) {
   return ["complete", "running", "failed", "blocked"].includes(status) ? status : "";
 }
-function setPill(element, text, status = "") {
+function setPill(element: any, text: any, status = "") {
   element.textContent = text;
   element.className = `pill ${status}`.trim();
 }
@@ -137,7 +137,7 @@ function render() {
   renderEvents(snapshot.events || []);
   schedulePoll(run.status === "running" ? 1800 : 5000);
 }
-function renderManual(run) {
+function renderManual(run: any) {
   const runError = run.error && typeof run.error === "object" ? run.error : {};
   const items = Array.isArray(run.manualPrerequisites)
     ? run.manualPrerequisites
@@ -157,7 +157,7 @@ function renderManual(run) {
   }
   elements.manual.append(title, list);
 }
-function renderSteps(steps) {
+function renderSteps(steps: any) {
   elements.steps.replaceChildren();
   if (!steps.length) {
     const empty = document.createElement("li");
@@ -174,7 +174,7 @@ function renderSteps(steps) {
     title.textContent = step.label || step.title || step.id || step.key || "Step";
     const description = document.createElement("div");
     description.className = "step-description";
-    description.textContent = step.description || STEP_DESCRIPTIONS[step.id] || "";
+    description.textContent = step.description || (STEP_DESCRIPTIONS as Record<string, string>)[step.id] || "";
     content.append(title, description);
     const pill = document.createElement("span");
     pill.className = `pill ${stepClass(step.status)}`;
@@ -197,7 +197,7 @@ function renderSteps(steps) {
     elements.steps.append(li);
   }
 }
-function renderEvents(events) {
+function renderEvents(events: any) {
   elements.events.replaceChildren();
   const visible = [...events].reverse().slice(0, 24);
   if (!visible.length) {
@@ -216,7 +216,7 @@ function renderEvents(events) {
     elements.events.append(li);
   }
 }
-function schedulePoll(delay) {
+function schedulePoll(delay: any) {
   clearTimeout(pollTimer);
   pollTimer = setTimeout(async () => {
     try {
@@ -234,7 +234,7 @@ function targetPayload() {
     workerHost: elements.workerHost.value.trim(),
     accessEmails: elements.accessEmails.value
       .split(",")
-      .map((value) => value.trim())
+      .map((value: any) => value.trim())
       .filter(Boolean),
   };
 }
@@ -273,7 +273,7 @@ elements.disconnect.addEventListener("click", async () => {
     showNotice(errorText(error), true);
   }
 });
-elements.form.addEventListener("submit", async (event) => {
+elements.form.addEventListener("submit", async (event: any) => {
   event.preventDefault();
   try {
     updateSnapshot(
@@ -301,7 +301,7 @@ elements.loadAccounts.addEventListener("click", async () => {
     showNotice(errorText(error), true);
   }
 });
-async function run(wait) {
+async function run(wait: any) {
   try {
     const body = await api("/api/run", { method: "POST", body: JSON.stringify({ wait }) });
     updateSnapshot(body.snapshot || body);

@@ -217,6 +217,7 @@ This currently means:
 ```bash
 pnpm run typecheck
 pnpm test
+pnpm run build:public   # strips types from browser/app.ts into public/app.js
 node --check public/app.js
 ```
 

@@ -6,11 +6,12 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "build:public": "node scripts/build-public.ts",
     "dev": "wrangler dev --config wrangler.jsonc",
     "deploy": "wrangler deploy --config wrangler.jsonc",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
-    "check": "npm run typecheck && npm test && node --check public/app.js"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc -p browser/tsconfig.json",
+    "check": "npm run typecheck && npm test && npm run build:public && node --check public/app.js"
   },
   "devDependencies": {
     "@types/node": "^24.13.6",

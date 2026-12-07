@@ -70,3 +70,4 @@ TASKS.md
 # Python bytecode from backend script tooling
 __pycache__/
 *.pyc
+apps/installer/public/app.js
