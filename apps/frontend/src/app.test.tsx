@@ -9,6 +9,7 @@ import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
+import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
 const mocks = vi.hoisted(() => ({
   suspension: null as Promise<void> | null,
@@ -444,12 +445,32 @@ describe("app Work and Threads routing", () => {
     const panel = await screen.findByRole("complementary", { name: "Employees" });
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
-    // The default thread's suggestions request is made before the switch; only calls after it count.
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
-    vi.mocked(fetch).mockClear();
     expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
-    await act(async () => {});
-    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/chat-suggestions"))).toEqual([]);
+    await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });
+    expect(fetch).not.toHaveBeenCalledWith(chatSuggestionsUrl(thread.agentName), expect.anything());
+  });
+
+  it("keeps work options and unsent text when switching back to chat and into work again", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+
+    const chat = await screen.findByTestId("chat-composer");
+    fireEvent.change(within(chat).getByRole("textbox", { name: "Task draft" }), { target: { value: "Summarize the release notes" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Turn into task" }));
+    const work = await screen.findByTestId("task-composer");
+    fireEvent.click(within(work).getByRole("button", { name: "Use local computer" }));
+    expect(within(work).getByTestId("selected-runtime").textContent).toBe("local");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    const restoredChat = await screen.findByTestId("chat-composer");
+    expect((within(restoredChat).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
+    fireEvent.click(within(restoredChat).getByRole("button", { name: "Turn into task" }));
+
+    const restoredWork = await screen.findByTestId("task-composer");
+    expect(within(restoredWork).getByTestId("selected-runtime").textContent).toBe("local");
+    expect((within(restoredWork).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
   });
 
   it("opens the runs list from Chat after visiting the Work organization chart", async () => {
