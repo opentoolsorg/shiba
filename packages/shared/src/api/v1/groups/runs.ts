@@ -6,9 +6,10 @@ import {
   RunActivityBoundsResponse,
   RunActivityResponse,
   RunFailureResponse,
-  RunMutationBody,
+  RetryRunMutationBody,
   RunStateResponse,
   RunsListResponse,
+  StopRunMutationBody,
   StopRunResponse,
   V1RunsBadRequest,
   V1RunsConflict,
@@ -43,12 +44,12 @@ export class RunsGroup extends HttpApiGroup.make("runs")
       .annotate(OpenApi.Summary, "Get redacted run activity items"),
     HttpApiEndpoint.get("activityBounds", "/threads/:threadId/runs/:runId/activity/bounds", { params: runParams, success: RunActivityBoundsResponse, error })
       .annotate(OpenApi.Summary, "Get the first and last activity times for a run"),
-    HttpApiEndpoint.post("stop", "/threads/:threadId/stop", { params: threadParams, payload: RunMutationBody, success: StopRunResponse, error })
+    HttpApiEndpoint.post("stop", "/threads/:threadId/stop", { params: threadParams, payload: StopRunMutationBody, success: StopRunResponse, error })
       .annotate(OpenApi.Identifier, "stopThreadRun")
       .annotate(OpenApi.Summary, "Stop the active or named run for a thread"),
     HttpApiEndpoint.post("retry", "/threads/:threadId/retry", {
       params: threadParams,
-      payload: RunMutationBody,
+      payload: RetryRunMutationBody,
       success: RetryRunResponse,
       error: [V1RunsBadRequest, V1RunsNotFound, V1RunsConflict],
     })

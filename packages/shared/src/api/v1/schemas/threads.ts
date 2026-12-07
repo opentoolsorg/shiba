@@ -6,6 +6,11 @@ export const V1ThreadBadRequest = Schema.Struct({
   error: Schema.Literals(["invalid_request", "invalid_thread", "invalid_cursor", "invalid_export_options"]),
 }).annotate({ identifier: "V1ThreadBadRequest", httpApiStatus: 400 });
 
+export const V1ThreadNotFound = Schema.Struct({
+  ok: Schema.Literal(false),
+  error: Schema.Literal("thread_not_found"),
+}).annotate({ identifier: "V1ThreadNotFound", httpApiStatus: 404 });
+
 export const V1QuestionNotFound = Schema.Struct({
   ok: Schema.Literal(false),
   error: Schema.Literal("question_not_found"),

@@ -1642,6 +1642,12 @@ export type components = {
             error: "not_implemented";
             detail: string;
         };
+        V1ThreadNotFound: {
+            /** @enum {boolean} */
+            ok: false;
+            /** @enum {string} */
+            error: "thread_not_found";
+        };
         V1ThreadBadRequest: {
             /** @enum {boolean} */
             ok: false;
@@ -1841,6 +1847,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1ThreadNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
             /** @description V1NotImplemented */
@@ -3284,7 +3299,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    runId?: string;
+                    runId: string;
                     clientOperationId?: string;
                 } & {
                     [key: string]: unknown;
@@ -3399,7 +3414,11 @@ export interface operations {
     };
     "threads.messages": {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: string | string[];
+                activityLimit?: string | string[];
+                cursor?: string | string[];
+            };
             header?: never;
             path: {
                 threadId: string;
@@ -3426,11 +3445,24 @@ export interface operations {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
+            /** @description V1ThreadNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadNotFound"];
+                };
+            };
         };
     };
     "threads.export": {
         parameters: {
-            query?: never;
+            query?: {
+                level?: string | string[];
+                format?: string | string[];
+                subagents?: string | string[];
+            };
             header?: never;
             path: {
                 threadId: string;
@@ -3456,6 +3488,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1ThreadNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
             /** @description V1NotImplemented */
@@ -3498,6 +3539,15 @@ export interface operations {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
+            /** @description V1ThreadNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadNotFound"];
+                };
+            };
         };
     };
     "threads.answerQuestion": {
@@ -3534,13 +3584,13 @@ export interface operations {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
                 };
             };
-            /** @description V1QuestionNotFound */
+            /** @description V1ThreadNotFound | V1QuestionNotFound */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["V1QuestionNotFound"];
+                    "application/json": components["schemas"]["V1ThreadNotFound"] | components["schemas"]["V1QuestionNotFound"];
                 };
             };
         };
@@ -3576,6 +3626,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["V1ThreadBadRequest"];
+                };
+            };
+            /** @description V1ThreadNotFound */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["V1ThreadNotFound"];
                 };
             };
             /** @description V1NotImplemented */

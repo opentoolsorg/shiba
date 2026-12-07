@@ -11,8 +11,7 @@ const handle = makeEffectHandler<V1RequestServices>(
   (services) => services.execution,
 );
 
-const THREAD_RUN_PATH = /^\/api\/v1\/threads\/[^/]+\/(?:runs|run-state|active-run|stop|retry)(?:\/|$)/;
-const malformedPathError = (pathname: string) => THREAD_RUN_PATH.test(pathname) ? "invalid_thread" : "invalid_operation";
+const malformedPathError = (pathname: string) => pathname.startsWith("/api/v1/threads/") ? "invalid_thread" : "invalid_operation";
 
 /**
  * Serves the /api/v1 paths the Effect contract declares. Call after

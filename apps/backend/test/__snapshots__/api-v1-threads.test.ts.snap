@@ -30,7 +30,8 @@ exports[`v1 threads and messages group (frozen wire format) > DELETE /threads/r1
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/%2541/export undefined 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -91,7 +92,8 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/%E0/q
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/a%2Fb/messages undefined 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -147,7 +149,8 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/missi
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/export undefined 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -166,7 +169,8 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/missi
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/messages undefined 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -185,7 +189,8 @@ exports[`v1 threads and messages group (frozen wire format) > GET /threads/missi
 exports[`v1 threads and messages group (frozen wire format) > GET /threads/missing/questions undefined 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1133,7 +1138,8 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/%E0
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/a%2Fb {"archived":true} 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1194,7 +1200,8 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/fai
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/missing {"archived":true} 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1213,7 +1220,8 @@ exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/mis
 exports[`v1 threads and messages group (frozen wire format) > PATCH /threads/missing {bad 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1856,7 +1864,8 @@ exports[`v1 threads and messages group (frozen wire format) > POST /threads/%E0/
 exports[`v1 threads and messages group (frozen wire format) > POST /threads/a%2Fb/questions/c%2Fd {} 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1875,7 +1884,8 @@ exports[`v1 threads and messages group (frozen wire format) > POST /threads/a%2F
 exports[`v1 threads and messages group (frozen wire format) > POST /threads/missing/compact {} 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {
@@ -1908,7 +1918,8 @@ exports[`v1 threads and messages group (frozen wire format) > POST /threads/miss
 exports[`v1 threads and messages group (frozen wire format) > POST /threads/missing/questions/a1 {} 1`] = `
 {
   "body": {
-    "error": "Run not found.",
+    "error": "thread_not_found",
+    "ok": false,
   },
   "forwarded": [
     {

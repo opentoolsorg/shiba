@@ -121,9 +121,16 @@ export const RetryRunResponse = Schema.Struct({
   result: Schema.Struct({ threadId: Schema.String, status: Schema.Literal("waiting"), approvalId: Schema.optionalKey(Schema.String) }),
 }).annotate({ httpApiStatus: 202 });
 
-export const RunMutationBody = Schema.StructWithRest(
+const mutationRest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
+
+export const StopRunMutationBody = Schema.StructWithRest(
+  Schema.Struct({ runId: Schema.String, clientOperationId: Schema.optionalKey(Schema.String) }),
+  mutationRest,
+);
+
+export const RetryRunMutationBody = Schema.StructWithRest(
   Schema.Struct({ runId: Schema.optionalKey(Schema.String), clientOperationId: Schema.optionalKey(Schema.String) }),
-  [Schema.Record(Schema.String, Schema.Unknown)],
+  mutationRest,
 );
 
 export const V1RunsBadRequest = Schema.Struct({

@@ -20,6 +20,7 @@ const withRun = (id: string, next: (run: DelegatedRun) => Effect.Effect<HttpServ
   Effect.gen(function* () {
     const forward = yield* V1Forward;
     const response = yield* Effect.promise(() => forward("GET", `/api/runs/${encodeURIComponent(id)}`));
+    if (response.status === 404) return error("thread_not_found", 404);
     if (!response.ok) return HttpServerResponse.fromWeb(response);
     const { run } = yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>);
     return yield* next(run);

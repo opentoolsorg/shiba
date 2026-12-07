@@ -23,6 +23,7 @@ const readRun = (threadId: string, runId?: string) => Effect.gen(function* () {
   const forward = yield* V1Forward;
   if (runId !== undefined && runId !== threadId) return yield* notFound("run_not_found");
   const response = yield* Effect.promise(() => forward("GET", `/api/runs/${encodeURIComponent(threadId)}`));
+  if (response.status === 404) return yield* notFound("run_not_found");
   if (!response.ok) return passthrough(response);
   return (yield* Effect.promise(() => response.json() as Promise<{ run: DelegatedRun }>)).run;
 });
