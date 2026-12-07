@@ -119,6 +119,15 @@ describe("server-owned onboarding progress", () => {
     expect(updated.draftTask).toMatchObject({ heardFrom: "Search", name: "Ada", team: "Just me", version, preparedAt });
   });
 
+  it("rejects completed attribution and identity steps that carry no answer", async () => {
+    const ctx = context();
+    expect((await saveDraft(ctx, { completedSteps: ["heard"] })).status).toBe(400);
+    expect((await saveDraft(ctx, { completedSteps: ["name"] })).status).toBe(400);
+    expect((await saveDraft(ctx, { completedSteps: ["team"] })).status).toBe(400);
+    const skipped = await saveDraft(ctx, { skippedSteps: ["heard", "name", "team"] });
+    expect(skipped.status).toBe(200);
+  });
+
   it("rejects over-long attribution and identity answers", async () => {
     const ctx = context();
     expect((await saveDraft(ctx, { heardFrom: "x".repeat(201) })).status).toBe(400);

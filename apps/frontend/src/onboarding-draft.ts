@@ -1,7 +1,40 @@
 import type { EmployeeTemplate } from "./employee-templates";
 
-export const OUTCOME_STEPS = ["goal", "audience", "acceptance", "role", "help", "employee", "context", "connections", "review"] as const;
+export const OUTCOME_STEPS = ["heard", "name", "role", "team", "help", "goal", "audience", "acceptance", "employee", "context", "connections", "review"] as const;
 export type OutcomeStepId = typeof OUTCOME_STEPS[number];
+
+/** Attribution choices are a presentation list; the stored answer is a free string so future sources need no schema change. "Somewhere else" stays last. */
+export const ONBOARDING_HEARD_FROM = ["X", "LinkedIn", "Product Hunt", "Hacker News", "A friend or colleague", "Search", "YouTube", "Somewhere else"] as const;
+export const ONBOARDING_TEAM_CHOICES = ["Just me", "With a team"] as const;
+
+export const ONBOARDING_GOAL_CHOICES = ["A code change ready for review", "A reply draft grounded in a selected email", "A research brief with sources", "A campaign brief for review"] as const;
+
+const GOAL_LEADS: readonly [RegExp, string][] = [
+  [/engineering|coding|developer|software/i, "A code change ready for review"],
+  [/marketing|sales|gtm|growth|campaign/i, "A campaign brief for review"],
+  [/writing|content|editing|email|reply|follow/i, "A reply draft grounded in a selected email"],
+  [/research|operations|founder|operator|product|planning|synthesis/i, "A research brief with sources"],
+];
+
+/** The same answers always order the same suggestions: the first matching lead wins, the rest keep their canonical order. */
+export function goalSuggestionsFor(role: string, help: string): string[] {
+  const text = `${role}\n${help}`;
+  const lead = GOAL_LEADS.find(([match]) => match.test(text))?.[1];
+  return lead ? [lead, ...ONBOARDING_GOAL_CHOICES.filter((choice) => choice !== lead)] : [...ONBOARDING_GOAL_CHOICES];
+}
+
+const NAME_LEAD = /^(?:you\s+can\s+call\s+me|you\s+may\s+call\s+me|just\s+call\s+me|please\s+call\s+me|call\s+me|i\s*'?\s*m|i\s+am|im|my\s+name\s+is|my\s+name'?s|name'?s|it'?s|this\s+is|i\s+go\s+by)(?:\s+|$)/i;
+
+/** Turns a conversational answer into a display name: "You can call me ada." becomes "Ada". */
+export function normalizeOnboardingName(raw: string): string {
+  let value = raw.trim().replace(/\s+/g, " ");
+  value = value.replace(/^(?:hi|hey|hello|yo)\b[\s,!.]*(?:there\b[\s,!.]*)?/i, "");
+  value = value.replace(NAME_LEAD, "");
+  value = value.replace(/\s*(?:,|\bbut\b|\band\b|\bthough\b).*$/i, "");
+  value = value.replace(/\s+(?:please|thanks|thank\s+you)$/i, "").replace(/[.!?;:"'`]+$/g, "").replace(/^["'`]+/, "");
+  const words = value.split(" ").filter(Boolean).slice(0, 3);
+  return words.map((word) => (word === word.toLowerCase() ? word[0]!.toUpperCase() + word.slice(1) : word)).join(" ").slice(0, 60);
+}
 
 /** Browser mirror of the authenticated onboarding-progress DTO. No execution authority. */
 export interface OnboardingDraft {
@@ -44,7 +77,7 @@ export function isOnboardingDraftRef(value: unknown): value is OnboardingDraftRe
 }
 
 export const EMPTY_ONBOARDING_DRAFT: OnboardingDraft = {
-  schemaVersion: 2, sourceRefs: [], version: 0, currentStep: "goal", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
+  schemaVersion: 2, sourceRefs: [], version: 0, currentStep: "heard", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
   employeeAnswer: "", contextAnswer: "", connectionAnswer: "", employeeId: null, employeeVersion: null,
   employeeTemplateId: null, employeeTemplateVersion: null, sourceIds: [], completedSteps: [], skippedSteps: [], preparedAt: null,
 };
