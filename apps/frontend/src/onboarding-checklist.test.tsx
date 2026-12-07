@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { CHECKLIST_ITEMS, checklistVisible, enableChecklist, parseChecklistState, readChecklist, writeChecklist } from "./onboarding-checklist";
+import { CHECKLIST_ITEMS, checklistVisible, enableChecklist, markChecklistDone, parseChecklistState, readChecklist, writeChecklist } from "./onboarding-checklist";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -54,5 +54,17 @@ describe("checklistVisible", () => {
     const derived = CHECKLIST_ITEMS.slice(3).map((item) => item.id);
     expect(checklistVisible({ ...base, done: clicked as never[] }, derived)).toBe(false);
     expect(checklistVisible({ ...base, done: clicked as never[] }, derived.slice(0, -1))).toBe(true);
+  });
+});
+
+describe("markChecklistDone", () => {
+  it("surfaces the checklist when a real setup step completes, unless dismissed", () => {
+    markChecklistDone("acct2", "invite");
+    expect(readChecklist("acct2").enabled).toBe(true);
+    expect(readChecklist("acct2").done).toContain("invite");
+    writeChecklist("acct3", { enabled: false, dismissed: true, tooltipSeen: true, done: [] });
+    markChecklistDone("acct3", "invite");
+    expect(readChecklist("acct3").enabled).toBe(false);
+    expect(readChecklist("acct3").done).toContain("invite");
   });
 });
