@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isImeComposing } from "../ime";
 import type { TeamWorkActivity, TeamWorkItem } from "../team-work-items";
 import { formatTimeAgo } from "../ui-helpers";
 
@@ -122,7 +123,7 @@ export function TaskActivity({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
               event.preventDefault();
               send();
             }

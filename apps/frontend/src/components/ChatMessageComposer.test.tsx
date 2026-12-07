@@ -72,11 +72,14 @@ describe("ChatMessageComposer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("does not submit on the keyCode 229 Enter Safari sends when committing IME text", () => {
-    const onSubmit = vi.fn();
+  it("does not submit on the Safari IME commit Enter (keyCode 229) but still submits plain Enter", () => {
+    const onSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => event.preventDefault());
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={onSubmit} onStop={vi.fn()} onRetry={vi.fn()} busy={false} streaming={false} failed={false} />);
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", keyCode: 229 });
+    const textbox = screen.getByRole("textbox");
+    fireEvent.keyDown(textbox, { key: "Enter", keyCode: 229 });
     expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.keyDown(textbox, { key: "Enter", keyCode: 13 });
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("offers a real stop action while the server response is streaming", () => {
