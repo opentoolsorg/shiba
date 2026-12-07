@@ -213,61 +213,14 @@ function evidenceMatches(a: ApprovalEvidence, b: ApprovalEvidence): boolean {
   );
 }
 
-/** Evidence may stamp a run iff its hash covers the run's frozen input. */
+/**
+ * Evidence may stamp a run iff its hash covers the run's frozen input. Both
+ * sides hash through `runInputHash`, the one definition the approval card,
+ * resolver, mint and task attempts use, so a field added there cannot drift
+ * from this comparison.
+ */
 function hashMatchesRun(evidence: ApprovalEvidence, run: RunInputFields): boolean {
-  return (
-    evidence.inputHash ===
-    runInputHash({
-      ...onboardingRunFields(run),
-      repoUrl: run.repoUrl,
-      ...(run.executionTarget !== undefined ? { executionTarget: run.executionTarget } : {}),
-      ...(run.outputArchive !== undefined ? { outputArchive: { ...run.outputArchive } } : {}),
-      ...(run.routineRun ? { routineRun: { ...run.routineRun } } : {}),
-      task: run.task,
-      baseBranch: run.baseBranch,
-      publishPullRequest: run.publishPullRequest,
-      ...(run.reviewAfterPublish !== undefined
-        ? { reviewAfterPublish: run.reviewAfterPublish }
-        : {}),
-      ...(run.reviewOf !== undefined ? { reviewOf: run.reviewOf } : {}),
-      ...(run.route !== undefined ? { route: run.route } : {}),
-      ...(run.authAccount !== undefined ? { authAccount: run.authAccount } : {}),
-      ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
-      ...(run.targetMachineId !== undefined ? { targetMachineId: run.targetMachineId } : {}),
-      ...(run.personalExecution !== undefined
-        ? { personalExecution: structuredClone(run.personalExecution) }
-        : {}),
-      ...(run.testCommand !== undefined ? { testCommand: run.testCommand } : {}),
-      ...(run.expectedDeliverables !== undefined
-        ? { expectedDeliverables: [...run.expectedDeliverables] }
-        : {}),
-      ...(run.verifierKind !== undefined ? { verifierKind: run.verifierKind } : {}),
-      ...(run.forkedFrom !== undefined ? { forkedFrom: run.forkedFrom } : {}),
-      ...(run.parentRunId !== undefined ? { parentRunId: run.parentRunId } : {}),
-      ...(run.subagentPath !== undefined ? { subagentPath: run.subagentPath } : {}),
-      ...(run.subagentSandbox !== undefined ? { subagentSandbox: run.subagentSandbox } : {}),
-      ...(run.captainId !== undefined ? { captainId: run.captainId } : {}),
-      ...(run.role !== undefined ? { role: run.role } : {}),
-      ...(run.envNames !== undefined ? { envNames: run.envNames } : {}),
-      ...(run.envDigest !== undefined ? { envDigest: run.envDigest } : {}),
-      ...(run.runSetup === true ? { runSetup: true } : {}),
-      ...(run.computer === true ? { computer: true } : {}),
-      ...(run.computerDisplay !== undefined ? { computerDisplay: run.computerDisplay } : {}),
-      ...(run.sandboxProvider !== undefined ? { sandboxProvider: run.sandboxProvider } : {}),
-      ...(run.customAgentId !== undefined ? { customAgentId: run.customAgentId } : {}),
-      ...(run.collaborationHandoffId !== undefined
-        ? { collaborationHandoffId: run.collaborationHandoffId }
-        : {}),
-      ...(run.customAgentVersion !== undefined
-        ? { customAgentVersion: run.customAgentVersion }
-        : {}),
-      ...(run.employeeToolPolicyVersion !== undefined
-        ? { employeeToolPolicyVersion: run.employeeToolPolicyVersion }
-        : {}),
-      ...(run.skillPins !== undefined ? { skillPins: run.skillPins } : {}),
-      ...(run.attachments?.length ? { attachments: run.attachments } : {}),
-    })
-  );
+  return evidence.inputHash === runInputHash(run);
 }
 
 /** The pointer, when supplied, must still read approved for the same approval id. */
@@ -301,12 +254,6 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
     case "queue": {
       if (run === null) {
         const approval = command.approval;
-        if (approval !== undefined && !hashMatchesRun(approval, command.input)) {
-          return rejected(
-            "approval_mismatch",
-            `Approval evidence for ${command.runId} does not cover the queued input.`,
-          );
-        }
         // T48: a run may only resume against the account-scoped home the
         // conversation started on — the decider owns the check, not the UI.
         if (
@@ -412,6 +359,14 @@ export function decideRunTransition(state: RunMachineState, command: RunCommand)
           createdAt: at,
           updatedAt: at,
         };
+        // Evidence is checked against the run this command would store, so the
+        // queue and start gates hash the same fields.
+        if (approval !== undefined && !hashMatchesRun(approval, queued)) {
+          return rejected(
+            "approval_mismatch",
+            `Approval evidence for ${command.runId} does not cover the queued input.`,
+          );
+        }
         return { events: [{ type: "run.queued", commandId: command.commandId, at, run: queued }] };
       }
       if (run.runId === command.runId) {
