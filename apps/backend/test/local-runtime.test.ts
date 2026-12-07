@@ -428,6 +428,16 @@ describe("LocalDispatch DO", () => {
     expect((await obj.fetch(post("/dispatch", { envelope: ENVELOPE }))).status).toBe(200);
   });
 
+  it("does not admit an envelope whose cancellation won the pre-dispatch race", async () => {
+    const { obj, storage } = makeDispatch();
+    expect((await obj.fetch(post("/cancel", { sandboxId: "sb-d1" }))).status).toBe(404);
+    expect((await obj.fetch(post("/dispatch", { envelope: ENVELOPE }))).status).toBe(409);
+    expect(await storage.get("run:sb-d1")).toBeUndefined();
+    const retry = { ...ENVELOPE, createdAt: Date.now() + 1_000 };
+    expect((await obj.fetch(post("/dispatch", { envelope: retry }))).status).toBe(200);
+    expect(await storage.get("run:sb-d1")).toMatchObject({ status: "pending" });
+  });
+
   it("reaps a claim whose holder went stale", async () => {
     const { obj, storage } = makeDispatch();
     await obj.fetch(post("/dispatch", { envelope: ENVELOPE }));

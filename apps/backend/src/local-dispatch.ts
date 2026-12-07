@@ -63,6 +63,8 @@ import {
 } from "./agent-host-crypto.js";
 
 const RECORD_PREFIX = "run:";
+const CANCEL_TOMBSTONE_PREFIX = "cancel-before-dispatch:";
+const LOCAL_RECORD_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LOCAL_EVENT_BATCH = 64;
 const MAX_SESSION_EVENTS = 200;
 const COMPUTER_PREFIX = "computer:";
@@ -191,6 +193,49 @@ export class LocalDispatch extends DurableObject<Env> {
     await this.ctx.storage.delete(`${RECORD_PREFIX}${sandboxId}`);
   }
 
+  private cancellationBlocksDispatch(envelope: LocalRunEnvelope, cancelledAt: unknown): boolean {
+    return typeof cancelledAt === "number" && envelope.createdAt <= cancelledAt;
+  }
+
+  private async insertDispatchRecord(record: LocalDispatchRecord): Promise<boolean> {
+    const key = `${RECORD_PREFIX}${record.envelope.sandboxId}`;
+    const cancelKey = `${CANCEL_TOMBSTONE_PREFIX}${record.envelope.sandboxId}`;
+    const canReplace = (existing: LocalDispatchRecord | null | undefined) =>
+      !existing || existing.status === "settled" || existing.status === "cancelled";
+    if (!this.ctx.storage.transaction) {
+      const existing = await this.getRecord(record.envelope.sandboxId);
+      if (!canReplace(existing)) return false;
+      if (this.cancellationBlocksDispatch(record.envelope, await this.ctx.storage.get(cancelKey))) return false;
+      await this.putRecord(record);
+      return true;
+    }
+    return this.ctx.storage.transaction(async (tx) => {
+      const existing = await tx.get<LocalDispatchRecord>(key);
+      if (!canReplace(existing ?? null)) return false;
+      if (this.cancellationBlocksDispatch(record.envelope, await tx.get(cancelKey))) return false;
+      await tx.put(key, record);
+      return true;
+    });
+  }
+
+  private async cancelRecord(record: LocalDispatchRecord, now: number): Promise<void> {
+    await this.putRecord({
+      ...record,
+      status: "cancelled",
+      claimToken: undefined,
+      settledAt: now,
+    });
+    const commands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
+    for (const command of commands.values()) {
+      if (command.executionId === record.envelope.sandboxId && ["queued", "leased"].includes(command.status)) {
+        await this.ctx.storage.put(`${AGENT_HOST_COMMAND_PREFIX}${command.commandId}`, {
+          ...command,
+          ...(command.status === "queued" ? { status: "cancelled" as const } : { cancelRequested: true }),
+        });
+      }
+    }
+  }
+
   /** The claim token is the write credential for live session traffic. */
   private harnessAllowed(
     record: LocalDispatchRecord,
@@ -243,10 +288,14 @@ export class LocalDispatch extends DurableObject<Env> {
       // Settled/cancelled records are audit tail — prune past 7 days.
       if (
         (record.status === "settled" || record.status === "cancelled") &&
-        now - (record.settledAt ?? record.envelope.createdAt) > 7 * 24 * 60 * 60 * 1000
+        now - (record.settledAt ?? record.envelope.createdAt) > LOCAL_RECORD_RETENTION_MS
       ) {
         await this.deleteRecord(record.envelope.sandboxId);
       }
+    }
+    const cancelTombstones = await this.ctx.storage.list<number>({ prefix: CANCEL_TOMBSTONE_PREFIX });
+    for (const [key, cancelledAt] of cancelTombstones) {
+      if (now - cancelledAt > LOCAL_RECORD_RETENTION_MS) await this.ctx.storage.delete(key);
     }
     const hostCommands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
     for (const [key, command] of hostCommands) {
@@ -953,6 +1002,7 @@ export class LocalDispatch extends DurableObject<Env> {
         const commandId = `ahc_${crypto.randomUUID().replaceAll("-", "").slice(0, 32)}`;
         const inserted = await this.ctx.storage.transaction(async (tx) => {
           if (await tx.get(`${RECORD_PREFIX}${parsed.data.sandboxId}`)) return false;
+          if (this.cancellationBlocksDispatch(parsed.data, await tx.get(`${CANCEL_TOMBSTONE_PREFIX}${parsed.data.sandboxId}`))) return false;
           const currentHost = await tx.get<AgentHostRecord>(`${AGENT_HOST_PREFIX}${agentHost!.hostId}`);
           if (!currentHost || currentHost.status !== "approved" || !currentHost.folderGrant || currentHost.ownerId !== dashboardOwnerId) return false;
           await tx.put(`${RECORD_PREFIX}${parsed.data.sandboxId}`, record);
@@ -974,6 +1024,7 @@ export class LocalDispatch extends DurableObject<Env> {
         if (!this.ctx.storage.transaction) return Response.json({ error: "Personal dispatch storage unavailable." }, { status: 503 });
         const inserted = await this.ctx.storage.transaction(async (tx) => {
           if (await tx.get(`${RECORD_PREFIX}${parsed.data.sandboxId}`)) return false;
+          if (this.cancellationBlocksDispatch(parsed.data, await tx.get(`${CANCEL_TOMBSTONE_PREFIX}${parsed.data.sandboxId}`))) return false;
           const current = await tx.get<ComputerRecord>(`${COMPUTER_PREFIX}${target}`), proof = parsed.data.personalExecution!;
           if (!current?.personalExecution || !personalComputerMatches(toConnectedComputer(current, Date.now()), current.personalExecution.scope, proof.snapshot) ||
             !await personalGrantFence(this.env, current.personalExecution.scope, proof.snapshot) || proof.approvedUntil <= Date.now()) return false;
@@ -982,8 +1033,10 @@ export class LocalDispatch extends DurableObject<Env> {
         });
         return inserted ? Response.json({ ok: true }) : Response.json({ error: "Personal dispatch changed or already exists." }, { status: 409 });
       }
-      await this.putRecord(record);
-      return Response.json({ ok: true });
+      const inserted = await this.insertDispatchRecord(record);
+      return inserted
+        ? Response.json({ ok: true })
+        : Response.json({ error: "Run dispatch changed or was cancelled before dispatch." }, { status: 409 });
     }
 
     if (request.method === "POST" && url.pathname === "/claim") {
@@ -1067,26 +1120,24 @@ export class LocalDispatch extends DurableObject<Env> {
       const body = await this.json(request);
       if (body instanceof Response) return body;
       const sandboxId = typeof body.sandboxId === "string" ? body.sandboxId : "";
-      const record = await this.getRecord(sandboxId);
-      if (record === null) return Response.json({ error: "Run not found." }, { status: 404 });
+      let record = await this.getRecord(sandboxId);
+      if (record === null) {
+        if (this.ctx.storage.transaction) {
+          record = await this.ctx.storage.transaction(async (tx) => {
+            const current = await tx.get<LocalDispatchRecord>(`${RECORD_PREFIX}${sandboxId}`);
+            if (!current) await tx.put(`${CANCEL_TOMBSTONE_PREFIX}${sandboxId}`, now);
+            return current ?? null;
+          });
+        } else {
+          await this.ctx.storage.put(`${CANCEL_TOMBSTONE_PREFIX}${sandboxId}`, now);
+          record = await this.getRecord(sandboxId);
+        }
+        if (record === null) return Response.json({ error: "Run not found." }, { status: 404 });
+      }
       if (record.status === "settled" || record.status === "cancelled") {
         return Response.json({ ok: true, status: record.status });
       }
-      await this.putRecord({
-        ...record,
-        status: "cancelled",
-        claimToken: undefined,
-        settledAt: now,
-      });
-      const commands = await this.ctx.storage.list<AgentHostCommandRecord>({ prefix: AGENT_HOST_COMMAND_PREFIX });
-      for (const command of commands.values()) {
-        if (command.executionId === sandboxId && ["queued", "leased"].includes(command.status)) {
-          await this.ctx.storage.put(`${AGENT_HOST_COMMAND_PREFIX}${command.commandId}`, {
-            ...command,
-            ...(command.status === "queued" ? { status: "cancelled" as const } : { cancelRequested: true }),
-          });
-        }
-      }
+      await this.cancelRecord(record, now);
       return Response.json({ ok: true, status: "cancelled" as LocalDispatchStatus });
     }
 

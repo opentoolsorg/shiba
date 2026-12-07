@@ -1122,6 +1122,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
       message: `Dispatching ${this.harness.name} to the local runtime.`,
       fraction: 0.05,
     });
+    throwIfAborted(opts?.signal);
     try {
       await this.client.dispatch(envelope, input.targetMachineId, input.initiatorUserId);
     } catch (error) {
