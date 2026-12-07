@@ -160,6 +160,7 @@ Each object owns its own SQLite; nothing else writes to it. Full table:
 | Workflows (`SLACK_IMPORT_WORKFLOW`, `SLACK_MEDIA_WORKFLOW`, `AUTOMATION_RUN_WORKFLOW`, `MEETING_SUMMARY_WORKFLOW`) | Long multi-step jobs that must survive restarts. |
 | `AI`, `LOADER`, `BROWSER`, `SEND_EMAIL` | Workers AI inference, Code Mode isolates, headless Chromium, approval-gated outbound mail. |
 | Rate limits (`MCP_`, `OAUTH_`, `AUTH_`, `UPLOAD_RATE_LIMIT`) | Per-IP limits checked before authentication on the matching routes. |
+| `CONNECTION_TEST_RATE_LIMIT` | Per-connection limit on authenticated live "Test connection" probes (`connection-test.ts`). App account probes match the selected connection ID and provider within the authenticated owner's accounts, including unavailable accounts. |
 | `Sandbox` container | One container per approved run, sized by `INSTANCE_TYPE`. It never receives real credentials; the Worker egress proxy attaches them. |
 
 ### Why a run needs `OpenCodeAgent`

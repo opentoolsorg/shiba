@@ -379,6 +379,11 @@ export const Worker = Cloudflare.Worker("Worker", {
       namespaceId: "1003",
       simple: { limit: 20, period: 60 },
     }),
+    // Per-connection limit on user-requested live "Test connection" probes.
+    CONNECTION_TEST_RATE_LIMIT: Cloudflare.RateLimit("CONNECTION_TEST_RATE_LIMIT", {
+      namespaceId: "1005",
+      simple: { limit: 6, period: 60 },
+    }),
 
   INGEST_QUEUE: Cloudflare.Queues.Queue("INGEST_QUEUE", { name: `shiba-ingest${resSuffix}` }),
   WEBHOOK_QUEUE: Cloudflare.Queues.Queue("WEBHOOK_QUEUE", { name: `shiba-webhooks${resSuffix}` }),

@@ -1,9 +1,12 @@
 /**
  * Operator-facing integration probes (no outbound posts to Slack/Linear/GitHub).
+ * `/github/test` is the only live call here, and it is a single read-only GET.
  */
 import type { Env } from "./env.js";
 import { verifySlackRequest, SLACK_REPLAY_WINDOW_SECONDS } from "./slack.js";
-import { isGitHubPublishConfigured } from "./github-auth.js";
+import { isGitHubPublishConfigured, testGitHubCredential } from "./github-auth.js";
+import { admitConnectionTest, connectionTestResponse } from "./connection-test.js";
+import { hasSameOriginIntent } from "./route-utils.js";
 
 export async function handleIntegrationsRoutes(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
@@ -53,6 +56,12 @@ export async function handleIntegrationsRoutes(request: Request, env: Env): Prom
       webhookSecret: Boolean(env.GITHUB_WEBHOOK_SECRET?.trim()),
       liveVerified: false,
     });
+  }
+  if (url.pathname === "/api/integrations/github/test" && request.method === "POST") {
+    if (!hasSameOriginIntent(request)) return Response.json({ ok: false, error: "Same-origin request required." }, { status: 403 });
+    // One deployment credential, so one shared bucket for every caller.
+    const refused = await admitConnectionTest(env, "github\0deployment");
+    return connectionTestResponse(refused ?? (await testGitHubCredential(env)));
   }
   if (url.pathname === "/api/integrations/linear/status" && request.method === "GET") {
     return Response.json({

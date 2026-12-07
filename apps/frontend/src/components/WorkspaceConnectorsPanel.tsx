@@ -1,6 +1,7 @@
 import { IntegrationLogo } from "./IntegrationLogo";
+import { ConnectionTestButton } from "./ConnectionTestButton";
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
-import type { IntegrationProviderCatalogItem, IntegrationProviderConnection, TeamWorkspaceRole } from "@shiba/shared";
+import type { ConnectorAccountTestInput, IntegrationProviderCatalogItem, IntegrationProviderConnection, TeamWorkspaceRole } from "@shiba/shared";
 import type { IntegrationBindingInputs } from "../integration-connection-bindings";
 import { ownedAppConnections, useIntegrationOAuth } from "../integration-oauth";
 import { IntegrationCatalogDirectory } from "./IntegrationCatalogDirectory";
@@ -271,7 +272,13 @@ function OwnedAppAccounts({
                     </p>
                     {connection.unavailableReason && <p className="mt-1 text-xs text-[var(--ink-2)]">{connection.unavailableReason}</p>}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <ConnectionTestButton
+                      endpoint="/api/integrations/provider/test"
+                      body={{ providerKey: connection.providerKey, connectionId: connection.id } satisfies ConnectorAccountTestInput}
+                      name={connection.providerKey}
+                      className={BUTTON}
+                    />
                     {connection.connectionState !== undefined && connection.connectionState !== "active" && connection.reconnectSupported !== false && (
                       <button
                         type="button"

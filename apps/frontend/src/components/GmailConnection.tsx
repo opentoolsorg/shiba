@@ -1,5 +1,6 @@
 import { type JSX, useEffect, useRef, useState } from "react";
 import { type ChipTone, ToneChip } from "./ToneChip";
+import { ConnectionTestButton } from "./ConnectionTestButton";
 
 type GmailStatus = {
   configured: boolean;
@@ -307,6 +308,7 @@ export function GmailConnection(): JSX.Element {
               {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
             </button>
           </div>
+          <ConnectionTestButton endpoint={`${API}/test`} name="Gmail" className={`min-h-11 ${BUTTON}`} />
           <div>
             <h4 className="mb-1 font-semibold text-[var(--fg)]">Active agent grants</h4>
             {grants.length > 0 ? (
