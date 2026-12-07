@@ -58,6 +58,8 @@ export interface AppNavRailProps {
   onNewTask?: () => void;
   onOpenSearch?: () => void;
   onToggleCollapse?: () => void;
+  /** Get-started checklist control, rendered in the rail footer when supplied. */
+  checklist?: React.ReactNode;
   connectionLabel?: string;
   connectionTone?: "ok" | "pending" | "error";
   collapsed?: boolean;
@@ -155,6 +157,7 @@ export function AppNavRail({
   onNewAgentThread,
   onOpenAgent,
   onOpenRoster,
+  checklist,
 }: AppNavRailProps): JSX.Element {
   const [threadQuery, setThreadQuery] = useState("");
   const navigationRef = useRef<HTMLElement>(null);
@@ -433,6 +436,7 @@ export function AppNavRail({
             : "shiba-rail-footer flex shrink-0 flex-col items-center gap-1"
         }
       >
+        {!sheet && checklist}
         {!sheet && onToggleCollapse ? (
           <button
             type="button"
