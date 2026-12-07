@@ -1,6 +1,7 @@
 import { AppAreaNavigation } from "../../layouts/AppShell";
 import { useState, type ComponentType, type JSX, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { EmptyState as SharedEmptyState, type EmptyStateIcon } from "./EmptyState";
 
 export type Scope = "personal" | "workspace";
 
@@ -93,19 +94,12 @@ export function MainCard({ children, className = "" }: { children: ReactNode; cl
   return <div className={`shiba-content-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${className}`.trim()}>{children}</div>;
 }
 
-/** Centered empty state: muted icon, bold title, muted description, optional action. */
-export function EmptyState({ icon: Icon, title, description, action }: {
-  icon?: ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean | "true" }>;
+/** Centered empty state that fills its region. Delegates to the shared `EmptyState` in `./EmptyState`. */
+export function EmptyState({ icon, title, description, action }: {
+  icon?: EmptyStateIcon;
   title: string;
   description?: string;
   action?: ReactNode;
 }): JSX.Element {
-  return (
-    <div className="flex flex-1 select-none flex-col items-center justify-center p-8 text-center">
-      {Icon ? <Icon className="mb-2 size-8 text-[var(--muted-foreground-3)]" strokeWidth={1.5} aria-hidden="true" /> : null}
-      <h3 className="text-sm font-semibold text-[var(--fg)]">{title}</h3>
-      {description ? <p className="mt-1 text-[13px] text-[var(--muted-foreground-2)]">{description}</p> : null}
-      {action ? <div className="mt-3">{action}</div> : null}
-    </div>
-  );
+  return <SharedEmptyState icon={icon} title={title} description={description} action={action} className="flex-1" />;
 }

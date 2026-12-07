@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from "react";
+import { EmptyState as SharedEmptyState } from "./ui/EmptyState";
 
 /** Serif page title + quiet explanation. Children sit on the right (actions, counts). */
 export function PageHeader({
@@ -23,15 +24,9 @@ export function PageHeader({
   );
 }
 
-/** Quiet empty state: a title, one line of detail and at most one clear action. */
+/** Quiet framed empty state: a title, one line of detail and at most one clear action. Delegates to `ui/EmptyState`. */
 export function EmptyState({ title, detail, action }: { title: string; detail: string; action?: ReactNode }): JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-10 text-center">
-      <h3 className="text-sm font-semibold text-[var(--fg)]">{title}</h3>
-      <p className="max-w-sm text-balance text-[13px] leading-6 text-[var(--muted-foreground-2)]">{detail}</p>
-      {action ? <div className="mt-2">{action}</div> : null}
-    </div>
-  );
+  return <SharedEmptyState title={title} description={detail} action={action} framed />;
 }
 
 export function StatusNotice({
