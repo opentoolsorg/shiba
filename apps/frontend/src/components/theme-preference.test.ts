@@ -10,7 +10,7 @@ import {
 
 const rootRoute = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
 const themeBootstrapScript = stripTypeScriptTypes(readFileSync(new URL("../../browser/theme-bootstrap.ts", import.meta.url), "utf8"));
-const legacyWebBootstrapScript = stripTypeScriptTypes(readFileSync(new URL("../../../web/browser/theme-bootstrap.ts", import.meta.url), "utf8"));
+const legacyWebBootstrapScript = stripTypeScriptTypes(readFileSync(new URL("../../../web/src/browser/theme-bootstrap.ts", import.meta.url), "utf8"));
 
 describe("shared theme preference", () => {
   it("applies the saved dashboard theme before first paint", () => {
