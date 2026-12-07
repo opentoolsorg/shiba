@@ -19,7 +19,7 @@ import {
 export const ONBOARDING_PROGRESS_PATH = "/api/onboarding/progress";
 export const ONBOARDING_STEPS = ["channels", "agent", "models", "employee"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
-export const OUTCOME_STEPS = ["goal", "audience", "acceptance", "role", "help", "employee", "context", "connections", "review"] as const;
+export const OUTCOME_STEPS = ["heard", "name", "role", "team", "help", "goal", "audience", "acceptance", "employee", "context", "connections", "review"] as const;
 const answer = z.string().trim().max(4000);
 const shortAnswer = z.string().trim().max(200);
 const nullableId = z.string().trim().min(1).max(128).nullable();
@@ -44,7 +44,7 @@ type DraftPatch = Partial<z.infer<typeof draftFields>>;
 type ProgressAction = { action: "step" | "dismiss" | "resume" | "save-draft" | "prepare-task"; expectedRevision: number; currentStep?: OnboardingStep; draftTask?: DraftPatch };
 
 function emptyDraft(): DraftTask {
-  return { schemaVersion: 2, version: 1, currentStep: "goal", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
+  return { schemaVersion: 2, version: 1, currentStep: "heard", heardFrom: "", name: "", team: "", goal: "", audience: "", acceptance: "", roleAnswer: "", helpAnswer: "",
     contextAnswer: "", employeeAnswer: "", connectionAnswer: "",
     employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null,
     sourceIds: [], completedSteps: [], skippedSteps: [], preparedAt: null, sourceRefs: [] };
@@ -314,6 +314,8 @@ async function updateDraft(env: Env, identity: OnboardingIdentity, action: Progr
   // These are saved conversation answers, never provider/source readiness claims.
   for (const step of draft.completedSteps) {
     if (step === "connections" ||
+      (step === "heard" && !draft.heardFrom) || (step === "name" && !draft.name) ||
+      (step === "team" && !draft.team) ||
       (step === "goal" && !draft.goal) || (step === "audience" && !draft.audience) ||
       (step === "acceptance" && !draft.acceptance) || (step === "role" && !draft.roleAnswer) ||
       (step === "help" && !draft.helpAnswer) || (step === "employee" && !draft.employeeId && !draft.employeeTemplateId)) return "invalid";

@@ -165,8 +165,10 @@ import {
 } from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
-import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
+import { OUTCOME_STEPS, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
+import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
+import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -1939,10 +1941,19 @@ export function App(): React.JSX.Element {
     (currentStep: FirstRunStepId) => updateFirstRunProgress({ action: "dismiss", currentStep }),
     [updateFirstRunProgress],
   );
+  const checklistScope = teamWorkspaceId || orchestratorName;
   const dismissOutcomeSetup = useCallback(
-    () => updateFirstRunProgress({ action: "dismiss" }),
-    [updateFirstRunProgress],
+    () => {
+      if (checklistScope) enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+      return updateFirstRunProgress({ action: "dismiss" });
+    },
+    [checklistScope, firstRunProgress?.draftTaskId, updateFirstRunProgress],
   );
+  // Finishing setup (a prepared first task) or skipping it both earn the checklist.
+  const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
+  useEffect(() => {
+    if (checklistScope && draftPreparedAt !== null) enableChecklist(checklistScope, Boolean(firstRunProgress?.draftTaskId));
+  }, [checklistScope, draftPreparedAt, firstRunProgress?.draftTaskId]);
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
@@ -2025,10 +2036,17 @@ export function App(): React.JSX.Element {
     const target = step.target;
     try {
       if (target.kind === "setup") {
-        if (firstRunProgress?.draftTask?.currentStep !== target.outcomeStep) {
+        const savedStep = firstRunProgress?.draftTask?.currentStep as OutcomeStepId | undefined;
+        // Resume in place when the saved position is earlier in the flow than
+        // the nudge target, so profile questions already queued are not jumped.
+        // An offered review always opens the review; only mid-flow targets yield to a saved earlier position.
+        const resumeStep = target.outcomeStep !== "review" && savedStep && OUTCOME_STEPS.includes(savedStep) && OUTCOME_STEPS.indexOf(savedStep) < OUTCOME_STEPS.indexOf(target.outcomeStep)
+          ? savedStep
+          : target.outcomeStep;
+        if (firstRunProgress?.draftTask?.currentStep !== resumeStep) {
           await updateFirstRunProgress({
             action: "save-draft",
-            draftTask: { currentStep: target.outcomeStep },
+            draftTask: { currentStep: resumeStep },
           });
         }
         if (stillCurrent()) {
@@ -4796,6 +4814,18 @@ export function App(): React.JSX.Element {
   };
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
+  const checklistDerived: ChecklistItemId[] = [];
+  if (firstRunProgress?.draftTaskId || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
+  if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
+  if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
+  const openChecklistItem = (id: ChecklistItemId) => {
+    if (id === "first-task") openFirstRun();
+    else if (id === "provider") openView("providers");
+    else if (id === "employee") openView("custom-agents");
+    else if (id === "slack") openView("integrations");
+    else if (id === "automations") openView("automations");
+    else openView("remote");
+  };
   return (
     <AppShell
       activeView={railActiveView}
@@ -4843,6 +4873,13 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
+        checklist={
+          <OnboardingChecklist
+            scope={checklistScope}
+            derivedDone={checklistDerived}
+            onOpenItem={openChecklistItem}
+          />
+        }
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }

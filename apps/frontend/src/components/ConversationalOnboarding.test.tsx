@@ -48,6 +48,16 @@ const send = async (label: string, text: string) => {
   await waitFor(() => expect(screen.queryByText("Saving your setup…")).toBeNull());
 };
 
+/** Skips the optional profile questions so a test can exercise the brief questions directly. */
+const skipToGoal = async () => {
+  for (const label of ["How you found Shiba", "Your name", "Your role", "Team", "Help"]) {
+    await screen.findByRole("textbox", { name: `Your answer: ${label}` });
+    fireEvent.click(screen.getByRole("button", { name: "Skip question" }));
+    await waitFor(() => expect(screen.queryByText("Saving your setup…")).toBeNull());
+  }
+  await screen.findByRole("textbox", { name: "Your answer: Goal" });
+};
+
 describe("conversational first task setup", () => {
   it("opens with core-area choices and enters the draft flow without saving or starting work", async () => {
     const h = harness();
@@ -57,18 +67,22 @@ describe("conversational first task setup", () => {
     expect(screen.getByText(/Choosing does not connect an app, configure an employee, start work, or grant approval/)).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
-    const composer = await screen.findByRole("textbox", { name: "Your answer: Goal" });
+    const composer = await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
     expect(document.activeElement).toBe(composer);
-    expect(screen.getByRole("button", { name: "A code change ready for review" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Product Hunt" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hacker News" })).toBeTruthy();
+    const chips = within(screen.getByRole("group", { name: "Suggested answers" })).getAllByRole("button");
+    expect(chips.at(-1)?.textContent).toBe("Somewhere else");
+    expect((composer as HTMLTextAreaElement).maxLength).toBe(200);
     expect(h.updates).toHaveLength(0);
     expect(h.dismiss).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
     expect(h.configure).not.toHaveBeenCalled();
     expect(h.useDraft).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "A code change ready for review" }));
-    await screen.findByRole("textbox", { name: "Your answer: Audience" });
-    expect(h.updates).toEqual([{ action: "save-draft", draftTask: { goal: "A code change ready for review", currentStep: "audience", completedSteps: ["goal"], skippedSteps: [] } }]);
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("textbox", { name: "Your answer: Your name" });
+    expect(h.updates).toEqual([{ action: "save-draft", draftTask: { heardFrom: "Search", currentStep: "name", completedSteps: ["heard"], skippedSteps: [] } }]);
   });
 
   it.each([
@@ -138,7 +152,7 @@ describe("conversational first task setup", () => {
     const start = choices.getByRole("button", { name: /^Start a coding task/ });
     expect((start as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(start);
-    expect(await screen.findByRole("textbox", { name: "Your answer: Goal" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
     expect(h.updates).toHaveLength(0);
     expect(h.dismiss).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
@@ -148,13 +162,14 @@ describe("conversational first task setup", () => {
     const h = harness();
     const view = render(<h.Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Your answer: Goal" }), { target: { value: "Fix the login layout" } });
+    const composer = await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+    fireEvent.change(composer, { target: { value: "A coworker mentioned it" } });
     view.unmount();
     const resumed = render(<h.Harness />);
-    expect((screen.getByRole("textbox", { name: "Your answer: Goal" }) as HTMLTextAreaElement).value).toBe("Fix the login layout");
+    expect((screen.getByRole("textbox", { name: "Your answer: How you found Shiba" }) as HTMLTextAreaElement).value).toBe("A coworker mentioned it");
     expect(screen.queryByRole("heading", { name: "What would you like to do first?" })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Your answer: Goal" }), { target: { value: "" } });
-    expect(screen.getByRole("textbox", { name: "Your answer: Goal" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" }), { target: { value: "" } });
+    expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
     resumed.rerender(<h.Harness account="owner-b" />);
     expect(screen.getByRole("heading", { name: "What would you like to do first?" })).toBeTruthy();
     expect(h.updates).toHaveLength(0);
@@ -162,7 +177,7 @@ describe("conversational first task setup", () => {
 
   it("resumes a saved goal and account-scoped unsent input without showing choices", () => {
     writeDraft("onboarding:owner-a:goal", "Unsent revised goal");
-    const h = harness({ draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Saved goal" } });
+    const h = harness({ draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal", goal: "Saved goal" } });
     render(<h.Harness />);
     expect((screen.getByRole("textbox", { name: "Your answer: Goal" }) as HTMLTextAreaElement).value).toBe("Unsent revised goal");
     expect(screen.queryByRole("region", { name: "First-run choices" })).toBeNull();
@@ -173,18 +188,30 @@ describe("conversational first task setup", () => {
     const h = harness();
     render(<h.Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
+    await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+    fireEvent.click(screen.getByRole("button", { name: "Hacker News" }));
+    await screen.findByRole("textbox", { name: "Your answer: Your name" });
+    await send("Your name", "you can call me ada.");
+    await screen.findByRole("textbox", { name: "Your answer: Your role" });
+    expect(h.server.draftTask?.name).toBe("Ada");
+    for (const label of ["Your role", "Help"]) {
+      expect(screen.getByRole("textbox", { name: `Your answer: ${label}` })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Skip question" }));
+      await waitFor(() => expect(screen.queryByText("Saving your setup…")).toBeNull());
+      if (label === "Your role") {
+        await screen.findByRole("textbox", { name: "Your answer: Team" });
+        fireEvent.click(screen.getByRole("button", { name: "Just me" }));
+        await waitFor(() => expect(screen.queryByText("Saving your setup…")).toBeNull());
+        await screen.findByRole("textbox", { name: "Your answer: Help" });
+      }
+    }
     fireEvent.click(screen.getByRole("button", { name: "A research brief with sources" }));
     await screen.findByRole("textbox", { name: "Your answer: Audience" });
     fireEvent.click(screen.getByRole("button", { name: "A customer" }));
     await screen.findByRole("textbox", { name: "Your answer: Acceptance" });
     await send("Acceptance", "Cite supplied sources and flag every gap.");
-    await screen.findByRole("textbox", { name: "Your answer: Your role" });
+    await screen.findByRole("textbox", { name: "Your answer: Employee" });
     expect(within(screen.getByRole("log", { name: "Setup conversation" })).getByText("Cite supplied sources and flag every gap.")).toBeTruthy();
-    for (const label of ["Your role", "Help"]) {
-      expect(screen.getByRole("textbox", { name: `Your answer: ${label}` })).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Skip question" }));
-      await waitFor(() => expect(screen.queryByText("Saving your setup…")).toBeNull());
-    }
     fireEvent.click(screen.getByRole("button", { name: /Research Produce a sourced report/ }));
     await screen.findByRole("textbox", { name: "Your answer: Context" });
     await send("Context", "Use these supplied facts; this is not a source grant.");
@@ -208,6 +235,7 @@ describe("conversational first task setup", () => {
     const h = harness();
     const view = render(<h.Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
+    await skipToGoal();
     await send("Goal", "Prepare a sourced brief");
     await screen.findByRole("textbox", { name: "Your answer: Audience" });
     fireEvent.change(screen.getByRole("textbox", { name: "Your answer: Audience" }), { target: { value: "My pending audience" } });
@@ -237,9 +265,9 @@ describe("conversational first task setup", () => {
 
   it("preserves failed answers for explicit retry and never retries a conflict automatically", async () => {
     let attempts = 0;
-    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); } });
+    const h = harness({ fail: async () => { if (++attempts === 1) throw new OnboardingConflictError("Setup changed in another tab."); }, draft: { ...EMPTY_ONBOARDING_DRAFT, version: 1, currentStep: "goal" } });
     render(<h.Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
+    await screen.findByRole("textbox", { name: "Your answer: Goal" });
     await send("Goal", "Keep my answer");
     await screen.findByRole("alert");
     expect(h.updates).toHaveLength(1);
