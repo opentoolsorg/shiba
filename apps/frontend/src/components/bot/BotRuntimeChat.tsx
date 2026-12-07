@@ -477,7 +477,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 rows={1}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  // Safari sends the Enter that commits IME text with isComposing false and keyCode 229.
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                     event.preventDefault();
                     void send();
                   }

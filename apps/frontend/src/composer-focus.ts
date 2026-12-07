@@ -14,8 +14,9 @@ function isRendered(element: HTMLElement): boolean {
 
 /** The composer textarea currently on screen, if any. */
 export function visibleComposerInput(): HTMLTextAreaElement | null {
+  // A disabled composer cannot take focus, so picking it would make "/" a silent no-op.
   const inputs = document.querySelectorAll<HTMLTextAreaElement>(
-    `textarea[${COMPOSER_INPUT_ATTRIBUTE}]`,
+    `textarea[${COMPOSER_INPUT_ATTRIBUTE}]:not(:disabled)`,
   );
   return Array.from(inputs).find(isRendered) ?? null;
 }
