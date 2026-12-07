@@ -6680,10 +6680,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         "Request team employee work through a shared room; client composer fields cannot select a team scope.",
       );
     if (input.workspaceTarget) {
-      const normalized = workspaceTargetToExecutionTarget(
-        input.workspaceTarget,
-        input.expectedDeliverables ?? [],
-      );
+      // Parsed here, not inside workspaceTargetToExecutionTarget, so a bad path
+      // gets the same plain message as the profile merge instead of a ZodError.
+      const paths = expectedDeliverablesSchema.safeParse(input.expectedDeliverables ?? []);
+      if (!paths.success) throw new Error("Invalid expected deliverable paths.");
+      const normalized = workspaceTargetToExecutionTarget(input.workspaceTarget, paths.data);
       if (
         input.executionTarget &&
         JSON.stringify(input.executionTarget) !== JSON.stringify(normalized)
