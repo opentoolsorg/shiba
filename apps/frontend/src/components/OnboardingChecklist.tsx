@@ -12,11 +12,13 @@ function ProgressRing({ value }: { value: number }) {
 }
 
 /** "Get started n/6" in the rail footer, shown once setup is finished or skipped, until done or dismissed. */
-export function OnboardingChecklist({ scope, derivedDone, onOpenItem }: {
+export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CHECKLIST_ITEMS }: {
   scope: string | null;
   /** Items already complete because of real workspace state, regardless of clicks. */
   derivedDone: readonly ChecklistItemId[];
   onOpenItem: (id: ChecklistItemId) => void;
+  /** Display order; team workspaces lead with inviting a teammate. */
+  items?: readonly typeof CHECKLIST_ITEMS[number][];
 }): JSX.Element | null {
   const [state, setState] = useState<ChecklistState | null>(null);
   const [open, setOpen] = useState(false);
@@ -36,10 +38,11 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem }: {
   }, [scope]);
   if (!scope || !state || !checklistVisible(state, derivedDone)) return null;
   const done = new Set<ChecklistItemId>([...state.done, ...derivedDone]);
-  const progress = done.size / CHECKLIST_ITEMS.length;
+  const progress = done.size / items.length;
   const showTooltip = !state.tooltipSeen && !open;
   const openItem = (id: ChecklistItemId) => {
-    // Opening a surface never completes its step; completion derives from real workspace state.
+    // Opening a surface never completes its step; completion derives from real workspace state
+    // (for invites: an actually created invitation), never from the click.
     setOpen(false);
     onOpenItem(id);
   };
@@ -47,7 +50,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem }: {
     <div className="relative flex justify-center">
       <button
         type="button"
-        aria-label={`Get started, ${done.size} of ${CHECKLIST_ITEMS.length} done`}
+        aria-label={`Get started, ${done.size} of ${items.length} done`}
         aria-expanded={open}
         onClick={() => {
           const next = !open;
@@ -68,7 +71,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem }: {
             </button>
           </div>
           <ul>
-            {CHECKLIST_ITEMS.map((item) => (
+            {items.map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => openItem(item.id)}
                   className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-[var(--fg)] hover:bg-[var(--secondary)]">
