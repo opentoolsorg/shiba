@@ -17,7 +17,7 @@
   --button-primary-hover: #2a1aa8;
   --button-primary-text: #ffffff;
   --input-background: #ffffff;
-  --input-border: #8e94a6;
+  --input-border: #767c8f;
   --accent: #3b32e8;
   --accent-hover: #2a1aa8;
   --accent-contrast: #ffffff;
@@ -26,10 +26,10 @@
   --accent-tint-strong: #cfc6ff;
   --accent-soft: rgba(59, 50, 232, 0.1);
   --spot: #f0127f;
-  --success: #10b981;
+  --success: #059669;
   --success-fg: #047857;
   --warning: #f59e0b;
-  --warning-fg: #b45309;
+  --warning-fg: #a1480a;
   --danger: #ef4444;
   --danger-fg: #b91c1c;
   --provider-claude: #d97757;
@@ -114,7 +114,7 @@
   --progress: var(--warning);
   --ok: var(--success-fg);
   --pending: var(--warning-fg);
-  --destructive: var(--danger);
+  --destructive: var(--danger-fg);
   --destructive-fg: var(--danger-fg);
   --destructive-soft: color-mix(in oklch, var(--danger) 10%, transparent);
   --destructive-soft-hover: color-mix(in oklch, var(--danger) 16%, transparent);
@@ -265,7 +265,7 @@
   --progress: var(--warning);
   --ok: var(--success-fg);
   --pending: var(--warning-fg);
-  --destructive: var(--danger);
+  --destructive: var(--danger-fg);
   --destructive-fg: var(--danger-fg);
   --destructive-soft: color-mix(in oklch, var(--danger) 10%, transparent);
   --destructive-soft-hover: color-mix(in oklch, var(--danger) 16%, transparent);
@@ -398,7 +398,7 @@
     --progress: var(--warning);
     --ok: var(--success-fg);
     --pending: var(--warning-fg);
-    --destructive: var(--danger);
+    --destructive: var(--danger-fg);
     --destructive-fg: var(--danger-fg);
     --destructive-soft: color-mix(in oklch, var(--danger) 10%, transparent);
     --destructive-soft-hover: color-mix(in oklch, var(--danger) 16%, transparent);

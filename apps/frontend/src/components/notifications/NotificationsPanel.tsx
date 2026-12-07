@@ -124,7 +124,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
             </DialogClose>
           </header>
           {error ? (
-            <p role="alert" className="px-3 py-2 text-xs text-[var(--danger)]">
+            <p role="alert" className="px-3 py-2 text-xs text-[var(--danger-fg)]">
               {error}
             </p>
           ) : null}

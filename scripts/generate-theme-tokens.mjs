@@ -73,7 +73,7 @@ function colorAliases() {
   --progress: var(--warning);
   --ok: var(--success-fg);
   --pending: var(--warning-fg);
-  --destructive: var(--danger);
+  --destructive: var(--danger-fg);
   --destructive-fg: var(--danger-fg);
   --destructive-soft: color-mix(in oklch, var(--danger) 10%, transparent);
   --destructive-soft-hover: color-mix(in oklch, var(--danger) 16%, transparent);

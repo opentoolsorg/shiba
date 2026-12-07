@@ -136,7 +136,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       {!browserSignIn && (approval.computer ?? input.computer === true) ? <p className="text-xs font-medium text-[var(--fg)]">Uses a cloud computer</p> : null}
 
       {conflict ? (
-        <div className="border border-[var(--warning)] bg-[var(--warning-subtle)] p-3 text-sm" role="status">
+        <div className="border border-[var(--warning-fg)] bg-[var(--warning-subtle)] p-3 text-sm" role="status">
           <p>{conflict.actorId} is already working on `{conflict.branch}` in {conflict.repo} (task {conflict.runId}).</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>

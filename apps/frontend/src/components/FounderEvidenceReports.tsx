@@ -139,7 +139,7 @@ function FounderEvidenceReportsContent({ workspaceId, libraryId, name, onClose }
     <p className="mt-3">Select 1–8 of your recorded completed app receipts. Each source is a bounded stored excerpt: capture and dataset completeness are unknown, and business success is unverified. No MRR, churn, reconciliation or financial conclusions are computed.</p>
     <p className="mt-2">Only current source permissions and connection authorization metadata are checked. No new business data, app action, model, sandbox or Slack send is requested.</p>
     <button type="button" className={`${BUTTON} mt-3`} disabled={busy} onClick={() => { void perform(load); }}>Refresh private evidence</button>
-    {error && <p role="alert" className="mt-3 text-[var(--danger)]">{error}</p>}{notice && <p role="status" className="mt-3">{notice}</p>}
+    {error && <p role="alert" className="mt-3 text-[var(--danger-fg)]">{error}</p>}{notice && <p role="status" className="mt-3">{notice}</p>}
     {needsRefresh && <p className="mt-2">Nothing is retried automatically. Refresh current source access before continuing.</p>}
     {!options ? <p className="mt-3">{error ? "Current native workspace evidence access is unavailable." : "Loading current evidence permissions…"}</p> : <>
       {!options.skill && <p className="mt-3">Install, review and activate this founder skill in the selected workspace first.</p>}

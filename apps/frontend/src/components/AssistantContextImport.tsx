@@ -102,7 +102,7 @@ export const AssistantContextImport = forwardRef<HTMLFormElement, {
         <LockKeyhole aria-hidden className="size-3.5 shrink-0" />
         Saved as a private memory source only you can see. Anything shaped like a key or token is redacted first.
       </p>
-      {error ? <p role="alert" className="text-xs text-[var(--destructive-text)]">{error}</p> : null}
+      {error ? <p role="alert" className="text-xs text-[var(--destructive)]">{error}</p> : null}
       <div>
         <button type="submit" disabled={busy || !text.trim()}
           className="min-h-11 border border-[var(--navy)] bg-[var(--navy)] px-3 py-2 text-xs font-medium text-[var(--paper)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy)]">
