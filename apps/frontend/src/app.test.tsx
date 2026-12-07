@@ -669,6 +669,32 @@ describe("app Work and Threads routing", () => {
     expect(localStorage.getItem("shiba:conversation-mode:default")).toBe("work");
   });
 
+  it("keeps interactive questions visible when returning from task review to a streaming legacy chat", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    localStorage.setItem("shiba:conversation-mode:default", "work");
+    window.history.replaceState(null, "", "/threads/");
+    const previous = { messages: mocks.chat.messages, isStreaming: mocks.chat.isStreaming };
+    mocks.chat.messages = [{ id: "work-reply", role: "assistant", metadata: { shibaMode: "work" }, parts: [{ type: "text", text: "The task is waiting for your answer." }] }] as never;
+    mocks.chat.isStreaming = true;
+    const originalFetch = fetch;
+    const question = { version: 1, id: "next_step", type: "quick_replies", prompt: "Continue the task?", options: [{ id: "next", label: "Next" }] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs/test-operator/ui-blocks")) {
+        return Response.json({ questions: [{ blockId: question.id, block: question, fallbackText: "Continue the task?", status: "pending" }] });
+      }
+      return originalFetch(url, options);
+    }));
+    try {
+      render(<App />);
+      expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+      expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
+    } finally {
+      mocks.chat.messages = previous.messages;
+      mocks.chat.isStreaming = previous.isStreaming;
+    }
+  });
+
   it("queues Chat follow-ups during streaming and drains them in order without interrupting", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/threads/");

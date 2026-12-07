@@ -59,10 +59,12 @@ describe("ChatMessageComposer", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Review the release plan");
     expect(screen.getByRole("button", { name: "Turn into task" }).title).toContain("Execution requires human approval");
-    for (const state of [{ value: "" }, { value: "Draft", busy: true }, { value: "Draft", streaming: true }]) {
+    for (const state of [{ value: "" }, { value: "Draft", busy: true }]) {
       view.rerender(<ChatMessageComposer {...props} {...state} />);
       expect((screen.getByRole("button", { name: "Turn into task" }) as HTMLButtonElement).disabled).toBe(true);
     }
+    view.rerender(<ChatMessageComposer {...props} value="Draft" streaming={true} />);
+    expect((screen.getByRole("button", { name: "Turn into task" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("does not submit while an IME is composing Enter", () => {
