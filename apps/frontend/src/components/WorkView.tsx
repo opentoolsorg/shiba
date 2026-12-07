@@ -173,7 +173,7 @@ function workShell(props: WorkViewProps, lists: PanelLists, card: JSX.Element, d
 
 const STATUS_GROUPS = [
   { id: "ready", name: "Ready", dotClass: "bg-[var(--muted-foreground-3)]" },
-  { id: "needs-approval", name: "Needs approval", dotClass: "bg-[var(--warning)]" },
+  { id: "needs-approval", name: "Needs approval", dotClass: "bg-[var(--warning-fg)]" },
   { id: "queued", name: "Queued", dotClass: "bg-[var(--muted-foreground-2)]" },
   { id: "running", name: "Running", dotClass: "bg-[var(--primary)] animate-pulse-subtle" },
   { id: "pr-open", name: "PR linked", dotClass: "bg-[var(--success)]" },

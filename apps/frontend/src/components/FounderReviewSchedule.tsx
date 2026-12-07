@@ -109,7 +109,7 @@ function FounderReviewScheduleContent({ libraryId, name, suggested, workspaceId,
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Schedule review drafts: {name}</h4><button type="button" className={control} disabled={busy} onClick={onClose}>Close schedule</button></div>
     <p className="mt-3">Creates private dashboard task drafts for you to review. It does not run an employee, call a model, read connected apps, start a computer, approve work or send a digest. Hosting and storage use this deployment. Scheduled connector execution still requires an explicit account, funding and execution contract.</p>
     <button type="button" className={`${control} mt-3`} disabled={busy} onClick={() => { void refresh(); }}>Refresh review drafts</button>
-    {error && <p role="alert" className="mt-3 text-[var(--danger)]">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-[var(--danger-fg)]">{error}</p>}
     {notice && <p role="status" className="mt-3">{notice}</p>}
     {view?.unavailableReason && <p className="mt-3">Previous configuration unavailable: {view.unavailableReason}. Its cached instructions and task drafts are hidden. Review current versions to replace it.</p>}
     {!options ? <p className="mt-3">{error ? "Current versions are unavailable. Reopen this panel after your access is restored." : "Loading available versions…"}</p> : <>

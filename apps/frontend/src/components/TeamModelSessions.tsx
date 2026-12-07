@@ -162,7 +162,7 @@ function ScopedTeamModelSessions({ workspaceId, roomId, actorId, messages, notes
   return <section aria-label="Deployment-funded team text sessions" className="mt-3 min-w-0 border border-[var(--line)] bg-[var(--card)] p-3">
     <h3 className="text-lg">Workers AI text sessions</h3><p className="mt-2 text-xs text-[var(--ink-2)]">Workers AI is billed to this deployment under an explicit grant. These private member turns use only reviewed employee instructions and individually selected web room context. No private memory, automatic room history, Slack context, tools, CLI execution or fallback provider is included.</p>
     <button type="button" className={`${BUTTON} mt-3`} disabled={busy} onClick={() => { void reload(); }}>Refresh team model state</button>
-    {error && <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{error}</p>}{notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
+    {error && <p role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">{error}</p>}{notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
     {loading ? <p role="status" className="mt-2 text-xs">Checking the current server funding policy…</p> : !state?.enabled ? <p className="mt-3 text-xs">Team model sessions are unavailable for this account or deployment. Ask the deployment operator to review the feature and billing policy.</p> : <>
       <p className="mt-3 break-all font-mono text-[12px]">Configured model {state.model} · policy {state.policyDigest}</p>
       {state.unavailableReason && <p className="mt-2 text-xs">Server state: {state.unavailableReason}</p>}

@@ -54,7 +54,7 @@ export function EmployeeBrowserProfiles({ employeeId }: { employeeId: string }):
       <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Encrypted exact-origin cookie state for this employee. Bootstrapping creates the bound profile; cookies are captured only after browser actions and never appear here.</p>
     </div>
     {error ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{error}</p> : null}
-    {notice ? <p role="status" className="text-xs text-[var(--success)]">{notice}</p> : null}
+    {notice ? <p role="status" className="text-xs text-[var(--success-fg)]">{notice}</p> : null}
     <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void mutate("POST", origin.trim()); }}>
       <label className="min-w-0 flex-1 text-xs text-[var(--muted-foreground-2)]">Exact HTTPS origin
         <input className={FIELD} type="url" value={origin} onChange={(event) => setOrigin(event.target.value)} placeholder="https://portal.example.com" required />

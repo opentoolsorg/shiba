@@ -7482,7 +7482,7 @@ export function App(): React.JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-white bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
+                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-[var(--destructive-text)] bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
                     onClick={confirmClearAll}
                   >
                     Yes, Clear History
