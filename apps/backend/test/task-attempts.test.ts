@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { runInputHash, type PendingApproval } from "@shiba/shared";
 import {
   appendTaskAttempt,
+  frozenTaskInputFromApproval,
   artifactLineageForRun,
   canRetryTaskAttempt,
   cancelTaskAttempt,
@@ -78,5 +80,46 @@ describe("durable task attempts", () => {
     expect(artifactLineageForRun([serialized], { runId: "run-new", approval: { approvalId: "approval-new" } } as never)).toBe("task-1");
     // Pre-delta task rows have no explicit root field; taskId is the migration default.
     expect(artifactLineageForRun([{ ...serialized, taskId: "task-old", artifactLineageId: undefined }], { runId: "run-new", approval: { approvalId: "approval-new" } } as never)).toBe("task-old");
+  });
+
+  it("retries an attempt frozen with the legacy hash when the retry carries the same verifier and attachments", () => {
+    const approval = {
+      threadKey: "web:user:abc", approvalId: "approval-1", repoUrl: "https://github.com/o/r", task: "ship it",
+      baseBranch: "main", publishPullRequest: false, verifierKind: "repository_evidence",
+      attachments: [{ name: "brief.md", sha256: "a".repeat(64), size: 42 }], status: "pending", createdAt: 1,
+    } as unknown as PendingApproval;
+    // The hand-listed formula before the single producer covered only these fields for this body.
+    const legacyHash = runInputHash({ repoUrl: approval.repoUrl, task: approval.task, baseBranch: "main", publishPullRequest: false });
+    const legacyTask = createDurableTask({
+      taskId: "task-legacy", ownerId: "user-1", title: "ship it", commandId: "task-legacy:1", approvalId: "approval-1",
+      frozen: { ...frozenTaskInputFromApproval(approval), inputHash: legacyHash }, now: 1,
+    });
+    const failed = updateTaskAttempt(legacyTask, 1, { runId: "run-1", status: "error", error: "temporary failure", updatedAt: 5 });
+    const retried = appendTaskAttempt(failed, {
+      commandId: "task-legacy:2", approvalId: "approval-2", frozen: frozenTaskInputFromApproval(approval), now: 6,
+    });
+    expect(retried.attempts.map((attempt) => attempt.attempt)).toEqual([1, 2]);
+    expect(retried.attempts[1]?.frozen.inputHash).toBe(frozenTaskInputFromApproval(approval).inputHash);
+  });
+
+  it("refuses a legacy-hashed retry whose verifierKind or attachments changed", () => {
+    const approval = {
+      threadKey: "web:user:abc", approvalId: "approval-1", repoUrl: "https://github.com/o/r", task: "ship it",
+      baseBranch: "main", publishPullRequest: false, verifierKind: "repository_evidence",
+      attachments: [{ name: "brief.md", sha256: "a".repeat(64), size: 42 }], status: "pending", createdAt: 1,
+    } as unknown as PendingApproval;
+    const legacyHash = runInputHash({ repoUrl: approval.repoUrl, task: approval.task, baseBranch: "main", publishPullRequest: false });
+    const legacyTask = createDurableTask({
+      taskId: "task-legacy", ownerId: "user-1", title: "ship it", commandId: "task-legacy:1", approvalId: "approval-1",
+      frozen: { ...frozenTaskInputFromApproval(approval), inputHash: legacyHash }, now: 1,
+    });
+    const failed = updateTaskAttempt(legacyTask, 1, { runId: "run-1", status: "error", error: "temporary failure", updatedAt: 5 });
+    const retryWith = (changed: PendingApproval) => appendTaskAttempt(failed, {
+      commandId: "task-legacy:2", approvalId: "approval-2", frozen: frozenTaskInputFromApproval(changed), now: 6,
+    });
+    expect(() => retryWith({ ...approval, verifierKind: "marketing_claim_ledger" } as PendingApproval))
+      .toThrow("Retry changed the approved input identity or conversation.");
+    expect(() => retryWith({ ...approval, attachments: [{ name: "brief.md", sha256: "b".repeat(64), size: 42 }] } as PendingApproval))
+      .toThrow("Retry changed the approved input identity or conversation.");
   });
 });

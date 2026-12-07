@@ -14,6 +14,7 @@ import {
   decideRunTransition,
   isTerminalStatus,
   runInputHash,
+  storedApprovalInputHash,
 } from "@shiba/shared";
 import type {
   ApprovalEvidence,
@@ -619,6 +620,45 @@ describe("approvalEvidenceFor + runInputHash", () => {
       pointer(),
     ).run!;
     const started = apply(approved, { type: "start", commandId: "skill-start", runId: "r1", at: 4_200 }, pointer());
+    expect(started.events[0]).toMatchObject({ type: "run.started" });
+  });
+
+  it("gates a fully populated run on the same hash the approval card, resolver and mint store", () => {
+    const full = {
+      ...INPUT,
+      captainId: "den-1",
+      verifierKind: "repository_evidence",
+      attachments: [{ name: "brief.md", sha256: "a".repeat(64), size: 42 }],
+      envNames: ["API_TOKEN"],
+      envDigest: "b".repeat(64),
+      customAgentId: "agent-1",
+      customAgentVersion: 2,
+      employeeToolPolicyVersion: 3,
+      collaborationHandoffId: "handoff-1",
+      authAccount: "acct-1",
+      runtime: "local",
+      targetMachineId: "m-a",
+      testCommand: ["npm", "test"],
+      expectedDeliverables: ["report.md"],
+      parentRunId: "r0",
+      subagentPath: "1",
+      reviewAfterPublish: true,
+      runSetup: true,
+      computer: true,
+      skillPins: [{ skillId: `skill-${"c".repeat(24)}`, version: 1, name: "Security" }],
+    } as QueuedRunInput;
+    const approvalHash = storedApprovalInputHash({
+      ...full, approvalId: "ap-full", threadKey: "default", status: "pending", createdAt: 1_000,
+    } as never);
+    expect(approvalHash).toBe(runInputHash(full));
+    const fullEvidence = evidence({ approvalId: "ap-full", inputHash: approvalHash });
+    const queued = apply(null, queue({ input: full, approval: fullEvidence })).run!;
+    expect(runInputHash(queued)).toBe(approvalHash);
+    const started = apply(
+      queued,
+      { type: "start", commandId: "full-start", runId: "r1", approvalEvidence: fullEvidence, at: 4_000 },
+      pointer({ approvalId: "ap-full" }),
+    );
     expect(started.events[0]).toMatchObject({ type: "run.started" });
   });
 
