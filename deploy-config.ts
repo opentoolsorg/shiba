@@ -1,3 +1,9 @@
+export function validateSandboxImage(image: string | undefined, account: string | undefined) {
+  if (image && (!account || !/^[a-f0-9]{32}$/.test(account) || !image.startsWith(`registry.cloudflare.com/${account}/`))) {
+    throw new Error("SANDBOX_IMAGE must belong to CLOUDFLARE_ACCOUNT_ID in registry.cloudflare.com");
+  }
+}
+
 /** Pure preflight: run before declaring any Alchemy resources. */
 export function deploymentConfig(
   env: Record<string, string | undefined>,
@@ -10,9 +16,7 @@ export function deploymentConfig(
   if (!account || !/^[a-f0-9]{32}$/.test(account)) {
     throw new Error("Set an explicit CLOUDFLARE_ACCOUNT_ID (32 lowercase hex characters)");
   }
-  if (env.SANDBOX_IMAGE && !env.SANDBOX_IMAGE.startsWith(`registry.cloudflare.com/${account}/`)) {
-    throw new Error("SANDBOX_IMAGE must belong to CLOUDFLARE_ACCOUNT_ID in registry.cloudflare.com");
-  }
+  validateSandboxImage(env.SANDBOX_IMAGE, account);
   const subdomain = env.WORKERS_SUBDOMAIN?.trim();
   if (subdomain && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
     throw new Error("WORKERS_SUBDOMAIN must be one lowercase DNS label");
