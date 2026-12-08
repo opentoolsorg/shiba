@@ -16,32 +16,11 @@ export const upstreamReadApi = Object.freeze({
   "src/core/action-policy.ts": "3c3a51ec3136dd80a70a38f293a8fbad03cf8989",
 });
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const workerName = (value: unknown) => typeof value === "string" && /^[a-z][a-z0-9-]{0,62}$/.test(value);
-const blob = (value: Buffer) => createHash("sha1").update(`blob ${value.length}\0`).update(value).digest("hex");
-
-export interface ManualWorkerConfiguration extends Record<string, unknown> {
-  name?: string;
-  main?: string;
-  env?: Record<string, unknown>;
-  d1_databases?: { binding?: string; database_id?: string }[];
-  vars?: Record<string, unknown>;
-  services?: { binding?: string; service?: string }[];
-  version_metadata?: { binding?: string };
-  observability?: { enabled?: boolean; traces?: Record<string, unknown> };
-}
-
-type PlannedReadGatewayConfiguration = ManualWorkerConfiguration &
-  Required<Pick<ManualWorkerConfiguration, "main" | "vars" | "services" | "version_metadata">> & {
-    observability: { enabled: true; traces: { enabled: true } };
-  };
-
-interface ReadGatewayOptions {
-  parentWorker: string;
-  adapterImport?: string;
-}
+const workerName = (value) => typeof value === "string" && /^[a-z][a-z0-9-]{0,62}$/.test(value);
+const blob = (value) => createHash("sha1").update(`blob ${value.length}\0`).update(value).digest("hex");
 
 /** Parse bounded JSONC without executing config code or altering strings such as HTTPS URLs. */
-export function parseReadGatewayConfig(text: unknown): Record<string, unknown> {
+export function parseReadGatewayConfig(text) {
   if (typeof text !== "string" || Buffer.byteLength(text) > 262144) throw new Error("Configuration exceeds the local plan limit");
   let cleaned = "", quoted = false, escaped = false;
   for (let at = 0; at < text.length; at++) {
@@ -60,12 +39,12 @@ export function parseReadGatewayConfig(text: unknown): Record<string, unknown> {
     if (char === "," && /^[\s]*[}\]]/.test(cleaned.slice(at + 1))) continue;
     json += char;
   }
-  const result: unknown = JSON.parse(json);
+  const result = JSON.parse(json);
   if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("Expected a Worker configuration object");
-  return result as Record<string, unknown>;
+  return result;
 }
 
-export function readGatewayEntry(adapterImport: unknown) {
+export function readGatewayEntry(adapterImport) {
   if (typeof adapterImport !== "string" || !adapterImport.endsWith("/src/upstream-adapter.ts") || !adapterImport.startsWith(".")) throw new Error("Expected an explicit local gateway adapter import");
   return `// Generated local opt-in entry. Original pinned upstream sources and manual entry remain unmodified.
 import upstream from "./cloudflare.ts";
@@ -101,10 +80,7 @@ export default {
 }
 
 /** Pure plan only. Resource IDs and existing secret bindings remain operator-managed. */
-export function planReadGateway(
-  manual: ManualWorkerConfiguration,
-  { parentWorker, adapterImport }: ReadGatewayOptions,
-) {
+export function planReadGateway(manual, { parentWorker, adapterImport }) {
   if (!manual || typeof manual !== "object" || Array.isArray(manual) || manual.main !== "src/server/cloudflare.ts" || !workerName(manual.name)) throw new Error("Expected the configured pinned upstream manual Worker entry");
   if (manual.env && Object.keys(manual.env).length) throw new Error("Named environment overrides are not supported; select one explicit standalone manual configuration before planning");
   if (!workerName(parentWorker)) throw new Error("Select the exact existing parent Worker for the reverse authority binding");
@@ -120,19 +96,18 @@ export function planReadGateway(
   configuration.observability = { ...configuration.observability, enabled: true, traces: { ...configuration.observability?.traces, enabled: true } };
   return { upstreamRevision: revision, deploys: false, provisions: false, enabled: false,
     conditionalSecrets: [{ operation: "googleads.campaign_daily_metrics", binding: "SHIBA_AUTOMATIC_SOURCE_FINGERPRINT_KEY", worker: "existing-sibling-only", generated: false,
-      requirement: "Operator-provisioned cryptographically random base64url key, 43–128 characters with at least 16 distinct characters. Rotation invalidates Google Ads grants." }] as const,
-    entryPath: "src/server/shiba-read-entry.ts", configPath: "wrangler.shiba-read.jsonc", entry: readGatewayEntry(adapterImport),
-    configuration: configuration as PlannedReadGatewayConfiguration,
+      requirement: "Operator-provisioned cryptographically random base64url key, 43–128 characters with at least 16 distinct characters. Rotation invalidates Google Ads grants." }],
+    entryPath: "src/server/shiba-read-entry.ts", configPath: "wrangler.shiba-read.jsonc", entry: readGatewayEntry(adapterImport), configuration,
     nextStep: "Review the separate configuration, exact platform version and generated manifest pin. No credential, resource, deployment or feature activation is performed by this helper." };
 }
 
-export function verifyReadGatewayApi(read: (file: keyof typeof upstreamReadApi) => unknown) {
-  for (const [file, expected] of Object.entries(upstreamReadApi) as [keyof typeof upstreamReadApi, string][]) {
+export function verifyReadGatewayApi(read) {
+  for (const [file, expected] of Object.entries(upstreamReadApi)) {
     const bytes = read(file);
     if (!Buffer.isBuffer(bytes) || blob(bytes) !== expected) throw new Error(`Pinned upstream API file does not match: ${file}`);
   }
 }
-export function verifyReadGatewayCheckout(checkout: string) {
+export function verifyReadGatewayCheckout(checkout) {
   const actual = execFileSync("git", ["rev-parse", "HEAD"], { cwd: checkout, encoding: "utf8" }).trim();
   if (actual !== revision || execFileSync("git", ["diff", "HEAD", "--"], { cwd: checkout, encoding: "utf8" }).trim()) throw new Error("The upstream checkout must be clean at the exact reviewed revision");
   verifyReadGatewayApi((file) => readFileSync(resolve(checkout, file)));
@@ -140,16 +115,11 @@ export function verifyReadGatewayCheckout(checkout: string) {
 
 function main() {
   const [command, parentWorker] = process.argv.slice(2);
-  if (!["plan", "prepare"].includes(command as string) || !parentWorker) throw new Error("Usage: node infra/openconnector-read-gateway.ts plan|prepare EXISTING_PARENT_WORKER. This never deploys or provisions.");
+  if (!["plan", "prepare"].includes(command) || !parentWorker) throw new Error("Usage: node infra/openconnector-read-gateway.ts plan|prepare EXISTING_PARENT_WORKER. This never deploys or provisions.");
   const checkout = resolve(root, ".openconnector", release); verifyReadGatewayCheckout(checkout);
   const entry = resolve(checkout, "src/server/shiba-read-entry.ts"), target = resolve(root, "packages/openconnector-read-gateway/src/upstream-adapter.ts");
   const adapterImport = relative(dirname(entry), target).split(sep).join("/");
-  const plan = planReadGateway(
-    parseReadGatewayConfig(
-      readFileSync(resolve(checkout, "wrangler.local.jsonc"), "utf8"),
-    ) as ManualWorkerConfiguration,
-    { parentWorker, adapterImport },
-  );
+  const plan = planReadGateway(parseReadGatewayConfig(readFileSync(resolve(checkout, "wrangler.local.jsonc"), "utf8")), { parentWorker, adapterImport });
   if (command === "plan") { console.log(JSON.stringify(plan, null, 2)); return; }
   const config = resolve(checkout, plan.configPath);
   if (existsSync(entry) || existsSync(config)) throw new Error("Existing generated files are preserved; review or remove only those local files before preparing again");

@@ -10,5 +10,8 @@
     "tsBuildInfoFile": "../.turbo/typecheck/infra.tsbuildinfo",
     "noEmit": true
   },
-  "include": ["**/*.ts"]
+  // The read-gateway planner is hashed as source by the operator-pinned manifest.
+  // Its importers need to migrate with that planner, not with this CLI.
+  "files": ["openconnector.ts", "openconnector.test.ts"],
+  "include": []
 }
