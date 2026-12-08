@@ -2680,6 +2680,17 @@ describe("first-run setup reminders", () => {
     await screen.findByRole("button", { name: "Get started, 0 of 6 done" });
   });
 
+  it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    installProgress();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
+    const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
+    fireEvent.click(within(sheet).getByRole("button", { name: /Get started, 0 of 6 done/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /Prepare your first task/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace navigation" })).toBeNull());
+  });
+
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
     writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;

@@ -5060,11 +5060,14 @@ export function App(): React.JSX.Element {
     return true;
   });
   // One checklist rendering for both rails; the mobile sheet skips the floating tip, which would cover its footer controls.
-  const renderOnboardingChecklist = (tipEnabled: boolean) => (
+  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => (
     <OnboardingChecklist
       scope={checklistScope}
       derivedDone={checklistDerived}
-      onOpenItem={openChecklistItem}
+      onOpenItem={(id) => {
+        if (closeSheetOnOpen) setMobileNavOpen(false);
+        openChecklistItem(id);
+      }}
       items={checklistItems}
       tipEnabled={tipEnabled}
     />
@@ -5161,7 +5164,7 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
-              checklist={renderOnboardingChecklist(false)}
+              checklist={renderOnboardingChecklist(false, true)}
               onOpenRoster={() => {
                 openView("custom-agents");
                 setMobileNavOpen(false);
