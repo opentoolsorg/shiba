@@ -115,6 +115,29 @@ describe("FilesView", () => {
   }, 15000);
 
 
+  it("filters the file list by name as you type and shows an empty state", async () => {
+    const file = (id: string, name: string) => ({ id, name, size: 5, mime: "text/markdown", updatedAt: 1, ingestion: { state: "done" } });
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [file("f1", "launch-brief.md"), file("f2", "pricing.md")] });
+      return Response.json({}, { status: 404 });
+    }));
+    render(<FilesView />);
+    await screen.findByText("launch-brief.md");
+    fireEvent.click(screen.getByRole("button", { name: "Search files" }));
+    const box = screen.getByLabelText("Search files and notes");
+    fireEvent.change(box, { target: { value: "BRIEF" } });
+    expect(screen.getByText("launch-brief.md")).toBeTruthy();
+    expect(screen.queryByText("pricing.md")).toBeNull();
+    fireEvent.change(box, { target: { value: "zzznomatch" } });
+    expect(screen.queryByText("launch-brief.md")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("No files match “zzznomatch”");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("launch-brief.md")).toBeTruthy();
+    expect(screen.getByText("pricing.md")).toBeTruthy();
+  });
+
   it("dismisses search results when the search control is closed", async () => {
     const api = vi.fn(async (input: string) => {
       const url = new URL(input, "http://localhost");

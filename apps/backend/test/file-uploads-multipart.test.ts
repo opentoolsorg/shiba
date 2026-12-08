@@ -79,4 +79,52 @@ describe("multipart file uploads", () => {
     expect(result.file.ingestion.state).toBe("pending");
     expect(storage.objects.size).toBeGreaterThan(0);
   });
+  describe("MIME allow-list", () => {
+    function beginEnv() {
+      const { database } = customAgentD1();
+      return { AGENT_AUDIT: database, FILES: r2Fixture().bucket } as unknown as Env;
+    }
+    const begin = (env: Env, name: string, mime: string) =>
+      createMultipartUploadSession(env, { workspaceId: "ws_test", scope: "personal", name, mime, createdBy: "alice@example.test" });
+
+    it.each([
+      ["q4-sales.csv", "text/csv"],
+      ["signin.png", "image/png"],
+      ["photo.jpg", "image/jpeg"],
+      ["anim.gif", "image/gif"],
+      ["hero.webp", "image/webp"],
+      ["notes.txt", "text/plain; charset=utf-8"],
+    ])("accepts %s as %s", async (name, mime) => {
+      await expect(begin(beginEnv(), name, mime)).resolves.toMatchObject({ uploadId: "upload-fixture" });
+    });
+
+    it.each(["application/vnd.ms-excel", "application/octet-stream", ""])(
+      "treats a .csv sent as %j as text/csv",
+      async (mime) => {
+        const env = beginEnv();
+        const session = await begin(env, "q4-sales.csv", mime);
+        const row = await env.AGENT_AUDIT.prepare("SELECT mime FROM file_upload_sessions WHERE id=?")
+          .bind(session.sessionId).first<{ mime: string }>();
+        expect(row?.mime).toBe("text/csv");
+      },
+    );
+
+    it.each([
+      ["logo.svg", "image/svg+xml"],
+      ["tool.exe", "application/x-msdownload"],
+      ["run.sh", "application/x-sh"],
+      ["app.js", "application/javascript"],
+      ["data.xml", "application/xml"],
+      ["sheet.xls", "application/vnd.ms-excel"],
+      ["blob.bin", "application/octet-stream"],
+    ])("still rejects %s (%s)", async (name, mime) => {
+      await expect(begin(beginEnv(), name, mime)).rejects.toThrow("MIME type is not allowed.");
+    });
+
+    it("does not index image bytes as text", async () => {
+      const { extractText } = await import("../src/knowledge/knowledge-ingestion.js");
+      const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00]);
+      await expect(extractText(png, "image/png", {} as Env)).resolves.toBe("");
+    });
+  });
 });

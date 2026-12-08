@@ -38,7 +38,7 @@ What it does:
 1. **Setup wizard** — `pnpm shiba setup` writes a redacted `.shiba/setup.json` and merges non-secret choices into `.dev.vars`. Skip with `--skip-setup`. Non-interactive runs record skips and print the next command for each doctor warning.
 2. **Prerequisites** — Node 22.23.4+, pnpm 10+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
 3. **`pnpm install`** — skipped when `node_modules` already exists (use `--skip-install` to force-skip).
-4. **`pnpm build`** — assembles `app-public/` for the Worker (use `--skip-build` only if you already built).
+4. **`pnpm build`** — assembles `app-public/` for the Worker (use `--skip-build` only if you already built; an empty `app-public/` is created either way so Wrangler can start).
 5. **`apps/backend/.dev.vars`** — created from `.dev.vars.example` when missing; mints local-only secrets (`INTERNAL_SIGNING_KEY`, `PAIRING_SECRET`, …) **without overwriting** values you already set.
 6. **Local D1** — `CI=1 npx wrangler d1 migrations apply shiba-audit --local` with persistence under `.shiba/local-state/`.
 7. **Sandbox image** — `npx wrangler containers build` for `apps/backend` when local containers are on (no registry push).
@@ -155,7 +155,7 @@ Start the workspace from the repository root:
 pnpm dev
 ```
 
-This starts the dashboard (Vite, `http://localhost:5173/app/`), the local Worker (Wrangler, port `8788`), and the docs site (Astro, `http://localhost:4321/`). Keep this terminal open and wait for each service's ready message. Open the dashboard URL to try the UI; use the Astro URL for the docs. The Vite dev server proxies API requests and the `/agents` WebSocket connection to the Worker.
+This starts the dashboard (Vite, `http://localhost:5173/app/`), the local Worker (Wrangler, port `8788`), and the docs site (Astro, `http://localhost:4321/`). On a fresh clone `pnpm dev` creates an empty `app-public/` directory first, because Wrangler requires the Worker assets path to exist; the dashboard is served by Vite, so you do not need to run `pnpm build` before developing. Keep this terminal open and wait for each service's ready message. Open the dashboard URL to try the UI; use the Astro URL for the docs. The Vite dev server proxies API requests and the `/agents` WebSocket connection to the Worker.
 
 No `.dev.vars` file is needed just to start the UI. To configure optional local integrations, make a private local copy of the example and edit only the values you need:
 

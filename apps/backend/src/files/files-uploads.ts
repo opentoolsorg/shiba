@@ -11,7 +11,10 @@ const ALLOWED_MIME = new Set([
   "text/plain", "text/markdown", "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/html", "application/json",
+  "text/csv",
+  "image/png", "image/jpeg", "image/gif", "image/webp",
 ]);
+const CSV_MIME_ALIASES = new Set(["", "application/octet-stream", "application/vnd.ms-excel", "text/x-csv", "application/csv"]);
 
 export function maxUploadBytes(env: Env): number {
   const raw = env.FILES_MAX_UPLOAD_BYTES;
@@ -20,8 +23,9 @@ export function maxUploadBytes(env: Env): number {
   return Number.isFinite(value) && value > 0 ? value : DEFAULT_MAX_UPLOAD_BYTES;
 }
 
-function requireMime(mime: string): string {
-  const lower = mime.split(";")[0]!.trim().toLowerCase();
+function requireMime(mime: string, name: string): string {
+  let lower = mime.split(";")[0]!.trim().toLowerCase();
+  if (CSV_MIME_ALIASES.has(lower) && name.toLowerCase().endsWith(".csv")) lower = "text/csv";
   if (!ALLOWED_MIME.has(lower)) throw new InputError("MIME type is not allowed.");
   return lower;
 }
@@ -35,7 +39,7 @@ export async function createMultipartUploadSession(
 ): Promise<{ uploadId: string; sessionId: string; partSize: number; expiresAt: number }> {
   const bucket = filesBucket(env);
   if (!bucket) throw new InputError("File storage is not provisioned.");
-  const mime = requireMime(input.mime);
+  const mime = requireMime(input.mime, input.name);
   const sessionId = `upload_${randomHex(12)}`;
   const r2Key = `files/${input.workspaceId}/${input.scope}/${sessionId}/${input.name}`;
   const upload = await bucket.createMultipartUpload(r2Key, { httpMetadata: { contentType: mime } });
