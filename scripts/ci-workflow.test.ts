@@ -6,7 +6,7 @@ const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta
 const desktopWorkflow = readFileSync(new URL("../.github/workflows/desktop.yml", import.meta.url), "utf8");
 const jobsBlock = workflow.slice(workflow.indexOf("\njobs:\n"), workflow.indexOf("\nconcurrency:"));
 const jobIds = [...jobsBlock.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((m) => m[1]);
-const jobBody = (id) => {
+const jobBody = (id: string) => {
   const start = jobsBlock.indexOf(`\n  ${id}:\n`);
   const next = jobIds.map((j) => jobsBlock.indexOf(`\n  ${j}:\n`)).filter((i) => i > start).sort((a, b) => a - b)[0];
   return jobsBlock.slice(start, next ?? jobsBlock.length);
@@ -57,7 +57,7 @@ test("verify-shiba is separately opt-in and ci:deferred is an explicit gate deci
 test("all-checks-pass needs every other job and runs unless the workflow was cancelled", () => {
   assert.ok(jobIds.includes("all-checks-pass"), "all-checks-pass job is missing");
   const body = jobBody("all-checks-pass");
-  const needs = body.match(/needs: \[([^\]]*)\]/)?.[1].split(",").map((s) => s.trim()) ?? [];
+  const needs = (body.match(/needs: \[([^\]]*)\]/) as [string, string] | null)?.[1].split(",").map((s) => s.trim()) ?? [];
   assert.deepEqual(needs.sort(), jobIds.filter((id) => id !== "all-checks-pass").sort());
   assert.match(body, /always\(\) && !cancelled\(\)/);
 });

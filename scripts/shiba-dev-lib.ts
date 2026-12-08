@@ -11,6 +11,7 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const WRANGLER_CONFIG = "apps/backend/wrangler.jsonc";
 export const DEV_VARS_EXAMPLE = "apps/backend/.dev.vars.example";
 export const DEV_VARS_PATH = "apps/backend/.dev.vars";
+export const WORKER_ASSETS_DIR = "app-public";
 export const DEFAULT_PORT = 8788;
 export const DEFAULT_PERSIST = ".shiba/local-state";
 export const CONTAINER_IMAGE_TAG = "shiba-ai-coworker-sandbox:local";
@@ -23,6 +24,16 @@ export function localDevProcessOptions(root, options = {}, parentEnv = process.e
     ...options,
     env: { ...parentEnv, ...options.env },
   };
+}
+
+/**
+ * wrangler.jsonc points `assets.directory` at the gitignored build output `app-public/`.
+ * Wrangler exits when it is missing, so dev creates an empty one (the dashboard is served by vite).
+ */
+export function ensureWorkerAssetsDir(root = REPO_ROOT, dirRel = WORKER_ASSETS_DIR) {
+  const path = resolve(root, dirRel);
+  mkdirSync(path, { recursive: true });
+  return path;
 }
 
 /** Secrets safe to mint locally; never overwrite a non-empty existing value. */

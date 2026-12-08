@@ -13,7 +13,11 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-export function replaceD1DatabaseId(configText, databaseName, databaseId) {
+type D1ListEntry = { name?: unknown; uuid?: unknown; id?: unknown };
+type RunnerOptions = { cwd: string; env: NodeJS.ProcessEnv };
+type Runner<T> = (cmd: string, args: string[], options: RunnerOptions) => T;
+
+export function replaceD1DatabaseId(configText: string, databaseName: string, databaseId: string) {
   if (!/^[a-f0-9-]{32,36}$/i.test(databaseId))
     throw new Error(`invalid D1 database id for ${databaseName}`);
   const escaped = databaseName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25,8 +29,8 @@ export function replaceD1DatabaseId(configText, databaseName, databaseId) {
   return configText.replace(pattern, `$1${databaseId}`);
 }
 
-export function parseD1List(output, databaseName) {
-  let rows;
+export function parseD1List(output: string, databaseName: string) {
+  let rows: unknown;
   try {
     rows = JSON.parse(output);
   } catch {
@@ -35,17 +39,17 @@ export function parseD1List(output, databaseName) {
     );
   }
   if (!Array.isArray(rows)) throw new Error("wrangler d1 list returned an unexpected shape");
-  const matches = rows.filter((row) => row?.name === databaseName);
+  const matches = (rows as (D1ListEntry | null)[]).filter((row): row is D1ListEntry => row?.name === databaseName);
   if (matches.length === 0)
     throw new Error(`D1 database ${databaseName} was not found in this Cloudflare account`);
   if (matches.length > 1) throw new Error(`multiple D1 databases named ${databaseName} were found`);
-  const id = matches[0].uuid ?? matches[0].id;
+  const id = matches[0]!.uuid ?? matches[0]!.id;
   if (typeof id !== "string" || !id)
     throw new Error(`D1 database ${databaseName} has no id in wrangler output`);
   return id;
 }
 
-function capture(cmd, args, options) {
+function capture(cmd: string, args: string[], options: RunnerOptions) {
   const result = spawnSync(cmd, args, { encoding: "utf8", ...options });
   if (result.status !== 0)
     throw new Error(
@@ -61,6 +65,13 @@ export function applyRemoteD1Migrations({
   runner = capture,
   applyRunner = null,
   env = process.env,
+}: {
+  database?: string;
+  config?: string;
+  cwd?: string;
+  runner?: Runner<string>;
+  applyRunner?: Runner<void> | null;
+  env?: NodeJS.ProcessEnv;
 } = {}) {
   const configPath = resolve(cwd, config);
   const listJson = runner("pnpm", ["exec", "wrangler", "d1", "list", "--json"], { cwd, env });
@@ -109,7 +120,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const result = applyRemoteD1Migrations({ database });
     console.log(`D1 migrations applied to ${result.database}`);
   } catch (error) {
-    console.error(`  ✗ ${error.message}`);
+    console.error(`  ✗ ${(error as Error).message}`);
     process.exit(1);
   }
 }

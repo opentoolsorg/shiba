@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import "./check-product-contract-links.ts";
 
 const root = resolve("public");
-async function walk(dir) {
+async function walk(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   return (await Promise.all(entries.map(entry => entry.isDirectory()
     ? walk(join(dir, entry.name)) : [join(dir, entry.name)]))).flat();
@@ -21,7 +21,7 @@ for (const file of pages) {
   const html = await readFile(file, "utf8");
   const base = "https://docs.local/" + relative(root, file).replace(/index\.html$/, "");
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const url = new URL(match[1].replaceAll("&amp;", "&"), base);
+    const url = new URL(match[1]!.replaceAll("&amp;", "&"), base);
     if (url.origin !== "https://docs.local") continue;
     const path = decodeURIComponent(url.pathname);
     let target = resolve(root, "." + path);
@@ -36,7 +36,7 @@ for (const file of pages) {
       }
       links++;
     } catch (error) {
-      failures.push(relative(root, file) + " -> " + match[1] + ": " + error.message);
+      failures.push(relative(root, file) + " -> " + match[1] + ": " + (error as Error).message);
     }
   }
 }
@@ -46,7 +46,7 @@ console.log("Verified " + pages.length + " HTML pages, " + links + " local links
 // Stale-claim check (VERIFICATION_PLAN §3): the docs source must not
 // resurrect removed claims. Each pattern is verified against the current
 // tree — anything listed here must produce zero matches.
-function negated(text, index) {
+function negated(text: string, index: number) {
   // "There is no provider callback" documents the deleted route honestly;
   // only an affirmative mention is stale. Negation must appear in the same
   // sentence — newlines do not end a sentence because prose is hard-wrapped.

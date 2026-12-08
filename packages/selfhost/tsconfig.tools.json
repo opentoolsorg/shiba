@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "composite": false,
+    "emitDeclarationOnly": false,
+    "lib": ["ES2022"],
+    "noEmit": true
+  },
+  "include": ["src", "scripts", "test"]
+}

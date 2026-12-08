@@ -522,7 +522,7 @@ export function AppNavRail({
             ) : null}
             <MenuGroup className="p-1.5">
               <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
-              {onOpenSetup && setupDone !== null ? (
+              {onOpenSetup ? (
                 <MenuItem
                   value="setup"
                   className="text-[13px]"
@@ -531,7 +531,7 @@ export function AppNavRail({
                     if (sheet) onClose?.();
                   }}
                 >
-                  Setup {setupDone}/{setupTotal}
+                  {setupDone === null ? "Setup" : `Setup ${setupDone}/${setupTotal}`}
                 </MenuItem>
               ) : null}
               <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>

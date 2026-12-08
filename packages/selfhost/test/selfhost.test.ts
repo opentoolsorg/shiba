@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { gzipSync } from "node:zlib";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { parseArgs, helpText } from "../src/lib/cli.ts";
+import { gzipSync } from "node:zlib";
+import { helpText, parseArgs } from "../src/lib/cli.ts";
 import {
   childEnv,
+  type InstallOptions,
+  type InstallState,
   inferWorkerHostname,
   install,
   parseSha256Sidecar,
@@ -21,7 +23,10 @@ function tempdir() {
   return mkdtempSync(join(tmpdir(), "shiba-selfhost-"));
 }
 
-function gz(entries) {
+type FetchRelease = NonNullable<InstallOptions["fetchImpl"]>;
+type CapturedRun = { args: string[]; env: NodeJS.ProcessEnv };
+
+function gz(entries: Parameters<typeof buildTar>[0]) {
   return gzipSync(buildTar(entries));
 }
 
@@ -99,7 +104,7 @@ test("tar extraction rejects traversal, absolute paths, links, and device entrie
 
 test("tar extraction rejects traversal through PAX paths and GNU long names", () => {
   const dir = tempdir();
-  const paxRecord = (value) => {
+  const paxRecord = (value: string) => {
     const body = `path=${value}
 `;
     let len = body.length + 4;
@@ -174,7 +179,7 @@ test("inferWorkerHostname reads only the non-secret deployment host values", () 
 
 test("plan mode prints the release actions without creating installer state", async () => {
   const dir = tempdir();
-  const lines = [];
+  const lines: string[] = [];
   try {
     const target = join(dir, "install");
     const result = await install({
@@ -200,14 +205,14 @@ test("plan mode prints the release actions without creating installer state", as
 test("full install state machine resumes meaningful step state with mocked cloud-local steps", async () => {
   const base = tempdir();
   const target = join(base, "install");
-  const lines = [];
+  const lines: string[] = [];
   const artifact = gz([
     { name: "shiba-0.2.0/", type: "dir" },
     { name: "shiba-0.2.0/package.json", body: "{}" },
   ]);
   const sha = createHash("sha256").update(artifact).digest("hex");
-  const calls = [];
-  const fetchImpl = async (url) => {
+  const calls: string[] = [];
+  const fetchImpl: FetchRelease = async (url) => {
     calls.push(url);
     if (url.endsWith(".sha256")) return new Response(`${sha}  shiba-source-v0.2.0.tar.gz\n`);
     return new Response(artifact, {
@@ -241,7 +246,7 @@ test("full install state machine resumes meaningful step state with mocked cloud
     });
     assert.equal(result.installed, true);
     assert.equal(result.host, "shiba.example.workers.dev");
-    const state = readInstallState(target);
+    const state = readInstallState(target) as InstallState;
     assert.deepEqual(Object.values(state.steps), [
       "complete",
       "complete",
@@ -267,15 +272,15 @@ test("resume skips completed steps after a bootstrap failure and preserves .env"
     { name: "shiba-0.2.0/package.json", body: "{}" },
   ]);
   const sha = createHash("sha256").update(artifact).digest("hex");
-  const fetches = [];
-  const runs = [];
+  const fetches: string[] = [];
+  const runs: CapturedRun[] = [];
   let failBootstrap = true;
-  const fetchImpl = async (url) => {
+  const fetchImpl: FetchRelease = async (url) => {
     fetches.push(url);
     if (url.endsWith(".sha256")) return new Response(`${sha}  artifact\n`);
     return new Response(artifact, { status: 200 });
   };
-  const runImpl = async (_cmd, args, { cwd, env }) => {
+  const runImpl: NonNullable<InstallOptions["runImpl"]> = async (_cmd, args, { cwd, env }) => {
     runs.push({ args, env });
     if (args[0] === "run") {
       writeFileSync(
@@ -298,11 +303,11 @@ test("resume skips completed steps after a bootstrap failure and preserves .env"
     }),
     healthImpl: async (host) => ({ url: `https://${host}/internal/health`, attempts: 1 }),
     io: { log: () => {}, warn: () => {}, input: process.stdin, output: process.stdout },
-  };
+  } satisfies InstallOptions;
   try {
     await assert.rejects(install({ ...common, runImpl }), /bootstrap simulated failure/);
     assert.equal(readFileSync(join(target, "app/.env"), "utf8").includes("canary"), true);
-    assert.equal(readInstallState(target).steps.bootstrap, "failed");
+    assert.equal((readInstallState(target) as InstallState).steps.bootstrap, "failed");
     const fetchCount = fetches.length;
     failBootstrap = false;
     runs.length = 0;
@@ -316,7 +321,7 @@ test("resume skips completed steps after a bootstrap failure and preserves .env"
     );
     assert.equal(runs.filter((run) => run.args[0] === "run").length, 1, "bootstrap reruns once");
     assert.equal(readFileSync(join(target, "app/.env"), "utf8").includes("canary"), true);
-    assert.deepEqual(Object.values(readInstallState(target).steps), [
+    assert.deepEqual(Object.values((readInstallState(target) as InstallState).steps), [
       "complete",
       "complete",
       "complete",
@@ -337,8 +342,8 @@ test("Cloudflare credentials are withheld from dependency lifecycle scripts but 
     { name: "shiba-0.2.0/package.json", body: "{}" },
   ]);
   const sha = createHash("sha256").update(artifact).digest("hex");
-  const envs = [];
-  const fetchImpl = async (url) =>
+  const envs: CapturedRun[] = [];
+  const fetchImpl: FetchRelease = async (url) =>
     url.endsWith(".sha256")
       ? new Response(`${sha}  artifact\n`)
       : new Response(artifact, { status: 200 });
@@ -368,8 +373,8 @@ test("Cloudflare credentials are withheld from dependency lifecycle scripts but 
       }),
       io: { log: () => {}, warn: () => {}, input: process.stdin, output: process.stdout },
     });
-    const dependency = envs.find((run) => run.args[0] === "install");
-    const bootstrap = envs.find((run) => run.args[0] === "run");
+    const dependency = envs.find((run) => run.args[0] === "install") as CapturedRun;
+    const bootstrap = envs.find((run) => run.args[0] === "run") as CapturedRun;
     assert.equal(dependency.env.CLOUDFLARE_API_TOKEN, undefined);
     assert.equal(bootstrap.env.CLOUDFLARE_API_TOKEN, "cf-canary");
   } finally {
@@ -381,7 +386,7 @@ test("digest mismatch fails before extraction and records a sanitized failed ste
   const base = tempdir();
   const target = join(base, "install");
   const artifact = gz([{ name: "shiba-0.2.0/package.json", body: "{}" }]);
-  const fetchImpl = async (url) => {
+  const fetchImpl: FetchRelease = async (url) => {
     if (url.endsWith(".sha256")) return new Response(`${"0".repeat(64)}  artifact\n`);
     return new Response(artifact, { status: 200 });
   };
@@ -397,7 +402,7 @@ test("digest mismatch fails before extraction and records a sanitized failed ste
       }),
       /SHA-256 mismatch/,
     );
-    const state = readInstallState(target);
+    const state = readInstallState(target) as InstallState;
     assert.equal(state.steps.download, "failed");
     assert.equal(state.steps.extract, "pending");
     assert.equal(existsSync(join(target, "app")), false);

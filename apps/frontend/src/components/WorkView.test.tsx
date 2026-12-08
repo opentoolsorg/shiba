@@ -78,13 +78,29 @@ describe("WorkView", () => {
       { ...base, runId: "archived", task: "Archived", archivedAt: 1 },
       ...(["error", "aborted", "cancelled", "unknown"] as const).map((status) => ({ ...base, runId: status, task: `Unsuccessful ${status}`, status })),
     ]} sessions={[{ id: "archived", title: "Archived session", status: "completed", repoName: "infra", updatedAt: 1 }]} />);
-    const review = screen.getByRole("region", { name: "In review - 5" });
+    const review = screen.getByRole("region", { name: "In review - 2" });
     expect(within(review).getByText("Published")).toBeTruthy();
+    expect(within(review).getByText("Unsuccessful cancelled")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Failed - 3" })).getAllByRole("button")).toHaveLength(3);
     expect(within(screen.getByRole("region", { name: "Done - 1" })).getByText("Requested only")).toBeTruthy();
-    expect(within(review).getAllByRole("button")).toHaveLength(5);
+    expect(within(review).getAllByRole("button")).toHaveLength(2);
     expect(screen.queryByText("Archived")).toBeNull();
     expect(screen.queryByText("Archived session")).toBeNull();
     expect(screen.getByText("5 open")).toBeTruthy();
+  });
+
+  it("lists an errored run under Failed, not In review", () => {
+    const errored: RetainedRun = { ...mockRuns[2]!, runId: "run-err", task: "Sync the changelog", status: "error" };
+    render(<WorkView runs={[errored]} />);
+    const failed = screen.getByRole("region", { name: "Failed - 1" });
+    expect(within(failed).getByText("Sync the changelog")).toBeTruthy();
+    expect(within(failed).getByText("Error")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "In review - 0" }).textContent).not.toContain("Sync the changelog");
+  });
+
+  it("hides the Failed group when nothing failed", () => {
+    render(<WorkView runs={mockRuns} storedApprovals={mockApprovals} />);
+    expect(screen.queryByRole("region", { name: /^Failed/ })).toBeNull();
   });
 
   it("passes approval kind from every view without inventing repository metadata", () => {

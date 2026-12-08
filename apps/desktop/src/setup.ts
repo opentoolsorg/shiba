@@ -1,3 +1,9 @@
+import type { PairResult } from "@shiba/shared";
+
+declare const window: Window & {
+  shibaSetup: { setUrl: (url: string) => Promise<PairResult | null | undefined> };
+};
+
 // Bundled setup page: the launcher's only job is choosing which Shiba server
 // this window talks to. It holds no credential, opens no listener, and hands
 // the choice to main through the setup-only bridge.
@@ -31,7 +37,7 @@ if (hostedOrigin) {
 }
 
 // Declared before the saved-URL handling below reads it.
-const setError = (message: any) => {
+const setError = (message: string | null) => {
   error.textContent = message;
   input.setAttribute("aria-invalid", message && selfHosted.checked ? "true" : "false");
 };
@@ -57,7 +63,7 @@ syncFields();
 
 // The launcher owns the https/loopback rule; the page only rejects input that
 // is not an address at all, and shows main's exact error for the rest.
-function parseable(value: any) {
+function parseable(value: string) {
   try {
     const url = new URL(value);
     return !url.username && !url.password;
@@ -73,14 +79,14 @@ input.addEventListener("input", () => {
 // Match the browser behavior people expect: a bare host means secure HTTPS.
 // Scheme-like input is left unchanged so validation can reject non-HTTP(S)
 // schemes instead of hiding them inside another https:// prefix.
-function normalizeServerAddress(value: any) {
+function normalizeServerAddress(value: string) {
   const trimmed = value.trim();
   if (/^https?:/i.test(trimmed)) return trimmed;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
 }
 
-function bareLoopbackAddress(value: any) {
+function bareLoopbackAddress(value: string) {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(value.trim());
 }
 
@@ -88,7 +94,11 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled) return;
   setError("");
-  if (selfHosted.checked && bareLoopbackAddress(input.value) && !/^https?:/i.test(input.value.trim())) {
+  if (
+    selfHosted.checked &&
+    bareLoopbackAddress(input.value) &&
+    !/^https?:/i.test(input.value.trim())
+  ) {
     setError("For a local server, include http:// or https:// before the loopback address.");
     input.focus();
     return;
@@ -108,9 +118,11 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   button.textContent = "Connecting…";
   try {
-    const result = await (window as any).shibaSetup.setUrl(target);
+    const result = await window.shibaSetup.setUrl(target);
     if (result && !result.ok) {
-      setError(result.error || (FAILURE_COPY as Record<string, string>)[result.code] || FALLBACK_COPY);
+      setError(
+        result.error || (FAILURE_COPY as Record<string, string>)[result.code] || FALLBACK_COPY,
+      );
     }
   } catch (cause) {
     setError(cause instanceof Error ? cause.message : String(cause));

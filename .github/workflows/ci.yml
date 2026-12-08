@@ -60,7 +60,8 @@ jobs:
             turbo-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm routes:check
-      - run: pnpm typecheck
+      - name: Typecheck workspace packages and standalone tools
+        run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm lint:imports
       - run: node --test scripts/schema-snapshot.test.ts scripts/ci-workflow.test.ts
