@@ -4853,18 +4853,20 @@ export function App(): React.JSX.Element {
         }}
       />
     );
-  } else if (mainView === "providers") {
-    // Providers is a Settings view: show the Settings panel; picking another section opens Settings there.
+  } else if (mainView === "providers" || mainView === "remote") {
+    // Providers and Remote Access are Settings views: keep the Settings panel; picking a section opens Settings there.
     destinationPanel = (
       <SettingsPanel
         {...panelProps}
-        active="providers"
+        active={mainView}
+        activeView={mainView}
         onSelect={(section) => {
-          if (section === "providers") return;
+          if (section === mainView) return;
           setSettingsSection(section);
           openView("settings");
         }}
         onBack={() => openView(DEFAULT_VIEW)}
+        onNavigate={openView}
       />
     );
   } else if (mainView === "inbox") {
