@@ -1565,6 +1565,37 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
   });
 
+  it("does not carry personal first-task completion into a team checklist", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+      if (path === "/api/onboarding/progress") {
+        return Response.json({
+          revision: 1, currentStep: "channels", dismissedAt: 1, activatedAt: null,
+          connectionVerifiedAt: null, firstSuccessfulRunAt: 1, acceptedArtifactAt: null,
+          draftTaskId: null, draftTask: null,
+          evidence: { connectedProvider: false, successfulRun: true, acceptedDeliverable: false },
+        });
+      }
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await waitFor(() => expect(readChecklist(actor).done).toContain("first-task"));
+    fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Design team" }));
+    await screen.findByText(/Chat with your team/);
+    expect(readChecklist(id).done).not.toContain("first-task");
+  });
+
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const otherId = `ws_${"b".repeat(24)}`;

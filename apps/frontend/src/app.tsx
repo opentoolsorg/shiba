@@ -2501,10 +2501,11 @@ export function App(): React.JSX.Element {
       ),
   );
   const firstTaskBacked = Boolean(
-    firstRunProgress?.draftTask?.preparedAt != null ||
-      firstRunProgress?.firstSuccessfulRunAt ||
-      createdSharedTask ||
-      (!teamWorkspaceId && retainedRuns.length > 0),
+    createdSharedTask ||
+      (!teamWorkspaceId &&
+        (firstRunProgress?.draftTask?.preparedAt != null ||
+          firstRunProgress?.firstSuccessfulRunAt ||
+          retainedRuns.length > 0)),
   );
   useEffect(() => {
     // Completion is a one-way onboarding fact: scoped task/run lists can disappear during navigation.
