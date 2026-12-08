@@ -1677,20 +1677,27 @@ export function App(): React.JSX.Element {
   ]);
   // A failed submit restores its text only into the session it came from.
   const restoreDraft = useCallback(
-    (scope: string, text: string, reference?: OnboardingDraftRef | null) => {
-      if (draftScope.current === scope) {
-        if (latestComposerTask.current !== "" && latestComposerTask.current !== text) return;
-        const selected = latestSelectedDraftRef.current;
-        if (
-          selected &&
-          (selected.draftTaskId !== reference?.draftTaskId ||
-            selected.version !== reference?.version)
-        )
-          return;
-        selectedOnboardingTaskText.current = text;
-        setSelectedOnboardingDraftRef(reference ?? null);
-        setTask((current) => (current === "" ? text : current));
-      } else if (!readDraft(scope)) writeDraft(scope, text, reference);
+    (scope: string, text: string, reference?: OnboardingDraftRef | null): boolean => {
+      const persistRecoveredDraft = () => {
+        if (readDraft(scope)) return true;
+        return writeDraft(scope, text, reference);
+      };
+      if (draftScope.current !== scope) return persistRecoveredDraft();
+      // Newer composer state wins over the failed submission. In that case the
+      // old outbox no longer needs to be kept as a recovery copy.
+      if (latestComposerTask.current !== "" && latestComposerTask.current !== text) return true;
+      const selected = latestSelectedDraftRef.current;
+      if (
+        selected &&
+        (selected.draftTaskId !== reference?.draftTaskId ||
+          selected.version !== reference?.version)
+      )
+        return true;
+      const persisted = persistRecoveredDraft();
+      selectedOnboardingTaskText.current = text;
+      setSelectedOnboardingDraftRef(reference ?? null);
+      setTask((current) => (current === "" ? text : current));
+      return persisted;
     },
     [],
   );
@@ -1716,12 +1723,19 @@ export function App(): React.JSX.Element {
     clearSubmittedDraft(scope);
     submittedComposerDraft.current = null;
   }, []);
-  const abandonComposerSubmit = useCallback((scope: string, text: string) => {
-    const submitted = submittedComposerDraft.current;
-    if (submitted?.scope !== scope || submitted.text !== text) return;
-    clearSubmittedDraft(scope);
-    submittedComposerDraft.current = null;
-  }, []);
+  const abandonComposerSubmit = useCallback(
+    (scope: string, text: string, reference?: OnboardingDraftRef | null) => {
+      const submitted = submittedComposerDraft.current;
+      if (submitted?.scope !== scope || submitted.text !== text) return;
+      // Persist before clearing the outbox: a failed fetch can reject while the
+      // page is already unloading, so a React-state-only restore may never flush.
+      if (restoreDraft(scope, text, reference ?? submitted.reference)) clearSubmittedDraft(scope);
+      // Drop the in-memory marker even when persistence failed. Keeping the
+      // outbox lets a later scope restore or reload retry recovery.
+      submittedComposerDraft.current = null;
+    },
+    [restoreDraft],
+  );
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
@@ -2957,8 +2971,7 @@ export function App(): React.JSX.Element {
         return true;
       } catch (error) {
         if (!options?.preserveComposer) {
-          abandonComposerSubmit(draftSession, draft);
-          restoreDraft(draftSession, draft, activeOnboardingRef);
+          abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
         }
         setNotice(
           `Message could not be sent: ${error instanceof Error ? error.message : String(error)}`,
@@ -3080,14 +3093,12 @@ export function App(): React.JSX.Element {
             submissionInput.skillPins,
           );
           if (submitFailed.current) {
-            abandonComposerSubmit(draftSession, draft);
-            restoreDraft(draftSession, draft, activeOnboardingRef);
+            abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
           } else {
             finishComposerSubmit(draftSession, draft);
           }
         } catch (error) {
-          abandonComposerSubmit(draftSession, draft);
-          restoreDraft(draftSession, draft, activeOnboardingRef);
+          abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
           setNotice(
             `App task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
           );
@@ -3141,8 +3152,7 @@ export function App(): React.JSX.Element {
             }
             directSealedEnv = { sealed: sealData.sealed, names: sealData.names, digest: sealData.digest };
           } catch (sealError) {
-            abandonComposerSubmit(draftSession, draft);
-            restoreDraft(draftSession, draft, activeOnboardingRef);
+            abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
             submitInFlight.current = false;
             setIsSubmitting(false);
             setNotice(sealError instanceof Error ? sealError.message : String(sealError));
@@ -3247,8 +3257,7 @@ export function App(): React.JSX.Element {
             inspectWork(approvalId, "approval", "approval");
           }
         } catch (error) {
-          abandonComposerSubmit(draftSession, draft);
-          restoreDraft(draftSession, draft, activeOnboardingRef);
+          abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
           setNotice(
             `Run could not be queued: ${error instanceof Error ? error.message : String(error)}`,
           );
@@ -3270,8 +3279,7 @@ export function App(): React.JSX.Element {
         submitInFlight.current = true;
         setIsSubmitting(true);
         const sealFailed = (message: string) => {
-          abandonComposerSubmit(draftSession, draft);
-          restoreDraft(draftSession, draft, activeOnboardingRef);
+          abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
           submitInFlight.current = false;
           setIsSubmitting(false);
           setNotice(message);
@@ -3329,8 +3337,7 @@ export function App(): React.JSX.Element {
         await chat.sendMessage(message);
         // onError already surfaces chat.error in the notice banner.
         if (submitFailed.current) {
-          abandonComposerSubmit(draftSession, draft);
-          restoreDraft(draftSession, draft, activeOnboardingRef);
+          abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
         } else {
           finishComposerSubmit(draftSession, draft);
           saveRepo(submission.target.repoUrl, orchestratorName);
@@ -3342,8 +3349,7 @@ export function App(): React.JSX.Element {
           refreshRuns();
         }
       } catch (error) {
-        abandonComposerSubmit(draftSession, draft);
-        restoreDraft(draftSession, draft, activeOnboardingRef);
+        abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
         setNotice(
           `Task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -3406,7 +3412,6 @@ export function App(): React.JSX.Element {
       selectedLocalMachineId,
       localComputersLoading,
       localComputersError,
-      restoreDraft,
       sendChatText,
       resetWorkDraft,
     ],

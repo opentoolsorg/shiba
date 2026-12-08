@@ -1287,6 +1287,9 @@ describe("app Work and Threads routing", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "What do you want done?" }), { target: { value: "Fix the issue" } });
     fireEvent.submit(screen.getByRole("form", { name: "Hand off work" }));
     expect((await screen.findByText("Run could not be queued: Repository access denied")).getAttribute("role")).toBe("status");
+    const scope = composerDraftScope("test-operator", "default");
+    expect(readDraft(scope)).toBe("Fix the issue");
+    expect(readSubmittedDraft(scope)).toBeNull();
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/api\/runs/), expect.objectContaining({ method: "POST", body: expect.stringContaining('"customAgentId":"research-agent"') }));
     fireEvent.change(select, { target: { value: "" } });
     expect(select.value).toBe("");
