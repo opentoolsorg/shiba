@@ -4998,6 +4998,14 @@ export function App(): React.JSX.Element {
   // Inside the desktop shell the step is already satisfied by definition.
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
+  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
+    // Automations are personal-only and Slack installation is owner-only in a team.
+    if (teamWorkspaceId && item.id === "automations") return false;
+    if (item.id === "slack" && (!teamWorkspaceId || teamWorkspace?.membership.role !== "owner")) return false;
+    // Invited members cannot use the personal provider setup surface.
+    if (item.id === "provider" && restrictedTeamMember) return false;
+    return true;
+  });
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
     else if (id === "invite") openView("team");
@@ -5053,9 +5061,7 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
-            // Automations are personal-only and Slack installation is team-only; omit steps that
-            // could never finish in the active scope.
-            items={orderChecklistItems(teamFirstChecklist).filter((item) => (teamWorkspaceId ? item.id !== "automations" : item.id !== "slack"))}
+            items={checklistItems}
           />
         }
         pendingApprovalCount={
