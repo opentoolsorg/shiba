@@ -120,6 +120,8 @@ await page.getByRole('combobox',{name:'Filter by status'}).selectOption('availab
 await page.screenshot({path:artifactDir+'/capability-catalog.png',fullPage:true});
 passed('Browse the authenticated registry-backed catalog, inspect required scope, search/filter MCP tools, and withhold unsupported actions');
 await openAppView(page, "Roster");
+// The hire form is its own screen, opened from the roster header.
+await page.getByRole('button',{name:'Hire employee',exact:true}).click();
 await page.getByRole('button',{name:'Create employee',exact:true}).waitFor();
 if(marketing){
   await page.getByText('Use a role template',{exact:true}).click();
