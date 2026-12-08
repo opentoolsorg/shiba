@@ -19,7 +19,8 @@ describe("theme, docs, marketing, and mascot specifications", () => {
     // the contract here, not incidental copy.
     expect(tpContent).toContain('shiba-theme');
     expect(mpContent).toContain('shiba-theme');
-    expect(tpContent).toContain('defaultTheme="light"');
+    expect(tpContent).toMatch(/\bconst DEFAULT_THEME = ["']light["']/);
+    expect(tpContent).toContain("return DEFAULT_THEME;");
     expect(mpContent).toContain("root.dataset.themePreference = stored === 'system' ? 'system' : 'manual'");
   });
 

@@ -7,6 +7,7 @@ import {
 } from "./theme-preference";
 
 const STORAGE_KEY = "shiba-theme";
+const DEFAULT_THEME = "light";
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 const ThemeContext = createContext<{
   theme?: ThemePreference;
@@ -27,7 +28,7 @@ function initialTheme(): ThemePreference {
       if (isPreference(saved)) return saved;
     } catch {}
   }
-  return "light";
+  return DEFAULT_THEME;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.Element {
@@ -45,7 +46,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.
       if (shared) setTheme(shared);
     };
     const syncFromStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setTheme(isPreference(event.newValue) ? event.newValue : "light");
+      if (event.key === STORAGE_KEY) setTheme(isPreference(event.newValue) ? event.newValue : DEFAULT_THEME);
     };
     media.addEventListener("change", syncSystem);
     window.addEventListener("storage", syncFromStorage);
