@@ -135,7 +135,11 @@ async function bootstrap(f: ReturnType<typeof fixture>) {
     f.env,
   );
   expect(response.status).toBe(200);
-  expect(f.send).not.toHaveBeenCalled();
+  expect(f.send).toHaveBeenCalledTimes(1);
+  const owned = f.send.mock.calls[0]?.[0] as { to?: string; text?: string } | undefined;
+  expect(owned?.to).toBe(OWNER);
+  expect(owned?.text).toContain("?verify=bootstrap#bootstrapVerification=");
+  f.send.mockClear();
   return cookies(response);
 }
 async function member(f: ReturnType<typeof fixture>) {

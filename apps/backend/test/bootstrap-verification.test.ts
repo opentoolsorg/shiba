@@ -89,6 +89,51 @@ describe("explicit bootstrap verification with real signed Better Auth proof", (
     f.sqlite.prepare('DELETE FROM "session"').run();
     expect((await f.call("/api/auth/bootstrap-verification", "POST", { expectedSnapshot: status.statusSnapshot }, cookie)).status).toBe(401);
   });
+  it("unlocks a bootstrap owner locked out by required verification through a resent link, without an email assertion", async () => {
+    const f = fixture(); await bootstrap(f);
+    const enforced = async (path: string, body: unknown) => (await handleBetterAuth(f.request(path, "POST", body), f.env, { teamMemberPolicyEnabled: true }))!;
+    const denied = await enforced("/api/auth/sign-in/email", { email: EMAIL, password: "password-123" });
+    expect(denied.status).toBe(403); expect(await denied.json()).toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
+    expect(f.send).not.toHaveBeenCalled();
+    expect((await enforced("/api/auth/send-verification-email", { email: "stranger@example.test" })).ok).toBe(true);
+    expect(f.send).not.toHaveBeenCalled();
+    expect((await enforced("/api/auth/send-verification-email", { email: EMAIL })).status).toBe(200);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    const mail = f.send.mock.calls[0]![0], link = new URL(mail.text.match(/https:\/\/\S+/)![0]);
+    expect(mail.to).toBe(EMAIL); expect(link.search).toBe("?verify=bootstrap");
+    expect((await enforced("/api/auth/send-verification-email", { email: EMAIL })).status).toBe(200);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    const token = new URLSearchParams(link.hash.slice(1)).get("bootstrapVerification")!;
+    expect((await f.call("/api/auth/bootstrap-verification/confirm", "POST", { token })).status).toBe(200);
+    const signedIn = await enforced("/api/auth/sign-in/email", { email: EMAIL, password: "password-123" });
+    expect(signedIn.status).toBe(200);
+    const identity = await resolveBetterAuthSessionAccount(f.request("/api/whoami", "GET", undefined, f.cookie(signedIn)), f.env);
+    expect(identity).toMatchObject({ policy: { kind: "bootstrap", email: EMAIL }, emailVerified: true });
+    expect((await enforced("/api/auth/send-verification-email", { email: EMAIL })).ok).toBe(true);
+    expect(f.send).toHaveBeenCalledTimes(1);
+  });
+  it.each(["pending", "sent", "failed"] as const)("keeps public verification resend generic when the outbox is %s", async status => {
+    const f = fixture();
+    await bootstrap(f);
+    const enqueue = vi.fn(async () => {});
+    if (status === "pending") f.env.EMAIL_QUEUE = { send: enqueue } as unknown as Queue;
+    if (status === "failed") f.send.mockRejectedValueOnce(new Error("Mail transport unavailable"));
+    const resend = async (email: string) => (await handleBetterAuth(
+      f.request("/api/auth/send-verification-email", "POST", { email }),
+      f.env,
+      { teamMemberPolicyEnabled: true },
+    ))!;
+    for (const email of [EMAIL, "stranger@example.test"]) {
+      const response = await resend(email);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: true });
+    }
+    expect(f.sqlite.prepare("SELECT to_address, status FROM email_outbox").all()).toEqual([{ to_address: EMAIL, status }]);
+    if (status === "pending") {
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(f.send).not.toHaveBeenCalled();
+    }
+  });
   it("binds resend to the exact current session and rate limits explicit requests", async () => {
     const f = fixture(), cookie = await bootstrap(f), proof = await issue(f, cookie);
     expect((await f.call("/api/auth/bootstrap-verification", "POST", { expectedSnapshot: proof.status.statusSnapshot }, cookie)).status).toBe(429);
