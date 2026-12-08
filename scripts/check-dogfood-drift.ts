@@ -29,8 +29,14 @@ interface DeploymentConfig {
   workflows?: Binding[];
   services?: Binding[];
   migrations?: unknown;
-  exports?: Record<string, { type?: string; state?: string; container?: string; storage?: string } | null>;
-  containers?: { name: string; images?: Record<string, { dockerfile?: string; image?: string } | null> }[];
+  exports?: Record<
+    string,
+    { type?: string; state?: string; container?: string; storage?: string } | null
+  >;
+  containers?: {
+    name: string;
+    images?: Record<string, { dockerfile?: string; image?: string } | null>;
+  }[];
 }
 
 function stripJsonc(text: string) {
@@ -107,29 +113,37 @@ export function durableObjectProblems(cfg: DeploymentConfig) {
   const problems = [];
   if (cfg.migrations !== undefined) {
     problems.push(
-      "declares \"migrations\"; the deployed Worker uses the declarative exports flow and Cloudflare refuses to revert to migrations (100403). Declare Durable Object classes in \"exports\".",
+      'declares "migrations"; the deployed Worker uses the declarative exports flow and Cloudflare refuses to revert to migrations (100403). Declare Durable Object classes in "exports".',
     );
   }
   const exports = cfg.exports ?? {};
   if (!Object.keys(exports).length) {
-    problems.push('has no "exports" block; the deployed Worker declares its Durable Object classes there.');
+    problems.push(
+      'has no "exports" block; the deployed Worker declares its Durable Object classes there.',
+    );
   }
   const exported = new Set(
     Object.entries(exports)
-      .filter(([, entry]) => entry?.type === "durable-object" && (entry.state ?? "created") === "created")
+      .filter(
+        ([, entry]) => entry?.type === "durable-object" && (entry.state ?? "created") === "created",
+      )
       .map(([name]) => name),
   );
   const bound = new Set((cfg.durable_objects?.bindings ?? []).map((b) => b.class_name));
   for (const name of bound) {
-    if (!exported.has(name)) problems.push(`binds Durable Object class "${name}" with no live "exports" entry.`);
+    if (!exported.has(name))
+      problems.push(`binds Durable Object class "${name}" with no live "exports" entry.`);
   }
   for (const name of exported) {
-    if (!bound.has(name)) problems.push(`exports Durable Object class "${name}" that no binding references.`);
+    if (!bound.has(name))
+      problems.push(`exports Durable Object class "${name}" that no binding references.`);
   }
   const containerNames = new Set((cfg.containers ?? []).map((c) => c.name));
   for (const [name, entry] of Object.entries(exports)) {
     if (entry?.container !== undefined && !containerNames.has(entry.container)) {
-      problems.push(`exports "${name}" with container "${entry.container}", which is not a containers[] name.`);
+      problems.push(
+        `exports "${name}" with container "${entry.container}", which is not a containers[] name.`,
+      );
     }
   }
   return problems;
@@ -197,10 +211,11 @@ function main() {
     for (const problem of imageProblems) console.error(`  ${problem}`);
     process.exit(1);
   }
-  for (const [path, cfg] of [
+  const configs: [string, DeploymentConfig][] = [
     ["wrangler.jsonc", main],
     ["wrangler.dogfood.jsonc", dogfood],
-  ]) {
+  ];
+  for (const [path, cfg] of configs) {
     const durableProblems = durableObjectProblems(cfg);
     if (durableProblems.length) {
       console.error(`${path} Durable Object flow drift:`);
