@@ -128,7 +128,10 @@ Overlaps today:
    checklist, shows a one-time tooltip pointing at it, and can be hidden.
    Team invites, tools and imports live there, not in the setup flow.
 
-## Decisions (proposed, need owner sign-off)
+## Decisions
+
+Decisions 3, 9 and 11 were decided on 2026-12-09 by the owner. The rest are
+proposed answers that still need the owner's sign-off.
 
 1. **One flow, three screens to the first result.** The flow is choose an
    employee, connect a model (shown only if needed), then a first task in
@@ -142,8 +145,8 @@ Overlaps today:
 3. **The model step can be skipped, but the composer says why it is
    blocked.** Skipping takes the person to the chat with the first task
    pre-filled. The send button reads "Connect a model to send" and opens the
-   same inline connect dialog. *Proposed: allow skip.* Alternative: make it
-   required when no gateway exists.
+   same inline connect dialog. The blocked state stays until a model
+   works. **Decided 2026-12-09 by owner: skippable.**
 4. **The brief questions go.** Goal, audience and acceptance stop being
    separate required steps. The first chat message is the goal. "Turn into
    task" builds the task. *Proposed: yes.* The server fields stay for now
@@ -162,13 +165,17 @@ Overlaps today:
 8. **Invited members of a team workspace skip the employee screen.** They
    land in chat with the team's employees and a starter prompt.
    `TeamOnboardingDraft` folds into this path. *Proposed: yes.*
-9. **Operator setup moves to Settings ▸ Deployment, for owners only.** It
-   leaves the user path. *Proposed: yes.* Open question: the exact section
-   name.
+9. **Operator setup moves to Settings ▸ Deployment, for owners only.**
+   This covers Cloudflare, the sandbox runner and ACP adapters. It leaves
+   the user onboarding entirely. **Decided 2026-12-09 by owner.**
 10. **Checklist state moves server-side later.** For now it stays in
     `localStorage`, scoped as today. A backend phase can add it to
     `/api/onboarding/progress` so it follows the account. *Proposed: defer
     to Phase 5.*
+11. **Starter tasks are fixed per role template.** Each role template has
+    two or three hand-written starter tasks. The model does not generate
+    them, so screen 3 works before a model is connected. **Decided
+    2026-12-09 by owner.**
 
 ## Target flow
 
@@ -196,13 +203,14 @@ labels. A reload resumes at the saved `currentStep`.
      "Connected: <model>").
    - Primary action: **Connect**. Once readiness turns true, the screen moves
      on by itself.
-   - Secondary action: "Do this later" (Decision 3).
+   - Secondary action: "Do this later" (Decision 3). Chat then shows
+     "Connect a model to send" until a model works.
    - Saved: nothing new. Readiness is read live, and `connectionVerifiedAt`
      is already written by the server.
 3. **Give <employee> a first task.**
    - The person sees: the real chat composer, opened on a new thread with
-     the employee. Above it are two to three starter-task chips for the
-     chosen role. Tapping one fills the composer.
+     the employee. Above it are two to three hand-written starter-task
+     chips, fixed for the chosen role template (Decision 11). Tapping one fills the composer.
    - Primary action: **Send**. The setup screen hands off to the chat thread
      and waits until the thread has painted before it goes away. If the
      reply proposes work that needs approval, the existing "Turn into task"
@@ -252,13 +260,15 @@ account and on a returning account, recorded in the PR's QA handoff.
    updated.
 2. **Inline model connection** (after #588 merges). Add the model screen,
    embed the connect component and move on by itself once readiness turns
-   true. Add the "Connect a model to send" composer state.
+   true. Make the step skippable (Decision 3) and add the "Connect a model
+   to send" composer state, which stays until a model works.
    *Acceptance:* fresh account with no gateway: connect a key inside setup
    and the screen moves on without visiting Settings. Fresh account with a
    gateway: the screen never shows. Skip: the composer shows the blocked
    state, the dialog connects, and the person can send.
 3. **The three-screen flow.** Add `FirstRunFlow` with the employee picker
-   and the hand-off into a real chat thread with starter chips. Delete
+   and the hand-off into a real chat thread with starter chips. Add 2–3
+   hand-written starter tasks to each role template (Decision 11). Delete
    `ConversationalOnboarding` and the stage page.
    *Acceptance:* fresh account: pick a role, connect a model, send a starter
    task, see "Turn into task", approve inline, see the result and accept it.
@@ -267,7 +277,8 @@ account and on a returning account, recorded in the PR's QA handoff.
    each screen and the person lands in Chat with the checklist.
 4. **One status source.** Simplify `deriveOnboardingStatus` and
    `deriveJourney` to the same four stages. Move `OnboardingModal` to Settings
-   ▸ Deployment for owners. This touches the shared and backend packages, so
+   ▸ Deployment for owners, with Cloudflare, the sandbox runner and ACP
+   adapters (Decision 9). This touches the shared and backend packages, so
    it needs backend tests.
    *Acceptance:* the `/api/onboarding/progress` response's `status` and the
    rail checklist agree for fresh, mid-flow, skipped and activated accounts.
@@ -282,15 +293,12 @@ account and on a returning account, recorded in the PR's QA handoff.
 
 ## Open decisions for the owner
 
-- Should the model step be skippable when no gateway exists, or required
-  (Decision 3)?
-- Should starter tasks be fixed per role template, or should the employee
-  suggest them from the role description? Fixed per role is simpler and
-  needs no model.
+Already decided on 2026-12-09: the model step is skippable (Decision 3),
+operator setup lives in Settings ▸ Deployment (Decision 9), and starter
+tasks are fixed per role template (Decision 11). Still open:
+
 - Should screen 1 offer "Describe it yourself" (a free-text employee), or
   only templates at first?
-- Where does operator setup live: Settings ▸ Deployment, or a separate
-  admin route?
 - Should the checklist move to the server in Phase 5, or stay per browser?
 - Should "How did you hear about us" stay anywhere? It is proposed to be
   dropped from setup.
