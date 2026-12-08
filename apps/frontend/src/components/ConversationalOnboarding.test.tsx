@@ -59,6 +59,21 @@ const skipToGoal = async () => {
 };
 
 describe("conversational first task setup", () => {
+  it("sends on Enter but not on Shift+Enter or an IME commit", async () => {
+    const h = harness();
+    render(<h.Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
+    const answer = await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+    fireEvent.change(answer, { target: { value: "Product Hunt" } });
+    expect(fireEvent.keyDown(answer, { key: "Enter", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(answer, { key: "Enter", isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(answer, { key: "Enter", keyCode: 229 })).toBe(true);
+    expect(h.updates).toHaveLength(0);
+    expect(fireEvent.keyDown(answer, { key: "Enter" })).toBe(false);
+    await screen.findByRole("textbox", { name: "Your answer: Your name" });
+    expect(h.updates[0]).toMatchObject({ action: "save-draft", draftTask: { heardFrom: "Product Hunt" } });
+  });
+
   it("opens with core-area choices and enters the draft flow without saving or starting work", async () => {
     const h = harness();
     render(<h.Harness />);
