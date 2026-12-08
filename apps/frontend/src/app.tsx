@@ -5059,13 +5059,14 @@ export function App(): React.JSX.Element {
     if (item.id === "provider" && restrictedTeamMember) return false;
     return true;
   });
-  // One checklist element for both rails; the mobile sheet gets the same get-started presence.
-  const onboardingChecklist = (
+  // One checklist rendering for both rails; the mobile sheet skips the floating tip, which would cover its footer controls.
+  const renderOnboardingChecklist = (tipEnabled: boolean) => (
     <OnboardingChecklist
       scope={checklistScope}
       derivedDone={checklistDerived}
       onOpenItem={openChecklistItem}
       items={checklistItems}
+      tipEnabled={tipEnabled}
     />
   );
   return (
@@ -5103,7 +5104,7 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        checklist={onboardingChecklist}
+        checklist={renderOnboardingChecklist(true)}
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
@@ -5160,7 +5161,7 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
-              checklist={onboardingChecklist}
+              checklist={renderOnboardingChecklist(false)}
               onOpenRoster={() => {
                 openView("custom-agents");
                 setMobileNavOpen(false);
