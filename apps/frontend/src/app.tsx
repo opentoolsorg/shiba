@@ -5071,7 +5071,6 @@ export function App(): React.JSX.Element {
   if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
-  if (automationList.length > 0) checklistDerived.push("automations");
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
   if (pairedLocalComputers.length > 0) checklistDerived.push("desktop");
   const openChecklistItem = (id: ChecklistItemId) => {
@@ -7115,6 +7114,7 @@ export function App(): React.JSX.Element {
                 selectedAutomationId={selectedAutomationId}
                 onSelectAutomation={setSelectedAutomationId}
                 onAutomationsChange={setAutomationList}
+                checklistScopes={[checklistScope ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean)}
               />
             ) : mainView === "swarm" ? (
               <SwarmDeskView

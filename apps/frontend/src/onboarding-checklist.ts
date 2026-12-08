@@ -3,7 +3,7 @@ export const CHECKLIST_ITEMS = [
   { id: "provider", label: "Connect a provider" },
   { id: "employee", label: "Set up an employee" },
   { id: "slack", label: "Connect Slack" },
-  { id: "automations", label: "Explore automations" },
+  { id: "automations", label: "Create an automation" },
   { id: "desktop", label: "Get the desktop app" },
 ] as const;
 export type ChecklistItemId = typeof CHECKLIST_ITEMS[number]["id"];
@@ -44,6 +44,14 @@ export function enableChecklist(scope: string, firstTaskStarted: boolean) {
 }
 
 /** Clicking is not the only way an item completes: real workspace state counts too. */
+export function markChecklistDone(scope: string, id: ChecklistItemId) {
+  const current = readChecklist(scope);
+  // Completing a real setup step surfaces the remaining steps; a dismissed checklist stays hidden.
+  const enabled = current.dismissed ? current.enabled : true;
+  if (current.done.includes(id) && enabled === current.enabled) return;
+  writeChecklist(scope, { ...current, enabled, done: [...new Set<ChecklistItemId>([...current.done, id])] });
+}
+
 export function checklistVisible(state: ChecklistState, derivedDone: readonly ChecklistItemId[]): boolean {
   return state.enabled && !state.dismissed && new Set([...state.done, ...derivedDone]).size < CHECKLIST_ITEMS.length;
 }
