@@ -39,7 +39,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem }: {
   const progress = done.size / CHECKLIST_ITEMS.length;
   const showTooltip = !state.tooltipSeen && !open;
   const openItem = (id: ChecklistItemId) => {
-    update((current) => ({ ...current, done: [...new Set<ChecklistItemId>([...current.done, id])] }));
+    // Opening a surface never completes its step; completion derives from real workspace state.
     setOpen(false);
     onOpenItem(id);
   };

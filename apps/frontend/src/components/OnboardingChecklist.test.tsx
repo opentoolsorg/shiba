@@ -26,7 +26,7 @@ describe("OnboardingChecklist", () => {
     expect(screen.queryByText("Your setup checklist lives here")).toBeNull();
   });
 
-  it("counts derived completion without a click and marks clicked items done", () => {
+  it("counts derived completion without a click and never completes on click alone", () => {
     enableChecklist("acct", true);
     const onOpenItem = vi.fn();
     render(<OnboardingChecklist scope="acct" derivedDone={["provider"]} onOpenItem={onOpenItem} />);
@@ -34,7 +34,8 @@ describe("OnboardingChecklist", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: /Connect Slack/ }));
     expect(onOpenItem).toHaveBeenCalledWith("slack");
-    expect(readChecklist("acct").done).toEqual(["first-task", "slack"]);
+    // Navigating to a surface is not completing the step; done stays invite/click-free.
+    expect(readChecklist("acct").done).toEqual(["first-task"]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
