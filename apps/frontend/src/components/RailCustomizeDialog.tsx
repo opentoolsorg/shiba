@@ -61,6 +61,9 @@ export function useRailLayout(): readonly [RailLayout, (next: RailLayout) => voi
 const moveButtonClass =
   "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--muted-foreground-2)]";
 
+const doneButtonClass =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+
 export function RailCustomizeDialog({
   open,
   onOpenChange,
@@ -199,7 +202,7 @@ export function RailCustomizeDialog({
           >
             Reset to default
           </button>
-          <DialogClose className={viewButtonClass}>Done</DialogClose>
+          <DialogClose className={doneButtonClass}>Done</DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
