@@ -2909,10 +2909,10 @@ export function App(): React.JSX.Element {
       const draftSession = composerScope;
       const stopVersionAtStart = chatQueueStopVersion.current;
       setNotice(null);
-      // Manual sends clear the box only when it still holds this exact draft.
-      // Queued sends never touch it: the composer may already hold the person's
-      // next unsent message, even when its text happens to match the queued one.
-      if (!options?.preserveComposer) setTask((current) => (current === draft ? "" : current));
+      // Manual sends move the exact draft into the submit outbox. Queued sends
+      // never touch it: the composer may already hold the person's next unsent
+      // message, even when its text happens to match the queued one.
+      if (!options?.preserveComposer) preserveComposerForSubmit(draftSession, draft, activeOnboardingRef);
       submitInFlight.current = true;
       submitFailed.current = false;
       setIsSubmitting(true);
@@ -2940,10 +2940,14 @@ export function App(): React.JSX.Element {
         // regenerate that turn rather than append a duplicate user message.
         // A successfully sent message resumes a paused follow-up queue, except
         // when the person stopped this response while the send was resolving.
+        if (!options?.preserveComposer) finishComposerSubmit(draftSession, draft);
         if (chatQueueStopVersion.current === stopVersionAtStart) setChatQueuePaused(false);
         return true;
       } catch (error) {
-        if (!options?.preserveComposer) restoreDraft(draftSession, draft, activeOnboardingRef);
+        if (!options?.preserveComposer) {
+          abandonComposerSubmit(draftSession, draft);
+          restoreDraft(draftSession, draft, activeOnboardingRef);
+        }
         setNotice(
           `Message could not be sent: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -2962,6 +2966,9 @@ export function App(): React.JSX.Element {
       startRealtimeStream,
       finishRealtimeStream,
       restoreDraft,
+      preserveComposerForSubmit,
+      finishComposerSubmit,
+      abandonComposerSubmit,
       activeOnboardingRef,
     ],
   );
@@ -5564,7 +5571,7 @@ export function App(): React.JSX.Element {
               !teamWorkspaceId &&
               !["team", "providers", "memory"].includes(mainView) ? (
               <TeamWorkspaceView
-                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                actorId={orchestratorName ?? null}
                 checklistScopes={checklistScopes}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}
@@ -7062,7 +7069,7 @@ export function App(): React.JSX.Element {
               />
             ) : mainView === "team" ? (
               <TeamWorkspaceView
-                actorId={signedIn ? (orchestratorName?.trim().toLowerCase() ?? null) : null}
+                actorId={signedIn ? orchestratorName : null}
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}

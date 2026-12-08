@@ -227,7 +227,7 @@ describe("team workspace settings", () => {
       return Response.json({ workspace: detail() });
     });
     vi.stubGlobal("fetch", fetcher);
-    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} checklistScopes={["Owner@Example.com"]} />);
+    render(<TeamWorkspaceView actorId="Owner@Example.com" workspaceId={idA} />);
     await loaded();
     fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));

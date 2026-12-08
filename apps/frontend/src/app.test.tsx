@@ -354,6 +354,41 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   });
 
+  it("keeps an in-flight chat submission in the reload recovery outbox", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    let releaseSend: (() => void) | undefined;
+    mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseSend = resolve; }));
+    render(<App />);
+    await screen.findByTestId("chat-composer");
+    const draft = screen.getByRole("textbox", { name: "Task draft" });
+    fireEvent.change(draft, { target: { value: "Recover this interrupted chat" } });
+    fireEvent.submit(screen.getByTestId("chat-composer"));
+    const scope = composerDraftScope("test-operator", "default");
+    await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this interrupted chat"));
+    expect(readDraft(scope)).toBe("");
+    await act(async () => { releaseSend?.(); });
+    await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+  });
+
+  it("returns a failed chat submission from the outbox without replacing a newer draft", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    let rejectSend: ((error: Error) => void) | undefined;
+    mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectSend = reject; }));
+    render(<App />);
+    await screen.findByTestId("chat-composer");
+    const draft = screen.getByRole("textbox", { name: "Task draft" });
+    fireEvent.change(draft, { target: { value: "Recover this failed chat" } });
+    fireEvent.submit(screen.getByTestId("chat-composer"));
+    const scope = composerDraftScope("test-operator", "default");
+    await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this failed chat"));
+    fireEvent.change(draft, { target: { value: "Newer draft" } });
+    await act(async () => { rejectSend?.(new Error("offline")); });
+    await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+    expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Newer draft");
+  });
+
   it("mounts the browser only in Chat and sends its tool marker only after opt-in", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/threads/");

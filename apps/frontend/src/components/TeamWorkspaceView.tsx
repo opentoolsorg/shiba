@@ -350,7 +350,7 @@ function TeamWorkspaceSurface({
       });
       // The checklist invite item completes only here: an invitation exists, verified.
       const completionScopes = new Set(
-        [...(checklistScopes ?? []), workspaceId ?? "", actorId?.trim().toLowerCase() ?? ""].filter(Boolean),
+        [...(checklistScopes ?? []), workspaceId ?? "", actorId?.trim() ?? "", actorId?.trim().toLowerCase() ?? ""].filter(Boolean),
       );
       // Credit every checklist the viewer could have followed here: workspace creation re-scopes
       // mid-flow, so the active scope alone no longer names the checklist the invite step came from.
