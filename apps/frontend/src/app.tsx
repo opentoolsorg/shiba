@@ -5122,8 +5122,9 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
-            // Automations are personal-only; inside a team workspace the step could never finish there.
-            items={teamWorkspaceId ? CHECKLIST_ITEMS.filter((item) => item.id !== "automations") : undefined}
+            // Automations are personal-only and Slack installation is team-only; omit steps that
+            // could never finish in the active scope.
+            items={CHECKLIST_ITEMS.filter((item) => (teamWorkspaceId ? item.id !== "automations" : item.id !== "slack"))}
           />
         }
         pendingApprovalCount={
