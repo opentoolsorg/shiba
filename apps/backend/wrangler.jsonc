@@ -292,7 +292,10 @@
   "containers": [
     {
       "class_name": "Sandbox",
-      "name": "shiba-ai-coworker-sandbox",
+      // The existing production Container application is attached to the live
+      // Sandbox Durable Object namespace under this exact name; wrangler refuses
+      // to apply settings when the configured name differs.
+      "name": "shiba-ai-coworker-sandbox-do",
       "scheduling_policy": "durable_object",
       // instance_type / max_instances: wrangler 4.140+ rejects these on DO-managed
       // containers — size and caps live in vars.INSTANCE_TYPE + alchemy Container.
@@ -319,7 +322,7 @@
     "Memory": { "type": "durable-object", "storage": "sqlite" },
     "ModelConfig": { "type": "durable-object", "storage": "sqlite" },
     "OpenCodeAgent": { "type": "durable-object", "storage": "sqlite" },
-    "Sandbox": { "type": "durable-object", "storage": "sqlite", "container": "shiba-ai-coworker-sandbox" },
+    "Sandbox": { "type": "durable-object", "storage": "sqlite", "container": "shiba-ai-coworker-sandbox-do" },
     "Spaces": { "type": "durable-object", "storage": "sqlite" },
     "UserProviderOAuth": { "type": "durable-object", "storage": "sqlite" },
     "Waitlist": { "type": "durable-object", "storage": "sqlite" },
