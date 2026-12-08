@@ -7192,15 +7192,12 @@ export function App(): React.JSX.Element {
                 {firstRunProgress?.draftTask ? (
                   <section
                     aria-label="Return to first task setup"
-                    className="border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--fg)]"
+                    className="flex flex-wrap items-center justify-between gap-x-3 border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-1 text-xs text-[var(--fg)]"
                   >
-                    <p>
-                      Configure and save an employee here. Then choose its saved version for your
-                      first task.
-                    </p>
+                    <p>Save an employee here, then pick it for your first task.</p>
                     <button
                       type="button"
-                      className="mt-2 text-[var(--text-link)]"
+                      className="min-h-9 text-[var(--text-link)] hover:underline touch:min-h-11"
                       onClick={() => {
                         void updateFirstRunProgress({
                           action: "save-draft",

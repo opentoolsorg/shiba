@@ -1,6 +1,6 @@
 import { shiba } from "../shiba-client.js";
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { AGENT_TEMPLATES, validateAgentTemplate, validateEmployeeBundle, type AgentDefinitionTranslationNotice, type AgentPackageTranslationNotice, type CustomAgentConfig, type EmployeeBundle } from "@shiba/shared";
+import { AGENT_TEMPLATES, validateEmployeeBundle, type AgentDefinitionTranslationNotice, type AgentPackageTranslationNotice, type CustomAgentConfig, type EmployeeBundle } from "@shiba/shared";
 import { EmployeeBundleExport, EmployeeBundleReview } from "./EmployeeBundleReview";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { AgentAvatar } from "./AgentAvatar";
@@ -8,8 +8,6 @@ import { Search, ArrowUpRight } from "lucide-react";
 import { McpServerList } from "./marketplace/McpServerList";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { ShareEmployeeSection } from "./marketplace/ShareEmployeeSection";
-import { AgentPackageManifestImport } from "./AgentPackageManifestImport";
-import { AgentDefinitionImport } from "./AgentDefinitionImport";
 import { TemplateDetailDialog } from "./marketplace/TemplateDetailDialog";
 
 function capabilities(template: (typeof AGENT_TEMPLATES)[number]): string[] {
@@ -25,7 +23,6 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
   const [detail, setDetail] = useState<(typeof AGENT_TEMPLATES)[number] | null>(null);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
-  const [importText, setImportText] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [hired, setHired] = useState<{ name: string; id?: string } | null>(null);
@@ -99,30 +96,6 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
       ],
     }));
   };
-  const importPack = async () => {
-    try {
-      const [jsonBlock, markdown] = importText.split("\n\n--- INSTRUCTIONS.md ---\n", 2);
-      const parsed = JSON.parse(jsonBlock ?? "") as { template?: unknown; instructions?: unknown };
-      if ("format" in parsed) {
-        setExportProfile(null);
-        setManifestNotice(null);
-        setBundleRecipe(validateEmployeeBundle(parsed));
-        setMessage("Review the bundle before importing. Nothing has been created yet.");
-        return;
-      }
-      const instructions = markdown?.trim().replace(/^# [^\n]+\n\n/, "") ?? parsed.instructions;
-      const metadata = validateAgentTemplate({ ...(parsed.template as object), instructions });
-      setBusy(true);
-      const slug = metadata.id.slice(0, 48);
-      const response = await fetch("/api/custom-agents", { method: "POST", headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) }, body: JSON.stringify({ slug, config: { name: metadata.name, instructions: metadata.instructions, harness: metadata.harness ?? "opencode", ...(metadata.roleTemplateId ? { roleTemplateId: metadata.roleTemplateId } : {}), ...(metadata.expectedDeliverables ? { expectedDeliverables: metadata.expectedDeliverables } : {}), ...(metadata.appearance ? { emoji: metadata.appearance } : {}) } }) });
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? `Import failed (${response.status}).`);
-      setMessage(`${metadata.name} imported as an employee.`);
-      setImportText("");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Paste a valid Shiba template pack."); }
-    finally { setBusy(false); }
-  };
-
   const kinds = [["employees", "Employee templates"], ["mcp", "MCP servers"]] as const;
   const chip = "min-h-11 rounded-full border px-3.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9";
   const primaryBtn = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-text)] transition-transform hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
@@ -147,13 +120,10 @@ export function AgentTemplatesCatalog({ onUse, workspaceId, onReviewToolPolicy }
       <h3 className="mt-3 text-base font-semibold">{template.name}</h3><p className="agent-value-prop mt-1 text-sm text-[var(--muted-foreground-2)]">{template.description}</p><div className="agent-capabilities mt-3 flex flex-wrap gap-1.5">{capabilities(template).map((tag) => <span key={tag} className="rounded-md bg-[var(--bg-2,rgba(127,127,127,.12))] px-2 py-0.5 text-[12px] capitalize">{tag}</span>)}</div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4"><button type="button" disabled={busy} onClick={() => void clone(template)} className={primaryBtn}>Hire <ArrowUpRight size={14} aria-hidden="true" /></button><button type="button" onClick={() => { setMessage(""); setDetail(template); }} className={secondaryBtn}>Details<span className="sr-only"> for {template.name}</span></button><button type="button" onClick={() => void copy(template)} className={secondaryBtn}>Copy pack</button>{category !== "my" ? <button type="button" className={quietBtn} onClick={() => reviewTemplate(template)}>Review bundle</button> : null}{myProfiles[template.id] ? <button type="button" className={quietBtn} onClick={() => { setBundleRecipe(null); setExportProfile(myProfiles[template.id]!); }}>Export owned bundle</button> : null}{category === "my" ? <button type="button" className={quietBtn} onClick={() => reviewTemplate(template)}>Save as new archived employee</button> : null}</div>
     </article>)}</div>
-    {bundleRecipe ? <EmployeeBundleReview key={`${workspaceId ?? "personal"}:${JSON.stringify(bundleRecipe)}`} workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`${bundleRecipe.profile.name} imported as an archived employee with ${result.skillIds.length} draft skills. Review and restore it in your employees; configure recommendations separately.`); setBundleRecipe(null); setManifestNotice(null); setImportText(""); }}/> : null}
+    {bundleRecipe ? <EmployeeBundleReview key={`${workspaceId ?? "personal"}:${JSON.stringify(bundleRecipe)}`} workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`${bundleRecipe.profile.name} imported as an archived employee with ${result.skillIds.length} draft skills. Review and restore it in your employees; configure recommendations separately.`); setBundleRecipe(null); setManifestNotice(null); }}/> : null}
     {exportProfile ? <EmployeeBundleExport key={`${workspaceId ?? "personal"}:${exportProfile.employeeId}`} workspaceId={workspaceId} {...exportProfile} onClose={() => setExportProfile(null)}/> : null}
     <ShareEmployeeSection />
     {detail ? <TemplateDetailDialog template={detail} busy={busy} message={message} onHire={() => void clone(detail).then((created) => { if (created) setDetail(null); })} onCopy={() => void copy(detail)} onClose={() => setDetail(null)} /> : null}
-    <AgentDefinitionImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setExportProfile(null); setBundleRecipe(recipe); setManifestNotice(notice); setMessage("Review the parsed agent definition before importing. Every tool grant remains approval-required; nothing has been created or connected yet."); }} />
-    <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setExportProfile(null); setBundleRecipe(recipe); setManifestNotice(notice); setMessage("Review the translated bundle before importing. Nothing has been created or connected yet."); }} />
-    <details className="mt-4 border-t border-[var(--border-1)] pt-3"><summary className="cursor-pointer text-xs font-semibold">Paste import</summary><p className="my-2 text-xs text-[var(--muted-foreground-2)]">Paste a Shiba template pack or complete employee bundle. Complete bundles require an instruction and skill review before creating an archived employee. Legacy packs create employee configuration only; their skill and plugin names are recommendations.</p><textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON"/><button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 border border-[var(--accent-border)] px-3 py-1.5 text-xs disabled:opacity-50">{busy ? "Importing…" : "Create employee from pack"}</button></details>
     </>}</TabsPanel>
     </Tabs>
   </section>;
