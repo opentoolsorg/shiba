@@ -34,7 +34,7 @@ function workTargetLabel({ executionTarget, repoUrl }: Pick<StoredApproval, "exe
   }
   if (executionTarget?.kind === "connected-app") return "Connected app";
   const repository = executionTarget?.repoUrl ?? repoUrl;
-  return repository.trim() ? parseRepoName(repository) : "";
+  return repository?.trim() ? parseRepoName(repository) : "";
 }
 
 export interface WorkTask {
