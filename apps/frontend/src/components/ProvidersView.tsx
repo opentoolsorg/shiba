@@ -1,15 +1,18 @@
 import type { AcpProviderCard, AcpProvidersSnapshot } from "@shiba/shared";
-import { ChevronRight } from "lucide-react";
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
+import { type JSX, type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 import { desktopCanSignInClaude } from "../desktop-provider";
-import { describeProviderRoute } from "../supported-task-routes";
+import { connectedTaskDefault, describeProviderRoute } from "../supported-task-routes";
 import { CustomEndpointsCard } from "./CustomEndpointsCard";
 import { LoadErrorState } from "./LoadErrorState";
 import { ConnectionsCard } from "./ModelRoutingSection";
 import { providerPhaseLabel } from "./provider-phase";
-import { EmptyState, StatusNotice } from "./surface";
+import { EmptyState } from "./surface";
 import { ToneChip } from "./ToneChip";
+import { confirmAction } from "./ui/ConfirmDialog";
 import { MainCard, type Scope } from "./ui/ContextPanel";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
+import { ViewHeader } from "./ui/ViewChrome";
 
 type CardAction =
   | "oauth"
@@ -48,41 +51,18 @@ function actionLabel(
   return busy && action === expected ? active : idle;
 }
 
-const PRIMARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-card transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
-const SECONDARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[12px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
-
-function ProviderSkeleton(): JSX.Element {
-  return (
-    <div
-      className="border border-[var(--border-1)] bg-[var(--card)] shadow-card"
-      aria-hidden="true"
-    >
-      <div className="flex items-center justify-between border-b border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">
-        <div className="skeleton h-3 w-28" />
-        <div className="skeleton h-4 w-16" />
-      </div>
-      <div className="space-y-2 px-3 py-3">
-        <div className="skeleton h-3 w-full" />
-        <div className="skeleton h-3 w-2/3" />
-        <div className="skeleton mt-3 h-7 w-36" />
-      </div>
-      <div className="border-t border-[var(--border-1)] px-3 py-2">
-        <div className="skeleton h-3 w-40" />
-      </div>
-    </div>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }): JSX.Element {
-  return (
-    <span className="min-w-0 bg-[var(--card)] px-2.5 py-1.5" title={`${label} ${value}`}>
-      <span className="uppercase tracking-[0.12em]">{label} </span>
-      <span className="text-[var(--fg)]">{value}</span>
-    </span>
-  );
-}
+const FOCUS =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+const PRIMARY = `${BUTTON_BASE} bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110`;
+const SECONDARY = `${BUTTON_BASE} border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--secondary)]`;
+const ICON_BUTTON = `inline-flex size-9 touch:size-11 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] ${FOCUS}`;
+const CARD = "rounded-lg border border-[var(--border-1)] bg-[var(--card)]";
+const FIELD_LABEL = "block text-[13px] font-medium text-[var(--fg)]";
+const FIELD_HINT = "mt-1 text-[12px] leading-5 text-[var(--muted-foreground-2)]";
+const INPUT = `mt-1.5 block w-full rounded-md border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] aria-[invalid=true]:border-[var(--destructive)] disabled:opacity-60 sm:text-sm ${FOCUS}`;
+const SECTION_TITLE = "text-sm font-semibold text-[var(--fg)]";
+const SECTION_DETAIL = "mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]";
 
 function NewTabLabel({ children }: { children: string }): JSX.Element {
   return (
@@ -90,6 +70,30 @@ function NewTabLabel({ children }: { children: string }): JSX.Element {
       {children}
       <span className="sr-only"> (opens in a new tab)</span>
     </>
+  );
+}
+
+function ProviderMark({ label }: { label: string }): JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--secondary)] text-[13px] font-semibold text-[var(--fg)]"
+    >
+      {label.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function ProviderSkeleton(): JSX.Element {
+  return (
+    <div className={`${CARD} flex items-center gap-3 px-4 py-3`} aria-hidden="true">
+      <div className="skeleton size-9 rounded-md" />
+      <div className="flex flex-1 flex-col gap-2">
+        <div className="skeleton h-3 w-32" />
+        <div className="skeleton h-3 w-20" />
+      </div>
+      <div className="skeleton h-8 w-24 rounded-md" />
+    </div>
   );
 }
 
@@ -104,7 +108,7 @@ function OperatorSteps({
   return (
     <ol
       data-testid={`provider-steps-${id}`}
-      className="mt-2 list-decimal space-y-1 pl-4 font-mono text-[12px] leading-relaxed text-[var(--fg)]"
+      className="list-decimal space-y-1 pl-5 text-[13px] leading-5 text-[var(--fg)]"
     >
       {steps.map((step) => (
         <li key={step}>{step}</li>
@@ -145,6 +149,8 @@ function WaitingSignIn({
 }): JSX.Element {
   const [callbackUrl, setCallbackUrl] = useState("");
   const [credential, setCredential] = useState("");
+  const [tokenMissing, setTokenMissing] = useState(false);
+  const fieldId = useId();
   const device = Boolean(card.connection.userCode);
   const needsCallback =
     card.connection.signInKind === "chatgpt-pkce" ||
@@ -228,61 +234,106 @@ function WaitingSignIn({
     void poll();
     return () => window.clearInterval(timer);
   }, [needsCallback, busy, card.id, card.connection.oauthState, onVerify]);
+  const tokenErrorId = `${fieldId}-token-error`;
+  const tokenHintId = `${fieldId}-token-hint`;
+  const callbackHintId = `${fieldId}-callback-hint`;
   return (
-    <div className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] px-3 py-3">
+    <div className="flex flex-col gap-4">
       <OperatorSteps id={card.id} steps={steps} />
       {device ? (
-        <p className="mt-3 font-mono text-lg tracking-[0.18em] text-[var(--fg)]">
-          {card.connection.userCode}
-        </p>
+        <div>
+          <p className="text-[13px] text-[var(--muted-foreground-2)]">Your sign-in code</p>
+          <p className="mt-1 font-mono text-lg tracking-[0.18em] text-[var(--fg)] tabular-nums">
+            {card.connection.userCode}
+          </p>
+        </div>
       ) : null}
       {needsCallback || device ? (
-        <label className="mt-3 block">
-          <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-            {device ? "Callback URL (optional)" : "Callback URL (optional if loopback is running)"}
-          </span>
+        <div>
+          <label htmlFor={`${fieldId}-callback`} className={FIELD_LABEL}>
+            Callback URL <span className="font-normal text-[var(--muted-foreground-2)]">(optional)</span>
+          </label>
           <textarea
+            id={`${fieldId}-callback`}
             data-testid={`provider-callback-${card.id}`}
-            className="mt-1 min-h-[72px] w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]"
+            className={`${INPUT} min-h-[72px] font-mono`}
             value={callbackUrl}
             onChange={(event) => setCallbackUrl(event.target.value)}
             placeholder="http://127.0.0.1:52841/auth/callback?state=…&code=…"
             disabled={busy}
+            aria-describedby={callbackHintId}
           />
-        </label>
+          <p id={callbackHintId} className={FIELD_HINT}>
+            {device
+              ? "Usually not needed. If the provider page shows a link starting with http://127.0.0.1, paste it here."
+              : "Shiba picks this up automatically when it can. If the sign-in page ends on an http://127.0.0.1 address, paste that address here."}
+          </p>
+        </div>
       ) : null}
       {needsToken ? (
-        <>
-          <label className="mt-3 block">
-            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-              Setup token
-            </span>
-            <input
-              type="password"
-              data-testid={`provider-setup-token-${card.id}`}
-              className="mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]"
-              value={credential}
-              onChange={(event) => setCredential(event.target.value)}
-              autoComplete="off"
-              disabled={busy}
-              aria-describedby={
-                card.connection.message ? `provider-token-message-${card.id}` : undefined
-              }
-            />
+        <div>
+          <label htmlFor={`${fieldId}-token`} className={FIELD_LABEL}>
+            Setup token
           </label>
+          <input
+            id={`${fieldId}-token`}
+            type="password"
+            data-testid={`provider-setup-token-${card.id}`}
+            className={`${INPUT} font-mono`}
+            value={credential}
+            onChange={(event) => {
+              setCredential(event.target.value);
+              if (event.target.value.trim() !== "") setTokenMissing(false);
+            }}
+            autoComplete="off"
+            disabled={busy}
+            aria-invalid={tokenMissing || undefined}
+            aria-describedby={
+              // The provider's own message (for example a rejected token) outranks the static hint.
+              [
+                card.connection.message ? `provider-token-message-${card.id}` : null,
+                tokenMissing ? tokenErrorId : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || tokenHintId
+            }
+          />
           {card.connection.message ? (
             <p
               id={`provider-token-message-${card.id}`}
               data-testid={`provider-signin-message-${card.id}`}
-              className="mt-2 font-mono text-[12px] leading-relaxed text-[var(--fg)]"
+              className="mt-1.5 text-[13px] leading-5 text-[var(--fg)]"
               role="status"
             >
               {card.connection.message}
             </p>
           ) : null}
-        </>
+          {tokenMissing ? (
+            <p id={tokenErrorId} className="mt-1.5 text-[13px] text-[var(--destructive)]">
+              Paste the token first.
+            </p>
+          ) : null}
+          <p id={tokenHintId} className={FIELD_HINT}>
+            Run <code className="font-mono">claude setup-token</code> in a terminal and paste the
+            token it prints. It is encrypted and never shown again.
+          </p>
+        </div>
       ) : null}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (needsToken && credential.trim() === "") {
+              setTokenMissing(true);
+              return;
+            }
+            finish();
+          }}
+          className={PRIMARY}
+        >
+          {actionLabel(busy, action, "verify", "Finish sign-in", "Checking…")}
+        </button>
         {verificationUri && device ? (
           <a
             href={verificationUri}
@@ -296,6 +347,7 @@ function WaitingSignIn({
             }}
           >
             <NewTabLabel>Open device page</NewTabLabel>
+            <ExternalLink aria-hidden="true" className="size-3.5" />
           </a>
         ) : null}
         {verificationUri && !device ? (
@@ -311,23 +363,16 @@ function WaitingSignIn({
                 ? "Open ChatGPT sign-in"
                 : "Open sign-in"}
             </NewTabLabel>
+            <ExternalLink aria-hidden="true" className="size-3.5" />
           </a>
         ) : null}
-        <button
-          type="button"
-          disabled={busy || (needsToken && credential.trim() === "")}
-          onClick={finish}
-          className={PRIMARY}
-        >
-          {actionLabel(busy, action, "verify", "Finish sign-in", "Checking…")}
-        </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => onDisconnect(card.id)}
           className={SECONDARY}
         >
-          {actionLabel(busy, action, "disconnect", "Cancel", "Working…")}
+          {actionLabel(busy, action, "disconnect", "Cancel sign-in", "Working…")}
         </button>
       </div>
     </div>
@@ -350,90 +395,152 @@ function DisconnectedActions({
   onConnectApiKey: (id: string, credential?: string) => void;
 }): JSX.Element {
   const [secret, setSecret] = useState("");
+  const [keyMissing, setKeyMissing] = useState(false);
   const [desktopError, setDesktopError] = useState<string | null>(null);
+  const fieldId = useId();
   const pasteLabel = PASTE_KEY_LABEL[card.id];
   const claudeOnDesktop = desktopCanSignInClaude(
     typeof window === "undefined" ? undefined : window.shibaDesktop,
     card.id,
   );
+  const keyHintId = `${fieldId}-hint`;
+  const keyErrorId = `${fieldId}-error`;
+  const keyPrimary = !card.capabilities.oauth;
   return (
-    <div className="mt-3 flex flex-col gap-2">
-      {pasteLabel ? (
-        <label className="block">
-          <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-            {pasteLabel}
-          </span>
-          <input
-            type="password"
-            data-testid={`provider-key-${card.id}`}
-            className="mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]"
-            value={secret}
-            onChange={(event) => setSecret(event.target.value)}
-            autoComplete="off"
-            disabled={busy}
-          />
-        </label>
+    <div className="flex flex-col gap-4">
+      {card.capabilities.oauth || claudeOnDesktop || card.id === "claude" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {card.capabilities.oauth ? (
+            <button
+              type="button"
+              data-testid={`provider-connect-oauth-${card.id}`}
+              disabled={busy}
+              onClick={() => onConnectOauth(card.id)}
+              className={PRIMARY}
+            >
+              {actionLabel(
+                busy,
+                action,
+                "oauth",
+                card.id === "claude" ? "Review Claude connection options" : "Connect with sign-in",
+                "Working…",
+              )}
+            </button>
+          ) : null}
+          {claudeOnDesktop ? (
+            <button
+              type="button"
+              data-testid="provider-claude-login"
+              disabled={busy}
+              onClick={() => {
+                setDesktopError(null);
+                void window.shibaDesktop?.startClaudeLogin().then((result) => {
+                  if (result.ok) onConnectOauth(card.id);
+                  else setDesktopError(result.error);
+                });
+              }}
+              className={SECONDARY}
+            >
+              {actionLabel(busy, action, "oauth", "Sign in with Claude Code", "Working…")}
+            </button>
+          ) : null}
+          {card.id === "claude" ? (
+            <button
+              type="button"
+              data-testid="provider-connect-setup-token-claude"
+              disabled={busy}
+              onClick={() => onConnectSetupToken(card.id)}
+              className={SECONDARY}
+            >
+              {actionLabel(busy, action, "setup-token", "Paste a setup token", "Checking…")}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {card.capabilities.oauth ? (
-          <button
-            type="button"
-            data-testid={`provider-connect-oauth-${card.id}`}
-            disabled={busy}
-            onClick={() => onConnectOauth(card.id)}
-            className={PRIMARY}
-          >
-            {actionLabel(
-              busy,
-              action,
-              "oauth",
-              card.id === "claude" ? "Review Claude connection options" : "Connect with sign-in",
-              "Working…",
-            )}
-          </button>
-        ) : null}
-        {claudeOnDesktop ? (
-          <button
-            type="button"
-            data-testid="provider-claude-login"
-            disabled={busy}
-            onClick={() => {
-              setDesktopError(null);
-              void window.shibaDesktop?.startClaudeLogin().then((result) => {
-                if (result.ok) onConnectOauth(card.id);
-                else setDesktopError(result.error);
-              });
-            }}
-            className={SECONDARY}
-          >
-            {actionLabel(busy, action, "oauth", "Sign in with Claude Code", "Working…")}
-          </button>
-        ) : null}
-        {card.id === "claude" ? (
-          <button
-            type="button"
-            data-testid="provider-connect-setup-token-claude"
-            disabled={busy}
-            onClick={() => onConnectSetupToken(card.id)}
-            className={SECONDARY}
-          >
-            {actionLabel(busy, action, "setup-token", "Connect with setup-token", "Checking…")}
-          </button>
-        ) : null}
-        {card.capabilities.apiKey ? (
-          <button
-            type="button"
-            data-testid={`provider-connect-key-${card.id}`}
-            disabled={busy || (pasteLabel !== undefined && secret.trim() === "")}
-            onClick={() => onConnectApiKey(card.id, pasteLabel ? secret.trim() : undefined)}
-            className={card.capabilities.oauth ? SECONDARY : PRIMARY}
-          >
-            {actionLabel(busy, action, "api-key", "Use API credential", "Working…")}
-          </button>
-        ) : null}
-      </div>
+      {card.capabilities.apiKey && pasteLabel ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (secret.trim() === "") {
+              setKeyMissing(true);
+              return;
+            }
+            onConnectApiKey(card.id, secret.trim());
+          }}
+        >
+          {card.capabilities.oauth ? (
+            <p className="text-[13px] text-[var(--muted-foreground-2)]">Or use an API key instead.</p>
+          ) : null}
+          <div>
+            <label htmlFor={fieldId} className={FIELD_LABEL}>
+              {pasteLabel}
+            </label>
+            <input
+              id={fieldId}
+              type="password"
+              data-testid={`provider-key-${card.id}`}
+              className={`${INPUT} font-mono`}
+              value={secret}
+              onChange={(event) => {
+                setSecret(event.target.value);
+                if (event.target.value.trim() !== "") setKeyMissing(false);
+              }}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={busy}
+              aria-invalid={keyMissing || undefined}
+              aria-describedby={keyMissing ? `${keyErrorId} ${keyHintId}` : keyHintId}
+            />
+            {keyMissing ? (
+              <p id={keyErrorId} className="mt-1.5 text-[13px] text-[var(--destructive)]">
+                Paste your {pasteLabel} first.
+              </p>
+            ) : null}
+            <p id={keyHintId} className={FIELD_HINT}>
+              Stored encrypted for your account and never shown again.{" "}
+              {card.capabilities.oauth ? null : (
+                <a
+                  href={card.docsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`text-[var(--text-link)] underline underline-offset-2 ${FOCUS}`}
+                >
+                  <NewTabLabel>{`Get a ${card.label} key`}</NewTabLabel>
+                </a>
+              )}
+            </p>
+          </div>
+          <div>
+            <button
+              type="submit"
+              data-testid={`provider-connect-key-${card.id}`}
+              disabled={busy}
+              className={keyPrimary ? PRIMARY : SECONDARY}
+            >
+              {actionLabel(busy, action, "api-key", "Connect with API key", "Connecting…")}
+            </button>
+          </div>
+        </form>
+      ) : null}
+      {card.capabilities.apiKey && !pasteLabel ? (
+        <div className="flex flex-col gap-1.5">
+          <div>
+            <button
+              type="button"
+              data-testid={`provider-connect-key-${card.id}`}
+              disabled={busy}
+              onClick={() => onConnectApiKey(card.id, undefined)}
+              className={keyPrimary ? PRIMARY : SECONDARY}
+            >
+              {actionLabel(busy, action, "api-key", "Use API credential", "Working…")}
+            </button>
+          </div>
+          <p className={FIELD_HINT}>Uses the API key your deployment already has for {card.label}.</p>
+        </div>
+      ) : null}
       {desktopError ? (
-        <p className="text-xs text-[var(--destructive)]" role="alert">
+        <p className="text-[13px] text-[var(--destructive)]" role="alert">
           {desktopError}
         </p>
       ) : null}
@@ -441,109 +548,48 @@ function DisconnectedActions({
   );
 }
 
-function ConnectedActions({
-  card,
-  busy,
-  action,
-  onTest,
-  onDisconnect,
-  onDefault,
-}: {
-  card: AcpProviderCard;
-  busy: boolean;
-  action: CardAction | null;
-  onTest: (id: string) => void;
-  onDisconnect: (id: string) => void;
-  onDefault: (id: string) => void;
-}): JSX.Element {
+function TechnicalDetails({ card }: { card: AcpProviderCard }): JSX.Element {
+  const route = describeProviderRoute(card);
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        data-testid={`provider-test-${card.id}`}
-        disabled={busy}
-        onClick={() => onTest(card.id)}
-        className={PRIMARY}
+    <details className="group text-[12px] text-[var(--muted-foreground-2)]">
+      <summary
+        className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden ${FOCUS}`}
       >
-        {actionLabel(busy, action, "test", "Check saved configuration", "Checking…")}
-      </button>
-      {card.isDefault ? null : (
-        <button
-          type="button"
-          data-testid={`provider-default-${card.id}`}
-          disabled={busy}
-          onClick={() => onDefault(card.id)}
-          className={SECONDARY}
+        <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />
+        Technical details
+      </summary>
+      <div className="mt-2 flex flex-col gap-2 rounded-md bg-[var(--surface-subtle)] p-3">
+        <p className="leading-5">{card.blurb}</p>
+        <dl
+          data-testid={`provider-route-${card.id}`}
+          className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words"
         >
-          {actionLabel(busy, action, "default", "Set as my default", "Working…")}
-        </button>
-      )}
-      <button
-        type="button"
-        data-testid={`provider-disconnect-${card.id}`}
-        disabled={busy}
-        onClick={() => onDisconnect(card.id)}
-        className={SECONDARY}
-      >
-        {actionLabel(busy, action, "disconnect", "Disconnect", "Working…")}
-      </button>
-    </div>
+          <dt>Task harness</dt>
+          <dd className="text-[var(--fg)]">{route.harness}</dd>
+          <dt>Runtime</dt>
+          <dd className="text-[var(--fg)]">{route.runtime}</dd>
+          <dt>Account / billing</dt>
+          <dd className="text-[var(--fg)]">{route.account}</dd>
+        </dl>
+        <p className="leading-5">{route.note}</p>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words font-mono">
+          <dt>Registry protocol</dt>
+          <dd className="text-[var(--fg)]">{card.protocol.toUpperCase()}</dd>
+          <dt>Registry adapter</dt>
+          <dd className="text-[var(--fg)]">{card.harness}</dd>
+          <dt>Adapter default model</dt>
+          <dd className="text-[var(--fg)]">{card.defaultModel}</dd>
+        </dl>
+      </div>
+    </details>
   );
 }
 
-function ProviderActions(props: {
-  card: AcpProviderCard;
-  busy: boolean;
-  action: CardAction | null;
-  onConnectOauth: (id: string) => void;
-  onConnectSetupToken: (id: string) => void;
-  onConnectApiKey: (id: string, credential?: string) => void;
-  onVerify: (id: string, body: Record<string, string>) => void;
-  onTest: (id: string) => void;
-  onDisconnect: (id: string) => void;
-  onDefault: (id: string) => void;
-}): JSX.Element {
-  const { card, action } = props;
-  if (card.connection.phase === "waiting") {
-    return (
-      <WaitingSignIn
-        card={card}
-        busy={props.busy}
-        action={action}
-        onVerify={props.onVerify}
-        onDisconnect={props.onDisconnect}
-      />
-    );
-  }
-  if (card.connection.phase === "connected") {
-    return (
-      <ConnectedActions
-        card={card}
-        busy={props.busy}
-        action={action}
-        onTest={props.onTest}
-        onDisconnect={props.onDisconnect}
-        onDefault={props.onDefault}
-      />
-    );
-  }
-  return (
-    <DisconnectedActions
-      card={card}
-      busy={props.busy}
-      action={action}
-      onConnectOauth={props.onConnectOauth}
-      onConnectSetupToken={props.onConnectSetupToken}
-      onConnectApiKey={props.onConnectApiKey}
-    />
-  );
-}
-
-function ProviderCard({
+function ProviderRow({
   card,
-  index,
   busy,
   action,
+  error,
   onConnectOauth,
   onConnectSetupToken,
   onConnectApiKey,
@@ -553,9 +599,9 @@ function ProviderCard({
   onDefault,
 }: {
   card: AcpProviderCard;
-  index: number;
   busy: boolean;
   action: CardAction | null;
+  error: string | null;
   onConnectOauth: (id: string) => void;
   onConnectSetupToken: (id: string) => void;
   onConnectApiKey: (id: string, credential?: string) => void;
@@ -564,90 +610,175 @@ function ProviderCard({
   onDisconnect: (id: string) => void;
   onDefault: (id: string) => void;
 }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
   const phase = providerPhaseLabel(card.connection);
-  const route = describeProviderRoute(card);
-  const ordinal = String(index + 1).padStart(2, "0");
+  const waiting = card.connection.phase === "waiting";
+  const connected = card.connection.phase === "connected";
+  const expanded = waiting || open;
+  const showRowMessage =
+    card.connection.message !== null &&
+    card.connection.message !== "" &&
+    !(waiting && card.connection.signInKind === "claude-setup-token");
+  const failedCheck = connected && card.connection.testOk === false;
+
+  async function disconnect(): Promise<void> {
+    const ok = await confirmAction({
+      title: `Disconnect ${card.label}?`,
+      description:
+        "Shiba removes the saved sign-in or key for this provider. Your AI employees are not deleted, and you can connect again at any time.",
+      confirmLabel: `Disconnect ${card.label}`,
+    });
+    if (ok) onDisconnect(card.id);
+  }
+
   return (
-    <article
+    <li
       data-testid={`provider-card-${card.id}`}
       aria-busy={busy}
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-transparent bg-[var(--surface-subtle)] transition duration-150 hover:bg-[var(--card-hover)]"
+      className={`${CARD} min-w-0`}
     >
-      <header className="flex items-center justify-between gap-3 border-b border-transparent bg-transparent px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-[12px] tabular-nums text-[var(--muted-foreground-3)]">
-            {ordinal}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <ProviderMark label={card.label} />
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h4 className="truncate text-sm font-medium text-[var(--fg)]">{card.label}</h4>
+            {card.isDefault ? (
+              <span className="shrink-0 rounded-md border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-link)]">
+                Default
+              </span>
+            ) : null}
+          </div>
+          <span data-testid={`provider-status-${card.id}`} className="w-fit">
+            <ToneChip tone={phase.tone} label={phase.label} />
           </span>
-          <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">{card.label}</h4>
-          {card.isDefault ? (
-            <span className="shrink-0 border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--text-link)]">
-              Default
-            </span>
-          ) : null}
         </div>
-        <span data-testid={`provider-status-${card.id}`} className="shrink-0">
-          <ToneChip tone={phase.tone} label={phase.label} />
-        </span>
-      </header>
-
-      <div className="flex flex-1 flex-col px-4 py-4">
-        <p className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">{card.blurb}</p>
-        <dl
-          data-testid={`provider-route-${card.id}`}
-          className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-[12px] text-[var(--muted-foreground-2)]"
-        >
-          <dt>Task harness</dt>
-          <dd>{route.harness}</dd>
-          <dt>Runtime</dt>
-          <dd>{route.runtime}</dd>
-          <dt>Account / billing</dt>
-          <dd>{route.account}</dd>
-        </dl>
-        <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
-          {route.note}
-        </p>
-        {card.connection.message &&
-        !(
-          card.connection.phase === "waiting" && card.connection.signInKind === "claude-setup-token"
-        ) ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {connected ? (
+            <button
+              type="button"
+              data-testid={`provider-test-${card.id}`}
+              disabled={busy}
+              onClick={() => onTest(card.id)}
+              className={failedCheck ? PRIMARY : SECONDARY}
+            >
+              {actionLabel(busy, action, "test", "Check saved configuration", "Checking…")}
+            </button>
+          ) : waiting ? null : (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={panelId}
+              disabled={busy}
+              onClick={() => setOpen((value) => !value)}
+              className={expanded ? SECONDARY : PRIMARY}
+            >
+              {expanded ? "Close" : "Connect"}
+              <span className="sr-only"> {card.label}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
+          <Menu>
+            <MenuTrigger aria-label={`More actions for ${card.label}`} className={ICON_BUTTON}>
+              <MoreHorizontal aria-hidden="true" className="size-4" />
+            </MenuTrigger>
+            <MenuContent align="end" className="w-56 max-w-[calc(100vw-2rem)]">
+              {connected && !card.isDefault ? (
+                <MenuItem
+                  value="default"
+                  data-testid={`provider-default-${card.id}`}
+                  disabled={busy}
+                  onSelect={() => onDefault(card.id)}
+                >
+                  Set as my default
+                </MenuItem>
+              ) : null}
+              {waiting ? null : (
+                <MenuItem value="details" onSelect={() => setOpen((value) => !value)}>
+                  {expanded ? "Hide details" : connected ? "Show details" : "Show connection options"}
+                </MenuItem>
+              )}
+              <MenuItem
+                value="docs"
+                onSelect={() => window.open(card.docsUrl, "_blank", "noopener,noreferrer")}
+              >
+                Provider docs
+                <ExternalLink aria-hidden="true" className="ml-auto size-3.5" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </MenuItem>
+              {connected ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem
+                    value="disconnect"
+                    destructive
+                    data-testid={`provider-disconnect-${card.id}`}
+                    disabled={busy}
+                    onSelect={() => void disconnect()}
+                  >
+                    Disconnect
+                  </MenuItem>
+                </>
+              ) : null}
+            </MenuContent>
+          </Menu>
+        </div>
+        {showRowMessage ? (
           <p
             data-testid={`provider-signin-message-${card.id}`}
-            className={`mt-2 font-mono text-[12px] leading-relaxed ${card.connection.phase === "disconnected" ? "text-[var(--muted-foreground-2)]" : "text-[var(--fg)]"}`}
+            className={`basis-full text-[13px] leading-5 sm:pl-12 ${
+              failedCheck || card.connection.phase === "failed"
+                ? "text-[var(--destructive)]"
+                : card.connection.phase === "disconnected"
+                  ? "text-[var(--muted-foreground-2)]"
+                  : "text-[var(--fg)]"
+            }`}
           >
             {card.connection.message}
           </p>
         ) : null}
-        {card.connection.phase === "waiting" ? null : (
-          <OperatorSteps id={card.id} steps={card.connection.operatorSteps ?? []} />
-        )}
-        <ProviderActions
-          card={card}
-          busy={busy}
-          action={action}
-          onConnectOauth={onConnectOauth}
-          onConnectSetupToken={onConnectSetupToken}
-          onConnectApiKey={onConnectApiKey}
-          onVerify={onVerify}
-          onTest={onTest}
-          onDisconnect={onDisconnect}
-          onDefault={onDefault}
-        />
+        {error ? (
+          <p
+            data-testid="providers-action-error"
+            role="alert"
+            className="basis-full text-[13px] leading-5 text-[var(--destructive)] sm:pl-12"
+          >
+            {error}
+          </p>
+        ) : null}
       </div>
-
-      <footer className="mt-auto flex min-w-0 flex-wrap gap-px rounded-b-xl border-t border-transparent bg-transparent font-mono text-[12px] text-[var(--muted-foreground-2)]">
-        <Fact label="Registry protocol" value={card.protocol.toUpperCase()} />
-        <Fact label="Registry adapter" value={card.harness} />
-        <Fact label="Adapter default model" value={card.defaultModel} />
-        <a
-          href={card.docsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ml-auto inline-flex min-h-6 touch:min-h-11 items-center bg-[var(--card)] px-2.5 py-1.5 text-[var(--text-link)] hover:bg-[var(--panel)]"
-        >
-          <NewTabLabel>Docs</NewTabLabel>
-        </a>
-      </footer>
-    </article>
+      <div
+        id={panelId}
+        hidden={!expanded}
+        className="flex flex-col gap-4 border-t border-[var(--border-1)] px-4 py-4"
+      >
+        {waiting ? (
+          <WaitingSignIn
+            card={card}
+            busy={busy}
+            action={action}
+            onVerify={onVerify}
+            onDisconnect={onDisconnect}
+          />
+        ) : connected ? null : (
+          <>
+            <OperatorSteps id={card.id} steps={card.connection.operatorSteps ?? []} />
+            <DisconnectedActions
+              card={card}
+              busy={busy}
+              action={action}
+              onConnectOauth={onConnectOauth}
+              onConnectSetupToken={onConnectSetupToken}
+              onConnectApiKey={onConnectApiKey}
+            />
+          </>
+        )}
+        <TechnicalDetails card={card} />
+      </div>
+    </li>
   );
 }
 
@@ -685,11 +816,127 @@ async function postProvider(
   return payload;
 }
 
+/**
+ * The one answer the page leads with: is a model connected, which one is the
+ * default, and has its saved configuration been checked.
+ */
+function ModelStatus({
+  snapshot,
+  busy,
+  action,
+  onTest,
+  onChoose,
+}: {
+  snapshot: AcpProvidersSnapshot;
+  busy: boolean;
+  action: CardAction | null;
+  onTest: (id: string) => void;
+  onChoose: () => void;
+}): JSX.Element {
+  const active = connectedTaskDefault(snapshot);
+  const connected = snapshot.providers.filter((card) => card.connection.phase === "connected");
+  if (active) {
+    const phase = providerPhaseLabel(active.connection);
+    return (
+      <section
+        aria-label="Active model"
+        data-testid="providers-active-model"
+        className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4`}
+      >
+        <ProviderMark label={active.label} />
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+          <p className="text-[13px] text-[var(--muted-foreground-2)]">Your default model</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-[var(--fg)]">{active.label}</h2>
+            <ToneChip tone={phase.tone} label={phase.label} />
+          </div>
+          <p className="text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+            {active.connection.testOk === false
+              ? "The last check failed. Review the message on its row below, then check again."
+              : active.connection.testOk === true
+                ? "AI employees use this model unless a task picks another."
+                : "Connected but not checked yet. Run a check to confirm the saved setup."}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onTest(active.id)}
+          className={active.connection.testOk === true ? SECONDARY : PRIMARY}
+        >
+          {actionLabel(busy, action, "test", "Check connection", "Checking…")}
+        </button>
+      </section>
+    );
+  }
+  if (connected.length > 0) {
+    return (
+      <section
+        aria-label="Active model"
+        data-testid="providers-active-model"
+        className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4`}
+      >
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+          <h2 className="text-base font-semibold text-[var(--fg)]">Choose a default model</h2>
+          <p className="text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+            {connected.length === 1
+              ? `${connected[0]!.label} is connected but can't be the default for cloud tasks.`
+              : `${connected.length} models are connected. Pick one as your default from its ⋯ menu.`}
+          </p>
+        </div>
+        <button type="button" onClick={onChoose} className={SECONDARY}>
+          Review models
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section
+      aria-label="Active model"
+      data-testid="providers-active-model"
+      className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-[var(--border-2)] bg-[var(--card)] px-5 py-6"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold text-[var(--fg)]">No model connected</h2>
+        <p className="max-w-xl text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+          Your AI employees need a model before they can chat or do work. Sign in with an account
+          you already pay for, or paste an API key.
+        </p>
+      </div>
+      <button type="button" onClick={onChoose} className={PRIMARY}>
+        Connect a model
+      </button>
+    </section>
+  );
+}
+
+function SectionHeading({
+  id,
+  title,
+  detail,
+  headingRef,
+}: {
+  id?: string;
+  title: string;
+  detail?: ReactNode;
+  headingRef?: Ref<HTMLHeadingElement>;
+}): JSX.Element {
+  return (
+    <div>
+      <h3 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${SECTION_TITLE} outline-none`}>
+        {title}
+      </h3>
+      {detail ? <p className={SECTION_DETAIL}>{detail}</p> : null}
+    </div>
+  );
+}
+
 function AdapterBody({
   snapshot,
   loading,
   busyId,
   busyAction = null,
+  actionError,
   onConnectOauth,
   onConnectSetupToken,
   onConnectApiKey,
@@ -702,6 +949,7 @@ function AdapterBody({
   loading: boolean;
   busyId: string | null;
   busyAction?: CardAction | null;
+  actionError: { id: string; message: string } | null;
   onConnectOauth: (id: string) => void;
   onConnectSetupToken: (id: string) => void;
   onConnectApiKey: (id: string, credential?: string) => void;
@@ -712,31 +960,32 @@ function AdapterBody({
 }): JSX.Element {
   if (loading && snapshot === null) {
     return (
-      <div data-testid="providers-loading" role="status" className="flex flex-col gap-3">
-        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-          Loading providers…
-        </p>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-          {["a", "b", "c", "d", "e"].map((key) => (
-            <ProviderSkeleton key={key} />
-          ))}
-        </div>
+      <div data-testid="providers-loading" role="status" className="flex flex-col gap-2">
+        <span className="sr-only">Loading models…</span>
+        {["a", "b", "c", "d"].map((key) => (
+          <ProviderSkeleton key={key} />
+        ))}
       </div>
     );
   }
   const providers = snapshot?.providers ?? [];
   if (providers.length === 0) {
-    return <EmptyState title="No adapters" detail="The registry returned no sandbox adapters." />;
+    return (
+      <EmptyState
+        title="No model providers available"
+        detail="This deployment doesn't offer any model providers yet. Ask your administrator to enable one."
+      />
+    );
   }
   return (
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-      {providers.map((card, index) => (
-        <ProviderCard
+    <ul className="flex min-w-0 flex-col gap-2">
+      {providers.map((card) => (
+        <ProviderRow
           key={card.id}
           card={card}
-          index={index}
           busy={busyId === card.id}
           action={busyId === card.id ? busyAction : null}
+          error={actionError?.id === card.id ? actionError.message : null}
           onConnectOauth={onConnectOauth}
           onConnectSetupToken={onConnectSetupToken}
           onConnectApiKey={onConnectApiKey}
@@ -746,7 +995,7 @@ function AdapterBody({
           onDefault={onDefault}
         />
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -774,7 +1023,7 @@ export function ProvidersBoard({
   error: string | null;
   busyId: string | null;
   busyAction?: CardAction | null;
-  actionError: string | null;
+  actionError: { id: string; message: string } | null;
   onRetry: () => void;
   onConnectOauth: (id: string) => void;
   onConnectSetupToken: (id: string) => void;
@@ -787,114 +1036,79 @@ export function ProvidersBoard({
   scope?: Scope;
   embedded?: boolean;
 }): JSX.Element {
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const listHeadingId = useId();
   const configured =
     snapshot?.providers.filter((provider) => provider.connection.phase === "connected").length ?? 0;
   const total = snapshot?.providers.length ?? 0;
-  const defaultLabel = snapshot?.defaultProviderId
-    ? (snapshot.providers.find((provider) => provider.id === snapshot.defaultProviderId)?.label ??
-      snapshot.defaultProviderId)
-    : null;
-
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
-  const crumbs = [scopeCrumb, "Extensions", "Providers"];
+  const activeId = snapshot ? connectedTaskDefault(snapshot)?.id ?? null : null;
 
-  const Container = embedded ? "div" : MainCard;
+  function chooseModel(): void {
+    const heading = listHeading.current;
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start", behavior: "smooth" });
+    heading.focus({ preventScroll: true });
+  }
 
-  return (
-    <Container data-testid="providers-page" className="bg-[var(--card)]">
-      {!embedded ? (
-        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-            <ol className="flex items-center gap-1.5 min-w-0">
-              {crumbs.map((crumb, idx) => {
-                const isLast = idx === crumbs.length - 1;
-                return (
-                  <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
-                    {idx > 0 ? (
-                      <ChevronRight
-                        className="size-3.5 text-[var(--muted-foreground-1)] shrink-0"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    <span
-                      className={
-                        isLast
-                          ? "truncate text-[14px] font-medium text-[var(--fg)]"
-                          : "truncate text-[14px] text-[var(--muted-foreground-1)]"
-                      }
-                      aria-current={isLast ? "page" : undefined}
-                    >
-                      {crumb}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {defaultLabel ? (
-              <span
-                data-testid="providers-org-default"
-                className="font-mono text-[12px] text-[var(--muted-foreground-1)]"
-              >
-                My default · {defaultLabel}
-              </span>
-            ) : null}
-            <span className="border border-[var(--border-1)] bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[12px] text-[var(--muted-foreground-1)]">
-              {snapshot ? `${configured} of ${total} configured` : "—"}
-            </span>
-          </div>
-        </header>
+  const body = (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 pb-10">
+      {error ? <LoadErrorState message={error} onRetry={onRetry} /> : null}
+      {actionError && !snapshot?.providers.some((card) => card.id === actionError.id) ? (
+        <p data-testid="providers-action-error" role="alert" className="text-[13px] text-[var(--destructive)]">
+          {actionError.message}
+        </p>
       ) : null}
 
-      <div className={embedded ? "" : "shiba-providers-scroll flex-1 overflow-y-auto p-4 lg:p-8"}>
-        <div className="mx-auto flex max-w-6xl flex-col gap-8 pb-10">
-          {error ? <LoadErrorState message={error} onRetry={onRetry} /> : null}
-          {actionError ? (
-            <div data-testid="providers-action-error">
-              <StatusNotice tone="err">{actionError}</StatusNotice>
-            </div>
+      {error && snapshot === null ? null : (
+        <>
+          {snapshot && !loading ? (
+            <ModelStatus
+              snapshot={snapshot}
+              busy={busyId !== null && busyId === activeId}
+              action={busyId !== null && busyId === activeId ? busyAction : null}
+              onTest={onTest}
+              onChoose={chooseModel}
+            />
           ) : null}
-
-          {error && snapshot === null ? null : (
-            <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
-                <h3 className="text-sm font-semibold text-[var(--fg)]">Coding connections</h3>
-                <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-                  Your default is used for tasks unless a task choice or operator role pin takes
-                  precedence.
-                </p>
-              </div>
-              <AdapterBody
-                snapshot={snapshot}
-                loading={loading}
-                busyId={busyId}
-                busyAction={busyAction}
-                onConnectOauth={onConnectOauth}
-                onConnectSetupToken={onConnectSetupToken}
-                onConnectApiKey={onConnectApiKey}
-                onVerify={onVerify}
-                onTest={onTest}
-                onDisconnect={onDisconnect}
-                onDefault={onDefault}
-              />
-              {embedded ? (
-                <p className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-                  Configured means setup is recorded, not that it has been checked or approved for
-                  work. Use{" "}
-                  <span className="font-medium text-[var(--fg)]">Check saved configuration</span>{" "}
-                  before making a provider your default. Every task still requires approval before a
-                  sandbox starts.
-                </p>
-              ) : (
-                <section
-                  aria-label="Connection stages"
-                  className="text-xs text-[var(--muted-foreground-2)]"
-                >
-                  <h4 className="font-semibold text-[var(--fg)]">Connection stages</h4>
-                  <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+          <section aria-labelledby={listHeadingId} className="flex flex-col gap-3">
+            <SectionHeading
+              id={listHeadingId}
+              headingRef={listHeading}
+              title="Coding connections"
+              detail="Sign in with an account or paste an API key. Your default is used for tasks unless a task or an admin picks another model."
+            />
+            <AdapterBody
+              snapshot={snapshot}
+              loading={loading}
+              busyId={busyId}
+              busyAction={busyAction}
+              actionError={actionError}
+              onConnectOauth={onConnectOauth}
+              onConnectSetupToken={onConnectSetupToken}
+              onConnectApiKey={onConnectApiKey}
+              onVerify={onVerify}
+              onTest={onTest}
+              onDisconnect={onDisconnect}
+              onDefault={onDefault}
+            />
+            {embedded ? (
+              <p className="text-[12px] leading-5 text-[var(--muted-foreground-2)]">
+                Configured means setup is recorded, not that it has been checked or approved for
+                work. Use <span className="font-medium text-[var(--fg)]">Check saved configuration</span>{" "}
+                before making a provider your default. Every task still requires approval before a
+                sandbox starts.
+              </p>
+            ) : (
+              <section aria-label="Connection stages" className="text-[12px] text-[var(--muted-foreground-2)]">
+                <details className="group">
+                  <summary
+                    className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden ${FOCUS}`}
+                  >
+                    <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />
+                    How connecting works
+                  </summary>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 leading-5">
                     <li>Start sign-in or enter the supported credential.</li>
                     <li>
                       For browser sign-in, finish on the provider’s page; the connection stays
@@ -906,40 +1120,56 @@ export function ProvidersBoard({
                     </li>
                     <li>Test the connection before choosing it as your default.</li>
                   </ol>
-                  <p className="mt-1">
+                  <p className="mt-2 leading-5">
                     Disconnecting removes the stored sign-in or credential for that provider. It
                     does not delete your agents.
                   </p>
-                </section>
-              )}
-            </section>
-          )}
+                </details>
+              </section>
+            )}
+          </section>
+        </>
+      )}
 
-          {scope === "personal" ? <CustomEndpointsCard /> : null}
+      {scope === "personal" ? <CustomEndpointsCard /> : null}
 
-          {!embedded ? (
-            <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
-                <h3 className="text-sm font-semibold text-[var(--fg)]">Model connections</h3>
-                <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-                  Named credentials a run can route through.
-                </p>
-              </div>
-              {onOpenSettings ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenSettings("models")}
-                  className="self-start text-xs font-medium text-[var(--fg)] underline underline-offset-2"
-                >
-                  Model routing
-                </button>
-              ) : null}
-              <ConnectionsCard />
-            </section>
-          ) : null}
+      {!embedded ? (
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <SectionHeading
+              title="Model connections"
+              detail="Named credentials a task can route through."
+            />
+            {onOpenSettings ? (
+              <button type="button" onClick={() => onOpenSettings("models")} className={SECONDARY}>
+                Model routing
+              </button>
+            ) : null}
+          </div>
+          <ConnectionsCard />
+        </section>
+      ) : null}
+    </div>
+  );
+
+  if (embedded) {
+    return <div data-testid="providers-page">{body}</div>;
+  }
+
+  return (
+    <MainCard className="bg-[var(--card)]">
+      <div data-testid="providers-page" className="flex min-h-0 flex-1 flex-col">
+        <ViewHeader
+          workspace={scopeCrumb}
+          section="Settings"
+          view="Providers"
+          count={snapshot ? `${configured} of ${total} configured` : undefined}
+        />
+        <div className="shiba-providers-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 lg:px-8">
+          {body}
         </div>
       </div>
-    </Container>
+    </MainCard>
   );
 }
 
@@ -964,7 +1194,7 @@ export function ProvidersView({
   const [snapshot, setSnapshot] = useState<AcpProvidersSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<CardAction | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -1013,7 +1243,7 @@ export function ProvidersView({
         onProviderStateChanged?.();
       } catch (err) {
         if (ticket !== generation.current) return;
-        setActionError(err instanceof Error ? err.message : String(err));
+        setActionError({ id, message: err instanceof Error ? err.message : String(err) });
       } finally {
         if (ticket === generation.current) {
           setBusyId(null);
