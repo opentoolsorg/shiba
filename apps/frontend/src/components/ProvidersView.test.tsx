@@ -52,6 +52,19 @@ function snapshot(connection?: Partial<AcpProviderCard["connection"]>): AcpProvi
 }
 
 describe("ProvidersView sign-in", () => {
+  it("lets the breadcrumb and connection summary wrap independently", async () => {
+    const provider = { ...card({ phase: "connected" }), label: "Gemini (Antigravity)", isDefault: true };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/providers"
+      ? { ...snapshot(), defaultProviderId: provider.id, providers: [provider] }
+      : { connections: [], connectionOrder: [], purposes: [] })));
+    render(<ProvidersView />);
+    const label = await screen.findByText("My default · Gemini (Antigravity)");
+    const header = label.closest("header");
+    expect(header?.classList.contains("flex-wrap")).toBe(true);
+    expect(label.parentElement?.classList.contains("flex-wrap")).toBe(true);
+    expect(header?.textContent).toContain("1 of 1 configured");
+  });
+
   it("keeps a rejected Claude token in the paste state and disables sign-in while checking", async () => {
     const claude = {
       ...card({ signInKind: "claude-setup-token", userCode: null, verificationUri: null, message: "Paste your setup token." }),

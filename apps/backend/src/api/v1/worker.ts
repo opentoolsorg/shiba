@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, Layer, Scheduler, Scope } from "effect";
-import { HttpEffect, type HttpServerResponse } from "effect/http";
+import { HttpEffect, HttpServerResponse } from "effect/http";
 
 type AppEffect = Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, any>;
 type Handler = (request: Request, context: Context.Context<never>) => Promise<Response>;
@@ -12,10 +12,25 @@ export interface EffectHandlerInit {
 const syncScheduler = new Scheduler.MixedScheduler("sync");
 const SyncScheduler = Layer.succeed(Scheduler.Scheduler)(syncScheduler);
 
+/** Where a request's defect waits until the handler returns. */
+class DefectSlot extends Context.Service<DefectSlot, { caught?: { readonly defect: unknown } }>()("shiba/api/v1/DefectSlot") {}
+
+/**
+ * Effect answers a defect with an empty 500 of its own. Hand the defect back
+ * instead, so the Worker reports it and answers as it does for any other route.
+ */
+const surfaceDefects = (app: AppEffect): AppEffect =>
+  Effect.catchDefect(app, (defect) =>
+    Effect.gen(function* () {
+      (yield* DefectSlot).caught = { defect };
+      return HttpServerResponse.empty({ status: 500 });
+    }));
+
 /**
  * Builds the Effect app once per isolate and serves every request from it.
  * A failed build is not cached: the next request builds again. `waitUntil`
- * keeps the first build alive past the request that triggered it.
+ * keeps the first build alive past the request that triggered it. A defect
+ * while serving a request rejects with the original error.
  */
 export function makeEffectHandler<Services>(
   init: EffectHandlerInit,
@@ -29,7 +44,7 @@ export function makeEffectHandler<Services>(
       init.build.pipe(
         Effect.provideService(Scope.Scope, scope),
         Effect.provide(SyncScheduler),
-        Effect.map((app) => HttpEffect.toWebHandlerWith(Context.empty())(app as never) as unknown as Handler),
+        Effect.map((app) => HttpEffect.toWebHandlerWith(Context.empty())(surfaceDefects(app) as never) as unknown as Handler),
       ),
     );
     promise.catch(() => {
@@ -43,6 +58,10 @@ export function makeEffectHandler<Services>(
     built ??= build();
     if (first) executionOf?.(services)?.waitUntil(built.then(() => undefined, () => undefined));
     const handler = await built;
-    return handler(request, toContext(services).pipe(Context.add(Scheduler.Scheduler, syncScheduler)) as never);
+    const slot: { caught?: { readonly defect: unknown } } = {};
+    const context = toContext(services).pipe(Context.add(Scheduler.Scheduler, syncScheduler), Context.add(DefectSlot, slot));
+    const response = await handler(request, context as never);
+    if (slot.caught) throw slot.caught.defect;
+    return response;
   };
 }

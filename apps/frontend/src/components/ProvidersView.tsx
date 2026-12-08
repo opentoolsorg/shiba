@@ -803,9 +803,9 @@ export function ProvidersBoard({
   return (
     <Container data-testid="providers-page" className="bg-[var(--card)]">
       {!embedded ? (
-        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-            <ol className="flex items-center gap-1.5 min-w-0">
+        <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--border-1)] px-4 py-2 select-none">
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="flex flex-wrap items-center gap-1.5">
               {crumbs.map((crumb, idx) => {
                 const isLast = idx === crumbs.length - 1;
                 return (
@@ -833,11 +833,11 @@ export function ProvidersBoard({
             </ol>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {defaultLabel ? (
               <span
                 data-testid="providers-org-default"
-                className="font-mono text-[12px] text-[var(--muted-foreground-1)]"
+                className="min-w-0 break-words font-mono text-[12px] text-[var(--muted-foreground-1)]"
               >
                 My default · {defaultLabel}
               </span>

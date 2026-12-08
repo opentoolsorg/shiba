@@ -2,11 +2,15 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+interface KnipReport {
+  issues: Array<{ file: string } & Record<string, { name?: string }[]>>;
+}
+
 const root = new URL("../", import.meta.url);
 const knip = fileURLToPath(new URL("node_modules/knip/bin/knip.js", root));
 const { issues } = JSON.parse(execFileSync(process.execPath, [
   knip, "--reporter", "json",
-], { cwd: root, encoding: "utf8" }));
+], { cwd: root, encoding: "utf8" })) as KnipReport;
 
 const current = new Set(issues.flatMap(({ file, ...groups }) =>
   Object.entries(groups).flatMap(([kind, findings]) =>

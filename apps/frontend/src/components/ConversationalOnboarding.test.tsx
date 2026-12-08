@@ -59,6 +59,21 @@ const skipToGoal = async () => {
 };
 
 describe("conversational first task setup", () => {
+  it("sends on Enter but not on Shift+Enter or an IME commit", async () => {
+    const h = harness();
+    render(<h.Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
+    const answer = await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
+    fireEvent.change(answer, { target: { value: "Product Hunt" } });
+    expect(fireEvent.keyDown(answer, { key: "Enter", shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(answer, { key: "Enter", isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(answer, { key: "Enter", keyCode: 229 })).toBe(true);
+    expect(h.updates).toHaveLength(0);
+    expect(fireEvent.keyDown(answer, { key: "Enter" })).toBe(false);
+    await screen.findByRole("textbox", { name: "Your answer: Your name" });
+    expect(h.updates[0]).toMatchObject({ action: "save-draft", draftTask: { heardFrom: "Product Hunt" } });
+  });
+
   it("opens with core-area choices and enters the draft flow without saving or starting work", async () => {
     const h = harness();
     render(<h.Harness />);
@@ -389,6 +404,17 @@ describe("conversational first task setup", () => {
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith(view));
     expect(h.updates).toHaveLength(0);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("scrolls the current question, not the end of the context form, into view", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("aria-label") === "Current question: Context" ? 240 : 0;
+    });
+    const h = harness({ draft: { ...reviewDraft, currentStep: "context" } });
+    render(<h.Harness />);
+    const question = await screen.findByRole("article", { name: "Current question: Context" });
+    expect(question.closest(".overflow-y-auto")?.scrollTop).toBe(240);
+    expect(within(question).getByRole("button", { name: "I will supply context in the task" })).toBeTruthy();
   });
 
   it("imports another assistant's context and selects it for the first task", async () => {

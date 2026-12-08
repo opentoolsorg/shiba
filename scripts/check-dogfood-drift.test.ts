@@ -27,7 +27,7 @@ test("a Dockerfile build in the deployed config is rejected", () => {
     containers: [{ name: "sandbox", images: { sandbox: { dockerfile: "./Dockerfile" } } }],
   });
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /Workers Builds cannot push the sandbox image from the build/);
+  assert.match(problems[0]!, /Workers Builds cannot push the sandbox image from the build/);
 });
 
 test("an unpinned or foreign image reference is rejected", () => {
@@ -40,7 +40,7 @@ test("an unpinned or foreign image reference is rejected", () => {
       containers: [{ name: "sandbox", images: { sandbox: { image } } }],
     });
     assert.equal(problems.length, 1, image);
-    assert.match(problems[0], /must be a digest-pinned managed image/);
+    assert.match(problems[0]!, /must be a digest-pinned managed image/);
   }
 });
 
@@ -49,7 +49,7 @@ test("pin-dogfood-image replaces the repository and digest of a full reference",
   const before = pinnedReference(source);
   assert.ok(before, "the dogfood config pins a managed-registry image");
   const [repository, digest] = before.split("@");
-  const account = repository.split("/")[1];
+  const account = repository!.split("/")[1];
 
   const otherRepository = `registry.cloudflare.com/${account}/shiba-ai-coworker-sandbox-dogfood`;
   const nextDigest = `sha256:${"a".repeat(64)}`;
@@ -74,10 +74,10 @@ test("the dogfood config must use the declarative exports flow", () => {
   assert.deepEqual(durableObjectProblems({ ...base, exports: exportsBlock }), []);
 
   assert.match(
-    durableObjectProblems({ ...base, exports: exportsBlock, migrations: [{ tag: "v1" }] })[0],
+    durableObjectProblems({ ...base, exports: exportsBlock, migrations: [{ tag: "v1" }] })[0]!,
     /refuses to revert to migrations \(100403\)/,
   );
-  assert.match(durableObjectProblems(base)[0], /has no "exports" block/);
+  assert.match(durableObjectProblems(base)[0]!, /has no "exports" block/);
   assert.match(
     durableObjectProblems({ ...base, exports: { Other: { type: "durable-object", storage: "sqlite" } } }).join("\n"),
     /binds Durable Object class "Sandbox" with no live "exports" entry/,

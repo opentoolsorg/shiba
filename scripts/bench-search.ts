@@ -12,7 +12,7 @@ if (!cookie || !workspace) {
   process.exit(1);
 }
 
-const durations = [];
+const durations: number[] = [];
 for (let index = 0; index < samples; index += 1) {
   const target = new URL(url);
   target.searchParams.set("q", query);
@@ -30,5 +30,5 @@ for (let index = 0; index < samples; index += 1) {
 }
 
 durations.sort((a, b) => a - b);
-const at = (ratio) => durations[Math.min(durations.length - 1, Math.max(0, Math.ceil(ratio * durations.length) - 1))];
+const at = (ratio: number) => durations[Math.min(durations.length - 1, Math.max(0, Math.ceil(ratio * durations.length) - 1))];
 console.log(JSON.stringify({ n: durations.length, p50: at(0.5), p95: at(0.95) }));

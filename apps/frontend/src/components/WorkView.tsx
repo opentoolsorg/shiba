@@ -15,7 +15,7 @@ import { WorkBoardView } from "./WorkBoardView";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { WorkHeader, type WorkHeaderViewMode } from "./WorkHeader";
 import { WorkLeftPanel, type WorkLeftPanelProps, type WorkScope } from "./WorkLeftPanel";
-import { WORK_LIST_GROUPS, WorkListFooter, WorkListView, WorkStatusIcon, workListGroup, type WorkListGroup } from "./WorkListView";
+import { WORK_LIST_GROUPS, WorkListFooter, WorkListView, WorkStatusIcon, isFailedStatus, workListGroup, type WorkStatusGroup } from "./WorkListView";
 import { type OrganizationEmployee, type OrganizationUser, WorkOrganizationView } from "./WorkOrganizationView";
 import { WorkPeek, type WorkPeekProps } from "./WorkPeek";
 import { isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
@@ -195,8 +195,14 @@ function workStatus(task: WorkTask, approvalStatus: "needs-approval" | "waiting-
 }
 
 
-function personalListGroup(task: WorkTask): WorkListGroup {
+const PERSONAL_LIST_GROUPS: readonly { id: WorkStatusGroup; label: string }[] = [
+  { id: "failed", label: "Failed" },
+  ...WORK_LIST_GROUPS,
+];
+
+function personalListGroup(task: WorkTask): WorkStatusGroup {
   if (task.group === "done") return "done";
+  if (task.group === "attention" && isFailedStatus(task.rawStatus)) return "failed";
   if (task.group === "needs-approval" || task.group === "pr-open" || task.group === "attention") return "in_review";
   if (task.group === "running") return "in_progress";
   if (task.group === "ready" || task.group === "queued") return "todo";
@@ -589,8 +595,9 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              {WORK_LIST_GROUPS.map((group) => {
+              {PERSONAL_LIST_GROUPS.map((group) => {
                 const grouped = filteredTasks.filter((t) => personalListGroup(t) === group.id);
+                if (group.id === "failed" && !grouped.length) return null;
                 return (
                   <section key={group.id} aria-label={`${group.label} - ${grouped.length}`}>
                     <ViewGroup title={group.label} count={grouped.length} icon={<WorkStatusIcon group={group.id} className="size-3.5" />}>

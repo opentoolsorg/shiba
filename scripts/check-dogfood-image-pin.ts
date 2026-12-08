@@ -23,7 +23,11 @@ const DOGFOOD_CONFIG = "apps/backend/wrangler.dogfood.jsonc";
 const PIN_PATTERN = /"image"\s*:\s*"([^"]+)"/;
 
 /** Whether the pin moved in step with the image inputs. */
-export function pinProblem({ changedInputs, head, previous }) {
+export function pinProblem({ changedInputs, head, previous }: {
+  changedInputs: readonly string[];
+  head: string | null;
+  previous: string | null;
+}) {
   if (!changedInputs.length) return null;
   if (head && head !== previous) return null;
   return [
@@ -38,15 +42,15 @@ export function pinProblem({ changedInputs, head, previous }) {
   ].join("\n");
 }
 
-function git(args) {
+function git(args: string[]) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-function pinnedImage(source) {
+function pinnedImage(source: string) {
   return source.match(PIN_PATTERN)?.[1] ?? null;
 }
 
-function resolveBase(argv) {
+function resolveBase(argv: string[]) {
   const index = argv.indexOf("--base");
   if (index >= 0 && argv[index + 1]) return argv[index + 1];
   for (const name of ["BASE_SHA", "GITHUB_BASE_SHA"]) {
@@ -64,7 +68,7 @@ function resolveBase(argv) {
   return null;
 }
 
-function main(argv) {
+function main(argv: string[]) {
   const base = resolveBase(argv);
   if (!base) {
     console.log("check-dogfood-image-pin: no base revision available; skipping");
