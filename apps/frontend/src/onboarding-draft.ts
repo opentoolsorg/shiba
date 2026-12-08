@@ -23,7 +23,7 @@ export function goalSuggestionsFor(role: string, help: string): string[] {
   return lead ? [lead, ...ONBOARDING_GOAL_CHOICES.filter((choice) => choice !== lead)] : [...ONBOARDING_GOAL_CHOICES];
 }
 
-const NAME_LEAD = /^(?:you\s+can\s+call\s+me|you\s+may\s+call\s+me|just\s+call\s+me|please\s+call\s+me|call\s+me|i\s+am|i'm|my\s+name\s+is|my\s+name'?s|name'?s|it'?s|this\s+is|i\s+go\s+by)(?:\s+|$)/i;
+const NAME_LEAD = /^(?:you\s+can\s+call\s+me|you\s+may\s+call\s+me|just\s+call\s+me|please\s+call\s+me|call\s+me|i\s+am|i['’]m|my\s+name\s+is|my\s+name['’]?s|name['’]?s|it['’]?s|this\s+is|i\s+go\s+by)(?:\s+|$)/i;
 /* Bare "im" is only conversational in lowercase; capitalized "Im" can be part of a real name. */
 const NAME_LEAD_LOWER = /^im(?:\s+|$)/;
 
@@ -32,6 +32,9 @@ export function normalizeOnboardingName(raw: string): string {
   let value = raw.trim().replace(/\s+/g, " ");
   value = value.replace(/^(?:hi|hey|hello|yo)(?=$|[\s,!.])[\s,!.]*(?:there\b[\s,!.]*)?/i, "");
   value = value.replace(NAME_LEAD, "").replace(NAME_LEAD_LOWER, "");
+  // "Last, First" is a name order, not a conversational tail: reorder before cutting clauses.
+  const inverted = value.match(/^([\p{Lu}][\p{Ll}'’-]+),\s+([\p{Lu}][\p{Ll}'’-]+(?:\s+[\p{Lu}][\p{Ll}'’-]+)?)$/u);
+  if (inverted) value = `${inverted[2]} ${inverted[1]}`;
   value = value.replace(/\s*(?:,|\bbut\b|\band\b|\bthough\b).*$/i, "");
   value = value.replace(/\s+(?:please|thanks|thank\s+you)$/i, "").replace(/[.!?;:"'`]+$/g, "").replace(/^["'`]+/, "");
   const words = value.split(" ").filter(Boolean);
