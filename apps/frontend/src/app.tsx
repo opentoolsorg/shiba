@@ -2396,6 +2396,10 @@ export function App(): React.JSX.Element {
     // base or named-session agent and discard responses from a previous thread.
     getInitialMessages: ({ name, url }) =>
       !privateDataEnabled ? Promise.resolve([]) : loadThreadMessages(name, url, chatAgentNameRef),
+    // The stream-resume probe goes out on mount. Sent on the closed placeholder
+    // socket, it is buffered and then dropped when the socket swaps to the real
+    // thread, so only probe once the socket is the active thread's.
+    resume: privateDataEnabled && agent.name === chatAgentName,
     onError: () => {
       submitFailed.current = true;
     },
