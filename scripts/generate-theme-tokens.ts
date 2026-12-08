@@ -25,8 +25,8 @@ function colorAliases() {
   --text: var(--foreground);
   --ink-2: var(--muted);
   --muted-foreground-1: var(--muted);
-  --muted-foreground-2: var(--muted);
-  --muted-foreground-3: var(--muted-light);
+  --muted-foreground-2: var(--muted-light);
+  --muted-foreground-3: var(--muted-faint);
   --icon-muted: var(--muted);
   --knowledge-muted: var(--muted);
   --line: var(--border);
@@ -73,7 +73,7 @@ function colorAliases() {
   --progress: var(--warning);
   --ok: var(--success-fg);
   --pending: var(--warning-fg);
-  --destructive: var(--danger);
+  --destructive: var(--danger-fg);
   --destructive-fg: var(--danger-fg);
   --destructive-soft: color-mix(in oklch, var(--danger) 10%, transparent);
   --destructive-soft-hover: color-mix(in oklch, var(--danger) 16%, transparent);

@@ -135,7 +135,7 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
   return <section aria-label="Personal Claude or Codex execution" className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-3">
     <h4 className="font-medium">Use my own Claude or Codex</h4>
     <p className="mt-2 text-xs text-[var(--ink-2)]">Only your paired computer and explicitly selected native subscription account can run this public repository task. There is no deployment account or cloud fallback.</p>
-    {error && <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">{error}</p>}
     {notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
     <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => { void reload(); }}>Reload personal setup</button>
     {!ready ? <p className="mt-2 text-xs text-[var(--ink-2)]">Setup requires an enabled deployment feature and your verified native account in this workspace.</p> : <>

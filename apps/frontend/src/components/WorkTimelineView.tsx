@@ -235,7 +235,7 @@ export function WorkTimelineView({
             </div>
             <span
               data-testid="timeline-today"
-              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[12px] font-semibold leading-4 text-white"
+              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[12px] font-semibold leading-4 text-[var(--destructive-text)]"
               style={{ left: todayX + DAY_W / 2 }}
             >
               Today

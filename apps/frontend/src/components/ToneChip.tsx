@@ -16,7 +16,7 @@ const TONE_CLASSES = {
 const TONE_DOTS = {
   ok: "bg-[var(--success)]",
   danger: "bg-[var(--destructive)]",
-  pending: "bg-[var(--warning)]",
+  pending: "bg-[var(--warning-fg)]",
   navy: "bg-[var(--primary)]",
   neutral: "bg-[var(--muted-foreground-3)]",
 } as const;

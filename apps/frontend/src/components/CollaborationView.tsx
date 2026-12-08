@@ -1873,7 +1873,7 @@ function ScopedCollaborationView({
                                     ),
                                   )
                                 }
-                                className="min-h-11 px-2 text-[var(--danger)]"
+                                className="min-h-11 px-2 text-[var(--danger-fg)]"
                               >
                                 Remove
                               </button>
@@ -2030,7 +2030,7 @@ function ScopedCollaborationView({
                                       ),
                                     )
                                   }
-                                  className="mt-1 min-h-11 px-2 text-[var(--danger)] disabled:opacity-50"
+                                  className="mt-1 min-h-11 px-2 text-[var(--danger-fg)] disabled:opacity-50"
                                 >
                                   Revoke
                                 </button>
@@ -2140,7 +2140,7 @@ function ScopedCollaborationView({
                                       ),
                                     )
                                   }
-                                  className="min-h-11 shrink-0 px-2 text-[var(--danger)]"
+                                  className="min-h-11 shrink-0 px-2 text-[var(--danger-fg)]"
                                 >
                                   Revoke
                                 </button>
@@ -2422,7 +2422,7 @@ function ScopedCollaborationView({
                                   <p>Run: {handoff.execution.runStatus}</p>
                                 )}
                                 {handoff.execution?.error && (
-                                  <p className="min-h-11 px-2 text-[var(--danger)]">
+                                  <p className="min-h-11 px-2 text-[var(--danger-fg)]">
                                     {handoff.execution.error}
                                   </p>
                                 )}
@@ -2456,7 +2456,7 @@ function ScopedCollaborationView({
                                     ),
                                   )
                                 }
-                                className="mt-1 min-h-11 px-2 text-[var(--danger)]"
+                                className="mt-1 min-h-11 px-2 text-[var(--danger-fg)]"
                               >
                                 Take it back
                               </button>
