@@ -1939,6 +1939,12 @@ export function App(): React.JSX.Element {
     },
     [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
+  // Closing setup without finishing or skipping is still an abandon for now: the checklist
+  // carries the remaining steps, so closing must unlock it too.
+  const closeFirstRunSetup = useCallback(() => {
+    if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
+    setShowFirstRun(false);
+  }, [checklistScope, draftTaskPrepared]);
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
   const setupDismissedAt = firstRunProgress?.dismissedAt ?? null;
@@ -5458,9 +5464,9 @@ export function App(): React.JSX.Element {
                       }
                     : undefined
                 }
-                onClose={() => setShowFirstRun(false)}
+                onClose={closeFirstRunSetup}
                 onOpenRooms={() => {
-                  setShowFirstRun(false);
+                  closeFirstRunSetup();
                   openView("threads");
                 }}
               />
@@ -5558,7 +5564,7 @@ export function App(): React.JSX.Element {
                   }
                 }}
                 onOpenReview={() => {
-                  setShowFirstRun(false);
+                  closeFirstRunSetup();
                   openView("threads");
                 }}
                 taskStage={
@@ -5569,7 +5575,7 @@ export function App(): React.JSX.Element {
                     onResume={resumeFirstRunProgress}
                     onRefresh={refreshFirstRunProgress}
                     onDismiss={dismissOutcomeSetup}
-                    onClose={() => setShowFirstRun(false)}
+                    onClose={closeFirstRunSetup}
                     onNavigate={(view) => {
                       if (view === "memory") setMemoryView("sources");
                       openView(view);
