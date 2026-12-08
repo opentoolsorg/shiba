@@ -1,9 +1,22 @@
 #!/usr/bin/env node
-import { planReadGateway } from "./openconnector-read-gateway.ts";
+import { type ManualWorkerConfiguration, planReadGateway } from "./openconnector-read-gateway.ts";
 import { revision } from "./openconnector.ts";
 
+interface CoordinatedWorkerConfiguration extends ManualWorkerConfiguration {
+  compatibility_flags?: string[];
+  durable_objects?: { bindings?: { name: string; class_name?: string }[] };
+  migrations?: { tag: string; new_sqlite_classes?: string[] }[];
+  kv_namespaces?: { binding: string }[];
+}
+
+interface CoordinatedGatewayOptions {
+  parentWorker: string;
+  runtimeImport?: string;
+  deploymentEpoch?: string;
+}
+
 /** Generates an explicitly reviewed alternative entry. No upstream tracked source edits or deployment. */
-export function coordinatedGatewayEntry(runtimeImport) {
+export function coordinatedGatewayEntry(runtimeImport: unknown) {
   if (typeof runtimeImport !== "string" || !runtimeImport.startsWith(".") || !runtimeImport.endsWith("/src/operator-runtime.ts")) throw new Error("Expected an explicit local runtime package import");
   return `// Shiba-owned local plan. Original pinned upstream entry remains unchanged.
 import { DurableObject } from "cloudflare:workers";
@@ -58,7 +71,10 @@ export default {
 }
 
 /** Pure plan. Deliberately no enable switch, API-key HTTP executor, credential, resource creation or deployment. */
-export function planCoordinatedGateway(manual, { parentWorker, runtimeImport, deploymentEpoch }) {
+export function planCoordinatedGateway(
+  manual: CoordinatedWorkerConfiguration,
+  { parentWorker, runtimeImport, deploymentEpoch }: CoordinatedGatewayOptions,
+) {
   // Reuse existing careful config/secret checks, but not its uncoordinated generated entry.
   planReadGateway(manual, { parentWorker, adapterImport: runtimeImport?.replace(/\/operator-runtime\.ts$/, "/upstream-adapter.ts") });
   if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(deploymentEpoch ?? "")) throw new Error("Select the explicit reviewed deployment epoch");

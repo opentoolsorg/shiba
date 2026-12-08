@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "composite": false,
+    "emitDeclarationOnly": false,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../.turbo/typecheck/infra.tsbuildinfo",
+    "noEmit": true
+  },
+  "include": ["**/*.ts"]
+}

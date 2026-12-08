@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { planReadGateway, parseReadGatewayConfig, readGatewayEntry, verifyReadGatewayApi } from "./openconnector-read-gateway.ts";
+import {
+  planReadGateway,
+  parseReadGatewayConfig,
+  readGatewayEntry,
+  type upstreamReadApi,
+  verifyReadGatewayApi,
+} from "./openconnector-read-gateway.ts";
 
 const manual = () => ({ name: "shiba-openconnector", main: "src/server/cloudflare.ts", compatibility_date: "2026-07-02", compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
   assets: { binding: "ASSETS", directory: "dist/web" }, d1_databases: [{ binding: "DB", database_name: "shiba-openconnector", database_id: "11111111-1111-4111-8111-111111111111", migrations_dir: "migrations" }],
-  r2_buckets: [{ binding: "TRANSIT_FILES", bucket_name: "fixture-transit" }], triggers: { crons: ["* * * * *"] }, vars: { OOMOL_CONNECT_ORIGIN: "https://connector.example.test" } });
+  r2_buckets: [{ binding: "TRANSIT_FILES", bucket_name: "fixture-transit" }], triggers: { crons: ["* * * * *"] }, vars: { OOMOL_CONNECT_ORIGIN: "https://connector.example.test" } as Record<string, string> });
 const options = { parentWorker: "shiba-preview-review", adapterImport: "../../../../packages/openconnector-read-gateway/src/upstream-adapter.ts" };
 
 test("pure plan leaves original config intact, defaults off and creates no resource or credential", () => {
@@ -53,7 +59,9 @@ test("inline secret values and silent authority or version-binding replacement a
   assert.throws(() => planReadGateway({ ...manual(), version_metadata: { binding: "OTHER_VERSION" } }, options));
 });
 test("all imported critical upstream source APIs are verified against the exact immutable blob hashes", () => {
-  const fixture = JSON.parse(readFileSync(new URL("../packages/openconnector-read-gateway/test/fixtures/upstream-d89dc9.json", import.meta.url), "utf8"));
+  const fixture = JSON.parse(
+    readFileSync(new URL("../packages/openconnector-read-gateway/test/fixtures/upstream-d89dc9.json", import.meta.url), "utf8"),
+  ) as { files: Record<keyof typeof upstreamReadApi, { content: string }> };
   verifyReadGatewayApi((path) => Buffer.from(fixture.files[path].content));
   assert.throws(() => verifyReadGatewayApi((path) => Buffer.from(fixture.files[path].content + "\nchanged")), /does not match/);
 });

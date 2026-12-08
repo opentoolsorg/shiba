@@ -20,7 +20,7 @@ test("invalid imports, epochs, overrides, unreviewed DO and OAuth KV fail", () =
 });
 test("operator source pins match every current runtime source", () => {
   const source = readFileSync(new URL("../packages/openconnector-read-gateway/src/operator-manifest.generated.ts", import.meta.url), "utf8");
-  const hashes = JSON.parse(source.slice(source.indexOf("= ") + 2, source.lastIndexOf(" as const")));
+  const hashes = JSON.parse(source.slice(source.indexOf("= ") + 2, source.lastIndexOf(" as const"))) as Record<string, string>;
   assert.equal(Object.keys(hashes).length, 6);
   for (const [path, expected] of Object.entries(hashes)) assert.equal(createHash("sha256").update(readFileSync(new URL(`../packages/openconnector-read-gateway/src/${path}`, import.meta.url))).digest("hex"), expected, path);
 });
