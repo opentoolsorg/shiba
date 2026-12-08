@@ -71,6 +71,16 @@ describe("OnboardingChecklist", () => {
     expect(orderChecklistItems(false)[0]?.id).toBe("first-task");
   });
 
+  it("never completes the first task item by clicking it, only by a prepared draft", () => {
+    enableChecklist("acct", false);
+    const onOpenItem = vi.fn();
+    render(<OnboardingChecklist scope="acct" derivedDone={[]} onOpenItem={onOpenItem} />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
+    expect(onOpenItem).toHaveBeenCalledWith("first-task");
+    expect(readChecklist("acct").done).toEqual([]);
+  });
+
   it("never completes the desktop item by clicking it, only by derived paired state", () => {
     enableChecklist("acct", false);
     const onOpenItem = vi.fn();

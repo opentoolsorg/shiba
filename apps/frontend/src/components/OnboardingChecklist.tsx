@@ -41,8 +41,8 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   const progress = done.size / items.length;
   const showTooltip = !state.tooltipSeen && !open;
   const openItem = (id: ChecklistItemId) => {
-    // Inviting and computer pairing complete only when the real state exists, never by opening the surface.
-    if (id !== "invite" && id !== "desktop") update((current) => ({ ...current, done: [...new Set<ChecklistItemId>([...current.done, id])] }));
+    // Setup artifacts, invitations, and computer pairing complete only when the real state exists, never by opening the surface.
+    if (id !== "first-task" && id !== "invite" && id !== "desktop") update((current) => ({ ...current, done: [...new Set<ChecklistItemId>([...current.done, id])] }));
     setOpen(false);
     onOpenItem(id);
   };

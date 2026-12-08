@@ -2501,6 +2501,16 @@ describe("first-run setup reminders", () => {
     expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
   });
 
+  it("does not count an unprepared first-task draft as checklist completion", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    installProgress({
+      draftTaskId: "draft_00000000-0000-4000-8000-000000000001",
+      draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Only one setup answer" },
+    });
+    render(<App />);
+    await screen.findByRole("button", { name: "Get started, 0 of 7 done" });
+  });
+
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
     writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
