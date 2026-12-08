@@ -4986,7 +4986,6 @@ export function App(): React.JSX.Element {
   if (firstTaskBacked) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
-  if (automationList.length > 0) checklistDerived.push("automations");
   // A paired machine is the installed desktop/companion app; pairing is real state, a click is not.
   // Inside the desktop shell the step is already satisfied by definition.
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
@@ -5046,7 +5045,8 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
-            items={orderChecklistItems(teamFirstChecklist)}
+            // Automations are personal-only; inside a team workspace the step could never finish there.
+            items={orderChecklistItems(teamFirstChecklist).filter((item) => !teamWorkspaceId || item.id !== "automations")}
           />
         }
         pendingApprovalCount={
@@ -6949,6 +6949,7 @@ export function App(): React.JSX.Element {
                 selectedAutomationId={selectedAutomationId}
                 onSelectAutomation={setSelectedAutomationId}
                 onAutomationsChange={setAutomationList}
+                checklistScopes={[checklistScope ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean)}
               />
             ) : mainView === "swarm" ? (
               <SwarmDeskView

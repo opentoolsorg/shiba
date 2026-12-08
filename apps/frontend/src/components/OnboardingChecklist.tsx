@@ -17,7 +17,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   /** Items already complete because of real workspace state, regardless of clicks. */
   derivedDone: readonly ChecklistItemId[];
   onOpenItem: (id: ChecklistItemId) => void;
-  /** Display order; team workspaces lead with inviting a teammate. */
+  /** Display order and scope-specific steps; team workspaces can omit steps that cannot finish there. */
   items?: readonly typeof CHECKLIST_ITEMS[number][];
 }): JSX.Element | null {
   const [state, setState] = useState<ChecklistState | null>(null);
@@ -36,8 +36,9 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
     writeChecklist(scope, next);
     setState(next);
   }, [scope]);
-  if (!scope || !state || !checklistVisible(state, derivedDone)) return null;
-  const done = new Set<ChecklistItemId>([...state.done, ...derivedDone]);
+  if (!scope || !state || !checklistVisible(state, derivedDone, items)) return null;
+  const doneAll = new Set<ChecklistItemId>([...state.done, ...derivedDone]);
+  const done = new Set<ChecklistItemId>(items.filter((item) => doneAll.has(item.id)).map((item) => item.id));
   const progress = done.size / items.length;
   const showTooltip = !state.tooltipSeen && !open;
   const openItem = (id: ChecklistItemId) => {

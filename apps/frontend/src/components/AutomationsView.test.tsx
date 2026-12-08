@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { readChecklist } from "../onboarding-checklist";
 import { AutomationsView } from "./AutomationsView";
 
 vi.mock("./CustomAgentsView", () => ({ useCustomAgentOptions: () => ({ agents: [{ id: "bot-1", config: { name: "Reviewer" } }] }) }));
@@ -27,6 +28,17 @@ describe("AutomationsView", () => {
     expect(post?.[0]).toBe("/api/automations");
     expect(JSON.parse(post?.[1]?.body)).toMatchObject({ id: "daily-audit", prompt: "Audit the build", enabled: false, triggers: [{ kind: "schedule", cron: "0 9 * * *" }] });
     expect(fetchMock.mock.calls.some((call) => String(call[0]).endsWith("/run"))).toBe(false);
+  });
+
+  it("credits the onboarding checklist only when an automation is actually created", async () => {
+    respond();
+    render(<AutomationsView initialDraft={{ prompt: "Audit the build", repoUrl: "https://github.com/acme/app" }} checklistScopes={["acct"]} />);
+    await screen.findByRole("form", { name: "Suggested automation" });
+    expect(readChecklist("acct").done).not.toContain("automations");
+    fireEvent.change(screen.getByRole("textbox", { name: "Automation name" }), { target: { value: "daily-audit" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Schedule (cron, UTC)" }), { target: { value: "0 9 * * *" } });
+    fireEvent.submit(screen.getByRole("form", { name: "Suggested automation" }));
+    await waitFor(() => expect(readChecklist("acct").done).toContain("automations"));
   });
 
   it("shows a quiet empty state and opens recipes from New automation", async () => {

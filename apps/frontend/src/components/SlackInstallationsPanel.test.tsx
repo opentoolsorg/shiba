@@ -4,6 +4,7 @@ import {afterEach,describe,expect,it,vi}from"vitest";
 import {SlackInstallationsPanel}from"./SlackInstallationsPanel";
 import {SlackInstallationsClient}from"../slack-installations-client";
 import {slackInstallationFixture}from"../slack-installations-fixtures";
+import {readChecklist}from"../onboarding-checklist";
 
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 function authorize(){const url=new URL("https://slack.com/oauth/v2/authorize");url.search=new URLSearchParams({client_id:"123.456",redirect_uri:"https://shiba.test/api/slack/installations/callback",scope:"chat:write",state:"s".repeat(43),code_challenge:"c".repeat(43),code_challenge_method:"S256"}).toString();return url.href;}
@@ -30,6 +31,8 @@ describe("scoped Slack installation management",()=>{
     fireEvent.click(screen.getByLabelText(/I reviewed this exact team/));fireEvent.click(activate);
     await screen.findByText(/T123 · active/);expect(fetcher).toHaveBeenCalledTimes(2);
     expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({expectedVersion:1,digest:"a".repeat(64),reviewed:true});
+    expect(readChecklist(state.workspaceId).done).toContain("slack");
+    expect(readChecklist(state.actorId).done).not.toContain("slack");
   });
   it("shows the Slack setup card when the operator has not configured Slack and clears cached installation after denied refresh",async()=>{
     const state=slackInstallationFixture();let deny=false;const fetcher=vi.fn(async()=>deny?new Response("denied",{status:401}):Response.json(state));

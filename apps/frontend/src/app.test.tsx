@@ -1554,16 +1554,16 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 7 done" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 6 done" }));
     fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
     await waitFor(() => expect(window.location.pathname).toBe("/work/"));
     await screen.findByRole("textbox", { name: "Write a task…" });
-    await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
+    await screen.findByRole("button", { name: "Get started, 1 of 6 done" });
     await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
 
     await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/Chat with your team/);
-    await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
+    await screen.findByRole("button", { name: "Get started, 1 of 6 done" });
   });
 
   it("does not carry personal first-task completion into a team checklist", async () => {
@@ -1655,7 +1655,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
     await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
     expect(readChecklist(id).done).not.toContain("first-task");
-    await screen.findByRole("button", { name: /Get started, 0 of 7 done/ });
+    await screen.findByRole("button", { name: /Get started, 0 of 6 done/ });
   });
 
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
@@ -2587,29 +2587,6 @@ describe("first-run setup reminders", () => {
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
     expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
-  });
-
-  it("enables the team checklist when team setup is closed without a prepared task", async () => {
-    const id = `ws_${"a".repeat(24)}`;
-    const actor = "owner@example.com";
-    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
-    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
-    const originalFetch = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      const path = String(url);
-      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
-      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
-      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
-      return originalFetch(url, options);
-    }));
-    render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
-    await screen.findByRole("heading", { name: "First task in Design team" });
-    expect(readChecklist(id).enabled).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
-    await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
-    expect(readChecklist(id).done).not.toContain("first-task");
-    await screen.findByRole("button", { name: /Get started, 0 of 7 done/ });
   });
 
   it("does not count an unprepared first-task draft as checklist completion", async () => {
