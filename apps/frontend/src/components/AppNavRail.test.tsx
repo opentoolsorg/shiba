@@ -110,7 +110,16 @@ describe("six-area desktop shell", () => {
       fireEvent.keyDown(more, { key: "ArrowDown" });
     });
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Files", "Extensions", "Automations"]);
+    // Each area is followed by its pin button; Customize rail closes the menu.
+    expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Files",
+      "Pin Files to rail",
+      "Extensions",
+      "Pin Extensions to rail",
+      "Automations",
+      "Pin Automations to rail",
+      "Customize rail…",
+    ]);
     expect(screen.getByRole("menuitem", { name: "Extensions" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("menuitem", { name: "Files" }).getAttribute("aria-current")).toBeNull();
     await act(async () => {
