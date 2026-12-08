@@ -26,7 +26,7 @@ export async function waitForWorkerReady({ worker, origin, logs, timeoutMs = 45_
   origin: string;
   logs: string[];
   timeoutMs?: number;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: (input: string, init: RequestInit) => Promise<Pick<Response, "ok" | "status"> | { ok: true }>;
 }): Promise<void> {
   const started = Date.now();
   const until = started + timeoutMs;
