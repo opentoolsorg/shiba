@@ -12,11 +12,13 @@ function ProgressRing({ value }: { value: number }) {
 }
 
 /** "Get started n/6" in the rail footer, shown once setup is finished or skipped, until done or dismissed. */
-export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CHECKLIST_ITEMS }: {
+export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CHECKLIST_ITEMS, tipEnabled = true }: {
   scope: string | null;
   /** Items already complete because of real workspace state, regardless of clicks. */
   derivedDone: readonly ChecklistItemId[];
   onOpenItem: (id: ChecklistItemId) => void;
+  /** The one-time floating tip sits beside the rail; in the mobile sheet it would cover neighboring controls. */
+  tipEnabled?: boolean;
   /** Display order and scope; team workspaces lead with inviting a teammate and omit steps that cannot finish there. */
   items?: readonly typeof CHECKLIST_ITEMS[number][];
 }): JSX.Element | null {
@@ -40,7 +42,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   const doneAll = new Set<ChecklistItemId>([...state.done, ...derivedDone]);
   const done = new Set<ChecklistItemId>(items.filter((item) => doneAll.has(item.id)).map((item) => item.id));
   const progress = done.size / items.length;
-  const showTooltip = !state.tooltipSeen && !open;
+  const showTooltip = tipEnabled && !state.tooltipSeen && !open;
   const openItem = (id: ChecklistItemId) => {
     // Opening a surface never completes its step; completion derives from real workspace state
     // (for invites: an actually created invitation), never from the click.
