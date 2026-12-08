@@ -506,7 +506,7 @@ function DisconnectedActions({
                   rel="noopener noreferrer"
                   className={`text-[var(--text-link)] underline underline-offset-2 ${FOCUS}`}
                 >
-                  <NewTabLabel>{`Get a ${card.label} key`}</NewTabLabel>
+                  <NewTabLabel>Get an API key</NewTabLabel>
                 </a>
               )}
             </p>
@@ -640,7 +640,7 @@ function ProviderRow({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <ProviderMark label={card.label} />
-        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+        <div className="flex min-w-[8rem] flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h4 className="truncate text-sm font-medium text-[var(--fg)]">{card.label}</h4>
             {card.isDefault ? (
@@ -753,7 +753,7 @@ function ProviderRow({
       <div
         id={panelId}
         hidden={!expanded}
-        className="flex flex-col gap-4 border-t border-[var(--border-1)] px-4 py-4"
+        className={`${expanded ? "flex" : "hidden"} flex-col gap-4 border-t border-[var(--border-1)] px-4 py-4`}
       >
         {waiting ? (
           <WaitingSignIn
