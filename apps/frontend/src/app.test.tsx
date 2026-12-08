@@ -2476,6 +2476,21 @@ describe("first-run setup reminders", () => {
     return screen.findByRole("dialog", { name: "Your first task is waiting" });
   }
 
+  it("uses the same required first-run steps in the reminder, rail and account menu", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: ["first-task", "provider", "employee", "invite"] });
+    installProgress({
+      draftTaskId: "draft_00000000-0000-4000-8000-000000000001",
+      draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Launch plan", audience: "Operations", acceptance: "Risks listed", preparedAt: 2 },
+      evidence: { connectedProvider: true, successfulRun: false, acceptedDeliverable: false },
+    });
+    render(<App />);
+    const reminder = await screen.findByRole("region", { name: "Setup reminder" });
+    expect(within(reminder).getByRole("heading", { name: "Finish setup — 2 steps left" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get started, 5 of 7 done" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /test-operator · workspace/ }));
+    expect(await screen.findByRole("menuitem", { name: "Setup 5/7" })).toBeTruthy();
+  });
+
   it.each(["/threads/", "/work/"])("shows the popup once on %s, after the banner is dismissed", async (path) => {
     window.history.replaceState(null, "", path);
     const updates = installProgress();
@@ -2709,7 +2724,10 @@ describe("first-run setup reminders", () => {
       draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Only one setup answer" },
     });
     render(<App />);
-    await screen.findByRole("button", { name: "Get started, 0 of 6 done" });
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 1 of 7 done" }));
+    const checklist = screen.getByRole("dialog", { name: "Get started checklist" });
+    expect(within(checklist).getByRole("button", { name: "Describe your goal (complete)" })).toBeTruthy();
+    expect(within(checklist).getByRole("button", { name: "Review your first task" })).toBeTruthy();
   });
 
   it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
@@ -2718,9 +2736,10 @@ describe("first-run setup reminders", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
     const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
-    fireEvent.click(within(sheet).getByRole("button", { name: /Get started, 0 of 6 done/ }));
-    fireEvent.click(within(sheet).getByRole("button", { name: /Prepare your first task/ }));
+    fireEvent.click(await within(sheet).findByRole("button", { name: "Get started, 0 of 7 done" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Describe your goal" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace navigation" })).toBeNull());
+    await screen.findByRole("region", { name: "First task setup" });
   });
 
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
@@ -2728,7 +2747,7 @@ describe("first-run setup reminders", () => {
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
     installProgress();
     render(<App />);
-    const control = await screen.findByRole("button", { name: /Get started, \d+ of 6 done/ });
+    const control = await screen.findByRole("button", { name: "Get started, 0 of 7 done" });
     fireEvent.click(control);
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
     const desktopItem = within(dialog).getByRole("button", { name: /Connect a computer/ });
