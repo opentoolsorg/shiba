@@ -2,13 +2,13 @@ import type { CustomEndpointConnection, CustomEndpointsSnapshot } from "@shiba/s
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { StatusNotice } from "./surface";
 
-const INPUT =
-  "mt-1 w-full border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] text-[var(--fg)]";
-const LABEL = "font-mono text-[12px] text-[var(--muted-foreground-2)]";
-const PRIMARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full bg-[var(--primary)] px-4 py-2 font-mono text-[12px] font-semibold text-[var(--primary-text)] shadow-card transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40";
-const SECONDARY =
-  "inline-flex min-h-9 touch:min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3.5 py-2 font-mono text-[12px] font-medium text-[var(--fg)] transition hover:bg-[var(--secondary)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+const FOCUS =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const INPUT = `mt-1.5 block w-full rounded-md border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] disabled:opacity-60 sm:text-sm ${FOCUS}`;
+const LABEL = "block text-[13px] font-medium text-[var(--fg)]";
+const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+const PRIMARY = `${BUTTON_BASE} bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110`;
+const SECONDARY = `${BUTTON_BASE} border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--secondary)]`;
 
 function isEndpoint(value: unknown): value is CustomEndpointConnection {
   if (!value || typeof value !== "object") return false;
@@ -127,10 +127,10 @@ export function CustomEndpointsCard(): JSX.Element {
 
   return (
     <section className="flex flex-col gap-3" data-testid="custom-endpoints-section">
-      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-1)] pb-2">
+      <div>
         <h3 className="text-sm font-semibold text-[var(--fg)]">Custom endpoints</h3>
-        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
-          Any OpenAI-compatible API, your key, encrypted per user.
+        <p className="mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+          Connect any OpenAI-compatible API with your own key. The key is encrypted for your account.
         </p>
       </div>
 
@@ -142,7 +142,7 @@ export function CustomEndpointsCard(): JSX.Element {
             <li
               key={endpoint.id}
               data-testid={`custom-endpoint-${endpoint.id}`}
-              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-transparent bg-[var(--surface-subtle)]"
+              className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--card)]"
             >
               <header className="flex items-center justify-between gap-3 px-4 py-3">
                 <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">
@@ -174,8 +174,8 @@ export function CustomEndpointsCard(): JSX.Element {
                   </dd>
                 </dl>
                 <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
-                  Use the model string as the task's coding model. Runs go through the opencode-acp
-                  harness; the key is attached outside the sandbox.
+                  Use the model string as the task's coding model. The key is added outside the
+                  sandbox, so the task never sees it.
                 </p>
               </div>
             </li>
@@ -188,7 +188,7 @@ export function CustomEndpointsCard(): JSX.Element {
       )}
 
       <form
-        className="flex flex-col gap-3 rounded-xl border border-transparent bg-[var(--surface-subtle)] px-4 py-4"
+        className="flex flex-col gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-4 py-4"
         data-testid="custom-endpoint-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -248,7 +248,7 @@ export function CustomEndpointsCard(): JSX.Element {
             />
           </label>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             className={PRIMARY}
@@ -258,7 +258,7 @@ export function CustomEndpointsCard(): JSX.Element {
             {busy ? "Working…" : "Connect endpoint"}
           </button>
           <p className="text-[12px] text-[var(--muted-foreground-2)]">
-            https only; public hosts; the key never appears here again.
+            Use an https address on a public host. The key is never shown again.
           </p>
         </div>
       </form>
