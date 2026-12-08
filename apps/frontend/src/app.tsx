@@ -182,7 +182,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { CHECKLIST_ITEMS, enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
+import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
@@ -1940,12 +1940,16 @@ export function App(): React.JSX.Element {
   );
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
+  const setupDismissedAt = firstRunProgress?.dismissedAt ?? null;
   useEffect(() => {
     // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
-    // workspace must not enable or complete the new workspace's checklist.
-    if (checklistScope && draftPreparedAt !== null && firstRunProgressOwner === orchestratorName)
-      enableChecklist(checklistScope, true);
-  }, [checklistScope, draftPreparedAt, firstRunProgressOwner, orchestratorName]);
+    // workspace must not enable or complete the new workspace's checklist. Personal progress never
+    // credits a team workspace: team completion comes from staging a verified team task.
+    if (!checklistScope || teamWorkspaceId || firstRunProgressOwner !== orchestratorName) return;
+    if (draftPreparedAt !== null) enableChecklist(checklistScope, true);
+    // A saved dismissal from before the checklist existed still counts as skipping setup.
+    else if (setupDismissedAt !== null) enableChecklist(checklistScope, false);
+  }, [checklistScope, teamWorkspaceId, draftPreparedAt, setupDismissedAt, firstRunProgressOwner, orchestratorName]);
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
@@ -5427,6 +5431,9 @@ export function App(): React.JSX.Element {
                 }))}
                 onClose={() => setRepeatSource(null)}
                 onCreated={() => {
+                  // A created routine is the same real completion signal as a saved automation.
+                  if (checklistScope) markChecklistDone(checklistScope, "automations");
+                  if (orchestratorName) markChecklistDone(orchestratorName.trim().toLowerCase(), "automations");
                   setNotice("Routine created. Find it in Tasks → Routines.");
                   refreshRuns();
                 }}
