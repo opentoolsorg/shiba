@@ -614,6 +614,7 @@ export function SettingsPage({
   scope,
   onScopeChange,
   actorId,
+  checklistScopes,
   workspaceId,
   slackWorkspaceId,
   slackSyncWorkspaceId,
@@ -700,6 +701,7 @@ export function SettingsPage({
         ) : activeSection === "team" ? (
           <TeamWorkspaceView
             actorId={actorId ?? null}
+            checklistScopes={checklistScopes}
             workspaceId={workspaceId}
             invitationToken={invitationToken}
             onInvitationAccepted={onInvitationAccepted}

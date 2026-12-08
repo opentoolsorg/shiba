@@ -7354,7 +7354,8 @@ export function App(): React.JSX.Element {
                 onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
                 scope={scope}
                 onScopeChange={handleScopeChange}
-                actorId={orchestratorName?.trim().toLowerCase() ?? null}
+                actorId={orchestratorName ?? null}
+                checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceId || undefined}
                 slackWorkspaceId={
                   teamWorkspace?.membership.role === "owner"
