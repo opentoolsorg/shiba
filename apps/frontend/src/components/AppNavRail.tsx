@@ -46,8 +46,7 @@ export interface AppNavRailProps {
   onToggleTheme?: () => void;
   activeSandboxCount?: number;
   pendingApprovalCount?: number;
-  setupDone?: number | null;
-  setupTotal?: number;
+  /** Opens the first-run guide. The rail checklist is the one place that counts setup steps. */
   onOpenSetup?: () => void;
   onOpenShortcuts?: () => void;
   variant?: "rail" | "sheet";
@@ -136,8 +135,6 @@ export function AppNavRail({
   onOpenSearch,
   onNewTask,
   onOpenSetup,
-  setupDone = null,
-  setupTotal = 6,
   onOpenShortcuts,
   theme,
   onToggleTheme,
@@ -597,14 +594,14 @@ export function AppNavRail({
               <MenuGroupLabel className="sr-only">Account actions</MenuGroupLabel>
               {onOpenSetup ? (
                 <MenuItem
-                  value="setup"
+                  value="get-started"
                   className="text-[13px]"
                   onSelect={() => {
                     onOpenSetup();
                     if (sheet) onClose?.();
                   }}
                 >
-                  {setupDone === null ? "Setup" : `Setup ${setupDone}/${setupTotal}`}
+                  Get started
                 </MenuItem>
               ) : null}
               <MenuItem value="remote" className="text-[13px]" onSelect={() => go("remote")}>
