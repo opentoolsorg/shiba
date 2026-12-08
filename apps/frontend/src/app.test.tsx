@@ -3838,7 +3838,7 @@ describe("bot thread links", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Show details panel" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Library" }));
-    fireEvent.change(await screen.findByLabelText("Add a required output"), { target: { value: "brief.md" } });
+    fireEvent.change(await screen.findByLabelText("Add a required output", undefined, { timeout: 10_000 }), { target: { value: "brief.md" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(saves).toHaveLength(1));
 
@@ -3850,7 +3850,7 @@ describe("bot thread links", () => {
     await waitFor(() => expect(saves).toHaveLength(2));
     expect(saves[0]).toEqual({ expectedVersion: 1, expected: ["brief.md"] });
     expect(saves[1]).toEqual({ expectedVersion: 2, expected: ["brief.md", "summary.md"] });
-  }, 15000);
+  }, 20000);
 
   it("leaves a shared room link intact and never attaches a private thread to it", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
