@@ -436,7 +436,7 @@ export function AppNavRail({
             : "shiba-rail-footer flex shrink-0 flex-col items-center gap-1"
         }
       >
-        {!sheet && checklist}
+        {checklist}
         {!sheet && onToggleCollapse ? (
           <button
             type="button"
