@@ -1523,6 +1523,43 @@ describe("app Work and Threads routing", () => {
     expect(fetch).toHaveBeenCalledWith("/api/collaboration/rooms", expect.objectContaining({ headers: expect.objectContaining({ "X-Shiba-Workspace": id }) }));
   });
 
+  it("lets an Access user finish the team first-task step through real Work", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    const taskId = `task_${"d".repeat(24)}`;
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) {
+        return Response.json({
+          workspaceId: id,
+          currentActorId: `human:${actor}`,
+          tasks: [{
+            id: taskId, workspaceId: id, roomId: "", roomTitle: "", title: "Access-created team task",
+            assigneeKind: "human", status: "todo", updatedAt: 1,
+            activity: [{ id: "act_abcdef123456", at: 1, kind: "created", actorId: `human:${actor}`, text: "Created the task" }],
+          }],
+          truncated: false,
+        });
+      }
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 7 done" }));
+    fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
+    await waitFor(() => expect(window.location.pathname).toBe("/work/"));
+    await screen.findByRole("textbox", { name: "Write a task…" });
+    await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
+  });
+
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const otherId = `ws_${"b".repeat(24)}`;

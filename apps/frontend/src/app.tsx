@@ -1981,11 +1981,18 @@ export function App(): React.JSX.Element {
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
-    setMainView("threads");
     setJourneyStage(null);
-    if (authMode === "better-auth") setShowFirstRun(true);
-    else setShowLegacyFirstRun(true);
-  }, [authMode, refreshProviderReadiness]);
+    if (authMode === "better-auth") {
+      setMainView("threads");
+      setShowFirstRun(true);
+    } else if (teamWorkspaceId) {
+      // Access users cannot use the native saved team setup draft; their finishable path is the real Work board.
+      openView("work");
+    } else {
+      setMainView("threads");
+      setShowLegacyFirstRun(true);
+    }
+  }, [authMode, openView, refreshProviderReadiness, teamWorkspaceId]);
   const canonicalOnboardingDraft = firstRunProgress?.draftTask;
   const preparedOnboardingSelection: SelectedOnboardingDraft | null =
     firstRunProgress?.draftTaskId && canonicalOnboardingDraft?.preparedAt
@@ -4890,7 +4897,16 @@ export function App(): React.JSX.Element {
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
-  if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
+  const humanActorId = orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : null;
+  const createdSharedTask = Boolean(
+    teamWorkspaceId &&
+      humanActorId &&
+      sharedWork.tasks.some((task) =>
+        task.activity?.some((entry) => entry.kind === "created" && entry.actorId === humanActorId),
+      ),
+  );
+  if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt || createdSharedTask || (!teamWorkspaceId && retainedRuns.length > 0))
+    checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
   // The desktop step is already satisfied inside the shell or once any computer is paired.
