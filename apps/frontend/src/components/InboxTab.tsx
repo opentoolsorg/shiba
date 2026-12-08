@@ -76,9 +76,9 @@ function draftChipClass(status: string): string {
     case "draft":
       return "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)] bg-[var(--warning-subtle)]";
     case "queued":
-      return "text-[var(--warning-fg)] border-[var(--warning)] bg-[var(--warning-subtle)]";
+      return "text-[var(--warning-fg)] border-[var(--warning-fg)] bg-[var(--warning-subtle)]";
     case "sent":
-      return "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]";
+      return "text-[var(--success-fg)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]";
     default:
       return "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--input)]";
   }
@@ -162,7 +162,7 @@ function EditableDraftCard({ draft, actionBusy, onSend, onSaved, onOpenApprovals
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Draft could not be saved."); }
     finally { setSaving(false); }
   };
-  return <article className={`border rounded-lg bg-[var(--card)] p-3.5 transition-colors ${isQueued ? "border-[var(--warning)] bg-[var(--warning-subtle)]" : "border-[var(--border-1)]"}`}>
+  return <article className={`border rounded-lg bg-[var(--card)] p-3.5 transition-colors ${isQueued ? "border-[var(--warning-fg)] bg-[var(--warning-subtle)]" : "border-[var(--border-1)]"}`}>
     <div className="flex items-start justify-between gap-3 mb-2">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
@@ -192,7 +192,7 @@ function EditableDraftCard({ draft, actionBusy, onSend, onSaved, onOpenApprovals
           <button type="button" className={ACCENT_BUTTON} disabled={actionBusy === draft.id} onClick={() => onSend(draft)}>{actionBusy === draft.id ? "Submitting to Queue…" : "Send for approval →"}</button>
         </>}
       </div> : isQueued ? <div className="flex items-center gap-2">
-        <span className="text-[12px] font-medium text-[var(--warning-fg)] flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--warning)] animate-pulse" />Pending Human Decision</span>
+        <span className="text-[12px] font-medium text-[var(--warning-fg)] flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--warning-fg)] animate-pulse" />Pending Human Decision</span>
         <button type="button" className={SECONDARY_BUTTON} onClick={() => onOpenApprovals?.()}>Review in Approvals tab</button>
       </div> : null}
     </div>

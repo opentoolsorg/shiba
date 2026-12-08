@@ -187,7 +187,7 @@ export function ApprovalsView({
             <details open className="group">
               <summary className="min-h-11 cursor-pointer rounded-lg px-2 text-sm text-[var(--fg)]  focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
                 <h2 id="pending-approvals-heading" className="inline-flex items-center gap-2 py-1 font-medium text-sm">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--warning)]" />
+                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--warning-fg)]" />
                   Needs approval
                   <span className="text-xs text-[var(--muted-foreground-2)] font-mono">
                     {totalPending}

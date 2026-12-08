@@ -135,7 +135,7 @@ export function OperationalInboxView({
         {loading ? <p className="border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--muted-foreground-2)]">Loading operational state…</p> : null}
         {error ? <LoadErrorState message={`Operational inbox unavailable: ${error}`} onRetry={() => setRefreshToken((value) => value + 1)} /> : null}
         {!loading && !error && incomplete ? (
-          <section className="flex items-start gap-3 border border-[var(--warning)] bg-[var(--warning-subtle)] px-4 py-3" aria-label="Incomplete operational data">
+          <section className="flex items-start gap-3 border border-[var(--warning-fg)] bg-[var(--warning-subtle)] px-4 py-3" aria-label="Incomplete operational data">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" aria-hidden="true" />
             <div>
               <h2 className="text-sm font-medium text-[var(--fg)]">Operational data is incomplete</h2>

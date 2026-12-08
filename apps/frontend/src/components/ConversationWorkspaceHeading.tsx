@@ -5,7 +5,6 @@ import {
   FileText,
   FolderGit2,
   Laptop,
-  MessageCircle,
   PanelLeft,
 } from "lucide-react";
 import type { ConversationMode } from "../conversation-mode";
@@ -69,19 +68,9 @@ export function ConversationWorkspaceHeading({
   const TargetIcon = artifact ? FileText : local ? Laptop : FolderGit2;
   const ExecutionIcon = local ? Laptop : Cloud;
 
+  // Chat is the default and needs no status; only a pending task shows where it will run.
   const targetStatusNode =
-    mode === "chat" ? (
-      <div
-        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
-        role="status"
-        aria-label="Chat mode, task tools disabled"
-      >
-        <span className="shrink-0">Chat</span>
-        <span aria-hidden="true">·</span>
-        <MessageCircle aria-hidden="true" className="size-3 shrink-0" />
-        <span className="truncate">Conversation · no task tools</span>
-      </div>
-    ) : appToolsWork ? (
+    mode === "chat" ? null : appToolsWork ? (
       <div
         className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
         role="status"

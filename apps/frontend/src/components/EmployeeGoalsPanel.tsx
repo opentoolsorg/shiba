@@ -7,6 +7,7 @@ import type {
   CustomAgentRoleTemplateId,
 } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
+import { GoalDeliverableVersions } from "./GoalDeliverableVersions";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
 import { StoredApprovalCard } from "./WorkspacePanel";
@@ -413,6 +414,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
               />
               <div><button type="button" className={ACTION} disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh goal state</button></div>
             </> : <p className={`text-xs ${MUTED}`}>No approval or run is linked yet.</p>}
+            {workspaceId === undefined ? <GoalDeliverableVersions key={detail.goal.goalId} goalId={detail.goal.goalId} refreshKey={refresh} /> : null}
           </section>
 
           <form aria-label="Edit immutable plan before execution" onSubmit={savePlan} className="grid gap-3 border-t border-[var(--border-1)] pt-3">

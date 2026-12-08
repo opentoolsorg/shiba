@@ -427,7 +427,7 @@ export function ConnectionsCard(): JSX.Element {
                     ? "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_35%,transparent)]"
                     : connection.status === "disabled"
                       ? "text-[var(--muted-foreground-2)] bg-[var(--section)] border-[var(--border-1)]"
-                      : "text-[var(--warning-fg)] bg-[var(--warning-subtle)] border-[var(--warning)]"
+                      : "text-[var(--warning-fg)] bg-[var(--warning-subtle)] border-[var(--warning-fg)]"
                 }`}
               >
                 {connection.status}

@@ -67,7 +67,7 @@ export function WorkStatusIcon({
           className="stroke-[var(--muted)]"
         />
       ) : group === "in_progress" ? (
-        <g className="stroke-[var(--warning)] fill-[var(--warning)]">
+        <g className="stroke-[var(--warning-fg)] fill-[var(--warning-fg)]">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <path d="M8 4a4 4 0 0 1 0 8z" stroke="none" />
         </g>

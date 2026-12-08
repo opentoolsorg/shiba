@@ -123,10 +123,10 @@ it("drops the unsent grant when clearing a draft or reviewing it as Work", async
   edit("Next draft");
   choose("Image");
   expect(activeCreate()).toBe("Turn off Create image");
-  fireEvent.click(screen.getByRole("button", { name: "Review as work" }));
+  fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
   expect(screen.queryByRole("button", { name: /^Turn off Create / })).toBeNull();
   expect(screen.queryByRole("group", { name: "Create one output, this message only" })).toBeNull();
-  fireEvent.click(screen.getByRole("radio", { name: "Chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
   await create();
   expect(activeCreate()).toBe("");
   expect(mocks.chat.sendMessage).not.toHaveBeenCalled();

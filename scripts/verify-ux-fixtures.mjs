@@ -298,7 +298,7 @@ try {
     const defaultAgent = configuration.getByRole("menuitemradio", { checked: true }).filter({ hasText: "Shiba" });
     await defaultAgent.waitFor();
     await defaultAgent.press("Escape");
-    await page.getByRole("tab", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Back to chat", exact: true }).click();
   });
   await check("run and prompt deep links remain on Threads", async () => {
     await open("/app/?run=ux-run-0");
@@ -313,20 +313,20 @@ try {
     const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea");
     await draft.fill("@Fixture review the release plan; do not execute yet");
     await page.screenshot({ path: path.join(output, "chat-draft-desktop.png") });
-    await page.getByRole("button", { name: "Review as work", exact: true }).click();
+    await page.getByRole("button", { name: "Turn into task", exact: true }).click();
     const work = page.getByRole("form", { name: "Task composer", exact: true });
     await work.waitFor();
     assert.equal(await work.getByRole("textbox", { name: "Task description", exact: true }).inputValue(), "@Fixture review the release plan; do not execute yet");
     assert.equal(new URL(page.url()).pathname, "/threads/");
     await page.screenshot({ path: path.join(output, "chat-work-draft-desktop.png") });
-    await page.getByRole("tab", { name: "Chat", exact: true }).click();
+    await page.getByRole("button", { name: "Back to chat", exact: true }).click();
     assert.equal(await draft.inputValue(), "@Fixture review the release plan; do not execute yet");
   });
   await check("fixture Chat-to-Work queue reaches the existing frozen approval card", async () => {
     await open("/threads/");
     const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea");
     await draft.fill("QUEUE_UX_FIXTURE_FOR_HUMAN_REVIEW");
-    await page.getByRole("button", { name: "Review as work", exact: true }).click();
+    await page.getByRole("button", { name: "Turn into task", exact: true }).click();
     const work = page.getByRole("form", { name: "Task composer", exact: true });
     await work.getByRole("combobox", { name: "Work target", exact: true }).selectOption("artifact-workspace");
     allowQueueFixture = true;

@@ -18,7 +18,7 @@ import {
 } from "@shiba/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
-import { BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -77,7 +77,6 @@ import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
 import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
-import { ConversationModeSwitch } from "./components/ConversationModeSwitch";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import {
@@ -6178,16 +6177,16 @@ export function App(): React.JSX.Element {
                                 }
                               />
                             ) : null}
-                            <ConversationModeSwitch
-                              value={conversationMode}
-                              onChange={setConversationMode}
-                              disabled={
-                                !runtimeMainEmployee &&
-                                (chat.isStreaming ||
-                                  chat.status === "streaming" ||
-                                  chat.status === "submitted")
-                              }
-                            />
+                            {conversationMode === "work" ? (
+                              <button
+                                type="button"
+                                onClick={() => setConversationMode("chat")}
+                                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
+                              >
+                                <ArrowLeft className="size-4" aria-hidden="true" />
+                                Back to chat
+                              </button>
+                            ) : null}
                           </>
                         }
                         actions={[
@@ -6331,7 +6330,7 @@ export function App(): React.JSX.Element {
                       <details
                         className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
                       >
-                        <summary className="cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-3)] transition-colors hover:text-[var(--fg)]">
+                        <summary className="cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)]">
                           Task history · {taskHistoryItems.length}
                         </summary>
                         <div className="mt-3 max-h-[35vh] overflow-y-auto">
@@ -6356,6 +6355,7 @@ export function App(): React.JSX.Element {
                             variant="main"
                             draft={task}
                             onDraftChange={setTask}
+                            onPrepareWork={() => setConversationMode("work")}
                             employeeNames={employeeNameById}
                             employee={{
                               ...chatAgent,
@@ -6554,7 +6554,7 @@ export function App(): React.JSX.Element {
                               type="button"
                               onClick={() => setShowClearModal(true)}
                               disabled={clearing || isSubmitting}
-                              className="text-[12px] text-[var(--muted-foreground-3)] hover:text-[var(--fg)] disabled:opacity-50"
+                              className="text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] disabled:opacity-50"
                             >
                               Clear conversation
                             </button>
@@ -7482,7 +7482,7 @@ export function App(): React.JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-white bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
+                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-[var(--destructive-text)] bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
                     onClick={confirmClearAll}
                   >
                     Yes, Clear History

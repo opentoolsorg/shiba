@@ -500,7 +500,7 @@ export function TasksHomeView({
           </span>
           {buckets.needsYou.length > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-[var(--warning-fg)]">
-              <span className="size-1.5 rounded-full bg-[var(--warning)]" aria-hidden="true" />
+              <span className="size-1.5 rounded-full bg-[var(--warning-fg)]" aria-hidden="true" />
               <span>{buckets.needsYou.length} need review</span>
             </span>
           ) : null}

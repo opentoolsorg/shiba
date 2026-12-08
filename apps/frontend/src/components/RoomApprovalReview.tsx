@@ -256,7 +256,7 @@ function ScopedRoomApproval({
         roles do not confer approval authority.
       </p>
       {error && (
-        <p role="alert" className="mt-3 break-words text-sm text-[var(--danger)]">
+        <p role="alert" className="mt-3 break-words text-sm text-[var(--danger-fg)]">
           {error}
         </p>
       )}

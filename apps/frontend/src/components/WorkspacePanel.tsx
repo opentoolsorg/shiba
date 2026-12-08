@@ -177,7 +177,7 @@ export function StoredApprovalCard({
         </p>
       ) : null}
       {conflict ? (
-        <div className="border border-[var(--warning)] bg-[var(--warning-subtle)] p-3 text-sm mb-2" role="status">
+        <div className="border border-[var(--warning-fg)] bg-[var(--warning-subtle)] p-3 text-sm mb-2" role="status">
           <p>{conflict.actorId} is already working on {conflict.branch} in {conflict.repo} (task {conflict.runId}).</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>

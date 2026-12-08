@@ -61,7 +61,7 @@ export function ToolSetupList({ tools }: { tools: SetupStatus["toolSetup"] }): J
             <span>{tool.label}</span>
             {tool.ready
               ? <span className="border border-[var(--border-1)] px-1.5 py-0.5 font-mono text-[12px]">Ready</span>
-              : <span className="border border-[var(--warning)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--warning-fg)]">Needs setup</span>}
+              : <span className="border border-[var(--warning-fg)] bg-[var(--warning-subtle)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--warning-fg)]">Needs setup</span>}
             {!tool.ready ? (
               <details className="w-full text-[12px] text-[var(--muted-foreground-2)]">
                 <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>

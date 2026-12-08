@@ -150,7 +150,7 @@ function FounderConnectorPlanContent({ workspaceId, libraryId, name, timezone: s
     <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Scheduled app action reviews: {name}</h4><button type="button" className={BUTTON} disabled={busy} onClick={onClose}>Close app action plan</button></header>
     <p className="mt-3">Schedules one fixed app action for human review. The timer creates a private occurrence only. It calls no model, reads no app data and sends no Slack message. This does not generate the template's full report. Hosting and storage use this deployment.</p>
     <button type="button" className={`${BUTTON} mt-3`} disabled={busy} onClick={() => { void refresh(); }}>Refresh app action plan</button>
-    {error && <p role="alert" className="mt-3 text-[var(--danger)]">{error}</p>}{notice && <p role="status" className="mt-3">{notice}</p>}
+    {error && <p role="alert" className="mt-3 text-[var(--danger-fg)]">{error}</p>}{notice && <p role="status" className="mt-3">{notice}</p>}
     {needsRefresh && <p role="status" className="mt-3">No request is retried automatically. Refresh current state before another change.</p>}
     {uncertain && <p role="status" className="mt-3">An account action is in flight or unconfirmed. Execution remains blocked until a conclusive receipt or operator inspection. Refreshing does not retry the action.</p>}
     {view?.unavailableReason && <p className="mt-3">The previous configuration is unavailable. Its source content and results are hidden. Review current source versions before new work.</p>}

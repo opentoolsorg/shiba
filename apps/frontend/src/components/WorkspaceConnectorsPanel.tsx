@@ -234,7 +234,7 @@ function OwnedAppAccounts({
             <input aria-label="Search app accounts" value={search} onChange={(event) => setSearch(event.target.value)} className="min-h-11 min-w-0 flex-1 border border-[var(--input-line)] bg-[var(--paper)] px-3 text-sm" placeholder="Search your app accounts…" />
           </div>}
           {(error || oauth.error) && (
-            <p role="alert" className="mt-3 text-xs text-[var(--danger)]">
+            <p role="alert" className="mt-3 text-xs text-[var(--danger-fg)]">
               {error ?? oauth.error}
             </p>
           )}
