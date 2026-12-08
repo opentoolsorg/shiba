@@ -9,8 +9,10 @@ import {
   Moon,
   MoreHorizontal,
   PanelLeft,
+  Pin,
   Search,
   Settings,
+  SlidersHorizontal,
   Sun,
   Zap,
   X,
@@ -24,12 +26,12 @@ import { AgentSidebar } from "./AgentExperience";
 import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
 import { Dialog, DialogContent } from "./ui/Dialog";
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "./ui/Menu";
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
+import { RailCustomizeDialog, useRailLayout } from "./RailCustomizeDialog";
 import { ListboxOption, ListboxRoot } from "./ui/Listbox";
+import { pinRailArea, railPlacement } from "../rail-layout";
 import {
   APP_AREAS,
-  MORE_MENU_AREAS,
-  PRIMARY_RAIL_AREAS,
   areaForView,
   pathForView,
   navigationLabel,
@@ -173,9 +175,16 @@ export function AppNavRail({
   const identity = workspaceLabel(accountEmail);
   const activeArea = areaForView(activeView);
   const sheet = variant === "sheet";
+  // The viewer's own rail order; areas not on the rail live in More.
+  const [railLayout, setRailLayout] = useRailLayout();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const pinnedArea = useRef<string | null>(null);
+  const placement = railPlacement(railLayout);
+  const byIds = (ids: readonly string[]) => APP_AREAS.filter((area) => ids.includes(area.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   // The drawer has no More menu, so it lists every area with its views.
-  const railAreas = sheet ? APP_AREAS : APP_AREAS.filter((area) => PRIMARY_RAIL_AREAS.includes(area.id));
-  const moreAreas = APP_AREAS.filter((area) => MORE_MENU_AREAS.includes(area.id));
+  const railAreas = sheet ? APP_AREAS : byIds(placement.rail);
+  const moreAreas = byIds(placement.more);
+  const railMoreButton = () => navigationRef.current?.querySelector<HTMLElement>("[data-rail-more]");
   function go(view: AppNavView) {
     onNavigate(view);
     if (sheet) onClose?.();
@@ -248,6 +257,14 @@ export function AppNavRail({
         className={
           sheet ? "min-h-0 flex-1 overflow-y-auto" : "w-full min-h-0 flex-1 overflow-y-auto"
         }
+        onContextMenu={
+          sheet
+            ? undefined
+            : (event) => {
+                event.preventDefault();
+                setCustomizeOpen(true);
+              }
+        }
       >
         {railAreas.map((area) => {
           const Icon = AREA_ICONS[area.id];
@@ -257,6 +274,7 @@ export function AppNavRail({
                 type="button"
                 onClick={() => go(area.defaultView)}
                 aria-current={activeArea.id === area.id ? "page" : undefined}
+                data-rail-area={area.id}
                 className={sheet ? "shiba-area-heading" : "shiba-app-rail-button shiba-area-button"}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -289,41 +307,97 @@ export function AppNavRail({
             </div>
           );
         })}
-        {sheet ? null : (
+        {sheet ? null : moreAreas.length === 0 ? (
+          // Every area is on the rail, so More has nothing left but the way back to Customize.
+          <div className="flex justify-center">
+            <button
+              type="button"
+              data-rail-more
+              aria-haspopup="dialog"
+              onClick={() => setCustomizeOpen(true)}
+              className="shiba-app-rail-button shiba-area-button"
+            >
+              <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span className="shiba-app-rail-label">Customize rail</span>
+            </button>
+          </div>
+        ) : (
           <div className="flex justify-center">
             <Menu>
               <MenuTrigger
                 aria-label="More"
+                data-rail-more
                 aria-current={moreAreas.some((area) => area.id === activeArea.id) ? "page" : undefined}
                 className="shiba-app-rail-button shiba-area-button"
               >
                 <MoreHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                 <span className="shiba-app-rail-label">More</span>
               </MenuTrigger>
-              <MenuContent side="right" align="start" className="w-48">
+              <MenuContent
+                side="right"
+                align="start"
+                className="w-56"
+                // A pin moves the area onto the rail, so focus follows it there.
+                finalFocus={() => {
+                  const pinned = pinnedArea.current;
+                  pinnedArea.current = null;
+                  return (
+                    (pinned
+                      ? navigationRef.current?.querySelector<HTMLElement>(`[data-rail-area="${pinned}"]`)
+                      : null) ?? railMoreButton()
+                  );
+                }}
+              >
                 <MenuGroup>
                   <MenuGroupLabel className="sr-only">More areas</MenuGroupLabel>
                   {moreAreas.map((area) => {
                     const Icon = AREA_ICONS[area.id];
                     const current = area.id === activeArea.id;
                     return (
-                      <MenuItem
-                        key={area.id}
-                        value={area.id}
-                        aria-current={current ? "page" : undefined}
-                        data-active={current ? "" : undefined}
-                        className="text-[13px] data-[active]:bg-[var(--secondary)] data-[active]:font-medium"
-                        onSelect={() => go(area.defaultView)}
-                      >
-                        <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                        {area.label}
-                      </MenuItem>
+                      <div key={area.id} className="flex items-center gap-1">
+                        <MenuItem
+                          value={area.id}
+                          aria-current={current ? "page" : undefined}
+                          data-active={current ? "" : undefined}
+                          className="min-w-0 flex-1 text-[13px] data-[active]:bg-[var(--secondary)] data-[active]:font-medium"
+                          onSelect={() => go(area.defaultView)}
+                        >
+                          <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                          {area.label}
+                        </MenuItem>
+                        <MenuItem
+                          value={`pin-${area.id}`}
+                          aria-label={`Pin ${area.label} to rail`}
+                          className="w-11 shrink-0 justify-center px-0 text-[var(--muted-foreground-2)] data-[highlighted]:text-[var(--fg)]"
+                          onSelect={() => {
+                            pinnedArea.current = area.id;
+                            setRailLayout(pinRailArea(railLayout, area.id));
+                          }}
+                        >
+                          <Pin className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                        </MenuItem>
+                      </div>
                     );
                   })}
                 </MenuGroup>
+                <MenuSeparator />
+                <MenuItem value="customize-rail" className="text-[13px]" onSelect={() => setCustomizeOpen(true)}>
+                  <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                  Customize rail…
+                </MenuItem>
               </MenuContent>
             </Menu>
           </div>
+        )}
+        {sheet ? null : (
+          <RailCustomizeDialog
+            open={customizeOpen}
+            onOpenChange={setCustomizeOpen}
+            layout={railLayout}
+            onLayoutChange={setRailLayout}
+            icons={AREA_ICONS}
+            finalFocus={railMoreButton}
+          />
         )}
         {sheet && onNewAgentThread ? (
           <AgentSidebar
