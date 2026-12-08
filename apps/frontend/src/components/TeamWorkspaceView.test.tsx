@@ -55,6 +55,24 @@ const loaded = async () => {
 };
 
 describe("team workspace settings", () => {
+  it("counts pending invitations but keeps earlier invitation outcomes visible", async () => {
+    const invitation = pendingInvitation();
+    const workspace = detail();
+    workspace.invitations = [
+      invitation,
+      ...(["accepted", "revoked", "expired", "invalidated"] as const).map((status) => ({
+        ...invitation, status, invitationId: status, email: `${status}@example.com`,
+      })),
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ workspace })));
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />);
+    await loaded();
+    const tab = screen.getByRole("button", { name: /^Invitations 1\b/ });
+    fireEvent.click(tab);
+    expect(screen.getByText("accepted@example.com")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revoke invitation for accepted@example.com" })).toBeNull();
+  });
+
   it("opens the general settings tab from a billing return deep link", async () => {
     window.history.replaceState({}, "", "/settings/?section=team&teamTab=settings&billing=success");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ workspace: detail() })));
