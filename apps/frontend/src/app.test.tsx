@@ -2596,7 +2596,7 @@ describe("first-run setup reminders", () => {
       draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Only one setup answer" },
     });
     render(<App />);
-    await screen.findByRole("button", { name: "Get started, 0 of 7 done" });
+    await screen.findByRole("button", { name: "Get started, 0 of 6 done" });
   });
 
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
@@ -2604,7 +2604,7 @@ describe("first-run setup reminders", () => {
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
     installProgress();
     render(<App />);
-    const control = await screen.findByRole("button", { name: /Get started, \d+ of 7 done/ });
+    const control = await screen.findByRole("button", { name: /Get started, \d+ of 6 done/ });
     fireEvent.click(control);
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
     const desktopItem = within(dialog).getByRole("button", { name: /Connect a computer/ });

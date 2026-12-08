@@ -17,7 +17,7 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   /** Items already complete because of real workspace state, regardless of clicks. */
   derivedDone: readonly ChecklistItemId[];
   onOpenItem: (id: ChecklistItemId) => void;
-  /** Display order and scope-specific steps; team workspaces can omit steps that cannot finish there. */
+  /** Display order and scope; team workspaces lead with inviting a teammate and omit steps that cannot finish there. */
   items?: readonly typeof CHECKLIST_ITEMS[number][];
 }): JSX.Element | null {
   const [state, setState] = useState<ChecklistState | null>(null);
