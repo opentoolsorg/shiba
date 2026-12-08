@@ -1042,6 +1042,10 @@ export function ProvidersBoard({
     snapshot?.providers.filter((provider) => provider.connection.phase === "connected").length ?? 0;
   const total = snapshot?.providers.length ?? 0;
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
+  const defaultLabel = snapshot?.defaultProviderId
+    ? (snapshot.providers.find((provider) => provider.id === snapshot.defaultProviderId)?.label ??
+      snapshot.defaultProviderId)
+    : null;
   const activeId = snapshot ? connectedTaskDefault(snapshot)?.id ?? null : null;
 
   function chooseModel(): void {
@@ -1164,6 +1168,16 @@ export function ProvidersBoard({
           section="Settings"
           view="Providers"
           count={snapshot ? `${configured} of ${total} configured` : undefined}
+          actions={
+            defaultLabel ? (
+              <span
+                data-testid="providers-org-default"
+                className="min-w-0 break-words text-[12px] text-[var(--muted-foreground-2)]"
+              >
+                My default · {defaultLabel}
+              </span>
+            ) : null
+          }
         />
         <div className="shiba-providers-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 lg:px-8">
           {body}
