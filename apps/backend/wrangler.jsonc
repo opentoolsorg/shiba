@@ -303,32 +303,28 @@
       },
     },
   ],
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["CodingOrchestrator", "OpenCodeAgent", "Sandbox"] },
-    { "tag": "v2", "new_sqlite_classes": ["Automations"] },
-    { "tag": "v3", "new_sqlite_classes": ["Mailbox"] },
-    { "tag": "v4", "new_sqlite_classes": ["McpGateway"] },
-    { "tag": "v5", "new_sqlite_classes": ["Memory"] },
-    { "tag": "v6", "new_sqlite_classes": ["Waitlist"] },
-    { "tag": "v7", "new_sqlite_classes": ["ModelConfig"] },
-    { "tag": "v8", "deleted_classes": ["McpGateway"] },
-    { "tag": "v9", "new_sqlite_classes": ["LocalDispatch"] },
-    // alchemy deploy left this tag on the published script; wrangler must
-    // see it so it doesn't re-apply already-existing DO migrations.
-    { "tag": "alchemy:v10" },
-    { "tag": "alchemy:v11" },
-    { "tag": "v12", "new_sqlite_classes": ["ChatGptAuth"] },
-    // Live script tag after the Oct 20 alchemy deploy; all classes above already exist.
-    { "tag": "alchemy:v22" },
-    { "tag": "v13", "new_sqlite_classes": ["UserProviderOAuth"] },
-    { "tag": "v14", "new_sqlite_classes": ["Spaces"] },
-    { "tag": "v15", "new_sqlite_classes": ["ConversationRoom"] },
-    { "tag": "v16", "new_sqlite_classes": ["WorkspaceEvents"] },
-    { "tag": "v17", "new_sqlite_classes": ["DiscordGateway", "BrowserSession"] },
-    { "tag": "v18", "new_sqlite_classes": ["EmployeeRuntime"] },
-    { "tag": "v19", "new_sqlite_classes": ["EmailDirectory"] },
-    // Data-preserving rename: the namespace, its objects and their SQLite
-    // storage carry over. Never express this as deleted + new classes.
-    { "tag": "v20", "renamed_classes": [{ "from": "CodingOrchestrator", "to": "WorkOrchestrator" }] },
-  ],
+  // The live Worker was last deployed through alchemy's declarative exports
+  // flow; Cloudflare refuses to revert it to legacy migrations (code 100403).
+  // Keep the CodingOrchestrator rename tombstone so its namespace and data carry over.
+  "exports": {
+    "Automations": { "type": "durable-object", "storage": "sqlite" },
+    "ChatGptAuth": { "type": "durable-object", "storage": "sqlite" },
+    "CodingOrchestrator": { "type": "durable-object", "state": "renamed", "renamed_to": "WorkOrchestrator" },
+    "WorkOrchestrator": { "type": "durable-object", "storage": "sqlite" },
+    "ConversationRoom": { "type": "durable-object", "storage": "sqlite" },
+    "DiscordGateway": { "type": "durable-object", "storage": "sqlite" },
+    "LocalDispatch": { "type": "durable-object", "storage": "sqlite" },
+    "Mailbox": { "type": "durable-object", "storage": "sqlite" },
+    "EmailDirectory": { "type": "durable-object", "storage": "sqlite" },
+    "Memory": { "type": "durable-object", "storage": "sqlite" },
+    "ModelConfig": { "type": "durable-object", "storage": "sqlite" },
+    "OpenCodeAgent": { "type": "durable-object", "storage": "sqlite" },
+    "Sandbox": { "type": "durable-object", "storage": "sqlite", "container": "shiba-ai-coworker-sandbox" },
+    "Spaces": { "type": "durable-object", "storage": "sqlite" },
+    "UserProviderOAuth": { "type": "durable-object", "storage": "sqlite" },
+    "Waitlist": { "type": "durable-object", "storage": "sqlite" },
+    "WorkspaceEvents": { "type": "durable-object", "storage": "sqlite" },
+    "EmployeeRuntime": { "type": "durable-object", "storage": "sqlite" },
+    "BrowserSession": { "type": "durable-object", "storage": "sqlite" },
+  },
 }

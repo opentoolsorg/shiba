@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { expect, it, vi } from "vitest";
 import worker, {
   Automations,
@@ -57,7 +58,7 @@ it("serves only thin liveness while every other route is locked", async () => {
   }
 });
 
-it("re-exports the production migration classes required by the locked upload", () => {
+it("re-exports the production Durable Object classes required by the locked upload", () => {
   const durableObjects = {
     Automations,
     BrowserSession,
@@ -79,17 +80,18 @@ it("re-exports the production migration classes required by the locked upload", 
     WorkspaceEvents,
   };
   const wrangler = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
-  const introduced = [...wrangler.matchAll(/"new_sqlite_classes"\s*:\s*\[([^\]]+)\]/g)]
-    .flatMap(([, list]) => [...(list ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name));
-  const deleted = [...wrangler.matchAll(/"deleted_classes"\s*:\s*\[([^\]]+)\]/g)]
-    .flatMap(([, list]) => [...(list ?? "").matchAll(/"([^"]+)"/g)].map(([, name]) => name));
-  const renamed = [...wrangler.matchAll(/"from"\s*:\s*"([^"]+)"\s*,\s*"to"\s*:\s*"([^"]+)"/g)].map(
-    ([, from, to]) => [from, to] as const,
-  );
-  const live = renamed.reduce(
-    (names, [from, to]) => names.map((name) => (name === from ? to : name)),
-    introduced.filter((name) => !deleted.includes(name)),
-  );
+  const require = createRequire(import.meta.url);
+  const wranglerRequire = createRequire(require.resolve("wrangler/package.json"));
+  const { parse } = wranglerRequire("jsonc-parser");
+  const errors: unknown[] = [];
+  const parsed = parse(wrangler, errors, { allowTrailingComma: true }) as { exports?: Record<string, { type?: string; state?: string }> };
+  if (errors.length) throw new Error("wrangler.jsonc could not be parsed");
+  const live = Object.entries(parsed.exports ?? {})
+    .filter(([, entry]) => {
+      const durable = entry as { type?: string; state?: string };
+      return durable.type === "durable-object" && (durable.state ?? "created") === "created";
+    })
+    .map(([name]) => name);
   expect(Object.keys(durableObjects).sort()).toEqual(live.sort());
   for (const exportedClass of [...Object.values(durableObjects), SlackImportWorkflow, SlackMediaWorkflow, AutomationRunWorkflow, MeetingSummaryWorkflow]) {
     expect(typeof exportedClass).toBe("function");
