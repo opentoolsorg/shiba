@@ -47,6 +47,8 @@ The run sandbox defaults to **`INSTANCE_TYPE=standard-3`** (2 vCPU, 8 GiB memory
 
 `.github/workflows/build-sandbox-image.yml` builds and pushes the dogfood sandbox image. Its `CLOUDFLARE_API_TOKEN` Actions secret must be a Cloudflare API token scoped to the target account with **Account → Containers → Edit** (API permission group `Workers Containers Write`). **Containers Read is insufficient** because the workflow generates push credentials and pushes to `registry.cloudflare.com`. `CLOUDFLARE_ACCOUNT_ID` must name the same account. No zone permission is required. **User → User Details → Read** is optional; without it Wrangler prints a diagnostic about being unable to retrieve the user email, but the build can still push. The workflow preflights the Containers metadata endpoint and generation of a one-minute push credential before the multi-gigabyte build, discarding the credential response without logging it.
 
+The live production Sandbox Durable Object namespace is already attached to the Container application named **`shiba-ai-coworker-sandbox-do`**. Wrangler and Alchemy both require the configured application name to match that attachment before adopting or updating it; do not rename the production container entry without replacing or adopting the existing namespace attachment.
+
 ---
 
 ## Pre-deploy gate (every release)
