@@ -10,6 +10,7 @@ import { FileAppPreview } from "./FileAppPreview";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
 import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
+import { confirmAction } from "../ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
 
 type FolderRow = { id: string; name: string; parent_id?: string | null };
@@ -692,10 +693,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }
 
   function deleteControl(file: KnowledgeFile) {
-    return <button type="button" aria-label={`Delete ${file.name}`} title="Delete file" disabled={busy} onClick={(event) => {
+    return <button type="button" aria-label={`Delete ${file.name}`} title="Delete file" disabled={busy} onClick={async (event) => {
       event.stopPropagation();
-      void mutateFile(file, "DELETE");
-    }} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50">
+      if (await confirmAction({
+        title: `Delete ${file.name}?`,
+        description: "This moves the file to Archived, where you can restore it.",
+        confirmLabel: "Delete",
+      })) await mutateFile(file, "DELETE");
+    }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] hover:text-[var(--danger-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 sm:size-7">
       <Trash2 size={13} />
     </button>;
   }

@@ -703,7 +703,7 @@ const THEME_OPTIONS: {
   { id: "system", label: "System", hint: "Follows OS appearance", glyph: "⌘" },
 ];
 
-/** Appearance — the real next-themes picker the nav rail toggle shares. */
+/** Appearance — the theme picker the nav rail toggle shares. */
 function AppearanceSection(): JSX.Element {
   const { theme, resolvedTheme, setTheme } = useTheme();
   return (
