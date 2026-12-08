@@ -139,6 +139,8 @@ export interface SettingsPanelProps {
   onSelectSection?: (section: string) => void;
   onBack?: () => void;
   onNavigate?: (view: AppNavView) => void;
+  /** The app view this panel sits beside; highlights its directory entry. Defaults to the Settings page. */
+  activeView?: AppNavView;
   scope?: Scope;
   onScopeChange?: (scope: Scope) => void;
   className?: string;
@@ -156,6 +158,7 @@ export function SettingsPanel({
   onSelectSection,
   onBack,
   onNavigate,
+  activeView = "settings",
   scope,
   onScopeChange,
   className = "",
@@ -203,7 +206,7 @@ export function SettingsPanel({
             key={item.view}
             icon={item.icon}
             label={item.label}
-            active={item.view === "settings"}
+            active={item.view === activeView}
             disabled={item.view !== "settings" && !onNavigate}
             onClick={() => {
               if (item.view === "settings") handleSelect("overview");
