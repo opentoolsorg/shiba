@@ -1496,6 +1496,8 @@ export function App(): React.JSX.Element {
     });
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
+    // A staged team task is the completed first-task step; the checklist carries what remains.
+    enableChecklist(draft.workspaceId, true);
     setShowFirstRun(false);
     setMainView("threads");
     setConversationMode("work");
@@ -5135,9 +5137,15 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
-            // Automations are personal-only and Slack installation is team-only; omit steps that
-            // could never finish in the active scope.
-            items={orderChecklistItems(teamFirstChecklist).filter((item) => (teamWorkspaceId ? item.id !== "automations" : item.id !== "slack"))}
+            // Omit steps the viewer could never finish: automations and Remote Access pairing are
+            // personal-only, Slack installation is owner-only, invitations are owner/admin-only.
+            items={orderChecklistItems(teamFirstChecklist).filter((item) => {
+              if (!teamWorkspaceId) return item.id !== "slack";
+              if (item.id === "automations" || item.id === "desktop") return false;
+              if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
+              if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
+              return true;
+            })}
           />
         }
         pendingApprovalCount={
