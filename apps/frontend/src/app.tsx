@@ -1583,6 +1583,11 @@ export function App(): React.JSX.Element {
     text: string;
     onboardingDraft: OnboardingDraftRef | null;
   } | null>(null);
+  const submittedComposerDraft = useRef<{
+    scope: string;
+    text: string;
+    reference: OnboardingDraftRef | null;
+  } | null>(null);
   const flushDraft = useCallback(() => {
     const pending = pendingDraft.current;
     pendingDraft.current = null;
@@ -1601,10 +1606,19 @@ export function App(): React.JSX.Element {
       draftScope.current = composerScope;
       setRestoredComposerScope(composerScope);
       const quick = quickDraft.current?.scope === composerScope ? quickDraft.current : null;
-      const saved = composerScope ? readDraft(composerScope) : "";
+      const submitInFlight = submittedComposerDraft.current?.scope === composerScope;
+      const saved = composerScope && !submitInFlight ? readDraft(composerScope) : "";
       // The handoff joins an unsent draft below it instead of replacing it.
       const withHandoff = saved.trim() && saved !== handoff ? `${saved}\n\n${handoff}` : handoff;
-      const restored = quick ? quick.text : handoff ? withHandoff : keepCurrentTask ? task : saved;
+      const restored = submitInFlight
+        ? ""
+        : quick
+          ? quick.text
+          : handoff
+            ? withHandoff
+            : keepCurrentTask
+              ? task
+              : saved;
       quickDraft.current = null;
       if (composerScope) {
         if (handoff && !quick && initialVideoHandoff.current) {
@@ -1619,13 +1633,16 @@ export function App(): React.JSX.Element {
       if (composerScope && handoff)
         writeDraft(composerScope, restored, null, orchestratorName ?? "");
       setSelectedOnboardingDraftRef(
-        composerScope && !keepCurrentTask && !handoff ? readDraftReference(composerScope) : null,
+        composerScope && !submitInFlight && !keepCurrentTask && !handoff
+          ? readDraftReference(composerScope)
+          : null,
       );
       return;
     }
     if (!composerScope) return;
     if (quickDraft.current?.scope === composerScope && quickDraft.current.text === task)
       quickDraft.current = null;
+    if (task === "" && submittedComposerDraft.current?.scope === composerScope) return;
     const linked = task === selectedOnboardingTaskText.current ? selectedOnboardingDraftRef : null;
     if (selectedOnboardingDraftRef && !linked) setSelectedOnboardingDraftRef(null);
     pendingDraft.current = {
@@ -1665,21 +1682,34 @@ export function App(): React.JSX.Element {
     },
     [],
   );
-  // A submit owns its draft immediately: clear the debounced write too, so even
-  // an instant thread switch cannot resurrect it or erase the next thread's text.
-  const clearComposerForSubmit = useCallback(
-    (scope: string) => {
+  // A submit first preserves the draft it owns. Only a confirmed success may
+  // delete it; while the request is in flight the empty composer is visual state,
+  // not a draft edit to persist.
+  const preserveComposerForSubmit = useCallback(
+    (scope: string, text: string, reference: OnboardingDraftRef | null) => {
       pendingDraft.current = {
         ownerId: orchestratorName ?? "",
         scope,
-        text: "",
-        onboardingDraft: null,
+        text,
+        onboardingDraft: reference,
       };
       flushDraft();
+      submittedComposerDraft.current = { scope, text, reference };
       setTask("");
     },
     [flushDraft, orchestratorName],
   );
+  const finishComposerSubmit = useCallback((scope: string, text: string) => {
+    const submitted = submittedComposerDraft.current;
+    if (submitted?.scope !== scope || submitted.text !== text) return;
+    if (pendingDraft.current?.scope === scope && pendingDraft.current.text === text)
+      pendingDraft.current = null;
+    if (readDraft(scope) === text) writeDraft(scope, "", null);
+    submittedComposerDraft.current = null;
+  }, []);
+  const abandonComposerSubmit = useCallback(() => {
+    submittedComposerDraft.current = null;
+  }, []);
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
@@ -3011,7 +3041,7 @@ export function App(): React.JSX.Element {
         submitFailed.current = false;
         setIsSubmitting(true);
         setNotice(null);
-        clearComposerForSubmit(draftSession);
+        preserveComposerForSubmit(draftSession, draft, activeOnboardingRef);
         try {
           await sendAppToolsWork(
             appToolsContext,
@@ -3020,8 +3050,14 @@ export function App(): React.JSX.Element {
             activeOnboardingRef,
             submissionInput.skillPins,
           );
-          if (submitFailed.current) restoreDraft(draftSession, draft, activeOnboardingRef);
+          if (submitFailed.current) {
+            abandonComposerSubmit();
+            restoreDraft(draftSession, draft, activeOnboardingRef);
+          } else {
+            finishComposerSubmit(draftSession, draft);
+          }
         } catch (error) {
+          abandonComposerSubmit();
           restoreDraft(draftSession, draft, activeOnboardingRef);
           setNotice(
             `App task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
@@ -3034,11 +3070,11 @@ export function App(): React.JSX.Element {
       }
       if (submission.kind === "queue-run") {
         setNotice(null);
-        // Capture and clear before the asynchronous seal/dispatch chain. A thread
-        // switch during either request must never empty the newly shown draft.
+        // Capture and preserve before the asynchronous seal/dispatch chain. A
+        // thread switch during either request must never empty the newly shown draft.
         const draft = task;
         const draftSession = composerScope;
-        clearComposerForSubmit(draftSession);
+        preserveComposerForSubmit(draftSession, draft, activeOnboardingRef);
         // A selected bot is already a configured execution route. Queue it
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
@@ -3076,6 +3112,7 @@ export function App(): React.JSX.Element {
             }
             directSealedEnv = { sealed: sealData.sealed, names: sealData.names, digest: sealData.digest };
           } catch (sealError) {
+            abandonComposerSubmit();
             restoreDraft(draftSession, draft, activeOnboardingRef);
             submitInFlight.current = false;
             setIsSubmitting(false);
@@ -3155,6 +3192,7 @@ export function App(): React.JSX.Element {
               "The server did not return an approval receipt. Retry to recover the same request.",
             );
           runCommand.current = null;
+          finishComposerSubmit(draftSession, draft);
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
           if (executionTargetKind === "repository")
@@ -3180,6 +3218,7 @@ export function App(): React.JSX.Element {
             inspectWork(approvalId, "approval", "approval");
           }
         } catch (error) {
+          abandonComposerSubmit();
           restoreDraft(draftSession, draft, activeOnboardingRef);
           setNotice(
             `Run could not be queued: ${error instanceof Error ? error.message : String(error)}`,
@@ -3190,11 +3229,11 @@ export function App(): React.JSX.Element {
         }
         return;
       }
-      // Capture and clear before the asynchronous seal/send chain for the same
+      // Capture and preserve before the asynchronous seal/send chain for the same
       // thread-switch reason as the direct queue path above.
       const draft = task;
       const draftSession = composerScope;
-      clearComposerForSubmit(draftSession);
+      preserveComposerForSubmit(draftSession, draft, activeOnboardingRef);
       let sealedEnv: SealedEnvironment | null = null;
       const { namedEnvVars } = submission;
       if (namedEnvVars.length > 0) {
@@ -3202,6 +3241,7 @@ export function App(): React.JSX.Element {
         submitInFlight.current = true;
         setIsSubmitting(true);
         const sealFailed = (message: string) => {
+          abandonComposerSubmit();
           restoreDraft(draftSession, draft, activeOnboardingRef);
           submitInFlight.current = false;
           setIsSubmitting(false);
@@ -3260,8 +3300,10 @@ export function App(): React.JSX.Element {
         await chat.sendMessage(message);
         // onError already surfaces chat.error in the notice banner.
         if (submitFailed.current) {
+          abandonComposerSubmit();
           restoreDraft(draftSession, draft, activeOnboardingRef);
         } else {
+          finishComposerSubmit(draftSession, draft);
           saveRepo(submission.target.repoUrl, orchestratorName);
           if (useCloudComputer)
             setComputerDraftScope((scope) => (scope === draftSession ? null : scope));
@@ -3271,6 +3313,7 @@ export function App(): React.JSX.Element {
           refreshRuns();
         }
       } catch (error) {
+        abandonComposerSubmit();
         restoreDraft(draftSession, draft, activeOnboardingRef);
         setNotice(
           `Task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
@@ -3288,7 +3331,9 @@ export function App(): React.JSX.Element {
       appToolsWork,
       appToolsContext,
       activeOnboardingRef,
-      clearComposerForSubmit,
+      abandonComposerSubmit,
+      finishComposerSubmit,
+      preserveComposerForSubmit,
       composerScope,
       composerVisible,
       selectedOnboardingDraftRef,

@@ -3210,6 +3210,7 @@ describe("bot run outputs across a thread switch", () => {
     fireEvent.click(within(composer).getByRole("button", { name: "Add environment variable" }));
     fireEvent.click(within(composer).getByRole("button", { name: "Queue fixture task" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/env-seal"), expect.objectContaining({ method: "POST" })));
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("Write the first brief");
 
     fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
@@ -3217,9 +3218,17 @@ describe("bot run outputs across a thread switch", () => {
     const nextDraft = () => within(nextComposer).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
     fireEvent.change(nextDraft(), { target: { value: "Keep the second brief draft" } });
 
+    fireEvent.click(screen.getByRole("button", { name: /First brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    expect((within(await screen.findByTestId("task-composer")).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: /Second brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
+    expect(nextDraft().value).toBe("Keep the second brief draft");
+
     await act(async () => { releaseSeal(); await sealing; });
     await waitFor(() => expect(queued).toHaveLength(1));
     expect(nextDraft().value).toBe("Keep the second brief draft");
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
     expect(readDraft(composerDraftScope("test-operator", THREAD_B))).toBe("Keep the second brief draft");
   }, 10_000);
