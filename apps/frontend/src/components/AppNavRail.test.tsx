@@ -32,7 +32,12 @@ describe("six-area desktop shell", () => {
   it.each(APP_NAV_ITEMS)("marks the area for $id and exposes its actual destinations", ({ id }) => {
     const onNavigate = vi.fn();
     render(
-      <AppShell activeView={id} onNavigate={onNavigate} pendingApprovalCount={3}>
+      <AppShell
+        activeView={id}
+        onNavigate={onNavigate}
+        pendingApprovalCount={3}
+        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}
+      >
         <AppNavRail activeView={id} onNavigate={onNavigate} />
         <ContextPanel title="Surface controls">
           <button type="button">Existing control</button>
@@ -110,7 +115,8 @@ describe("six-area desktop shell", () => {
       fireEvent.keyDown(more, { key: "ArrowDown" });
     });
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Files", "Extensions", "Automations"]);
+    expect(items.map((item) => item.textContent).filter(Boolean)).toEqual(["Files", "Extensions", "Automations", "Customize rail…"]);
+    expect(screen.getByRole("menuitem", { name: "Pin Files to rail" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Extensions" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("menuitem", { name: "Files" }).getAttribute("aria-current")).toBeNull();
     await act(async () => {

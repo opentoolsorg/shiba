@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { AcpProviderCard, AcpProvidersSnapshot } from "@shiba/shared";
 import { ProvidersView } from "./ProvidersView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
 
 afterEach(() => {
   cleanup();
@@ -52,16 +53,18 @@ function snapshot(connection?: Partial<AcpProviderCard["connection"]>): AcpProvi
 }
 
 describe("ProvidersView sign-in", () => {
-  it("lets the breadcrumb and connection summary wrap independently", async () => {
+  it("leads with the active model while the breadcrumb and count wrap independently", async () => {
     const provider = { ...card({ phase: "connected" }), label: "Gemini (Antigravity)", isDefault: true };
     vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/providers"
       ? { ...snapshot(), defaultProviderId: provider.id, providers: [provider] }
       : { connections: [], connectionOrder: [], purposes: [] })));
     render(<ProvidersView />);
-    const label = await screen.findByText("My default · Gemini (Antigravity)");
-    const header = label.closest("header");
+    const activeModel = await screen.findByTestId("providers-active-model");
+    expect(activeModel.className).toContain("flex-wrap");
+    expect(activeModel.textContent).toContain("Your default model");
+    expect(activeModel.textContent).toContain("Gemini (Antigravity)");
+    const header = screen.getByRole("navigation", { name: "Breadcrumb" }).closest("header");
     expect(header?.classList.contains("flex-wrap")).toBe(true);
-    expect(label.parentElement?.classList.contains("flex-wrap")).toBe(true);
     expect(header?.textContent).toContain("1 of 1 configured");
   });
 
@@ -246,13 +249,17 @@ describe("ProvidersView sign-in", () => {
       return Response.json({ org: "self", defaultProviderId: provider.isDefault ? provider.id : null, providers: [provider] });
     });
     vi.stubGlobal("fetch", fetcher);
-    render(<ProvidersView embedded />);
+    render(<><ProvidersView embedded /><ConfirmHost /></>);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect OpenRouter" }));
     const keyInput = await screen.findByLabelText("OpenRouter API key");
     fireEvent.change(keyInput, { target: { value: "test-credential" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use API credential" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Set as my default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect with API key" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for OpenRouter" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Set as my default" }));
     expect(await screen.findByText("Default")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for OpenRouter" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect OpenRouter" }));
     expect(await screen.findByLabelText("OpenRouter API key")).toBeTruthy();
     expect(
       fetcher.mock.calls.every(([url, init]) => {
@@ -270,7 +277,7 @@ describe("ProvidersView sign-in", () => {
     render(<ProvidersView scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
-    expect(nav.textContent).toContain("Extensions");
+    expect(nav.textContent).toContain("Settings");
     expect(nav.textContent).toContain("Providers");
   });
 
