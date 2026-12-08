@@ -348,7 +348,18 @@ function ScopedCustomAgentsView({
   const templateTrigger = useRef<HTMLButtonElement | null>(null);
   const keepDraftButton = useRef<HTMLButtonElement | null>(null);
   const profileHeading = useRef<HTMLHeadingElement | null>(null);
-  const profileTrigger = useRef<HTMLButtonElement | null>(null);
+  // The card re-mounts when the roster comes back, so the trigger is found again by its accessible name.
+  const profileReturnLabel = useRef<string | null>(null);
+  const wasProfileOpen = useRef(false);
+  useEffect(() => {
+    const open = Boolean(selectedAgentId);
+    if (wasProfileOpen.current && !open && !formOpen && profileReturnLabel.current) {
+      const label = profileReturnLabel.current;
+      const buttons = scroller.current?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [];
+      [...buttons].find((button) => button.getAttribute("aria-label") === label)?.focus({ preventScroll: true });
+    }
+    wasProfileOpen.current = open;
+  }, [selectedAgentId, formOpen]);
   const focusProfile = useRef(false);
   // Only the content area scrolls. Moving between screens starts at its top, and focus never scrolls anything.
   const toTop = useCallback(() => { if (scroller.current) scroller.current.scrollTop = 0; }, []);
@@ -557,7 +568,6 @@ function ScopedCustomAgentsView({
   const closeProfile = () => {
     setSelectedAgentId(null);
     toTop();
-    profileTrigger.current?.focus({ preventScroll: true });
   };
 
   const appliedInitialAgent = useRef<string | null>(null);
@@ -834,7 +844,7 @@ function ScopedCustomAgentsView({
 
   const canChat = (agent: CustomAgentWire) => startingAgentId === null && !busy && (!workspaceId || ["chat", "manage"].includes(callerLevels[agent.id] ?? "none"));
   const openProfile = (agent: CustomAgentWire, trigger: HTMLButtonElement) => {
-    profileTrigger.current = trigger;
+    profileReturnLabel.current = trigger.getAttribute("aria-label");
     focusProfile.current = true;
     setSelectedAgentId(agent.id);
   };
@@ -1251,7 +1261,8 @@ function ScopedCustomAgentsView({
                   <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                     <div className="flex min-w-0 flex-col gap-5">
                       <dl className="grid gap-3 text-xs sm:grid-cols-2">
-                        <div><dt className="text-[var(--muted-foreground-2)]">Coding harness</dt><dd className="break-words font-mono">{selectedAgent.config.harness || "Workspace default"}</dd></div>
+                        <div><dt className="text-[var(--muted-foreground-2)]">Slug</dt><dd className="break-all font-mono">{selectedAgent.slug}</dd></div>
+                    <div><dt className="text-[var(--muted-foreground-2)]">Coding harness</dt><dd className="break-words font-mono">{selectedAgent.config.harness || "Workspace default"}</dd></div>
                         <div><dt className="text-[var(--muted-foreground-2)]">Model</dt><dd className="break-words font-mono">{selectedAgent.config.codingModel || "Workspace default"}</dd></div>
                         <div><dt className="text-[var(--muted-foreground-2)]">Sandbox</dt><dd>{selectedAgent.config.sandboxProvider || "Organization default"}</dd></div>
                         <div><dt className="text-[var(--muted-foreground-2)]">Repository</dt><dd className="break-all">{selectedAgent.config.defaultRepoUrl || "Choose when starting work"}</dd></div>
@@ -1371,11 +1382,8 @@ function ScopedCustomAgentsView({
             </>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">Employees</h1>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-sm text-[var(--muted-foreground-1)]"><ShieldCheck className="size-4 shrink-0" aria-hidden="true" />Every run waits for your approval.</p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="min-w-0 font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">Employees</h1>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
                     <Upload className="size-4" aria-hidden="true" />Import
@@ -1480,10 +1488,10 @@ function ScopedCustomAgentsView({
                                       <MoreHorizontal className="size-4" aria-hidden="true" />
                                     </MenuTrigger>
                                     <MenuContent align="end" className="w-52">
-                                      {!showArchived ? <MenuItem disabled={!manageable} onClick={() => startEdit(agent)}>Edit employee</MenuItem> : null}
-                                      <MenuItem disabled={!manageable} onClick={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}>{showArchived ? "Restore employee" : "Archive employee"}</MenuItem>
+                                      {!showArchived ? <MenuItem value="edit" disabled={!manageable} onSelect={() => startEdit(agent)}>Edit employee</MenuItem> : null}
+                                      <MenuItem value="lifecycle" disabled={!manageable} onSelect={() => void changeLifecycle(agent, showArchived ? "restore" : "archive")}>{showArchived ? "Restore employee" : "Archive employee"}</MenuItem>
                                       <MenuSeparator />
-                                      <MenuItem destructive disabled={!manageable} onClick={() => void confirmDelete(agent)}>Delete employee</MenuItem>
+                                      <MenuItem value="delete" destructive disabled={!manageable} onSelect={() => void confirmDelete(agent)}>Delete employee</MenuItem>
                                     </MenuContent>
                                   </Menu>
                                 </div>

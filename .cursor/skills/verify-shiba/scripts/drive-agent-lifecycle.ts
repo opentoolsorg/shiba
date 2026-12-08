@@ -61,15 +61,24 @@ async function json(path) {
   assert(response.ok(), `GET ${path} returned ${response.status()}: ${await response.text()}`);
   return response.json();
 }
-const card = () => page.locator("li").filter({ hasText: slug }).first();
+/** Edit, Archive/Restore and Delete live in the card's ⋯ menu. */
+async function cardAction(action) {
+  await page.getByRole("button", { name: `More actions for ${name}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+/** An employee's threads are listed on its profile. */
+async function profileThreads() {
+  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
+  return page.getByRole("list", { name: `${name} threads`, exact: true });
+}
 async function directory(archived = false) {
   await page.goto(new URL("/app/", base).href);
   await openAppView(page, "Roster");
-  await page.getByRole("button", { name: archived ? "Archived employees" : "Active employees", exact: true }).click();
+  await page.getByRole("tab", { name: archived ? "Archived" : "Active", exact: true }).click();
 }
 async function editProfile(version) {
   await directory();
-  await card().getByRole("button", { name: "Edit employee", exact: true }).click();
+  await cardAction("Edit employee");
   await page.getByLabel(/^Instructions/).fill(instructions(version));
   await page.getByLabel("Coding model", { exact: true }).fill(version === 3 ? "openai/gpt-6-sol" : model);
   const savedResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}`) && response.request().method() === "PATCH");
@@ -99,6 +108,7 @@ async function assertThreadProfile() {
 
 try {
   await directory();
+  await page.getByRole("button", { name: "Hire employee", exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabel("Slug", { exact: true }).fill(slug);
   await page.getByLabel("Name", { exact: true }).fill(name);
@@ -130,7 +140,7 @@ try {
   const persisted = await json(`/api/custom-agents/${agentId}`);
   assert.deepEqual(persisted.agent.config, edited.config);
   await page.reload();
-  await card().getByRole("button", { name: "Edit employee", exact: true }).click();
+  await cardAction("Edit employee");
   assert.equal(await page.getByLabel("Coding model", { exact: true }).inputValue(), model);
   assert.equal(await page.getByLabel(/^Instructions/).inputValue(), instructions(2));
   passed("Edit to version 2 and verify profile controls survive refresh");
@@ -138,7 +148,7 @@ try {
   stage = "thread";
   await directory();
   const sessionResponse = page.waitForResponse((response) => response.url().endsWith("/api/sessions") && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).click();
+  await page.getByRole("button", { name: `Chat with ${name}`, exact: true }).click();
   const sessionCreated = await sessionResponse;
   assert.equal(sessionCreated.status(), 201, await sessionCreated.text());
   const { session } = await sessionCreated.json();
@@ -152,7 +162,7 @@ try {
     new URL(response.url()).pathname === `/api/sessions/${encodeURIComponent(sessionId)}/resume` &&
     response.request().method() === "POST",
   );
-  await card().getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: name }).first().click();
+  await (await profileThreads()).getByRole("button").filter({ hasText: name }).first().click();
   assert.equal((await resumeResponse).status(), 200, "Reopening a bot conversation must resume its named session");
   await assertThreadProfile();
   passed("Launch a bot conversation and reopen it from the bot's own thread history");
@@ -287,19 +297,19 @@ try {
   stage = "archive";
   await directory();
   const archiveResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/archive`) && response.request().method() === "POST");
-  await page.getByRole("button", { name: `Archive employee ${name}`, exact: true }).click();
+  await cardAction("Archive employee");
   assert.equal((await archiveResponse).status(), 200);
-  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Archived employees", exact: true }).click();
+  await page.getByRole("button", { name: `Chat with ${name}`, exact: true }).waitFor({ state: "hidden" });
+  await page.getByRole("tab", { name: "Archived", exact: true }).click();
   await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).waitFor();
-  assert.equal(await card().getByRole("button", { name: `Launch employee ${name}`, exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: `Chat with ${name}`, exact: true }).count(), 0);
   const forbiddenSession = await page.request.post(new URL("/api/sessions", base).href, { headers: { origin: base.origin }, data: { name: "must not exist", metadata: { customAgentId: agentId } } });
   assert([404, 409].includes(forbiddenSession.status()), `Archived profile admitted a new thread: ${forbiddenSession.status()}`);
   const forbiddenRun = await page.request.post(new URL(`/api/runs?session=${sessionId}`, base).href, { headers: { origin: base.origin }, data: { task: "must not execute", customAgentId: agentId } });
   assert([404, 409].includes(forbiddenRun.status()), `Archived profile admitted a new run: ${forbiddenRun.status()}`);
   const oldThread = await json(`/api/sessions/${sessionId}`);
   assert.equal(oldThread.session.metadata.customAgentId, agentId);
-  await card().getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: name }).first().click();
+  await (await profileThreads()).getByRole("button").filter({ hasText: name }).first().click();
   await selectRepositoryTask(page);
   passed("Archive blocks new threads and runs while preserving access to the existing conversation");
 
@@ -308,8 +318,8 @@ try {
   const restoreResponse = page.waitForResponse((response) => response.url().endsWith(`/api/custom-agents/${agentId}/restore`) && response.request().method() === "POST");
   await page.getByRole("button", { name: `Restore employee ${name}`, exact: true }).click();
   assert.equal((await restoreResponse).status(), 200);
-  await page.getByRole("button", { name: "Active employees", exact: true }).click();
-  await page.getByRole("button", { name: `Launch employee ${name}`, exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Active", exact: true }).click();
+  await page.getByRole("button", { name: `Chat with ${name}`, exact: true }).waitFor();
   const restored = await json(`/api/custom-agents/${agentId}`);
   assert.equal(restored.agent.version, 3);
   assert.equal(restored.agent.config.instructions, instructions(3));

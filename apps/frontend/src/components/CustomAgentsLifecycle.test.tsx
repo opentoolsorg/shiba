@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CustomAgentsView, type CustomAgentWire } from "./CustomAgentsView";
 
 const agent: CustomAgentWire = {
@@ -12,12 +12,22 @@ const agent: CustomAgentWire = {
 const connections = [{ id: "google-ready", label: "Google workspace", service: "google", status: "ready" as const }];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+/** Card actions other than Chat and Open live in the card's ⋯ menu. */
+async function chooseCardAction(employeeName: string, action: string) {
+  const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
+  trigger.focus();
+  await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: action })); });
+}
+
 it("saves selected model and ready connection from the creation form", async () => {
   const request = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST"
     ? Response.json({ agent }, { status: 201 }) : Response.json({ agents: [] }));
   vi.stubGlobal("fetch", request);
   render(<CustomAgentsView connections={connections} modelSuggestions={["google/model-a"]} />);
   await screen.findByText("No employees");
+  expect(screen.queryByLabelText("Name", { exact: true })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
   fireEvent.change(screen.getByLabelText("Slug", { exact: true }), { target: { value: "reviewer" } });
   fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Reviewer" } });
   fireEvent.change(screen.getByLabelText("Instructions", { exact: true }), { target: { value: "Inspect changes" } });
@@ -34,7 +44,7 @@ it("preserves saved settings while clearing an optional model during edit", asyn
     ? Response.json({ agent: { ...agent, version: 4 } }) : Response.json({ agents: [agent] }));
   vi.stubGlobal("fetch", request);
   render(<CustomAgentsView connections={connections} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
+  await chooseCardAction("Reviewer", "Edit employee");
   fireEvent.change(screen.getByLabelText("Coding model", { exact: true }), { target: { value: "" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText("Employee updated.");
@@ -52,7 +62,7 @@ it("keeps conflicting edits until the user explicitly reloads the latest version
     return Response.json({ agents: [agent] });
   }));
   render(<CustomAgentsView />);
-  fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
+  await chooseCardAction("Reviewer", "Edit employee");
   fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "My unsaved draft" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText(/Your draft is preserved/);
@@ -75,15 +85,20 @@ it("archives and restores profiles without offering execution from the archived 
   });
   vi.stubGlobal("fetch", request);
   render(<CustomAgentsView onStartThread={vi.fn()} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Archive employee Reviewer" }));
+  await chooseCardAction("Reviewer", "Archive employee");
   await screen.findByText(/Employee archived/);
-  fireEvent.click(screen.getByRole("button", { name: "Archived employees" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
   await screen.findByRole("button", { name: "Restore employee Reviewer" });
-  expect(screen.queryByRole("button", { name: "Launch employee Reviewer" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Edit employee" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Chat with Reviewer" })).toBeNull();
+  const trigger = screen.getByRole("button", { name: "More actions for Reviewer" });
+  trigger.focus();
+  await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+  expect(screen.queryByRole("menuitem", { name: "Edit employee" })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Restore employee" })).toBeTruthy();
+  await act(async () => { fireEvent.keyDown(document.activeElement ?? trigger, { key: "Escape" }); });
   fireEvent.click(screen.getByRole("button", { name: "Restore employee Reviewer" }));
   await screen.findByText("Employee restored.");
-  fireEvent.click(screen.getByRole("button", { name: "Active employees" }));
-  await screen.findByRole("button", { name: "Launch employee Reviewer" });
+  fireEvent.click(screen.getByRole("tab", { name: "Active" }));
+  await screen.findByRole("button", { name: "Chat with Reviewer" });
   expect(request.mock.calls.filter(([, init]) => init?.method === "DELETE")).toHaveLength(0);
 });

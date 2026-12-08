@@ -292,10 +292,10 @@ describe("app Work and Threads routing", () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-new/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/thread-budget/resume", expect.anything());
-    expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
 
     fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
-    expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
   });
 
   it("shows the same workspace, area and item breadcrumb above a view that has no header of its own", async () => {
@@ -329,7 +329,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Your employee roster" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
     expect(screen.queryByText(/What should .+ work on\?/)).toBeNull();
   });
 
@@ -1214,7 +1214,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByText(/What should Shiba work on\?/);
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
     expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
     fireEvent.click(rail.getByRole("button", { name: "Work" }));
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/What should Shiba work on\?/);
@@ -1948,7 +1948,7 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/settings/?section=account");
     render(<App />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Back to app" }))[0]!);
-    await screen.findByRole("heading", { name: "Your employee roster" });
+    await screen.findByRole("heading", { level: 1, name: "Employees" });
     expect(window.location.pathname).toBe("/custom-agents/");
     await openSettingsFromAccountMenu();
     await screen.findAllByRole("button", { name: "Back to app" });
@@ -1977,7 +1977,7 @@ describe("app Work and Threads routing", () => {
       return Response.json({ agents: hired ? [builder, scout] : [builder] });
     }));
     render(<App />);
-    await screen.findByRole("heading", { name: "Your employee roster" });
+    await screen.findByRole("heading", { level: 1, name: "Employees" });
     const builderNewThread = await screen.findByRole("button", { name: `New thread with ${builder.config.name}` }) as HTMLButtonElement;
     await waitFor(() => expect(builderNewThread.disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
