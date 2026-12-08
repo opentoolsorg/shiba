@@ -52,6 +52,7 @@ export function markChecklistDone(scope: string, id: ChecklistItemId) {
   writeChecklist(scope, { ...current, enabled, done: [...new Set<ChecklistItemId>([...current.done, id])] });
 }
 
-export function checklistVisible(state: ChecklistState, derivedDone: readonly ChecklistItemId[]): boolean {
-  return state.enabled && !state.dismissed && new Set([...state.done, ...derivedDone]).size < CHECKLIST_ITEMS.length;
+export function checklistVisible(state: ChecklistState, derivedDone: readonly ChecklistItemId[], items: readonly typeof CHECKLIST_ITEMS[number][] = CHECKLIST_ITEMS): boolean {
+  const done = new Set([...state.done, ...derivedDone]);
+  return state.enabled && !state.dismissed && items.some((item) => !done.has(item.id));
 }

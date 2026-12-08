@@ -182,7 +182,7 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
+import { CHECKLIST_ITEMS, enableChecklist, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
@@ -5122,6 +5122,8 @@ export function App(): React.JSX.Element {
             scope={checklistScope}
             derivedDone={checklistDerived}
             onOpenItem={openChecklistItem}
+            // Automations are personal-only; inside a team workspace the step could never finish there.
+            items={teamWorkspaceId ? CHECKLIST_ITEMS.filter((item) => item.id !== "automations") : undefined}
           />
         }
         pendingApprovalCount={
