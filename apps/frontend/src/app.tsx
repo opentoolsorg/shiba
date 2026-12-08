@@ -175,7 +175,7 @@ import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
-import { CHECKLIST_ITEMS, enableChecklist, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
+import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -183,7 +183,6 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { useProjectWorkspaceRoute } from "./project-links";
-import { CHECKLIST_ITEMS, enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
  * Complete End-to-End Shiba Dashboard.
