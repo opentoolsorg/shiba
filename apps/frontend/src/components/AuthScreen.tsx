@@ -95,6 +95,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   const [invitationToken, setInvitationToken] = useState(initialInvitation);
   const [invitationPolicy, setInvitationPolicy] = useState<{ enabled: boolean; reason?: string } | null>(null);
   const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationResent, setVerificationResent] = useState(false);
   const [socialProviders, setSocialProviders] = useState<SocialProvider[]>([]);
   const [socialPending, setSocialPending] = useState<SocialProvider | null>(null);
   const [sso, setSso] = useState<SocialProviderStatus["sso"]>();
@@ -210,6 +211,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   if (mode === "forgot") return submitForgot(event);
   if (mode === "reset") return submitReset(event);
     setError(null);
+    setVerificationResent(false);
     setPending(true);
     const headers: Record<string, string> = {};
     if (mode === "signup" && setupToken.trim() !== "") {
@@ -244,6 +246,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             ),
       );
       if (result.error) {
+        if (mode === "signin" && result.error.code === "EMAIL_NOT_VERIFIED") setVerificationPending(true);
         setError(
           result.error.message ??
             (mode === "signup"
@@ -412,17 +415,20 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             </p>
           ) : null}
           {verificationPending ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
-            Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself.
+            {mode === "signin"
+              ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
+              : "Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself."}
           </p> : null}
           {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-[var(--border-1)] px-4 text-sm text-[var(--text-link)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60"
             onClick={() => {
-              setPending(true); setError(null);
+              setPending(true); setError(null); setVerificationResent(false);
               void withAuthTimeout(fetch("/api/auth/send-verification-email", { method: "POST",
                 headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.trim(), callbackURL: "/app/?email_verified=1" }) }))
-                .then((response) => { if (!response.ok) setError("Verification could not be sent. Ask your workspace owner to check the invitation and email setup."); })
+                .then((response) => { if (response.ok) setVerificationResent(true); else setError(response.status === 429 ? "Too many requests. Wait a minute before sending another verification email." : "Verification could not be sent. Ask your workspace owner to check the invitation and email setup."); })
                 .catch(() => setError("The verification service did not answer. Try again."))
                 .finally(() => setPending(false));
             }}>Resend verification email</button> : null}
+          {verificationPending && verificationResent ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">If this address needs verification, an email is on its way.</p> : null}
           <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}

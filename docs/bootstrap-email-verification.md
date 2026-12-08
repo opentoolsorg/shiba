@@ -13,6 +13,16 @@ send bootstrap email. The sender must be configured with `SEND_EMAIL`, a verifie
 `BETTER_AUTH_VERIFICATION_FROM`, and a canonical root HTTPS `BETTER_AUTH_URL`.
 Bootstrap delivery does not require invitation enrollment to be enabled.
 
+Once invitation enrollment is enabled, Better Auth requires a verified email for
+every account, so an unverified bootstrap owner is refused at sign-in
+(`EMAIL_NOT_VERIFIED`). The sign-in screen then offers **Resend verification
+email**, which posts to the standard `/api/auth/send-verification-email`. For a
+bootstrap account, and only while verification is required, that route sends the
+same fragment link below to the owner's own stored address. It answers the same
+for unknown, verified or invited addresses, uses the one-per-minute and
+five-per-hour per-account limits, and is also limited per client IP. While
+enrollment is off, that route sends nothing for bootstrap.
+
 The email link uses a fragment:
 
 ```text

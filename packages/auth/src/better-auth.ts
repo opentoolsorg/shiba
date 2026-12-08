@@ -21,7 +21,7 @@
 // Worker startup pushed deploys past the startup CPU limit.
 import { getSsoConfig, isSsoEmailAllowed, type SsoEnv } from "./sso.js";
 export { getSsoConfig, isSsoEmailAllowed } from "./sso.js";
-import { handleBootstrapVerification, type BootstrapVerificationAdapter } from "./bootstrap-verification.js";
+import { handleBootstrapVerification, sendBootstrapVerificationLink, type BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 export type { BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 import {
   readBetterAuthAccountPolicy, recordBetterAuthAccountPolicy,
@@ -110,7 +110,7 @@ export async function ensureBetterAuthSchema(env: {
 type BetterAuthInstance = ReturnType<typeof createBetterAuth>;
 const instances = new WeakMap<BetterAuthLaneEnv, Map<BetterAuthEnrollmentAdapter | undefined, BetterAuthInstance>>();
 const AUTH_OPERATION_HEADER = "x-shiba-internal-auth-operation";
-const deliveryOperations = new Map<string, { failed: boolean }>();
+const deliveryOperations = new Map<string, { failed: boolean; bootstrapVerification?: BootstrapVerificationAdapter }>();
 
 // Local dev origins: the vite dev server (:5173) proxies /api to wrangler
 // (:8788, sometimes :8787), so the browser's Origin differs from the
@@ -362,7 +362,7 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
-      // Invited enrollment turns this on; bootstrap stays compatible until verified.
+      // Invited enrollment turns this on for every account; an unverified bootstrap owner recovers through a resent verification link.
       requireEmailVerification: enrollment?.enabled === true,
       minPasswordLength: 8,
       revokeSessionsOnPasswordReset: true,
@@ -395,8 +395,14 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
       sendVerificationEmail: async ({ user, url }, request) => {
         try {
           const policy = await readBetterAuthAccountPolicy(env.AGENT_AUDIT!, user.id);
-          // Bootstrap remains compatible and never sends an unsolicited verification.
-          if (policy?.kind === "bootstrap") return;
+          if (policy?.kind === "bootstrap") {
+            // Only while verification is required (that is when an unverified owner is locked out), to the
+            // owner's own address, through the bootstrap link flow (rate limited per account).
+            if (enrollment?.enabled) await sendBootstrapVerificationLink(env as { AGENT_AUDIT: D1Database; BETTER_AUTH_SECRET: string; BETTER_AUTH_URL?: string },
+              deliveryOperations.get(request?.headers.get(AUTH_OPERATION_HEADER) ?? "")?.bootstrapVerification,
+              { accountId: user.id, email: policy.email });
+            return;
+          }
           if (!policy || !enrollment?.enabled || !policy.invitationId || !policy.workspaceId ||
             !await enrollment.isEnrollmentCurrent({ invitationId: policy.invitationId,
               workspaceId: policy.workspaceId, email: policy.email })) throw new Error("Verification unavailable.");
@@ -522,7 +528,7 @@ export async function handleBetterAuth(
       { status: 503 },
     );
   }
-  const operationId = crypto.randomUUID(), delivery = { failed: false };
+  const operationId = crypto.randomUUID(), delivery: { failed: boolean; bootstrapVerification?: BootstrapVerificationAdapter } = { failed: false, bootstrapVerification };
   deliveryOperations.set(operationId, delivery);
   try {
     return await withDeadline(
