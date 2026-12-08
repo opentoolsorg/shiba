@@ -28,6 +28,15 @@ export type WorkViewMode = WorkHeaderViewMode;
 
 const ambiguityNotice = "This approval is claimed by more than one run, so Work won't open either one. Compare them from the board.";
 
+function workTargetLabel({ executionTarget, repoUrl }: Pick<StoredApproval, "executionTarget" | "repoUrl">): string {
+  if (executionTarget?.kind === "artifact-workspace") {
+    return executionTarget.workspaceName ? `Artifact workspace · ${executionTarget.workspaceName}` : "Artifact workspace";
+  }
+  if (executionTarget?.kind === "connected-app") return "Connected app";
+  const repository = executionTarget?.repoUrl ?? repoUrl;
+  return repository?.trim() ? parseRepoName(repository) : "";
+}
+
 export interface WorkTask {
   id: string;
   kind: WorkTaskKind;
@@ -321,7 +330,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     const map = new Map<string, WorkTask>();
     for (const a of storedApprovals) {
       if (a.status !== "pending") continue;
-      map.set(`approval-${a.approvalId}`, { id: a.approvalId, kind: "approval", title: a.task || "Pending approval request", repo: parseRepoName(a.repoUrl) || "", group: "needs-approval", stateLabel: "Needs approval", updatedAt: a.createdAt, routine: a.routine });
+      map.set(`approval-${a.approvalId}`, { id: a.approvalId, kind: "approval", title: a.task || "Pending approval request", repo: workTargetLabel(a), group: "needs-approval", stateLabel: "Needs approval", updatedAt: a.createdAt, routine: a.routine });
     }
     // Chat approval metadata has no timestamp or repository; keep unknown values undated.
     for (const p of pendingApprovals) {
@@ -331,7 +340,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     for (const r of runs) {
       if (r.archivedAt !== undefined) continue;
       const group: WorkTask["group"] = r.status === "pending" ? "queued" : r.status === "running" ? "running" : r.status !== "completed" ? "attention" : r.pullUrl ? "pr-open" : "done";
-      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: parseRepoName(r.repoUrl) || "", group, stateLabel: isBudgetHeldRun(r) ? runVisibilityLabel(r) : group === "attention" ? statusLabel(r.status) : STATUS_GROUPS.find((g) => g.id === group)!.name, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine });
+      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: workTargetLabel(r), group, stateLabel: isBudgetHeldRun(r) ? runVisibilityLabel(r) : group === "attention" ? statusLabel(r.status) : STATUS_GROUPS.find((g) => g.id === group)!.name, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine });
     }
     const runIds = new Set(runs.map((r) => r.runId));
     for (const s of sessions) {
@@ -365,7 +374,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       id: approval.approvalId,
       kind: "approval",
       title: approval.task || "Decided approval",
-      repo: parseRepoName(approval.repoUrl) || "",
+      repo: workTargetLabel(approval),
       group: rejected ? "attention" : "done",
       stateLabel: rejected ? "Rejected" : "Approved",
       createdAt: approval.createdAt,
