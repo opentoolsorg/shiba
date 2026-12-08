@@ -1523,6 +1523,8 @@ export function App(): React.JSX.Element {
     });
     setSharedHandoffId(undefined);
     setSharedEmployeeId(undefined);
+    // A staged team task is the completed first-task step; the checklist carries what remains.
+    enableChecklist(draft.workspaceId, true);
     setShowFirstRun(false);
     setMainView("threads");
     setConversationMode("work");
@@ -2049,12 +2051,16 @@ export function App(): React.JSX.Element {
   }, [checklistScope, draftTaskPrepared]);
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
+  const setupDismissedAt = firstRunProgress?.dismissedAt ?? null;
   useEffect(() => {
     // Only credit progress owned by the current orchestrator; a stale snapshot from the previous
-    // workspace must not enable or complete the new workspace's checklist.
-    if (checklistScope && draftPreparedAt !== null && firstRunProgressOwner === orchestratorName)
-      enableChecklist(checklistScope, true);
-  }, [checklistScope, draftPreparedAt, firstRunProgressOwner, orchestratorName]);
+    // workspace must not enable or complete the new workspace's checklist. Personal progress never
+    // credits a team workspace: team completion comes from staging a verified team task.
+    if (!checklistScope || teamWorkspaceId || firstRunProgressOwner !== orchestratorName) return;
+    if (draftPreparedAt !== null) enableChecklist(checklistScope, true);
+    // A saved dismissal from before the checklist existed still counts as skipping setup.
+    else if (setupDismissedAt !== null) enableChecklist(checklistScope, false);
+  }, [checklistScope, teamWorkspaceId, draftPreparedAt, setupDismissedAt, firstRunProgressOwner, orchestratorName]);
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
@@ -5024,14 +5030,6 @@ export function App(): React.JSX.Element {
   // Inside the desktop shell the step is already satisfied by definition.
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
-  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
-    // Automations are personal-only and Slack installation is owner-only in a team.
-    if (teamWorkspaceId && item.id === "automations") return false;
-    if (item.id === "slack" && (!teamWorkspaceId || teamWorkspace?.membership.role !== "owner")) return false;
-    // Invited members cannot use the personal provider setup surface.
-    if (item.id === "provider" && restrictedTeamMember) return false;
-    return true;
-  });
   const openChecklistItem = (id: ChecklistItemId) => {
     if (id === "first-task") openFirstRun();
     else if (id === "invite") openView("team");
@@ -5047,6 +5045,29 @@ export function App(): React.JSX.Element {
     roomRoute.clearForWorkspaceSelection(id);
     teamDirectory.selectWorkspace(id);
   };
+  // Omit steps the viewer could never finish: automations and Remote Access pairing are
+  // team-hidden, Slack installation is owner-only, invitations are owner/admin-only,
+  // and invited members cannot use the personal provider setup surface.
+  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
+    if (!teamWorkspaceId) {
+      if (item.id === "slack") return false;
+    } else {
+      if (item.id === "automations" || item.id === "desktop") return false;
+      if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
+      if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
+    }
+    if (item.id === "provider" && restrictedTeamMember) return false;
+    return true;
+  });
+  // One checklist element for both rails; the mobile sheet gets the same get-started presence.
+  const onboardingChecklist = (
+    <OnboardingChecklist
+      scope={checklistScope}
+      derivedDone={checklistDerived}
+      onOpenItem={openChecklistItem}
+      items={checklistItems}
+    />
+  );
   return (
     <AppShell
       activeView={railActiveView}
@@ -5082,14 +5103,7 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        checklist={
-          <OnboardingChecklist
-            scope={checklistScope}
-            derivedDone={checklistDerived}
-            onOpenItem={openChecklistItem}
-            items={checklistItems}
-          />
-        }
+        checklist={onboardingChecklist}
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
@@ -5146,6 +5160,7 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
+              checklist={onboardingChecklist}
               onOpenRoster={() => {
                 openView("custom-agents");
                 setMobileNavOpen(false);
@@ -5386,6 +5401,9 @@ export function App(): React.JSX.Element {
                 }))}
                 onClose={() => setRepeatSource(null)}
                 onCreated={() => {
+                  // A created routine is the same real completion signal as a saved automation.
+                  if (checklistScope) markChecklistDone(checklistScope, "automations");
+                  if (orchestratorName) markChecklistDone(orchestratorName.trim().toLowerCase(), "automations");
                   setNotice("Routine created. Find it in Tasks → Routines.");
                   refreshRuns();
                 }}

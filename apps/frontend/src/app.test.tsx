@@ -1607,16 +1607,16 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 6 done" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 5 done" }));
     fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
     await waitFor(() => expect(window.location.pathname).toBe("/work/"));
     await screen.findByRole("textbox", { name: "Write a task…" });
-    await screen.findByRole("button", { name: "Get started, 1 of 6 done" });
+    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
     await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
 
     await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/Chat with your team/);
-    await screen.findByRole("button", { name: "Get started, 1 of 6 done" });
+    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
   });
 
   it("does not carry personal first-task completion into a team checklist", async () => {
@@ -1708,7 +1708,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
     await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
     expect(readChecklist(id).done).not.toContain("first-task");
-    await screen.findByRole("button", { name: /Get started, 0 of 6 done/ });
+    await screen.findByRole("button", { name: /Get started, 0 of 5 done/ });
   });
 
   it("omits owner-only Slack and blocked provider steps for invited team members", async () => {
@@ -1728,12 +1728,15 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 4 done" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 2 done" }));
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
-    expect(within(dialog).getByRole("button", { name: /Invite a teammate/ })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: /Prepare your first task/ })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: /Set up an employee/ })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Invite a teammate/ })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Connect Slack/ })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Connect a provider/ })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Create an automation/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Connect a computer/ })).toBeNull();
   });
 
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
@@ -2690,7 +2693,6 @@ describe("first-run setup reminders", () => {
     expect(desktopItem.querySelector(".line-through")).not.toBeNull();
     delete window.shibaDesktop;
   });
-
 
   it("opens an offered review directly even when the saved position is earlier", async () => {
     const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
