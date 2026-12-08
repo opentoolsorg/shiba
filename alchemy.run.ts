@@ -95,7 +95,9 @@ const stage = process.env.ALCHEMY_STAGE;
 const isPreview = /^pr-[1-9]\d*$/.test(stage ?? "");
 const isLiveStage = stage === undefined || LIVE_STAGE.test(stage);
 const workerName = isLiveStage ? "shiba-ai-coworker" : `shiba-ai-coworker-${stage}`;
-const containerName = isLiveStage ? "shiba-ai-coworker-sandbox" : `shiba-ai-coworker-sandbox-${stage}`;
+// The live Sandbox namespace already owns `shiba-ai-coworker-sandbox-do`; both
+// deploy paths must use that exact application name to adopt it.
+const containerName = isLiveStage ? "shiba-ai-coworker-sandbox-do" : `shiba-ai-coworker-sandbox-${stage}`;
 // Only the exact live stage adopts existing names; previews suffix every store.
 const resSuffix = isLiveStage ? "" : `-${stage}`;
 // Stage segments must still form valid Worker names (lowercase, digits,
