@@ -197,11 +197,16 @@ function main() {
     for (const problem of imageProblems) console.error(`  ${problem}`);
     process.exit(1);
   }
-  const durableProblems = durableObjectProblems(dogfood);
-  if (durableProblems.length) {
-    console.error("wrangler.dogfood.jsonc Durable Object flow drift:");
-    for (const problem of durableProblems) console.error(`  ${problem}`);
-    process.exit(1);
+  for (const [path, cfg] of [
+    ["wrangler.jsonc", main],
+    ["wrangler.dogfood.jsonc", dogfood],
+  ] as const) {
+    const durableProblems = durableObjectProblems(cfg);
+    if (durableProblems.length) {
+      console.error(`${path} Durable Object flow drift:`);
+      for (const problem of durableProblems) console.error(`  ${problem}`);
+      process.exit(1);
+    }
   }
   console.log(`dogfood bindings: ${dogfoodNames.size} names aligned with wrangler.jsonc`);
 }
