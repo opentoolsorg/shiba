@@ -211,6 +211,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     .filter((folder) => (folder.parent_id ?? null) === (folderId || null))
     .sort((left, right) => left.name.localeCompare(right.name)), [folders, folderId]);
 
+  const nameNeedle = searchOpen ? query.trim().toLowerCase() : "";
+  const shownFolders = nameNeedle ? childFolders.filter((folder) => folder.name.toLowerCase().includes(nameNeedle)) : childFolders;
+  const shownFiles = nameNeedle ? files.filter((file) => file.name.toLowerCase().includes(nameNeedle)) : files;
+
   function updateFileQuery(fileId: string | null) {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
@@ -1128,14 +1132,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             </ul> : null}
             {layout === "list" ? (
               <ul className="space-y-0.5 text-sm">
-                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
+                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
                   <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
                   <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
                     <span className="block truncate">{folder.name}</span>
                   </button>
                   <span className="shrink-0 text-xs text-[var(--muted-light)]">Folder</span>
                 </li>)}
-                {files.map((file) => {
+                {shownFiles.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
@@ -1156,7 +1160,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
               </ul>
             ) : (
               <ul className="columns-1 gap-4 gap-x-4 sm:columns-2 lg:columns-3 xl:columns-4">
-                {childFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card transition-shadow hover:shadow-overlay">
+                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card transition-shadow hover:shadow-overlay">
                   <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="block w-full text-left">
                     <span className="flex h-28 items-center justify-center bg-[var(--panel)]">
                       <span className="inline-flex size-16 items-center justify-center rounded-lg bg-amber-100 shadow-card dark:bg-amber-950/45"><Folder size={36} className="text-amber-700 dark:text-amber-300" /></span>
@@ -1167,7 +1171,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                     </span>
                   </button>
                 </li>)}
-                {files.map((file) => {
+                {shownFiles.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
@@ -1189,7 +1193,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {(showArchived ? !files.length : !files.length && !childFolders.length) ? <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span></div> : null}
+            {(showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)]">Clear search</button> : null}</div> : null}
             {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
