@@ -1995,6 +1995,10 @@ export function App(): React.JSX.Element {
     [updateFirstRunProgress],
   );
   const checklistScope = teamWorkspaceId || orchestratorName;
+  const checklistScopes = useMemo(
+    () => [...new Set([checklistScope ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean))],
+    [checklistScope, orchestratorName],
+  );
   // First-task completion means a prepared task: saving any answer already assigns a draft ID,
   // so the draft's ID alone must never count as a started task.
   const draftTaskPrepared = firstRunProgress?.draftTask?.preparedAt != null;
@@ -5553,7 +5557,7 @@ export function App(): React.JSX.Element {
               !["team", "providers", "memory"].includes(mainView) ? (
               <TeamWorkspaceView
                 actorId={orchestratorName?.trim().toLowerCase() ?? null}
-                checklistScopes={[checklistScope ?? "", orchestratorName ?? ""].filter(Boolean)}
+                checklistScopes={checklistScopes}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
@@ -6954,7 +6958,7 @@ export function App(): React.JSX.Element {
                 selectedAutomationId={selectedAutomationId}
                 onSelectAutomation={setSelectedAutomationId}
                 onAutomationsChange={setAutomationList}
-                checklistScopes={[checklistScope ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean)}
+                checklistScopes={checklistScopes}
               />
             ) : mainView === "swarm" ? (
               <SwarmDeskView
@@ -7051,7 +7055,7 @@ export function App(): React.JSX.Element {
             ) : mainView === "team" ? (
               <TeamWorkspaceView
                 actorId={signedIn ? (orchestratorName?.trim().toLowerCase() ?? null) : null}
-                checklistScopes={[checklistScope ?? "", orchestratorName ?? ""].filter(Boolean)}
+                checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceCreateOpen ? undefined : teamWorkspaceId || undefined}
                 invitationToken={invitationToken}
                 onOpenAgents={() => openView("custom-agents")}

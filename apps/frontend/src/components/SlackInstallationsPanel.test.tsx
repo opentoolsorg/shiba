@@ -24,6 +24,13 @@ describe("scoped Slack installation management",()=>{
     const link=await screen.findByRole("link",{name:"Open Slack authorization"});expect(link.getAttribute("href")).toBe(authorize());expect(link.getAttribute("rel")).toBe("noopener noreferrer");expect(fetcher).toHaveBeenCalledTimes(2);
     expect(screen.getByText(/does not grant employee execution/)).toBeTruthy();
   });
+  it("credits the team checklist when an installation is already active",async()=>{
+    const state=slackInstallationFixture();state.installations[0]!.state="active";state.installations[0]!.canActivate=false;state.installations[0]!.canRefresh=true;
+    render(<SlackInstallationsPanel workspaceId={state.workspaceId} actorId={state.actorId} client={new SlackInstallationsClient(state.workspaceId,state.actorId,async()=>Response.json(state))}/>);
+    await screen.findByText(/T123 · active/);
+    expect(readChecklist(state.workspaceId).done).toContain("slack");
+    expect(readChecklist(state.actorId).done).not.toContain("slack");
+  });
   it("requires a separate exact pending-install review and cannot auto-activate",async()=>{
     const state=slackInstallationFixture(),fetcher=vi.fn(async(_url:RequestInfo|URL,init?:RequestInit)=>{const value=structuredClone(state);if(init?.method==="POST"){value.installations[0]!.state="active";value.installations[0]!.canActivate=false;}return Response.json(value);});
     render(<SlackInstallationsPanel workspaceId={state.workspaceId} actorId={state.actorId} client={new SlackInstallationsClient(state.workspaceId,state.actorId,fetcher)}/>);

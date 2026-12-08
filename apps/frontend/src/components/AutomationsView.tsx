@@ -355,11 +355,16 @@ export function AutomationsView({
         if (!r.ok) throw new Error(`Automations could not be loaded (${r.status}).`);
         return (await r.json()) as { automations?: AutomationRecord[] };
       })
-      .then((body) => setAutomations(body.automations ?? []))
+      .then((body) => {
+        const records = body.automations ?? [];
+        setAutomations(records);
+        // An already saved automation is real completion state too, not only a creation during this visit.
+        if (records.length > 0) for (const checklistScope of checklistScopes ?? []) markChecklistDone(checklistScope, "automations");
+      })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "Automations could not be loaded.");
       });
-  }, []);
+  }, [checklistScopes]);
   useEffect(refresh, [refresh]);
 
   const saveDraft = async () => {

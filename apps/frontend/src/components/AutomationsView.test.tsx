@@ -30,6 +30,12 @@ describe("AutomationsView", () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).endsWith("/run"))).toBe(false);
   });
 
+  it("credits the onboarding checklist when an automation already exists", async () => {
+    respond([{ id: "daily-audit", prompt: "Audit", repoUrl: "https://github.com/acme/app", enabled: true, triggers: [] }]);
+    render(<AutomationsView checklistScopes={["acct-existing"]} />);
+    await waitFor(() => expect(readChecklist("acct-existing").done).toContain("automations"));
+  });
+
   it("credits the onboarding checklist only when an automation is actually created", async () => {
     respond();
     render(<AutomationsView initialDraft={{ prompt: "Audit the build", repoUrl: "https://github.com/acme/app" }} checklistScopes={["acct"]} />);
