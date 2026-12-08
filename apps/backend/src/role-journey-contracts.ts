@@ -8,6 +8,7 @@ import type {
   EmployeeGoalReadiness,
   EmployeeGoalReadinessReason,
   EmployeeGoalSuccessCriterion,
+  VerifierKind,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { readModelRoute } from "./model-route-status.js";
@@ -26,7 +27,7 @@ export interface RoleJourneyContract {
   allowedLaneKinds: readonly EmployeeGoalExecutionLaneKind[];
   /** Infrastructure lanes that exist today. This is not a completed role-journey claim. */
   implementedLaneKinds: readonly EmployeeGoalExecutionLaneKind[];
-  verifierKind: "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
+  verifierKind: VerifierKind;
 }
 
 export const EMPLOYEE_ROLE_JOURNEY_CONTRACTS = {

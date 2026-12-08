@@ -25,4 +25,4 @@ VERIFY_ENABLE_CONTAINERS=1 VERIFY_FEATURE=sandbox-run-and-diff bash .cursor/skil
 
 ## Assertions
 
-`scripts/assert-journey.mjs` fails loudly if any step lacks evidence. Container-backed steps are marked **skipped** when `containers-mode` is disabled.
+`scripts/assert-journey.ts` fails loudly if any step lacks evidence. Container-backed steps are marked **skipped** when `containers-mode` is disabled.

@@ -92,7 +92,7 @@ if [ "${VERIFY_SKIP_BUILD:-0}" != 1 ]; then
   pnpm build
 fi
 if [ "$GITHUB_MODE" = mock ]; then
-  python3 - "$VERIFY_DIR/github-stub.pid" "$VERIFY_DIR/github-stub.log" node "$ROOT/.cursor/skills/verify-shiba/scripts/github-stub.mjs" --port "$GITHUB_STUB_PORT" <<'PY'
+  python3 - "$VERIFY_DIR/github-stub.pid" "$VERIFY_DIR/github-stub.log" node "$ROOT/.cursor/skills/verify-shiba/scripts/github-stub.ts" --port "$GITHUB_STUB_PORT" <<'PY'
 import subprocess, sys
 pidfile, log, *cmd = sys.argv[1:]
 proc = subprocess.Popen(cmd, stdout=open(log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)

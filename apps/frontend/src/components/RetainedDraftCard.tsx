@@ -118,7 +118,7 @@ function DraftReview({ id, metadataUrl, downloadUrl, reviewUrl }: NonNullable<Re
 
   const file = draft?.deliverable;
   return (
-    <section aria-label="Retained internal draft" className="bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-4 flex flex-col gap-2 text-sm min-w-0">
+    <section aria-label="Retained internal draft" className="bg-[var(--panel)] border border-[var(--border-1)] rounded-button p-4 flex flex-col gap-2 text-sm min-w-0">
       <h3 className="font-semibold">Internal draft</h3>
       <p className="text-xs text-[var(--muted-foreground-2)]">Review content before use. Saving a review does not send email.</p>
       {!file || !draft ? <p role="status">{error ? "Draft unavailable." : "Loading saved draft…"}</p> : <>

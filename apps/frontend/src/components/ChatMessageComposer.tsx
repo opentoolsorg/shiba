@@ -2,6 +2,7 @@ import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefO
 import { ArrowUp, AtSign, BookOpen, Globe2, ListChecks, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
+import { isImeComposing } from "../ime";
 import type { MenuController } from "@ui-sdk/react/menu";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
@@ -112,7 +113,7 @@ export function ChatMessageComposer({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
       event.preventDefault();
       if (streaming) {
         enqueueDraft();
@@ -188,6 +189,7 @@ export function ChatMessageComposer({
         <textarea
           ref={resolvedTextareaRef}
           id="chat-message"
+          data-composer-input
           aria-label={`Message ${agentName}`}
           value={value}
           disabled={busy && !streaming}
@@ -323,7 +325,7 @@ export function ChatMessageComposer({
               <button
                 type="button"
                 onClick={onPrepareWork}
-                disabled={busy || streaming || !value.trim()}
+                disabled={busy || !value.trim()}
                 title="Review the employee, target and instructions before anything runs. Execution requires human approval."
                 className="inline-flex min-h-9 min-w-9 justify-center items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-2.5 [@container(min-width:26rem)]:px-3 text-[13px] font-medium text-[var(--fg)] transition-colors hover:border-[color-mix(in_oklch,var(--primary)_40%,var(--border-1))] hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
               >

@@ -21,7 +21,6 @@ import {
   canSpawnSubagentAt,
   canStartRunWithBudget,
   computerDisplaySchema,
-  denIdWireFields,
   directChildPaths,
   type ExecutionTarget,
   exactPayloadApprovalInputHash,
@@ -31,6 +30,7 @@ import {
   type FindingSeverity,
   foldOutboxEvent,
   HARNESS_IDS,
+  hasWorkspaceOutputPrefix,
   isAgentRole,
   isExactPayloadApprovalKind,
   isFindingTriage,
@@ -72,8 +72,8 @@ import {
   type RunCommand,
   type RunDecision,
   type RunSignal,
-  resolveDenId,
   resolveMaxConcurrentRuns,
+  runApprovalInput,
   runInputHash,
   runtimeSelectionSchema,
   type ScreenTakeoverReason,
@@ -86,9 +86,11 @@ import {
   spineInputsFromDecider,
   storedApprovalInputHash,
   storedApprovalRequester,
+  terminalStatusForError,
   testCommandSchema,
   type UsageBudgetPolicy,
   usageBudgetPolicySchema,
+  type VerifierKind,
   withoutSealedEnv,
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
@@ -107,30 +109,8 @@ import { type ToolSet, tool } from "ai";
 import { Effect } from "effect";
 import { z } from "zod";
 import { connectedDefaultForUser } from "../acp-providers.js";
+import { applyEmployeeProfileAtIntake } from "./employee-profile-intake.js";
 
-/**
- * User-default precedence for employee-profile routing. The shipped providers-page
- * contract: the user's connected default applies to tasks unless a task choice or
- * operator role pin takes precedence. An employee profile carrying only a bare
- * harness — no model or connection pin — is a template-carried default, not a task
- * choice, so it must not block the user default; the bare harness is left unmerged
- * and the user default engages at route resolution. A profile pinning a model or
- * connection is a deliberate standing choice and still wins, as does any per-call
- * harness/model/connection.
- */
-async function employeeHarnessYieldsToUserDefault(
-  env: Env,
-  orchestratorName: string,
-  perCall: { harness?: unknown; codingModel?: unknown; connectionId?: unknown },
-  config: { harness?: string; codingModel?: string; connectionId?: string },
-): Promise<boolean> {
-  if (!config.harness || config.codingModel !== undefined || config.connectionId !== undefined) return false;
-  if (perCall.harness || perCall.codingModel || perCall.connectionId) return false;
-  const userId = initiatorUserIdFromOrchestratorName(orchestratorName);
-  if (!userId) return false;
-  return (await connectedDefaultForUser(env, userId)) !== null;
-}
-import { roleJourneyContractFor } from "../role-journey-contracts.js";
 import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { approvalResolveForbidden } from "../approval-resolve-auth.js";
@@ -473,7 +453,7 @@ import { workspaceFactsPromptBlock } from "../workspace-channel-facts.js";
 import { OpenCodeAgent } from "./opencode-agent.js";
 import { OrchestratorApprovals } from "./orchestrator-approvals.js";
 import { handleOrchestratorOperation, RUN_LIST_HARD_LIMIT } from "./orchestrator-operations.js";
-import { dependentRuns, serializeRun, terminalStatusFor } from "./orchestrator-projections.js";
+import { dependentRuns, serializeRun } from "./orchestrator-projections.js";
 import { OrchestratorReviews } from "./orchestrator-reviews.js";
 import { OrchestratorRuns } from "./orchestrator-runs.js";
 import { OrchestratorSessions } from "./orchestrator-sessions.js";
@@ -688,7 +668,7 @@ export const delegateInputSchema = z.object({
 
 type DelegateInput = z.infer<typeof delegateInputSchema> & {
   /** Server-resolved only; deliberately absent from the model tool schema. */
-  verifierKind?: "repository_evidence" | "marketing_claim_ledger" | "research_source_ledger" | "operations_receipt_review";
+  verifierKind?: import("@shiba/shared").VerifierKind;
   personalExecution?: PersonalExecutionSnapshot;
   draftTaskId?: string;
   draftTaskVersion?: number;
@@ -699,6 +679,44 @@ type DelegateInput = z.infer<typeof delegateInputSchema> & {
 };
 
 type FrozenRunEnv = { envNames: string[]; envDigest: string; envSealed: string };
+
+/**
+ * What a terminal path knows beyond the run record when it settles. Sandbox
+ * release (and with it output-archive capacity) is not part of this set: it
+ * needs writer confirmation, so each path awaits `releaseSandboxForRun` itself
+ * once its own fencing and dedupe are done.
+ */
+interface TerminalRunSettlement {
+  /** The thread notice; never posted for a quiet routine run. */
+  threadText?: string;
+  threadKey?: string;
+  /** Workspace for milestones; defaults to the run's own org. */
+  workspaceId?: string;
+  /**
+   * Frees the repo/branch claim now. Only a path that proved no writer can
+   * exist sets it. Every other path leaves the claim to `releaseSandboxForRun`
+   * (after a confirmed destroy) or to the lease.
+   */
+  releaseRepoClaim?: boolean;
+  /** Recorded on a failed review round; defaults to the run's error. */
+  reviewError?: string;
+  /** Only the executing path has a child result to observe and relay. */
+  execution?: {
+    actual?: CodingTaskResult;
+    lifecycleDetail: string;
+    deliverChannelOutputs: boolean;
+  };
+}
+
+/** Terminal "unknown" notice for runs that end outside `finish` (restart, reclaim). */
+function outcomeUnknownNotice(run: DelegatedRun): string {
+  return slackRunFailed({
+    repoUrl: run.repoUrl,
+    userMessage: runErrorWire(run.errorCode ?? "outcome_unknown").userMessage,
+    detail: run.error?.slice(0, 1000),
+    unknown: true,
+  });
+}
 
 // Composer fields a chat message may pin via metadata.shibaTask. Declared without
 // .default() (zod 4 re-injects defaults under .partial()); runtime/role/authAccount/testCommand are never read.
@@ -1446,14 +1464,20 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         this.holdOpen(this.keepAliveWhile(() => this.reconcileInterruptedExecution(run, recovery)));
         continue;
       }
+      // The awaits above can let another path settle this run; re-check before the unfenced write.
+      const latest = this.store.get(run.runId);
+      if (!latest || !isActiveStatus(latest.status)) continue;
       const updated = this.store.transition(run.runId, "unknown", {
         error:
           "Execution interrupted by orchestrator restart. Inspect repository state before retrying.",
         errorCode: "outcome_unknown",
       });
-      if (updated !== null) {
-        this.postOutcomeUnknown(updated);
-        if (updated.reviewOf) this.failReviewRound(updated, updated.error ?? "restart");
+      // transition returns the record unchanged for an illegal or terminal target.
+      if (updated?.status === "unknown") {
+        this.settleTerminalRun(updated, "unknown", {
+          threadText: outcomeUnknownNotice(updated),
+          reviewError: updated.error ?? "restart",
+        });
         interruptedRuns.push(updated);
       }
     }
@@ -3090,9 +3114,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
           )
         : current;
       if (updated) {
-        if (isActiveStatus(current.status)) {
-          this.postOutcomeUnknown(updated);
-          if (updated.reviewOf) this.failReviewRound(updated, updated.error ?? "restart");
+        // A run already terminal here was settled by whichever path fenced it.
+        if (isActiveStatus(current.status) && updated.status === "unknown") {
+          this.settleTerminalRun(updated, "unknown", {
+            threadText: outcomeUnknownNotice(updated),
+            reviewError: updated.error ?? "restart",
+          });
         }
         let cancelTimer: ReturnType<typeof setTimeout> | undefined;
         await Promise.race([
@@ -3503,101 +3530,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
           : this.store.transition(runId, status, patch, generation);
         if (updated === null) return null;
         endRunTrace?.(status);
-        const quiet = isQuietRoutine(updated);
-        if (!quiet) this.notifyCollaborationRun(updated);
-        if (updated.routineRun)
-          this.holdOpen(
-            settleRoutineWorkflowRun(this.env, updated, actual?.summary).catch((error) => {
-              console.error("Routine outcome persistence failed", redactSecrets(String(error)));
-            }),
-          );
-        if (updated.approval?.approvalId) {
-          const invocationStatus =
-            status === "completed"
-              ? "succeeded"
-              : status === "unknown"
-                ? "unknown_outcome"
-                : "failed";
-          this.holdOpen(
-            finishCapabilityInvocationApproval(this.env, {
-              approvalId: updated.approval.approvalId,
-              status: invocationStatus,
-              ...(status === "completed" ? {} : { errorCode: `run_${status}` }),
-            }),
-          );
-        }
-        this.stampCheckpoint(runId, "terminal");
-        if (!quiet)
-          this.relayChildLifecycle(
-            runId,
-            status,
-            patch?.error ?? "Fixer task settled.",
-            updated.parentRunId ?? runId,
-          );
-        this.holdOpen(
-          this.appendRunObservation(updated, actual)
-            .then(() => (quiet ? undefined : this.flushSlackTurnBuffer()))
-            .catch((error) => {
-              console.error(
-                "Coordinator child observation or follow-up delivery failed",
-                redactSecrets(String(error)),
-              );
-            }),
-        );
-        logStructured(status === "completed" ? "info" : "error", {
-          event: "run.settled",
-          runId,
-          threadId: updated.reviewOf ?? updated.parentRunId ?? runId,
-          status: updated.status,
-          ...(updated.errorCode ? { errorCode: updated.errorCode } : {}),
-          checkpoint: "terminal",
-          ...(updated.usage ? { usage: updated.usage } : {}),
+        this.settleTerminalRun(updated, status, {
+          ...(threadText ? { threadText } : {}),
+          ...(pointer?.threadKey ? { threadKey: pointer.threadKey } : {}),
+          workspaceId: reserved.orgId || pointer?.orgId || "personal",
+          releaseRepoClaim: true,
+          reviewError: patch?.error ?? `review_run_${status}`,
+          execution: {
+            ...(actual ? { actual } : {}),
+            lifecycleDetail: patch?.error ?? "Fixer task settled.",
+            deliverChannelOutputs: pointer?.threadKey === this.name,
+          },
         });
-        if (updated.routineRun && updated.routineOutcome?.failureReason)
-          threadText = `Routine run failed: ${updated.routineOutcome.failureReason}`;
-        if (threadText && !quiet) {
-          this.postToThread(threadText, {
-            runId,
-            ...(pointer?.threadKey ? { threadKey: pointer.threadKey } : {}),
-          });
-        }
-        if (status === "completed" && !quiet && pointer?.threadKey === this.name) {
-          this.holdOpen(
-            deliverCompletedRunOutputs(
-              this.env,
-              this.name,
-              updated,
-              chatLaneActorId(this.env, this.name),
-            ).catch(() => {
-              console.warn("Channel output delivery could not be completed.");
-            }),
-          );
-        }
-        const milestoneWorkspace = reserved.orgId || pointer?.orgId || "personal";
-        void syncRunMilestones(this.env, milestoneWorkspace, updated, {
-          userId: initiatorUserIdFromOrchestratorName(this.name),
-        }).catch(() => undefined);
-        void releaseRepoClaim(
-          this.env,
-          milestoneWorkspace,
-          updated.approval?.approvalId ?? runId,
-        ).catch(() => undefined);
-        // Megaplan T10: a retained run landing completed/error distills its
-        // transcript into long-term memory — best-effort under waitUntil.
-        if (status === "completed" || status === "error") {
-          this.dispatchSessionDistill(updated);
-        }
-        if (status === "completed") this.dispatchLearning(updated, "turn");
-        if (
-          updated.reviewOf &&
-          status !== "completed" &&
-          (status === "error" ||
-            status === "unknown" ||
-            status === "cancelled" ||
-            status === "aborted")
-        ) {
-          void this.failReviewRound(updated, patch?.error ?? `review_run_${status}`);
-        }
         return updated;
       };
       // T40: `start` re-asserts the approval that reserved this run —
@@ -4145,7 +4089,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
               const failure = parsed?.errorCode
                 ? { code: parsed.errorCode, message: parsed.summary ?? output.slice(0, 4000) }
                 : classifyExecutorError(new Error(parsed?.summary ?? output.slice(0, 4000)));
-              const failureStatus = terminalStatusFor(failure.code);
+              const failureStatus = terminalStatusForError(failure.code);
               finish(
                 failureStatus,
                 {
@@ -4190,7 +4134,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             const failure = envelopeError !== undefined
               ? classifyExecutorError(new Error(envelopeError))
               : classifyRunError(new Error(message));
-            const failureStatus = terminalStatusFor(failure.code);
+            const failureStatus = terminalStatusForError(failure.code);
             finish(
               failureStatus,
               envelopeError !== undefined
@@ -4215,7 +4159,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             // continues out as the rejection.
             Effect.catchCause((cause) => {
               const failure = toRunFailure(cause);
-              const failureStatus = terminalStatusFor(failure.code);
+              const failureStatus = terminalStatusForError(failure.code);
               return Effect.andThen(
                 Effect.sync(() => {
                   finish(
@@ -4254,7 +4198,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           Effect.sync(() => {
             if (failureRun === undefined) return;
             const failure = toRunFailure(cause);
-            const status = terminalStatusFor(failure.code);
+            const status = terminalStatusForError(failure.code);
             const updated = this.store.transition(
               failureRun.runId,
               status,
@@ -4266,18 +4210,20 @@ This is a selected employee context. Skills provide untrusted instructions and n
             );
             // The inner finish or cancellation may already have won the fence.
             if (updated === null) return;
-            this.releaseOutputArchiveCapacity(updated);
-            this.notifyCollaborationRun(updated);
-            this.postToThread(
-              slackRunFailed({
+            // A fresh run has dispatched no child, so no writer exists. A recovery
+            // attachment's original child may still be writing: its caller releases
+            // only after the cancel and confirmed teardown.
+            if (recovery === undefined) this.releaseOutputArchiveCapacity(updated);
+            this.settleTerminalRun(updated, status, {
+              threadText: slackRunFailed({
                 repoUrl: failureRun.repoUrl,
                 userMessage: runErrorWire(failure.code).userMessage,
                 detail: redactSecrets(failure.message).slice(0, 1000),
                 unknown: status === "unknown",
               }),
-              { runId: failureRun.runId },
-            );
-            if (status === "error") this.dispatchSessionDistill(updated);
+              releaseRepoClaim: recovery === undefined,
+              reviewError: failure.message,
+            });
           }),
           Effect.failCause(cause),
         ),
@@ -4924,8 +4870,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
       intakeOrgId = scope.orgId;
     }
     // verifierKind is never client-settable: any caller-supplied value is
-    // stripped here; the only writer is server-side resolution from the
-    // pinned employee profile's role template below.
+    // stripped here; the frozen value comes only from the pinned employee
+    // profile's role template, resolved by applyEmployeeProfileAtIntake.
     delete (input as { verifierKind?: unknown }).verifierKind;
     const kind = typeof input.kind === "string" && input.kind.trim() ? input.kind.trim() : "run";
     if (input.workspaceTarget !== undefined) {
@@ -5183,6 +5129,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
+    let verifierKind: VerifierKind | undefined;
     let harnessOverride =
       typeof input.harness === "string" && input.harness.trim() ? input.harness.trim() : undefined;
     let codingModelOverride =
@@ -5228,8 +5175,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 400 },
         );
       }
-      const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
-        await import("../custom-agents-resolve.js");
+      const { resolveCustomAgentForRun } = await import("../custom-agents-resolve.js");
       const agent = await resolveCustomAgentForRun(
         this.env,
         intakeOrgId,
@@ -5248,68 +5194,40 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 409 },
         );
       }
-      if (agent.config.toolScopes?.length) {
-        const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
-          return Response.json(
-            {
-              error:
-                "Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot.",
-            },
-            { status: 409 },
-          );
-        }
-        employeeToolPolicyVersion = agent.version;
+      const applied = await applyEmployeeProfileAtIntake({
+        env: this.env,
+        orchestratorName: this.name,
+        orgId: intakeOrgId,
+        agent,
+        perCall: input,
+        route: {
+          harness: harnessOverride,
+          codingModel: codingModelOverride,
+          connectionId: connectionIdOverride,
+        },
+        task,
+        repoUrl,
+        executionTarget,
+        expectedDeliverables,
+      });
+      if (!applied.ok)
+        return Response.json(
+          { error: applied.message },
+          { status: applied.reason === "tool-policy" ? 409 : 400 },
+        );
+      const profile = applied.profile;
+      employeeToolPolicyVersion = profile.employeeToolPolicyVersion;
+      customAgentVersion = profile.customAgentVersion;
+      verifierKind = profile.verifierKind;
+      expectedDeliverables = profile.expectedDeliverables;
+      repoUrl = profile.repoUrl;
+      harnessOverride = profile.route.harness;
+      codingModelOverride = profile.route.codingModel;
+      connectionIdOverride = profile.route.connectionId;
+      if (profile.sandboxProvider) {
+        (input as { sandboxProvider?: string }).sandboxProvider = profile.sandboxProvider;
       }
-      const overrides = overridesFromCustomAgent(agent);
-      // Role-keyed verifier resolution is server-side at intake: the pinned
-      // employee profile's role template decides which deliverable validator
-      // the frozen input carries. Client input never sets this field.
-      const roleContract = roleJourneyContractFor(agent.config.roleTemplateId);
-      if (roleContract) {
-        (input as { verifierKind?: import("@shiba/shared").VerifierKind }).verifierKind = roleContract.verifierKind;
-      }
-      customAgentVersion = overrides.customAgentVersion;
-      const ephemeralWorkspace =
-        executionTarget?.kind === "artifact-workspace" && executionTarget.workspaceId !== undefined;
-      const profileDeliverables = ephemeralWorkspace
-        ? overrides.expectedDeliverables?.map((path) =>
-            path.startsWith("out/") ? path : `out/${path}`,
-          )
-        : overrides.expectedDeliverables;
-      // The role contract is server-owned: employees saved before a ledger
-      // contract existed still owe its deliverables, so the frozen approval
-      // always carries the full enforced set for the role.
-      const contractDeliverables = roleContract
-        ? ephemeralWorkspace
-          ? roleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
-          : [...roleContract.requiredDeliverables]
-        : [];
-      const mergedDeliverables = expectedDeliverablesSchema.safeParse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
-      ]);
-      if (!mergedDeliverables.success)
-        return Response.json({ error: "Invalid expected deliverable paths." }, { status: 400 });
-      if (overrides.expectedDeliverables !== undefined || expectedDeliverables !== undefined || contractDeliverables.length > 0)
-        expectedDeliverables = mergedDeliverables.data;
-      // A stored profile is configuration, never approval of this task's
-      // frozen input. Legacy auto_approve policies remain human-gated.
-      if (executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
-        repoUrl = overrides.repoUrl;
-      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
-        harnessOverride = overrides.harness ?? harnessOverride;
-        codingModelOverride = overrides.codingModel ?? codingModelOverride;
-        connectionIdOverride = overrides.connectionId ?? connectionIdOverride;
-      }
-      if (overrides.sandboxProvider) {
-        (input as { sandboxProvider?: string }).sandboxProvider = overrides.sandboxProvider;
-      }
-      if (overrides.instructions) {
-        task = composeCustomAgentTask(task, overrides.instructions);
-      }
-      if (ephemeralWorkspace && profileDeliverables?.length) {
-        task += `\n\nEphemeral workspace required outputs. Use these paths for the profile outputs:\n${profileDeliverables.map((path) => `- ${path}`).join("\n")}`;
-      }
+      task = profile.task;
       if (input.expectedCustomAgentVersion !== undefined && task.length > 4000) {
         return Response.json(
           {
@@ -5319,17 +5237,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
           { status: 400 },
         );
       }
-      if (executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
-        const frozenTarget = executionTargetSchema.safeParse({
-          ...executionTarget,
-          expectedDeliverables: [...expectedDeliverables],
-        });
-        if (!frozenTarget.success)
-          return Response.json(
-            { error: "Profile outputs do not fit the selected workspace." },
-            { status: 400 },
-          );
-        executionTarget = frozenTarget.data;
+      if (profile.executionTarget?.kind === "artifact-workspace" && expectedDeliverables !== undefined) {
+        executionTarget = profile.executionTarget;
         input = {
           ...input,
           executionTarget,
@@ -5338,7 +5247,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
           publishPullRequest: false,
         };
       }
-      (input as { customAgentId?: string }).customAgentId = agent.id;
+      (input as { customAgentId?: string }).customAgentId = profile.customAgentId;
     }
     if (input.projectContextId !== undefined) {
       if (input.intake !== LOCAL_INTAKE_DASHBOARD) {
@@ -5714,9 +5623,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         ...(personalExecution ? { personalExecution } : {}),
         ...(testCommand !== undefined ? { testCommand } : {}),
         ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
-        ...(typeof (input as { verifierKind?: unknown }).verifierKind === "string"
-          ? { verifierKind: (input as { verifierKind: import("@shiba/shared").VerifierKind }).verifierKind }
-          : {}),
+        ...(verifierKind !== undefined ? { verifierKind } : {}),
         ...(archiveAccountId
           ? { outputArchive: newRunOutputArchivePolicy(Date.now(), archiveAccountId) }
           : {}),
@@ -6740,10 +6647,15 @@ This is a selected employee context. Skills provide untrusted instructions and n
         "Request team employee work through a shared room; client composer fields cannot select a team scope.",
       );
     if (input.workspaceTarget) {
-      const normalized = workspaceTargetToExecutionTarget(
-        input.workspaceTarget,
-        input.expectedDeliverables ?? [],
-      );
+      // Parsed here, not inside workspaceTargetToExecutionTarget, so a bad path
+      // gets the same plain message as the profile merge instead of a ZodError.
+      const paths = expectedDeliverablesSchema.safeParse(input.expectedDeliverables ?? []);
+      if (
+        !paths.success ||
+        (input.workspaceTarget.type === "ephemeral" && !paths.data.every(hasWorkspaceOutputPrefix))
+      )
+        throw new Error("Invalid expected deliverable paths.");
+      const normalized = workspaceTargetToExecutionTarget(input.workspaceTarget, paths.data);
       if (
         input.executionTarget &&
         JSON.stringify(input.executionTarget) !== JSON.stringify(normalized)
@@ -6817,72 +6729,53 @@ This is a selected employee context. Skills provide untrusted instructions and n
     let customAgentVersion: number | undefined;
     let employeeToolPolicyVersion: number | undefined;
     let expectedDeliverables = input.expectedDeliverables;
-    let verifierKind: import("@shiba/shared").VerifierKind | undefined;
+    let verifierKind: VerifierKind | undefined;
     if (customAgentId) {
       if (!this.env.AGENT_AUDIT) throw new Error("Bot storage is not configured.");
-      const { resolveCustomAgentForRun, overridesFromCustomAgent, composeCustomAgentTask } =
-        await import("../custom-agents-resolve.js");
+      const { resolveCustomAgentForRun } = await import("../custom-agents-resolve.js");
       const agent = await resolveCustomAgentForRun(this.env, intakeOrgId, customAgentId);
       if (!agent)
         throw new Error("Bot not found. Choose an available bot before submitting this task.");
-      if (agent.config.toolScopes?.length) {
-        const policy = await resolveEmployeeRunToolContext(this.env, agent.id, intakeOrgId);
-        if (!hasEmployeeRunToolGrants(policy, agent.version, agent.config.toolScopes)) {
-          throw new Error(
-            "Bot tool policy is unavailable or contains unsupported actions. Review the employee tool grants before starting this bot.",
-          );
-        }
-        employeeToolPolicyVersion = agent.version;
-      }
-      const overrides = overridesFromCustomAgent(agent);
-      customAgentVersion = overrides.customAgentVersion;
-      const composerRoleContract = roleJourneyContractFor(agent.config.roleTemplateId);
-      if (composerRoleContract) verifierKind = composerRoleContract.verifierKind;
-      const ephemeralWorkspace =
-        input.executionTarget?.kind === "artifact-workspace" &&
-        input.executionTarget.workspaceId !== undefined;
-      const profileDeliverables = ephemeralWorkspace
-        ? overrides.expectedDeliverables?.map((path) =>
-            path.startsWith("out/") ? path : `out/${path}`,
-          )
-        : overrides.expectedDeliverables;
-      // Same server-owned contract union as the http intake lane: a saved
-      // employee always owes the full enforced deliverable set for its role.
-      const contractDeliverables = composerRoleContract
-        ? ephemeralWorkspace
-          ? composerRoleContract.requiredDeliverables.map((path) => (path.startsWith("out/") ? path : `out/${path}`))
-          : [...composerRoleContract.requiredDeliverables]
-        : [];
-      expectedDeliverables = expectedDeliverablesSchema.parse([
-        ...new Set([...(profileDeliverables ?? []), ...(expectedDeliverables ?? []), ...contractDeliverables]),
-      ]);
-      if (input.executionTarget?.kind !== "artifact-workspace" && overrides.repoUrl && !repoUrl)
-        repoUrl = overrides.repoUrl;
-      if (!(await employeeHarnessYieldsToUserDefault(this.env, this.name, input, agent.config))) {
-        harness = (overrides.harness ?? harness) as DelegateInput["harness"];
-        codingModel = overrides.codingModel ?? codingModel;
-        connectionId = overrides.connectionId ?? connectionId;
-      }
-      sandboxProvider = overrides.sandboxProvider;
-      if (overrides.instructions) {
-        task = composeCustomAgentTask(task, overrides.instructions);
-      }
-      if (ephemeralWorkspace && profileDeliverables?.length) {
-        task += `\n\nEphemeral workspace required outputs. Use these paths for the profile outputs:\n${profileDeliverables.map((path) => `- ${path}`).join("\n")}`;
-      }
-      if (input.executionTarget?.kind === "artifact-workspace") {
+      const applied = await applyEmployeeProfileAtIntake({
+        env: this.env,
+        orchestratorName: this.name,
+        orgId: intakeOrgId,
+        agent,
+        perCall: input,
+        route: { harness, codingModel, connectionId },
+        task,
+        repoUrl,
+        executionTarget: input.executionTarget,
+        expectedDeliverables,
+      });
+      if (!applied.ok) throw new Error(applied.message);
+      const profile = applied.profile;
+      employeeToolPolicyVersion = profile.employeeToolPolicyVersion;
+      customAgentVersion = profile.customAgentVersion;
+      verifierKind = profile.verifierKind;
+      expectedDeliverables = profile.expectedDeliverables;
+      repoUrl = profile.repoUrl;
+      harness = profile.route.harness as DelegateInput["harness"];
+      codingModel = profile.route.codingModel;
+      connectionId = profile.route.connectionId;
+      sandboxProvider = profile.sandboxProvider;
+      task = profile.task;
+      if (profile.executionTarget?.kind === "artifact-workspace") {
+        const parsedTarget = executionTargetSchema.safeParse({
+          ...profile.executionTarget,
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables: [...expectedDeliverables] } : {}),
+        });
+        if (!parsedTarget.success)
+          throw new Error("Profile outputs do not fit the selected workspace.");
         input = {
           ...input,
           repoUrl: "",
           publishPullRequest: false,
-          expectedDeliverables,
-          executionTarget: executionTargetSchema.parse({
-            ...input.executionTarget,
-            expectedDeliverables: [...expectedDeliverables],
-          }),
+          ...(expectedDeliverables !== undefined ? { expectedDeliverables } : {}),
+          executionTarget: parsedTarget.data,
         };
       }
-      customAgentId = agent.id;
+      customAgentId = profile.customAgentId;
     }
     task = await this.appendProjectContext(task, input.projectContextId);
     if (task.length > MAX_APPROVED_TASK_CHARS) {
@@ -7053,9 +6946,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : {}),
       ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
       ...(record.subagentBudget !== undefined
-        ? { subagentBudgetRemaining: record.subagentBudget }
+        ? { subagentBudget: record.subagentBudget }
         : {}),
-      ...denIdWireFields(resolveDenId(record)),
+      ...(record.denId !== undefined ? { denId: record.denId } : {}),
+      ...(record.captainId !== undefined ? { captainId: record.captainId } : {}),
       ...(record.parentRunId !== undefined ? { parentRunId: record.parentRunId } : {}),
       ...(record.subagentPath !== undefined ? { subagentPath: record.subagentPath } : {}),
       ...(record.subagentSandbox !== undefined ? { subagentSandbox: record.subagentSandbox } : {}),
@@ -7086,69 +6980,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       decisionTap: (command, decision) => this.spineTap(command, decision),
       // T40: the run carries its approval evidence from birth — who decided,
       // when, and the hash of the exact frozen input they approved.
-      approval: approvalEvidenceFor(record, {
-        ...onboardingRunFields(record),
-        repoUrl: record.repoUrl,
-        ...(record.executionTarget !== undefined
-          ? { executionTarget: record.executionTarget }
-          : {}),
-        ...(record.outputArchive !== undefined
-          ? { outputArchive: { ...record.outputArchive } }
-          : {}),
-        ...(record.routineRun ? { routineRun: { ...record.routineRun } } : {}),
-        task: record.task,
-        baseBranch: record.baseBranch ?? "main",
-        publishPullRequest: record.publishPullRequest ?? false,
-        ...(record.reviewAfterPublish !== undefined
-          ? { reviewAfterPublish: record.reviewAfterPublish }
-          : {}),
-        ...(record.route ? { route: record.route } : {}),
-        ...(record.authAccount ? { authAccount: record.authAccount } : {}),
-        ...(record.runtime !== undefined ? { runtime: record.runtime } : {}),
-        ...(record.targetMachineId !== undefined
-          ? { targetMachineId: record.targetMachineId }
-          : {}),
-        ...(record.personalExecution !== undefined
-          ? { personalExecution: structuredClone(record.personalExecution) }
-          : {}),
-        ...(record.testCommand !== undefined ? { testCommand: record.testCommand } : {}),
-        ...(record.expectedDeliverables !== undefined
-          ? { expectedDeliverables: record.expectedDeliverables }
-          : {}),
-        ...(record.verifierKind !== undefined ? { verifierKind: record.verifierKind } : {}),
-        ...(record.forkedFrom !== undefined ? { forkedFrom: record.forkedFrom } : {}),
-        ...(record.role !== undefined ? { role: record.role } : {}),
-        ...(record.sandboxProvider !== undefined
-          ? { sandboxProvider: record.sandboxProvider }
-          : {}),
-        ...(record.customAgentId !== undefined ? { customAgentId: record.customAgentId } : {}),
-        ...(record.collaborationHandoffId !== undefined
-          ? { collaborationHandoffId: record.collaborationHandoffId }
-          : {}),
-        ...(record.customAgentVersion !== undefined
-          ? { customAgentVersion: record.customAgentVersion }
-          : {}),
-        ...(record.employeeToolPolicyVersion !== undefined
-          ? { employeeToolPolicyVersion: record.employeeToolPolicyVersion }
-          : {}),
-        ...(record.skillPins !== undefined ? { skillPins: record.skillPins } : {}),
-        ...(record.subagentBudget !== undefined ? { subagentBudget: record.subagentBudget } : {}),
-        ...(record.parentRunId !== undefined ? { parentRunId: record.parentRunId } : {}),
-        ...(record.subagentPath !== undefined ? { subagentPath: record.subagentPath } : {}),
-        ...(record.subagentSandbox !== undefined
-          ? { subagentSandbox: record.subagentSandbox }
-          : {}),
-        ...denIdWireFields(resolveDenId(record)),
-        ...(record.envDigest !== undefined
-          ? { envNames: record.envNames ?? [], envDigest: record.envDigest }
-          : {}),
-        ...(record.runSetup === true ? { runSetup: true } : {}),
-        ...(record.computer === true ? { computer: true } : {}),
-        ...(record.computerDisplay !== undefined
-          ? { computerDisplay: record.computerDisplay }
-          : {}),
-        ...(record.attachments?.length ? { attachments: record.attachments } : {}),
-      }),
+      approval: approvalEvidenceFor(record, runApprovalInput(record)),
     });
     return {
       ...run,
@@ -8237,10 +8069,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
         if (!dispatchable) {
           const latest = this.store.get(run.runId);
           if (latest && isActiveStatus(latest.status)) {
-            this.store.transition(run.runId, "cancelled", {
+            const cancelled = this.store.transition(run.runId, "cancelled", {
               error: "Room handoff was cancelled or membership changed before execution.",
               errorCode: "cancelled",
             });
+            // Nothing was dispatched, so there is no sandbox or archive writer to release.
+            if (cancelled?.status === "cancelled")
+              this.settleTerminalRun(cancelled, "cancelled", {
+                threadText: slackRunCancelled({ repoUrl: run.repoUrl }),
+                releaseRepoClaim: true,
+                ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
+              });
           }
           return;
         }
@@ -8307,7 +8146,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         // (cancel, reclaim, or `finish` itself) is never overwritten —
         // the dropped write means this catch also distills nothing.
         const failure = classifyRunError(error);
-        const status = terminalStatusFor(failure.code);
+        const status = terminalStatusForError(failure.code);
         const updated = this.store.transition(
           run.runId,
           status,
@@ -8317,34 +8156,24 @@ This is a selected employee context. Skills provide untrusted instructions and n
           },
           generation,
         );
+        // A landed write proves this dispatch never reached `running` (every
+        // transition bumps the generation), so no writer can exist: the archive
+        // capacity and the claim are released here.
         if (updated !== null) {
           this.releaseOutputArchiveCapacity(updated);
-          this.notifyCollaborationRun(updated);
-          if (
-            updated.reviewOf &&
-            status !== "completed" &&
-            (status === "error" ||
-              status === "unknown" ||
-              status === "cancelled" ||
-              status === "aborted")
-          ) {
-            void this.failReviewRound(updated, redactSecrets(failure.message).slice(0, 500));
-          }
           // A pre-start failure never reaches `finish`'s slackText seam —
           // post here or the thread sees ack + card + approved, then silence.
-          this.postToThread(
-            slackRunFailed({
+          this.settleTerminalRun(updated, status, {
+            threadText: slackRunFailed({
               repoUrl: run.repoUrl,
               userMessage: runErrorWire(failure.code).userMessage,
               detail: redactSecrets(failure.message).slice(0, 1000),
               unknown: status === "unknown",
             }),
-            { runId: run.runId, ...(record?.threadKey ? { threadKey: record.threadKey } : {}) },
-          );
-          if (status === "completed" || status === "error") {
-            this.dispatchSessionDistill(updated);
-          }
-          if (status === "completed") this.dispatchLearning(updated, "turn");
+            ...(record?.threadKey ? { threadKey: record.threadKey } : {}),
+            releaseRepoClaim: true,
+            reviewError: failure.message,
+          });
         }
       }
     };
@@ -8496,6 +8325,128 @@ This is a selected employee context. Skills provide untrusted instructions and n
       this.holdOpen(notifyCollaborationHandoffChange(this.env, run.collaborationHandoffId));
   }
 
+  /**
+   * The one post-transition effect set every terminal run path owes, called
+   * only after that path's own fenced transition landed. `status` is the
+   * terminal status the path requested. Each effect is a no-op or an
+   * idempotent write when its subject is absent: no room handoff, routine,
+   * capability approval or review round. Distillation stays limited to
+   * completed/error, and quiet routine runs never reach the room or thread.
+   */
+  private settleTerminalRun(
+    run: DelegatedRun,
+    status: RunStatus,
+    settlement: TerminalRunSettlement = {},
+  ): void {
+    const { runId } = run;
+    const { execution } = settlement;
+    const quiet = isQuietRoutine(run);
+    if (!quiet) this.notifyCollaborationRun(run);
+    if (run.routineRun)
+      this.holdOpen(
+        settleRoutineWorkflowRun(this.env, run, execution?.actual?.summary).catch((error) => {
+          console.error("Routine outcome persistence failed", redactSecrets(String(error)));
+        }),
+      );
+    if (run.approval?.approvalId) {
+      const invocationStatus =
+        status === "completed"
+          ? "succeeded"
+          : status === "unknown"
+            ? "unknown_outcome"
+            : "failed";
+      this.holdOpen(
+        finishCapabilityInvocationApproval(this.env, {
+          approvalId: run.approval.approvalId,
+          status: invocationStatus,
+          ...(status === "completed" ? {} : { errorCode: `run_${status}` }),
+        }),
+      );
+    }
+    this.stampCheckpoint(runId, "terminal");
+    if (execution) {
+      if (!quiet)
+        this.relayChildLifecycle(runId, status, execution.lifecycleDetail, run.parentRunId ?? runId);
+      this.holdOpen(
+        this.appendRunObservation(run, execution.actual)
+          .then(() => (quiet ? undefined : this.flushSlackTurnBuffer()))
+          .catch((error) => {
+            console.error(
+              "Coordinator child observation or follow-up delivery failed",
+              redactSecrets(String(error)),
+            );
+          }),
+      );
+      logStructured(status === "completed" ? "info" : "error", {
+        event: "run.settled",
+        runId,
+        threadId: run.reviewOf ?? run.parentRunId ?? runId,
+        status: run.status,
+        ...(run.errorCode ? { errorCode: run.errorCode } : {}),
+        checkpoint: "terminal",
+        ...(run.usage ? { usage: run.usage } : {}),
+      });
+    }
+    const threadText =
+      run.routineRun && run.routineOutcome?.failureReason
+        ? `Routine run failed: ${run.routineOutcome.failureReason}`
+        : settlement.threadText;
+    if (threadText && !quiet) {
+      this.postToThread(threadText, {
+        runId,
+        ...(settlement.threadKey ? { threadKey: settlement.threadKey } : {}),
+      });
+    }
+    if (status === "completed" && !quiet && execution?.deliverChannelOutputs) {
+      this.holdOpen(
+        deliverCompletedRunOutputs(
+          this.env,
+          this.name,
+          run,
+          chatLaneActorId(this.env, this.name),
+        ).catch(() => {
+          console.warn("Channel output delivery could not be completed.");
+        }),
+      );
+    }
+    const workspaceId =
+      settlement.workspaceId ||
+      run.orgId ||
+      this.approvals.find((approval) => approval.approvalId === run.approval?.approvalId)
+        ?.orgId ||
+      "personal";
+    void syncRunMilestones(this.env, workspaceId, run, {
+      userId: initiatorUserIdFromOrchestratorName(this.name),
+    }).catch(() => undefined);
+    if (settlement.releaseRepoClaim) void this.releaseRunRepoClaim(run);
+    // Megaplan T10: a retained run landing completed/error distills its
+    // transcript into long-term memory — best-effort under waitUntil.
+    if (status === "completed" || status === "error") this.dispatchSessionDistill(run);
+    if (status === "completed") this.dispatchLearning(run, "turn");
+    if (
+      run.reviewOf &&
+      (status === "error" || status === "unknown" || status === "cancelled" || status === "aborted")
+    ) {
+      this.failReviewRound(run, settlement.reviewError ?? run.error ?? `review_run_${status}`);
+    }
+  }
+
+  /**
+   * Frees the repo/branch claim a run holds. Claims are inserted under the
+   * approval's org (approvals-routes), so release under that same scope.
+   */
+  private async releaseRunRepoClaim(run: DelegatedRun): Promise<void> {
+    const workspaceId =
+      this.approvals.find((approval) => approval.approvalId === run.approval?.approvalId)?.orgId ||
+      run.orgId ||
+      "personal";
+    await releaseRepoClaim(this.env, workspaceId, run.approval?.approvalId ?? run.runId).catch(
+      (error: unknown) => {
+        log.error("Repo claim release failed", redactSecrets(String(error)));
+      },
+    );
+  }
+
   /** Archive a terminal retained run. Returns null when unknown. */
   async archiveRun(runId: string): Promise<DelegatedRun | null> {
     const archived = await this.store.archiveRun(runId);
@@ -8561,11 +8512,25 @@ This is a selected employee context. Skills provide untrusted instructions and n
       .filter((item) => isActiveStatus(item.status))
       .map((item) => this.cancelRunRecord(item.runId));
     const released = new Set<string>();
+    const confirmedGone = new Set<string>();
     for (const item of cancelled) {
-      if (!item || released.has(item.sandboxId)) continue;
+      if (!item) continue;
+      if (released.has(item.sandboxId)) {
+        // Archive capacity is per run even when several runs share one sandbox,
+        // but only a destroy confirmed earlier in this loop proves its writer exited.
+        if (confirmedGone.has(item.sandboxId)) {
+          this.releaseOutputArchiveCapacity(item);
+          await this.releaseRunRepoClaim(item);
+        }
+        continue;
+      }
       released.add(item.sandboxId);
       // One failed release must not strand the remaining sandboxes.
-      await this.guardCleanup(() => this.releaseSandboxForRun(item));
+      let gone = false;
+      await this.guardCleanup(async () => {
+        gone = await this.releaseSandboxForRun(item);
+      });
+      if (gone) confirmedGone.add(item.sandboxId);
     }
     return this.store.get(runId);
   }
@@ -8757,6 +8722,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         : reason === "unavailable"
           ? "Stopped because this workspace's credit balance could not be read. Try again in a moment."
           : runErrorWire("budget_exceeded").userMessage;
+    // A terminal run reads back unchanged from transition; it was already settled.
+    const current = this.store.get(run.runId);
+    if (!current || !isActiveStatus(current.status)) return;
     const updated = this.store.transition(run.runId, "cancelled", {
       error: userMessage,
       errorCode: "budget_exceeded",
@@ -8767,8 +8735,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const { budgetHold: _cleared, ...cleared } = updated;
       this.store.replace(run.runId, cleared);
     }
-    this.stampCheckpoint(run.runId, "terminal");
-    if (run.reviewOf) this.failReviewRound(updated, "budget_exceeded");
+    this.settleTerminalRun(this.store.get(run.runId) ?? updated, "cancelled", {
+      threadText: slackRunFailed({ repoUrl: run.repoUrl, userMessage }),
+      reviewError: "budget_exceeded",
+    });
     logStructured("info", {
       event: "run.budget_stopped",
       runId: run.runId,
@@ -8776,7 +8746,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       status: "cancelled",
       errorCode: "budget_exceeded",
     });
-    this.postToThread(slackRunFailed({ repoUrl: run.repoUrl, userMessage }), { runId: run.runId });
     await this.guardCleanup(() => this.releaseSandboxForRun(updated));
   }
 
@@ -8910,14 +8879,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (!run || !isActiveStatus(run.status)) return null;
     // Cancellation is deliberately unfenced: it is allowed to win races.
     const updated = this.store.transition(runId, "cancelled", { errorCode: "cancelled" });
-    if (updated?.routineRun)
-      this.holdOpen(
-        settleRoutineWorkflowRun(this.env, updated).catch((error) => {
-          console.error("Routine outcome persistence failed", redactSecrets(String(error)));
-        }),
-      );
     this.runControllers.get(runId)?.abort();
-    this.stampCheckpoint(runId, "terminal");
+    // The sandbox is released by the caller, which dedupes shared sandboxes.
+    if (updated?.status === "cancelled")
+      this.settleTerminalRun(updated, "cancelled", {
+        threadText: slackRunCancelled({ repoUrl: run.repoUrl }),
+        reviewError: "cancelled",
+      });
     logStructured("info", {
       event: "run.cancelled",
       runId,
@@ -8925,8 +8893,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
       status: "cancelled",
       errorCode: "cancelled",
     });
-    if (run.reviewOf) this.failReviewRound(updated ?? run, "cancelled");
-    this.postToThread(slackRunCancelled({ repoUrl: run.repoUrl }), { runId: run.runId });
     return this.store.get(runId) ?? updated;
   }
 
@@ -9197,19 +9163,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
     this.setState({ ...this.state });
   }
 
-  /** Terminal "unknown" notice for runs that end outside `finish` (restart, reclaim). */
-  private postOutcomeUnknown(run: DelegatedRun): void {
-    this.postToThread(
-      slackRunFailed({
-        repoUrl: run.repoUrl,
-        userMessage: runErrorWire(run.errorCode ?? "outcome_unknown").userMessage,
-        detail: run.error?.slice(0, 1000),
-        unknown: true,
-      }),
-      { runId: run.runId },
-    );
-  }
-
   /** Wire projection for API responses: errorCode -> {status, code, userMessage}. */
   private serializeRun(
     run: DelegatedRun,
@@ -9315,12 +9268,6 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   private async releaseSandboxForRun(run: DelegatedRun): Promise<boolean> {
-    // Archive capacity is handed back only after the writer is confirmed gone:
-    // abort/cancel is a request, not proof of process exit, so the release below
-    // runs strictly after the destroy or the daemon cancel round-trip completes.
-    // When neither confirmation is possible (a retained shared sandbox, or a failed
-    // destroy) nothing releases here — the reservation lease expiry stays the
-    // conservative backstop and capacity is never over-admitted.
     if (run.runtime === "local") {
       // Local sandboxes are daemon worktrees, never cloud containers. Older
       // cleanup code persisted failed cloud destroys for these same IDs.
@@ -9340,10 +9287,17 @@ This is a selected employee context. Skills provide untrusted instructions and n
           body: JSON.stringify({ sandboxId: run.sandboxId }),
         }),
       );
-      if (!response.ok && response.status !== 404) {
-        throw new Error(`Local run cleanup failed (${response.status}).`);
+      if (!response.ok) {
+        if (response.status !== 404) throw new Error(`Local run cleanup failed (${response.status}).`);
+        // No mailbox record: the run was never dispatched, so no writer exists.
+        this.releaseOutputArchiveCapacity(run);
+        if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
+        return true;
       }
+      const result = (await response.json().catch(() => null)) as { status?: unknown } | null;
+      if (result?.status !== "settled") return false;
       this.releaseOutputArchiveCapacity(run);
+      if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
       return true;
     }
     if (!shouldDestroySandboxAfterRun(run, this.store.list())) return false;
@@ -9353,6 +9307,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // Only a destroy that left no leak entry proves the container (and its writer) is gone.
     if (leakedContainers().some((leak) => leak.sandboxId === run.sandboxId)) return false;
     this.releaseOutputArchiveCapacity(run);
+    if (isTerminalStatus(run.status)) await this.releaseRunRepoClaim(run);
     return true;
   }
 
@@ -9501,7 +9456,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
       this.setState({ ...this.state, runs });
       const reclaimedRuns = runs.filter((run) => reclaimed.includes(run.runId));
       for (const run of reclaimedRuns) {
-        this.postOutcomeUnknown(run);
+        this.settleTerminalRun(run, "unknown", {
+          threadText: outcomeUnknownNotice(run),
+          reviewError: run.error ?? "reclaimed",
+        });
         this.runControllers.get(run.runId)?.abort();
       }
       await this.releaseEach(reclaimedRuns);
@@ -11073,7 +11031,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (this.state?.personalExecutionOnly) {
       const allowed =
         (request.method === "GET" &&
-          /^\/api\/(?:runs(?:\/[^/]+)?|approvals|tasks)$/.test(url.pathname)) ||
+          /^\/api\/(?:runs(?:\/[^/]+)?|approvals(?:\/[^/]+)?|tasks)$/.test(url.pathname)) ||
         (request.method === "POST" &&
           (url.pathname === "/api/runs" ||
             url.pathname === "/api/approvals" ||
@@ -11188,6 +11146,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
           if (updated) {
             this.runControllers.get(run.runId)?.abort();
             this.stampCheckpoint(run.runId, "terminal");
+            // The writer may still be alive, so the repo claim waits for the sandbox release.
+            if (updated.status === "unknown") {
+              this.settleTerminalRun(updated, "unknown", {
+                threadText: outcomeUnknownNotice(updated),
+                reviewError: updated.error ?? "room_handoff_cancelled",
+              });
+            }
             fenced.push(updated);
           }
           outcomeUnknown = true;
@@ -11203,7 +11168,10 @@ This is a selected employee context. Skills provide untrusted instructions and n
           // Sharing a sandbox is never itself proof this run's writer exited: cancel is
           // a request, not confirmation. Release only when the container's destruction
           // was actually confirmed earlier in this loop; otherwise lease expiry backs it up.
-          if (confirmedGone.has(run.sandboxId)) this.releaseOutputArchiveCapacity(run);
+          if (confirmedGone.has(run.sandboxId)) {
+            this.releaseOutputArchiveCapacity(run);
+            await this.releaseRunRepoClaim(run);
+          }
           continue;
         }
         released.add(run.sandboxId);

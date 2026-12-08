@@ -1,6 +1,7 @@
 import {
   INTEGRATIONS_PROVIDER_PAGE_SIZE_DEFAULT,
   SHIBA_INTEGRATIONS_OAUTH_CHANNEL,
+  connectorAccountTestInputSchema,
   integrationProviderSetupStateSchema,
   mergeFeaturedWithLive,
   parseIntegrationCollection,
@@ -17,6 +18,7 @@ import type { ConnectorProvider } from "./ports/connector/provider.js";
 import { ConnectorProviderError } from "./ports/connector/errors.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { resolveConnectorWorkspaceId, syncPersonalConnectorsFromProvider } from "./extensions/connectors-store.js";
+import { admitConnectionTest, connectionTestResponse, testConnectorAccount } from "./connection-test.js";
 
 /** Connect requires a configured adapter; reads can show a setup card instead. */
 function connectorSetupMessage(provider: ConnectorProvider): string {
@@ -274,6 +276,20 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
       return json({ ok: false, configured: false, code: "setup_required", error: connectorSetupMessage(provider) }, 409);
     }
     return json(result, result.ok ? 200 : 503);
+  }
+
+  if (suffix === "/test" && request.method === "POST") {
+    const sameOrigin = requireSameOrigin(request);
+    if (sameOrigin) return sameOrigin;
+    const body = connectorAccountTestInputSchema.safeParse(await readJsonBody(request));
+    if (!body.success) return json({ ok: false, error: "A valid providerKey and connectionId are required." }, 400);
+    const { connectionId, providerKey } = body.data;
+    const refused = await admitConnectionTest(env, [
+      JSON.stringify(["app", owner, selectedId]),
+      JSON.stringify(["app", owner, selectedId, providerKey, connectionId]),
+    ]);
+    if (refused) return connectionTestResponse(refused);
+    return connectionTestResponse(await testConnectorAccount(provider, { userId: owner, ...body.data }));
   }
 
   if (suffix === "/disconnect" && request.method === "POST") {

@@ -112,9 +112,9 @@ function WorkRowMetadata({ task }: { task: TeamWorkItem }): JSX.Element {
   const due = dueLabel(task.endDate);
   if (!state && !task.roomTitle && !due) return <span className="hidden sm:block" />;
   return (
-    <span className="hidden min-w-0 items-center gap-3 text-xs sm:flex sm:justify-end">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs sm:flex-nowrap sm:justify-end">
       {state ? <span className={`shrink-0 font-medium ${state.className}`}>{state.label}</span> : null}
-      {task.roomTitle ? <span className="max-w-40 truncate text-[var(--muted)]" title={task.roomTitle}>{task.roomTitle}</span> : null}
+      {task.roomTitle ? <span className="hidden max-w-40 truncate sm:inline text-[var(--muted)]" title={task.roomTitle}>{task.roomTitle}</span> : null}
       {due ? <span className="shrink-0 tabular-nums text-[var(--muted)]">{due}</span> : null}
     </span>
   );
@@ -156,6 +156,15 @@ export interface WorkListViewProps {
   onToggleDone: (id: string) => void;
   /** Renders the "Describe a new task" footer; omit when creating is unavailable. */
   onNewTask?: () => void;
+  /** First load has not answered yet: show a placeholder, never the empty state. */
+  loading?: boolean;
+  /** Load failure; replaces the list so stale or empty data is never presented as real. */
+  error?: string;
+  /** Retries the failed load; the Retry button renders only when given. */
+  onRetry?: () => void;
+  /** Active search text; an empty result then reads as "no matches", not "no tasks". */
+  query?: string;
+  onClearQuery?: () => void;
 }
 
 export function WorkListView({
@@ -165,9 +174,39 @@ export function WorkListView({
   onOpen,
   onToggleDone,
   onNewTask,
+  loading = false,
+  error,
+  onRetry,
+  query = "",
+  onClearQuery,
 }: WorkListViewProps): JSX.Element {
   const [collapsed, setCollapsed] = useState<ReadonlySet<WorkListGroup>>(new Set());
   const visible = tasks.filter((task) => !task.archived);
+  const searchText = query.trim();
+
+  if (error) {
+    return (
+      <section aria-label="Task list" className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+        <p role="alert" className="max-w-md text-sm text-[var(--destructive-fg)]">{error}</p>
+        {onRetry ? (
+          <button type="button" onClick={onRetry} className={viewButtonClass}>
+            Retry
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (visible.length === 0 && loading) {
+    return (
+      <section aria-label="Task list" aria-busy="true" className="flex flex-1 flex-col gap-2 px-4 py-4">
+        <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Loading tasks…</p>
+        {[0, 1, 2].map((row) => (
+          <div key={row} aria-hidden="true" className="h-9 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />
+        ))}
+      </section>
+    );
+  }
 
   if (visible.length === 0) {
     return (
@@ -176,10 +215,28 @@ export function WorkListView({
         className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center"
       >
         <ListChecks className="size-8 text-[var(--muted-foreground-3)]" aria-hidden="true" />
-        <p className="text-sm font-medium text-[var(--fg)]">No tasks yet</p>
-        <p className="text-xs text-[var(--muted-foreground-1)]">
-          Add a task below. It lands in Todo.
-        </p>
+        {searchText ? (
+          <>
+            <p className="text-sm font-medium text-[var(--fg)]">No tasks match “{searchText}”</p>
+            {onClearQuery ? (
+              <button type="button" onClick={onClearQuery} className={viewButtonClass}>
+                Clear search
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-medium text-[var(--fg)]">No tasks yet</p>
+            {onNewTask ? (
+              <>
+                <p className="text-xs text-[var(--muted-foreground-1)]">New tasks land in Todo.</p>
+                <button type="button" onClick={onNewTask} className={viewButtonClass}>
+                  Describe a new task
+                </button>
+              </>
+            ) : null}
+          </>
+        )}
       </section>
     );
   }
@@ -238,7 +295,7 @@ export function WorkListView({
                   return (
                     <li
                       key={task.id}
-                      className={`flex items-center gap-2 px-4 ${selected ? "bg-[var(--panel)]" : "hover:bg-[var(--surface-subtle)]"}`}
+                      className={`flex items-start gap-2 px-4 sm:items-center ${selected ? "bg-[var(--panel)]" : "hover:bg-[var(--surface-subtle)]"}`}
                     >
                       <button
                         type="button"
@@ -247,7 +304,7 @@ export function WorkListView({
                         }
                         aria-pressed={done}
                         onClick={() => onToggleDone(task.id)}
-                        className="rounded-full p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-3)] hover:bg-[var(--panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:mt-0"
                       >
                         <WorkStatusIcon group={group.id} />
                       </button>
@@ -256,14 +313,16 @@ export function WorkListView({
                         data-work-row
                         aria-current={selected ? "true" : undefined}
                         onClick={() => onOpen(task.id)}
-                        className="flex min-w-0 flex-1 items-center gap-3 rounded py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        className="flex min-w-0 flex-1 items-start gap-3 rounded py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:items-center"
                       >
-                        <span
-                          className={`min-w-0 flex-1 truncate text-sm ${done ? "text-[var(--muted-foreground-1)]" : "text-[var(--fg)]"}`}
-                        >
-                          {task.title || "Untitled task"}
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                          <span
+                            className={`min-w-0 flex-1 truncate text-sm ${done ? "text-[var(--muted-foreground-1)]" : "text-[var(--fg)]"}`}
+                          >
+                            {task.title || "Untitled task"}
+                          </span>
+                          <WorkRowMetadata task={task} />
                         </span>
-                        <WorkRowMetadata task={task} />
                         <AssigneeSlot task={task} agents={agents} />
                       </button>
                     </li>

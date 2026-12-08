@@ -3,7 +3,7 @@
  * WorkspacePanel shell (Runs/VM/Diff tabs) was dead code — nothing mounted
  * it after the views became full pages — and is deleted.
  */
-import { type JSX } from "react";
+import { type JSX, useRef } from "react";
 import { approvalExpiryAt, approvalLifecycle, approvalPresentation, approvalTargetText, describeRoute, storedApprovalInputHash, storedApprovalAgent, storedApprovalRequester} from "@shiba/shared";
 import { formatTimeAgo, statusChipClass, storedApprovalUsesCloudComputer } from "../ui-helpers";
 import type { StoredApproval } from "../types";
@@ -14,6 +14,8 @@ const ACCENT_BUTTON =
   "text-sm bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const DANGER_BUTTON =
   "text-sm bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] text-[var(--fg)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const WORK_LINK =
+  "ml-auto min-h-11 rounded px-2 text-xs text-[var(--muted-foreground-2)] underline-offset-2 hover:text-[var(--fg)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
 /** Kind-aware label for a stored approval pointer; unknown kinds render raw. */
 export function storedApprovalKind(approval: StoredApproval): string {
@@ -42,6 +44,7 @@ export function StoredApprovalCard({
   onClaimChoice,
   onInspectDiff,
   onOpenEvidence,
+  onOpenInWork,
   showStages = true,
 }: {
   approval: StoredApproval;
@@ -53,6 +56,8 @@ export function StoredApprovalCard({
   onClaimChoice?: (choice: "queue" | "new_branch" | "cancel") => void;
   onInspectDiff?: (runId: string) => void;
   onOpenEvidence?: (runId: string) => void;
+  /** Opens this approval's Work receipt; the link sits in the action row and hides when absent. */
+  onOpenInWork?: () => void;
   /** Hosts that already show the stage rail (WorkPeek header) pass false. */
   showStages?: boolean;
 }): JSX.Element {
@@ -85,6 +90,14 @@ export function StoredApprovalCard({
     inputHash,
     expiresAt: approvalExpiryAt(approval),
   });
+  // A run without a runtime executes in the sandbox; a local run executes on the operator's machine.
+  const sandboxRun = (approval.kind === undefined || approval.kind === "run") && approval.runtime !== "local";
+  // The decided buttons become disabled, so focus moves to the result line to keep the keyboard place.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const decide = (ok: boolean) => {
+    onDecide(approval, ok);
+    statusRef.current?.focus();
+  };
   return (
     <section tabIndex={-1} data-approval-id={approval.approvalId} aria-label={`${storedApprovalKind(approval)} approval`} className="bg-[var(--bg)] p-4 outline-none">
       {showStages && (approval.kind === undefined || approval.kind === "run") ? (
@@ -95,11 +108,11 @@ export function StoredApprovalCard({
           })}
         />
       ) : null}
-      <p role="status" className="mb-3 text-xs text-[var(--muted-foreground-2)]">
+      <p ref={statusRef} tabIndex={-1} role="status" className="mb-3 text-xs text-[var(--muted-foreground-2)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
         {decided && decision !== undefined
           ? decision
-            ? approval.kind === undefined || approval.kind === "run" ? "Approved — sandbox starting" : "Approved — queued for execution"
-            : "Denied. This decision is final."
+            ? sandboxRun ? "Approved. The sandbox is starting." : "Approved. Work is starting."
+            : "Rejected. This can't be undone."
           : lifecycle.shouldRemind
             ? "Waiting for your approval — reminder due; this request expires at 24 hours"
             : "Waiting for your approval"}
@@ -186,7 +199,7 @@ export function StoredApprovalCard({
           </div>
         </div>
       ) : null}
-      <pre className="font-mono text-[12px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-[var(--radius-button)] border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
+      <pre className="font-mono text-[12px] text-[var(--muted-foreground-2)] bg-[var(--card)] p-2 rounded-button border border-[var(--border-1)] whitespace-pre-wrap break-words max-h-32 overflow-auto mb-2">
         {JSON.stringify(frozen, null, 2)}
       </pre>
       <p className="text-[12px] text-[var(--muted-foreground-2)] mb-2">
@@ -194,12 +207,12 @@ export function StoredApprovalCard({
           ? "Approve to push the frozen snapshot above and publish its pull request. Reject to discard it — nothing is published."
           : "Approve to start the run with the frozen payload above. Reject to discard it — nothing executes."}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className={ACCENT_BUTTON}
           disabled={decided}
-          onClick={() => onDecide(approval, true)}
+          onClick={() => decide(true)}
         >
           {decided && decision === true ? "Approved" : "Approve"}
         </button>
@@ -207,10 +220,15 @@ export function StoredApprovalCard({
           type="button"
           className={DANGER_BUTTON}
           disabled={decided}
-          onClick={() => onDecide(approval, false)}
+          onClick={() => decide(false)}
         >
           {decided && decision === false ? "Rejected" : "Reject"}
         </button>
+        {onOpenInWork ? (
+          <button type="button" className={WORK_LINK} onClick={onOpenInWork}>
+            Open in Work
+          </button>
+        ) : null}
       </div>
     </section>
   );
@@ -242,7 +260,7 @@ export function DecidedApprovalRow({ approval }: { approval: StoredApproval }): 
           {storedApprovalKind(approval)}
         </span>
         <span
-          className={`text-xs font-medium border rounded-[var(--radius-button)] px-2 py-0.5 shrink-0 ${chip.cls}`}
+          className={`text-xs font-medium border rounded-button px-2 py-0.5 shrink-0 ${chip.cls}`}
         >
           {chip.label}
         </span>

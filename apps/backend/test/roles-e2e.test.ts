@@ -40,7 +40,7 @@ vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: mocks.execut
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 setSandboxHandleResolver(() => ({ destroy: mocks.destroy }));
 
-/** Drop `//` and block comments outside strings, then trailing commas — same passes as scripts/check-alchemy-drift.mjs. */
+/** Drop `//` and block comments outside strings, then trailing commas — same passes as scripts/check-alchemy-drift.ts. */
 function parseJsonc(text: string): unknown {
   const uncommented = text.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m.startsWith('"') ? m : ""));
   return JSON.parse(uncommented.replace(/"(?:[^"\\]|\\.)*"|,(\s*[}\]])/g, (m, tail?: string) => tail ?? m));

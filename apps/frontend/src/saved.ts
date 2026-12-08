@@ -419,7 +419,8 @@ const DRAFTS_KEY = "shiba-composer-drafts-v1";
 export function composerDraftScope(owner: string, sessionId: string): string {
   return JSON.stringify([owner, sessionId]);
 }
-type Drafts = Record<string, { text: string; updatedAt: number; onboardingDraft?: OnboardingDraftRef }>;
+type DraftRecord = { text: string; updatedAt: number; onboardingDraft?: OnboardingDraftRef; chatMessageId?: string };
+type Drafts = Record<string, DraftRecord>;
 
 function readDrafts(actorId?: string | null): Drafts {
   const key = privateKey(DRAFTS_KEY, actorId);
@@ -442,12 +443,12 @@ export function readDraftReference(scope: string, actorId?: string | null): Onbo
   return isOnboardingDraftRef(ref) ? { draftTaskId: ref.draftTaskId, version: ref.version } : null;
 }
 
-export function writeDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): void {
+export function writeDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): boolean {
   const key = privateKey(DRAFTS_KEY, actorId);
-  if (key === null) return;
+  if (key === null) return false;
   // Composer scopes contain their verified owner; stale callbacks cannot save it for a new actor.
   if (libraryActor !== undefined) {
-    try { const ownerScope: unknown = JSON.parse(scope); if (Array.isArray(ownerScope) && ownerScope[0] !== libraryActor) return; }
+    try { const ownerScope: unknown = JSON.parse(scope); if (Array.isArray(ownerScope) && ownerScope[0] !== libraryActor) return false; }
     catch { /* Onboarding uses an opaque, actor-namespaced scope. */ }
   }
   try {
@@ -459,7 +460,66 @@ export function writeDraft(scope: string, text: string, onboardingDraft?: Onboar
       .sort(([, a], [, b]) => (a?.updatedAt ?? 0) - (b?.updatedAt ?? 0))
       .slice(-100);
     localStorage.setItem(key, JSON.stringify(Object.fromEntries(newest)));
+    return true;
   } catch {
     // Storage full or blocked: the draft lives only in component state.
+    return false;
   }
+}
+
+// Text owned by an in-flight submit. It is not a user draft: keeping it outside
+// the 100-draft store prevents a send from evicting or overwriting other drafts.
+const SUBMITTED_DRAFTS_KEY = "shiba-composer-submitted-v1";
+
+function readSubmittedDrafts(actorId?: string | null): Drafts {
+  const key = privateKey(SUBMITTED_DRAFTS_KEY, actorId);
+  if (key === null) return {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "{}") as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Drafts) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSubmittedDrafts(drafts: Drafts, actorId?: string | null): boolean {
+  const key = privateKey(SUBMITTED_DRAFTS_KEY, actorId);
+  if (key === null) return false;
+  try {
+    localStorage.setItem(key, JSON.stringify(drafts));
+    return true;
+  } catch {
+    // Storage full or blocked: the in-flight text lives only in memory.
+    return false;
+  }
+}
+
+function scopeOwnedByLibraryActor(scope: string): boolean {
+  if (libraryActor === undefined) return true;
+  try {
+    const ownerScope: unknown = JSON.parse(scope);
+    return !Array.isArray(ownerScope) || ownerScope[0] === libraryActor;
+  } catch {
+    return true; // Onboarding uses an opaque, actor-namespaced scope.
+  }
+}
+
+export function writeSubmittedDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null, chatMessageId?: string): boolean {
+  if (!scopeOwnedByLibraryActor(scope)) return false;
+  const drafts = readSubmittedDrafts(actorId);
+  delete drafts[scope];
+  if (text.trim()) drafts[scope] = { text, updatedAt: Date.now(), ...(isOnboardingDraftRef(onboardingDraft) ? { onboardingDraft } : {}), ...(chatMessageId ? { chatMessageId } : {}) };
+  return writeSubmittedDrafts(drafts, actorId);
+}
+
+export function readSubmittedDraft(scope: string, actorId?: string | null): DraftRecord | null {
+  const draft = readSubmittedDrafts(actorId)[scope];
+  return draft && typeof draft.text === "string" ? draft : null;
+}
+
+export function clearSubmittedDraft(scope: string, actorId?: string | null): void {
+  const drafts = readSubmittedDrafts(actorId);
+  if (!(scope in drafts)) return;
+  delete drafts[scope];
+  writeSubmittedDrafts(drafts, actorId);
 }

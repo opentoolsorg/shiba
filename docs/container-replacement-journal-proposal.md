@@ -150,7 +150,7 @@ unknown tail, current native/session/source fences and held final-proof expiry.
 fixed local Node process/native-container fixture, including retirement before
 failed destroy, fresh DOs, held settlement inspection and a new attempt ID.
 
-`test/acceptance/worker-archive-replacement.test.mjs` starts three actual local
+`test/acceptance/worker-archive-replacement.test.ts` starts three actual local
 workerd runtimes with persistent SQLite **and D1**, uses a real TCP WebSocket and
 the production Node journal. The fixed producer launches once. It commits a
 sanitized prefix including split secret/UTF-8 output, loses an append reply after

@@ -112,7 +112,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           inline
           position="none"
           aria-label="Workspace notifications"
-          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--sh-card)]"
+          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-card"
         >
           <header className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
             <p className="font-mono text-[12px] text-[var(--ink-2)]">Notifications</p>

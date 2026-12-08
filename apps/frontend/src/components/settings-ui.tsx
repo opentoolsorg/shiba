@@ -10,7 +10,7 @@ export function Card({
 }): JSX.Element {
   return (
     <div
-      className={`rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-xs overflow-hidden ${className}`.trim()}
+      className={`rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card overflow-hidden ${className}`.trim()}
     >
       {children}
     </div>

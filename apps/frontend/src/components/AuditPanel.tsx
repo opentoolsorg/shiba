@@ -83,7 +83,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
       </h4>
 
       {error !== null ? (
-        <p className="text-[12px] text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_20%,transparent)] rounded-[var(--radius-button)] px-2.5 py-2">
+        <p className="text-[12px] text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_20%,transparent)] rounded-button px-2.5 py-2">
           {error}
         </p>
       ) : null}
@@ -97,7 +97,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
           <p className="text-[var(--muted-foreground-2)] text-xs">No audited tool calls yet.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-[var(--border-1)] rounded-[var(--radius-button)] bg-[var(--bg)]">
+        <div className="overflow-x-auto border border-[var(--border-1)] rounded-button bg-[var(--bg)]">
           <table className="w-full text-[12px] font-mono text-[var(--muted-foreground-2)]">
             <thead>
               <tr className="border-b border-[var(--border-1)] text-left">

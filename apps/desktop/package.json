@@ -6,7 +6,7 @@
   "main": "dist/main.js",
   "desktopName": "dev.tryshiba.shiba",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-static.cjs",
+    "build": "tsc -p tsconfig.json && node scripts/copy-static.cts",
     "start": "pnpm build && electron .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint src",

@@ -26,9 +26,9 @@ Claude or Codex account.
   single-use expiry. Personal machines are excluded from the operator fleet and
   cannot claim its pinned or unpinned work. The operator bearer and another
   member's machine cannot claim or inspect personal jobs.
-- The legacy path in [`shiba-local-daemon.mjs`](../scripts/shiba-local-daemon.mjs) inherits the
+- The legacy path in [`shiba-local-daemon.ts`](../scripts/shiba-local-daemon.ts) inherits the
   selected provider's local API key when present and
-  [`link-operator-auth.mjs`](../scripts/link-operator-auth.mjs) copies both Claude
+  [`link-operator-auth.ts`](../scripts/link-operator-auth.ts) copies both Claude
   and Codex login files into a disposable run home. CLI presence in a heartbeat
   proves neither the account nor the effective API-key/subscription billing
   lane. These are existing single-operator paths, not a personal team grant.

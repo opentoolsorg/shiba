@@ -5,7 +5,7 @@
  *
  * The seam is a mailbox, not a socket: the Worker writes a
  * `LocalRunEnvelope` into the LocalDispatch DO, an operator-run daemon
- * (`scripts/shiba-local-daemon.mjs`) claims it outbound over
+ * (`scripts/shiba-local-daemon.ts`) claims it outbound over
  * `/api/local/*`, executes it, and posts the result back. No inbound port,
  * no credential transit: the daemon is the only side holding agent auth.
  *

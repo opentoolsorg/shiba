@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { useLocalRunTarget } from "../local-run-target";
 import { TaskComposer } from "./TaskComposer";
+import { createComposerDraft } from "../state/composer-draft";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -11,12 +12,11 @@ function Harness({ onSubmit, initialTarget = "local" }: { onSubmit: () => void; 
   const [target, setTarget] = useState<"sandbox" | "local">(initialTarget);
   const [computer, setComputer] = useState(false);
   const fleet = useLocalRunTarget({ harness: "opencode", desktopStatus: null });
-  return <TaskComposer repoUrl="https://github.com/example/project" task="Fix the parser" baseBranch="main"
-    publishPullRequest={false} harness="opencode" busy={false} isSubmitting={false} clearing={false}
-    routing={{ codingModel: "", connectionId: "", onCodingModelChange: vi.fn(), onConnectionChange: vi.fn(), reasoningEffort: "" as const, onReasoningEffortChange: vi.fn() }}
-    onRepoUrlChange={vi.fn()} onTaskChange={vi.fn()} onBaseBranchChange={vi.fn()} onPublishPullRequestChange={vi.fn()}
-    onHarnessChange={vi.fn()} onSubmit={onSubmit} onClear={vi.fn()}
-    runTarget={target} onRunTargetChange={setTarget} localRunAvailable={fleet.localRunAvailable}
+  return <TaskComposer draft={createComposerDraft({ repoUrl: "https://github.com/example/project", runTarget: target })}
+    onDraftChange={({ runTarget }) => { if (runTarget) setTarget(runTarget); }}
+    task="Fix the parser" busy={false} isSubmitting={false} clearing={false}
+    onTaskChange={vi.fn()} onSubmit={onSubmit} onClear={vi.fn()}
+    showRuntimePicker localRunAvailable={fleet.localRunAvailable}
     computer={computer} onComputerChange={setComputer}
     localComputers={fleet.computers} targetMachineId={fleet.targetMachineId}
     onTargetMachineChange={fleet.selectMachine} localComputersLoading={fleet.loading}

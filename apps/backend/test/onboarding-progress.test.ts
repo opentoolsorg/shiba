@@ -95,6 +95,46 @@ describe("server-owned onboarding progress", () => {
     },
   );
 
+  it("saves and returns attribution and identity answers without claiming readiness", async () => {
+    const ctx = context();
+    const saved = await saveDraft(ctx, { heardFrom: "A friend or colleague", name: "Ada", team: "With a team" });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({
+      draftTask: { heardFrom: "A friend or colleague", name: "Ada", team: "With a team", preparedAt: null },
+      activatedAt: null,
+      evidence: { connectedProvider: false, successfulRun: false, acceptedDeliverable: false },
+    });
+    const retained = await (await call(ctx)).json();
+    expect(retained.draftTask).toMatchObject({ heardFrom: "A friend or colleague", name: "Ada", team: "With a team" });
+  });
+
+  it("editing attribution answers after prepare neither invalidates nor re-versions the prepared task", async () => {
+    const ctx = context();
+    const prepared = await (await prepareDraft(ctx)).json();
+    const version = prepared.draftTask?.version;
+    const preparedAt = prepared.draftTask?.preparedAt;
+    expect(version).toBeGreaterThan(0);
+    expect(preparedAt).not.toBeNull();
+    const updated = await (await saveDraft(ctx, { heardFrom: "Search", name: "Ada", team: "Just me" })).json();
+    expect(updated.draftTask).toMatchObject({ heardFrom: "Search", name: "Ada", team: "Just me", version, preparedAt });
+  });
+
+  it("rejects completed attribution and identity steps that carry no answer", async () => {
+    const ctx = context();
+    expect((await saveDraft(ctx, { completedSteps: ["heard"] })).status).toBe(400);
+    expect((await saveDraft(ctx, { completedSteps: ["name"] })).status).toBe(400);
+    expect((await saveDraft(ctx, { completedSteps: ["team"] })).status).toBe(400);
+    const skipped = await saveDraft(ctx, { skippedSteps: ["heard", "name", "team"] });
+    expect(skipped.status).toBe(200);
+  });
+
+  it("rejects over-long attribution and identity answers", async () => {
+    const ctx = context();
+    expect((await saveDraft(ctx, { heardFrom: "x".repeat(201) })).status).toBe(400);
+    expect((await saveDraft(ctx, { name: "x".repeat(201) })).status).toBe(400);
+    expect((await saveDraft(ctx, { team: "x".repeat(201) })).status).toBe(400);
+  });
+
   it("rejects unknown role IDs and unsupported template versions", async () => {
     const ctx = context();
     expect((await saveDraft(ctx, { employeeTemplateId: "payroll-admin", employeeTemplateVersion: 1 })).status).toBe(400);

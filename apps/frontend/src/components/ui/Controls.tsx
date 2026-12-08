@@ -24,7 +24,7 @@ export function SwitchControl({ className, ...props }: WithClass<ComponentProps<
 }
 
 export function SwitchControlThumb({ className, ...props }: WithClass<ComponentProps<typeof SwitchThumb>>): JSX.Element | null {
-  return <SwitchThumb className={join("size-5 rounded-full bg-[var(--card)] shadow-sm transition-transform data-[checked]:translate-x-5", className)} {...props} />;
+  return <SwitchThumb className={join("size-5 rounded-full bg-[var(--card)] shadow-card transition-transform data-[checked]:translate-x-5", className)} {...props} />;
 }
 
 export function ToolbarRoot({ className, ...props }: WithClass<ComponentProps<typeof Toolbar>>): JSX.Element {

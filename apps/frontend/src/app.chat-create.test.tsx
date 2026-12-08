@@ -68,7 +68,18 @@ const send = async (text: string) => {
   const count = mocks.chat.sendMessage.mock.calls.length;
   fireEvent.click(composer().getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledTimes(count + 1));
-  return mocks.chat.sendMessage.mock.lastCall?.[0];
+  type OutgoingChatMessage = {
+    text?: string;
+    parts?: Array<{ type?: string; text?: string }>;
+    metadata: Record<string, unknown> & { shibaChatCreate?: string };
+  };
+  const outgoing = mocks.chat.sendMessage.mock.lastCall?.[0] as OutgoingChatMessage | undefined;
+  if (!outgoing) throw new Error("No chat message was sent");
+  if (!Array.isArray(outgoing.parts)) return outgoing;
+  return {
+    text: outgoing.parts.map((part) => (part.type === "text" ? part.text ?? "" : "")).join(""),
+    metadata: outgoing.metadata,
+  };
 };
 
 const metadata = { shibaMode: "chat", shibaRoomViewerId: "viewer" };

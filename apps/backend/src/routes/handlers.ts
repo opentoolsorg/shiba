@@ -582,8 +582,8 @@ export const handlers = {
     return handleSwarm(request, env);
   },
   async v1Response(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return (await import("../v1-routes.js")).handleV1(request, env);
+    const { request, env, execution } = context;
+    return (await import("../v1-routes.js")).handleV1(request, env, {}, execution);
   },
   async usageResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

@@ -21,7 +21,7 @@ This journey is primarily proven by unit tests (`apps/backend/test/browser-e2e.t
 
 ```bash
 pnpm test --filter backend -- browser-e2e
-node .cursor/skills/verify-shiba/scripts/drive.mjs --feature pr-publish
+node .cursor/skills/verify-shiba/scripts/drive.ts --feature pr-publish
 ```
 
 After `pr-publish`, read the mock GitHub stub or live PR body for `Browser E2E evidence` when Browser Rendering is configured.

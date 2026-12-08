@@ -1,4 +1,4 @@
-import { MARKETING_CLAIMS_INSTRUCTIONS, onboardingSourceInstructions, RESEARCH_LEDGER_INSTRUCTIONS } from "@shiba/shared";
+import { MARKETING_CLAIMS_INSTRUCTIONS, onboardingSourceInstructions, RESEARCH_LEDGER_INSTRUCTIONS, stripWorkspaceOutputPrefix } from "@shiba/shared";
 import { parseRoutineOutcome, routineCommandFiles, routineTask } from "./routine-outcome.js";
 import type { JournalExecutionOptions, JournalFrame } from "@shiba/sandbox";
 import { approvedRuntimeIdentity, assertPreparedRuntimeExecution, runtimeIdentity, type PreparedRuntimeExecution } from "./runtime-recovery.js";
@@ -1122,6 +1122,7 @@ export class LocalRuntimeAdapter implements RuntimeAdapter {
       message: `Dispatching ${this.harness.name} to the local runtime.`,
       fraction: 0.05,
     });
+    throwIfAborted(opts?.signal);
     try {
       await this.client.dispatch(envelope, input.targetMachineId, input.initiatorUserId);
     } catch (error) {
@@ -1463,7 +1464,7 @@ export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskIn
   // Same canonical keying as the verifier dispatch: the ephemeral lane
   // declares out/research/sources.json, and a role-matched run owes the
   // contract instructions even when its stored template never embedded them.
-  const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
+  const canonical = expected.map(stripWorkspaceOutputPrefix);
   if (input.verifierKind !== "research_source_ledger" && !canonical.includes("research/sources.json")) return input;
   // Role templates already embed the contract; appending it twice only bloats the task.
   if (input.task.includes(RESEARCH_LEDGER_INSTRUCTIONS)) return input;
@@ -1474,7 +1475,7 @@ export function withResearchLedgerContract(input: CodingTaskInput): CodingTaskIn
  * expects marketing/claims.json — same injection discipline as research. */
 export function withMarketingClaimsContract(input: CodingTaskInput): CodingTaskInput {
   const expected = expectedDeliverablesSchema.parse(input.expectedDeliverables ?? []);
-  const canonical = expected.map((path) => (path.startsWith("out/") ? path.slice(4) : path));
+  const canonical = expected.map(stripWorkspaceOutputPrefix);
   if (input.verifierKind !== "marketing_claim_ledger" && !canonical.includes("marketing/claims.json")) return input;
   if (input.task.includes(MARKETING_CLAIMS_INSTRUCTIONS)) return input;
   return { ...input, task: `${input.task}\n\n${MARKETING_CLAIMS_INSTRUCTIONS}` };

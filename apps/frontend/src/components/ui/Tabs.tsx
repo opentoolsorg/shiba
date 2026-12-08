@@ -41,7 +41,7 @@ export function SegmentedControlItem({ className, ...props }: WithClass<Componen
 }
 
 export function SegmentedControlSelection({ className, ...props }: WithClass<ComponentProps<typeof SegmentedControlIndicator>>): JSX.Element | null {
-  return <SegmentedControlIndicator className={join("absolute -z-10 rounded-full bg-[var(--card)] shadow-sm transition-[top,left,width,height] duration-200 data-[activation-direction=none]:transition-none", className)} {...props} />;
+  return <SegmentedControlIndicator className={join("absolute -z-10 rounded-full bg-[var(--card)] shadow-card transition-[top,left,width,height] duration-200 data-[activation-direction=none]:transition-none", className)} {...props} />;
 }
 
 export { Tabs, SegmentedControl, SegmentedControlIndicator };

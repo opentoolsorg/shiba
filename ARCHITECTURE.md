@@ -35,7 +35,7 @@ Use product-role names in architecture and implementation names only where the c
 | **Work Orchestrator** | `WorkOrchestrator` Durable Object | Shared-room and run spine for every employee, not only coding: planning, approval queue, run lineage, delegation, and events. It coordinates room and run work while `EmployeeRuntime` owns employee identity, conversation, memory, recovery, and lightweight execution state. |
 | **Run Execution Agent** | `OpenCodeAgent` Durable Object | Optional sandbox-side execution child. Despite the historical implementation name, it coordinates the selected harness/runtime and makes no model product decisions of its own. |
 | **Harness** | `opencode`, `claude-code`, `codex`, ACP lanes, etc. | A pluggable coding CLI/transport inside the repository execution lane, not the center of the product and not required for ordinary employee chat. |
-| **Local Machine Host** | `scripts/shiba-local-daemon.mjs` plus `LocalDispatch` | Outbound-only execution host for operator-approved local machines. It authenticates machine enrollment with an Ed25519 device key and short-lived signed credentials; it is an execution lane, not an approval authority. An optional Docker executor can confine non-personal API-key harness commands without changing the approval or mailbox control plane. |
+| **Local Machine Host** | `scripts/shiba-local-daemon.ts` plus `LocalDispatch` | Outbound-only execution host for operator-approved local machines. It authenticates machine enrollment with an Ed25519 device key and short-lived signed credentials; it is an execution lane, not an approval authority. An optional Docker executor can confine non-personal API-key harness commands without changing the approval or mailbox control plane. |
 
 `OpenCodeAgent` is a historical implementation name (see
 [Why a run needs `OpenCodeAgent`](#why-a-run-needs-opencodeagent)). Product
@@ -48,7 +48,11 @@ The work orchestrator now exposes its run/approval control slice through
 `level`, state-changing `effect`, allowed `callers`, and hard `ceiling`; the
 same definition drives the authenticated HTTP route and the MCP/tool exposure.
 The first migrated slice covers queue/list/read/cancel/archive/clear runs and
-list/resolve approvals. Run listing is hard-capped for interactive readers;
+list/read/resolve approvals. Single-approval reads use the same principal scope
+and retention as the list without returning other records. The dashboard
+approval fan-out and Needs You feed still enumerate pending work; schedule
+reconciliation reads one retained approval snapshot for all known occurrences.
+Run listing is hard-capped for interactive readers;
 usage, billing, activity, and v1 aggregate readers use explicit offset pages so
 a capped first page is never treated as complete. UI/operator callers preserve
 the existing archive-without-cancel lifecycle, while agent/MCP principals may
@@ -160,6 +164,7 @@ Each object owns its own SQLite; nothing else writes to it. Full table:
 | Workflows (`SLACK_IMPORT_WORKFLOW`, `SLACK_MEDIA_WORKFLOW`, `AUTOMATION_RUN_WORKFLOW`, `MEETING_SUMMARY_WORKFLOW`) | Long multi-step jobs that must survive restarts. |
 | `AI`, `LOADER`, `BROWSER`, `SEND_EMAIL` | Workers AI inference, Code Mode isolates, headless Chromium, approval-gated outbound mail. |
 | Rate limits (`MCP_`, `OAUTH_`, `AUTH_`, `UPLOAD_RATE_LIMIT`) | Per-IP limits checked before authentication on the matching routes. |
+| `CONNECTION_TEST_RATE_LIMIT` | Per-connection limit on authenticated live "Test connection" probes (`connection-test.ts`). App account probes match the selected connection ID and provider within the authenticated owner's accounts, including unavailable accounts. |
 | `Sandbox` container | One container per approved run, sized by `INSTANCE_TYPE`. It never receives real credentials; the Worker egress proxy attaches them. |
 
 ### Why a run needs `OpenCodeAgent`

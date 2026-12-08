@@ -18,7 +18,7 @@
 ## Driving it with Playwright
 
 ```bash
-node .cursor/skills/verify-shiba/scripts/drive.mjs --feature byo-models-ux
+node .cursor/skills/verify-shiba/scripts/drive.ts --feature byo-models-ux
 ```
 
 - Open settings: `getByRole('button', { name: /Settings/i })` then `getByRole('button', { name: 'Models' })`.

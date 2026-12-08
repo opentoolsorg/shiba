@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import { markChecklistDone } from "../onboarding-checklist";
 import {
   BookOpen,
   ChevronDown,
@@ -262,6 +263,8 @@ export interface AutomationsViewProps {
   selectedAutomationId?: string | null;
   onSelectAutomation?: (id: string) => void;
   /** Reports the loaded list so the context panel can show the same automations. */
+  /** Scope keys of onboarding checklists the viewer may be working from; automation creation credits each. */
+  checklistScopes?: readonly string[];
   onAutomationsChange?: (automations: AutomationRecord[]) => void;
   className?: string;
 }
@@ -275,6 +278,7 @@ export function AutomationsView({
   selectedAutomationId = null,
   onSelectAutomation,
   onAutomationsChange,
+  checklistScopes,
   className = "",
 }: AutomationsViewProps): JSX.Element {
   const [draftPrompt, setDraftPrompt] = useState(initialDraft?.prompt ?? "");
@@ -351,11 +355,16 @@ export function AutomationsView({
         if (!r.ok) throw new Error(`Automations could not be loaded (${r.status}).`);
         return (await r.json()) as { automations?: AutomationRecord[] };
       })
-      .then((body) => setAutomations(body.automations ?? []))
+      .then((body) => {
+        const records = body.automations ?? [];
+        setAutomations(records);
+        // An already saved automation is real completion state too, not only a creation during this visit.
+        if (records.length > 0) for (const checklistScope of checklistScopes ?? []) markChecklistDone(checklistScope, "automations");
+      })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "Automations could not be loaded.");
       });
-  }, []);
+  }, [checklistScopes]);
   useEffect(refresh, [refresh]);
 
   const saveDraft = async () => {
@@ -368,6 +377,8 @@ export function AutomationsView({
       });
       const body = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) { setNotice(body.error ?? "Could not save automation."); return; }
+      // A saved automation is the real completion signal for the checklist step.
+      for (const checklistScope of checklistScopes ?? []) markChecklistDone(checklistScope, "automations");
       setDraftVisible(false);
       onDraftSaved?.();
       setNotice("Automation saved disabled. Enable it when you are ready; each run requires approval.");
@@ -399,6 +410,7 @@ export function AutomationsView({
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) setNotice(body.error ?? `Could not create automation (${response.status}).`);
       else {
+        for (const checklistScope of checklistScopes ?? []) markChecklistDone(checklistScope, "automations");
         setNotice(`Created "${recipe.name}".`);
         setReviewId(null);
         refresh();
@@ -532,7 +544,7 @@ export function AutomationsView({
                 className={
                   "rounded px-2.5 py-1 text-xs capitalize transition-colors  min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" +
                   (tab === value
-                    ? "bg-[var(--card)] font-medium text-[var(--fg)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    ? "bg-[var(--card)] font-medium text-[var(--fg)] shadow-card"
                     : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]")
                 }
               >

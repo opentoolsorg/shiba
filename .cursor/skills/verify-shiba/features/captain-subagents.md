@@ -17,7 +17,7 @@
 ## Driving it with Playwright
 
 ```bash
-.cursor/skills/verify-shiba/scripts/drive.mjs --feature captain-subagents
+.cursor/skills/verify-shiba/scripts/drive.ts --feature captain-subagents
 ```
 
 The journey calls `GET /api/captains/verify-captain` from the page context (authenticated fetch), screenshots the JSON digest, and checks the Diff route for `subagent-tree` when seeded runs exist.

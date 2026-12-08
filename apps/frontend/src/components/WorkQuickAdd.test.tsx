@@ -46,6 +46,20 @@ describe("WorkQuickAdd", () => {
     expect(input.value).toBe("   ");
   });
 
+  it("ignores the Safari IME commit Enter (keyCode 229) and submits plain Enter", () => {
+    const onSubmit = vi.fn();
+    render(<WorkQuickAdd onSubmit={onSubmit} />);
+
+    const input = getInput();
+    fireEvent.change(input, { target: { value: "Fix header alignment" } });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input.value).toBe("Fix header alignment");
+
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 13 });
+    expect(onSubmit).toHaveBeenCalledWith("Fix header alignment");
+  });
+
   it("blurs on Escape and keeps the draft without submitting", () => {
     const onSubmit = vi.fn();
     render(<WorkQuickAdd onSubmit={onSubmit} />);

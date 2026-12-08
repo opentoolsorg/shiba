@@ -44,7 +44,7 @@ import {
 const GHOST_BUTTON =
   "text-[12px] bg-transparent hover:bg-[var(--panel)] border border-[var(--border-1)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const ACCENT_BUTTON =
-  "text-[12px] bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium py-1.5 px-3 rounded-lg transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "text-[12px] bg-[var(--inverse)] hover:bg-[var(--inverse-hover)] text-[var(--inverse-text)] font-medium py-1.5 px-3 rounded-lg transition-colors shadow-card inline-flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 const SECONDARY_BUTTON =
   "text-[12px] bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] border border-transparent text-[var(--fg)] font-medium py-1.5 px-3 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
@@ -617,7 +617,7 @@ export function InboxTab({
               type="button"
               onClick={onOpenApprovals}
               aria-label="View queued approvals"
-              className="h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-medium flex items-center gap-1.5 transition-colors shadow-xs touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              className="h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-medium flex items-center gap-1.5 transition-colors shadow-card touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               <Clock className="size-3.5" strokeWidth={2} aria-hidden="true" />
               <span>{queuedDraftsCount} Queued</span>
@@ -632,7 +632,7 @@ export function InboxTab({
         {notice !== null ? (
           <div
             role="status"
-            className="text-[12px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3 flex items-center justify-between gap-3 shadow-xs"
+            className="text-[12px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 rounded-xl p-3 flex items-center justify-between gap-3 shadow-card"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
@@ -671,7 +671,7 @@ export function InboxTab({
         {settingsOpen ? (
           <section
             aria-label="Agent Mailbox Configuration"
-            className="border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-4 flex flex-col gap-3 shadow-xs"
+            className="border border-[var(--border-1)] rounded-xl bg-[var(--surface-subtle)] p-4 flex flex-col gap-3 shadow-card"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -888,7 +888,7 @@ export function InboxTab({
               aria-pressed={folder === key}
               className={`text-[12px] font-medium px-3 py-1 min-h-11 lg:min-h-0 rounded-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                 folder === key
-                  ? "bg-[var(--card)] text-[var(--fg)] shadow-xs"
+                  ? "bg-[var(--card)] text-[var(--fg)] shadow-card"
                   : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
               }`}
             >
@@ -915,7 +915,7 @@ export function InboxTab({
         {(folder === "drafts" || folder === "queued" || (folder === "inbox" && queuedDraftsCount > 0) || folder === "all") && displayedDrafts.length > 0 ? (
           <section
             aria-label="Drafts requiring human approval"
-            className="border-2 border-amber-400/80 dark:border-amber-600/80 rounded-xl bg-[var(--card)] p-4 shadow-sm flex flex-col gap-3"
+            className="border-2 border-amber-400/80 dark:border-amber-600/80 rounded-xl bg-[var(--card)] p-4 shadow-card flex flex-col gap-3"
           >
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2.5">
@@ -1036,7 +1036,7 @@ export function InboxTab({
                   return (
                     <li
                       key={email.id}
-                      className={`border rounded-xl bg-[var(--card)] overflow-hidden transition shadow-xs ${
+                      className={`border rounded-xl bg-[var(--card)] overflow-hidden transition shadow-card ${
                         expanded
                           ? "border-blue-500 ring-1 ring-blue-500/20"
                           : "border-[var(--border-1)] hover:border-[var(--border-3)]"
@@ -1106,7 +1106,7 @@ export function InboxTab({
                           ) : detail !== null ? (
                             <>
                               {/* Metadata Header */}
-                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3 text-[12px] text-[var(--fg)] flex flex-col gap-1.5 shadow-2xs">
+                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3 text-[12px] text-[var(--fg)] flex flex-col gap-1.5 shadow-card">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <div className="space-y-0.5">
                                     <div className="flex items-center gap-2">
@@ -1132,7 +1132,7 @@ export function InboxTab({
                               </div>
 
                               {/* Message Body */}
-                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3.5 shadow-2xs">
+                              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-lg p-3.5 shadow-card">
                                 <pre className="font-mono text-[12px] text-[var(--fg)] whitespace-pre-wrap break-words leading-relaxed max-h-72 overflow-auto">
                                   {detail.email.body_text ?? "(no plain-text body)"}
                                 </pre>
@@ -1149,7 +1149,7 @@ export function InboxTab({
                                         href={`/api/emails/${encodeURIComponent(detail.email.id)}/attachments/${encodeURIComponent(attachment.part_id)}`}
                                         download={attachment.filename ?? "attachment"}
                                         aria-label={`Download ${attachment.filename ?? attachment.part_id}`}
-                                        className="text-[12px] font-mono text-[var(--fg)] border border-[var(--border-1)] bg-[var(--card)] rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-2xs hover:bg-[var(--surface-subtle)] transition-colors"
+                                        className="text-[12px] font-mono text-[var(--fg)] border border-[var(--border-1)] bg-[var(--card)] rounded-lg px-2.5 py-1.5 flex items-center gap-2 shadow-card hover:bg-[var(--surface-subtle)] transition-colors"
                                       >
                                         <span>📎</span>
                                         <span className="font-medium">{attachment.filename ?? attachment.part_id}</span>
@@ -1208,7 +1208,7 @@ export function InboxTab({
                                     e.preventDefault();
                                     void saveReply();
                                   }}
-                                  className="border-2 border-blue-300 dark:border-blue-800 bg-[var(--card)] rounded-xl p-4 flex flex-col gap-3 shadow-xs"
+                                  className="border-2 border-blue-300 dark:border-blue-800 bg-[var(--card)] rounded-xl p-4 flex flex-col gap-3 shadow-card"
                                 >
                                   <div className="flex items-center justify-between gap-2 border-b border-[var(--border-1)] pb-2">
                                     <div className="text-[12px] font-mono">

@@ -317,7 +317,7 @@ export function MarketplaceApps({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8" data-testid="marketplace-apps">
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--fg)]">Apps</h1>
+          <h1 className="text-2xl font-semibold text-[var(--fg)]">Apps</h1>
           <p className="mt-1 max-w-2xl text-sm text-[var(--muted-foreground-2)]">
             Connect the tools and services that your agents work with. Connecting an account never grants employee access by itself.
           </p>
@@ -331,27 +331,27 @@ export function MarketplaceApps({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search apps"
-              className="h-11 w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] pl-9 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              className="h-11 w-full rounded-button border border-[var(--border-1)] bg-[var(--card)] pl-9 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent)]"
             />
           </label>
           <button
             type="button"
             onClick={onAddCustom}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-subtle)]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-subtle)]"
           >
             <Plus className="size-4" aria-hidden="true" /> Add custom
           </button>
         </div>
       </header>
 
-      {catalogError || oauthError ? <p role="alert" className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--danger-fg)]">{catalogError ?? oauthError}</p> : null}
-      {oauthNotice ? <p role="status" className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--muted-foreground-2)]">{oauthNotice}</p> : null}
+      {catalogError || oauthError ? <p role="alert" className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--danger-fg)]">{catalogError ?? oauthError}</p> : null}
+      {oauthNotice ? <p role="status" className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--muted-foreground-2)]">{oauthNotice}</p> : null}
       {workspaceId && !canManageWorkspace ? <p className="text-xs text-[var(--muted-foreground-2)]">Only workspace owners and admins can connect shared apps. Visible accounts are limited to what this workspace grants you.</p> : null}
 
       {loading ? (
         <p role="status" className="py-12 text-center text-sm text-[var(--muted-foreground-2)]">Loading the app catalog…</p>
       ) : groups.length === 0 ? (
-        <section className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-12 text-center">
+        <section className="rounded-card border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-12 text-center">
           <h2 className="text-base font-semibold text-[var(--fg)]">{query ? `No apps match “${query}”` : "No apps returned by the connector catalog"}</h2>
           <p className="mt-2 text-sm text-[var(--muted-foreground-2)]">Only services returned by the backend catalog are shown. Check the connector provider setup or try another search.</p>
         </section>
@@ -366,7 +366,7 @@ export function MarketplaceApps({
                 <h2 id={`marketplace-apps-${group.title}`} className="text-base font-semibold text-[var(--fg)]">{group.title}</h2>
                 <span className="text-xs text-[var(--muted-foreground-2)]">{group.rows.length}</span>
               </div>
-              <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
+              <div className="overflow-hidden rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card">
                 {group.rows.map((item) => {
                   const connection = connectionsByKey.get(item.providerKey);
                   const connected = Boolean(connection?.ready) || (!connection && item.isConnected);
@@ -393,7 +393,7 @@ export function MarketplaceApps({
                             type="button"
                             disabled={!canRecover || Boolean(connectingKey)}
                             onClick={() => recoverConnect(item, connection)}
-                            className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-button border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {connectingKey === item.providerKey
                               ? "Connecting…"
@@ -407,7 +407,7 @@ export function MarketplaceApps({
                           type="button"
                           disabled={!canConnect || Boolean(connectingKey)}
                           onClick={() => beginConnect(item)}
-                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {connectingKey === item.providerKey ? "Connecting…" : <><Plus className="size-3.5" aria-hidden="true" /> Connect</>}
                         </button>
@@ -425,7 +425,7 @@ export function MarketplaceApps({
               type="button"
               disabled={loadingMore}
               onClick={() => void load({ cursor: nextCursor, append: true })}
-              className="min-h-11 self-start rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 text-sm text-[var(--fg)] disabled:opacity-50"
+              className="min-h-11 self-start rounded-button border border-[var(--border-1)] px-3 text-sm text-[var(--fg)] disabled:opacity-50"
             >
               {loadingMore ? "Loading…" : "Load more apps"}
             </button>

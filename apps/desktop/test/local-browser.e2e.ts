@@ -84,7 +84,7 @@ test("local browser requires local consent, pauses for takeover, and revokes on 
   userDataDirs.push(userData);
   const app = await electron.launch({
     chromiumSandbox: true,
-    args: ["test/electron-bootstrap.cjs"],
+    args: ["test/electron-bootstrap.cts"],
     env: {
       ...(process.env as Record<string, string>),
       SHIBA_DESKTOP_URL: fixtureUrl,

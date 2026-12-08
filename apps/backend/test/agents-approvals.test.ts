@@ -195,10 +195,14 @@ describe("ApprovalsView unified pending list", () => {
     decisions: {},
     onDecideApproval: noop,
     storedApprovals: [] as never[],
-    storedDecisions: {},
+    storedApprovalDecisions: {
+      decisions: {},
+      conflicts: {},
+      receipts: {},
+      decide: async () => ({ status: "ignored" as const }),
+    },
     decidedStoredApprovals: [] as never[],
     storedApprovalsError: null,
-    onDecideStoredApproval: noop,
     onRefresh: noop,
   };
 

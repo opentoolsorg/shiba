@@ -22,6 +22,7 @@ import {
   statusChipClass,
   statusLabel,
 } from "../ui-helpers";
+import type { StoredApprovalDecisions } from "../state/approvals";
 import type { AgentPrincipal, RetainedRun, StoredApproval } from "../types";
 import type { PendingApproval } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
@@ -38,9 +39,8 @@ export interface DashboardViewProps {
   storedApprovals: StoredApproval[];
   decisions?: Record<string, boolean>;
   onDecideApproval?: (approvalId: string, approved: boolean) => void;
-  storedDecisions?: Record<string, boolean>;
-  onDecideStoredApproval?: (approval: StoredApproval, approved: boolean, claimAction?: "queue" | "new_branch" | "cancel") => void;
-  claimConflicts?: Record<string, { actorId: string; branch: string; repo: string; runId: string }>;
+  /** The approvals owner's decision state; stored cards decide through it. */
+  storedApprovalDecisions?: StoredApprovalDecisions;
   orchestratorName?: string | null;
   agents: AgentPrincipal[];
   connectionLabel: string;
@@ -84,9 +84,7 @@ export function DashboardView({
   storedApprovals,
   decisions = {},
   onDecideApproval,
-  storedDecisions = {},
-  onDecideStoredApproval,
-  claimConflicts,
+  storedApprovalDecisions,
   orchestratorName,
   agents,
   connectionLabel,
@@ -160,7 +158,7 @@ export function DashboardView({
   const homeStoredApprovals = workspaceScope
     ? []
     : [...storedApprovals]
-        .filter((approval) => storedDecisions[approval.approvalId] === undefined)
+        .filter((approval) => storedApprovalDecisions?.decisions[approval.approvalId] === undefined)
         .sort((a, b) => b.createdAt - a.createdAt);
   const needsYouCount = workspaceScope ? workspaceReviewTasks.length : homePendingApprovals.length + homeStoredApprovals.length;
   const workingEmployees = employeeRows.filter((row) => row.working > 0).length;
@@ -311,11 +309,11 @@ export function DashboardView({
                   <StoredApprovalCard
                     key={approval.approvalId}
                     approval={approval}
-                    decided={storedDecisions[approval.approvalId] !== undefined}
-                    decision={storedDecisions[approval.approvalId]}
-                    onDecide={(item, approved) => onDecideStoredApproval?.(item, approved)}
-                    conflict={claimConflicts?.[approval.approvalId] ?? null}
-                    onClaimChoice={(choice) => onDecideStoredApproval?.(approval, choice !== "cancel", choice)}
+                    decided={storedApprovalDecisions?.decisions[approval.approvalId] !== undefined}
+                    decision={storedApprovalDecisions?.decisions[approval.approvalId]}
+                    onDecide={(item, approved) => void storedApprovalDecisions?.decide(item, approved)}
+                    conflict={storedApprovalDecisions?.conflicts[approval.approvalId] ?? null}
+                    onClaimChoice={(choice) => void storedApprovalDecisions?.decide(approval, choice !== "cancel", choice)}
                   />
                 ))}
               </div>

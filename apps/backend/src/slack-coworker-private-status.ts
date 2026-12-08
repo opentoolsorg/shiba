@@ -1,7 +1,7 @@
 import {
   isApprovalExpired,
+  runApprovalInput,
   runInputHash,
-  type PendingApproval,
   type DelegatedRun,
   type PersonalExecutionSnapshot,
   type SlackInstallationSnapshot,
@@ -22,6 +22,7 @@ import { collaborationExecutorIdentity } from "./collaboration-executor.js";
 import { getCollaborationHandoff } from "./collaboration-store.js";
 import { isCollaborationRunBound } from "./collaboration-live-routes.js";
 import { signInternalRequest } from "./edge-identity.js";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 
 export interface SlackCoworkerPrivateStatusPreview {
   previewId: string;
@@ -323,22 +324,12 @@ async function readObserved(env: Env, row: Row) {
     const response = await host.fetch(req);
     return response.ok ? (response.json() as Promise<Record<string, unknown>>) : null;
   };
-  const [rb, ab] = await Promise.all([
+  const [rb, approvalRead] = await Promise.all([
     read(`/api/runs/${encodeURIComponent(handoff.runId)}`),
-    read("/api/approvals"),
+    readOrchestratorApproval(host, v.approval_id, { prepare: (lookup) => signInternalRequest(lookup, env) }),
   ]);
-  const decisions = [
-    ...(Array.isArray(ab?.approvals) ? ab.approvals : []),
-    ...(Array.isArray(ab?.decided) ? ab.decided : []),
-  ];
-  const matches = decisions.filter(
-    (item: unknown) =>
-      item &&
-      typeof item === "object" &&
-      (item as { approvalId?: unknown }).approvalId === v.approval_id,
-  );
-  if (matches.length !== 1) return null;
-  const approval = matches[0] as PendingApproval;
+  if (approvalRead.status !== "found") return null;
+  const approval = approvalRead.approval;
   if (
     approval.threadKey !== executor.agentName ||
     approval.collaborationHandoffId !== row.handoff_id ||
@@ -364,11 +355,7 @@ async function readObserved(env: Env, row: Row) {
     .bind(row.workspace_id, p.roomId)
     .first<{ value: string }>();
   if (!links) return null;
-  const inputHash = runInputHash({
-    ...approval,
-    baseBranch: approval.baseBranch ?? "main",
-    publishPullRequest: approval.publishPullRequest ?? false,
-  });
+  const inputHash = runInputHash(runApprovalInput(approval));
   if (approval.status === "pending")
     return !isApprovalExpired(approval, Date.now())
       ? { status: "awaiting_review" as const, handoff, v, p, inputHash, links: links.value }

@@ -58,9 +58,12 @@ describe("workListGroup", () => {
 
 describe("WorkListView", () => {
   it("shows the real empty state when there are no tasks", () => {
-    renderList({ tasks: [] });
+    const onNewTask = vi.fn();
+    renderList({ tasks: [], onNewTask });
     expect(screen.getByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("Add a task below. It lands in Todo.")).toBeTruthy();
+    expect(screen.getByText("New tasks land in Todo.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
+    expect(onNewTask).toHaveBeenCalledOnce();
   });
 
   it("treats a list of only archived tasks as empty", () => {

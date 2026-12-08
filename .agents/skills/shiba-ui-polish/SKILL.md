@@ -11,7 +11,7 @@ Use [UI Skills](https://www.ui-skills.com/) as a design reference and apply the 
 
 Read the workspace's `CLAUDE.md` and inspect the requested page and its shared styles. Confirm the active worktree and existing modifications before editing. Shiba's marketing and dashboard changes may live in different worktrees; document capabilities from the implementation serving this preview.
 
-For docs, inspect `apps/web/astro.config.mjs`, `packages/theme/tokens.css`, `apps/web/src/styles/globals.css`, `apps/web/src/styles/docs-shell.css`, and the page under `apps/web/src/content/docs/docs/`. Starlight components are installed under `@astrojs/starlight/dist/`; public component imports use `@astrojs/starlight/components/*.astro`.
+For docs, inspect `apps/web/astro.config.ts`, `packages/theme/tokens.css`, `apps/web/src/styles/globals.css`, `apps/web/src/styles/docs-shell.css`, and the page under `apps/web/src/content/docs/docs/`. Starlight components are installed under `@astrojs/starlight/dist/`; public component imports use `@astrojs/starlight/components/*.astro`.
 
 ## Apply the smallest useful design change
 

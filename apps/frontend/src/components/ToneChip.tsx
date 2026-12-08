@@ -26,7 +26,7 @@ export type ChipTone = keyof typeof TONE_CLASSES;
 export function ToneChip({ tone, label }: { tone: ChipTone; label: string }): JSX.Element {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[var(--radius-button)] border px-2 py-0.5 text-[12px] font-medium ${TONE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-button border px-2 py-0.5 text-[12px] font-medium ${TONE_CLASSES[tone]}`}
     >
       <span className={`size-1.5 rounded-full ${TONE_DOTS[tone]}`} />
       {label}

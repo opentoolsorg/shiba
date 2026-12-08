@@ -2,6 +2,7 @@ import { useEffect,useMemo,useRef,useState,type JSX } from "react";
 import { SLACK_BOT_SCOPES,type SlackInstallationPublic,type SlackInstallationState } from "@shiba/shared";
 import { SlackSetupCard } from "./SetupCards";
 import { SlackInstallationsClient } from "../slack-installations-client";
+import { markChecklistDone } from "../onboarding-checklist";
 
 const BUTTON="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
 const scopeLabels:Record<(typeof SLACK_BOT_SCOPES)[number],string>={"chat:write":"Post reviewed messages (required)","app_mentions:read":"Receive mentions","commands":"Receive slash commands","chat:write.customize":"Show specialist personas","channels:history":"Read permitted public-channel context","groups:history":"Read permitted private-channel context","im:history":"Read permitted direct-message context","mpim:history":"Read permitted group-DM context","files:write":"Attach generated media to its requesting thread","channels:read":"Classify public channels before replying","groups:read":"Classify private channels before replying","users:read":"Verify a reviewer is a workspace member","im:write":"Hold shared-channel replies in a reviewer DM"};
@@ -18,7 +19,9 @@ function ScopedPanel({workspaceId,actorId,client:provided}:Props):JSX.Element {
   const [authorization,setAuthorization]=useState<{authorizationUrl:string;expiresAt:number}|null>(null),[now,setNow]=useState(Date.now());
   const current=(owned:AbortController,sequence:number)=>controller.current===owned&&!owned.signal.aborted&&epoch.current===sequence;
   const read=async(owned:AbortController)=>{const sequence=++epoch.current;setState(null);setAuthorization(null);setNotice("");setBusy(true);setError("");
-    try{const result=await client.read(owned.signal);if(current(owned,sequence))setState(result);}catch{if(current(owned,sequence)){setState(null);setError("Slack setup status is unavailable. Check your current verified workspace-owner access and operator configuration.");}}
+    try{const result=await client.read(owned.signal);if(current(owned,sequence)){setState(result);
+      // An already active installation is real completion state, even when it was confirmed before this visit.
+      if(result.installations.some((row)=>row.state==="active"))markChecklistDone(workspaceId,"slack");}}catch{if(current(owned,sequence)){setState(null);setError("Slack setup status is unavailable. Check your current verified workspace-owner access and operator configuration.");}}
     finally{if(current(owned,sequence))setBusy(false);}};
   // biome-ignore lint/correctness/useExhaustiveDependencies: Each exact client owns one abortable scope and its cached identity.
   useEffect(()=>{const owned=new AbortController();controller.current=owned;operating.current=false;setAttempted(false);setConsent(false);void read(owned);
@@ -31,7 +34,9 @@ function ScopedPanel({workspaceId,actorId,client:provided}:Props):JSX.Element {
     finally{if(current(owned,sequence)){operating.current=false;setBusy(false);}}};
   const decide=async(action:"activate"|"revoke"|"refresh",row:SlackInstallationPublic)=>{const owned=controller.current;if(!owned||owned.signal.aborted||busy||operating.current)return;
     operating.current=true;setBusy(true);setError("");setAuthorization(null);const sequence=++epoch.current;
-    try{const result=await client.decide(action,row,owned.signal);if(current(owned,sequence)){setState(result);setNotice(action==="activate"?"Local bot installation activated. Employee execution still needs its own native identity and provider/billing grant.":action==="revoke"?"Local use disabled. This does not uninstall the app in Slack.":"Token revision refreshed. Previous reviewed send snapshots cannot follow it automatically.");}}
+    try{const result=await client.decide(action,row,owned.signal);if(current(owned,sequence)){setState(result);
+      if(result.installations.some((installation)=>installation.state==="active"))markChecklistDone(workspaceId,"slack");
+      setNotice(action==="activate"?"Local bot installation activated. Employee execution still needs its own native identity and provider/billing grant.":action==="revoke"?"Local use disabled. This does not uninstall the app in Slack.":"Token revision refreshed. Previous reviewed send snapshots cannot follow it automatically.");}}
     catch{if(current(owned,sequence)){setState(null);setError("This installation action was not confirmed. Refresh and inspect its status before another action; uncertain exchanges are not retried.");}}
     finally{if(current(owned,sequence)){operating.current=false;setBusy(false);}}};
   const refresh=()=>{if(operating.current||!controller.current)return;setConsent(false);void read(controller.current);};

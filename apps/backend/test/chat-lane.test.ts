@@ -50,7 +50,7 @@ function fakeOrchestrator(response: { status?: number; body: unknown }) {
         method: request.method,
         ...(request.method === "POST" ? { body: (await request.json()) as Record<string, unknown> } : {}),
       });
-      if (request.method === "GET") return Response.json({ approvals: [storedApproval] });
+      if (request.method === "GET") return Response.json({ approval: storedApproval });
       return Response.json(response.body, { status: response.status ?? 200 });
     },
   };
@@ -345,7 +345,7 @@ describe("decideChatApproval", () => {
     const { requests, resolve, storedApproval } = fakeOrchestrator({ body: { result: "approved" } });
     const result = await decideChatApproval(env(), input, resolve);
     expect(result).toEqual({ ok: true, approved: true, requestedApproved: true });
-    expect(requests[0]).toMatchObject({ url: "https://internal/api/approvals", method: "GET" });
+    expect(requests[0]).toMatchObject({ url: `https://internal/api/approvals/${APPROVAL_ID}`, method: "GET" });
     expect(requests[1]).toMatchObject({ url: "https://internal/api/approvals", method: "POST" });
     expect(requests[1]!.body).toEqual({
       threadKey: "discord:777",

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
@@ -25,7 +26,7 @@ function harness() {
       openWindow: async (url: string) => { shown.push({ target: url, focused: false, opened: true }); },
     },
   };
-  vm.runInNewContext(readFileSync(new URL("../public/app/push-sw.js", import.meta.url), "utf8"), { self, URL });
+  vm.runInNewContext(stripTypeScriptTypes(readFileSync(new URL("../browser/push-sw.ts", import.meta.url), "utf8")), { self, URL });
   return { listeners, notifications, shown };
 }
 

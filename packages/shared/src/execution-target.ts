@@ -11,6 +11,26 @@ import { expectedDeliverablesSchema } from "./deliverables.js";
 
 const boundedId = z.string().min(1).max(128);
 
+/**
+ * Capture prefix for artifact-workspace outputs. Ephemeral workspaces only
+ * capture files under it, while role contracts and verifiers name the same
+ * files workspace-relative ("research/sources.json").
+ */
+export const WORKSPACE_OUTPUT_PREFIX = "out/";
+
+export function hasWorkspaceOutputPrefix(path: string): boolean {
+  return path.startsWith(WORKSPACE_OUTPUT_PREFIX);
+}
+
+export function addWorkspaceOutputPrefix(path: string): string {
+  return hasWorkspaceOutputPrefix(path) ? path : `${WORKSPACE_OUTPUT_PREFIX}${path}`;
+}
+
+/** Strips exactly one leading prefix; any other shape is returned unchanged. */
+export function stripWorkspaceOutputPrefix(path: string): string {
+  return hasWorkspaceOutputPrefix(path) ? path.slice(WORKSPACE_OUTPUT_PREFIX.length) : path;
+}
+
 export const repositoryExecutionTargetSchema = z.object({
   kind: z.literal("repository"),
   repoUrl: z.string().min(1).max(2048),
@@ -30,7 +50,7 @@ export const artifactWorkspaceExecutionTargetSchema = z.object({
   if (target.template !== undefined && target.workspaceId === undefined) {
     ctx.addIssue({ code: "custom", message: "Workspace templates require an ephemeral workspace identity." });
   }
-  if (target.workspaceId !== undefined && target.expectedDeliverables.some((path) => !path.startsWith("out/"))) {
+  if (target.workspaceId !== undefined && target.expectedDeliverables.some((path) => !hasWorkspaceOutputPrefix(path))) {
     ctx.addIssue({ code: "custom", message: "Ephemeral workspace deliverables must be inside out/." });
   }
 });

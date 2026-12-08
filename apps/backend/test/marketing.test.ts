@@ -26,7 +26,7 @@ function newestMtime(dir: string): number {
 function landingBuildIsCurrent(): boolean {
   if (!existsSync(indexPath)) return false;
   const builtAt = statSync(indexPath).mtimeMs;
-  const config = join(webRoot, "astro.config.mjs");
+  const config = join(webRoot, "astro.config.ts");
   return builtAt >= newestMtime(join(webRoot, "src")) && builtAt >= statSync(config).mtimeMs;
 }
 

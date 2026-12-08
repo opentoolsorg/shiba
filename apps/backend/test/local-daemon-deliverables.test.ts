@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOCAL_RUN_ROOT_TOKEN } from "@shiba/shared";
 
 interface CapturedFile { path: string; content: string; encoding: "utf8" | "base64" }
-const helperUrl = new URL("../../../scripts/local-deliverables.mjs", import.meta.url);
+const helperUrl = new URL("../../../scripts/local-deliverables.ts", import.meta.url);
 const { captureExpectedDeliverables, readContainedChangedFile } = await import(helperUrl.href) as {
   captureExpectedDeliverables: (root: string, paths?: unknown) => Promise<CapturedFile[]>;
   readContainedChangedFile: (root: string, path: string, limits?: { maxBytes?: number }) => Promise<string>;
@@ -253,7 +253,7 @@ async function daemonRun(program: string, expectedDeliverables?: string[], expec
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address() as { port: number };
-  const daemon = spawn(process.execPath, [fileURLToPath(new URL("../../../scripts/shiba-local-daemon.mjs", import.meta.url)), "--once"], {
+  const daemon = spawn(process.execPath, [fileURLToPath(new URL("../../../scripts/shiba-local-daemon.ts", import.meta.url)), "--once"], {
     env: { ...process.env, HOME: operatorHome, PATH: `${bin}:${process.env.PATH}`, SHIBA_LOCAL_RUN_ROOT: path.join(root, "run"),
       SHIBA_WORKER_URL: `http://127.0.0.1:${address.port}`, LOCAL_ADAPTER_TOKEN: "test-deliverable-control" },
     stdio: ["ignore", "pipe", "pipe"],

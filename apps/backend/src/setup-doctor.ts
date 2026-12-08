@@ -277,7 +277,7 @@ async function checkSandboxProvider(env: Env, findings: DoctorFinding[]): Promis
         "sandbox.computesdk.runner",
         "warn",
         "ComputeSDK is selected but SHIBA_COMPUTESDK_RUNNER_URL is unset — Worker edge cannot load computesdk in-process.",
-        "Run scripts/computesdk-runner.mjs on Node/Bun and point the Worker at it, or use wrangler dev on the host.",
+        "Run scripts/computesdk-runner.ts on Node/Bun and point the Worker at it, or use wrangler dev on the host.",
       );
     }
   } catch (error) {

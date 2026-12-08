@@ -76,9 +76,9 @@ export function taskStatusOption(status: StatusValue): StatusValue {
 }
 
 const fieldClass =
-  "min-h-11 lg:min-h-8 w-full min-w-0 rounded-md bg-transparent px-2 text-[13px] text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] dark:[color-scheme:dark]";
+  "min-h-11 lg:min-h-8 w-full min-w-0 rounded-md bg-transparent px-2 text-[13px] text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] dark:[color-scheme:dark]";
 const iconButtonClass =
-  "size-11 lg:size-7 rounded-md flex items-center justify-center text-[var(--icon-muted,#71717a)] hover:text-[var(--fg,#0a0a0a)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)]";
+  "size-11 lg:size-7 rounded-md flex items-center justify-center text-[var(--icon-muted)] hover:text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]";
 
 function PropertyRow({
   icon,
@@ -92,7 +92,7 @@ function PropertyRow({
   children: ReactNode;
 }) {
   const labelClass =
-    "flex w-28 shrink-0 items-center gap-2 text-[13px] text-[var(--muted-foreground-2,#71717a)]";
+    "flex w-28 shrink-0 items-center gap-2 text-[13px] text-[var(--muted-foreground-2)]";
   return (
     <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
       {htmlFor ? (
@@ -177,7 +177,7 @@ export function TaskDetailPanel({
   return (
     <aside
       aria-label="Task details"
-      className="flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-1)] bg-[var(--bg,#fff)] text-[var(--fg,#0a0a0a)] lg:w-[510px]"
+      className="flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-1)] bg-[var(--bg)] text-[var(--fg)] lg:w-[510px]"
     >
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
         <h2 className="text-[14px] font-medium">Task</h2>
@@ -220,7 +220,7 @@ export function TaskDetailPanel({
               event.currentTarget.blur();
             }
           }}
-          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-[var(--muted-foreground-3)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring,#a1a1aa)] rounded-md"
+          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-[var(--muted-foreground-3)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] rounded-md"
         />
 
         <div className="flex flex-col gap-0.5">
@@ -328,7 +328,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ startDate: event.target.value || undefined })}
               className={fieldClass}
             />
-            <span className="shrink-0 text-[13px] text-[var(--muted-foreground-2,#71717a)]">
+            <span className="shrink-0 text-[13px] text-[var(--muted-foreground-2)]">
               to
             </span>
             <input

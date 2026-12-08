@@ -140,13 +140,13 @@ function ScopedBrowseCatalog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent initialFocus='input[type="search"]' className="max-w-2xl rounded-[var(--radius-button)] bg-[var(--panel)] shadow-[var(--sh-card)]">
+      <DialogContent initialFocus='input[type="search"]' className="max-w-2xl rounded-button bg-[var(--panel)] shadow-card">
         <DialogHeader className="items-center px-4 py-3">
           <div>
             <DialogTitle>Browse catalog</DialogTitle>
             <DialogDescription>Search the configured provider. A listing is not an installed app or an employee permission.</DialogDescription>
           </div>
-          <DialogClose className="rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 py-1 text-xs font-semibold hover:bg-[var(--card-hover)]">
+          <DialogClose className="rounded-button border border-[var(--border-1)] px-2 py-1 text-xs font-semibold hover:bg-[var(--card-hover)]">
             Close
           </DialogClose>
         </DialogHeader>
@@ -157,7 +157,7 @@ function ScopedBrowseCatalog({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search connectors…"
             aria-label="Search connector catalog"
-            className="w-full rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm"
+            className="w-full rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm"
           />
           <div role="group" aria-label="Browse by collection" className="mt-2 flex flex-wrap gap-1.5">
             {([["all", "All apps"], ...INTEGRATION_COLLECTIONS.map((entry) => [entry.id, entry.title] as const)] as const).map(([id, title]) => (
@@ -166,7 +166,7 @@ function ScopedBrowseCatalog({
                 type="button"
                 aria-pressed={collection === id}
                 onClick={() => setCollection(id)}
-                className={`rounded-[var(--radius-button)] border px-2 py-0.5 text-[12px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
+                className={`rounded-button border px-2 py-0.5 text-[12px] font-medium ${collection === id ? "border-[var(--accent-border)] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] text-[var(--text-link)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)]"}`}
               >
                 {title}
               </button>
@@ -175,7 +175,7 @@ function ScopedBrowseCatalog({
           {collection !== "all" ? <p className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">{INTEGRATION_COLLECTIONS.find((entry) => entry.id === collection)?.description} Apps your provider does not offer are left out.</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <RoleCapabilityFilter value={role} onChange={setRole} label="Catalog recommendations for role" />
-            <select aria-label="Filter by readiness" value={readiness} onChange={(event) => setReadiness(event.target.value as IntegrationProviderSetupState | "all")} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2 py-1 text-xs">
+            <select aria-label="Filter by readiness" value={readiness} onChange={(event) => setReadiness(event.target.value as IntegrationProviderSetupState | "all")} className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2 py-1 text-xs">
               {READINESS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
@@ -213,7 +213,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={Boolean(connectingKey)}
                       onClick={() => onConnect(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
+                      className="self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {connectingKey === item.providerKey ? "Connecting…" : "Connect"}
                     </button>
@@ -223,7 +223,7 @@ function ScopedBrowseCatalog({
                       type="button"
                       disabled={linkingKey === item.providerKey}
                       onClick={() => onLinkExisting(item)}
-                      className="self-start rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
+                      className="self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:opacity-50"
                     >
                       {linkingKey === item.providerKey ? "Adding…" : linkActionLabel}
                     </button>
@@ -240,7 +240,7 @@ function ScopedBrowseCatalog({
               type="button"
               disabled={loading}
               onClick={() => void loadPage({ reset: false, query: search, nextCursor: cursor })}
-              className="rounded-[var(--radius-button)] border border-[var(--border-1)] px-3 py-1 text-xs font-semibold hover:bg-[var(--card-hover)] disabled:opacity-50"
+              className="rounded-button border border-[var(--border-1)] px-3 py-1 text-xs font-semibold hover:bg-[var(--card-hover)] disabled:opacity-50"
             >
               Show more
             </button>

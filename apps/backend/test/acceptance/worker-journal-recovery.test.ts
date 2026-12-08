@@ -6,7 +6,7 @@ const exec = promisify(execFile);
 
 it.runIf(process.platform === "linux")("checks actual offline workerd restart, SQLite acknowledgment and TCP WebSocket replay", async () => {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
-  const result = await exec(process.execPath, ["--test", "--test-reporter=tap", "apps/backend/test/acceptance/worker-journal-recovery.test.mjs"], {
+  const result = await exec(process.execPath, ["--test", "--test-reporter=tap", "apps/backend/test/acceptance/worker-journal-recovery.node-test.ts"], {
     cwd: root, timeout: 175_000, maxBuffer: 200_000,
     env: { PATH: process.env.PATH ?? "/usr/bin:/bin", CI: "1", WRANGLER_SEND_METRICS: "false" },
   });

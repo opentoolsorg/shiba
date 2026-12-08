@@ -10,7 +10,7 @@ const exec = promisify(execFile);
 type Git = (args: string[], maxBytes?: number) => Promise<Buffer>;
 const gitCommand = (args: string[]) => args[0] === "--no-replace-objects" ? args.slice(1) : args;
 interface Snapshot { changedFiles: string[]; diff: string; files: Array<{ path: string; content: string | null; encoding: "utf8" | "base64" }> }
-const { collectLocalRepositorySnapshot } = await import(new URL("../../../scripts/local-repository-snapshot.mjs", import.meta.url).href) as {
+const { collectLocalRepositorySnapshot } = await import(new URL("../../../scripts/local-repository-snapshot.ts", import.meta.url).href) as {
   collectLocalRepositorySnapshot(input: { cloneDir: string; baseRevision: string; expectedDeliverables?: string[]; git: Git }): Promise<Snapshot>;
 };
 let root: string;

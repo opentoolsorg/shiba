@@ -56,7 +56,7 @@ second provider read.
 
 ## Local configuration planning
 
-`infra/openconnector-read-gateway.mjs` supports only **plan** and **prepare**.
+`infra/openconnector-read-gateway.ts` supports only **plan** and **prepare**.
 It does not clone, install dependencies, create credentials, provision resources,
 apply migrations, deploy or enable the feature. Start with an already prepared,
 configured, clean upstream checkout at `.openconnector/v1.9.4`. The helper checks
@@ -77,14 +77,14 @@ Set `PARENT_WORKER_NAME` to the exact existing parent Worker selected by the
 operator, then inspect the local plan:
 
 ```sh
-node infra/openconnector-read-gateway.mjs plan "$PARENT_WORKER_NAME"
+node infra/openconnector-read-gateway.ts plan "$PARENT_WORKER_NAME"
 ```
 
 After reviewing that plan, local preparation writes two new files without
 overwriting either existing file:
 
 ```sh
-node infra/openconnector-read-gateway.mjs prepare "$PARENT_WORKER_NAME"
+node infra/openconnector-read-gateway.ts prepare "$PARENT_WORKER_NAME"
 ```
 
 Those files are `src/server/shiba-read-entry.ts` and
@@ -123,7 +123,7 @@ source blob hashes; they are test data, not production vendoring.
 
 ```sh
 pnpm -C apps/backend exec vitest run --root ../../packages/openconnector-read-gateway test/upstream-adapter.test.ts
-node --test infra/openconnector-read-gateway.test.mjs
+node --test infra/openconnector-read-gateway.test.ts
 ```
 
 These checks cover actual API interoperability, exact selected aliases,

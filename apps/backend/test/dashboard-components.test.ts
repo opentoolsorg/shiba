@@ -15,6 +15,7 @@ import {
   type SessionItem,
 } from "../../frontend/src/components/SessionsSidebar";
 import { TaskComposer } from "../../frontend/src/components/TaskComposer";
+import { createComposerDraft } from "../../frontend/src/state/composer-draft";
 import { AppNavRail } from "../../frontend/src/components/AppNavRail";
 import { DiffView } from "../../frontend/src/components/DiffView";
 import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
@@ -128,27 +129,16 @@ describe("dashboard components SSR (T14 sweep)", () => {
   it("TaskComposer renders the composer card with repo, branch, harness, and PR fields", () => {
     const html = renderToStaticMarkup(
       React.createElement(TaskComposer, {
-        repoUrl: "github.com/princepal9120/shiba",
+        draft: createComposerDraft({
+          repoUrl: "github.com/princepal9120/shiba",
+          publishPullRequest: true,
+        }),
+        onDraftChange: () => {},
         task: "Fix the inbox badge",
-        baseBranch: "main",
-        publishPullRequest: true,
-        harness: "opencode",
-        routing: {
-          codingModel: "",
-          connectionId: "",
-          onCodingModelChange: () => {},
-          onConnectionChange: () => {},
-          reasoningEffort: "",
-          onReasoningEffortChange: () => {},
-        },
         busy: false,
         isSubmitting: false,
         clearing: false,
-        onRepoUrlChange: () => {},
         onTaskChange: () => {},
-        onBaseBranchChange: () => {},
-        onPublishPullRequestChange: () => {},
-        onHarnessChange: () => {},
         onSubmit: () => {},
         onClear: () => {},
       }),
@@ -208,15 +198,20 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Threads");
     // The drawer lists all seven areas, in rail order.
     const areaLabels = ["Employees", "Chats", "Work", "Files", "Extensions", "Automations", "Settings"];
-    const areaPositions = areaLabels.map((area) => html.indexOf(`aria-label="${area}"`));
+    // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.
+    const areaButton = (label: string, current = false) =>
+      new RegExp(`<button type="button"${current ? ' aria-current="page"' : ""} class="shiba-area-heading">(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="">${label}</span>`);
+    const areaPositions = areaLabels.map((area) => html.search(areaButton(area, area === "Work")));
     for (const [index, position] of areaPositions.entries()) expect(position, areaLabels[index]).toBeGreaterThan(-1);
     expect(areaPositions).toEqual([...areaPositions].sort((a, b) => a - b));
     // Home and coding-run pull requests stay routable but are not navigation destinations.
     expect(html).not.toContain("Pull requests");
     expect(html).not.toContain(">Home<");
     expect(html).not.toContain("Architecture");
-    expect(html).toContain('aria-label="3 pending approvals"'); // Real badge on the Work area
-    expect(html).toMatch(/aria-label="Work" aria-current="page"/);
+    // Real badge on the Work area: a hidden visual count plus screen-reader text inside the Work button.
+    expect(html).toMatch(new RegExp(`${areaButton("Work", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 pending approvals</span></button>`));
+    expect(html.match(/, 3 pending approvals/g)).toHaveLength(1);
+    expect(html).toMatch(areaButton("Work", true));
     expect(html).toMatch(/aria-current="page"[^>]*>Approvals</);
   });
 
@@ -275,7 +270,12 @@ describe("dashboard components SSR (T14 sweep)", () => {
             threadKey: "mail-thread-1",
           },
         ],
-        storedDecisions: {},
+        storedApprovalDecisions: {
+          decisions: {},
+          conflicts: {},
+          receipts: {},
+          decide: async () => ({ status: "ignored" as const }),
+        },
         decidedStoredApprovals: [
           {
             approvalId: "apv-done",
@@ -289,7 +289,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
           },
         ],
         storedApprovalsError: null,
-        onDecideStoredApproval: () => {},
       })
     );
     expect(html).toContain(">Approvals<");

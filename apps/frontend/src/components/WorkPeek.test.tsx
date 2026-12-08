@@ -216,7 +216,7 @@ describe("Work inspector", () => {
 
   it("passes the original frozen stored approval object to the existing handler", () => {
     const onDecide = vi.fn();
-    render(<WorkView storedApprovals={[approval]} onDecideStoredApproval={onDecide} />);
+    render(<WorkView storedApprovals={[approval]} storedApprovalDecisions={{ decisions: {}, conflicts: {}, receipts: {}, decide: onDecide }} />);
     fireEvent.click(screen.getByRole("button", { name: /^Review this exact input/ }));
     const modal = screen.getByRole("dialog");
     expect(onDecide).not.toHaveBeenCalled();
@@ -239,7 +239,7 @@ describe("Work inspector", () => {
       <WorkView
         pendingApprovals={[pending]}
         onDecideApproval={onDecide}
-        approvalDecisions={{ "chat-gate": false }}
+        toolApprovalDecisions={{ "chat-gate": false }}
       />,
     );
     expect((screen.getByRole("button", { name: "Rejected" }) as HTMLButtonElement).disabled).toBe(
@@ -258,7 +258,7 @@ describe("Work inspector", () => {
       <WorkView
         runs={[run]}
         storedApprovals={[{ ...approval, approvalId: "run-one" }]}
-        onDecideStoredApproval={vi.fn()}
+        storedApprovalDecisions={{ decisions: {}, conflicts: {}, receipts: {}, decide: vi.fn() }}
       />,
     );
     const modal = screen.getByRole("dialog");

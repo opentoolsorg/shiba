@@ -174,7 +174,7 @@ export function ReviewFindings({
   };
 
   const panelClass =
-    "border border-[var(--border-1)] rounded-[var(--radius-button)] bg-[var(--card)] p-3 flex flex-col gap-2";
+    "border border-[var(--border-1)] rounded-button bg-[var(--card)] p-3 flex flex-col gap-2";
 
   if (!reviewAfterPublish && fetchState.kind === "ready" && !fetchState.round) {
     return null;
@@ -217,7 +217,7 @@ export function ReviewFindings({
     <section data-testid="review-findings" data-state="ready" data-round-status={round.status} className={panelClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-[var(--fg)]">Review findings</h3>
-        <span className="text-[12px] font-bold border border-[var(--border-1)] px-2 py-0.5 rounded-[var(--radius-button)]">
+        <span className="text-[12px] font-bold border border-[var(--border-1)] px-2 py-0.5 rounded-button">
           {round.status}
         </span>
       </div>
@@ -237,7 +237,7 @@ export function ReviewFindings({
             data-testid="review-retry"
             disabled={retryPending || Boolean(round.publicationOutcome)}
             onClick={retryReview}
-            className="text-xs font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] rounded-[var(--radius-button)] px-3 py-1.5 self-start disabled:opacity-50"
+            className="text-xs font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] rounded-button px-3 py-1.5 self-start disabled:opacity-50"
           >
             {retryPending ? "Retrying…" : "Retry review"}
           </button>
@@ -251,7 +251,7 @@ export function ReviewFindings({
         <ul className="flex flex-col gap-1.5">
           {findings.map((finding) => (
             <li key={finding.id} data-finding-id={finding.id} data-triage={finding.triage} className="text-xs text-[var(--fg)] flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-bold border border-[var(--border-1)] px-1.5 py-0.5 rounded-[var(--radius-button)]">{finding.severity}</span>
+              <span className="text-[12px] font-bold border border-[var(--border-1)] px-1.5 py-0.5 rounded-button">{finding.severity}</span>
               <span className="font-mono text-[var(--muted-foreground-2)]">{finding.path}:{finding.line}</span>
               <span>{finding.title}</span>
               <label className="flex items-center gap-1 text-[12px] text-[var(--muted-foreground-2)]">

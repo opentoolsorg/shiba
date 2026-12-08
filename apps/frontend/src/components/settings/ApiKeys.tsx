@@ -74,7 +74,7 @@ export function ApiKeysSettingsPanel(): JSX.Element {
   return (
     <div data-testid="api-keys-settings" className="space-y-4">
       {error ? (
-        <div className="rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-4 py-3 text-xs text-[var(--destructive)] font-mono">
+        <div className="rounded-button border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-4 py-3 text-xs text-[var(--destructive)] font-mono">
           {error}
         </div>
       ) : null}

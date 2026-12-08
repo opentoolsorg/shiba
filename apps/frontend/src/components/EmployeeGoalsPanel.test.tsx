@@ -1,10 +1,23 @@
 // @vitest-environment happy-dom
 import { storedApprovalInputHash } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EmployeeGoalDetail } from "@shiba/shared";
 import { EmployeeWorkspace } from "./EmployeeWorkspace";
 import type { CustomAgentWire } from "./CustomAgentsView";
+
+vi.mock("./WorkspacePanel", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./WorkspacePanel")>();
+  return {
+    ...original,
+    StoredApprovalCard: (props: Parameters<typeof original.StoredApprovalCard>[0]) => (
+      <>
+        <original.StoredApprovalCard {...props} />
+        <button type="button" onClick={() => props.onDecide(props.approval, true)}>Repeat decision</button>
+      </>
+    ),
+  };
+});
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -262,4 +275,113 @@ describe("EmployeeGoalsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save new immutable plan version" }));
     expect((await screen.findByRole("alert")).textContent).toContain("revision changed");
   });
+
+  it("offers claim choices after a repo claim conflict and sends the chosen one with the same input hash", async () => {
+    const claimConflict = { actorId: "maya", branch: "main", repo: "acme/shop", runId: "run-9" };
+    const fetchMock = stubPendingGoal((call) => call === 1
+      ? Response.json({ error: "Branch is claimed.", code: "repo_claim_conflict", conflict: claimConflict }, { status: 409 })
+      : Response.json({ result: "approved" }));
+    await openGoals("ws_team");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("button", { name: "Queue after it" })).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("Someone is already working on this branch");
+    fireEvent.click(screen.getByRole("button", { name: "Queue after it" }));
+    await waitFor(() => expect(decisionPosts(fetchMock)).toHaveLength(2));
+    const [first, second] = decisionPosts(fetchMock);
+    if (!first || !second) throw new Error("expected two decision posts");
+    expect(JSON.parse(String(first[1]?.body))).not.toHaveProperty("claimAction");
+    expect(JSON.parse(String(second[1]?.body))).toMatchObject({ approvalId: "approval-1", approved: true, claimAction: "queue" });
+    expect(JSON.parse(String(second[1]?.body)).expectedInputHash).toBe(JSON.parse(String(first[1]?.body)).expectedInputHash);
+    expect(second[1]?.headers).toMatchObject({ "X-Shiba-Workspace": "ws_team" });
+  });
+
+  it("disables the goal's busy controls while a decision is in flight and re-enables them once it settles", async () => {
+    let settle: (response: Response) => void = () => {};
+    stubPendingGoal(() => new Promise<Response>((resolve) => { settle = resolve; }));
+    await openGoals("ws_team");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect((await screen.findByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Approved" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Reject" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => settle(Response.json({ result: "approved" })));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByRole("button", { name: "Approved" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not re-send a recorded decision and leaves the goal's controls enabled", async () => {
+    const fetchMock = stubPendingGoal(() => Response.json({ result: "approved" }));
+    await openGoals("ws_team");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Repeat decision" })));
+    expect(decisionPosts(fetchMock)).toHaveLength(1);
+    expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Refresh goal state" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each([
+    ["a repo claim conflict", () => Response.json({ error: "Branch is claimed.", code: "repo_claim_conflict", conflict: { actorId: "maya", branch: "main", repo: "acme/shop", runId: "run-9" } }, { status: 409 })],
+    ["a failed decision", () => Response.json({ error: "Approval store is down." }, { status: 500 })],
+  ])("re-enables the goal's busy controls after %s", async (_label, respond) => {
+    let settle: (response: Response) => void = () => {};
+    stubPendingGoal(() => new Promise<Response>((resolve) => { settle = resolve; }));
+    await openGoals("ws_team");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await screen.findByRole("button", { name: "Save planning goal" });
+    expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => settle(respond()));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("shows approvals as unavailable while the pending goal approval cannot be read", async () => {
+    stubPendingGoal(() => Response.json({ result: "approved" }), 500);
+    await openGoals("ws_team");
+    expect(await screen.findByText(/Approvals are unavailable/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
 });
+
+const pendingApproval = {
+  approvalId: "approval-1", threadKey: "owner@example.test", repoUrl: "", task: "Frozen goal task", createdAt: 3_000,
+  status: "pending", kind: "run", customAgentVersion: 3, expectedDeliverables: ["research/report.md", "research/sources.json"],
+};
+
+function awaitingApprovalDetail(): EmployeeGoalDetail {
+  const base = detail({ links: [], readiness: { state: "ready", reasons: [] } });
+  return {
+    ...base,
+    goal: { ...base.goal, state: "awaiting_approval", revision: 5 },
+    links: [
+      { linkId: "egl_a", goalId: "ego_1", kind: "approval", approvalId: "approval-1", createdByUserId: "owner@example.test", createdAt: 3_000 },
+      { linkId: "egl_r", goalId: "ego_1", kind: "run", runId: "agent-tool:approval-1", createdByUserId: "owner@example.test", createdAt: 3_000 },
+    ],
+    execution: { approvalId: "approval-1", runId: "agent-tool:approval-1", state: "approval_pending", runStatus: "pending" },
+  };
+}
+
+function decisionPosts(fetchMock: { mock: { calls: unknown[][] } }) {
+  return fetchMock.mock.calls.filter(([url, init]) => url === "/api/approvals" && (init as RequestInit | undefined)?.method === "POST") as [string, RequestInit][];
+}
+
+/** A goal whose approval is pending; POST /api/approvals is answered by `decide`, numbered from 1. */
+function stubPendingGoal(decide: (call: number) => Response | Promise<Response>, approvalsStatus = 200) {
+  const goal = awaitingApprovalDetail();
+  let decisions = 0;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/approvals" && init?.method === "POST") {
+      decisions += 1;
+      return decide(decisions);
+    }
+    if (url === "/api/approvals") {
+      return approvalsStatus === 200
+        ? Response.json({ approvals: [pendingApproval] })
+        : Response.json({ error: "Approvals store is down." }, { status: approvalsStatus });
+    }
+    if (url.includes("/api/employee-goals/ego_1")) return Response.json(goal);
+    return Response.json({ goals: [{ goal: goal.goal, readiness: goal.readiness }] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}

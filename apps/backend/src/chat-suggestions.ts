@@ -1,4 +1,6 @@
-import { generateText, type LanguageModel, type UIMessage } from "ai";
+import type { LanguageModel, UIMessage } from "ai";
+import { runWorkerEffect } from "./effect/runtime.js";
+import { runText } from "./ai/ai-sdk-language-model.js";
 import { isDashboardAgentName, parseSessionAgentName } from "./web-sessions.js";
 
 const MAX_SUGGESTIONS = 3;
@@ -102,17 +104,17 @@ function respond(suggestions: string[]): Response {
 
 async function generate(model: () => LanguageModel, lines: string[]): Promise<string[]> {
   try {
-    const result = await generateText({
-      model: model(),
-      system: lines.length ? FOLLOW_UP_INSTRUCTIONS : STARTER_INSTRUCTIONS,
-      prompt: lines.length ? `<conversation>\n${lines.join("\n\n")}\n</conversation>` : "Suggest the starter prompts now.",
-      tools: {},
-      maxOutputTokens: 300,
+    const text = await runWorkerEffect(runText({
+      model,
+      prompt: [
+        { role: "system", content: lines.length ? FOLLOW_UP_INSTRUCTIONS : STARTER_INSTRUCTIONS },
+        { role: "user", content: lines.length ? `<conversation>\n${lines.join("\n\n")}\n</conversation>` : "Suggest the starter prompts now." },
+      ],
+      timeoutMs: 20000,
       // The account quota counts provider calls, so the SDK's default retries must not multiply them.
-      maxRetries: 0,
-      abortSignal: AbortSignal.timeout(20000),
-    });
-    return parseSuggestions(result.text);
+      settings: { maxOutputTokens: 300, maxRetries: 0, singlePrompt: true },
+    }));
+    return parseSuggestions(text);
   } catch {
     return [];
   }

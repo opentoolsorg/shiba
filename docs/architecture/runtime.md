@@ -45,6 +45,10 @@ Intake has three important boundaries.
    model, connection, runtime, organization scope, publication request, personal
    execution snapshot, and target are validated before approval is executable.
 
+The queue stores the exact den identity fields and original child budget covered
+by the approval hash. A budget does not authorize spawning: each child needs
+approval of its own frozen input.
+
 `connected-app` is currently a schema boundary, not proof of production
 execution. It describes a requested action. It does not grant permission or make
 the action executable.

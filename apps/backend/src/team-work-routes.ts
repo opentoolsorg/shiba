@@ -1,4 +1,4 @@
-import { authorizeCollaborationAction, isTeamWorkspaceId, runInputHash, type DelegatedRun, type OnboardingStatus, type PendingApproval, type WorkspaceTaskPatch } from "@shiba/shared";
+import { authorizeCollaborationAction, isTeamWorkspaceId, runApprovalInput, runInputHash, type DelegatedRun, type OnboardingStatus, type PendingApproval, type WorkspaceTaskPatch } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { z } from "zod";
 import { isCollaborationContextCurrent } from "./collaboration-context.js";
@@ -101,8 +101,7 @@ async function pendingApprovalForViewer(request: Request, env: Env, scope: Colla
   const approval = proof.approval;
   return Boolean(approval && proof.handoffId === handoff.handoffId && proof.requesterUserId?.trim().toLowerCase() === scope.userId &&
     approval.approvalId === handoff.approvalId && approval.status === "pending" && typeof proof.inputHash === "string" &&
-    /^[a-f0-9]{64}$/.test(proof.inputHash) && proof.inputHash === runInputHash({ ...approval,
-      baseBranch: approval.baseBranch ?? "main", publishPullRequest: approval.publishPullRequest ?? false }));
+    /^[a-f0-9]{64}$/.test(proof.inputHash) && proof.inputHash === runInputHash(runApprovalInput(approval)));
 }
 
 async function project(request: Request, env: Env, scope: CollaborationScope, candidate: Candidate): Promise<TeamWorkItemDto | null> {

@@ -113,8 +113,8 @@
         "apps/**/*.tsx",
         "packages/**/*.ts",
         "packages/**/*.tsx",
-        "infra/**/*.mjs",
-        "scripts/**/*.mjs"
+        "infra/**/*.ts",
+        "scripts/**/*.ts"
       ],
       "linter": {
         "rules": {

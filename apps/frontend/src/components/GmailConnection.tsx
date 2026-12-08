@@ -1,5 +1,6 @@
 import { type JSX, useEffect, useRef, useState } from "react";
 import { type ChipTone, ToneChip } from "./ToneChip";
+import { ConnectionTestButton } from "./ConnectionTestButton";
 
 type GmailStatus = {
   configured: boolean;
@@ -27,7 +28,7 @@ const LIMITS = [
   "Disconnect removes local access and asks Google to revoke",
 ];
 const BUTTON =
-  "rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 class ApiError extends Error {
   readonly status: number;
@@ -307,6 +308,7 @@ export function GmailConnection(): JSX.Element {
               {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
             </button>
           </div>
+          <ConnectionTestButton endpoint={`${API}/test`} name="Gmail" className={`min-h-11 ${BUTTON}`} />
           <div>
             <h4 className="mb-1 font-semibold text-[var(--fg)]">Active agent grants</h4>
             {grants.length > 0 ? (
@@ -354,7 +356,7 @@ export function GmailConnection(): JSX.Element {
             </label>
             <p id="gmail-token-hint" className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">
               Mint one for a dedicated agent name (lowercase letters, digits, - or _):{" "}
-              <code className="font-mono">node scripts/mint-token.mjs --agent &lt;name&gt; --scopes gmail:read --write</code>.
+              <code className="font-mono">node scripts/mint-token.ts --agent &lt;name&gt; --scopes gmail:read --write</code>.
               The token is verified and not stored.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -369,7 +371,7 @@ export function GmailConnection(): JSX.Element {
                 spellCheck={false}
                 data-1p-ignore=""
                 data-lpignore="true"
-                className="min-w-0 flex-1 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                className="min-w-0 flex-1 rounded-button border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
               />
               <button type="submit" disabled={busy !== null || token.trim() === ""} className={BUTTON}>
                 {busy === "grant" ? "Authorizing…" : "Authorize"}

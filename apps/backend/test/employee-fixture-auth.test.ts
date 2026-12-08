@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const fixture = pathToFileURL(resolve(import.meta.dirname, "../../../.cursor/skills/verify-shiba/scripts/run-employee-ci.mjs")).href;
+const fixture = pathToFileURL(resolve(import.meta.dirname, "../../../.cursor/skills/verify-shiba/scripts/run-employee-ci.ts")).href;
 
 function check(source: string) {
   const result = spawnSync(process.execPath, ["--input-type=module", "-e",

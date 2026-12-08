@@ -28,9 +28,10 @@ allowlist, so the extension does not use it.
 Chrome no longer honours `--load-extension` (it was removed from the command
 line), so use the browser UI:
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode**.
-3. **Load unpacked** and pick this folder.
+1. Run `node ../../scripts/build-extensions.ts` from this folder (or `node scripts/build-extensions.ts` from the repository root).
+2. Open `chrome://extensions`.
+3. Turn on **Developer mode**.
+4. **Load unpacked** and pick this folder.
 
 Then open the extension's options, and set the dashboard origin —
 `https://shiba.example.com` for a deployment, or `http://localhost:8788` for a
@@ -52,7 +53,7 @@ background service worker, no `chrome.scripting`, `webRequest`, `cookies`,
 `debugger`, `history`, `bookmarks`, `identity` or native messaging, and no
 `externally_connectable`. The extension injects nothing into pages and scrapes
 nothing. It cannot start a run, mint an approval, call a provider, send a
-message, reach a paired device or the local daemon. `test/handoff.test.mjs`
+message, reach a paired device or the local daemon. `test/handoff.test.ts`
 asserts each of those absences against the manifest and the sources, so adding
 one fails the suite.
 
@@ -78,11 +79,12 @@ draft waits unsent until you send it.
 ## Checks
 
 ```bash
-node --test test/*.test.mjs          # policy, manifest and source invariants
-node test/chrome-handoff.e2e.mjs     # real Chrome, unpacked, synthetic pages
+node ../../scripts/build-extensions.ts  # emit the .js Chrome loads from the .ts sources
+node --test test/*.test.ts           # policy, manifest and source invariants
+node test/chrome-handoff.e2e.ts      # real Chrome, unpacked, synthetic pages
 ```
 
-`node test/chrome-handoff.e2e.mjs --chrome=/path/to/chrome` overrides the
+`node test/chrome-handoff.e2e.ts --chrome=/path/to/chrome` overrides the
 browser binary; with no Chrome at the default path the e2e prints a skip and
 exits 0. The e2e loads the folder through Chrome
 itself (`Extensions.loadUnpacked`), so the id it uses is the one Chrome

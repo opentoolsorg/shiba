@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkspaceDetail, TeamWorkspaceRole } from "@shiba/shared";
+import { readChecklist } from "../onboarding-checklist";
 import { TeamWorkspaceView } from "./TeamWorkspaceView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
 
 const idA = `ws_${"a".repeat(24)}`,
   idB = `ws_${"b".repeat(24)}`;
@@ -126,7 +128,9 @@ describe("team workspace settings", () => {
   });
 
   it("protects the last owner and sends member role changes with that member's version", async () => {
-    const fetcher = vi.fn(async () => Response.json({ workspace: detail() }));
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ workspace: detail() }),
+    );
     vi.stubGlobal("fetch", fetcher);
     render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />);
     await loaded();
@@ -136,9 +140,12 @@ describe("team workspace settings", () => {
     expect(
       (screen.getByRole("button", { name: "Leave workspace" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    const patches = () => fetcher.mock.calls.filter((call) => call[1]?.method === "PATCH");
     fireEvent.change(screen.getByLabelText("Role for member@example.com"), {
       target: { value: "admin" },
     });
+    expect(patches()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Save role for member@example.com" }));
     await waitFor(() =>
       expect(fetcher).toHaveBeenCalledWith(
         `/api/workspaces/${idA}/members/member%40example.com`,
@@ -148,6 +155,46 @@ describe("team workspace settings", () => {
         }),
       ),
     );
+    expect(patches()).toHaveLength(1);
+  });
+
+  it("promotes a member to owner only after the confirm dialog", async () => {
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ workspace: detail() }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    render(
+      <>
+        <TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} />
+        <ConfirmHost />
+      </>,
+    );
+    await loaded();
+    const patches = () => fetcher.mock.calls.filter((call) => call[1]?.method === "PATCH");
+    fireEvent.change(screen.getByLabelText("Role for member@example.com"), {
+      target: { value: "owner" },
+    });
+    const save = screen.getByRole("button", { name: "Save role for member@example.com" });
+    fireEvent.click(save);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Make member@example.com an owner?")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(patches()).toHaveLength(0);
+    fireEvent.click(save);
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Make owner" }),
+    );
+    await waitFor(() =>
+      expect(fetcher).toHaveBeenCalledWith(
+        `/api/workspaces/${idA}/members/member%40example.com`,
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ expectedVersion: 4, role: "owner" }),
+        }),
+      ),
+    );
+    expect(patches()).toHaveLength(1);
   });
 
   it("gives admins only member-level invite and roster controls; hides manager data from members", async () => {
@@ -172,6 +219,22 @@ describe("team workspace settings", () => {
     expect(screen.queryByLabelText("Teammate email")).toBeNull();
     expect(screen.queryByText("guest@example.com")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save name" })).toBeNull();
+  });
+
+  it("credits an exact mixed-case personal checklist scope supplied by the shell", async () => {
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") return Response.json({ invitation: pendingInvitation(), token: "raw-token" });
+      return Response.json({ workspace: detail() });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<TeamWorkspaceView actorId="Owner@Example.com" workspaceId={idA} />);
+    await loaded();
+    fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    await screen.findByRole("button", { name: "Copy invitation link" });
+    expect(readChecklist("Owner@Example.com").done).toContain("invite");
+    expect(readChecklist("owner@example.com").done).toContain("invite");
+    expect(readChecklist(idA).done).toContain("invite");
   });
 
   it("creates a link once, rechecks membership before fragment-safe clipboard copy and revokes it", async () => {
@@ -209,7 +272,13 @@ describe("team workspace settings", () => {
     const url = new URL(copied);
     expect(url.search).toBe("?view=team&invite=1");
     expect(url.hash).toBe("#invite=raw-token");
-    expect(localStorage.length).toBe(0);
+    expect(readChecklist(idA).done).toContain("invite");
+    expect(readChecklist("owner@example.com").done).toContain("invite");
+    // The raw token must never persist in storage; onboarding checklist progress keys may.
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      expect(key === null ? null : localStorage.getItem(key)).not.toContain("raw-token");
+    }
     await waitFor(() =>
       expect(
         (
@@ -328,6 +397,30 @@ describe("team workspace settings", () => {
     await screen.findByRole("heading", { name: "Workspace unavailable" });
     expect(screen.queryByText("guest@example.com")).toBeNull();
     expect(screen.queryByLabelText("Teammate email")).toBeNull();
+  });
+
+  it("keeps the page and typed email when an invite is refused but membership still verifies", async () => {
+    const changed = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "POST"
+          ? Response.json({ error: "Same-origin request required." }, { status: 403 })
+          : Response.json({ workspace: detail() }),
+      ),
+    );
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} onChanged={changed} />);
+    await loaded();
+    const email = screen.getByLabelText("Teammate email");
+    fireEvent.change(email, { target: { value: "blocked@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Same-origin request required.");
+    expect(email.getAttribute("aria-describedby")).toBe(alert.id);
+    expect((email as HTMLInputElement).value).toBe("blocked@example.com");
+    expect(screen.queryByRole("heading", { name: "Workspace unavailable" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Acme team" })).toBeTruthy();
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it("creates a separate workspace only after explicit submit without sharing private context", async () => {

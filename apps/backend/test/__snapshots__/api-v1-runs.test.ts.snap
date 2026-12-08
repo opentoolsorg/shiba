@@ -1,0 +1,2055 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 runs group > lists runs without milestones and with deliverables 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": null,
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists runs without milestones and with deliverables 2`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "deliverables": [
+          {
+            "artifactId": "art",
+            "bytes": 3,
+            "mediaType": "text/markdown",
+            "path": "a.md",
+            "provenance": {
+              "customAgent": {
+                "id": "c",
+                "version": 3,
+              },
+              "skills": [
+                {
+                  "name": "n",
+                  "skillId": "s",
+                  "version": 1,
+                },
+              ],
+            },
+            "review": {
+              "note": "ok",
+              "revision": 2,
+              "status": "approved",
+              "updatedAt": 9,
+            },
+            "sha256": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "sourceRunId": "r0",
+            "version": 2,
+          },
+          {
+            "bytes": 1,
+            "mediaType": "text/markdown",
+            "path": "b.md",
+            "sha256": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          },
+        ],
+        "expectedDeliverables": [
+          "a.md",
+        ],
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists runs without milestones and with deliverables 3`] = `
+{
+  "body": {
+    "ok": true,
+    "run": {
+      "assistantMessage": {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      "deliverables": [
+        {
+          "artifactId": "art",
+          "bytes": 3,
+          "mediaType": "text/markdown",
+          "path": "a.md",
+          "provenance": {
+            "customAgent": {
+              "id": "c",
+              "version": 3,
+            },
+            "skills": [
+              {
+                "name": "n",
+                "skillId": "s",
+                "version": 1,
+              },
+            ],
+          },
+          "review": {
+            "note": "ok",
+            "revision": 2,
+            "status": "approved",
+            "updatedAt": 9,
+          },
+          "sha256": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "sourceRunId": "r0",
+          "version": 2,
+        },
+        {
+          "bytes": 1,
+          "mediaType": "text/markdown",
+          "path": "b.md",
+          "sha256": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        },
+      ],
+      "expectedDeliverables": [
+        "a.md",
+      ],
+      "finishedAt": "1970-01-01T00:00:04.000Z",
+      "runId": "r1",
+      "status": "completed",
+      "userMessage": {
+        "content": "Fix bugs",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    },
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as aborted 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "cancelled",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as cancelled 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "cancelled",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as completed 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as error 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "failed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as pending 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": null,
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "queued",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as running 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": null,
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "running",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > lists the namesake run as unknown 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "failed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=0 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=1&limit=500 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": true,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+    ],
+    "nextCursor": "r1:signal:0",
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=1&pagination= 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=2&limit=x 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=101 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > limit=abc 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity > pagination=cursor&pagination=offset 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity > pagination=offset 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity 1`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 2`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": true,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:02.000Z",
+        "description": "sandbox.ready",
+        "id": "r1:signal:0",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "sandbox.ready",
+      },
+    ],
+    "nextCursor": "r1:signal:0",
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 3`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [
+      {
+        "createdAt": "1970-01-01T00:00:03.000Z",
+        "description": "harness.started",
+        "id": "r1:signal:1",
+        "kind": "tool",
+        "runId": "r1",
+        "status": "completed",
+        "threadId": "r1",
+        "toolName": "harness.started",
+      },
+    ],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 4`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": 1000,
+    "hasMore": false,
+    "items": [],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 5`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > pages activity 6`] = `
+{
+  "body": {
+    "activeDurationMs": null,
+    "activeDurationProvenance": "unknown",
+    "activitySpanDurationMs": null,
+    "hasMore": false,
+    "items": [],
+    "nextCursor": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 7`] = `
+{
+  "body": {
+    "bounds": {
+      "durationMs": 1000,
+      "firstActivityAt": "1970-01-01T00:00:02.000Z",
+      "lastActivityAt": "1970-01-01T00:00:03.000Z",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 8`] = `
+{
+  "body": {
+    "bounds": {
+      "durationMs": 1000,
+      "firstActivityAt": "1970-01-01T00:00:02.000Z",
+      "lastActivityAt": "1970-01-01T00:00:03.000Z",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > pages activity 9`] = `
+{
+  "body": {
+    "bounds": {
+      "durationMs": null,
+      "firstActivityAt": null,
+      "lastActivityAt": null,
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/active-run 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/active-run 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/retry 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/retry 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/run-state 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/run-state 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/activity 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/activity 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/failure 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/runs/x/failure 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/stop 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > passes through run lookup failures > /threads/x/stop 502 1`] = `
+{
+  "body": "boom",
+  "contentType": "text/plain;charset=UTF-8",
+  "status": 502,
+}
+`;
+
+exports[`v1 runs group > reads failures 1`] = `
+{
+  "body": {
+    "detail": {
+      "code": "internal_error",
+      "message": "An internal error occurred.",
+      "timedOut": false,
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads failures 2`] = `
+{
+  "body": {
+    "detail": {
+      "code": "unknown",
+      "message": "Sorry, an error occurred",
+      "timedOut": false,
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads failures 3`] = `
+{
+  "body": {
+    "error": "run_failure_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > reads run-state and active-run 1`] = `
+{
+  "body": {
+    "ok": true,
+    "run": {
+      "assistantMessage": {
+        "content": "Fixed bugs",
+        "createdAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+      "finishedAt": "1970-01-01T00:00:04.000Z",
+      "runId": "r1",
+      "status": "completed",
+      "userMessage": {
+        "content": "Fix bugs",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    },
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads run-state and active-run 2`] = `
+{
+  "body": {
+    "ok": true,
+    "run": {
+      "assistantMessage": null,
+      "finishedAt": null,
+      "runId": "r1",
+      "status": "running",
+      "userMessage": {
+        "content": "Fix bugs",
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "id": "r1:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "r1",
+        "threadId": "r1",
+      },
+    },
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads run-state and active-run 3`] = `
+{
+  "body": {
+    "activeRun": null,
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads run-state and active-run 4`] = `
+{
+  "body": {
+    "activeRun": {
+      "runId": "r1",
+      "status": "running",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > reads run-state and active-run 5`] = `
+{
+  "body": {
+    "activeRun": {
+      "runId": "r1",
+      "status": "queued",
+    },
+    "ok": true,
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > rejects foreign runs before looking them up > activity 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > rejects foreign runs before looking them up > activity/bounds 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > rejects foreign runs before looking them up > failure 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > rejects malformed thread encoding > /threads/%E0/retry 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > rejects malformed thread encoding > /threads/%E0/run-state 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > rejects malformed thread encoding > /threads/%E0/runs 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > rejects malformed thread encoding > /threads/%E0/stop 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > rejects malformed thread encoding > /threads/r1/runs/%E0/failure 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/active-run 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/active-run DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/retry 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/retry PUT 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/run-state 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/run-state DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/activity 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/activity DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/activity/bounds 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/activity/bounds DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/failure 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/runs/r1/failure DELETE 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/stop 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > rejects wrong methods > /threads/r1/stop PUT 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 runs group > retry > carries run settings onto the retry 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > retry > carries run settings onto the retry 2`] = `
+[
+  {
+    "body": undefined,
+    "method": "GET",
+    "path": "/api/runs/r1",
+  },
+  {
+    "body": {
+      "attachments": [
+        {
+          "name": "a",
+        },
+      ],
+      "authAccount": "acct",
+      "baseBranch": "main",
+      "codingModel": "openai/gpt-5",
+      "commandId": "v1:retry:r1:k",
+      "connectionId": "c1",
+      "expectedDeliverables": [
+        "a.md",
+      ],
+      "harness": "codex",
+      "orgId": "org-1",
+      "publishPullRequest": true,
+      "reasoningEffort": "high",
+      "repoUrl": "https://github.com/acme/repo",
+      "runSetup": true,
+      "runtime": "cloud",
+      "targetMachineId": "m1",
+      "task": "Fix bugs",
+      "testCommand": "pnpm test",
+      "threadKey": "caller",
+    },
+    "method": "POST",
+    "path": "/api/runs",
+  },
+]
+`;
+
+exports[`v1 runs group > retry > passes through queue failures 1`] = `
+{
+  "body": {
+    "error": "busy",
+  },
+  "contentType": "application/json",
+  "status": 429,
+}
+`;
+
+exports[`v1 runs group > retry > queues a retry > header 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > retry > queues a retry > header forwarded 1`] = `
+[
+  {
+    "body": undefined,
+    "method": "GET",
+    "path": "/api/runs/r1",
+  },
+  {
+    "body": {
+      "baseBranch": "main",
+      "commandId": "v1:retry:r1:hdr",
+      "orgId": "org-1",
+      "publishPullRequest": false,
+      "repoUrl": "https://github.com/acme/repo",
+      "task": "Fix bugs",
+      "threadKey": "caller",
+    },
+    "method": "POST",
+    "path": "/api/runs",
+  },
+]
+`;
+
+exports[`v1 runs group > retry > queues a retry > keyed 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > retry > queues a retry > keyed forwarded 1`] = `
+[
+  {
+    "body": undefined,
+    "method": "GET",
+    "path": "/api/runs/r1",
+  },
+  {
+    "body": {
+      "baseBranch": "main",
+      "commandId": "v1:retry:r1:once",
+      "orgId": "org-1",
+      "publishPullRequest": false,
+      "repoUrl": "https://github.com/acme/repo",
+      "task": "Fix bugs",
+      "threadKey": "caller",
+    },
+    "method": "POST",
+    "path": "/api/runs",
+  },
+]
+`;
+
+exports[`v1 runs group > retry > queues a retry 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > retry > queues a retry 2`] = `
+[
+  {
+    "body": undefined,
+    "method": "GET",
+    "path": "/api/runs/r1",
+  },
+  {
+    "body": {
+      "baseBranch": "main",
+      "orgId": "org-1",
+      "publishPullRequest": false,
+      "repoUrl": "https://github.com/acme/repo",
+      "task": "Fix bugs",
+      "threadKey": "caller",
+    },
+    "method": "POST",
+    "path": "/api/runs",
+  },
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > active 1`] = `
+{
+  "body": {
+    "error": "run_active",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 409,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > array 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > array forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > blank header 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > blank header forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > blank op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > blank op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > discarded 1`] = `
+{
+  "body": {
+    "error": "environment_discarded",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 409,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > empty 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > empty forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > long header 1`] = `
+{
+  "body": {
+    "error": "invalid_idempotency_key",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > long header forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > long op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > long op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > malformed forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > null 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > null forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > numeric op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > numeric op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > ok header length 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "approvalId": "a1",
+      "status": "waiting",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > ok header length forwarded 1`] = `
+[
+  "GET",
+  "POST",
+]
+`;
+
+exports[`v1 runs group > retry > refuses active runs, discarded environments, and bad bodies > pending 1`] = `
+{
+  "body": {
+    "error": "run_active",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 409,
+}
+`;
+
+exports[`v1 runs group > stop > passes through cancellation failures and maps stopped statuses > failed status 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "runId": "r1",
+      "status": "failed",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > stop > passes through cancellation failures and maps stopped statuses 1`] = `
+{
+  "body": {
+    "error": "nope",
+  },
+  "contentType": "application/json",
+  "status": 409,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > array 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > array forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > bad op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > bad op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > blank op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > blank op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty run id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty run id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty string 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > empty string forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > foreign run id 1`] = `
+{
+  "body": {
+    "error": "run_not_found",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > foreign run id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > long op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > long op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > malformed 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > malformed forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > no content type 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "runId": "r1",
+      "status": "cancelled",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > no run id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > no run id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > null 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > null forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > null op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > null op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > number 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > number forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > numeric op id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > numeric op id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > numeric run id 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > numeric run id forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > string 1`] = `
+{
+  "body": {
+    "error": "invalid_request",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > string forwarded 1`] = `
+[
+  "GET",
+]
+`;
+
+exports[`v1 runs group > stop > rejects bad bodies > text/plain 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "runId": "r1",
+      "status": "cancelled",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > stop > stops the run 1`] = `
+{
+  "body": {
+    "ok": true,
+    "result": {
+      "runId": "r1",
+      "status": "cancelled",
+      "threadId": "r1",
+    },
+  },
+  "contentType": "application/json",
+  "status": 202,
+}
+`;
+
+exports[`v1 runs group > stop > stops the run 2`] = `
+[
+  {
+    "body": undefined,
+    "method": "GET",
+    "path": "/api/runs/r1",
+  },
+  {
+    "body": undefined,
+    "method": "DELETE",
+    "path": "/api/runs/r1",
+  },
+]
+`;
+
+exports[`v1 runs group > validates run list query > cursor= 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > cursor=x 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit= 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=%20 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=-1 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=0 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=1&limit=500 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=5&unknown=1 1`] = `
+{
+  "body": {
+    "nextCursor": null,
+    "ok": true,
+    "runs": [
+      {
+        "createdAt": "1970-01-01T00:00:01.000Z",
+        "finishedAt": "1970-01-01T00:00:04.000Z",
+        "id": "r1",
+        "startedAt": "1970-01-01T00:00:03.000Z",
+        "status": "completed",
+        "threadId": "r1",
+      },
+    ],
+  },
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=101 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=500&limit=1 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 runs group > validates run list query > limit=abc 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "contentType": "application/json",
+  "status": 400,
+}
+`;

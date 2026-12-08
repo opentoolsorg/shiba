@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { PendingApproval } from "@shiba/shared";
+import { historicalInputs } from "./fixtures/historical-run-inputs.js";
 import {
   appendTaskAttempt,
+  frozenTaskInputFromApproval,
   artifactLineageForRun,
   canRetryTaskAttempt,
   cancelTaskAttempt,
@@ -78,5 +81,27 @@ describe("durable task attempts", () => {
     expect(artifactLineageForRun([serialized], { runId: "run-new", approval: { approvalId: "approval-new" } } as never)).toBe("task-1");
     // Pre-delta task rows have no explicit root field; taskId is the migration default.
     expect(artifactLineageForRun([{ ...serialized, taskId: "task-old", artifactLineageId: undefined }], { runId: "run-new", approval: { approvalId: "approval-new" } } as never)).toBe("task-old");
+  });
+
+  it.each(historicalInputs)("retries the historical $name attempt without changing its input", ({ approval, frozenHash, runHash }) => {
+    const legacyTask = createDurableTask({
+      taskId: "task-legacy", ownerId: "user-1", title: "ship it", commandId: "task-legacy:1", approvalId: "approval-1",
+      frozen: { body: { ...approval }, threadKey: approval.threadKey, inputHash: frozenHash }, now: 1,
+    });
+    const failed = updateTaskAttempt(legacyTask, 1, { runId: "run-1", status: "error", error: "temporary failure", updatedAt: 5 });
+    const retryWith = (changed: PendingApproval) => appendTaskAttempt(failed, {
+      commandId: "task-legacy:2", approvalId: "approval-2", frozen: frozenTaskInputFromApproval(changed), now: 6,
+    });
+    const retried = retryWith(approval);
+    expect(retried.attempts.map((attempt) => attempt.attempt)).toEqual([1, 2]);
+    expect(retried.attempts[1]?.frozen.inputHash).toBe(runHash);
+    expect(() => retryWith({ ...approval, verifierKind: "marketing_claim_ledger" }))
+      .toThrow("Retry changed the approved input identity or conversation.");
+    expect(() => retryWith({ ...approval, attachments: [{ name: "brief.md", sha256: "b".repeat(64), size: 42 }] }))
+      .toThrow("Retry changed the approved input identity or conversation.");
+    if (approval.attachments) {
+      expect(() => retryWith({ ...approval, attachments: undefined, verifierKind: undefined }))
+        .toThrow("Retry changed the approved input identity or conversation.");
+    }
   });
 });

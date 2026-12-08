@@ -95,6 +95,7 @@ export function createRun(args: OnboardingRunFields & {
   parentRunId?: string;
   subagentPath?: string;
   subagentSandbox?: import("@shiba/shared").SubagentSandboxMode;
+  denId?: string;
   captainId?: string;
   role?: import("@shiba/shared").AgentRole;
   envNames?: string[];
@@ -104,7 +105,7 @@ export function createRun(args: OnboardingRunFields & {
   computer?: boolean;
   computerDisplay?: import("@shiba/shared").ComputerDisplay;
   attachments?: import("@shiba/shared").RunAttachment[];
-  subagentBudgetRemaining?: number;
+  subagentBudget?: number;
   /** T40: approval evidence stamped at queue time (the resolve path). */
   approval?: ApprovalEvidence;
   now?: number;
@@ -151,6 +152,8 @@ export function createRun(args: OnboardingRunFields & {
       ...(args.parentRunId !== undefined ? { parentRunId: args.parentRunId } : {}),
       ...(args.subagentPath !== undefined ? { subagentPath: args.subagentPath } : {}),
       ...(args.subagentSandbox !== undefined ? { subagentSandbox: args.subagentSandbox } : {}),
+      ...(args.subagentBudget !== undefined ? { subagentBudget: args.subagentBudget } : {}),
+      ...(args.denId !== undefined ? { denId: args.denId } : {}),
       ...(args.captainId !== undefined ? { captainId: args.captainId } : {}),
       ...(args.role !== undefined ? { role: args.role } : {}),
       ...(args.envNames !== undefined ? { envNames: args.envNames } : {}),
@@ -230,6 +233,8 @@ function commandForStatus(
           ...(run.parentRunId !== undefined ? { parentRunId: run.parentRunId } : {}),
           ...(run.subagentPath !== undefined ? { subagentPath: run.subagentPath } : {}),
           ...(run.subagentSandbox !== undefined ? { subagentSandbox: run.subagentSandbox } : {}),
+          ...(run.subagentBudget !== undefined ? { subagentBudget: run.subagentBudget } : {}),
+          ...(run.denId !== undefined ? { denId: run.denId } : {}),
           ...(run.captainId !== undefined ? { captainId: run.captainId } : {}),
           ...(run.role !== undefined ? { role: run.role } : {}),
           ...(run.envNames !== undefined ? { envNames: [...run.envNames] } : {}),

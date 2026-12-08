@@ -95,7 +95,7 @@ function launch(): Promise<ElectronApplication> {
   userDataDirs.push(userData);
   return electron.launch({
     chromiumSandbox: true,
-    args: ["test/electron-bootstrap.cjs"],
+    args: ["test/electron-bootstrap.cts"],
     env: {
       ...(process.env as Record<string, string>),
       SHIBA_DESKTOP_URL: stubUrl,

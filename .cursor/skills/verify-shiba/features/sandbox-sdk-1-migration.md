@@ -16,7 +16,7 @@ Staging production rehearsal is **deferred** — see `apps/web/src/content/docs/
 
 ## Driving it with Playwright
 
-There is no new dashboard surface. Reuse `drive.mjs --feature sandbox-run-and-diff` and capture:
+There is no new dashboard surface. Reuse `drive.ts --feature sandbox-run-and-diff` and capture:
 
 - Screenshot after approval showing run status transitions
 - `docker ps` output in evidence showing a container for the sandbox image

@@ -1,6 +1,6 @@
 # Routes
 
-Generated from `apps/backend/src/routes/table.ts`. Run `node scripts/generate-routes.mjs` to update; CI runs the same script with `--check`.
+Generated from `apps/backend/src/routes/table.ts`. Run `node scripts/generate-routes.ts` to update; CI runs the same script with `--check`.
 
 Entries appear in dispatch order. Patterns are regular expressions; `*` accepts every method. Thin adapters retain exact matching, method checks, and return-null behavior.
 

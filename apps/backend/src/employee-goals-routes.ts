@@ -14,6 +14,7 @@ import {
   type ExecutionTarget,
 } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import type { Env } from "./env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
@@ -165,22 +166,12 @@ async function readExecutionProjection(env: Env, auth: GoalRequestAuth, detail: 
   if (!approval || !runId) return undefined;
   try {
     const stub = await getAgentByName(env.WorkOrchestrator, auth.runStoreUserId);
-    const [runResponse, approvalsResponse] = await Promise.all([
+    const [runResponse, approvalRead] = await Promise.all([
       stub.fetch(`https://internal/api/runs/${encodeURIComponent(runId)}`),
-      stub.fetch("https://internal/api/approvals"),
+      readOrchestratorApproval(stub, approval),
     ]);
     const runBody = runResponse.ok ? await runResponse.json().catch(() => null) as { run?: DelegatedRun } | null : null;
-    const approvalsBody = approvalsResponse.ok ? await approvalsResponse.json().catch(() => null) as {
-      approvals?: { approvalId: string }[];
-      decided?: { approvalId: string; status?: string; approved?: boolean }[];
-    } | null : null;
-    const approvalState = approvalsBody?.approvals?.some((item) => item.approvalId === approval)
-      ? "pending"
-      : approvalsBody?.decided?.some((item) => item.approvalId === approval && (item.status === "rejected" || item.approved === false))
-        ? "rejected"
-        : approvalsBody?.decided?.some((item) => item.approvalId === approval)
-          ? "approved"
-          : "missing";
+    const approvalState = approvalRead.status === "found" ? approvalRead.approval.status : "missing";
     const run = runBody?.run ?? null;
     return {
       approvalId: approval,

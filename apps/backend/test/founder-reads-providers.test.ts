@@ -109,7 +109,7 @@ describe("stripe", () => {
     expect(seed.db.prepare(`SELECT COUNT(*) AS n FROM ${seed.spec.grants}`).get()).toEqual({ n: 1 });
   });
 
-  it("keeps the executor pin synchronized with its executable sources", () => pinInSync("founder-stripe-manifest.mjs"));
+  it("keeps the executor pin synchronized with its executable sources", () => pinInSync("founder-stripe-manifest.ts"));
 });
 
 describe("hubspot", () => {
@@ -170,7 +170,7 @@ describe("hubspot", () => {
     expect(seed.db.prepare(`SELECT COUNT(*) AS n FROM ${seed.spec.grants}`).get()).toEqual({ n: 1 });
   });
 
-  it("keeps the executor pin synchronized with its executable sources", () => pinInSync("founder-hubspot-manifest.mjs"));
+  it("keeps the executor pin synchronized with its executable sources", () => pinInSync("founder-hubspot-manifest.ts"));
 });
 
 describe("meta", () => {

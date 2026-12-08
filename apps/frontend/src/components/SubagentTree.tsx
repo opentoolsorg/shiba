@@ -56,7 +56,7 @@ export function SubagentTree({
   return (
     <section
       data-testid="subagent-tree"
-      className="bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] p-4"
+      className="bg-[var(--card)] border border-[var(--border-1)] rounded-button p-4"
       aria-label="Subagent tree"
     >
       <h3 className="text-sm font-semibold text-[var(--fg)] mb-2">Subagent tree</h3>

@@ -1,6 +1,6 @@
 # Worker deploy runbook
 
-The maintained Worker entry is `node scripts/deploy.mjs --stage=prod|dogfood|pr-<number>`. Alchemy is primary; `prod` maps to the existing `live` state to avoid creating a second production stack. Use `--plan` before a deploy; `--destroy` requires an explicit stage.
+The maintained Worker entry is `node scripts/deploy.ts --stage=prod|dogfood|pr-<number>`. Alchemy is primary; `prod` maps to the existing `live` state to avoid creating a second production stack. Use `--plan` before a deploy; `--destroy` requires an explicit stage.
 
 The following files describe the same Worker surface:
 
@@ -10,9 +10,9 @@ The following files describe the same Worker surface:
 | **`alchemy.run.ts`** | **Deploy orchestrator** — provisions or adopts the same stack via `pnpm deploy:alchemy`, manages optional Cloudflare Access apps, and binds deploy-time secrets from root `.env`. Must mirror `wrangler.jsonc`; never edit bindings here without updating wrangler first. |
 | **`apps/backend/worker-secrets.json`** | **Secret binding manifest** — canonical list of Worker secret names. Alchemy `secrets([...])` must match exactly; wrangler operators use the same names with `wrangler secret put`. |
 
-**CI gate:** `node scripts/check-alchemy-drift.mjs` (also `pnpm check:deploy`) fails on binding, var, container, or secret-list drift. `node scripts/check-env-types.mjs` keeps `apps/backend/src/env.ts` aligned with wrangler.
+**CI gate:** `node scripts/check-alchemy-drift.ts` (also `pnpm check:deploy`) fails on binding, var, container, or secret-list drift. `node scripts/check-env-types.ts` keeps `apps/backend/src/env.ts` aligned with wrangler.
 
-**Production deploys run automatically on pushes to `main`** through `deploy-worker.yml`. Docs-, marketing- and Markdown-only changes go through the separate Pages workflow. The live and dogfood Workers use `scripts/deploy.mjs --wrangler` with their checked-in stage configs. The `cloudflare-production` GitHub Environment is restricted to `main` and supplies the account ID and deploy token. Wrangler preserves existing Worker secrets and undeclared vars with `keep_vars`. Set production secrets with `wrangler secret put`.
+**Production deploys run automatically on pushes to `main`** through `deploy-worker.yml`. Docs-, marketing- and Markdown-only changes go through the separate Pages workflow. The live and dogfood Workers use `scripts/deploy.ts --wrangler` with their checked-in stage configs. The `cloudflare-production` GitHub Environment is restricted to `main` and supplies the account ID and deploy token. Wrangler preserves existing Worker secrets and undeclared vars with `keep_vars`. Set production secrets with `wrangler secret put`.
 
 **Dogfood deploys and any other production deploy require an owner's explicit action**, on a trusted Mac or through the manual `deploy-worker.yml` run button. The manual workflow can select `plan` to build the dashboard and run a Wrangler dry run, or accept a digest-pinned sandbox image from the same Cloudflare account. Without an override, production builds from its Dockerfile and dogfood uses its pinned image. Cloud agents must not invoke deploys, remote migrations, or secret writes without owner approval. The automated preview workflow below may mutate only its isolated PR stack. Alchemy replaces the Worker secret set, so never use production application secrets for previews.
 
@@ -28,7 +28,7 @@ Set repository variable `SHIBA_PREVIEW_ACCOUNT_ID` to the preview-only account I
 
 Every preview store, queue, workflow and container name ends in `-pr-<number>`. D1 migrations run only on the preview database; no production export or clone is used. Previews have no cron, Slack credentials or email binding and at most one container. Unknown bindings, unproven ownership, partial state and replacements require manual review, not automatic repair. Existing incident-repaired PR 188 resources may therefore refuse this full-stack path.
 
-`ephemeral-stack.mjs` now supports only its historical `--dry-run` diagnostics; its shared-binding apply path is retired. The Wrangler emergency engine remains behind `scripts/deploy.mjs --stage=prod|dogfood --wrangler`, never for PR previews. Existing Wrangler configs stay as binding sources and rollback inputs until live adoption is verified.
+`ephemeral-stack.ts` now supports only its historical `--dry-run` diagnostics; its shared-binding apply path is retired. The Wrangler emergency engine remains behind `scripts/deploy.ts --stage=prod|dogfood --wrangler`, never for PR previews. Existing Wrangler configs stay as binding sources and rollback inputs until live adoption is verified.
 
 ## Prerequisites
 
@@ -88,8 +88,8 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 
    ```sh
    pnpm env:load
-   node scripts/deploy.mjs --stage=dogfood --plan
-   node scripts/deploy.mjs --stage=dogfood
+   node scripts/deploy.ts --stage=dogfood --plan
+   node scripts/deploy.ts --stage=dogfood
    ```
 
    The entry sets `$ALCHEMY_STAGE` before loading Alchemy, so resource names and the state stage agree.
@@ -123,7 +123,7 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 4. **D1 migrations (remote)** — self-hosted bootstrap (`SHIBA_SELF_HOST=1`) lets Alchemy adopt/apply the append-only migration history during the deploy. For a wrangler-only rollback install, or if migrations must be finished manually, use the account-local helper; it resolves the operator's database id instead of trusting the checked-in upstream id:
 
    ```sh
-   node scripts/apply-remote-d1-migrations.mjs
+   node scripts/apply-remote-d1-migrations.ts
    ```
 
 5. Verify: Access login (if configured), `/internal/health`, `/api/setup/status`, throwaway task with publishing disabled.
@@ -137,7 +137,7 @@ Use an isolated Alchemy stage so live hostnames and stores are never touched.
 3. `SHIBA_DEPLOY_PHASE=open` uploads the real `src/index.ts` Worker with the managed Access AUD. The production ingress verifies `Cf-Access-Jwt-Assertion` in-Worker before trusting identity headers. Because bootstrap sets `SHIBA_SELF_HOST=1`, Alchemy also adopts/applies the append-only D1 migration history with the same deploy credential.
 4. The deploy verifies `https://<WORKER_HOSTNAME>/internal/health` and records the wake step in `.shiba/selfhost-install.json` (gitignored, metadata only). A failed bootstrap resumes at the first incomplete phase; a verified install uses the normal open deploy for later upgrades.
 
-Never run the lock-first sequence against the upstream production custom domain. `scripts/deploy.mjs --lock-first` requires `SHIBA_SELF_HOST=1`, the live stage, `WORKER_HOSTNAME`, and `ACCESS_EMAILS`; it refuses `app.tryshiba.dev`, preview/destroy/plan operations, and inherited manual `SHIBA_DEPLOY_PHASE` values.
+Never run the lock-first sequence against the upstream production custom domain. `scripts/deploy.ts --lock-first` requires `SHIBA_SELF_HOST=1`, the live stage, `WORKER_HOSTNAME`, and `ACCESS_EMAILS`; it refuses `app.tryshiba.dev`, preview/destroy/plan operations, and inherited manual `SHIBA_DEPLOY_PHASE` values.
 
 ### Browser-driven installer Worker boundary
 
@@ -206,8 +206,8 @@ pnpm build
 # Secrets: repeat for each name in apps/backend/worker-secrets.json you use
 npx wrangler secret put GITHUB_TOKEN --config apps/backend/wrangler.jsonc
 # ...
-node scripts/apply-remote-d1-migrations.mjs
-node scripts/deploy.mjs --stage=prod --wrangler
+node scripts/apply-remote-d1-migrations.ts
+node scripts/deploy.ts --stage=prod --wrangler
 ```
 
 Wrangler keeps **undeclared** existing secrets (`keepSecrets`); it does **not** create Access applications — configure Access manually before exposing a public hostname. After changing `wrangler.jsonc` bindings, update `alchemy.run.ts` and run `pnpm check:deploy` before the next Alchemy release.

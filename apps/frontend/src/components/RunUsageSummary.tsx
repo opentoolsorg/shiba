@@ -39,7 +39,7 @@ export function RunUsageCard({ runs }: { runs: RetainedRun[] }): JSX.Element | n
   return (
     <div
       data-testid="run-usage"
-      className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]"
+      className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]"
     >
       <span className="font-semibold text-[var(--fg)]">Run usage</span>
       <span className="mx-1.5 text-[var(--muted-foreground-3)]">·</span>

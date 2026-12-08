@@ -21,7 +21,9 @@ it.each([true, false])("resolves ACP approval only through the persisted owner's
     if (request instanceof Request && request.method === "POST") return Response.json({ result: "approved" });
     const url = typeof request === "string" ? request : request.url;
     if (url.endsWith("web-sessions")) return Response.json({ sessions: [] });
-    return Response.json({ approvals: owned ? [{ approvalId: "approval-1", threadKey: "acp:session-1" }] : [] });
+    return owned
+      ? Response.json({ approval: { approvalId: "approval-1", threadKey: "acp:session-1" } })
+      : Response.json({ error: "Approval not found." }, { status: 404 });
   });
   sharedFetch.mockResolvedValue(Response.json({ approvals: [{ approvalId: "approval-1", threadKey: "acp:session-1" }] }));
   const response = await handleApprovals(new Request("https://dashboard/api/approvals", {

@@ -1,26 +1,37 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { StrictMode, Suspense, type ComponentProps, type FormEvent } from "react";
+import { StrictMode, Suspense, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
+import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
-import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
+import { writeConversationMode } from "./conversation-mode";
+import { composerDraftScope, readDraft, readSubmittedDraft, writeDraft, writeSubmittedDraft, setSavedLibraryActor } from "./saved";
+import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
 const mocks = vi.hoisted(() => ({
   suspension: null as Promise<void> | null,
-  agent: { identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
+  agent: { name: undefined as string | undefined, identified: true, readyState: 1, connectionError: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [] as unknown[], status: "ready", isStreaming: false, isRecovering: false, setMessages: vi.fn(), sendMessage: vi.fn(), clearHistory: vi.fn(), stop: vi.fn(), regenerate: vi.fn() },
   agentName: undefined as string | undefined,
+  socketAgentName: undefined as string | undefined,
+  onIdentityChange: undefined as (() => void) | undefined,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({
-  useAgent: (options?: { name?: string }) => { if (mocks.suspension) throw mocks.suspension; mocks.agentName = options?.name; return mocks.agent; },
+  useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
+    if (mocks.suspension) throw mocks.suspension;
+    mocks.agentName = options?.name;
+    mocks.agent.name = mocks.socketAgentName;
+    mocks.onIdentityChange = options?.onIdentityChange;
+    return mocks.agent;
+  },
   useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
 }));
 vi.mock("@cloudflare/ai-chat/react", () => ({ useAgentChat: () => mocks.chat }));
@@ -41,18 +52,18 @@ vi.mock("./components/FirstRunWizard", () => ({ FirstRunWizard: () => null, ONBO
 vi.mock("./components/knowledge/NotesEditor", () => ({ NotesEditor: () => null }));
 vi.mock("./components/ThemeProvider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("./components/InboxTab", () => ({ InboxTab: () => <div data-testid="private-mailbox">PRIVATE-MAILBOX-CONTENT</div> }));
-vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({ task, onTaskChange, onSubmit, onExecutionTargetKindChange, onArtifactDeliverablesChange, isSubmitting, runTarget, onRunTargetChange, harness, onHarnessChange }: {
-  harness?: string; onHarnessChange?: (value: string) => void;
-  runTarget?: "sandbox" | "local"; onRunTargetChange?: (value: "sandbox" | "local") => void;
-  task: string; onTaskChange: (value: string) => void; onSubmit: (event: FormEvent) => void;
-  onExecutionTargetKindChange?: (kind: "repository" | "artifact-workspace") => void; onArtifactDeliverablesChange?: (value: string) => void; isSubmitting?: boolean;
-}) => <form data-testid="task-composer" onSubmit={onSubmit}>
-  <textarea aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
-  <button type="button" onClick={() => { onExecutionTargetKindChange?.("artifact-workspace"); onArtifactDeliverablesChange?.(""); }}>Use automatic workspace</button>
-  <button type="button" onClick={() => onRunTargetChange?.("local")}>Use local computer</button>
-  <output data-testid="selected-runtime">{runTarget}</output>
-  <output data-testid="selected-harness">{harness}</output>
-  <button type="button" onClick={() => onHarnessChange?.("claude-code")}>Choose Claude API</button>
+vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({
+  task, onTaskChange, onSubmit, draft, onDraftChange, isSubmitting, onAttachFiles,
+}: ComponentProps<typeof import("./components/TaskComposer").TaskComposer>) => <form data-testid="task-composer" onSubmit={onSubmit}>
+  <textarea data-composer-input aria-label="Task draft" value={task} onChange={(event) => onTaskChange(event.target.value)} />
+  <button type="button" onClick={() => onDraftChange({ executionTargetKind: "artifact-workspace", artifactDeliverables: "" })}>Use automatic workspace</button>
+  <button type="button" onClick={() => onDraftChange({ runTarget: "local" })}>Use local computer</button>
+  <button type="button" onClick={() => onDraftChange({ runSetup: true })}>Enable repo setup</button>
+  <button type="button" onClick={() => onDraftChange({ envVars: [{ name: "FIXTURE_KEY", value: "fixture-value" }] })}>Add environment variable</button>
+  <button type="button" onClick={() => onAttachFiles?.([new File(["fixture-bytes"], "notes.txt", { type: "text/plain" })])}>Attach fixture file</button>
+  <output data-testid="selected-runtime">{draft.runTarget}</output>
+  <output data-testid="selected-harness">{draft.harness}</output>
+  <button type="button" onClick={() => onDraftChange({ harness: "claude-code" })}>Choose Claude API</button>
   <button type="submit" disabled={isSubmitting}>Queue fixture task</button>
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
@@ -78,7 +89,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           {queue.items.map((item) => <span key={item.id}>{item.text}</span>)}
         </div>
       ) : null}
-      <textarea aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
+      <textarea data-composer-input aria-label="Task draft" value={value} disabled={busy && !streaming} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (streaming) { enqueue(); return; }
@@ -97,6 +108,7 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
 beforeEach(() => {
   window.history.replaceState(null, "", "/work/");
   mocks.agent.reconnect.mockClear();
+  mocks.socketAgentName = undefined;
   mocks.suspension = null;
   setSavedLibraryActor("test-operator");
   localStorage.clear();
@@ -116,6 +128,19 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
  */
 /** The explicit Open details control for an employee, not the Pin, New thread or Expand controls beside it. */
 const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse|Show|Open)\b/.test(name);
+
+const sentMessageText = (message: unknown): string | undefined => {
+  const value = message as { text?: unknown; parts?: unknown };
+  if (typeof value.text === "string") return value.text;
+  if (!Array.isArray(value.parts)) return undefined;
+  return value.parts.map((part) => {
+    const item = part as { type?: unknown; text?: unknown };
+    return item.type === "text" && typeof item.text === "string" ? item.text : "";
+  }).join("");
+};
+const chatPayloadWithText = (text: string) => expect.objectContaining({
+  parts: expect.arrayContaining([expect.objectContaining({ type: "text", text })]),
+});
 
 async function openSidebarThread(thread: RegExp, employee: string) {
   if (screen.queryAllByRole("button", { name: thread }).length === 0) {
@@ -287,8 +312,10 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/collaboration/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Chats" });
-    expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    // Scope to the rail: the open area directory also lists same-named destinations.
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("keeps the roster at its own address instead of landing on a conversation", async () => {
@@ -340,6 +367,42 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   });
 
+  it("keeps an in-flight chat submission in the reload recovery outbox", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    let releaseSend: (() => void) | undefined;
+    mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseSend = resolve; }));
+    render(<App />);
+    await screen.findByTestId("chat-composer");
+    const draft = screen.getByRole("textbox", { name: "Task draft" });
+    fireEvent.change(draft, { target: { value: "Recover this interrupted chat" } });
+    fireEvent.submit(screen.getByTestId("chat-composer"));
+    const scope = composerDraftScope("test-operator", "default");
+    await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this interrupted chat"));
+    expect(readSubmittedDraft(scope)?.chatMessageId).toBe((mocks.chat.sendMessage.mock.calls[0]?.[0] as { id?: string } | undefined)?.id);
+    expect(readDraft(scope)).toBe("");
+    await act(async () => { releaseSend?.(); });
+    await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+  });
+
+  it("returns a failed chat submission from the outbox without replacing a newer draft", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    let rejectSend: ((error: Error) => void) | undefined;
+    mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectSend = reject; }));
+    render(<App />);
+    await screen.findByTestId("chat-composer");
+    const draft = screen.getByRole("textbox", { name: "Task draft" });
+    fireEvent.change(draft, { target: { value: "Recover this failed chat" } });
+    fireEvent.submit(screen.getByTestId("chat-composer"));
+    const scope = composerDraftScope("test-operator", "default");
+    await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this failed chat"));
+    fireEvent.change(draft, { target: { value: "Newer draft" } });
+    await act(async () => { rejectSend?.(new Error("offline")); });
+    await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+    expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Newer draft");
+  });
+
   it("mounts the browser only in Chat and sends its tool marker only after opt-in", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/threads/");
@@ -362,7 +425,8 @@ describe("app Work and Threads routing", () => {
       fireEvent.change(draft, { target: { value: "Open the public site." } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
       expect(mocks.chat.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({
-        text: "Open the public site.", metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
+        parts: expect.arrayContaining([expect.objectContaining({ type: "text", text: "Open the public site." })]),
+        metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
       }));
       fireEvent.change(draft, { target: { value: "Fix the public site." } });
       fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
@@ -402,6 +466,76 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("focuses the chat composer on / in Chat mode", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+    const composer = await screen.findByTestId("chat-composer");
+    await act(async () => {});
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(within(composer).getByRole("textbox"));
+  });
+
+  it("does not ask for chat suggestions on an employee's runtime thread", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const employee = {
+      id: "employee-1",
+      slug: "finance-auditor",
+      version: 1,
+      config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" },
+    };
+    const thread = {
+      id: "thread-budget",
+      name: "Budget review",
+      agentName: "web:test-operator:thread-budget",
+      updatedAt: 123,
+      metadata: { customAgentId: employee.id },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: thread.id, messages: [], memories: [], executions: [] });
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+      if (path.startsWith("/api/sessions") && options?.method !== "POST" && !path.includes("/thread-")) return Response.json({ sessions: [thread] });
+      if (path === "/api/sessions/thread-budget/resume") return Response.json({});
+      if (path.includes("/chat-suggestions")) return Response.json({ suggestions: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
+    expect(await screen.findByText(/Ask a question, draft a plan/)).toBeTruthy();
+    await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });
+    expect(fetch).not.toHaveBeenCalledWith(chatSuggestionsUrl(thread.agentName), expect.anything());
+  });
+
+  it("keeps work options and unsent text when switching back to chat and into work again", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    render(<App />);
+
+    const chat = await screen.findByTestId("chat-composer");
+    const draft = () => within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    await waitFor(() => expect(draft().disabled).toBe(false));
+    fireEvent.change(draft(), { target: { value: "Summarize the release notes" } });
+    fireEvent.click(within(chat).getByRole("button", { name: "Turn into task" }));
+    const work = await screen.findByTestId("task-composer");
+    fireEvent.click(within(work).getByRole("button", { name: "Use local computer" }));
+    expect(within(work).getByTestId("selected-runtime").textContent).toBe("local");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    const restoredChat = await screen.findByTestId("chat-composer");
+    expect((within(restoredChat).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
+    fireEvent.click(within(restoredChat).getByRole("button", { name: "Turn into task" }));
+
+    const restoredWork = await screen.findByTestId("task-composer");
+    expect(within(restoredWork).getByTestId("selected-runtime").textContent).toBe("local");
+    expect((within(restoredWork).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Summarize the release notes");
   });
 
   it("opens task review from an employee runtime thread and returns the draft to chat", async () => {
@@ -595,6 +729,92 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   }, 15_000);
 
+  it("sends a chat draft turned into work to the artifact workspace when no repository is known", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{ executionTarget?: { kind?: string } }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+  });
+
+  it("queues an artifact task even when a hidden repo setup selection stayed enabled", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{ executionTarget?: { kind?: string }; runSetup?: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable repo setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+    expect(queued[0]?.runSetup).toBeUndefined();
+  });
+
+  it("seals environment variables and attaches files on a cloud artifact task", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    const queued: Array<{
+      executionTarget?: { kind?: string };
+      environment?: { sealed?: string; digest?: string };
+      attachments?: { name: string; sha256: string; size: number }[];
+    }> = [];
+    let sealRequests = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/runs/env-seal") && options?.method === "POST") {
+        sealRequests += 1;
+        return Response.json({ sealed: "sealed-fixture", names: ["FIXTURE_KEY"], digest: "digest-fixture" });
+      }
+      if (path.startsWith("/api/runs/attachments") && options?.method === "POST") {
+        return Response.json({ name: "notes.txt", sha256: "a".repeat(64), size: 13 });
+      }
+      if (path.startsWith("/api/runs") && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(screen.getByRole("textbox", { name: "Task draft" }), { target: { value: "Draft a launch brief" } });
+    fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
+    const attachButton = await screen.findByRole("button", { name: "Attach fixture file" });
+    fireEvent.click(attachButton);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/attachments"), expect.objectContaining({ method: "POST" })));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Add environment variable" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(sealRequests).toBe(1);
+    expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
+    expect(queued[0]?.environment).toEqual({ sealed: "sealed-fixture", digest: "digest-fixture" });
+    expect(queued[0]?.attachments).toEqual([{ name: "notes.txt", sha256: "a".repeat(64), size: 13 }]);
+  });
+
   it("keeps the Work inspector on the original frozen approval decision path", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/work/?view=board&task=frozen-gate&taskKind=approval&tab=approval");
@@ -669,6 +889,32 @@ describe("app Work and Threads routing", () => {
     expect(localStorage.getItem("shiba:conversation-mode:default")).toBe("work");
   });
 
+  it("keeps interactive questions visible when returning from task review to a streaming legacy chat", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    localStorage.setItem("shiba:conversation-mode:default", "work");
+    window.history.replaceState(null, "", "/threads/");
+    const previous = { messages: mocks.chat.messages, isStreaming: mocks.chat.isStreaming };
+    mocks.chat.messages = [{ id: "work-reply", role: "assistant", metadata: { shibaMode: "work" }, parts: [{ type: "text", text: "The task is waiting for your answer." }] }] as never;
+    mocks.chat.isStreaming = true;
+    const originalFetch = fetch;
+    const question = { version: 1, id: "next_step", type: "quick_replies", prompt: "Continue the task?", options: [{ id: "next", label: "Next" }] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url).startsWith("/api/runs/test-operator/ui-blocks")) {
+        return Response.json({ questions: [{ blockId: question.id, block: question, fallbackText: "Continue the task?", status: "pending" }] });
+      }
+      return originalFetch(url, options);
+    }));
+    try {
+      render(<App />);
+      expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+      expect(await screen.findByRole("button", { name: "Next" })).toBeTruthy();
+    } finally {
+      mocks.chat.messages = previous.messages;
+      mocks.chat.isStreaming = previous.isStreaming;
+    }
+  });
+
   it("queues Chat follow-ups during streaming and drains them in order without interrupting", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/threads/");
@@ -680,7 +926,7 @@ describe("app Work and Threads routing", () => {
       // composer scope the queue is keyed to is the real one.
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       const sentBefore = mocks.chat.sendMessage.mock.calls.length;
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
@@ -697,9 +943,9 @@ describe("app Work and Threads routing", () => {
       // ordinary chat send path — one chat turn each, no work dispatched.
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "First follow-up" })));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Second follow-up" })));
-      const calls = mocks.chat.sendMessage.mock.calls.map(([message]) => (message as { text?: string }).text);
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("First follow-up")));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Second follow-up")));
+      const calls = mocks.chat.sendMessage.mock.calls.map(([message]) => sentMessageText(message));
       expect(calls.indexOf("First follow-up")).toBeLessThan(calls.indexOf("Second follow-up"));
       expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
       await waitFor(() => expect(screen.queryByRole("group", { name: "Queued messages" })).toBeNull());
@@ -719,7 +965,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
       fireEvent.change(draft, { target: { value: "First follow-up" } });
@@ -731,19 +977,19 @@ describe("app Work and Threads routing", () => {
       mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseFirst = resolve; }));
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "First follow-up" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("First follow-up")));
       fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
       releaseFirst();
       await act(async () => {});
 
-      const sentTexts = () => mocks.chat.sendMessage.mock.calls.map(([message]) => (message as { text?: string }).text);
+      const sentTexts = () => mocks.chat.sendMessage.mock.calls.map(([message]) => sentMessageText(message));
       expect(sentTexts()).not.toContain("Second follow-up");
       expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("Second follow-up");
 
       fireEvent.change(draft, { target: { value: "Resume manually" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Resume manually" })));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Second follow-up" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Resume manually")));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Second follow-up")));
     } finally {
       mocks.chat.isStreaming = previousStreaming;
       mocks.chat.sendMessage.mockReset();
@@ -760,7 +1006,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
       fireEvent.change(draft, { target: { value: "Repeat me" } });
@@ -769,7 +1015,7 @@ describe("app Work and Threads routing", () => {
 
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Repeat me" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Repeat me")));
       expect((draft as HTMLTextAreaElement).value).toBe("Repeat me");
     } finally {
       mocks.chat.isStreaming = previousStreaming;
@@ -788,7 +1034,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       const sentBefore = mocks.chat.sendMessage.mock.calls.length;
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
@@ -804,7 +1050,7 @@ describe("app Work and Threads routing", () => {
 
       mocks.agent.identified = true;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Wait for reconnect" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Wait for reconnect")));
     } finally {
       mocks.agent.identified = previousIdentified;
       mocks.chat.isStreaming = previousStreaming;
@@ -966,12 +1212,13 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("heading", { name: "Your employee roster" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    fireEvent.click(rail.getByRole("button", { name: "Work" }));
     act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("keeps the details panel closed on the Employees landing and the Employees rail", async () => {
@@ -979,8 +1226,9 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Work" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Employees" }));
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    fireEvent.click(rail.getByRole("button", { name: "Work" }));
+    fireEvent.click(rail.getByRole("button", { name: "Employees" }));
     await screen.findByText(/What should Shiba work on\?/);
     expect(screen.queryByRole("complementary", { name: "Employee details" })).toBeNull();
   });
@@ -989,10 +1237,12 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
-    expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
+    // Scope to the rail: the open area directory also lists same-named destinations.
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(rail.getByRole("button", { name: "Chats" }));
+    await waitFor(() => expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page"));
+    expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
   });
 
   it.each(["/work/", "/tasks/"])("does not redirect explicit %s when first-run progress resolves late", async (path) => {
@@ -1037,6 +1287,9 @@ describe("app Work and Threads routing", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "What do you want done?" }), { target: { value: "Fix the issue" } });
     fireEvent.submit(screen.getByRole("form", { name: "Hand off work" }));
     expect((await screen.findByText("Run could not be queued: Repository access denied")).getAttribute("role")).toBe("status");
+    const scope = composerDraftScope("test-operator", "default");
+    expect(readDraft(scope)).toBe("Fix the issue");
+    expect(readSubmittedDraft(scope)).toBeNull();
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/api\/runs/), expect.objectContaining({ method: "POST", body: expect.stringContaining('"customAgentId":"research-agent"') }));
     fireEvent.change(select, { target: { value: "" } });
     expect(select.value).toBe("");
@@ -1324,6 +1577,168 @@ describe("app Work and Threads routing", () => {
     expect(fetch).toHaveBeenCalledWith("/api/collaboration/rooms", expect.objectContaining({ headers: expect.objectContaining({ "X-Shiba-Workspace": id }) }));
   });
 
+  it("lets an Access user finish the team first-task step through real Work", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    const taskId = `task_${"d".repeat(24)}`;
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) {
+        return Response.json({
+          workspaceId: id,
+          currentActorId: `human:${actor}`,
+          tasks: [{
+            id: taskId, workspaceId: id, roomId: "", roomTitle: "", title: "Access-created team task",
+            assigneeKind: "human", status: "todo", updatedAt: 1,
+            activity: [{ id: "act_abcdef123456", at: 1, kind: "created", actorId: `human:${actor}`, text: "Created the task" }],
+          }],
+          truncated: false,
+        });
+      }
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 5 done" }));
+    fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
+    await waitFor(() => expect(window.location.pathname).toBe("/work/"));
+    await screen.findByRole("textbox", { name: "Write a task…" });
+    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
+    await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
+
+    await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await screen.findByText(/Chat with your team/);
+    await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
+  });
+
+  it("does not carry personal first-task completion into a team checklist", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+      if (path === "/api/onboarding/progress") {
+        return Response.json({
+          revision: 1, currentStep: "channels", dismissedAt: 1, activatedAt: null,
+          connectionVerifiedAt: null, firstSuccessfulRunAt: 1, acceptedArtifactAt: null,
+          draftTaskId: null, draftTask: null,
+          evidence: { connectedProvider: false, successfulRun: true, acceptedDeliverable: false },
+        });
+      }
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await waitFor(() => expect(readChecklist(actor).done).toContain("first-task"));
+    fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Design team" }));
+    await screen.findByText(/Chat with your team/);
+    expect(readChecklist(id).done).not.toContain("first-task");
+  });
+
+  it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const otherId = `ws_${"b".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const summary = (workspaceId: string, name: string) => ({ workspaceId, name, version: 1, createdAt: 1, membership: { workspaceId, userId: actor, role: "owner" as const, version: 1, joinedAt: 1 } });
+    const detail = (workspaceId: string, name: string) => {
+      const item = summary(workspaceId, name);
+      return { workspace: { workspaceId, name, version: 1, createdAt: 1, membership: item.membership, members: [item.membership], invitations: [] } };
+    };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [summary(id, "Design team"), summary(otherId, "Beta team")] });
+      if (path === `/api/workspaces/${id}`) return Response.json(detail(id, "Design team"));
+      if (path === `/api/workspaces/${otherId}`) return Response.json(detail(otherId, "Beta team"));
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === `/api/workspaces/${otherId}/work`) return Response.json({ workspaceId: otherId, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await screen.findByRole("group", { name: "Work views" });
+    fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    expect(screen.getByRole("menuitemradio", { name: "Design team" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Create workspace" }));
+
+    await screen.findByRole("heading", { name: "Create a team workspace" });
+    expect(screen.getByRole("button", { name: "Create workspace" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Beta team" }));
+    await screen.findByRole("heading", { name: "Beta team" });
+    expect(screen.queryByRole("heading", { name: "Create a team workspace" })).toBeNull();
+  });
+
+  it("enables the team checklist when team setup is closed without a prepared task", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
+    await screen.findByRole("heading", { name: "First task in Design team" });
+    expect(readChecklist(id).enabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
+    expect(readChecklist(id).done).not.toContain("first-task");
+    await screen.findByRole("button", { name: /Get started, 0 of 5 done/ });
+  });
+
+  it("omits owner-only Slack and blocked provider steps for invited team members", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "member@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeChecklist(id, { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 2 done" }));
+    const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
+    expect(within(dialog).getByRole("button", { name: /Prepare your first task/ })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: /Set up an employee/ })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Invite a teammate/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Connect Slack/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Connect a provider/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Create an automation/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Connect a computer/ })).toBeNull();
+  });
+
   it("uses workspace actor IDs to assign and edit a team task with employee profiles", async () => {
     const workspaceId = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
@@ -1402,7 +1817,8 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Chats directory" }));
+    // The area directory starts open, so Rooms is already listed.
+    expect(screen.getByRole("button", { name: "Chats directory" }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
@@ -1585,6 +2001,17 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
 
+  it("keeps the Employees directory aligned with the rail on the personal employee landing", async () => {
+    window.history.replaceState(null, "", "/");
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    const directory = await screen.findByRole("navigation", { name: "Employees destinations" });
+    expect(within(directory).getByRole("button", { name: "Tool policy" })).toBeTruthy();
+    expect(within(directory).getByRole("button", { name: "Chief of staff" })).toBeTruthy();
+    const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
+    expect(within(rail).getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("switches destinations with Alt+number shortcuts", async () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
@@ -1598,7 +2025,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByRole("complementary", { name: "Primary Left Rail" });
     fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
+    const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
+    await waitFor(() => expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page"));
     for (const [digit, path] of [["3", "/work/"], ["4", "/memory/"], ["7", "/settings/"]] as const) {
       fireEvent.keyDown(window, { key: digit, code: `Digit${digit}`, altKey: true });
       await waitFor(() => expect(window.location.pathname).toBe(path));
@@ -2221,6 +2649,93 @@ describe("first-run setup reminders", () => {
     expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
   });
 
+  it("resumes setup in place when the saved position is earlier than the missing brief step", async () => {
+    const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "name", heardFrom: "Search", completedSteps: ["heard"] } });
+    render(<App />);
+    const popup = await dismissBannerForPopup();
+    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await screen.findByRole("region", { name: "First task setup" });
+    expect(updates).not.toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
+    expect(screen.getByRole("textbox", { name: "Your answer: Your name" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
+  });
+
+  it("starts a brand-new setup draft at the top of the conversation", async () => {
+    const updates = installProgress({ draftTask: null });
+    render(<App />);
+    const popup = await dismissBannerForPopup();
+    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await screen.findByRole("region", { name: "First task setup" });
+    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
+    expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
+  });
+
+  it("does not count an unprepared first-task draft as checklist completion", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    installProgress({
+      draftTaskId: "draft_00000000-0000-4000-8000-000000000001",
+      draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Only one setup answer" },
+    });
+    render(<App />);
+    await screen.findByRole("button", { name: "Get started, 0 of 6 done" });
+  });
+
+  it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    installProgress();
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
+    const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
+    fireEvent.click(within(sheet).getByRole("button", { name: /Get started, 0 of 6 done/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /Prepare your first task/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace navigation" })).toBeNull());
+  });
+
+  it("counts the desktop checklist step as done inside the desktop shell", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
+    window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
+    installProgress();
+    render(<App />);
+    const control = await screen.findByRole("button", { name: /Get started, \d+ of 6 done/ });
+    fireEvent.click(control);
+    const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
+    const desktopItem = within(dialog).getByRole("button", { name: /Connect a computer/ });
+    expect(desktopItem.textContent).toContain("Connect a computer");
+    expect(desktopItem.querySelector(".line-through")).not.toBeNull();
+    delete window.shibaDesktop;
+  });
+
+  it("opens an offered review directly even when the saved position is earlier", async () => {
+    const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
+    const updates = installProgress({ draftTask: { ...reviewReadyDraft, currentStep: "name" } });
+    render(<App />);
+    const popup = await dismissBannerForPopup();
+    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await screen.findByRole("region", { name: "First task setup" });
+    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "review" } }));
+    expect(screen.getByRole("region", { name: "First task draft review" })).toBeTruthy();
+  });
+
+  it("returns guided employee selection to the first unanswered profile question", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    const updates = installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "heard" } });
+    const progressFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") {
+        return Response.json({ agents: [{ id: "employee_1", orgId: "self-hosted", slug: "scout", version: 3, config: { name: "Scout", instructions: "Research carefully.", harness: "opencode" } }] });
+      }
+      return progressFetch(url, options);
+    }));
+    render(<App />);
+    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
+    fireEvent.click(within(within(journey).getByRole("navigation", { name: "Onboarding steps" })).getByRole("button", { name: /Pick an AI employee/ }));
+    fireEvent.click(await within(journey).findByRole("button", { name: /Scout/ }));
+    await waitFor(() => expect(updates).toHaveBeenCalledWith(expect.objectContaining({
+      action: "save-draft",
+      draftTask: expect.objectContaining({ employeeId: "employee_1", currentStep: "heard" }),
+    })));
+  });
+
   it("does not let a delayed Continue write interrupt newer navigation", async () => {
     installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
     const progressFetch = fetch;
@@ -2749,6 +3264,165 @@ describe("bot run outputs across a thread switch", () => {
     expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A);
   });
 
+  it("does not clear the next thread's draft while environment sealing is pending", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    writeConversationMode(THREAD_B, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    mocks.chat.messages = [];
+    const plainA = { ...threadA, metadata: undefined };
+    const plainB = { ...threadB, metadata: undefined };
+    let releaseSeal!: () => void;
+    const sealing = new Promise<void>((resolve) => { releaseSeal = resolve; });
+    const queued: unknown[] = [];
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA, plainB], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/runs/env-seal" && options?.method === "POST") {
+        await sealing;
+        return Response.json({ sealed: "sealed-fixture", names: ["FIXTURE_KEY"], digest: "digest-fixture" });
+      }
+      if (parsed.pathname === "/api/runs" && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    const composer = await screen.findByTestId("task-composer");
+    fireEvent.change(within(composer).getByRole("textbox", { name: "Task draft" }), { target: { value: "Write the first brief" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Add environment variable" }));
+    fireEvent.click(within(composer).getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/env-seal"), expect.objectContaining({ method: "POST" })));
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("");
+    expect(readSubmittedDraft(composerDraftScope("test-operator", THREAD_A))?.text).toBe("Write the first brief");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
+    const nextComposer = await screen.findByTestId("task-composer");
+    const nextDraft = () => within(nextComposer).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    fireEvent.change(nextDraft(), { target: { value: "Keep the second brief draft" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /First brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    const firstDraftAgain = within(await screen.findByTestId("task-composer")).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    expect(firstDraftAgain.value).toBe("");
+    fireEvent.change(firstDraftAgain, { target: { value: "Write the first brief" } });
+    fireEvent.click(screen.getByRole("button", { name: /Second brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
+    expect(nextDraft().value).toBe("Keep the second brief draft");
+
+    await act(async () => { releaseSeal(); await sealing; });
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(nextDraft().value).toBe("Keep the second brief draft");
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("Write the first brief");
+    expect(readSubmittedDraft(composerDraftScope("test-operator", THREAD_A))).toBeNull();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+    expect(readDraft(composerDraftScope("test-operator", THREAD_B))).toBe("Keep the second brief draft");
+    fireEvent.click(screen.getByRole("button", { name: /First brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    expect((within(await screen.findByTestId("task-composer")).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Write the first brief");
+  }, 10_000);
+
+  it("restores an interrupted submit outbox as that thread's draft", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Recovered interrupted brief", null);
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+
+    render(<App />);
+
+    const composer = await screen.findByTestId("task-composer");
+    await waitFor(() => expect((within(composer).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Recovered interrupted brief"));
+    expect(readSubmittedDraft(scope)).toBeNull();
+    expect(readDraft(scope)).toBe("Recovered interrupted brief");
+  });
+
+  it("discards a recovered chat outbox already present in the transcript", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "chat");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Already delivered chat", null, undefined, "delivered-user-message");
+    const previousMessages = mocks.chat.messages;
+    mocks.chat.messages = [{ id: "delivered-user-message", role: "user", parts: [{ type: "text", text: "Already delivered chat" }] }] as never;
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    try {
+      render(<App />);
+      await screen.findByTestId("chat-composer");
+      await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+      expect(readDraft(scope)).toBe("");
+      expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("");
+    } finally {
+      mocks.chat.messages = previousMessages;
+    }
+  });
+
+  it("keeps an interrupted submit outbox when recovery cannot write the normal draft store", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Recovered interrupted brief", null);
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (key === "shiba-composer-drafts-v1:actor:test-operator") throw new Error("Storage full");
+      originalSetItem(key, value);
+    });
+    try {
+      render(<App />);
+      await screen.findByTestId("task-composer");
+      await waitFor(() => expect(storage).toHaveBeenCalledWith("shiba-composer-drafts-v1:actor:test-operator", expect.any(String)));
+      expect(readDraft(scope)).toBe("");
+      expect(readSubmittedDraft(scope)?.text).toBe("Recovered interrupted brief");
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it("keeps the previous thread's file on its own session while the next read is pending", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
@@ -2809,13 +3483,15 @@ describe("bot run outputs across a thread switch", () => {
     // Only the first thread's socket reports this run, but the hook keeps reported runs
     // after the socket changes, as agents/react does.
     const liveRun = { runId: "agent-tool:live-a", toolCallId: "call-a", status: "completed", inputPreview: { task: "Write the brief" } };
+    const lateRun = { ...liveRun, runId: "agent-tool:late-a", inputPreview: { task: "Finish the first brief" } };
+    const nextRun = { ...liveRun, runId: "agent-tool:live-b", inputPreview: { task: "Write the second brief" } };
     mocks.onToolEvents = () => {
       if (mocks.agentName === threadA.agentName && !mocks.tools.runsById[liveRun.runId]) {
         mocks.tools.runsById = { ...mocks.tools.runsById, [liveRun.runId]: liveRun };
       }
     };
     mocks.tools.resetLocalState.mockImplementation(() => { mocks.tools.runsById = {}; });
-    const reviewReads: URL[] = [];
+    const prReads: URL[] = [];
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const parsed = new URL(String(url), "http://localhost");
@@ -2823,19 +3499,38 @@ describe("bot run outputs across a thread switch", () => {
       if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [research] });
       if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [threadA, threadB], defaultSessionId: "default" });
       if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
-      if (parsed.pathname.endsWith("/pr/review")) { reviewReads.push(parsed); return Response.json({ round: null }); }
+      if (/\/pr\/(?:review|status)$/.test(parsed.pathname)) { prReads.push(parsed); return Response.json({ round: null }); }
       if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
       return originalFetch(url, options);
     }));
     try {
-      render(<App />);
-      await waitFor(() => expect(reviewReads.some((read) => read.searchParams.get("session") === THREAD_A)).toBe(true));
+      mocks.socketAgentName = threadA.agentName;
+      const { rerender } = render(<App />);
+      await waitFor(() => expect(prReads.some((read) => read.pathname.endsWith("/pr/review") && read.searchParams.get("session") === THREAD_A)).toBe(true));
 
       fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
       await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
-      await act(async () => { await Promise.resolve(); });
+      mocks.tools.runsById = { [lateRun.runId]: lateRun };
+      rerender(<App />);
+      await act(async () => {});
+      const readLateRun = () => prReads.some((read) => read.pathname.startsWith(`/api/v1/threads/${encodeURIComponent(lateRun.runId)}/pr/`));
+      expect(readLateRun()).toBe(false);
 
-      const liveReads = reviewReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
+      mocks.socketAgentName = threadB.agentName;
+      act(() => {
+        mocks.onIdentityChange?.();
+        rerender(<App />);
+      });
+      expect(readLateRun()).toBe(false);
+
+      mocks.tools.runsById = { [nextRun.runId]: nextRun };
+      rerender(<App />);
+      await waitFor(() => expect(prReads.some((read) =>
+        read.pathname === `/api/v1/threads/${encodeURIComponent(nextRun.runId)}/pr/review` &&
+        read.searchParams.get("session") === THREAD_B,
+      )).toBe(true));
+
+      const liveReads = prReads.filter((read) => read.pathname === `/api/v1/threads/${encodeURIComponent(liveRun.runId)}/pr/review`);
       expect(liveReads.map((read) => read.searchParams.get("session"))).toEqual(liveReads.map(() => THREAD_A));
     } finally {
       mocks.onToolEvents = null;

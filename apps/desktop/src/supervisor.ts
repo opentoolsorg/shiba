@@ -51,8 +51,8 @@ export function shouldConfirmQuit(state: string): boolean {
 
 export function resolveDaemonPath(o: { packaged: boolean; resourcesPath: string; repoRoot: string }): string {
   return o.packaged
-    ? join(o.resourcesPath, "daemon", "shiba-local-daemon.mjs")
-    : join(o.repoRoot, "scripts", "shiba-local-daemon.mjs");
+    ? join(o.resourcesPath, "daemon", "shiba-local-daemon.ts")
+    : join(o.repoRoot, "scripts", "shiba-local-daemon.ts");
 }
 
 export interface ForkOptions {

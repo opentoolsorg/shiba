@@ -56,7 +56,7 @@ export function SessionProblem({
 }): JSX.Element {
   return (
     <div className="h-dvh bg-[var(--bg)] text-[var(--fg)] font-sans flex items-center justify-center p-6">
-      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-[var(--sh-sheet)]">
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-sheet">
         <h1 className="shiba-agent-display text-2xl font-normal leading-tight">Cannot reach the dashboard</h1>
         <p role="alert" className="text-sm text-[var(--muted-foreground-2)] leading-relaxed">
           {message}
@@ -282,9 +282,9 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
 
   return (
     <div className="h-dvh bg-[var(--bg)] text-[var(--fg)] font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-full max-w-[26rem] flex-col items-center gap-4 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-[var(--sh-sheet)] sm:p-8">
+      <div className="flex w-full max-w-[26rem] flex-col items-center gap-4 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-sheet sm:p-8">
         <ShibaMark />
-        <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15] tracking-[-0.01em]">
+        <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
           {mode === "invite" ? "Join your team"
             : mode === "signup" ? "Create account"
             : mode === "forgot" ? "Forgot your password?"
@@ -342,7 +342,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -354,14 +354,14 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+              className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
             />
           </label> : null}
           {mode === "reset" ? (
             <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
               Reset token
               <input type="text" required value={resetToken} onChange={(event) => setResetToken(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
+                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
             </label>
           ) : null}
           {mode === "invite" ? (
@@ -370,7 +370,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 Invitation token
                 <input type="password" required autoComplete="off" value={invitationToken}
                   onChange={(event) => setInvitationToken(event.target.value)}
-                  className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
+                  className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
               </label>
               {!invitationPolicy?.enabled ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
                 {invitationPolicy?.reason ?? "Checking invitation enrollment availability…"}
@@ -385,7 +385,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete="off"
                 value={setupToken}
                 onChange={(event) => setSetupToken(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -399,7 +399,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete={mode !== "signin" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="w-full min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
           ) : null}
@@ -426,7 +426,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}
-            className="w-full min-h-11 rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] transition-colors hover:bg-[var(--primary-soft-hover)] active:scale-[0.99] disabled:opacity-60"
+            className="w-full min-h-11 rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-text)] shadow-card transition-colors hover:bg-[var(--primary-soft-hover)] active:scale-[0.99] disabled:opacity-60"
           >
             {pending
               ? "Working…"

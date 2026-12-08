@@ -10,7 +10,7 @@ Shiba uses one OpenConnector adapter and one reviewed external MCP registry. The
 | `apps/frontend` | Typed canonical clients, connection/setup UI and actor-scoped request state. | Direct upstream admin/runtime calls, secret storage or alternate mock registries in normal operation. |
 | `packages/sdk` | Generated public API types and client; build-time OpenAPI consistency checks. | Backend runtime implementation or provider credentials. |
 | Pinned OpenConnector sibling | Independently deployed upstream Worker, its own storage, encryption and OAuth callback. | Sharing Shiba's D1, provider tokens or permission authority by package import. |
-| `infra/openconnector.mjs` and deploy workflows | Explicit preparation, configuration and deployment of the sibling and host bindings. | Automatic credentials, client registration, consent or service installation during an app build. |
+| `infra/openconnector.ts` and deploy workflows | Explicit preparation, configuration and deployment of the sibling and host bindings. | Automatic credentials, client registration, consent or service installation during an app build. |
 
 ```mermaid
 flowchart LR

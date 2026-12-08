@@ -20,7 +20,9 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "check": "node --check bin/shiba.js && node --check lib/cli.js && node --check lib/installer.js && node --check lib/tar.js"
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/build.ts",
+    "test": "node --test test/*.test.ts",
+    "check": "node scripts/build.ts && node --check bin/shiba.js && node --check lib/cli.js && node --check lib/installer.js && node --check lib/tar.js"
   }
 }

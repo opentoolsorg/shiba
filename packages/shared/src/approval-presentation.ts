@@ -1,4 +1,12 @@
-import { APPROVAL_TTL_MS, isJsonObject, runInputHash, stableHash, type JsonValue, type PendingApproval } from "./approvals.js";
+import {
+  APPROVAL_TTL_MS,
+  isJsonObject,
+  runInputHash,
+  stableHash,
+  type JsonValue,
+  type PendingApproval,
+  type RunInputFields,
+} from "./approvals.js";
 
 /** Canonical stale-input refusal shared by web and chat approval surfaces. */
 export const APPROVAL_STALE_HASH_REFUSAL =
@@ -44,11 +52,27 @@ export function storedApprovalInputHash(
   const exactPayloadHash = exactPayloadApprovalInputHash(approval.kind, approval.payload);
   if (exactPayloadHash) return exactPayloadHash;
   if (approval.kind !== undefined && approval.kind !== "run") return null;
-  return runInputHash({
+  return runInputHash(runApprovalInput(approval));
+}
+
+/**
+ * A run-kind approval's frozen input with the defaults the run mint applies.
+ * Its `runInputHash` is the one hash of that approval: what the card shows,
+ * what the resolver checks, and what the minted run carries as evidence. The
+ * run decider re-hashes the run's own stored fields against that evidence, so
+ * a mint that would store a different input is refused, never re-hashed.
+ */
+export function runApprovalInput(
+  approval: Omit<RunInputFields, "baseBranch" | "publishPullRequest"> & {
+    baseBranch?: string;
+    publishPullRequest?: boolean;
+  },
+): RunInputFields {
+  return {
     ...approval,
     baseBranch: approval.baseBranch ?? "main",
     publishPullRequest: approval.publishPullRequest ?? false,
-  });
+  };
 }
 
 /**

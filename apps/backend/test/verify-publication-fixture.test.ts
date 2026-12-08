@@ -39,7 +39,7 @@ async function exercise(change = "valid") {
     "containers-mode": change === "containers" ? "enabled" : "disabled", "standin-mode": change === "standin" ? "disabled" : "enabled" })) {
     writeFileSync(join(dir, file), content);
   }
-  const moduleUrl = pathToFileURL(resolve(import.meta.dirname, "../../../.cursor/skills/verify-shiba/scripts/journey-lib.mjs")).href;
+  const moduleUrl = pathToFileURL(resolve(import.meta.dirname, "../../../.cursor/skills/verify-shiba/scripts/journey-lib.ts")).href;
   try {
     const child = spawn(process.execPath, ["--input-type=module", "-e",
       `import { approveMockPublication } from ${JSON.stringify(moduleUrl)}; try { await approveMockPublication(${port}, 'agent-tool:a1'); } catch { process.exitCode = 1; }`],

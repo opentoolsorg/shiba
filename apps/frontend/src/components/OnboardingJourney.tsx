@@ -99,10 +99,10 @@ export interface OnboardingJourneyProps {
 }
 
 const BUTTON =
-  "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
+  "min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
 const PRIMARY =
-  "min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-[var(--sh-card)] hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40 active:translate-y-px";
-const CARD = "rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4";
+  "min-h-11 rounded-button bg-[var(--primary)] px-4 py-2 font-mono text-xs font-semibold text-[var(--primary-text)] shadow-card hover:bg-[var(--primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40 active:translate-y-px";
+const CARD = "rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-4";
 
 function StatusChip({ tone, children }: { tone: "ready" | "waiting" | "failed"; children: ReactNode }): JSX.Element {
   const toneClass =
@@ -111,7 +111,7 @@ function StatusChip({ tone, children }: { tone: "ready" | "waiting" | "failed"; 
       : tone === "failed"
         ? "border-[var(--destructive)] text-[var(--destructive)]"
         : "border-[color-mix(in_oklch,var(--warning-fg)_35%,transparent)] text-[var(--warning-fg)]";
-  return <span className={`shrink-0 rounded-[var(--radius-button)] border px-2 py-0.5 font-mono text-[12px] font-semibold ${toneClass}`}>{children}</span>;
+  return <span className={`shrink-0 rounded-button border px-2 py-0.5 font-mono text-[12px] font-semibold ${toneClass}`}>{children}</span>;
 }
 
 function Stage({
@@ -500,7 +500,7 @@ export function OnboardingJourney(props: OnboardingJourneyProps): JSX.Element {
                 type="button"
                 aria-current={current ? "step" : undefined}
                 onClick={() => props.onSelectStage(step.id)}
-                className={`shiba-journey-step flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-button)] border px-3 text-xs transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+                className={`shiba-journey-step flex min-h-11 shrink-0 items-center gap-2 rounded-button border px-3 text-xs transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                   current
                     ? "border-[var(--accent-border)] bg-[var(--secondary)] font-semibold text-[var(--fg)]"
                     : step.state === "done"

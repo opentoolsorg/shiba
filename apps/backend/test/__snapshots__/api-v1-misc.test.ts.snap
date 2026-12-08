@@ -1,0 +1,2284 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v1 billing group > aggregates every run page and reports a stalled pagination 1`] = `
+{
+  "body": {
+    "ok": true,
+    "usage": {
+      "events": 3,
+      "inputTokens": 201,
+      "orgId": "self-hosted",
+      "outputTokens": 40,
+      "totalCostMicros": 1000000,
+    },
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+    "GET /api/runs?offset=2",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > aggregates every run page and reports a stalled pagination 2`] = `
+{
+  "body": {
+    "error": "run_pagination_stalled",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 502,
+}
+`;
+
+exports[`v1 billing group > answers HEAD like any non-GET 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > falls back to the default policy when the budget has none 1`] = `
+{
+  "body": {
+    "billing": {
+      "available": true,
+      "creditsNeededToStartRun": 0,
+      "customerId": "self-hosted",
+      "dailyIncludedCredits": 10,
+      "featureId": "self-hosted",
+      "grantedCredits": 10,
+      "heldCredits": 0.5,
+      "includedCredits": 10,
+      "includedPeriodStart": "2026-12-07T00:00:00.000Z",
+      "nextResetAt": "2026-12-08T00:00:00.000Z",
+      "prepaidCredits": 0,
+      "remainingCredits": 9,
+      "remainingDailyIncludedCredits": 9,
+      "remainingIncludedCredits": 9,
+      "usedCredits": 1,
+    },
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > keeps API keys off the runtime stores 1`] = `
+{
+  "body": {
+    "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured.",
+    "error": "tenant_runtime_unavailable",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 501,
+}
+`;
+
+exports[`v1 billing group > lets a read-only key read but not write 1`] = `
+{
+  "body": {
+    "_tag": "shiba/Forbidden",
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 403,
+}
+`;
+
+exports[`v1 billing group > lets a read-only key read but not write 2`] = `
+{
+  "body": {
+    "_tag": "shiba/Unauthorized",
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 401,
+}
+`;
+
+exports[`v1 billing group > passes a missing thread through 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "calls": [
+    "GET /api/runs/missing",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 billing group > preserves budget and store failures 1`] = `
+{
+  "body": {
+    "error": "budget down",
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 billing group > preserves budget and store failures 2`] = `
+{
+  "body": {
+    "error": "budget down",
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 billing group > preserves budget and store failures 3`] = `
+{
+  "body": {
+    "error": "store unavailable",
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 billing group > preserves budget and store failures 4`] = `
+{
+  "body": {
+    "error": "store unavailable",
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 502,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 1`] = `
+{
+  "body": {
+    "error": "invalid_thread",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 2`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 3`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 4`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 5`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 6`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 7`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 8`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 9`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 10`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 11`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 12`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 13`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 14`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 15`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 16`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > rejects a malformed thread id and other methods 17`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 billing group > reports the summary against an unlimited policy 1`] = `
+{
+  "body": {
+    "billing": {
+      "available": true,
+      "creditsNeededToStartRun": 0,
+      "customerId": "self-hosted",
+      "dailyIncludedCredits": null,
+      "featureId": "self-hosted",
+      "grantedCredits": 0,
+      "heldCredits": 0.5,
+      "includedCredits": 0,
+      "includedPeriodStart": null,
+      "nextResetAt": null,
+      "prepaidCredits": 0,
+      "remainingCredits": 0,
+      "remainingDailyIncludedCredits": null,
+      "remainingIncludedCredits": 0,
+      "usedCredits": 1,
+    },
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > serves /billing/plan 1`] = `
+{
+  "body": {
+    "ok": true,
+    "plan": {
+      "billingInterval": "monthly",
+      "plan": "scale",
+      "sandboxIdleMinutes": 5,
+      "seatCount": 1,
+    },
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > serves /billing/summary 1`] = `
+{
+  "body": {
+    "billing": {
+      "available": true,
+      "creditsNeededToStartRun": 0,
+      "customerId": "self-hosted",
+      "dailyIncludedCredits": 10,
+      "featureId": "self-hosted",
+      "grantedCredits": 10,
+      "heldCredits": 0.5,
+      "includedCredits": 10,
+      "includedPeriodStart": "2026-12-07T00:00:00.000Z",
+      "nextResetAt": "2026-12-08T00:00:00.000Z",
+      "prepaidCredits": 0,
+      "remainingCredits": 9,
+      "remainingDailyIncludedCredits": 9,
+      "remainingIncludedCredits": 9,
+      "usedCredits": 1,
+    },
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > serves /threads/live/usage 1`] = `
+{
+  "body": {
+    "ok": true,
+    "usage": {
+      "inputTokens": 1,
+      "latestContextSource": null,
+      "latestContextTokens": 0,
+      "llmCostMicros": 500000,
+      "outputTokens": 0,
+      "runCount": 1,
+      "runtimeMs": 0,
+      "spendLimitMicros": 2000000,
+      "threadVersion": 3,
+      "topModel": null,
+      "totalCostMicros": 500000,
+      "usesByok": false,
+      "usesClaudeCodeSubscription": false,
+      "usesCodexSubscription": false,
+      "usesGateway": false,
+      "usesGrokSubscription": false,
+      "vmCostMicros": 0,
+      "vmCostProvenance": null,
+      "vmCostSource": null,
+      "vmCostStatus": "not_started",
+      "vmCostUpdatedAt": null,
+      "vmCpuSeconds": 0,
+      "vmDiskGbSeconds": 0,
+      "vmRamGbSeconds": 0,
+    },
+  },
+  "calls": [
+    "GET /api/runs/live",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > serves /threads/r%2F1/usage 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "calls": [
+    "GET /api/runs/r%2F1",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 billing group > serves /threads/root/usage 1`] = `
+{
+  "body": {
+    "ok": true,
+    "usage": {
+      "inputTokens": 100,
+      "latestContextSource": null,
+      "latestContextTokens": 0,
+      "llmCostMicros": 250000,
+      "outputTokens": 20,
+      "runCount": 1,
+      "runtimeMs": 30000,
+      "spendLimitMicros": 2000000,
+      "threadVersion": 3,
+      "topModel": "claude-opus-5-5",
+      "totalCostMicros": 250000,
+      "usesByok": false,
+      "usesClaudeCodeSubscription": true,
+      "usesCodexSubscription": false,
+      "usesGateway": false,
+      "usesGrokSubscription": false,
+      "vmCostMicros": 0,
+      "vmCostProvenance": null,
+      "vmCostSource": null,
+      "vmCostStatus": "unavailable",
+      "vmCostUpdatedAt": null,
+      "vmCpuSeconds": 0,
+      "vmDiskGbSeconds": 0,
+      "vmRamGbSeconds": 0,
+    },
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/usage/budget",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 billing group > serves /usage 1`] = `
+{
+  "body": {
+    "ok": true,
+    "usage": {
+      "events": 3,
+      "inputTokens": 201,
+      "orgId": "self-hosted",
+      "outputTokens": 40,
+      "totalCostMicros": 1000000,
+    },
+  },
+  "calls": [
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > ignores Last-Event-ID on the list route 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+      {
+        "cursor": "9",
+        "data": {
+          "id": "unknown-run",
+          "status": "completed",
+        },
+        "id": "evt_9",
+        "occurredAt": "1970-01-01T00:00:05.000Z",
+        "orgId": "self-hosted",
+        "projectId": null,
+        "publishedAt": "1970-01-01T00:00:05.000Z",
+        "runId": "unknown-run",
+        "sequence": "9",
+        "threadId": "unknown-run",
+        "type": "run.completed",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > leaves unknown event paths to the router 1`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 events group > leaves unknown event paths to the router 2`] = `
+{
+  "body": {
+    "error": "Not found.",
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 events group > preserves store failures 1`] = `
+{
+  "body": {
+    "error": "store unavailable",
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 events group > preserves store failures 2`] = `
+{
+  "body": {
+    "cursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=9007199254740991",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > rejects a bad cursor and an expired cursor 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects a bad cursor and an expired cursor 2`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects a bad cursor and an expired cursor 3`] = `
+{
+  "body": {
+    "error": "cursor_expired",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/spine?since=2",
+  ],
+  "contentType": "application/json",
+  "status": 410,
+}
+`;
+
+exports[`v1 events group > rejects a bad cursor and an expired cursor 4`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+      {
+        "cursor": "9",
+        "data": {
+          "id": "unknown-run",
+          "status": "completed",
+        },
+        "id": "evt_9",
+        "occurredAt": "1970-01-01T00:00:05.000Z",
+        "orgId": "self-hosted",
+        "projectId": null,
+        "publishedAt": "1970-01-01T00:00:05.000Z",
+        "runId": "unknown-run",
+        "sequence": "9",
+        "threadId": "unknown-run",
+        "type": "run.completed",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=4",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > rejects limit  1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects limit 0 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects limit 1.5 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects limit 501 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects limit x 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 events group > rejects other methods 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 2`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 3`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 4`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 5`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 6`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 7`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > rejects other methods 8`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 events group > serves /events 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+      {
+        "cursor": "9",
+        "data": {
+          "id": "unknown-run",
+          "status": "completed",
+        },
+        "id": "evt_9",
+        "occurredAt": "1970-01-01T00:00:05.000Z",
+        "orgId": "self-hosted",
+        "projectId": null,
+        "publishedAt": "1970-01-01T00:00:05.000Z",
+        "runId": "unknown-run",
+        "sequence": "9",
+        "threadId": "unknown-run",
+        "type": "run.completed",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events/head 1`] = `
+{
+  "body": {
+    "cursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=9007199254740991",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events/head?cursor=zzz 1`] = `
+{
+  "body": {
+    "cursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=9007199254740991",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?cursor=4 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+      {
+        "cursor": "9",
+        "data": {
+          "id": "unknown-run",
+          "status": "completed",
+        },
+        "id": "evt_9",
+        "occurredAt": "1970-01-01T00:00:05.000Z",
+        "orgId": "self-hosted",
+        "projectId": null,
+        "publishedAt": "1970-01-01T00:00:05.000Z",
+        "runId": "unknown-run",
+        "sequence": "9",
+        "threadId": "unknown-run",
+        "type": "run.completed",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=4",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?cursor=5&projectId=https://github.com/acme/repo 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=5",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?cursor=9 1`] = `
+{
+  "body": {
+    "events": [],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine?since=9",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?limit=1 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+    ],
+    "hasMore": true,
+    "nextCursor": "5",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?limit=1&limit=9 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+    ],
+    "hasMore": true,
+    "nextCursor": "5",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?limit=1&types=run.proposed,run.started 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+    ],
+    "hasMore": true,
+    "nextCursor": "5",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?limit=500 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+      {
+        "cursor": "9",
+        "data": {
+          "id": "unknown-run",
+          "status": "completed",
+        },
+        "id": "evt_9",
+        "occurredAt": "1970-01-01T00:00:05.000Z",
+        "orgId": "self-hosted",
+        "projectId": null,
+        "publishedAt": "1970-01-01T00:00:05.000Z",
+        "runId": "unknown-run",
+        "sequence": "9",
+        "threadId": "unknown-run",
+        "type": "run.completed",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?runId=root 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "5",
+        "data": {
+          "id": "root",
+          "status": "waiting",
+        },
+        "id": "evt_5",
+        "occurredAt": "1970-01-01T00:00:01.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:01.000Z",
+        "runId": "root",
+        "sequence": "5",
+        "threadId": "root",
+        "type": "run.proposed",
+      },
+      {
+        "cursor": "8",
+        "data": {
+          "id": "root",
+          "status": "approved",
+        },
+        "id": "evt_8",
+        "occurredAt": "1970-01-01T00:00:04.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:04.000Z",
+        "runId": "root",
+        "sequence": "8",
+        "threadId": "root",
+        "type": "approval.answered",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?threadId=live 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?types= 1`] = `
+{
+  "body": {
+    "events": [],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 events group > serves /events?types=,%20run.started%20, 1`] = `
+{
+  "body": {
+    "events": [
+      {
+        "cursor": "7",
+        "data": {
+          "id": "live",
+          "status": "running",
+        },
+        "id": "evt_7",
+        "occurredAt": "1970-01-01T00:00:03.000Z",
+        "orgId": "self-hosted",
+        "projectId": "https://github.com/acme/repo",
+        "publishedAt": "1970-01-01T00:00:03.000Z",
+        "runId": "live",
+        "sequence": "7",
+        "threadId": "live",
+        "type": "run.started",
+      },
+    ],
+    "hasMore": false,
+    "nextCursor": "9",
+    "ok": true,
+  },
+  "calls": [
+    "GET /api/spine",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > gates unauthenticated and keyed callers first 1`] = `
+{
+  "body": {
+    "_tag": "shiba/Unauthorized",
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 401,
+}
+`;
+
+exports[`v1 subagents group > gates unauthenticated and keyed callers first 2`] = `
+{
+  "body": {
+    "detail": "Org-scoped API key access to runtime stores is unavailable until tenant routing is configured.",
+    "error": "tenant_runtime_unavailable",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 501,
+}
+`;
+
+exports[`v1 subagents group > preserves store failures 1`] = `
+{
+  "body": {
+    "error": "store unavailable",
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 subagents group > preserves store failures 2`] = `
+{
+  "body": {
+    "error": "store unavailable",
+  },
+  "calls": [
+    "GET /api/runs/child",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 503,
+}
+`;
+
+exports[`v1 subagents group > rejects limit  1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit -1 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit 0 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit 1.5 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit 1e1 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit 101 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects limit nope 1`] = `
+{
+  "body": {
+    "error": "invalid_limit",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects malformed ids 1`] = `
+{
+  "body": {
+    "error": "invalid_id",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects malformed ids 2`] = `
+{
+  "body": {
+    "error": "invalid_id",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects malformed ids 3`] = `
+{
+  "body": {
+    "error": "invalid_id",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 1`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 2`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 3`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 4`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 5`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 6`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 7`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 8`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 9`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 10`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 11`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > rejects other methods 12`] = `
+{
+  "body": {
+    "error": "method_not_allowed",
+    "ok": false,
+  },
+  "calls": [],
+  "contentType": "application/json",
+  "status": 405,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/c%68ild 1`] = `
+{
+  "body": {
+    "archived": false,
+    "createdAt": "2026-12-07T11:59:30.000Z",
+    "id": "child",
+    "lastActivityAt": "2026-12-07T11:59:40.000Z",
+    "parentId": "root",
+    "projectId": "https://github.com/acme/repo",
+    "role": "explorer",
+    "sandboxMode": "fresh",
+    "status": "completed",
+    "subagentPath": "1",
+    "taskPath": "1",
+    "threadId": "root",
+    "title": "Inspect the parser",
+    "updatedAt": "2026-12-07T11:59:40.000Z",
+    "usage": {
+      "costUsd": 0.25,
+      "inputTokens": 100,
+      "outputTokens": 20,
+    },
+  },
+  "calls": [
+    "GET /api/runs/child",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/child 1`] = `
+{
+  "body": {
+    "archived": false,
+    "createdAt": "2026-12-07T11:59:30.000Z",
+    "id": "child",
+    "lastActivityAt": "2026-12-07T11:59:40.000Z",
+    "parentId": "root",
+    "projectId": "https://github.com/acme/repo",
+    "role": "explorer",
+    "sandboxMode": "fresh",
+    "status": "completed",
+    "subagentPath": "1",
+    "taskPath": "1",
+    "threadId": "root",
+    "title": "Inspect the parser",
+    "updatedAt": "2026-12-07T11:59:40.000Z",
+    "usage": {
+      "costUsd": 0.25,
+      "inputTokens": 100,
+      "outputTokens": 20,
+    },
+  },
+  "calls": [
+    "GET /api/runs/child",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/child/messages 1`] = `
+{
+  "body": {
+    "cursor": null,
+    "items": [
+      {
+        "content": "Inspect the parser
+Look",
+        "createdAt": "2026-12-07T11:59:30.000Z",
+        "id": "child:user",
+        "kind": "chat",
+        "role": "user",
+        "runId": "child",
+        "threadId": "child",
+      },
+      {
+        "content": "Found it",
+        "createdAt": "2026-12-07T11:59:40.000Z",
+        "id": "child:assistant",
+        "kind": "chat",
+        "role": "assistant",
+        "runId": "child",
+        "threadId": "child",
+      },
+    ],
+  },
+  "calls": [
+    "GET /api/runs/child",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/grandchild 1`] = `
+{
+  "body": {
+    "archived": false,
+    "createdAt": "2026-12-07T11:59:35.000Z",
+    "id": "grandchild",
+    "lastActivityAt": "2026-12-07T11:59:40.000Z",
+    "parentId": "child",
+    "projectId": "https://github.com/acme/repo",
+    "role": "explorer",
+    "sandboxMode": "fresh",
+    "status": "completed",
+    "subagentPath": "1.1",
+    "taskPath": "1.1",
+    "threadId": "root",
+    "title": "Inspect the parser",
+    "updatedAt": "2026-12-07T11:59:40.000Z",
+    "usage": null,
+  },
+  "calls": [
+    "GET /api/runs/grandchild",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/missing 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "calls": [
+    "GET /api/runs/missing",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/missing/messages 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "calls": [
+    "GET /api/runs/missing",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/root 1`] = `
+{
+  "body": {
+    "_tag": "shiba/SubagentNotFound",
+    "subagentId": "root",
+  },
+  "calls": [
+    "GET /api/runs/root",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 subagents group > serves /subagents/root/messages 1`] = `
+{
+  "body": {
+    "_tag": "shiba/SubagentNotFound",
+    "subagentId": "root",
+  },
+  "calls": [
+    "GET /api/runs/root",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/live/subagents 1`] = `
+{
+  "body": {
+    "cursor": null,
+    "items": [],
+  },
+  "calls": [
+    "GET /api/runs/live",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/missing/subagents 1`] = `
+{
+  "body": {
+    "error": "Run not found.",
+  },
+  "calls": [
+    "GET /api/runs/missing",
+  ],
+  "contentType": "application/json",
+  "status": 404,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/root/subagents 1`] = `
+{
+  "body": {
+    "cursor": null,
+    "items": [
+      {
+        "archived": false,
+        "createdAt": "2026-12-07T11:59:30.000Z",
+        "id": "child",
+        "lastActivityAt": "2026-12-07T11:59:40.000Z",
+        "parentId": "root",
+        "projectId": "https://github.com/acme/repo",
+        "role": "explorer",
+        "sandboxMode": "fresh",
+        "status": "completed",
+        "subagentPath": "1",
+        "taskPath": "1",
+        "threadId": "root",
+        "title": "Inspect the parser",
+        "updatedAt": "2026-12-07T11:59:40.000Z",
+        "usage": {
+          "costUsd": 0.25,
+          "inputTokens": 100,
+          "outputTokens": 20,
+        },
+      },
+      {
+        "archived": false,
+        "createdAt": "2026-12-07T11:59:35.000Z",
+        "id": "grandchild",
+        "lastActivityAt": "2026-12-07T11:59:40.000Z",
+        "parentId": "child",
+        "projectId": "https://github.com/acme/repo",
+        "role": "explorer",
+        "sandboxMode": "fresh",
+        "status": "completed",
+        "subagentPath": "1.1",
+        "taskPath": "1.1",
+        "threadId": "root",
+        "title": "Inspect the parser",
+        "updatedAt": "2026-12-07T11:59:40.000Z",
+        "usage": null,
+      },
+    ],
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/root/subagents?cursor=live 1`] = `
+{
+  "body": {
+    "error": "invalid_cursor",
+    "ok": false,
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 400,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/root/subagents?limit=1 1`] = `
+{
+  "body": {
+    "cursor": "child",
+    "items": [
+      {
+        "archived": false,
+        "createdAt": "2026-12-07T11:59:30.000Z",
+        "id": "child",
+        "lastActivityAt": "2026-12-07T11:59:40.000Z",
+        "parentId": "root",
+        "projectId": "https://github.com/acme/repo",
+        "role": "explorer",
+        "sandboxMode": "fresh",
+        "status": "completed",
+        "subagentPath": "1",
+        "taskPath": "1",
+        "threadId": "root",
+        "title": "Inspect the parser",
+        "updatedAt": "2026-12-07T11:59:40.000Z",
+        "usage": {
+          "costUsd": 0.25,
+          "inputTokens": 100,
+          "outputTokens": 20,
+        },
+      },
+    ],
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/root/subagents?limit=1&cursor=child 1`] = `
+{
+  "body": {
+    "cursor": null,
+    "items": [
+      {
+        "archived": false,
+        "createdAt": "2026-12-07T11:59:35.000Z",
+        "id": "grandchild",
+        "lastActivityAt": "2026-12-07T11:59:40.000Z",
+        "parentId": "child",
+        "projectId": "https://github.com/acme/repo",
+        "role": "explorer",
+        "sandboxMode": "fresh",
+        "status": "completed",
+        "subagentPath": "1.1",
+        "taskPath": "1.1",
+        "threadId": "root",
+        "title": "Inspect the parser",
+        "updatedAt": "2026-12-07T11:59:40.000Z",
+        "usage": null,
+      },
+    ],
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;
+
+exports[`v1 subagents group > serves /threads/root/subagents?limit=1&limit=2 1`] = `
+{
+  "body": {
+    "cursor": "child",
+    "items": [
+      {
+        "archived": false,
+        "createdAt": "2026-12-07T11:59:30.000Z",
+        "id": "child",
+        "lastActivityAt": "2026-12-07T11:59:40.000Z",
+        "parentId": "root",
+        "projectId": "https://github.com/acme/repo",
+        "role": "explorer",
+        "sandboxMode": "fresh",
+        "status": "completed",
+        "subagentPath": "1",
+        "taskPath": "1",
+        "threadId": "root",
+        "title": "Inspect the parser",
+        "updatedAt": "2026-12-07T11:59:40.000Z",
+        "usage": {
+          "costUsd": 0.25,
+          "inputTokens": 100,
+          "outputTokens": 20,
+        },
+      },
+    ],
+  },
+  "calls": [
+    "GET /api/runs/root",
+    "GET /api/runs?offset=0",
+  ],
+  "contentType": "application/json",
+  "status": 200,
+}
+`;

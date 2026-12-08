@@ -2,7 +2,7 @@
 
 Shiba ships tagged GitHub releases. Tags are `v<major>.<minor>.<patch>` on
 `main`; release notes come from `CHANGELOG.md`. This file owns the release
-contract; `scripts/release.mjs` and `.github/workflows/release.yml` implement
+contract; `scripts/release.ts` and `.github/workflows/release.yml` implement
 it.
 
 ## Channels
@@ -22,16 +22,16 @@ Object migration tags and `.env.schema` move forward and are append-only.
 `version` (semver, e.g. `0.2.0` or `0.2.0-rc.1`) and `channel` (`stable` or
 `edge`). Run it from Actions → Release → Run workflow. It:
 
-1. Runs `scripts/release.mjs stamp <version>` — moves `Unreleased` changelog
+1. Runs `scripts/release.ts stamp <version>` — moves `Unreleased` changelog
    entries into `## [<version>] - <date>` and sets `package.json#version`.
    Fails (before any push) when `Unreleased` is empty, the version already
    exists, or stable was requested for a prerelease semver.
 2. Commits `chore(release): v<version>` on `main`, tags `v<version>`, pushes.
-3. Runs `release.mjs check` and creates the GitHub release with the changelog
+3. Runs `release.ts check` and creates the GitHub release with the changelog
    section as notes; edge releases are created with `--prerelease`.
 
 If step 3 fails after the tag pushes, re-run `gh release create` locally with
-`node scripts/release.mjs notes <version>`; do not re-run the workflow for the
+`node scripts/release.ts notes <version>`; do not re-run the workflow for the
 same version — `check` refuses existing tags by design.
 
 ## Maintainer checklist

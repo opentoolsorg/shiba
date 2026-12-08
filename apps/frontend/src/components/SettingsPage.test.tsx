@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { TeamWorkspaceDetail } from "@shiba/shared";
+import { readChecklist } from "../onboarding-checklist";
 import { SettingsPage, SettingsPanel, normalizeSettingsSection } from "./SettingsPage";
 
 const linkSocial = vi.fn();
@@ -183,6 +185,55 @@ describe("SettingsPage", () => {
     );
 
     expect(screen.getByLabelText("Team workspace settings")).toBeTruthy();
+  });
+
+  it("forwards an exact mixed-case actor and checklist scopes to team settings", async () => {
+    const id = `ws_${"c".repeat(24)}`;
+    const membership = { workspaceId: id, userId: "owner@example.com", role: "owner" as const, version: 2, joinedAt: 1 };
+    const workspace: TeamWorkspaceDetail = {
+      workspaceId: id,
+      name: "Case team",
+      version: 7,
+      createdAt: 1,
+      membership,
+      members: [membership],
+      invitations: [],
+    };
+    const invitation = {
+      invitationId: "invite1",
+      workspaceId: id,
+      email: "guest@example.com",
+      role: "member" as const,
+      issuerUserId: "Owner@Example.com",
+      createdAt: 1,
+      expiresAt: Date.now() + 60_000,
+      status: "pending" as const,
+    };
+    let created = false;
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        created = true;
+        return Response.json({ invitation, token: "raw-token" });
+      }
+      return Response.json({ workspace: created ? { ...workspace, invitations: [invitation] } : workspace });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    render(
+      <SettingsPage
+        section="team"
+        actorId="Owner@Example.com"
+        checklistScopes={["Owner@Example.com"]}
+        workspaceId={id}
+      />,
+    );
+
+    await screen.findByRole("heading", { name: "Case team" });
+    fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    await screen.findByRole("button", { name: "Copy invitation link" });
+    expect(readChecklist("Owner@Example.com").done).toContain("invite");
+    expect(readChecklist("owner@example.com").done).toContain("invite");
   });
 
   it("forwards Slack setup from Team settings", async () => {

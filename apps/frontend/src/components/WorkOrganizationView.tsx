@@ -60,7 +60,7 @@ function getEmployeeName(emp: OrganizationEmployee): string {
 }
 
 const CARD =
-  "rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]";
+  "rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card";
 const MUTED = "text-[var(--muted-foreground-2)]";
 
 /** Vertical stem joining a parent card to the rail below it. */
@@ -121,7 +121,7 @@ export function WorkOrganizationView({
     >
       <div className="flex w-full max-w-4xl flex-col items-center">
         <header className="mb-8 text-center">
-          <h2 className="break-words font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)] sm:text-3xl">
+          <h2 className="break-words font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--fg)] sm:text-3xl">
             {workspaceLabel}
           </h2>
           <p className={`mt-1.5 text-sm ${MUTED}`}>Workspace employees and member chiefs of staff.</p>
@@ -199,7 +199,7 @@ export function WorkOrganizationView({
           {employees.length === 0 ? (
             <div
               data-testid="organization-empty-state"
-              className="flex w-full max-w-md flex-col items-center gap-2 rounded-[var(--radius-card)] border border-dashed border-[var(--border-2)] p-8 text-center"
+              className="flex w-full max-w-md flex-col items-center gap-2 rounded-card border border-dashed border-[var(--border-2)] p-8 text-center"
             >
               <Users className={`size-5 ${MUTED}`} aria-hidden="true" />
               <p className="text-sm font-semibold text-[var(--fg)]">No workspace employees yet</p>

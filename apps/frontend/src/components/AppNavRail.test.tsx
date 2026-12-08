@@ -12,6 +12,11 @@ import { WorkLeftPanel } from "./WorkLeftPanel";
 
 afterEach(cleanup);
 
+// The rail button's name is its label plus the visually hidden pending count. The test DOM's
+// name computation may insert a space between the two spans; a browser reads "Work, 3 pending approvals".
+const WORK_WITH_COUNT = /^Work ?, 3 pending approvals$/;
+const APPROVALS_WITH_COUNT = /^Approvals ?, 3 pending approvals$/;
+
 it("does not invent an operator identity", () => {
   expect(workspaceLabel(null)).toEqual({ name: "Signed in", detail: "This workspace" });
   expect(workspaceLabel("ada@example.com")).toEqual({ name: "ada", detail: "ada@example.com" });
@@ -39,27 +44,29 @@ describe("six-area desktop shell", () => {
     const area = areaForView(id);
     // Settings has no rail icon (it is opened from the account menu), so nothing is current there.
     const owner = PRIMARY_RAIL_AREAS.includes(area.id) ? area.label : MORE_MENU_AREAS.includes(area.id) ? "More" : null;
+    // The rail here gets no pending count, so each button's accessible name is its area label.
     expect(
       within(rail)
         .getAllByRole("button")
-        .filter((button) => button.getAttribute("aria-current") === "page")
-        .map((button) => button.getAttribute("aria-label")),
-    ).toEqual(owner ? [owner] : []);
+        .filter((button) => button.getAttribute("aria-current") === "page"),
+    ).toEqual(owner ? [within(rail).getByRole("button", { name: owner })] : []);
     const destinations = screen.getByRole("navigation", { name: `${area.label} destinations` });
     // A one-view area (Automations) has no directory to expand; the rail icon is its only entry.
     if (area.views.length === 1) return;
     const directory = within(destinations).queryByRole("button", { name: `${area.label} directory` });
     if (directory) {
-      expect(directory.getAttribute("aria-expanded")).toBe("false");
-      fireEvent.click(directory);
+      // The directory starts open so its destinations and the pending count are visible.
+      expect(directory.getAttribute("aria-expanded")).toBe("true");
     }
+    const destinationName = (view: typeof id) =>
+      view === "approvals" ? APPROVALS_WITH_COUNT : navigationLabel(view);
     expect(
       within(destinations)
-        .getByRole("button", { name: navigationLabel(id) })
+        .getByRole("button", { name: destinationName(id) })
         .getAttribute("aria-current"),
     ).toBe("page");
     for (const view of area.views) {
-      fireEvent.click(within(destinations).getByRole("button", { name: navigationLabel(view) }));
+      fireEvent.click(within(destinations).getByRole("button", { name: destinationName(view) }));
       expect(onNavigate).toHaveBeenLastCalledWith(view);
     }
     expect(screen.getByRole("button", { name: "Existing control" })).toBeTruthy();
@@ -86,9 +93,10 @@ describe("six-area desktop shell", () => {
   it("navigates each primary area and reports real pending approvals", () => {
     const onNavigate = vi.fn();
     render(<AppNavRail activeView="approvals" onNavigate={onNavigate} pendingApprovalCount={3} />);
-    expect(screen.getByLabelText("3 pending approvals").textContent).toBe("3");
+    const work = screen.getByRole("button", { name: WORK_WITH_COUNT });
+    expect(within(work).getByText("3").getAttribute("aria-hidden")).toBe("true");
     for (const area of APP_AREAS.filter((item) => PRIMARY_RAIL_AREAS.includes(item.id))) {
-      fireEvent.click(screen.getByRole("button", { name: area.label }));
+      fireEvent.click(screen.getByRole("button", { name: area.id === "work" ? WORK_WITH_COUNT : area.label }));
       expect(onNavigate).toHaveBeenLastCalledWith(area.defaultView);
     }
   });
@@ -128,14 +136,16 @@ describe("six-area desktop shell", () => {
   it("shows the pending-approvals badge on the Work icon, not on Home or another area", () => {
     render(<AppNavRail activeView="approvals" onNavigate={vi.fn()} pendingApprovalCount={3} />);
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(within(rail).getByRole("button", { name: "Work" })).getByLabelText("3 pending approvals")).toBeTruthy();
-    expect(within(rail).getAllByLabelText("3 pending approvals")).toHaveLength(1);
+    expect(within(within(rail).getByRole("button", { name: WORK_WITH_COUNT })).getByText(", 3 pending approvals")).toBeTruthy();
+    expect(within(rail).getAllByText(", 3 pending approvals")).toHaveLength(1);
     expect(within(rail).queryByRole("button", { name: "Home" })).toBeNull();
   });
   it("lists Employees, Chats and Work first, in that order", () => {
     render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
     const rail = screen.getByRole("navigation", { name: "Workspace areas" });
-    expect(within(rail).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Employees", "Chats", "Work", "More"]);
+    expect(within(rail).getAllByRole("button")).toEqual(
+      ["Employees", "Chats", "Work", "More"].map((name) => within(rail).getByRole("button", { name })),
+    );
   });
   it("preserves collapse focus across shortcuts without stealing main-stage focus", () => {
     function Navigation() {

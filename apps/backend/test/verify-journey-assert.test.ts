@@ -13,7 +13,7 @@ function run(result: Record<string, unknown> | null, env: Record<string, string>
   mkdirSync(join(dir, "drive"));
   if (result) writeFileSync(join(dir, "drive/result.json"), JSON.stringify(result));
   // Port is unreachable on purpose: every case here must decide before any network poll.
-  const proc = spawnSync("node", [join(scripts, "assert-journey.mjs")], {
+  const proc = spawnSync("node", [join(scripts, "assert-journey.ts")], {
     env: { ...process.env, VERIFY_DIR: dir, PORT: "1", ...env },
     encoding: "utf8",
     timeout: 15_000,
@@ -96,7 +96,7 @@ describe("verify-shiba assert-journey", () => {
       join(dir, "drive/result.json"),
       JSON.stringify({ feature: "sandbox-run-and-diff", approvalVisible: true, approved: true, codingRunId: "agent-tool:a1" }),
     );
-    const proc = spawnSync("node", [join(scripts, "assert-journey.mjs")], {
+    const proc = spawnSync("node", [join(scripts, "assert-journey.ts")], {
       env: { ...process.env, VERIFY_DIR: dir },
       encoding: "utf8",
     });
@@ -108,7 +108,7 @@ describe("verify-shiba assert-journey", () => {
 
 describe("verify-shiba journey-lib", () => {
   it("captures the newest verify approval and ignores stale/foreign cards", async () => {
-    const lib = (await import(/* @vite-ignore */ join(scripts, "journey-lib.mjs"))) as {
+    const lib = (await import(/* @vite-ignore */ join(scripts, "journey-lib.ts"))) as {
       pickVerifyApproval: (a: unknown[], known?: string[]) => { approvalId: string } | undefined;
       runIdForApproval: (id: string) => string;
     };

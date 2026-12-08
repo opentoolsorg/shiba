@@ -58,7 +58,7 @@ Steps:
    Edit .env directly for optional secrets, then re-run bootstrap.
 3. Confirm the bootstrap applied remote D1 migrations. If this is a wrangler-only
    rollback install instead, ask me first, then run
-   `node scripts/apply-remote-d1-migrations.mjs` — it mutates the account.
+   `node scripts/apply-remote-d1-migrations.ts` — it mutates the account.
 4. Verify: GET /api/setup/status on the deployed host returns JSON, and the
    Access sign-in (or built-in auth) loads at the dashboard URL.
 5. Report the dashboard URL and list what remains manual: provider keys,
@@ -73,7 +73,7 @@ Connect my deployed Shiba instance to a Slack workspace.
 
 Rules while you work:
 - Read docs/DEPLOY.md and slack-app-manifest.yaml first. The manifest is YAML;
-  use `node scripts/check-slack-setup.mjs` to validate what you configure.
+  use `node scripts/check-slack-setup.ts` to validate what you configure.
 - Slack secrets (SLACK_SIGNING_SECRET, SLACK_BOT_TOKEN) go into .env only —
   never into the chat, logs, or commits. A redeploy replaces the Worker secret
   set from .env, so all names must be present there.
@@ -84,8 +84,8 @@ Steps:
    (from-scratch manifest install) and installing it to my workspace.
 2. Put SLACK_SIGNING_SECRET, SLACK_BOT_TOKEN, SLACK_APPROVERS, and optionally
    SLACK_CHANNEL_REPOS and SLACK_APPROVALS_CHANNEL into .env.
-3. Run `node scripts/check-slack-setup.mjs` and fix anything it reports.
-4. With my approval, redeploy (`node scripts/deploy.mjs --plan` first, show me
+3. Run `node scripts/check-slack-setup.ts` and fix anything it reports.
+4. With my approval, redeploy (`node scripts/deploy.ts --plan` first, show me
    the plan, then deploy) and point Slack's event/interactivity URLs at the
    deployed host's /api/slack/* paths.
 5. Verify end to end: mention the bot in Slack, confirm an approval card

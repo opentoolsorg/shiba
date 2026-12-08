@@ -20,10 +20,10 @@
     "README.md"
   ],
   "scripts": {
-    "generate:types": "node scripts/generate-types.mjs",
-    "check:types": "node scripts/check-types.mjs",
+    "generate:types": "node scripts/generate-types.ts",
+    "check:types": "node scripts/check-types.ts",
     "typecheck": "pnpm run generate:types && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json",
-    "build": "pnpm run generate:types && tsc -p tsconfig.build.json && node scripts/report-size.mjs",
+    "build": "pnpm run generate:types && tsc -p tsconfig.build.json && node scripts/report-size.ts",
     "test": "vitest run"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const DAEMON = fileURLToPath(new URL("../../../scripts/shiba-local-daemon.mjs", import.meta.url));
+const DAEMON = fileURLToPath(new URL("../../../scripts/shiba-local-daemon.ts", import.meta.url));
 
 it("starts the packaged daemon using only its declared desktop resources", () => {
   const root = mkdtempSync(join(tmpdir(), "shiba-packaged-daemon-"));
@@ -24,7 +24,7 @@ it("starts the packaged daemon using only its declared desktop resources", () =>
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(resolve(desktop, match[1] ?? ""), target);
     }
-    const result = spawnSync(process.execPath, [join(root, "daemon/shiba-local-daemon.mjs"), "--help"], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [join(root, "daemon/shiba-local-daemon.ts"), "--help"], { encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("shiba-local-daemon");
   } finally { rmSync(root, { recursive: true, force: true }); }

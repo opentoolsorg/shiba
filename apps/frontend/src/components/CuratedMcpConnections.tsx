@@ -76,7 +76,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
     connections.filter((connection) => connection.catalogId === vendor.catalogId);
 
   return (
-    <section className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]">
+    <section className="rounded-button border border-[var(--border-1)] bg-[var(--card)] shadow-card">
       <div className="border-b border-[var(--border-1)] px-4 py-3">
         <p className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
           Custom MCP connections

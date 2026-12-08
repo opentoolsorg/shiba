@@ -147,7 +147,7 @@ describe("macOS bundle", () => {
 describe("daemon resources", () => {
   it("ships the daemon scripts it forks outside the asar", () => {
     const resources = [...config.matchAll(/^ {2}- from: (.+)$/gm)].map((m) => m[1]?.trim() ?? "");
-    expect(resources).toContain("../../scripts/shiba-local-daemon.mjs");
+    expect(resources).toContain("../../scripts/shiba-local-daemon.ts");
     for (const from of resources) {
       // Sources are tracked; the packaged artifact is built later, so nothing
       // here may depend on dist/ existing when unit tests run.

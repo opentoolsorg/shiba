@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { EMPLOYEE_TEMPLATES, recommendEmployeeTemplate, type EmployeeTemplate } from "../employee-templates";
-import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
+import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, nextUnresolvedOnboardingStep, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
 import { OnboardingConflictError, type FirstRunProgressUpdate } from "../onboarding-progress-client";
 import { readDraft, writeDraft } from "../saved";
 import type { AppNavView } from "./AppNavRail";
@@ -9,8 +9,11 @@ import type { MemorySource } from "./MemorySourcesView";
 import { AssistantContextImport } from "./AssistantContextImport";
 import type { FirstRunProgressSnapshot } from "./FirstRunWizard";
 
-const QUESTIONS: Record<OutcomeStepId, { label: string; question: string; field?: keyof OnboardingDraft; choices: string[] }> = {
-  goal: { label: "Goal", question: "What should be ready when this is done?", field: "goal", choices: ["A code change ready for review", "A reply draft grounded in a selected email", "A research brief with sources", "A campaign brief for review"] },
+const QUESTIONS: Record<OutcomeStepId, { label: string; question: string; field?: keyof OnboardingDraft; choices: readonly string[] }> = {
+  heard: { label: "How you found Shiba", question: "Welcome. A few quick questions, then your first task draft is ready for review. First, how did you hear about Shiba?", field: "heardFrom", choices: ONBOARDING_HEARD_FROM },
+  name: { label: "Your name", question: "Thanks. What should I call you?", field: "name", choices: [] },
+  team: { label: "Team", question: "Will you use Shiba on your own or with a team?", field: "team", choices: ONBOARDING_TEAM_CHOICES },
+  goal: { label: "Goal", question: "What should be ready when this is done?", field: "goal", choices: [] },
   audience: { label: "Audience", question: "Who is this for?", field: "audience", choices: ["My team", "A customer", "Leadership"] },
   acceptance: { label: "Acceptance", question: "What would make this useful enough to accept?", field: "acceptance", choices: ["A clear draft with sources and open questions", "A concise recommendation with next steps", "An editable draft ready for my review"] },
   role: { label: "Your role", question: "What kind of work do you do? You can skip this.", field: "roleAnswer", choices: ["Founder or operator", "Marketing", "Engineering", "Design", "Sales", "HR", "Finance"] },
@@ -21,7 +24,7 @@ const QUESTIONS: Record<OutcomeStepId, { label: string; question: string; field?
   review: { label: "Review", question: "Review your first task draft. Creating it will not start work.", choices: [] },
 };
 const REQUIRED = new Set<OutcomeStepId>(["goal", "audience", "acceptance"]);
-const BUTTON = "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
+const BUTTON = "min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-40";
 
 function answerFor(draft: OnboardingDraft, step: OutcomeStepId): string {
   const field = QUESTIONS[step].field;
@@ -55,8 +58,14 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   const [roleQuery, setRoleQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null } | null>(null);
+  const [pending, setPending] = useState<{ update: FirstRunProgressUpdate; summary: string; scope: string | null; step: OutcomeStepId } | null>(null);
   const [conflict, setConflict] = useState(false);
+  // Edit answer exists only for failures of an actual question answer; navigation or source-selection
+  // failures carry no composer text, and restoring their summary would clobber unsent input.
+  const pendingIsAnswer = pending?.update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
+    const field = QUESTIONS[item].field;
+    return field && Object.hasOwn((pending.update as { draftTask?: Record<string, unknown> }).draftTask ?? {}, field);
+  });
   const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -108,7 +117,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true); setError(null); setConflict(false);
-    setPending({ update, summary, scope: answerScope });
+    setPending({ update, summary, scope: answerScope, step });
     try {
       await onUpdate(update);
       const savedAnswer = update.action === "save-draft" && OUTCOME_STEPS.some((item) => {
@@ -124,33 +133,35 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   };
 
   const moveTo = (next: OutcomeStepId) => { void perform({ action: "save-draft", draftTask: { currentStep: next } }, `Return to ${QUESTIONS[next].label.toLowerCase()}`); };
-  const saveAnswer = (text: string, fields: OnboardingDraftPatch = {}) => {
+  const saveAnswer = (raw: string, fields: OnboardingDraftPatch = {}) => {
+    const text = step === "name" ? normalizeOnboardingName(raw) || raw.trim().slice(0, 60) : raw;
     if (!text.trim() || text.trim().length > 4000) return;
     if (scope) writeDraft(scope, text.trim());
-    const index = OUTCOME_STEPS.indexOf(step);
     const field = current.field;
     if (!field) return;
     const deferred = step === "connections" || (step === "employee" && !fields.employeeId && !fields.employeeTemplateId);
     const patch: OnboardingDraftPatch = {
       [field]: text.trim(), ...fields,
-      currentStep: OUTCOME_STEPS.slice(index + 1).find((item) => item === "review" || (!draft.completedSteps.includes(item) && !draft.skippedSteps.includes(item))) ?? "review",
       completedSteps: deferred ? draft.completedSteps.filter((item) => item !== step) : [...new Set([...draft.completedSteps, step])],
       skippedSteps: deferred ? [...new Set([...draft.skippedSteps, step])] : draft.skippedSteps.filter((item) => item !== step),
     };
     if (step === "employee" && !fields.employeeId && !fields.employeeTemplateId) {
       Object.assign(patch, { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null });
     }
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
     void perform({ action: "save-draft", draftTask: patch }, text.trim());
   };
 
   const skipQuestion = () => {
     if (REQUIRED.has(step) || step === "review") return;
     const field = current.field;
-    void perform({ action: "save-draft", draftTask: {
-      ...(field ? { [field]: "" } : {}), currentStep: OUTCOME_STEPS[OUTCOME_STEPS.indexOf(step) + 1] ?? "review",
+    const patch: OnboardingDraftPatch = {
+      ...(field ? { [field]: "" } : {}),
       completedSteps: draft.completedSteps.filter((item) => item !== step), skippedSteps: [...new Set([...draft.skippedSteps, step])],
       ...(step === "employee" ? { employeeId: null, employeeVersion: null, employeeTemplateId: null, employeeTemplateVersion: null } : {}),
-    } }, `${current.label}: skipped for now`);
+    };
+    patch.currentStep = nextUnresolvedOnboardingStep(draft, patch);
+    void perform({ action: "save-draft", draftTask: patch }, `${current.label}: skipped for now`);
   };
 
   const leave = async (navigate?: AppNavView, configure = false) => {
@@ -178,6 +189,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   const prepared = Boolean(draft.preparedAt && progress?.draftTaskId);
   const preparedId = progress?.draftTaskId;
   const previousStep = OUTCOME_STEPS[OUTCOME_STEPS.indexOf(step) - 1];
+  const stepChoices = step === "goal" ? goalSuggestionsFor(draft.roleAnswer, draft.helpAnswer) : current.choices;
 
   return (
     <section aria-label="First task setup" className="flex min-h-0 flex-1 flex-col bg-[var(--bg)]">
@@ -205,7 +217,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
             {OUTCOME_STEPS.filter((item) => item !== "review" && (draft.completedSteps.includes(item) || draft.skippedSteps.includes(item))).map((item) => (
               <article key={item} aria-label={`${QUESTIONS[item].label} answer`} className="flex flex-col gap-2">
                 <p className="text-sm text-[var(--fg)]"><span className="mr-2 font-semibold">Shiba</span>{QUESTIONS[item].question}</p>
-                <div className="ml-4 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)] sm:ml-10">
+                <div className="ml-4 rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)] sm:ml-10">
                   <div className="flex justify-between gap-2"><span className="text-xs font-semibold text-[var(--muted-foreground-2)]">You</span><button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(item)} className="text-xs text-[var(--text-link)]">Edit {QUESTIONS[item].label.toLowerCase()}</button></div>
                   <p className="mt-1 whitespace-pre-wrap break-words">{answerFor(draft, item) || "Skipped for now"}{draft.skippedSteps.includes(item) && answerFor(draft, item) ? " · setup deferred" : ""}</p>
                 </div>
@@ -214,8 +226,8 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
           </div>
           <article aria-label={`Current question: ${current.label}`} className="flex flex-col gap-3">
             <h2 id="setup-current-question" className="text-base font-medium text-[var(--fg)]"><span className="mr-2 font-semibold">Shiba</span>{current.question}</h2>
-            {step !== "review" && current.choices.length ? <div role="group" className="flex flex-wrap gap-2" aria-label="Suggested answers">
-              {current.choices.map((choice) => <button key={choice} type="button" disabled={busy || Boolean(pending)} onClick={() => saveAnswer(choice)} className={BUTTON}>{choice}</button>)}
+            {step !== "review" && stepChoices.length ? <div role="group" className="flex flex-wrap gap-2" aria-label="Suggested answers">
+              {stepChoices.map((choice) => <button key={choice} type="button" disabled={busy || Boolean(pending)} onClick={() => saveAnswer(choice)} className={BUTTON}>{choice}</button>)}
             </div> : null}
             {step === "employee" ? <>
               <p className="text-xs text-[var(--muted-foreground-2)]">{recommendation ? `Suggested starting point: ${recommendation.label}. ` : "Choose the role that fits your goal. "}Every role is optional. A template is not a configured employee or an access grant.</p>
@@ -247,7 +259,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
                 <div className="flex flex-col gap-2"><h3 className="font-semibold text-[var(--fg)]">Set employee permissions</h3><p className="text-[var(--muted-foreground-2)]">Select the employee's app tools and allowed resources separately. Source sharing and external actions keep their own approval requirements.</p><button type="button" disabled={busy || Boolean(pending)} onClick={() => { void leave("employee-tools"); }} className={`${BUTTON} mt-auto`}>Review employee permissions, then return</button></div>
               </section>
             </> : null}
-            {step === "review" ? <section aria-label="First task draft review" className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--fg)]">
+            {step === "review" ? <section aria-label="First task draft review" className="rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--fg)]">
               <h3 className="font-semibold">{prepared ? "First task draft saved" : "Your first task draft"}</h3>
               <dl className="mt-3 grid gap-3 break-words"><div><dt className="font-semibold">Goal</dt><dd className="whitespace-pre-wrap">{draft.goal || "Required"}</dd></div><div><dt className="font-semibold">Audience</dt><dd>{draft.audience || "Required"}</dd></div><div><dt className="font-semibold">Acceptance</dt><dd>{draft.acceptance || "Required"}</dd></div><div><dt className="font-semibold">Employee</dt><dd>{selectedEmployee ? `${selectedEmployee.config.name} · saved version ${draft.employeeVersion}` : selectedTemplate ? `${selectedTemplate.label} template · employee configuration pending` : "Employee configuration pending"}</dd></div><div><dt className="font-semibold">Context</dt><dd className="whitespace-pre-wrap">{draft.contextAnswer || "No background supplied yet"}{draft.sourceIds.length ? ` · ${draft.sourceIds.length} private source${draft.sourceIds.length === 1 ? "" : "s"} selected` : ""}</dd></div><div><dt className="font-semibold">Connections</dt><dd>{draft.connectionAnswer || "Deferred; current access checked when work starts"}</dd></div></dl>
               <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">This saves a task brief only. It creates no employee, grant, invitation, run, or external action. Source access and readiness are checked when you explicitly start work.</p>
@@ -257,8 +269,17 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
             </section> : null}
           </article>
           </>}
-          {error ? <section aria-label="Setup recovery" className="rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
-            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button><button type="button" disabled={busy} onClick={() => { if (pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
+          {error ? <section aria-label="Setup recovery" className="rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-3 text-sm text-[var(--fg)]">
+            <p role="alert">{error}</p>{pending ? <><p className="mt-2 whitespace-pre-wrap break-words">Your pending answer: {pending.summary}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => { void perform(pending.update, pending.summary, pending.scope); }} className={BUTTON}>{conflict ? "Retry my answer after review" : "Retry save"}</button>{pendingIsAnswer ? <button type="button" disabled={busy} onClick={() => {
+                // Edit belongs to the question the answer was written for: navigate back to it first,
+                // so the restored text can never be saved under a different question.
+                if (pending.scope) writeDraft(pending.scope, pending.summary);
+                setInput(pending.summary);
+                const target = pending.step;
+                setPending(null); setError(null); setConflict(false);
+                if (target !== step) void perform({ action: "save-draft", draftTask: { currentStep: target } }, `Return to ${QUESTIONS[target].label.toLowerCase()}`);
+                window.setTimeout(() => inputRef.current?.focus());
+              }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pendingIsAnswer && pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
           <div ref={endRef} />
@@ -266,9 +287,9 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
       </div>
       <footer className="shrink-0 border-t border-[var(--border-1)] bg-[var(--bg)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span role="status" aria-live="polite" className="text-[var(--muted-foreground-2)]">{busy ? "Saving your setup…" : draft.preparedAt ? "Task draft retained. Work has not started." : progress ? "Submitted answers saved to your account" : "Loading saved setup…"}</span><div className="flex gap-3">{previousStep ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(previousStep)} className="text-[var(--text-link)]">Back</button> : null}{!REQUIRED.has(step) && step !== "review" ? <button type="button" disabled={busy || Boolean(pending)} onClick={skipQuestion} className="text-[var(--text-link)]">Skip question</button> : null}</div></div>
-          {!showChoices && step !== "review" ? <form onSubmit={submit} aria-label="Setup answer composer" className="flex items-end gap-2 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2">
-            <textarea ref={inputRef} aria-label={`Your answer: ${current.label}`} aria-describedby="setup-current-question" maxLength={4000} rows={2} value={input} disabled={busy || Boolean(pending)} onChange={(event) => { setInput(event.target.value); if (scope) writeDraft(scope, event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); if (!pending && !busy) saveAnswer(input); } }} placeholder="Choose a suggestion or write your own answer" className="min-w-0 flex-1 resize-y bg-transparent p-2 text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span role="status" aria-live="polite" className="text-[var(--muted-foreground-2)]">{busy ? "Saving your setup…" : draft.preparedAt ? "Task draft retained. Work has not started." : progress ? "Submitted answers saved to your account" : "Loading saved setup…"}</span><div className="flex gap-3">{previousStep ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(previousStep)} className="text-[var(--text-link)]">Back</button> : null}{!REQUIRED.has(step) && step !== "review" && !showChoices ? <button type="button" disabled={busy || Boolean(pending)} onClick={skipQuestion} className="text-[var(--text-link)]">Skip question</button> : null}</div></div>
+          {!showChoices && step !== "review" ? <form onSubmit={submit} aria-label="Setup answer composer" className="flex items-end gap-2 rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-2">
+            <textarea ref={inputRef} aria-label={`Your answer: ${current.label}`} aria-describedby="setup-current-question" maxLength={current.field === "heardFrom" || current.field === "name" || current.field === "team" ? 200 : 4000} rows={2} value={input} disabled={busy || Boolean(pending)} onChange={(event) => { setInput(event.target.value); if (scope) writeDraft(scope, event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); if (!pending && !busy) saveAnswer(input); } }} placeholder="Choose a suggestion or write your own answer" className="min-w-0 flex-1 resize-y bg-transparent p-2 text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
             <button type="submit" disabled={busy || Boolean(pending) || !input.trim()} className={BUTTON}>Send answer</button>
           </form> : null}
         </div>

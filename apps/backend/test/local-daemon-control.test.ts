@@ -74,7 +74,7 @@ it.each(["claim-revoked", "deadline", "receipts-reset"])("enforces the real daem
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address() as { port: number };
   const unrelated = spawn(process.execPath, ["-e", "setInterval(()=>{},100)"], { stdio: "ignore" });
-  const daemon = spawn(process.execPath, [path.resolve("../../scripts/shiba-local-daemon.mjs"), ...(mode === "receipts-reset" ? ["--poll", "500"] : ["--once"])], {
+  const daemon = spawn(process.execPath, [path.resolve("../../scripts/shiba-local-daemon.ts"), ...(mode === "receipts-reset" ? ["--poll", "500"] : ["--once"])], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SHIBA_LOCAL_RUN_ROOT: runRoot,
       SHIBA_WORKER_URL: `http://127.0.0.1:${address.port}`, LOCAL_ADAPTER_TOKEN: "fixture-control-key", ANTHROPIC_API_KEY: "fixture-provider-key" },
     stdio: ["ignore", "pipe", "pipe"],

@@ -275,7 +275,7 @@ test("run, stream a harness approval, render the diff, and open a pull request",
   );
   const app: ElectronApplication = await electron.launch({
     chromiumSandbox: true,
-    args: ["test/electron-bootstrap.cjs"],
+    args: ["test/electron-bootstrap.cts"],
     env: {
       ...(process.env as Record<string, string>),
       SHIBA_DESKTOP_URL: stubUrl,

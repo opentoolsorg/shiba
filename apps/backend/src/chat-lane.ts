@@ -7,6 +7,7 @@
 import { parseChatThreadName, storedApprovalInputHash } from "@shiba/shared";
 import type { ChatPlatform, ChatTaskRequest, ExecutionTarget } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
+import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
 import type { Env } from "./env.js";
 import { postTeamsTaskReply } from "./channels/teams/connection.js";
 import { createChannelAdapter } from "./ports/channel/registry.js";
@@ -197,21 +198,18 @@ export async function decideChatApproval(
     // even on chat platforms whose button payloads cannot carry a 64-byte hash.
     // The pointer alone is never enough: the resolver still re-checks ownership
     // and pending state, while this hash proves which exact input was decided.
-    const listed = await stub.fetch(new Request("https://internal/api/approvals"));
-    if (!listed.ok) {
-      return { ok: false, error: `The exact approval input could not be verified (${listed.status}).` };
+    const read = await readOrchestratorApproval(stub, input.approvalId);
+    if (read.status === "unavailable") {
+      return { ok: false, error: `The exact approval input could not be verified (${read.httpStatus}).` };
     }
-    const listedBody = (await listed.json().catch(() => ({}))) as { approvals?: unknown };
-    const stored = Array.isArray(listedBody.approvals)
-      ? listedBody.approvals.find((approval) =>
-          typeof approval === "object" && approval !== null &&
-          (approval as { threadKey?: unknown }).threadKey === input.threadKey &&
-          (approval as { approvalId?: unknown }).approvalId === input.approvalId)
-      : undefined;
+    const stored =
+      read.status === "found" && read.approval.status === "pending" && read.approval.threadKey === input.threadKey
+        ? read.approval
+        : undefined;
     if (!stored) {
       return { ok: false, error: "This approval is already resolved or expired — nothing to do." };
     }
-    const expectedInputHash = storedApprovalInputHash(stored as never);
+    const expectedInputHash = storedApprovalInputHash(stored);
     if (!expectedInputHash) {
       return { ok: false, error: "The exact approval input could not be verified. Request a new approval." };
     }

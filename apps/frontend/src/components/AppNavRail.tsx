@@ -58,6 +58,8 @@ export interface AppNavRailProps {
   onNewTask?: () => void;
   onOpenSearch?: () => void;
   onToggleCollapse?: () => void;
+  /** Get-started checklist control, rendered in the rail footer when supplied. */
+  checklist?: React.ReactNode;
   connectionLabel?: string;
   connectionTone?: "ok" | "pending" | "error";
   collapsed?: boolean;
@@ -74,6 +76,7 @@ export interface AppNavRailProps {
   workspaces?: TeamWorkspaceSummary[];
   selectedWorkspaceId?: string;
   onSelectWorkspace?: (workspaceId: string) => void;
+  onCreateWorkspace?: () => void;
   remoteLabel?: string;
 }
 
@@ -143,6 +146,7 @@ export function AppNavRail({
   workspaces,
   selectedWorkspaceId = "",
   onSelectWorkspace,
+  onCreateWorkspace,
   remoteLabel,
   connectionLabel = "Connecting",
   connectionTone = "pending",
@@ -155,6 +159,7 @@ export function AppNavRail({
   onNewAgentThread,
   onOpenAgent,
   onOpenRoster,
+  checklist,
 }: AppNavRailProps): JSX.Element {
   const [threadQuery, setThreadQuery] = useState("");
   const navigationRef = useRef<HTMLElement>(null);
@@ -251,20 +256,19 @@ export function AppNavRail({
               <button
                 type="button"
                 onClick={() => go(area.defaultView)}
-                aria-label={area.label}
                 aria-current={activeArea.id === area.id ? "page" : undefined}
                 className={sheet ? "shiba-area-heading" : "shiba-app-rail-button shiba-area-button"}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                {/* The visible text names the button, so the pending count is read with it. */}
                 <span className={sheet ? "" : "shiba-app-rail-label"}>{area.label}</span>
                 {area.id === "work" && pendingApprovalCount > 0 ? (
-                  <span
-                    role="status"
-                    className="shiba-app-rail-badge"
-                    aria-label={`${pendingApprovalCount} pending approvals`}
-                  >
-                    {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
-                  </span>
+                  <>
+                    <span className="shiba-app-rail-badge" aria-hidden="true">
+                      {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
+                    </span>
+                    <span className="sr-only">, {pendingApprovalCount} pending approvals</span>
+                  </>
                 ) : null}
               </button>
               {sheet ? (
@@ -433,6 +437,7 @@ export function AppNavRail({
             : "shiba-rail-footer flex shrink-0 flex-col items-center gap-1"
         }
       >
+        {checklist}
         {!sheet && onToggleCollapse ? (
           <button
             type="button"
@@ -509,7 +514,7 @@ export function AppNavRail({
                   onSelectWorkspace(id);
                   if (sheet) onClose?.();
                 }}
-                onCreate={() => go("team")}
+                onCreate={onCreateWorkspace ?? (() => go("team"))}
               />
             ) : null}
             {!workspaces && workspaceSwitcher && !sheet ? (

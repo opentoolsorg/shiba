@@ -91,6 +91,13 @@ Cancellation is an authority transition, not a best-effort UI action. The contro
 plane must stop new claims, revoke lane access where possible, propagate stop to
 the lane, and preserve evidence for work already performed.
 
+Teardown releases a terminal run's repository claim after confirmed sandbox
+destruction or executor settlement. A local cancellation acknowledgement alone is
+not proof of exit; if exit is unconfirmed, the claim expires on its existing
+lease. A resumable budget hold keeps the claim even after teardown succeeds.
+A run that failed before it started, and a local run with no mailbox record,
+never had a writer, so their archive capacity and claim are released at once.
+
 Retries create visible attempts in the same run lineage. They do not silently
 replace the original attempt. If the control plane cannot prove whether an
 external effect happened, the result is **outcome unknown**. A receipt or later

@@ -1,0 +1,5 @@
+apps/backend/src/v1/openapi.json linguist-generated
+apps/backend/test/__snapshots__/** linguist-generated
+packages/sdk/src/generated/** linguist-generated
+packages/openconnector-read-gateway/src/generated.ts linguist-generated
+pnpm-lock.yaml linguist-generated

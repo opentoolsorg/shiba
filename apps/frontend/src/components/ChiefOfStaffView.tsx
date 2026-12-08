@@ -21,9 +21,9 @@ export interface ChiefOfStaffViewProps {
 }
 
 const MUTED = "text-[var(--muted-foreground-2)]";
-const CARD = "rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] shadow-[var(--sh-card)]";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const CARD = "rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 
 export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", onOpenChief, onOpenApprovals, onOpenOutputs, onOpenEmployee, loading = false, error = null, onRetry }: ChiefOfStaffViewProps): JSX.Element {
   const userName = user?.name?.trim();
@@ -32,7 +32,7 @@ export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", on
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
       <AgentAvatar id="workspace-chief" name={chiefName} look={SHIBA_BRAND_LOOK} size={64} />
       <div className="min-w-0 flex-1">
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-[var(--fg)]">{chiefName}</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--fg)]">{chiefName}</h1>
         <p className={`text-sm ${MUTED}`}>Workspace chief of staff. Hands work to your employees; humans decide what runs.</p>
       </div>
     </header>

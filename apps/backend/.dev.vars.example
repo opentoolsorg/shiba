@@ -11,7 +11,7 @@
 
 # Copy to .dev.vars for local development. Never commit real credentials.
 # Non-secret defaults are in wrangler.jsonc. Run:
-#   node scripts/check-dev-vars-example.mjs
+#   node scripts/check-dev-vars-example.ts
 # to verify this file stays complete.
 
 # --- GitHub (Worker-side only; never sent to containers) ---------------------

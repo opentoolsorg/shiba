@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appToolsWorkIssue, sendAppToolsWork, type AppToolsWorkContext } from "../app-tools-work";
+import { createComposerDraft } from "../state/composer-draft";
 import { TaskComposer } from "./TaskComposer";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -19,16 +20,15 @@ function Harness({ binding = context, sendMessage, submitting = false }: {
   sendMessage: Parameters<typeof sendAppToolsWork>[2];
   submitting?: boolean;
 }) {
-  const [appToolsWork, setAppToolsWork] = useState(false);
+  const [draft, setDraft] = useState(() => createComposerDraft({
+    executionTargetKind: "artifact-workspace", artifactDeliverables: "", runTarget: "local", customAgentId: "research",
+  }));
   const [task, setTask] = useState("Summarize the granted Gmail message and retain a draft.");
-  return <TaskComposer appToolsWork={appToolsWork} onAppToolsWorkChange={setAppToolsWork}
-    appToolsWorkIssue={appToolsWorkIssue(binding)} repoUrl="" task={task} baseBranch="main"
-    executionTargetKind="artifact-workspace" artifactDeliverables="" runTarget="local" localRunAvailable={false}
-    publishPullRequest={false} harness="opencode" busy={false} isSubmitting={submitting} clearing={false}
-    customAgentId="research" customAgents={[{ id: "research", slug: "research", name: "Research" }]}
-    routing={{ codingModel: "", connectionId: "", onCodingModelChange: vi.fn(), onConnectionChange: vi.fn(), reasoningEffort: "", onReasoningEffortChange: vi.fn() }}
-    onRepoUrlChange={vi.fn()} onTaskChange={setTask} onBaseBranchChange={vi.fn()} onPublishPullRequestChange={vi.fn()}
-    onHarnessChange={vi.fn()} onClear={vi.fn()} onSubmit={() => { void sendAppToolsWork(binding, task, sendMessage); }} />;
+  return <TaskComposer draft={draft} onDraftChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+    workTargetPicker="work" appToolsWorkIssue={appToolsWorkIssue(binding)} task={task} localRunAvailable={false}
+    busy={false} isSubmitting={submitting} clearing={false}
+    customAgents={[{ id: "research", slug: "research", name: "Research" }]}
+    onTaskChange={setTask} onClear={vi.fn()} onSubmit={() => { void sendAppToolsWork(binding, task, sendMessage); }} />;
 }
 
 const chooseAppTools = () => fireEvent.change(screen.getByRole("combobox", { name: "Work target" }), { target: { value: "app-tools" } });

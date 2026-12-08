@@ -31,8 +31,8 @@ function classifyLine(line: string): LineKind {
 }
 
 const LINE_CLASSES: Record<LineKind, string> = {
-  file: "font-bold text-[var(--fg)] bg-[var(--primary-soft)] border-y border-[color-mix(in_oklch,var(--accent-border)_10%,transparent)] py-1 px-2 rounded-[var(--radius-button)] block font-mono text-[12px]",
-  hunk: "text-[var(--text-link)] font-mono text-[12px] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] py-0.5 px-2 block my-0.5 rounded-[var(--radius-button)]",
+  file: "font-bold text-[var(--fg)] bg-[var(--primary-soft)] border-y border-[color-mix(in_oklch,var(--accent-border)_10%,transparent)] py-1 px-2 rounded-button block font-mono text-[12px]",
+  hunk: "text-[var(--text-link)] font-mono text-[12px] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] py-0.5 px-2 block my-0.5 rounded-button",
   add: "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] block w-full px-2 -mx-2 border-l-2 border-[var(--success)]",
   del: "text-[var(--destructive)] bg-[var(--destructive-soft)] block w-full px-2 -mx-2 border-l-2 border-[var(--destructive)]",
   context: "text-[var(--muted-foreground-2)] block px-2",
@@ -87,11 +87,11 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
   return (
     <div className="flex flex-col gap-2 w-full mt-2">
       {/* Diff Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] shadow-[var(--sh-card)] text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border border-[var(--border-1)] rounded-button shadow-card text-xs">
         <div className="flex items-center gap-2 font-mono">
           <span className="text-[var(--muted-foreground-2)] font-medium">Unified Diff</span>
           {stats.files > 0 ? (
-            <span className="bg-[var(--bg)] text-[var(--fg)] border border-[var(--border-1)] rounded-[var(--radius-button)] px-1.5 py-0.5 text-[12px]">
+            <span className="bg-[var(--bg)] text-[var(--fg)] border border-[var(--border-1)] rounded-button px-1.5 py-0.5 text-[12px]">
               {stats.files} file{stats.files === 1 ? "" : "s"}
             </span>
           ) : null}
@@ -136,7 +136,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
       {/^(Binary files .* differ|GIT binary patch)$/m.test(diff) ? <p role="status" className="border border-[var(--border-1)] bg-[var(--secondary)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">Binary files differ; text preview is unavailable.</p> : null}
       {/* Code Block */}
       <pre
-        className="font-mono text-xs leading-[1.45] bg-[var(--bg)] border border-t-0 border-[var(--border-1)] rounded-[var(--radius-button)] p-3.5 -mt-2 max-h-96 overflow-auto whitespace-pre block w-full"
+        className="font-mono text-xs leading-[1.45] bg-[var(--bg)] border border-t-0 border-[var(--border-1)] rounded-button p-3.5 -mt-2 max-h-96 overflow-auto whitespace-pre block w-full"
         role="region"
         aria-label={runId ? `Diff for ${runId}` : "Unified diff"}
       >

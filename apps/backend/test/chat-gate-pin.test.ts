@@ -2,14 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 import type { OrchestratorState } from "../src/agents/orchestrator.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
+import { executionTargetSchema, type CustomAgentRecord } from "@shiba/shared";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), resolveCustom: vi.fn() }));
 vi.mock("@cloudflare/think", () => ({ Think: class {
   onStart() {}
   getTools() { return {}; }
 } }));
 vi.mock("agents/agent-tools", () => ({ agentTool: () => ({ execute: mocks.execute }) }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
+vi.mock("../src/custom-agents-resolve.js", async (original) => ({
+  ...await original<typeof import("../src/custom-agents-resolve.js")>(),
+  resolveCustomAgentForRun: mocks.resolveCustom,
+}));
 
 type Delegate = {
   needsApproval: (input: unknown, options: { toolCallId: string }) => Promise<boolean>;
@@ -90,6 +95,54 @@ describe("chat gate composer pin", () => {
       user(),
     ]));
     expect(record).toMatchObject(LLM);
+  });
+});
+
+const WORKSPACE_BOT: CustomAgentRecord = {
+  id: "bot-workspace", orgId: "self-hosted", slug: "workspace", version: 1, createdAt: 1, updatedAt: 1,
+  config: {
+    name: "Workspace", instructions: "Work in the ephemeral workspace.", harness: "opencode",
+    sandboxProvider: "cloudflare", approvalPolicy: "auto_approve",
+  },
+} as CustomAgentRecord;
+
+function workspaceAgent() {
+  const statement = { bind: (..._values: unknown[]) => statement, run: async () => ({ success: true }), first: async () => null };
+  return Object.assign(agent(), { env: { ...productionEnvStubs(), Sandbox: {}, AGENT_AUDIT: { prepare: () => statement } } });
+}
+
+const WORKSPACE_CHAT = {
+  repoUrl: "", task: "Prepare the workspace notes", baseBranch: "main", publishPullRequest: false,
+  customAgentId: WORKSPACE_BOT.id,
+  workspaceTarget: { type: "ephemeral", workspaceId: "investigation" },
+};
+
+describe("chat gate artifact-workspace intake", () => {
+  it("freezes a publish-free executable target for a profile with no deliverables", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    const { record } = await gate(workspaceAgent(), WORKSPACE_CHAT);
+    expect(record?.publishPullRequest).toBe(false);
+    expect(record?.repoUrl).toBe("");
+    expect(executionTargetSchema.safeParse(record?.executionTarget).success).toBe(true);
+    expect(record?.executionTarget).toMatchObject({ kind: "artifact-workspace", workspaceId: "investigation" });
+  });
+
+  it("rejects an invalid deliverable path with the plain message, not a ZodError", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    await expect(gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["../escape.md"] }))
+      .rejects.toThrow(/^Invalid expected deliverable paths\.$/);
+  });
+
+  it("rejects an ephemeral workspace deliverable outside out/ with the plain message", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    await expect(gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["research/sources.json"] }))
+      .rejects.toThrow(/^Invalid expected deliverable paths\.$/);
+  });
+
+  it("accepts an ephemeral workspace deliverable inside out/", async () => {
+    mocks.resolveCustom.mockResolvedValue(WORKSPACE_BOT);
+    const { record } = await gate(workspaceAgent(), { ...WORKSPACE_CHAT, expectedDeliverables: ["out/sources.json"] });
+    expect(record?.executionTarget).toMatchObject({ kind: "artifact-workspace", expectedDeliverables: expect.arrayContaining(["out/sources.json"]) });
   });
 });
 

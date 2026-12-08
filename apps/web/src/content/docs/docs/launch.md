@@ -58,7 +58,7 @@ see [Model authentication modes](/docs/model-auth/).
 
 The Alchemy plan phase reads D1/Vectorize/KV/R2 state; a token scoped for
 Workers only gets 401s. Either widen `CLOUDFLARE_API_TOKEN` or deploy the
-proven wrangler path: `node scripts/assemble-public.mjs` → copy
+proven wrangler path: `node scripts/assemble-public.ts` → copy
 `apps/backend/wrangler.jsonc` to a sibling config with `containers[].image`
 swapped to the pushed registry ref → strip absolute-URL and `/app*`/`/dashboard*`
 rules from `public/_redirects` → `npx wrangler deploy -c <sibling>` → delete

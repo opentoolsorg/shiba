@@ -91,7 +91,7 @@ export async function handleAgentHostAdmin(request: Request, env: Env): Promise<
     return Response.json({
       pairingCode: issued.code,
       expiresAt: issued.claims.expiresAt,
-      connectCommand: `SHIBA_AGENT_HOST=1 SHIBA_AGENT_HOST_CODE='${issued.code}' node scripts/shiba-local-daemon.mjs --connect ${origin}`,
+      connectCommand: `SHIBA_AGENT_HOST=1 SHIBA_AGENT_HOST_CODE='${issued.code}' node scripts/shiba-local-daemon.ts --connect ${origin}`,
     });
   }
 

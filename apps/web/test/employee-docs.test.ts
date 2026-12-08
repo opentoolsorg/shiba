@@ -47,7 +47,7 @@ test('connections explain availability without enabling disabled operator execut
 });
 
 test('sidebar and machine-readable introduction share the employee-first journey', async () => {
-  const config = await readFile(new URL('../astro.config.mjs', import.meta.url), 'utf8');
+  const config = await readFile(new URL('../astro.config.ts', import.meta.url), 'utf8');
   const llms = await readFile(new URL('../src/pages/llms.txt.ts', import.meta.url), 'utf8');
   assert.match(config, /label: 'Work with AI employees'/);
   for (const path of ['employees', 'templates', 'connections']) assert.ok(config.includes(`/docs/${path}/`));
@@ -113,7 +113,7 @@ test('automation and limits guides distinguish dispatch policy from billing and 
 });
 
 test('deeper user guides are reachable from the primary navigation', async () => {
-  const config = await readFile(new URL('../astro.config.mjs', import.meta.url), 'utf8');
+  const config = await readFile(new URL('../astro.config.ts', import.meta.url), 'utf8');
   for (const path of ['artifacts', 'context-and-memory', 'permissions']) assert.ok(config.includes(`/docs/${path}/`));
   const roles = await readDoc('permissions.md');
   assert.match(roles, /Deployment operator/);

@@ -509,8 +509,8 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
   const activeNotesList = loading && !notes.length
     ? <div role="status" aria-label="Loading notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div>
     : notes.length
-      ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-[6px] transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
-        <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-[6px] px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
+      ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-md transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
+        <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-md px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
         {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-[var(--border-1)] focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
       </li>)}</ul>
       : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No notes yet</p>;
@@ -520,7 +520,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     : archivedNotes.length
       ? <ul className="space-y-0.5">{archivedNotes.map((note) => {
         const noteTitle = note.title || "Untitled";
-        return <li key={note.id} className="flex items-center justify-between rounded-[6px] px-2.5 py-1.5 text-xs text-[var(--knowledge-muted)]" aria-busy={restoringIds.has(note.id)}>
+        return <li key={note.id} className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-[var(--knowledge-muted)]" aria-busy={restoringIds.has(note.id)}>
           <div className="min-w-0 flex-1">
             <p className="truncate">{noteTitle}</p>
             <p className="text-[12px]">Archived</p>

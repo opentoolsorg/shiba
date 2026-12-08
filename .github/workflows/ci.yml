@@ -63,7 +63,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm lint:imports
-      - run: node --test scripts/schema-snapshot.test.mjs scripts/ci-workflow.test.mjs
+      - run: node --test scripts/schema-snapshot.test.ts scripts/ci-workflow.test.ts
       - run: pnpm test:serial
       - name: Verify personal native account isolation and daemon controls
         run: pnpm test:personal-daemon
@@ -76,7 +76,7 @@ jobs:
       - name: Verify the Worker boots and serves the dashboard locally
         run: pnpm selfhost:smoke
       - name: Verify invited teammate review of a private research brief
-        run: node --test apps/backend/test/acceptance/research-room-fixture.test.mjs
+        run: node --test apps/backend/test/acceptance/research-room-fixture.node-test.ts
       - run: pnpm docs:check
       # Marketing page and SEO assertions run against the generated site.
       # SEO tests skip in the earlier unit step when dist does not exist.
@@ -86,7 +86,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: pnpm check:source-layout
       - run: cp .env.example .env
-      - run: node scripts/check-dev-vars-example.mjs
+      - run: node scripts/check-dev-vars-example.ts
       - name: Validate example environment with a synthetic account
         # Schema checks use no Cloudflare credentials or deployment command.
         env:
@@ -143,7 +143,7 @@ jobs:
         env:
           CI: true
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.verify/playwright-browsers
-        run: node .cursor/skills/verify-shiba/scripts/run-employee-ci.mjs
+        run: node .cursor/skills/verify-shiba/scripts/run-employee-ci.ts
       - name: Upload verify-shiba artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

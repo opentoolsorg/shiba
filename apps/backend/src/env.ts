@@ -306,7 +306,7 @@ export interface Env {
   SHIBA_COMPUTESDK_PROVIDER?: string;
   /**
    * When set, the Worker proxies ComputeSDK sandbox ops to this Node/Bun runner
-   * (`scripts/computesdk-runner.mjs`) instead of loading computesdk in-process.
+   * (`scripts/computesdk-runner.ts`) instead of loading computesdk in-process.
    */
   SHIBA_COMPUTESDK_RUNNER_URL?: string;
   /** Bearer token for the ComputeSDK runner — never logged. */
@@ -532,7 +532,7 @@ export interface Env {
   /** Exactly "1" enables keyed vault writes; unset preserves rollback-compatible ciphertext. */
   VAULT_WRITE_V2?: string;
   /**
-   * Local dev only: shared secret between `scripts/oauth-loopback.mjs` and
+   * Local dev only: shared secret between `scripts/oauth-loopback.ts` and
    * `/api/dev/oauth-loopback` POST (minted into `.dev.vars` by `pnpm dev`).
    */
   SHIBA_DEV_OAUTH_LOOPBACK_SECRET?: string;
@@ -686,6 +686,8 @@ export interface Env {
   WorkspaceEvents?: DurableObjectNamespace;
   AUTH_RATE_LIMIT?: RateLimit;
   UPLOAD_RATE_LIMIT?: RateLimit;
+  /** Optional per-connection limit on live "Test connection" probes; absent falls back to an in-isolate cooldown. */
+  CONNECTION_TEST_RATE_LIMIT?: RateLimit;
   /** Maximum single file upload bytes (default 50 MB). */
   FILES_MAX_UPLOAD_BYTES?: string;
   /** Optional deployment OIDC sign-in; enabled only with the value "1". */

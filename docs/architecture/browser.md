@@ -219,7 +219,7 @@ is not the preferred agent browser UI, is not a credential or automation
 authority source for agents, and should not gain a remote/agent bridge unless
 that boundary is redesigned and documented.
 
-Durable verification uses `.cursor/skills/verify-shiba/scripts/drive-chrome-sidepanel.mjs`
+Durable verification uses `.cursor/skills/verify-shiba/scripts/drive-chrome-sidepanel.ts`
 against the isolated loopback verification Worker. It loads the unpacked
 extension in real Chrome, signs in a disposable operator, clicks the real
 approval page, and captures HAR/trace/screenshots/evidence for continuation,

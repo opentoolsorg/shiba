@@ -266,12 +266,12 @@ export function WorkBoardView({
                           setDraggingId(null);
                           setOverColumn(null);
                         }}
-                        className={`relative rounded-lg border border-zinc-200/80 bg-[var(--card)] p-3 shadow-sm hover:border-[var(--border-3)] focus-within:ring-2 focus-within:ring-[var(--ring)] dark:border-zinc-800 motion-safe:transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${draggingId === task.id ? "opacity-50" : ""}`}
+                        className={`relative rounded-lg border border-zinc-200/80 bg-[var(--card)] p-3 shadow-card hover:border-[var(--border-3)] focus-within:ring-2 focus-within:ring-[var(--ring)] dark:border-zinc-800 motion-safe:transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${draggingId === task.id ? "opacity-50" : ""}`}
                       >
                         <button
                           type="button"
                           onClick={() => onOpen(task.id)}
-                          className="block w-full text-left text-sm font-medium leading-snug text-[var(--fg)] outline-none line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
+                          className="block w-full text-left text-sm font-medium leading-normal text-[var(--fg)] outline-none line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
                         >
                           {task.title}
                         </button>
