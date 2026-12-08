@@ -34,7 +34,7 @@ function ScopedPanel({workspaceId,actorId,client:provided}:Props):JSX.Element {
     operating.current=true;setBusy(true);setError("");setAuthorization(null);const sequence=++epoch.current;
     try{const result=await client.decide(action,row,owned.signal);if(current(owned,sequence)){setState(result);
       // A confirmed activation is the real completion signal for the checklist's Slack step.
-      if(action==="activate"){ markChecklistDone(workspaceId,"slack"); markChecklistDone(actorId,"slack"); }
+      if(action==="activate"){ markChecklistDone(workspaceId,"slack"); }
       setNotice(action==="activate"?"Local bot installation activated. Employee execution still needs its own native identity and provider/billing grant.":action==="revoke"?"Local use disabled. This does not uninstall the app in Slack.":"Token revision refreshed. Previous reviewed send snapshots cannot follow it automatically.");}}
     catch{if(current(owned,sequence)){setState(null);setError("This installation action was not confirmed. Refresh and inspect its status before another action; uncertain exchanges are not retried.");}}
     finally{if(current(owned,sequence)){operating.current=false;setBusy(false);}}};

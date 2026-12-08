@@ -32,7 +32,7 @@ describe("scoped Slack installation management",()=>{
     await screen.findByText(/T123 · active/);expect(fetcher).toHaveBeenCalledTimes(2);
     expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({expectedVersion:1,digest:"a".repeat(64),reviewed:true});
     expect(readChecklist(state.workspaceId).done).toContain("slack");
-    expect(readChecklist(state.actorId).done).toContain("slack");
+    expect(readChecklist(state.actorId).done).not.toContain("slack");
   });
   it("shows the Slack setup card when the operator has not configured Slack and clears cached installation after denied refresh",async()=>{
     const state=slackInstallationFixture();let deny=false;const fetcher=vi.fn(async()=>deny?new Response("denied",{status:401}):Response.json(state));
