@@ -51,7 +51,7 @@
     "test:ephemeral": "node scripts/ephemeral-stack.ts --alchemy",
     "test:live": "pnpm -C apps/backend test:live",
     "typecheck": "pnpm typecheck:tools && turbo run typecheck && tsc -b && pnpm sdk:check-types",
-    "typecheck:tools": "tsc -b scripts/tsconfig.json infra/tsconfig.json",
+    "typecheck:tools": "tsc -b scripts/tsconfig.json infra/tsconfig.json extensions/tsconfig.json extensions/tsconfig.test.json",
     "verify-shiba:ci": "bash .cursor/skills/verify-shiba/scripts/run-ci.sh",
     "prepare:openconnector": "node infra/openconnector.ts prepare",
     "provision:openconnector": "node infra/openconnector.ts provision",
