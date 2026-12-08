@@ -43,7 +43,10 @@ const AREA_VIEW_ICONS: Partial<Record<AppNavView, typeof FileText>> = {
 export function AppShell({ children, ...navigation }: ShellNavigation & { children: ReactNode }) {
   return (
     <ShellNavigationContext.Provider value={navigation}>
-      <div className="shiba-app-shell h-dvh overflow-hidden bg-[var(--bg)] text-[var(--fg)] font-sans selection:bg-[var(--primary)] selection:text-[var(--primary-text)] flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      {/* `relative` makes the shell the containing block for absolutely positioned descendants without a
+          closer positioned ancestor (sr-only text, for one). Otherwise they extend the document, which then
+          scrolls under scrollIntoView/focus and shifts the whole app up. Only content areas scroll. */}
+      <div className="shiba-app-shell relative h-dvh overflow-hidden bg-[var(--bg)] text-[var(--fg)] font-sans selection:bg-[var(--primary)] selection:text-[var(--primary-text)] flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         {children}
       </div>
     </ShellNavigationContext.Provider>
