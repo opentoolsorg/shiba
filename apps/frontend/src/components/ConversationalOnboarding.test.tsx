@@ -66,6 +66,8 @@ describe("conversational first task setup", () => {
     expect(within(screen.getByRole("group", { name: "Choose where to begin" })).getAllByRole("button")).toHaveLength(4);
     expect(screen.getByText(/Choosing does not connect an app, configure an employee, start work, or grant approval/)).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
+    // The choices screen never offers to skip a question the user is not looking at.
+    expect(screen.queryByRole("button", { name: "Skip question" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Start a coding task/ }));
     const composer = await screen.findByRole("textbox", { name: "Your answer: How you found Shiba" });
     expect(document.activeElement).toBe(composer);
