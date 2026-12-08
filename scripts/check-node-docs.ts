@@ -6,38 +6,38 @@ import process from "node:process";
 
 const versionPattern = /Node(?:\.js)?\s+(?:version\s+)?(?:v)?(\d+\.\d+(?:\.\d+)?)(?:\+|\s|\.|,|;|\)|$)/g;
 
-function normalize(version) {
+function normalize(version: string) {
   const parts = version.split(".").map((part) => Number(part));
   while (parts.length < 3) parts.push(0);
   return parts.join(".");
 }
 
-function compare(a, b) {
+function compare(a: string, b: string) {
   const aa = a.split(".").map(Number);
   const bb = b.split(".").map(Number);
   for (let index = 0; index < 3; index += 1) {
-    if (aa[index] !== bb[index]) return aa[index] - bb[index];
+    if (aa[index] !== bb[index]) return aa[index]! - bb[index]!;
   }
   return 0;
 }
 
-function requiredFloor(packageText) {
-  const pkg = JSON.parse(packageText);
+function requiredFloor(packageText: string) {
+  const pkg = JSON.parse(packageText) as { engines?: { node?: string } };
   const match = /^>=\s*v?(\d+\.\d+\.\d+)$/.exec(pkg.engines?.node ?? "");
   if (!match) throw new Error(`Unsupported engines.node range: ${pkg.engines?.node ?? "missing"}`);
-  return match[1];
+  return match[1]!;
 }
 
-export function checkRoot(root) {
+export function checkRoot(root: string) {
   const floor = requiredFloor(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const docsDir = path.join(root, "apps/web/src/content/docs/docs");
-  const failures = [];
+  const failures: string[] = [];
   for (const name of fs.readdirSync(docsDir).filter((entry) => entry.endsWith(".md"))) {
     const file = path.join(docsDir, name);
     const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
     lines.forEach((line, index) => {
       for (const match of line.matchAll(versionPattern)) {
-        const found = normalize(match[1]);
+        const found = normalize(match[1]!);
         if (compare(found, floor) !== 0) {
           failures.push(`${path.relative(root, file)}:${index + 1} names Node ${match[1]}, but package.json requires >=${floor}`);
         }

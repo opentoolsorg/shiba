@@ -20,10 +20,10 @@ export const OAUTH_LOOPBACK_BINDINGS = [
  * @param {string} callbackUrl
  * @returns {Promise<void>}
  */
-export async function notifyWorkerOAuthCallback(callbackUrl) {
+export async function notifyWorkerOAuthCallback(callbackUrl: string) {
   const base = (process.env.SHIBA_WORKER_URL ?? DEFAULT_WORKER_URL).replace(/\/$/, "");
   const secret = process.env.SHIBA_DEV_OAUTH_LOOPBACK_SECRET?.trim() ?? "";
-  const headers = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json" };
   if (secret !== "") {
     headers[DEV_OAUTH_LOOPBACK_HEADER] = secret;
   }
@@ -45,7 +45,7 @@ export async function notifyWorkerOAuthCallback(callbackUrl) {
  * @param {string} callbackUrl
  * @returns {string}
  */
-export function oauthCallbackSuccessHtml(_callbackUrl) {
+export function oauthCallbackSuccessHtml(_callbackUrl: string) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"/><title>Shiba sign-in</title></head>
@@ -56,10 +56,13 @@ export function oauthCallbackSuccessHtml(_callbackUrl) {
 }
 
 /**
- * @param {{ port: number; pathname?: string; onHit?: (url: string) => void }} opts
- * @returns {import("node:http").Server}
+ * Start a loopback listener with an optional callback observer.
  */
-export function startOAuthLoopbackServer({ port, pathname = "/callback", onHit } = {}) {
+export function startOAuthLoopbackServer({ port, pathname = "/callback", onHit }: {
+  port?: number;
+  pathname?: string;
+  onHit?: (url: string) => void;
+} = {}) {
   const server = createServer((req, res) => {
     const host = req.headers.host ?? `127.0.0.1:${port}`;
     const pathOnly = (req.url ?? "/").split("?")[0] ?? "/";
@@ -82,15 +85,17 @@ export function startOAuthLoopbackServer({ port, pathname = "/callback", onHit }
     }
     console.error(`[oauth-loopback] port ${port}:`, error);
   });
-  server.listen(port, "127.0.0.1");
+  server.listen(port!, "127.0.0.1");
   return server;
 }
 
 /**
- * @param {{ onListen?: (port: number) => void; onHit?: (url: string) => void }} [opts]
- * @returns {import("node:http").Server[]}
+ * Start the configured provider loopback listeners.
  */
-export function startAllOAuthLoopbackServers(opts = {}) {
+export function startAllOAuthLoopbackServers(opts: {
+  onListen?: (port: number) => void;
+  onHit?: (url: string) => void;
+} = {}) {
   return OAUTH_LOOPBACK_BINDINGS.map(({ port, pathname }) => {
     const server = startOAuthLoopbackServer({
       port,
