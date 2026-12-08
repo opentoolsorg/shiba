@@ -112,6 +112,28 @@ describe("explicit bootstrap verification with real signed Better Auth proof", (
     expect((await enforced("/api/auth/send-verification-email", { email: EMAIL })).ok).toBe(true);
     expect(f.send).toHaveBeenCalledTimes(1);
   });
+  it.each(["pending", "sent", "failed"] as const)("keeps public verification resend generic when the outbox is %s", async status => {
+    const f = fixture();
+    await bootstrap(f);
+    const enqueue = vi.fn(async () => {});
+    if (status === "pending") f.env.EMAIL_QUEUE = { send: enqueue } as unknown as Queue;
+    if (status === "failed") f.send.mockRejectedValueOnce(new Error("Mail transport unavailable"));
+    const resend = async (email: string) => (await handleBetterAuth(
+      f.request("/api/auth/send-verification-email", "POST", { email }),
+      f.env,
+      { teamMemberPolicyEnabled: true },
+    ))!;
+    for (const email of [EMAIL, "stranger@example.test"]) {
+      const response = await resend(email);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: true });
+    }
+    expect(f.sqlite.prepare("SELECT to_address, status FROM email_outbox").all()).toEqual([{ to_address: EMAIL, status }]);
+    if (status === "pending") {
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(f.send).not.toHaveBeenCalled();
+    }
+  });
   it("binds resend to the exact current session and rate limits explicit requests", async () => {
     const f = fixture(), cookie = await bootstrap(f), proof = await issue(f, cookie);
     expect((await f.call("/api/auth/bootstrap-verification", "POST", { expectedSnapshot: proof.status.statusSnapshot }, cookie)).status).toBe(429);

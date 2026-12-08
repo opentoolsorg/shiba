@@ -528,6 +528,8 @@ export async function handleBetterAuth(
       { status: 503 },
     );
   }
+  const isVerificationResend = request.method === "POST" &&
+    url.pathname.replace(/\/$/, "") === `${BETTER_AUTH_BASE_PATH}/send-verification-email`;
   const operationId = crypto.randomUUID(), delivery: { failed: boolean; bootstrapVerification?: BootstrapVerificationAdapter } = { failed: false, bootstrapVerification };
   deliveryOperations.set(operationId, delivery);
   try {
@@ -560,7 +562,7 @@ export async function handleBetterAuth(
         // never included in a response, email, persisted row or log.
         headers.set(AUTH_OPERATION_HEADER, operationId);
         const response = await (await betterAuthFor(env, enrollment)).handler(new Request(request, { headers }));
-        return delivery.failed ? Response.json({ error: "Verification delivery failed. Sign in and resend verification, or ask your workspace owner to check email setup." },
+        return delivery.failed && !isVerificationResend ? Response.json({ error: "Verification delivery failed. Sign in and resend verification, or ask your workspace owner to check email setup." },
           { status: 503, headers: { "Cache-Control": "no-store" } }) : response;
       })(),
       AUTH_HANDLER_DEADLINE_MS,

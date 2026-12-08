@@ -138,6 +138,28 @@ describe("AuthScreen", () => {
     expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
   });
 
+  it.each([
+    [/^email$/i, "another@example.com"],
+    [/^password$/i, "another-password"],
+  ])("clears verification resend when editing %s before a failed sign-in", async (field, value) => {
+    policies();
+    signIn
+      .mockResolvedValueOnce({ error: { code: "EMAIL_NOT_VERIFIED", message: "Email not verified" } })
+      .mockResolvedValueOnce({ error: { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" } });
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    fillSignIn();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resend verification email" }));
+    await screen.findByText(/an email is on its way/i);
+
+    fireEvent.change(screen.getByLabelText(field), { target: { value } });
+    expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+    expect(screen.queryByText(/an email is on its way/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText("Invalid email or password");
+    expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+  });
+
   it("keeps invitation signup disabled when verified email enrollment is unavailable", async () => {
     policies(false);
     render(<AuthScreen onSignedIn={vi.fn()} invitationToken={"c".repeat(64)} />);

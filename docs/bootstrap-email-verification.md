@@ -18,10 +18,12 @@ every account, so an unverified bootstrap owner is refused at sign-in
 (`EMAIL_NOT_VERIFIED`). The sign-in screen then offers **Resend verification
 email**, which posts to the standard `/api/auth/send-verification-email`. For a
 bootstrap account, and only while verification is required, that route sends the
-same fragment link below to the owner's own stored address. It answers the same
-for unknown, verified or invited addresses, uses the one-per-minute and
-five-per-hour per-account limits, and is also limited per client IP. While
-enrollment is off, that route sends nothing for bootstrap.
+same fragment link below to the owner's own stored address. The public resend
+returns the same acknowledgment for unknown or verified addresses and for
+pending, sent, or failed delivery. It uses the one-per-minute and five-per-hour
+per-account limits and is also limited per client IP. Changing either sign-in
+credential clears the resend prompt. While enrollment is off, the route sends
+nothing for bootstrap.
 
 The email link uses a fragment:
 
@@ -62,10 +64,11 @@ The API contract is:
   no cookie is required. It returns `{ "verified": true }` only after the guarded
   one-use update. Responses have `Referrer-Policy: no-referrer` and no auth cookie.
 
-Delivery failures return an explicit unconfirmed outcome; neither the server nor
-the UI automatically resends. A mail accepted before a transport failure might
-still arrive. Check email before deliberately requesting another link. Missing
-sender configuration is shown as unavailable rather than verification success.
+The signed-in bootstrap verification endpoint returns an explicit unconfirmed
+outcome on delivery failure; neither the server nor the UI automatically
+resends. A mail accepted before a transport failure might still arrive. Check
+email before deliberately requesting another link. Missing sender configuration
+is shown as unavailable rather than verification success.
 
 Verification evidence is deterministic: real Better Auth signing and native
 SQLite-backed auth/session/provenance queries with mock mail; UI fixtures cover

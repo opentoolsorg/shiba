@@ -206,11 +206,19 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
     }
   }
 
+  function clearSignInVerification(): void {
+    if (mode !== "signin") return;
+    if (verificationPending) setError(null);
+    setVerificationPending(false);
+    setVerificationResent(false);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
   if (mode === "forgot") return submitForgot(event);
   if (mode === "reset") return submitReset(event);
     setError(null);
+    if (mode === "signin") setVerificationPending(false);
     setVerificationResent(false);
     setPending(true);
     const headers: Record<string, string> = {};
@@ -354,9 +362,10 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             <input
               type="email"
               required
+              disabled={mode === "signin" && pending}
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => { setEmail(event.target.value); clearSignInVerification(); }}
               className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
             />
           </label> : null}
@@ -398,10 +407,11 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               <input
                 type="password"
                 required
+                disabled={mode === "signin" && pending}
                 minLength={8}
                 autoComplete={mode !== "signin" ? "new-password" : "current-password"}
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => { setPassword(event.target.value); clearSignInVerification(); }}
                 className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
               />
             </label>
