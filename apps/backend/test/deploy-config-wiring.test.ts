@@ -49,6 +49,17 @@ describe("deploy config wiring", () => {
     expect(WRANGLER).toMatch(/^\s*"keep_vars": true,$/m);
   });
 
+  it("adopts the existing production sandbox container application name", () => {
+    // The live Sandbox namespace is already attached to this exact application.
+    // Wrangler refuses to finish a deploy when the configured name differs, and
+    // Alchemy cannot adopt a mismatched application either.
+    const productionContainerName = "shiba-ai-coworker-sandbox-do";
+    expect(WRANGLER).toContain(`"name": "${productionContainerName}"`);
+    expect(WRANGLER).toContain(`"container": "${productionContainerName}"`);
+    expect(NOROUTES_WRANGLER).toContain(`"name": "${productionContainerName}"`);
+    expect(ALCHEMY).toContain(`isLiveStage ? "${productionContainerName}"`);
+  });
+
   it("locks the sandbox instance disk to metering and the image headroom floor", () => {
     // 2026-12-02 measurement: the current image unpacks to about 12.6 GB of
     // layer content. The configured disk must keep at least 2 GB free for the
