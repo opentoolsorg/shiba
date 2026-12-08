@@ -1,28 +1,29 @@
 /** Safe extraction for the gzip-compressed `git archive` source release. */
-import { gunzipSync } from "node:zlib";
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, resolve, sep } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 const BLOCK = 512;
 
-function zero(block: any) {
+function zero(block: Buffer) {
   for (const byte of block) if (byte !== 0) return false;
   return true;
 }
 
-function text(block: any, start: any, length: any) {
+function text(block: Buffer, start: number, length: number) {
   const end = block.indexOf(0, start);
   return block.toString("utf8", start, end === -1 || end > start + length ? start + length : end);
 }
 
-function octal(block: any, start: any, length: any) {
+function octal(block: Buffer, start: number, length: number) {
   const raw = text(block, start, length).trim();
   if (!/^[0-7]*$/.test(raw)) throw new Error("invalid tar numeric field");
   return raw ? Number.parseInt(raw, 8) : 0;
 }
 
-function parsePax(body: any) {
-  const out = new Map();
+function parsePax(body: Buffer) {
+  const out = new Map<string, string>();
   let at = 0;
   while (at < body.length) {
     const space = body.indexOf(0x20, at);
@@ -39,19 +40,19 @@ function parsePax(body: any) {
   return out;
 }
 
-function cleanEntryName(name: any, stripComponents: any) {
+function cleanEntryName(name: string, stripComponents: number) {
   if (!name || name.includes("\0")) return null;
   const posix = name.replaceAll("\\", "/");
   if (posix.startsWith("/") || /^[A-Za-z]:\//.test(posix)) {
     throw new Error(`unsafe absolute archive path ${JSON.stringify(name)}`);
   }
-  const parts = posix.split("/").filter((part: any) => part && part !== ".");
+  const parts = posix.split("/").filter((part) => part && part !== ".");
   if (parts.includes("..")) throw new Error(`unsafe archive path ${JSON.stringify(name)}`);
   const stripped = parts.slice(stripComponents).join("/");
   return stripped || null;
 }
 
-function destinationWithin(dest: any, entry: any) {
+function destinationWithin(dest: string, entry: string) {
   const target = resolve(dest, entry);
   const root = resolve(dest);
   if (target !== root && !target.startsWith(`${root}${sep}`)) {
@@ -66,24 +67,26 @@ function destinationWithin(dest: any, entry: any) {
  * long names are supported because git archive can emit either for long paths.
  */
 export function extractTarGz(
-  archive: any,
-  dest: any,
+  archive: Buffer,
+  dest: string,
   options: { stripComponents?: number; maxBytes?: number; maxFiles?: number } = {},
 ) {
   const stripComponents = options.stripComponents ?? 1;
   const maxBytes = options.maxBytes ?? 1024 * 1024 * 1024;
   const maxFiles = options.maxFiles ?? 20000;
-  let data;
+  let data: Buffer;
   try {
     data = gunzipSync(archive, { maxOutputLength: maxBytes });
-  } catch (error: any) {
-    throw new Error(`source archive is not valid gzip within the size limit: ${error.message}`);
+  } catch (error) {
+    throw new Error(
+      `source archive is not valid gzip within the size limit: ${(error as Error).message}`,
+    );
   }
   mkdirSync(dest, { recursive: true });
   let offset = 0;
   let files = 0;
   let bytes = 0;
-  let paxPath = null;
+  let paxPath: string | null | undefined = null;
   let gnuLongName = null;
   const entries = [];
 
@@ -149,10 +152,18 @@ export function extractTarGz(
   return entries;
 }
 
+type TarEntry = {
+  name: string;
+  body?: string | Buffer;
+  type?: "dir";
+  tarType?: string;
+  mode?: number;
+};
+
 /** Build a small ustar archive in memory for tests and fixture verification. */
-export function buildTar(entries: any) {
+export function buildTar(entries: readonly TarEntry[]) {
   const chunks = [];
-  const addHeader = (name: any, size: any, type: any, mode = 0o644) => {
+  const addHeader = (name: string, size: number, type: string, mode = 0o644) => {
     if (Buffer.byteLength(name) > 100) throw new Error("test tar helper only supports short names");
     const header = Buffer.alloc(BLOCK);
     header.write(name, 0, "utf8");
