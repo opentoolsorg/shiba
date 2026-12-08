@@ -185,14 +185,17 @@ import { readRoomLink, useRoomLinkRoute } from "./room-links";
 import { type RoutineSource, routineSourceFromRun } from "./routines";
 import {
   activeSkillPin,
+  clearSubmittedDraft,
   composerDraftScope,
   readDraft,
   readDraftReference,
+  readSubmittedDraft,
   saveRepo,
   setSavedLibraryActor,
   useSavedRepos,
   useSavedSkills,
   writeDraft,
+  writeSubmittedDraft,
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
@@ -1605,20 +1608,20 @@ export function App(): React.JSX.Element {
         !handoff && draftScope.current === null && composerScope !== null && task !== "";
       draftScope.current = composerScope;
       setRestoredComposerScope(composerScope);
+      if (composerScope && submittedComposerDraft.current?.scope !== composerScope) {
+        const recovered = readSubmittedDraft(composerScope);
+        // A reload ends the request without a response. Its outbox text becomes a
+        // normal draft again, unless the browser already has a newer draft there.
+        if (recovered) {
+          if (!readDraft(composerScope)) writeDraft(composerScope, recovered.text, recovered.onboardingDraft ?? null);
+          clearSubmittedDraft(composerScope);
+        }
+      }
       const quick = quickDraft.current?.scope === composerScope ? quickDraft.current : null;
-      const submitInFlight = submittedComposerDraft.current?.scope === composerScope;
-      const saved = composerScope && !submitInFlight ? readDraft(composerScope) : "";
+      const saved = composerScope ? readDraft(composerScope) : "";
       // The handoff joins an unsent draft below it instead of replacing it.
       const withHandoff = saved.trim() && saved !== handoff ? `${saved}\n\n${handoff}` : handoff;
-      const restored = submitInFlight
-        ? ""
-        : quick
-          ? quick.text
-          : handoff
-            ? withHandoff
-            : keepCurrentTask
-              ? task
-              : saved;
+      const restored = quick ? quick.text : handoff ? withHandoff : keepCurrentTask ? task : saved;
       quickDraft.current = null;
       if (composerScope) {
         if (handoff && !quick && initialVideoHandoff.current) {
@@ -1633,7 +1636,7 @@ export function App(): React.JSX.Element {
       if (composerScope && handoff)
         writeDraft(composerScope, restored, null, orchestratorName ?? "");
       setSelectedOnboardingDraftRef(
-        composerScope && !submitInFlight && !keepCurrentTask && !handoff
+        composerScope && !keepCurrentTask && !handoff
           ? readDraftReference(composerScope)
           : null,
       );
@@ -1642,7 +1645,6 @@ export function App(): React.JSX.Element {
     if (!composerScope) return;
     if (quickDraft.current?.scope === composerScope && quickDraft.current.text === task)
       quickDraft.current = null;
-    if (task === "" && submittedComposerDraft.current?.scope === composerScope) return;
     const linked = task === selectedOnboardingTaskText.current ? selectedOnboardingDraftRef : null;
     if (selectedOnboardingDraftRef && !linked) setSelectedOnboardingDraftRef(null);
     pendingDraft.current = {
@@ -1682,32 +1684,30 @@ export function App(): React.JSX.Element {
     },
     [],
   );
-  // A submit first preserves the draft it owns. Only a confirmed success may
-  // delete it; while the request is in flight the empty composer is visual state,
-  // not a draft edit to persist.
+  // A submit moves its text into a small outbox rather than saving it as a
+  // normal draft. The composer clears visually at once; only success removes
+  // the outbox, while failure or reload can return the text as a draft without
+  // overwriting any follow-up draft the user writes meanwhile.
   const preserveComposerForSubmit = useCallback(
     (scope: string, text: string, reference: OnboardingDraftRef | null) => {
-      pendingDraft.current = {
-        ownerId: orchestratorName ?? "",
-        scope,
-        text,
-        onboardingDraft: reference,
-      };
-      flushDraft();
+      writeSubmittedDraft(scope, text, reference, orchestratorName ?? "");
+      if (pendingDraft.current?.scope === scope) pendingDraft.current = null;
+      writeDraft(scope, "", null, orchestratorName ?? "");
       submittedComposerDraft.current = { scope, text, reference };
       setTask("");
     },
-    [flushDraft, orchestratorName],
+    [orchestratorName],
   );
   const finishComposerSubmit = useCallback((scope: string, text: string) => {
     const submitted = submittedComposerDraft.current;
     if (submitted?.scope !== scope || submitted.text !== text) return;
-    if (pendingDraft.current?.scope === scope && pendingDraft.current.text === text)
-      pendingDraft.current = null;
-    if (readDraft(scope) === text) writeDraft(scope, "", null);
+    clearSubmittedDraft(scope);
     submittedComposerDraft.current = null;
   }, []);
-  const abandonComposerSubmit = useCallback(() => {
+  const abandonComposerSubmit = useCallback((scope: string, text: string) => {
+    const submitted = submittedComposerDraft.current;
+    if (submitted?.scope !== scope || submitted.text !== text) return;
+    clearSubmittedDraft(scope);
     submittedComposerDraft.current = null;
   }, []);
   const {
@@ -3051,13 +3051,13 @@ export function App(): React.JSX.Element {
             submissionInput.skillPins,
           );
           if (submitFailed.current) {
-            abandonComposerSubmit();
+            abandonComposerSubmit(draftSession, draft);
             restoreDraft(draftSession, draft, activeOnboardingRef);
           } else {
             finishComposerSubmit(draftSession, draft);
           }
         } catch (error) {
-          abandonComposerSubmit();
+          abandonComposerSubmit(draftSession, draft);
           restoreDraft(draftSession, draft, activeOnboardingRef);
           setNotice(
             `App task could not be sent: ${error instanceof Error ? error.message : String(error)}`,
@@ -3112,7 +3112,7 @@ export function App(): React.JSX.Element {
             }
             directSealedEnv = { sealed: sealData.sealed, names: sealData.names, digest: sealData.digest };
           } catch (sealError) {
-            abandonComposerSubmit();
+            abandonComposerSubmit(draftSession, draft);
             restoreDraft(draftSession, draft, activeOnboardingRef);
             submitInFlight.current = false;
             setIsSubmitting(false);
@@ -3218,7 +3218,7 @@ export function App(): React.JSX.Element {
             inspectWork(approvalId, "approval", "approval");
           }
         } catch (error) {
-          abandonComposerSubmit();
+          abandonComposerSubmit(draftSession, draft);
           restoreDraft(draftSession, draft, activeOnboardingRef);
           setNotice(
             `Run could not be queued: ${error instanceof Error ? error.message : String(error)}`,
@@ -3241,7 +3241,7 @@ export function App(): React.JSX.Element {
         submitInFlight.current = true;
         setIsSubmitting(true);
         const sealFailed = (message: string) => {
-          abandonComposerSubmit();
+          abandonComposerSubmit(draftSession, draft);
           restoreDraft(draftSession, draft, activeOnboardingRef);
           submitInFlight.current = false;
           setIsSubmitting(false);
@@ -3300,7 +3300,7 @@ export function App(): React.JSX.Element {
         await chat.sendMessage(message);
         // onError already surfaces chat.error in the notice banner.
         if (submitFailed.current) {
-          abandonComposerSubmit();
+          abandonComposerSubmit(draftSession, draft);
           restoreDraft(draftSession, draft, activeOnboardingRef);
         } else {
           finishComposerSubmit(draftSession, draft);
@@ -3313,7 +3313,7 @@ export function App(): React.JSX.Element {
           refreshRuns();
         }
       } catch (error) {
-        abandonComposerSubmit();
+        abandonComposerSubmit(draftSession, draft);
         restoreDraft(draftSession, draft, activeOnboardingRef);
         setNotice(
           `Task could not be sent: ${error instanceof Error ? error.message : String(error)}`,

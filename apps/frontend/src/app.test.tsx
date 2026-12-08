@@ -10,7 +10,7 @@ import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { writeConversationMode } from "./conversation-mode";
-import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
+import { composerDraftScope, readDraft, readSubmittedDraft, writeDraft, writeSubmittedDraft, setSavedLibraryActor } from "./saved";
 import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
 const mocks = vi.hoisted(() => ({
@@ -3210,7 +3210,8 @@ describe("bot run outputs across a thread switch", () => {
     fireEvent.click(within(composer).getByRole("button", { name: "Add environment variable" }));
     fireEvent.click(within(composer).getByRole("button", { name: "Queue fixture task" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/env-seal"), expect.objectContaining({ method: "POST" })));
-    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("Write the first brief");
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("");
+    expect(readSubmittedDraft(composerDraftScope("test-operator", THREAD_A))?.text).toBe("Write the first brief");
 
     fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
@@ -3220,7 +3221,9 @@ describe("bot run outputs across a thread switch", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /First brief/ }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
-    expect((within(await screen.findByTestId("task-composer")).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("");
+    const firstDraftAgain = within(await screen.findByTestId("task-composer")).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    expect(firstDraftAgain.value).toBe("");
+    fireEvent.change(firstDraftAgain, { target: { value: "Write the first brief" } });
     fireEvent.click(screen.getByRole("button", { name: /Second brief/ }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
     expect(nextDraft().value).toBe("Keep the second brief draft");
@@ -3228,10 +3231,41 @@ describe("bot run outputs across a thread switch", () => {
     await act(async () => { releaseSeal(); await sealing; });
     await waitFor(() => expect(queued).toHaveLength(1));
     expect(nextDraft().value).toBe("Keep the second brief draft");
-    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("");
+    expect(readDraft(composerDraftScope("test-operator", THREAD_A))).toBe("Write the first brief");
+    expect(readSubmittedDraft(composerDraftScope("test-operator", THREAD_A))).toBeNull();
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
     expect(readDraft(composerDraftScope("test-operator", THREAD_B))).toBe("Keep the second brief draft");
+    fireEvent.click(screen.getByRole("button", { name: /First brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    expect((within(await screen.findByTestId("task-composer")).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Write the first brief");
   }, 10_000);
+
+  it("restores an interrupted submit outbox as that thread's draft", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Recovered interrupted brief", null);
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+
+    render(<App />);
+
+    const composer = await screen.findByTestId("task-composer");
+    await waitFor(() => expect((within(composer).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Recovered interrupted brief"));
+    expect(readSubmittedDraft(scope)).toBeNull();
+    expect(readDraft(scope)).toBe("Recovered interrupted brief");
+  });
 
   it("keeps the previous thread's file on its own session while the next read is pending", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
