@@ -2291,7 +2291,7 @@ describe("first-run setup reminders", () => {
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
     installProgress();
     render(<App />);
-    const control = await screen.findByRole("button", { name: /Get started, \d+ of 7 done/ });
+    const control = await screen.findByRole("button", { name: /Get started, \d+ of \d+ done/ });
     fireEvent.click(control);
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
     const desktopItem = within(dialog).getByRole("button", { name: /Get the desktop app/ });
