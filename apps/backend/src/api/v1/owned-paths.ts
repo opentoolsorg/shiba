@@ -10,17 +10,22 @@ const owned = Object.entries(OpenApi.fromApi(ShibaApiV1).paths).map(([template, 
 }));
 
 /** Methods on an Effect-owned path that the legacy dispatcher still serves. */
-const legacyMethodsByPath: ReadonlyArray<{ matcher: RegExp; methods: ReadonlySet<string> }> = [
-  { matcher: /^\/api\/v1\/threads\/[^/]+$/, methods: new Set(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]) },
-  { matcher: /^\/api\/v1\/threads\/[^/]+\/messages$/, methods: new Set(["POST"]) },
-  { matcher: /^\/api\/v1\/threads\/[^/]+\/pr\/review\/findings\/[^/]+\/triage$/, methods: new Set(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]) },
+const legacyMethodsByPath: ReadonlyArray<{ matcher: RegExp; methods: ReadonlySet<string>; served: readonly string[] }> = [
+  { matcher: /^\/api\/v1\/threads\/[^/]+$/, methods: new Set(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]), served: ["GET"] },
+  { matcher: /^\/api\/v1\/threads\/[^/]+\/messages$/, methods: new Set(["POST"]), served: ["POST"] },
+  { matcher: /^\/api\/v1\/threads\/[^/]+\/pr\/review\/findings\/[^/]+\/triage$/, methods: new Set(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]), served: [] },
 ];
 
 /** Whether Effect serves this path, which methods it declares there, and which fall through to the legacy handlers. */
-export function ownedV1Path(pathname: string): { methods: ReadonlySet<string>; legacyMethods: ReadonlySet<string> } | null {
+export function ownedV1Path(pathname: string): { methods: ReadonlySet<string>; legacyMethods: ReadonlySet<string>; allow: string } | null {
   const entry = owned.find((candidate) => candidate.matcher.test(pathname));
   if (!entry) return null;
-  return { methods: entry.methods, legacyMethods: legacyMethodsByPath.find((legacy) => legacy.matcher.test(pathname))?.methods ?? new Set() };
+  const legacy = legacyMethodsByPath.find((candidate) => candidate.matcher.test(pathname));
+  return {
+    methods: entry.methods,
+    legacyMethods: legacy?.methods ?? new Set(),
+    allow: [...new Set([...entry.methods, ...(legacy?.served ?? [])])].sort().join(", "),
+  };
 }
 
 /** The `error` code a malformed percent-encoded path answers with; legacy groups named it after the id they decode. */

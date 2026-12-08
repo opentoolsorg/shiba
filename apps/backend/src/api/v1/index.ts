@@ -28,7 +28,13 @@ export async function handleApiV1(original: Request, services: V1RequestServices
   const request = withoutRetrySuffix(original);
   const owned = ownedV1Path(new URL(request.url).pathname);
   if (!owned) return null;
-  if (!owned.methods.has(request.method)) return owned.legacyMethods.has(request.method) ? null : Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  if (!owned.methods.has(request.method)) {
+    if (owned.legacyMethods.has(request.method)) return null;
+    return Response.json({ ok: false, error: "method_not_allowed" }, {
+      status: 405,
+      headers: { Allow: owned.allow },
+    });
+  }
   // The router rejects malformed percent-encoding itself; keep each group's documented 400 body.
   const pathname = new URL(request.url).pathname;
   try { decodeURIComponent(pathname); }

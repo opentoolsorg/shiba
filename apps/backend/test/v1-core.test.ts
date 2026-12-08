@@ -37,6 +37,21 @@ async function handleThreads(ctx: V1Context): Promise<Response | null> {
 }
 const handleMessages = handleThreads;
 
+describe("v1 method errors", () => {
+  it.each([
+    ["/capabilities", "HEAD", "GET"],
+    ["/capabilities", "OPTIONS", "GET"],
+    ["/threads/r1/messages", "DELETE", "GET, POST"],
+  ])("advertises allowed methods for %s when called with %s", async (path, method, allow) => {
+    const { ctx, forward } = fixture(path, method);
+    const response = await handleThreads(ctx);
+    expect(response?.status).toBe(405);
+    expect(response?.headers.get("Allow")).toBe(allow);
+    if (method !== "HEAD") expect(await response?.json()).toEqual({ ok: false, error: "method_not_allowed" });
+    expect(forward).not.toHaveBeenCalled();
+  });
+});
+
 describe("v1 messages and thread mutations", () => {
   it("paginates the stored task and summary backward", async () => {
     const first = await (await handleMessages(fixture("/threads/r1/messages?limit=1").ctx))!.json() as { nextCursor: string };
