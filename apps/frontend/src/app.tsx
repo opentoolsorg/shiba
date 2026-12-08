@@ -168,7 +168,7 @@ import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
-import { enableChecklist, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
+import { enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
   OnboardingProgressClient,
@@ -2492,6 +2492,24 @@ export function App(): React.JSX.Element {
   // previous session is not on screen to be linked, reviewed or measured.
   const runsStale = runsSession !== null && runsSession !== selectedSessionId;
   const retainedRuns = runsStale ? [] : fetchedRuns;
+  const humanActorId = orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : null;
+  const createdSharedTask = Boolean(
+    teamWorkspaceId &&
+      humanActorId &&
+      sharedWork.tasks.some((task) =>
+        task.activity?.some((entry) => entry.kind === "created" && entry.actorId === humanActorId),
+      ),
+  );
+  const firstTaskBacked = Boolean(
+    firstRunProgress?.draftTask?.preparedAt != null ||
+      firstRunProgress?.firstSuccessfulRunAt ||
+      createdSharedTask ||
+      (!teamWorkspaceId && retainedRuns.length > 0),
+  );
+  useEffect(() => {
+    // Completion is a one-way onboarding fact: scoped task/run lists can disappear during navigation.
+    if (checklistScope && firstTaskBacked) markChecklistDone(checklistScope, "first-task");
+  }, [checklistScope, firstTaskBacked]);
   const legacyWorkSettled =
     listSettled &&
     retainedRuns.some((candidate) => !candidate.draftTaskId && candidate.status === "completed");
@@ -4897,16 +4915,7 @@ export function App(): React.JSX.Element {
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
-  const humanActorId = orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : null;
-  const createdSharedTask = Boolean(
-    teamWorkspaceId &&
-      humanActorId &&
-      sharedWork.tasks.some((task) =>
-        task.activity?.some((entry) => entry.kind === "created" && entry.actorId === humanActorId),
-      ),
-  );
-  if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt || createdSharedTask || (!teamWorkspaceId && retainedRuns.length > 0))
-    checklistDerived.push("first-task");
+  if (firstTaskBacked) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
   // The desktop step is already satisfied inside the shell or once any computer is paired.

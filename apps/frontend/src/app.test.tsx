@@ -1558,6 +1558,11 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/work/"));
     await screen.findByRole("textbox", { name: "Write a task…" });
     await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
+    await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
+
+    await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await screen.findByText(/Chat with your team/);
+    await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
   });
 
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
