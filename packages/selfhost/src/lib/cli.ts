@@ -1,18 +1,21 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { stdin, stdout } from "node:process";
-import { doctor, install } from "./installer.ts";
+import { fileURLToPath } from "node:url";
+import { doctor, type InstallIO, type InstallOptions, install } from "./installer.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 function packageVersion() {
-  return JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version;
+  return (JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as { version: string })
+    .version;
 }
 
 function embeddedRelease() {
   try {
-    const manifest = JSON.parse(readFileSync(resolve(root, "lib/release-manifest.json"), "utf8"));
+    const manifest = JSON.parse(
+      readFileSync(resolve(root, "lib/release-manifest.json"), "utf8"),
+    ) as NonNullable<InstallOptions["release"]>;
     return {
       version: manifest.version,
       channel: manifest.channel,
@@ -24,21 +27,26 @@ function embeddedRelease() {
   }
 }
 
-export function parseArgs(argv: any) {
+export function parseArgs(argv: readonly string[]) {
   const args = [...argv];
   let command = "install";
-  if (["install", "doctor", "help", "--help", "-h"].includes(args[0])) command = args.shift();
+  if (["install", "doctor", "help", "--help", "-h"].includes(args[0] as string))
+    command = args.shift() as string;
   if (command === "--help" || command === "-h") command = "help";
-  const options: { dir: string; yes: boolean; planOnly: boolean; sha256?: string } = { dir: "shiba", yes: false, planOnly: false };
+  const options: { dir: string; yes: boolean; planOnly: boolean; sha256?: string } = {
+    dir: "shiba",
+    yes: false,
+    planOnly: false,
+  };
   const rest = [];
   for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
+    const arg = args[index] as string;
     if (arg === "--yes" || arg === "-y") options.yes = true;
     else if (arg === "--plan") options.planOnly = true;
     else if (arg === "--dir") {
       index += 1;
       if (!args[index]) throw new Error("--dir requires a path");
-      options.dir = args[index];
+      options.dir = args[index] as string;
     } else if (arg.startsWith("--dir=")) options.dir = arg.slice(6);
     else if (arg.startsWith("--sha256=")) {
       const digest = arg.slice(9).toLowerCase();
@@ -78,9 +86,9 @@ unscoped name. This installer never asks for application secret values.
 `;
 }
 
-export async function main(argv: any, io: Record<string, any> = {}) {
-  const out = io.log ?? ((line: any) => console.log(line));
-  const warn = io.warn ?? ((line: any) => console.error(line));
+export async function main(argv: readonly string[], io: Partial<InstallIO> = {}) {
+  const out = io.log ?? ((line: string) => console.log(line));
+  const warn = io.warn ?? ((line: string) => console.error(line));
   const common = { input: io.input ?? stdin, output: io.output ?? stdout, log: out, warn };
   const { command, options } = parseArgs(argv);
   if (command === "help") {

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "tsBuildInfoFile": "../.turbo/typecheck/extensions-test.tsbuildinfo"
+  },
+  "include": ["*/test/**/*.ts", "chrome.d.ts"],
+  "exclude": []
+}

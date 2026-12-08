@@ -7,6 +7,17 @@ import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { buildExtensions } from "./build-extensions.ts";
 
+interface ExtensionManifest {
+  manifest_version: number;
+  name: string;
+  version: string;
+  key?: string;
+  permissions: string[];
+  host_permissions?: string[];
+  side_panel?: { default_path?: string };
+  externally_connectable?: { matches?: string[] };
+}
+
 const root = resolve(new URL("..", import.meta.url).pathname);
 const source = join(root, "extensions/chrome-sidepanel-browser");
 const output = join(root, "dist/chrome-sidepanel-browser");
@@ -24,17 +35,17 @@ const files = [
 buildExtensions();
 const expectedPermissions = ["tabs", "tabGroups", "scripting", "storage", "sidePanel"];
 
-function sha256(path) {
+function sha256(path: string) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-function runZip(cwd, archive) {
+function runZip(cwd: string, archive: string) {
   const zipped = spawnSync("zip", ["-q", "-X", archive, ...files], { cwd, encoding: "utf8" });
   if (zipped.status !== 0) throw new Error(`zip failed: ${zipped.stderr || zipped.stdout}`);
 }
 
 export function loadAndValidateManifest(dir = source) {
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as ExtensionManifest;
   if (manifest.manifest_version !== 3) throw new Error("Chrome extension manifest must be MV3.");
   if (manifest.side_panel?.default_path !== "panel.html") throw new Error("Chrome extension side panel entry point drifted.");
   if (JSON.stringify([...manifest.permissions].sort()) !== JSON.stringify([...expectedPermissions].sort())) {

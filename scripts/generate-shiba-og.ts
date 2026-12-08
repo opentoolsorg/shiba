@@ -12,8 +12,8 @@ const sourceDirectory = resolve(root, 'apps/web/public/assets/og');
 mkdirSync(sourceDirectory, { recursive: true });
 const source = resolve(sourceDirectory, filename);
 
-const annotate = (x, y, text) => ['-annotate', `+${x}+${y}`, text];
-const font = (name, size, fill) => ['-font', name, '-pointsize', String(size), '-fill', fill];
+const annotate = (x: number, y: number, text: string) => ['-annotate', `+${x}+${y}`, text];
+const font = (name: string, size: number, fill: string) => ['-font', name, '-pointsize', String(size), '-fill', fill];
 const args = [
   '-size', '2400x1260', 'xc:#F5F1E8',
   '-fill', '#0D1B2E', '-draw', 'rectangle 0,0 38,1260',

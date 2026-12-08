@@ -196,6 +196,10 @@ status:
 Use semantic tokens, not page-specific colors. Light and dark themes change
 values, not token names.
 
+The dashboard applies the saved theme with a blocking document-head script
+before first paint. The mounted theme provider handles changes without adding
+another script.
+
 - `background` is the page fill. `canvas-deep` is the darkest recessed canvas
   used inside product frames and high-depth marketing moments.
 - `surface-elevated` is the main card, dialog, popover, and composer fill.

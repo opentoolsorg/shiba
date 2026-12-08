@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { EMPLOYEE_TEMPLATES, recommendEmployeeTemplate, type EmployeeTemplate } from "../employee-templates";
+import { isImeComposing } from "../ime";
 import { EMPTY_ONBOARDING_DRAFT, ONBOARDING_HEARD_FROM, ONBOARDING_TEAM_CHOICES, OUTCOME_STEPS, goalSuggestionsFor, nextUnresolvedOnboardingStep, normalizeOnboardingName, type OnboardingDraft, type OnboardingDraftPatch, type OutcomeStepId, type SelectedOnboardingDraft } from "../onboarding-draft";
 import { OnboardingConflictError, type FirstRunProgressUpdate } from "../onboarding-progress-client";
 import { readDraft, writeDraft } from "../saved";
@@ -68,7 +69,8 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   });
   const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLElement>(null);
   const resumeGeneration = useRef(0);
   const [sources, setSources] = useState<MemorySource[]>([]);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
@@ -96,14 +98,14 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     setInput(savedInput);
     if (savedInput) setFirstChoice({ scope: draftScope, area: "task" });
     setRoleQuery("");
-    inputRef.current?.focus();
-    endRef.current?.scrollIntoView?.({ block: "end", behavior: "auto" });
   // Saved answer changes must not replace unsent input on a background refresh.
   }, [scope, step, draftScope]);
 
   useEffect(() => {
-    if (!showChoices) inputRef.current?.focus();
-  }, [showChoices]);
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = questionRef.current?.offsetTop ?? 0;
+    if (!showChoices) inputRef.current?.focus({ preventScroll: true });
+  }, [showChoices, step]);
 
   useEffect(() => {
     const generation = ++resumeGeneration.current;
@@ -197,7 +199,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
         <div><h1 className="text-base font-semibold text-[var(--fg)]">{showChoices ? "What would you like to do first?" : "Let’s shape your first task"}</h1><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{showChoices ? "Choose where to begin. Work still requires your approval." : "A saved brief first. You decide when work starts."}</p></div>
         <div className="flex gap-2"><button type="button" disabled={busy} onClick={onLegacyGuide} className={BUTTON}>Advanced setup guide</button><button type="button" disabled={busy} onClick={() => { void leave(); }} className={BUTTON}>Skip setup</button></div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+      <div ref={transcriptRef} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
           {showChoices ? <section aria-label="First-run choices" className="flex flex-col gap-3">
             <p className="text-sm text-[var(--muted-foreground-2)]">These choices open setup or help you draft a task. Choosing does not connect an app, configure an employee, start work, or grant approval.</p>
@@ -224,7 +226,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
               </article>
             ))}
           </div>
-          <article aria-label={`Current question: ${current.label}`} className="flex flex-col gap-3">
+          <article ref={questionRef} aria-label={`Current question: ${current.label}`} className="flex flex-col gap-3 pt-2">
             <h2 id="setup-current-question" className="text-base font-medium text-[var(--fg)]"><span className="mr-2 font-semibold">Shiba</span>{current.question}</h2>
             {step !== "review" && stepChoices.length ? <div role="group" className="flex flex-wrap gap-2" aria-label="Suggested answers">
               {stepChoices.map((choice) => <button key={choice} type="button" disabled={busy || Boolean(pending)} onClick={() => saveAnswer(choice)} className={BUTTON}>{choice}</button>)}
@@ -282,14 +284,27 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
               }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pendingIsAnswer && pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
-          <div ref={endRef} />
         </div>
       </div>
       <footer className="shrink-0 border-t border-[var(--border-1)] bg-[var(--bg)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span role="status" aria-live="polite" className="text-[var(--muted-foreground-2)]">{busy ? "Saving your setup…" : draft.preparedAt ? "Task draft retained. Work has not started." : progress ? "Submitted answers saved to your account" : "Loading saved setup…"}</span><div className="flex gap-3">{previousStep ? <button type="button" disabled={busy || Boolean(pending)} onClick={() => moveTo(previousStep)} className="text-[var(--text-link)]">Back</button> : null}{!REQUIRED.has(step) && step !== "review" && !showChoices ? <button type="button" disabled={busy || Boolean(pending)} onClick={skipQuestion} className="text-[var(--text-link)]">Skip question</button> : null}</div></div>
           {!showChoices && step !== "review" ? <form onSubmit={submit} aria-label="Setup answer composer" className="flex items-end gap-2 rounded-panel border border-[var(--border-1)] bg-[var(--card)] p-2">
-            <textarea ref={inputRef} aria-label={`Your answer: ${current.label}`} aria-describedby="setup-current-question" maxLength={current.field === "heardFrom" || current.field === "name" || current.field === "team" ? 200 : 4000} rows={2} value={input} disabled={busy || Boolean(pending)} onChange={(event) => { setInput(event.target.value); if (scope) writeDraft(scope, event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); if (!pending && !busy) saveAnswer(input); } }} placeholder="Choose a suggestion or write your own answer" className="min-w-0 flex-1 resize-y bg-transparent p-2 text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+            <textarea
+              ref={inputRef}
+              aria-label={`Your answer: ${current.label}`}
+              aria-describedby="setup-current-question"
+              maxLength={current.field === "heardFrom" || current.field === "name" || current.field === "team" ? 200 : 4000}
+              rows={2}
+              value={input}
+              disabled={busy || Boolean(pending)}
+              onChange={(event) => { setInput(event.target.value); if (scope) writeDraft(scope, event.target.value); }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) submit(event);
+              }}
+              placeholder="Choose a suggestion or write your own answer"
+              className="min-w-0 flex-1 resize-y bg-transparent p-2 text-sm text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+            />
             <button type="submit" disabled={busy || Boolean(pending) || !input.trim()} className={BUTTON}>Send answer</button>
           </form> : null}
         </div>

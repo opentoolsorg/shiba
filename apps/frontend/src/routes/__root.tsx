@@ -49,6 +49,7 @@ export const Route = createRootRoute({
       },
       { rel: "stylesheet", href: appCss },
     ],
+    scripts: [{ src: "/assets/theme-bootstrap.js" }],
   }),
   component: RootComponent,
 });
@@ -59,7 +60,6 @@ function RootComponent() {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
-        <script src="/assets/theme-bootstrap.js" />
       </head>
       <body className="bg-[var(--bg)] text-[var(--fg)] antialiased selection:bg-[var(--primary)] selection:text-[var(--primary-text)] font-sans">
         <Outlet />

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConfirmHost } from "../ui/ConfirmDialog";
 import { FilesView } from "./FilesView";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -114,6 +115,29 @@ describe("FilesView", () => {
     expect(lists).toBe(2);
   }, 15000);
 
+
+  it("filters the file list by name as you type and shows an empty state", async () => {
+    const file = (id: string, name: string) => ({ id, name, size: 5, mime: "text/markdown", updatedAt: 1, ingestion: { state: "done" } });
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = new URL(input, "http://localhost");
+      if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (url.pathname === "/api/files") return Response.json({ files: [file("f1", "launch-brief.md"), file("f2", "pricing.md")] });
+      return Response.json({}, { status: 404 });
+    }));
+    render(<FilesView />);
+    await screen.findByText("launch-brief.md");
+    fireEvent.click(screen.getByRole("button", { name: "Search files" }));
+    const box = screen.getByLabelText("Search files and notes");
+    fireEvent.change(box, { target: { value: "BRIEF" } });
+    expect(screen.getByText("launch-brief.md")).toBeTruthy();
+    expect(screen.queryByText("pricing.md")).toBeNull();
+    fireEvent.change(box, { target: { value: "zzznomatch" } });
+    expect(screen.queryByText("launch-brief.md")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("No files match “zzznomatch”");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("launch-brief.md")).toBeTruthy();
+    expect(screen.getByText("pricing.md")).toBeTruthy();
+  });
 
   it("dismisses search results when the search control is closed", async () => {
     const api = vi.fn(async (input: string) => {
@@ -245,6 +269,34 @@ describe("FilesView", () => {
     await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url).includes("/api/files/file-1") && init?.method === "PATCH")).toBe(true));
     const patch = api.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ folderId: "folder-1" });
+  });
+
+  it("confirms an individual file deletion before archiving it", async () => {
+    const file = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
+    const remove = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, "http://localhost");
+      if (pathname === "/api/files/folders") return Response.json({ folders: [] });
+      if (pathname === "/api/files") return Response.json({ files: remove.mock.calls.length ? [] : [file] });
+      if (pathname === "/api/files/file-1" && init?.method === "DELETE") {
+        remove();
+        return Response.json({ file: { ...file, archivedAt: 2 } });
+      }
+      return new Response(null, { status: 404 });
+    }));
+    render(<><FilesView /><ConfirmHost /></>);
+    const trigger = await screen.findByRole("button", { name: "Delete notes.md" });
+    fireEvent.click(trigger);
+    expect(remove).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete notes.md?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(remove).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Delete notes.md" })).toBeTruthy();
+    fireEvent.click(trigger);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete notes.md" })).toBeNull());
   });
 
   it("shows archived files and restores one through the restore action", async () => {

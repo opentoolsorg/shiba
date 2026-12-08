@@ -485,6 +485,7 @@ function TeamWorkspaceSurface({
   const roles: TeamWorkspaceRole[] =
     workspace?.membership.role === "owner" ? ["member", "admin", "owner"] : ["member"];
   const owners = workspace?.members.filter((item) => item.role === "owner").length ?? 0;
+  const pendingInvitations = workspace?.invitations?.filter((item) => item.status === "pending").length ?? 0;
   // A refused row action whose row vanished on re-read still needs somewhere visible to render.
   const orphanError = (prefix: "member:" | "invitation:", keys: string[]) =>
     actionError?.target.startsWith(prefix) && !keys.includes(actionError.target)
@@ -550,7 +551,7 @@ function TeamWorkspaceSurface({
             {(
               [
                 { id: "people", label: "People", count: workspace.members.length },
-                ...(manager ? [{ id: "invitations", label: "Invitations", count: workspace.invitations?.length ?? 0 }] : []),
+                ...(manager ? [{ id: "invitations", label: "Invitations", count: pendingInvitations }] : []),
                 { id: "roles", label: "Roles & permissions" },
                 { id: "settings", label: "General" },
               ] as const
@@ -955,7 +956,7 @@ function TeamWorkspaceSurface({
                 ) : null}
 
                 <div className="mt-5 pt-4 border-t border-[var(--border-1)]">
-                  <h4 className="text-xs font-medium text-[var(--fg)] mb-2">Pending invitations</h4>
+                  <h4 className="text-xs font-medium text-[var(--fg)] mb-2">Invitation activity</h4>
                   <ActionError error={invitationOrphanError} className="mb-2" />
                   {workspace.invitations && workspace.invitations.length > 0 ? (
                     <ul className="divide-y divide-[var(--border-1)] border border-[var(--border-1)] rounded-lg overflow-hidden">
@@ -993,7 +994,7 @@ function TeamWorkspaceSurface({
                       })}
                     </ul>
                   ) : (
-                    <p className="text-xs text-[var(--muted-foreground-1)] py-2">No pending invitations.</p>
+                    <p className="text-xs text-[var(--muted-foreground-1)] py-2">No invitations yet.</p>
                   )}
                 </div>
               </div>

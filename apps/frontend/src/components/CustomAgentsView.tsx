@@ -16,7 +16,7 @@ import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
 import { BotAvatarEditor } from "./BotAvatarEditor";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
-import type { AgentTemplate, EmployeeAccessLevel } from "@shiba/shared";
+import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import type { TeamWorkItem } from "../team-work-items";
@@ -143,6 +143,7 @@ export interface CustomAgentsViewProps {
   newAgentRequest?: number;
   draftScope?: string;
   workspaceId?: string;
+  workspaceRole?: TeamWorkspaceRole;
   actorId?: string;
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
@@ -185,6 +186,7 @@ function ScopedCustomAgentsView({
   newAgentRequest = 0,
   draftScope,
   workspaceId,
+  workspaceRole,
   actorId,
   sharedTasks = [],
   sharedTasksLoading = false,
@@ -827,7 +829,7 @@ function ScopedCustomAgentsView({
               ) : null}
             </div>
           </section>
-          {workspaceId ? (
+          {workspaceId && (workspaceRole === "owner" || workspaceRole === "admin") ? (
             <PrimaryBotPicker
               workspaceId={workspaceId}
               agents={(agents ?? []).filter((agent) => !agent.archivedAt).map((agent) => ({

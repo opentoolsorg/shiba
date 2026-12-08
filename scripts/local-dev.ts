@@ -11,6 +11,7 @@ import {
   DEFAULT_PORT,
   DEV_VARS_PATH,
   ensureDevVars,
+  ensureWorkerAssetsDir,
   localDevProcessOptions,
   parseDevVars,
   planDevSteps,
@@ -51,6 +52,7 @@ process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
 
 ensureDevVars({ root: ROOT });
+ensureWorkerAssetsDir(ROOT);
 const devVars = parseDevVars(readFileSync(resolve(ROOT, DEV_VARS_PATH), "utf8"));
 const loopbackSecret = devVars.get("SHIBA_DEV_OAUTH_LOOPBACK_SECRET")?.trim() ?? "";
 

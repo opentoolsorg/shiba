@@ -3,6 +3,8 @@ title: Give your first task
 description: Ask an AI employee for a useful draft, approve the work, and review the result.
 ---
 
+In a personal workspace, the setup reminder, **Get started** checklist, and account menu count the same required first-run steps. The checklist lists additional workspace tools separately.
+
 Start with one small outcome you can check. This guide uses a launch brief, but the same approach works for a research summary, checklist, or product specification.
 
 ## 1. Choose an employee

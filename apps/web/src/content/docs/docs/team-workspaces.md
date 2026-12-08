@@ -17,7 +17,11 @@ Check the workspace name when something seems missing. Switching workspaces does
 
 Use **Team** to manage the workspace and its members. The available invitation and management controls depend on your role. Workspace administration is separate from deployment administration; see [Permissions and roles](/docs/permissions/).
 
+The **Invitations** badge counts pending invitations. Past outcomes remain visible in **Invitation activity**.
+
 Joining a workspace does not automatically grant the member every connected account, the operator's computer, or the operator's model credentials and billing. Execution and app access still need their own configured permissions.
+
+An invite-only account can open the shared employee roster after accepting an invitation. Workspace owners and admins can choose its primary employee.
 
 ## Share the context a task needs
 
