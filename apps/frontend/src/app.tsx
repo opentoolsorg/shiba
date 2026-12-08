@@ -1413,6 +1413,7 @@ export function App(): React.JSX.Element {
     if (teamDirectory.loading) return;
     if (next === "personal") {
       flushDraft();
+      setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection("");
       teamDirectory.selectWorkspace("");
       return;
@@ -1428,6 +1429,7 @@ export function App(): React.JSX.Element {
       (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
     if (target) {
       flushDraft();
+      setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection(target.workspaceId);
       teamDirectory.selectWorkspace(target.workspaceId);
     } else {
@@ -4897,6 +4899,12 @@ export function App(): React.JSX.Element {
     else if (id === "automations") openView("automations");
     else openView("remote");
   };
+  const selectWorkspaceFromMenu = (id: string) => {
+    flushDraft();
+    setTeamWorkspaceCreateOpen(false);
+    roomRoute.clearForWorkspaceSelection(id);
+    teamDirectory.selectWorkspace(id);
+  };
   return (
     <AppShell
       activeView={railActiveView}
@@ -4907,11 +4915,7 @@ export function App(): React.JSX.Element {
       workspaceMenu={{
         workspaces: teamDirectory.workspaces,
         selectedWorkspaceId: teamWorkspaceId,
-        onSelect: (id) => {
-          flushDraft();
-          roomRoute.clearForWorkspaceSelection(id);
-          teamDirectory.selectWorkspace(id);
-        },
+        onSelect: selectWorkspaceFromMenu,
         onCreate: openTeamWorkspaceCreate,
       }}
     >
@@ -4923,21 +4927,13 @@ export function App(): React.JSX.Element {
             workspaces={teamDirectory.workspaces}
             selectedWorkspaceId={teamWorkspaceId}
             loading={teamDirectory.loading}
-            onSelect={(id) => {
-              flushDraft();
-              roomRoute.clearForWorkspaceSelection(id);
-              teamDirectory.selectWorkspace(id);
-            }}
+            onSelect={selectWorkspaceFromMenu}
             onManage={() => openView("team")}
           />
         }
         workspaces={teamDirectory.workspaces}
         selectedWorkspaceId={teamWorkspaceId}
-        onSelectWorkspace={(id) => {
-          flushDraft();
-          roomRoute.clearForWorkspaceSelection(id);
-          teamDirectory.selectWorkspace(id);
-        }}
+        onSelectWorkspace={selectWorkspaceFromMenu}
         onCreateWorkspace={openTeamWorkspaceCreate}
         collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
         sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
@@ -5000,11 +4996,7 @@ export function App(): React.JSX.Element {
                   workspaces={teamDirectory.workspaces}
                   selectedWorkspaceId={teamWorkspaceId}
                   loading={teamDirectory.loading}
-                  onSelect={(id) => {
-                    flushDraft();
-                    roomRoute.clearForWorkspaceSelection(id);
-                    teamDirectory.selectWorkspace(id);
-                  }}
+                  onSelect={selectWorkspaceFromMenu}
                   onManage={() => {
                     openView("team");
                     setMobileNavOpen(false);
@@ -5309,6 +5301,7 @@ export function App(): React.JSX.Element {
                     workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
                   onSelect: (id) => {
                     flushDraft();
+                    setTeamWorkspaceCreateOpen(false);
                     roomRoute.clearForWorkspaceSelection(id ?? "");
                     teamDirectory.selectWorkspace(id ?? "");
                   },

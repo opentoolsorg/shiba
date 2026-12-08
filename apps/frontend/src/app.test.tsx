@@ -1525,15 +1525,24 @@ describe("app Work and Threads routing", () => {
 
   it("opens the workspace creation form from the workspace menu while a team is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
+    const otherId = `ws_${"b".repeat(24)}`;
     const actor = "owner@example.com";
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const summary = (workspaceId: string, name: string) => ({ workspaceId, name, version: 1, createdAt: 1, membership: { workspaceId, userId: actor, role: "owner" as const, version: 1, joinedAt: 1 } });
+    const detail = (workspaceId: string, name: string) => {
+      const item = summary(workspaceId, name);
+      return { workspace: { workspaceId, name, version: 1, createdAt: 1, membership: item.membership, members: [item.membership], invitations: [] } };
+    };
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       const path = String(url);
       if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
-      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [summary(id, "Design team"), summary(otherId, "Beta team")] });
+      if (path === `/api/workspaces/${id}`) return Response.json(detail(id, "Design team"));
+      if (path === `/api/workspaces/${otherId}`) return Response.json(detail(otherId, "Beta team"));
       if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === `/api/workspaces/${otherId}/work`) return Response.json({ workspaceId: otherId, currentActorId: `human:${actor}`, tasks: [], truncated: false });
       return originalFetch(url, options);
     }));
     render(<App />);
@@ -1545,6 +1554,11 @@ describe("app Work and Threads routing", () => {
 
     await screen.findByRole("heading", { name: "Create a team workspace" });
     expect(screen.getByRole("button", { name: "Create workspace" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Beta team" }));
+    await screen.findByRole("heading", { name: "Beta team" });
+    expect(screen.queryByRole("heading", { name: "Create a team workspace" })).toBeNull();
   });
 
   it("enables the team checklist when team setup is closed without a prepared task", async () => {
