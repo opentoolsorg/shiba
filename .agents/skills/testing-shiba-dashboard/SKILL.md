@@ -82,8 +82,12 @@ Resetting the single-account bootstrap: sign-up is bootstrap-only (`user.create.
 
 ```bash
 npx wrangler d1 execute shiba-audit --local --config apps/backend/wrangler.jsonc \
-  --command 'DELETE FROM "session"; DELETE FROM "account"; DELETE FROM "verification"; DELETE FROM "user";'
+  --command 'DELETE FROM "session"; DELETE FROM "account"; DELETE FROM "verification"; DELETE FROM "user"; DELETE FROM shiba_auth_account_policy;'
 ```
+
+Deleting only the auth tables is not enough: the unique bootstrap slot row in `shiba_auth_account_policy` survives and makes the next sign-up fail with `422 FAILED_TO_CREATE_USER`. The command above clears it too.
+
+Wrangler bindings pitfall: the `ai`, `browser`, and `worker_loaders` bindings in `apps/backend/wrangler.jsonc` force remote mode even with `--enable-containers=false`, failing with "remote session could not be authenticated" when the ambient Cloudflare credentials belong to a different account. For UI-only e2e, unset `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` and temporarily remove those three bindings from wrangler.jsonc (restore afterwards; never commit that edit). Wrangler reads `.dev.vars` only at startup, so restart it after editing.
 
 Expected behavior / pitfalls:
 
