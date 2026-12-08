@@ -67,14 +67,12 @@ export function RailCustomizeDialog({
   layout,
   onLayoutChange,
   icons,
-  finalFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   layout: RailLayout;
   onLayoutChange: (next: RailLayout) => void;
   icons: Record<AppArea, AreaIcon>;
-  finalFocus?: () => HTMLElement | null | undefined;
 }): JSX.Element {
   const baseId = useId();
   const listRef = useRef<HTMLUListElement>(null);
@@ -100,7 +98,7 @@ export function RailCustomizeDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <DialogBackdrop />
-      <DialogContent className="max-w-sm" finalFocus={finalFocus}>
+      <DialogContent className="max-w-sm">
         <DialogHeader className="items-center py-2 pr-2">
           <div className="min-w-0">
             <DialogTitle>Customize rail</DialogTitle>

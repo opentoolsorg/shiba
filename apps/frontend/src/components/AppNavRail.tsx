@@ -368,7 +368,7 @@ export function AppNavRail({
                         <MenuItem
                           value={`pin-${area.id}`}
                           aria-label={`Pin ${area.label} to rail`}
-                          className="w-11 shrink-0 justify-center px-0 text-[var(--muted-foreground-2)] data-[highlighted]:text-[var(--fg)]"
+                          className="!w-11 shrink-0 justify-center px-0text-[var(--muted-foreground-2)] data-[highlighted]:text-[var(--fg)]"
                           onSelect={() => {
                             pinnedArea.current = area.id;
                             setRailLayout(pinRailArea(railLayout, area.id));
@@ -388,16 +388,6 @@ export function AppNavRail({
               </MenuContent>
             </Menu>
           </div>
-        )}
-        {sheet ? null : (
-          <RailCustomizeDialog
-            open={customizeOpen}
-            onOpenChange={setCustomizeOpen}
-            layout={railLayout}
-            onLayoutChange={setRailLayout}
-            icons={AREA_ICONS}
-            finalFocus={railMoreButton}
-          />
         )}
         {sheet && onNewAgentThread ? (
           <AgentSidebar
@@ -504,6 +494,15 @@ export function AppNavRail({
           </section>
         ) : null}
       </nav>
+      {sheet ? null : (
+        <RailCustomizeDialog
+          open={customizeOpen}
+          onOpenChange={setCustomizeOpen}
+          layout={railLayout}
+          onLayoutChange={setRailLayout}
+          icons={AREA_ICONS}
+        />
+      )}
       <div
         className={
           sheet
