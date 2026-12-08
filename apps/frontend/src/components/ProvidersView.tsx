@@ -660,7 +660,7 @@ function ProviderRow({
               data-testid={`provider-test-${card.id}`}
               disabled={busy}
               onClick={() => onTest(card.id)}
-              className={failedCheck ? PRIMARY : SECONDARY}
+              className={SECONDARY}
             >
               {actionLabel(busy, action, "test", "Check saved configuration", "Checking…")}
             </button>
@@ -671,7 +671,7 @@ function ProviderRow({
               aria-controls={panelId}
               disabled={busy}
               onClick={() => setOpen((value) => !value)}
-              className={expanded ? SECONDARY : PRIMARY}
+              className={SECONDARY}
             >
               {expanded ? "Close" : "Connect"}
               <span className="sr-only"> {card.label}</span>
