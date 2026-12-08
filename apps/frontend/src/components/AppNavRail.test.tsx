@@ -177,7 +177,7 @@ describe("six-area desktop shell", () => {
     fireEvent.click(expand);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse sidebar" }));
   });
-  it("preserves account actions, theme, setup and Escape focus", () => {
+  it("preserves account actions, theme, the get-started entry and Escape focus", () => {
     const onNavigate = vi.fn(),
       onToggleTheme = vi.fn(),
       onOpenSetup = vi.fn(),
@@ -188,7 +188,6 @@ describe("six-area desktop shell", () => {
         onNavigate={onNavigate}
         theme="light"
         onToggleTheme={onToggleTheme}
-        setupDone={2}
         onOpenSetup={onOpenSetup}
         onSignOut={onSignOut}
         connectionLabel="Live connection lost"
@@ -204,7 +203,8 @@ describe("six-area desktop shell", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(profile);
     fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Setup 2/6" }));
+    expect(screen.queryByRole("menuitem", { name: /^Setup/ })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Get started" }));
     expect(onOpenSetup).toHaveBeenCalledOnce();
     fireEvent.click(profile);
     fireEvent.click(screen.getByRole("menuitem", { name: /Remote access/ }));
