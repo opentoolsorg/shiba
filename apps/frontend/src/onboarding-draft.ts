@@ -34,7 +34,7 @@ export function normalizeOnboardingName(raw: string): string {
   value = value.replace(NAME_LEAD, "").replace(NAME_LEAD_LOWER, "");
   // "Last, First" is a name order, not a conversational tail: reorder before cutting clauses.
   const inverted = value.match(/^([\p{Lu}][\p{Ll}'’-]+),\s+([\p{Lu}][\p{Ll}'’-]+(?:\s+[\p{Lu}][\p{Ll}'’-]+)?)$/u);
-  if (inverted) value = `${inverted[2]} ${inverted[1]}`;
+  if (inverted && !/^(?:thanks|thank|regards|best|cheers)\b/i.test(inverted[2])) value = `${inverted[2]} ${inverted[1]}`;
   value = value.replace(/\s*(?:,|\bbut\b|\band\b|\bthough\b).*$/i, "");
   value = value.replace(/\s+(?:please|thanks|thank\s+you)$/i, "").replace(/[.!?;:"'`]+$/g, "").replace(/^["'`]+/, "");
   const words = value.split(" ").filter(Boolean);

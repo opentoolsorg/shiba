@@ -22,6 +22,7 @@ describe("normalizeOnboardingName", () => {
     ["I’m Ada", "Ada"],
     ["it’s ada", "Ada"],
     ["Doe, Jane", "Jane Doe"],
+    ["Ada, Thanks", "Ada"],
     ["Ada, nice to meet you", "Ada"],
     ["Ada Lovelace Countess of Code", "Ada Lovelace Countess of Code"],
   ])("normalizes %j to %j", (raw, expected) => {
