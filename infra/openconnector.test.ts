@@ -12,7 +12,14 @@ const example = JSON.stringify({
 const databaseId = "12345678-1234-1234-1234-123456789abc";
 
 test("configuration retains upstream bindings, cron, migrations and assets", () => {
-  const config = JSON.parse(configure(example, { databaseId, origin: "https://connect.example.com" }));
+  const config = JSON.parse(configure(example, { databaseId, origin: "https://connect.example.com" })) as {
+    name: string;
+    d1_databases: [{ database_id: string; migrations_dir: string }];
+    r2_buckets: [{ binding: string }];
+    triggers: { crons: string[] };
+    assets: { binding: string };
+    vars: { OOMOL_CONNECT_ORIGIN: string };
+  };
   assert.equal(config.name, "shiba-openconnector");
   assert.equal(config.d1_databases[0].database_id, databaseId);
   assert.equal(config.d1_databases[0].migrations_dir, "migrations");
@@ -31,7 +38,11 @@ test("configuration rejects missing D1 IDs and malformed resource names/origins"
 });
 
 test("KV replaces the R2 transit binding and enables its backend", () => {
-  const config = JSON.parse(configure(example, { databaseId, backend: "kv", namespaceId: "a".repeat(32), origin: "https://connect.example.com" }));
+  const config = JSON.parse(configure(example, { databaseId, backend: "kv", namespaceId: "a".repeat(32), origin: "https://connect.example.com" })) as {
+    r2_buckets?: unknown;
+    kv_namespaces: { binding: string; id: string }[];
+    vars: { TRANSIT_FILES_BACKEND: string };
+  };
   assert.equal(config.r2_buckets, undefined);
   assert.deepEqual(config.kv_namespaces, [{ binding: "TRANSIT_FILES", id: "a".repeat(32) }]);
   assert.equal(config.vars.TRANSIT_FILES_BACKEND, "kv");
@@ -42,7 +53,7 @@ test("KV replaces the R2 transit binding and enables its backend", () => {
 test("deploy applies migrations before the pinned upstream build", () => {
   assert.equal(release, "v1.9.4");
   assert.match(revision, /^[a-f0-9]{40}$/);
-  const calls = [];
+  const calls: string[][] = [];
   deploy((args) => calls.push(args), (command, args) => calls.push([command, ...args]));
   assert.deepEqual(calls, [
     ["d1", "migrations", "apply", "shiba-openconnector", "--remote", "--config", "wrangler.local.jsonc"],

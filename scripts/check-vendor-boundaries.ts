@@ -23,7 +23,7 @@ const vendorFreeFiles = [
   "apps/backend/src/employee-runtime-store.ts",
   "apps/backend/src/employee-delegation.ts",
 ];
-const violations = [];
+const violations: string[] = [];
 for (const file of vendorFreeFiles) {
   const source = readFileSync(file, "utf8");
   source.split("\n").forEach((line, index) => {

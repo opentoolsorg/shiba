@@ -18,12 +18,12 @@ const PIN = new RegExp(`${REPOSITORY}@sha256:[a-f0-9]{64}`);
 const FULL_REFERENCE = new RegExp(`^(${REPOSITORY})@(sha256:[a-f0-9]{64})$`);
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
 
-export function pinnedReference(source) {
+export function pinnedReference(source: string) {
   return source.match(PIN)?.[0] ?? null;
 }
 
 /** Rewrites the pin to `reference`: a full managed-registry reference or a bare digest. */
-export function pinImage(source, reference) {
+export function pinImage(source: string, reference: string) {
   const current = source.match(PIN)?.[0];
   if (!current) throw new Error("no managed-registry image pin found in the dogfood config");
   if (DIGEST.test(reference)) {
@@ -36,11 +36,11 @@ export function pinImage(source, reference) {
 }
 
 /** The reference a full-reference argument or bare digest resolves to. */
-export function resolvedReference(source, reference) {
+export function resolvedReference(source: string, reference: string) {
   return pinnedReference(pinImage(source, reference));
 }
 
-function main(argv) {
+function main(argv: string[]) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const configPath = resolve(root, "apps/backend/wrangler.dogfood.jsonc");
   const reference = argv[2];

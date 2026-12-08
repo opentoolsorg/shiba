@@ -7,22 +7,23 @@
 import {
   DESTINATION_KEY,
   REASON_MESSAGES,
+  type HandoffReason,
   handoffUrl,
   normalizeDestination,
   sanitizePageUrl,
 } from "./handoff.js";
 
-const noticeNode = document.querySelector<any>("#notice");
-const pageNode = document.querySelector<any>("#page");
-const draftFieldNode = document.querySelector<any>("#draft-field");
-const draftNode = document.querySelector<any>("#draft");
-const openNode = document.querySelector<any>("#open");
-const destinationNode = document.querySelector<any>("#destination");
-const optionsNode = document.querySelector<any>("#options");
+const noticeNode = document.querySelector("#notice") as HTMLParagraphElement;
+const pageNode = document.querySelector("#page") as HTMLParagraphElement;
+const draftFieldNode = document.querySelector("#draft-field") as HTMLLabelElement;
+const draftNode = document.querySelector("#draft") as HTMLTextAreaElement;
+const openNode = document.querySelector("#open") as HTMLButtonElement;
+const destinationNode = document.querySelector("#destination") as HTMLSpanElement;
+const optionsNode = document.querySelector("#options") as HTMLButtonElement;
 
-let destination: any = null;
+let destination: string | null = null;
 
-function showNotice(reason: any) {
+function showNotice(reason: HandoffReason) {
   noticeNode.textContent = REASON_MESSAGES[reason] ?? REASON_MESSAGES.malformed;
   noticeNode.hidden = false;
 }
@@ -36,7 +37,7 @@ async function readDestination() {
 async function readActivePage() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   // Without the action's activeTab grant Chrome withholds the address entirely.
-  if (!tab || typeof tab.url !== "string") return { ok: false, reason: "no-tab-access" };
+  if (!tab || typeof tab.url !== "string") return { ok: false, reason: "no-tab-access" } as const;
   return sanitizePageUrl(tab.url);
 }
 

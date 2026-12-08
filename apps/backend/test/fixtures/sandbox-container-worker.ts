@@ -7,8 +7,8 @@ export { SandboxOutbound } from "../../src/sandbox.ts";
 export class Sandbox extends ShibaSandbox {
   async probeContainer() {
     await this.exposePort(80, { hostname: "fixture" });
-    const container = this.ctx.container;
-    const info = await container.inspect();
+    const container = this.ctx.container as Container;
+    const info = await container.inspect() as ContainerInfo;
     const command = await container.exec(["sh", "-c", "printf 'sandbox started'"]);
     const { stdout, exitCode } = await command.output();
     return { stdout: new TextDecoder().decode(stdout), exitCode, epoch: info.labels[EXECUTION_EPOCH_LABEL] };
@@ -26,8 +26,8 @@ export class Sandbox extends ShibaSandbox {
         branch: "master",
         targetDir: "/workspace/Hello-World",
       });
-    } catch (error: any) {
-      return { tls, error: error.message };
+    } catch (error) {
+      return { tls, error: (error as Error).message };
     }
     const repo = await this.exec("git -C /workspace/Hello-World rev-parse HEAD && git -C /workspace/Hello-World status --short", { cwd: "/" });
     return { tls, repo };
@@ -35,15 +35,18 @@ export class Sandbox extends ShibaSandbox {
 }
 
 export default {
-  async fetch(request: any, env: any) {
-    const sandbox = getSandbox(env.Sandbox, "sandbox-container-test");
+  async fetch(request: Request, env: { Sandbox: DurableObjectNamespace<Sandbox> }) {
+    const sandbox = (getSandbox as unknown as (
+      namespace: DurableObjectNamespace<Sandbox>,
+      sandboxId: string,
+    ) => DurableObjectStub<Sandbox>)(env.Sandbox, "sandbox-container-test");
     try {
       const result = new URL(request.url).pathname === "/clone"
         ? await sandbox.cloneApprovedRepo()
         : await sandbox.probeContainer();
       return Response.json(result);
-    } catch (error: any) {
-      return Response.json({ error: error.message }, { status: 500 });
+    } catch (error) {
+      return Response.json({ error: (error as Error).message }, { status: 500 });
     } finally {
       await sandbox.destroy();
     }

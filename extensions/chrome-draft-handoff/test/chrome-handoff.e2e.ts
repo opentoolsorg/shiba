@@ -12,11 +12,13 @@
  * assertions check that the only requests made were the popup's own files and
  * one dashboard navigation.
  */
-import { spawn } from "node:child_process";
+import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { REASON_MESSAGES } from "../handoff.js";
@@ -32,8 +34,8 @@ if (!existsSync(chromePath)) {
   process.exit(0);
 }
 
-const checks = [];
-function check(name, condition, detail = "") {
+const checks: { name: string; ok: boolean }[] = [];
+function check(name: string, condition: unknown, detail = "") {
   const ok = Boolean(condition);
   checks.push({ name, ok });
   console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok || detail === "" ? "" : ` — ${detail}`}`);
@@ -73,9 +75,11 @@ const dashboardHtml = `<!doctype html>
 </script>
 </body></html>`;
 
-const requests = [];
+type RequestEntry = { method?: string; path: string; search: string };
+
+const requests: RequestEntry[] = [];
 const server = createServer((request, response) => {
-  const address = new URL(request.url, "http://127.0.0.1");
+  const address = new URL(request.url as string, "http://127.0.0.1");
   requests.push({ method: request.method, path: address.pathname, search: address.search });
   if (request.method === "GET" && address.pathname === "/page") {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -97,9 +101,9 @@ const server = createServer((request, response) => {
 });
 
 const listen = () =>
-  new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
+  new Promise<number>((done) => server.listen(0, "127.0.0.1", () => done((server.address() as AddressInfo).port)));
 
-async function waitFor(predicate, label, timeoutMs = 20_000) {
+async function waitFor<Value>(predicate: () => Value | Promise<Value>, label: string, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await predicate();
@@ -109,12 +113,22 @@ async function waitFor(predicate, label, timeoutMs = 20_000) {
   }
 }
 
-function connect(webSocketUrl, onEvent = () => {}) {
+type DevToolsMessage = {
+  id?: number;
+  method?: string;
+  params?: unknown;
+  error?: unknown;
+  result?: unknown;
+};
+type DevToolsTarget = { id: string; type: string; url: string; webSocketDebuggerUrl: string };
+type DevToolsEventHandler = (message: DevToolsMessage) => void;
+
+function connect(webSocketUrl: string, onEvent: DevToolsEventHandler = () => {}) {
   const socket = new WebSocket(webSocketUrl);
-  const pending = new Map();
+  const pending = new Map<number | undefined, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   let nextId = 0;
   socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
+    const message = JSON.parse(event.data as string) as DevToolsMessage;
     if (message.method) onEvent(message);
     const waiter = pending.get(message.id);
     if (!waiter) return;
@@ -122,16 +136,16 @@ function connect(webSocketUrl, onEvent = () => {}) {
     if (message.error) waiter.reject(new Error(JSON.stringify(message.error)));
     else waiter.resolve(message.result);
   });
-  const ready = new Promise((done, fail) => {
+  const ready = new Promise<void>((done, fail) => {
     socket.addEventListener("open", () => done(), { once: true });
     socket.addEventListener("error", fail, { once: true });
   });
   return {
     ready,
-    send(method, params = {}) {
+    send<Result = unknown>(method: string, params: Record<string, unknown> = {}) {
       const id = ++nextId;
       socket.send(JSON.stringify({ id, method, params }));
-      return new Promise((done, fail) => {
+      return new Promise<Result>((done, fail) => {
         const timer = setTimeout(() => {
           pending.delete(id);
           fail(new Error(`no response to ${method}`));
@@ -139,7 +153,7 @@ function connect(webSocketUrl, onEvent = () => {}) {
         pending.set(id, {
           resolve: (value) => {
             clearTimeout(timer);
-            done(value);
+            done(value as Result);
           },
           reject: (error) => {
             clearTimeout(timer);
@@ -152,19 +166,19 @@ function connect(webSocketUrl, onEvent = () => {}) {
   };
 }
 
-async function listTargets(port) {
+async function listTargets(port: number) {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-  return response.json();
+  return response.json() as Promise<DevToolsTarget[]>;
 }
 
-async function openTarget(port, url) {
+async function openTarget(port: number, url: string) {
   const response = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, {
     method: "PUT",
   });
-  return response.json();
+  return response.json() as Promise<DevToolsTarget>;
 }
 
-async function pageClient(port, targetId, onEvent) {
+async function pageClient(port: number, targetId: string, onEvent?: DevToolsEventHandler) {
   const target = await waitFor(
     async () => (await listTargets(port)).find((entry) => entry.id === targetId),
     "a page target",
@@ -176,8 +190,11 @@ async function pageClient(port, targetId, onEvent) {
   return client;
 }
 
-async function evaluate(client, expression) {
-  const result = await client.send("Runtime.evaluate", {
+async function evaluate<Value = unknown>(client: ReturnType<typeof connect>, expression: string) {
+  const result = await client.send<{
+    exceptionDetails?: { exception?: { description?: string } };
+    result: { value: Value };
+  }>("Runtime.evaluate", {
     expression,
     awaitPromise: true,
     returnByValue: true,
@@ -190,8 +207,8 @@ async function evaluate(client, expression) {
 }
 
 const profileDir = mkdtempSync(join(tmpdir(), "shiba-extension-"));
-let chrome;
-const clients = [];
+let chrome: ChildProcessByStdio<null, Readable, Readable> | undefined;
+const clients: ReturnType<typeof connect>[] = [];
 
 try {
   const origin = `http://127.0.0.1:${await listen()}`;
@@ -215,18 +232,18 @@ try {
   const devtoolsPort = await waitFor(() => {
     const file = join(profileDir, "DevToolsActivePort");
     if (!existsSync(file)) return null;
-    const value = Number.parseInt(readFileSync(file, "utf8").split("\n")[0], 10);
+    const value = Number.parseInt(readFileSync(file, "utf8").split("\n")[0] as string, 10);
     return Number.isFinite(value) && value > 0 ? value : null;
   }, "the DevTools endpoint");
 
   // Chrome loads the unpacked folder itself and reports the id it assigned, so
   // the run proves the folder validates as an extension rather than assuming it.
   const versionResponse = await fetch(`http://127.0.0.1:${devtoolsPort}/json/version`);
-  const version = await versionResponse.json();
+  const version = await versionResponse.json() as { webSocketDebuggerUrl: string };
   const browser = connect(version.webSocketDebuggerUrl);
   await browser.ready;
   clients.push(browser);
-  const loaded = await browser.send("Extensions.loadUnpacked", { path: extensionDir });
+  const loaded = await browser.send<{ id: string }>("Extensions.loadUnpacked", { path: extensionDir });
   const extensionId = loaded.id;
   const popupUrl = `chrome-extension://${extensionId}/popup.html`;
   check(
@@ -251,7 +268,7 @@ try {
 
   // 2. With no destination stored, the popup offers nothing to open.
   const noDestination = await waitFor(async () => {
-    const text = await evaluate(probe, "document.querySelector('#notice').textContent");
+    const text = await evaluate<string | null>(probe, "document.querySelector('#notice').textContent");
     return text || null;
   }, "the destination notice");
   check(
@@ -275,7 +292,7 @@ try {
     async () => (await evaluate(options, "document.readyState")) === "complete",
     "the options page",
   );
-  const saveAddress = async (value) => {
+  const saveAddress = async (value: string) => {
     await evaluate(
       options,
       `(() => {
@@ -284,7 +301,7 @@ try {
       })()`,
     );
     await new Promise((done) => setTimeout(done, 200));
-    return evaluate(
+    return evaluate<{ status: string | null; tone: string | null }>(
       options,
       `({ status: document.querySelector("#status").textContent,
           tone: document.querySelector("#status").dataset.tone ?? null })`,
@@ -310,7 +327,7 @@ try {
       withCredentials.status === REASON_MESSAGES["credentials-not-allowed"],
     JSON.stringify(withCredentials),
   );
-  const storedAfterRefusals = await evaluate(
+  const storedAfterRefusals = await evaluate<string>(
     options,
     "(async () => JSON.stringify(await chrome.storage.local.get(null)))()",
   );
@@ -327,7 +344,7 @@ try {
   // hands an extension the address of its own pages and withholds every other
   // tab's address until the person invokes the action.
   await evaluate(probe, "location.reload()");
-  const withheld = await evaluate(
+  const withheld = await evaluate<{ own: boolean; url: boolean }[]>(
     probe,
     `(async () => (await chrome.tabs.query({})).map((tab) => ({
       own: tab.url?.startsWith("chrome-extension://${extensionId}/") ?? false,
@@ -340,7 +357,7 @@ try {
     JSON.stringify(withheld),
   );
   const ownPageRefusal = await waitFor(
-    () => evaluate(probe, "document.querySelector('#notice').textContent"),
+    () => evaluate<string | null>(probe, "document.querySelector('#notice').textContent"),
     "the popup after reload",
   );
   check(
@@ -390,10 +407,10 @@ try {
   // a fragment, all of which must be gone from what Chrome is asked to open.
   const syntheticPage = `${origin.replace("http://", "http://reader:hunter2@")}/page?token=synthetic-secret&mail=42#section-2`;
   const handoffTarget = await openTarget(devtoolsPort, "about:blank");
-  const popupRequests = [];
+  const popupRequests: string[] = [];
   const handoff = await pageClient(devtoolsPort, handoffTarget.id, (message) => {
     if (message.method === "Network.requestWillBeSent") {
-      popupRequests.push(message.params.request.url);
+      popupRequests.push((message.params as { request: { url: string } }).request.url);
     }
   });
   clients.push(handoff);
@@ -425,7 +442,7 @@ try {
 
   const expectedPage = `${origin}/page`;
   const previewed = await waitFor(async () => {
-    const text = await evaluate(handoff, "document.querySelector('#page').textContent");
+    const text = await evaluate<string | null>(handoff, "document.querySelector('#page').textContent");
     return text || null;
   }, "the sanitized address");
   check("the preview keeps only scheme, host and path", previewed === expectedPage, previewed);
@@ -473,7 +490,7 @@ try {
   clients.push(dashboard);
   const dashboardState = await waitFor(
     () =>
-      evaluate(
+      evaluate<{ composer: string; sent: number; search: string; hash: string }>(
         dashboard,
         `({ composer: window.__dashboardStub.composer(),
             sent: window.__dashboardStub.sent(),
@@ -507,8 +524,8 @@ try {
   check(
     "the handoff is one GET to /threads/ carrying the draft",
     handoffs.length === 1 &&
-      handoffs[0].method === "GET" &&
-      handoffs[0].search === `?prompt=${encodeURIComponent(editedDraft)}`,
+      (handoffs[0] as RequestEntry).method === "GET" &&
+      (handoffs[0] as RequestEntry).search === `?prompt=${encodeURIComponent(editedDraft)}`,
     JSON.stringify(handoffs),
   );
   check(
@@ -521,7 +538,9 @@ try {
   const afterClick = requests.slice(beforeClick).filter((entry) => entry.path !== "/favicon.ico");
   check(
     "the click produced no run, approval or provider request",
-    afterClick.length === 1 && afterClick[0].method === "GET" && afterClick[0].path === "/threads/",
+    afterClick.length === 1 &&
+      (afterClick[0] as RequestEntry).method === "GET" &&
+      (afterClick[0] as RequestEntry).path === "/threads/",
     JSON.stringify(afterClick),
   );
   check(
@@ -532,14 +551,14 @@ try {
 
   // 6. The manifest Chrome loaded carries no broader grant.
   const granted = JSON.parse(
-    await evaluate(
+    await evaluate<string>(
       probe,
       `(async () => JSON.stringify({
         permissions: chrome.runtime.getManifest().permissions,
         origins: (await chrome.permissions.getAll()).origins ?? [],
       }))()`,
     ),
-  );
+  ) as { permissions: unknown; origins: string[] };
   check(
     "Chrome granted only activeTab and storage",
     JSON.stringify(granted.permissions) === JSON.stringify(["activeTab", "storage"]),

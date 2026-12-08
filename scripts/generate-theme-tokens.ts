@@ -3,6 +3,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
 
+type ThemeMode = 'light' | 'dark';
+type TokenGroup = Record<string, string | number>;
+
+interface ThemeDesign {
+  colors: Record<ThemeMode, TokenGroup>;
+  elevation: Record<ThemeMode, { card: string; overlay: string; overlayBlur: string }>;
+  rounded: TokenGroup;
+  spacing: TokenGroup;
+  motion: Record<'color' | 'panel' | 'reveal', { duration: string; timingFunction: string }>;
+  typography: { agentDisplay: { fontFamily: string } };
+}
+
 const root = process.cwd();
 const designPath = join(root, 'design.md');
 const outputPath = join(root, 'packages/theme/tokens.css');
@@ -11,10 +23,10 @@ const check = process.argv.includes('--check');
 const markdown = readFileSync(designPath, 'utf8');
 const match = markdown.match(/^---\n([\s\S]*?)\n---\n/);
 if (!match) throw new Error('design.md is missing YAML frontmatter');
-const design = YAML.parse(match[1]);
+const design = YAML.parse(match[1]!) as ThemeDesign;
 
-const kebab = (key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-const entries = (object) => Object.entries(object).map(([key, value]) => `  --${kebab(key)}: ${value};`).join('\n');
+const kebab = (key: string) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+const entries = (object: TokenGroup) => Object.entries(object).map(([key, value]) => `  --${kebab(key)}: ${value};`).join('\n');
 
 function colorAliases() {
   return `  --paper: var(--background);
@@ -109,7 +121,7 @@ function colorAliases() {
   --focus: 2px solid var(--ring);`;
 }
 
-function block(mode, selector) {
+function block(mode: ThemeMode, selector: string) {
   const colors = design.colors[mode];
   const elevation = design.elevation[mode];
   const colorLines = entries(colors);

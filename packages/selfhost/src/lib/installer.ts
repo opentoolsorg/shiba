@@ -1,3 +1,4 @@
+import { type SpawnSyncOptionsWithStringEncoding, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -9,11 +10,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { spawn, spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { createInterface } from "node:readline/promises";
 import { extractTarGz } from "./tar.ts";
 
 export const PACKAGE_NAME = "@shiba/selfhost";
@@ -21,7 +21,55 @@ export const DEFAULT_DIR = "shiba";
 export const ARTIFACT_MAX_BYTES = 512 * 1024 * 1024;
 export const EXTRACT_MAX_BYTES = 1024 * 1024 * 1024;
 
-const STEP_IDS = ["download", "extract", "dependencies", "bootstrap", "migrations", "health"];
+const STEP_IDS = [
+  "download",
+  "extract",
+  "dependencies",
+  "bootstrap",
+  "migrations",
+  "health",
+] as const;
+
+type StepId = (typeof STEP_IDS)[number];
+type StepStatus = "pending" | "running" | "complete" | "failed";
+type Release = ReturnType<typeof resolveRelease>;
+type ReleaseOverrides = { version?: string; channel?: string; url?: string; sha256?: string };
+type InstallPlan = { dir: string; release: Release };
+
+export type InstallState = {
+  version: number;
+  package: string;
+  release: Pick<Release, "version" | "tag" | "channel"> & { artifactSha256: string | null };
+  installedAt: string | null;
+  updatedAt: string;
+  steps: Record<StepId, StepStatus>;
+  lastError?: string;
+};
+
+export type InstallIO = {
+  log: (line: string) => void;
+  warn: (line: string) => void;
+  input: NodeJS.ReadStream;
+  output: NodeJS.WritableStream;
+};
+
+type FetchRelease = (url: string, init?: RequestInit) => Promise<Response>;
+type RunOptions = { cwd: string; env: NodeJS.ProcessEnv };
+
+export type InstallOptions = {
+  dir?: string;
+  packageVersion: string;
+  release?: ReleaseOverrides;
+  planOnly?: boolean;
+  yes?: boolean;
+  io: InstallIO;
+  preflightImpl?: typeof preflight;
+  fetchImpl?: FetchRelease;
+  preparePnpmImpl?: typeof preparePnpm;
+  runImpl?: (cmd: string, args: string[], options: RunOptions) => Promise<void>;
+  healthImpl?: typeof verifyHealth;
+};
+
 const PASSTHROUGH_ENV = new Set([
   "PATH",
   "HOME",
@@ -51,26 +99,23 @@ const PASSTHROUGH_ENV = new Set([
 
 export class InstallerError extends Error {
   code: string;
-  constructor(message: any, code = "installer") {
+  constructor(message: string, code = "installer") {
     super(message);
     this.code = code;
   }
 }
 
-export function sourceArtifactUrl(version: any) {
+export function sourceArtifactUrl(version: string) {
   return `https://github.com/opentoolsorg/shiba/releases/download/v${version}/shiba-source-v${version}.tar.gz`;
 }
 
-export function parseSha256Sidecar(text: any) {
+export function parseSha256Sidecar(text: unknown) {
   const match = /^([a-f0-9]{64})\s+\*?\S+\s*$/im.exec(String(text).trim());
   if (!match) throw new InstallerError("release checksum file is malformed", "release-digest");
   return (match[1] as string).toLowerCase();
 }
 
-export function resolveRelease(
-  pkgVersion: any,
-  overrides: { version?: string; channel?: string; url?: string; sha256?: string } = {},
-) {
+export function resolveRelease(pkgVersion: unknown, overrides: ReleaseOverrides = {}) {
   const version = String(overrides.version ?? pkgVersion ?? "").trim();
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
     throw new InstallerError(
@@ -95,19 +140,19 @@ export function childEnv(ambient = process.env) {
   return out;
 }
 
-export function envWithoutCloudflareCredentials(env: any) {
+export function envWithoutCloudflareCredentials(env: NodeJS.ProcessEnv) {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("CLOUDFLARE_")));
 }
 
-function installerRoot(dir: any) {
+function installerRoot(dir: string) {
   return resolve(dir, ".installer");
 }
 
-function statePath(dir: any) {
+function statePath(dir: string) {
   return resolve(installerRoot(dir), "state.json");
 }
 
-function writeJsonAtomic(path: any, value: any) {
+function writeJsonAtomic(path: string, value: unknown) {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
@@ -119,15 +164,15 @@ function writeJsonAtomic(path: any, value: any) {
   }
 }
 
-export function readInstallState(dir: any) {
+export function readInstallState(dir: string): InstallState | null {
   try {
-    return JSON.parse(readFileSync(statePath(dir), "utf8"));
+    return JSON.parse(readFileSync(statePath(dir), "utf8")) as InstallState | null;
   } catch {
     return null;
   }
 }
 
-export function emptyState(release: any) {
+export function emptyState(release: Release): InstallState {
   return {
     version: 1,
     package: PACKAGE_NAME,
@@ -139,22 +184,22 @@ export function emptyState(release: any) {
     },
     installedAt: null,
     updatedAt: new Date().toISOString(),
-    steps: Object.fromEntries(STEP_IDS.map((id) => [id, "pending"])),
+    steps: Object.fromEntries(STEP_IDS.map((id) => [id, "pending"])) as InstallState["steps"],
   };
 }
 
-export function writeInstallState(dir: any, state: any) {
+export function writeInstallState(dir: string, state: InstallState) {
   state.updatedAt = new Date().toISOString();
   writeJsonAtomic(statePath(dir), state);
 }
 
-function sanitizeError(error: any) {
+function sanitizeError(error: unknown) {
   return String(error instanceof Error ? error.message : error)
     .replace(/[A-Za-z0-9_-]{32,}/g, "<redacted>")
     .slice(0, 240);
 }
 
-async function confirmInstall(plan: any, io: any) {
+async function confirmInstall(plan: InstallPlan, io: InstallIO & { yes?: boolean }) {
   if (io.yes) return;
   if (!io.input.isTTY) {
     throw new InstallerError(
@@ -180,7 +225,11 @@ function nodeVersionOk(version = process.version) {
   return major! > 22 || (major === 22 && (minor! > 23 || (minor === 23 && patch! >= 4)));
 }
 
-function commandOk(cmd: any, args: any, options = {}) {
+function commandOk(
+  cmd: string,
+  args: string[],
+  options: Partial<SpawnSyncOptionsWithStringEncoding> = {},
+) {
   const result = spawnSync(cmd, args, {
     encoding: "utf8",
     stdio: "pipe",
@@ -201,11 +250,17 @@ export function preflight({ docker = true } = {}) {
   return findings;
 }
 
-function fileSha256(file: any) {
+function fileSha256(file: string) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-async function downloadToFile(url: any, file: any, expectedSha256: any, maxBytes: any, fetchImpl: any) {
+async function downloadToFile(
+  url: string,
+  file: string,
+  expectedSha256: string | null,
+  maxBytes: number,
+  fetchImpl: FetchRelease,
+) {
   mkdirSync(dirname(file), { recursive: true });
   const response = await fetchImpl(url, { redirect: "follow" });
   if (!response.ok || !response.body)
@@ -216,7 +271,9 @@ async function downloadToFile(url: any, file: any, expectedSha256: any, maxBytes
   const hash = createHash("sha256");
   let seen = 0;
   const counting = async function* () {
-    for await (const chunk of Readable.fromWeb(response.body)) {
+    for await (const chunk of Readable.fromWeb(
+      response.body as NonNullable<Response["body"]>,
+    ) as AsyncIterable<Buffer>) {
       seen += chunk.length;
       if (seen > maxBytes)
         throw new InstallerError(
@@ -238,7 +295,7 @@ async function downloadToFile(url: any, file: any, expectedSha256: any, maxBytes
   return digest;
 }
 
-async function fetchSha256(url: any, fetchImpl: any) {
+async function fetchSha256(url: string, fetchImpl: FetchRelease) {
   const response = await fetchImpl(`${url}.sha256`, { redirect: "follow" });
   if (!response.ok)
     throw new InstallerError(
@@ -248,7 +305,7 @@ async function fetchSha256(url: any, fetchImpl: any) {
   return parseSha256Sidecar(await response.text());
 }
 
-function runInherited(cmd: any, args: any, { cwd, env }: { cwd?: string; env?: NodeJS.ProcessEnv }) {
+function runInherited(cmd: string, args: string[], { cwd, env }: RunOptions) {
   return new Promise<void>((resolvePromise, rejectPromise) => {
     const child = spawn(cmd, args, { cwd, env, stdio: "inherit", shell: false });
     child.on("error", rejectPromise);
@@ -262,7 +319,10 @@ function runInherited(cmd: any, args: any, { cwd, env }: { cwd?: string; env?: N
   });
 }
 
-async function preparePnpm(dir: any, io: any) {
+async function preparePnpm(
+  dir: string,
+  io: InstallIO,
+): Promise<{ command: string; env: NodeJS.ProcessEnv }> {
   const shimDir = resolve(installerRoot(dir), "bin");
   mkdirSync(shimDir, { recursive: true });
   const corepack = spawnSync("corepack", ["enable", "--install-directory", shimDir], {
@@ -285,7 +345,7 @@ async function preparePnpm(dir: any, io: any) {
   );
 }
 
-function parseEnvValue(path: any, key: any) {
+function parseEnvValue(path: string, key: string) {
   try {
     for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
       const match = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=\\s*(.*)$`).exec(line);
@@ -304,7 +364,7 @@ function parseEnvValue(path: any, key: any) {
   return "";
 }
 
-export function inferWorkerHostname(appDir: any) {
+export function inferWorkerHostname(appDir: string) {
   const envPath = resolve(appDir, ".env");
   const configured = parseEnvValue(envPath, "WORKER_HOSTNAME");
   if (configured) return configured.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
@@ -313,7 +373,7 @@ export function inferWorkerHostname(appDir: any) {
   return subdomain ? `${worker}.${subdomain}.workers.dev` : "";
 }
 
-async function verifyHealth(host: any, fetchImpl: any, attempts = 20) {
+async function verifyHealth(host: string, fetchImpl: FetchRelease, attempts = 20) {
   if (!host)
     throw new InstallerError(
       "WORKER_HOSTNAME is not recorded in .env; health verification cannot be inferred",
@@ -334,7 +394,7 @@ async function verifyHealth(host: any, fetchImpl: any, attempts = 20) {
   throw new InstallerError(`/internal/health did not become healthy (${last})`, "health");
 }
 
-function printPlan(plan: any, out: any) {
+function printPlan(plan: InstallPlan, out: InstallIO) {
   out.log("\nShiba self-host install plan");
   out.log(`  release:   ${plan.release.tag} (${plan.release.channel})`);
   out.log(`  artifact:  ${plan.release.url}`);
@@ -353,7 +413,7 @@ function printPlan(plan: any, out: any) {
   );
 }
 
-export async function install(options: any) {
+export async function install(options: InstallOptions) {
   const io = options.io;
   const dir = resolve(options.dir ?? DEFAULT_DIR);
   const appDir = resolve(dir, "app");
@@ -410,13 +470,13 @@ export async function install(options: any) {
   }
   await confirmInstall(plan, { ...io, yes: options.yes });
 
-  const mark = async (step: any, status: any, error?: any) => {
+  const mark = async (step: StepId, status: StepStatus, error?: unknown) => {
     state.steps[step] = status;
     if (error) state.lastError = sanitizeError(error);
     else if (status !== "failed") delete state.lastError;
     writeInstallState(dir, state);
   };
-  const runStep = async (step: any, fn: any) => {
+  const runStep = async (step: StepId, fn: () => unknown) => {
     if (state.steps[step] === "complete") return { skipped: true };
     await mark(step, "running");
     try {
@@ -503,7 +563,7 @@ export async function install(options: any) {
   }
 }
 
-export async function doctor(options: any) {
+export async function doctor(options: Pick<InstallOptions, "dir" | "io">) {
   const io = options.io;
   const dir = resolve(options.dir ?? DEFAULT_DIR);
   const appDir = resolve(dir, "app");

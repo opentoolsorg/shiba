@@ -49,6 +49,11 @@ Thank you for helping build Shiba, an **open-source, self-hostable** workspace f
 
 ## TypeScript only
 
+`pnpm typecheck` includes `pnpm typecheck:tools`, the incremental, no-emit
+check for standalone tools. `scripts/tsconfig.json` explicitly lists the
+scripts that have migrated to strict checking. Add a script to that list when
+it and its imports pass; don't relax compiler options for the entire directory.
+
 All repository code is TypeScript. Scripts, test runners, and config run with Node's
 native type stripping (`node scripts/foo.ts`, Node >=22.18; no flag, no loader), so
 use erasable syntax only (no `enum`, `namespace`, parameter properties, or `<T>expr`

@@ -7,7 +7,7 @@ import test from "node:test";
 
 const SNAPSHOT = "scripts/schema-snapshot.ts";
 
-function run(args) {
+function run(args: string[]) {
   return spawnSync("node", [SNAPSHOT, ...args], { encoding: "utf8" });
 }
 
