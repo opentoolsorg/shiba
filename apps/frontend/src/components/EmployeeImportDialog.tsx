@@ -61,7 +61,8 @@ export function EmployeeImportDialog({ open, onOpenChange, workspaceId, onImport
         </div>
         <DialogIconClose />
       </DialogHeader>
-      <DialogBody className="overscroll-contain pt-0">
+      <DialogBody className="overscroll-contain pt-1 [&>details:first-of-type]:mt-0 [&>details:first-of-type]:border-t-0">
+        {/* Each option is its own disclosure; the first needs no divider under the header. */}
         {message ? <p role="status" className="mt-3 text-xs text-[var(--muted-foreground-2)]">{message}</p> : null}
         {bundleRecipe ? <EmployeeBundleReview key={`${workspaceId ?? "personal"}:${JSON.stringify(bundleRecipe)}`} workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={notice}
           onClose={() => { setBundleRecipe(null); setNotice(null); }}

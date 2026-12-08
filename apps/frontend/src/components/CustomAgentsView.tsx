@@ -359,6 +359,13 @@ function ScopedCustomAgentsView({
     profileHeading.current?.focus({ preventScroll: true });
   }, [selectedAgentId, toTop]);
   const nameInput = useRef<HTMLInputElement | null>(null);
+  const hireButton = useRef<HTMLButtonElement | null>(null);
+  const wasFormOpen = useRef(false);
+  // Leaving the form returns focus to where it was opened from (the profile, or Hire employee).
+  useEffect(() => {
+    if (wasFormOpen.current && !formOpen) (profileHeading.current ?? hireButton.current)?.focus({ preventScroll: true });
+    wasFormOpen.current = formOpen;
+  }, [formOpen]);
   const [focusNameRequest, setFocusNameRequest] = useState(0);
   /** Opens the form screen at its top with Name focused; focus itself never scrolls. */
   const focusName = useCallback(() => setFocusNameRequest((request) => request + 1), []);
@@ -1373,7 +1380,7 @@ function ScopedCustomAgentsView({
                   <button type="button" className={`${BTN} inline-flex items-center gap-1.5`} onClick={() => setImportOpen(true)}>
                     <Upload className="size-4" aria-hidden="true" />Import
                   </button>
-                  <button type="button" disabled={busy} className={BTN_PRIMARY} onClick={openHireForm}>
+                  <button ref={hireButton} type="button" disabled={busy} className={BTN_PRIMARY} onClick={openHireForm}>
                     <Plus className="size-4" aria-hidden="true" />Hire employee
                   </button>
                 </div>
