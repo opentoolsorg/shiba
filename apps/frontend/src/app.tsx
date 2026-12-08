@@ -6971,6 +6971,14 @@ export function App(): React.JSX.Element {
               <FilesView
                 key={teamWorkspaceId || "personal"}
                 workspaceId={teamWorkspaceId || null}
+                authMode={authMode}
+                onSignIn={
+                  authMode === "better-auth"
+                    ? () => void handleSignOut()
+                    : authMode === "access"
+                      ? () => window.location.reload()
+                      : undefined
+                }
                 appPreviewOwner={
                   privateDataEnabled && authMode === "access"
                     ? orchestratorName?.trim().toLowerCase()
