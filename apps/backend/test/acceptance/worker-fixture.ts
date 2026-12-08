@@ -146,11 +146,18 @@ export async function startWorkerFixture({ repoRoot = defaultRoot, buildAssets =
     const backend = path.join(repoRoot, "apps/backend");
     const base = parse(await readFile(path.join(backend, "wrangler.jsonc"), "utf8"), errors, { allowTrailingComma: true });
     if (errors.length) throw new Error("Fixture Wrangler configuration could not be parsed.");
+    const durableObjectClasses = Object.entries(base.exports ?? {})
+      .filter(([, entry]) => (entry as { type?: string; state?: string }).type === "durable-object" && ((entry as { state?: string }).state ?? "created") === "created")
+      .map(([name]) => name);
+    if (!durableObjectClasses.length) throw new Error("Fixture Wrangler configuration declares no live Durable Object exports.");
     // Whitelist local storage; exclude production vars, secrets, remote bindings, cron, and Containers.
+    // The isolated fixture is a fresh Worker, so local development still uses a
+    // one-step migration instead of the production declarative exports flow.
     const config = {
       name: "shiba-native-fixture", main: path.join(backend, base.main),
       compatibility_date: base.compatibility_date, compatibility_flags: base.compatibility_flags,
-      assets: { ...base.assets, directory: assets }, durable_objects: base.durable_objects, migrations: base.migrations,
+      assets: { ...base.assets, directory: assets }, durable_objects: base.durable_objects,
+      migrations: [{ tag: "fixture-v1", new_sqlite_classes: durableObjectClasses }],
       d1_databases: base.d1_databases.map((database: any, index: any) => ({ binding: database.binding, database_name: `fixture-${index}`, database_id: `00000000-0000-0000-0000-${String(index + 1).padStart(12, "0")}`, migrations_dir: path.resolve(backend, database.migrations_dir) })),
       r2_buckets: base.r2_buckets.map((bucket: any, index: any) => ({ binding: bucket.binding, bucket_name: `fixture-bucket-${index}` })),
       kv_namespaces: base.kv_namespaces.map((namespace: any, index: any) => ({ binding: namespace.binding, id: (index + 1).toString(16).padStart(32, "0") })),
