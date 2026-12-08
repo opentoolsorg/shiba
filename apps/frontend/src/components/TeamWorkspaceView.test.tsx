@@ -221,6 +221,22 @@ describe("team workspace settings", () => {
     expect(screen.queryByRole("button", { name: "Save name" })).toBeNull();
   });
 
+  it("credits an exact mixed-case personal checklist scope supplied by the shell", async () => {
+    const fetcher = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") return Response.json({ invitation: pendingInvitation(), token: "raw-token" });
+      return Response.json({ workspace: detail() });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<TeamWorkspaceView actorId="owner@example.com" workspaceId={idA} checklistScopes={["Owner@Example.com"]} />);
+    await loaded();
+    fireEvent.change(screen.getByLabelText("Teammate email"), { target: { value: "guest@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invitation link" }));
+    await screen.findByRole("button", { name: "Copy invitation link" });
+    expect(readChecklist("Owner@Example.com").done).toContain("invite");
+    expect(readChecklist("owner@example.com").done).toContain("invite");
+    expect(readChecklist(idA).done).toContain("invite");
+  });
+
   it("creates a link once, rechecks membership before fragment-safe clipboard copy and revokes it", async () => {
     let revoked = false;
     const copy = vi.fn(async (_text: string) => {});

@@ -1996,7 +1996,9 @@ export function App(): React.JSX.Element {
   );
   const checklistScope = teamWorkspaceId || orchestratorName;
   const checklistScopes = useMemo(
-    () => [...new Set([checklistScope ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean))],
+    // Keep both the exact personal checklist key and the canonical actor id: Access can
+    // return a mixed-case email, while workspace actors are lowercase.
+    () => [...new Set([checklistScope ?? "", orchestratorName ?? "", orchestratorName?.trim().toLowerCase() ?? ""].filter(Boolean))],
     [checklistScope, orchestratorName],
   );
   // First-task completion means a prepared task: saving any answer already assigns a draft ID,
