@@ -1665,6 +1665,21 @@ export function App(): React.JSX.Element {
     },
     [],
   );
+  // A submit owns its draft immediately: clear the debounced write too, so even
+  // an instant thread switch cannot resurrect it or erase the next thread's text.
+  const clearComposerForSubmit = useCallback(
+    (scope: string) => {
+      pendingDraft.current = {
+        ownerId: orchestratorName ?? "",
+        scope,
+        text: "",
+        onboardingDraft: null,
+      };
+      flushDraft();
+      setTask("");
+    },
+    [flushDraft, orchestratorName],
+  );
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
@@ -2996,7 +3011,7 @@ export function App(): React.JSX.Element {
         submitFailed.current = false;
         setIsSubmitting(true);
         setNotice(null);
-        setTask("");
+        clearComposerForSubmit(draftSession);
         try {
           await sendAppToolsWork(
             appToolsContext,
@@ -3019,6 +3034,11 @@ export function App(): React.JSX.Element {
       }
       if (submission.kind === "queue-run") {
         setNotice(null);
+        // Capture and clear before the asynchronous seal/dispatch chain. A thread
+        // switch during either request must never empty the newly shown draft.
+        const draft = task;
+        const draftSession = composerScope;
+        clearComposerForSubmit(draftSession);
         // A selected bot is already a configured execution route. Queue it
         // directly, just like a local task, without a separate planner call.
         // The Worker resolves its saved profile and requires human approval
@@ -3056,6 +3076,7 @@ export function App(): React.JSX.Element {
             }
             directSealedEnv = { sealed: sealData.sealed, names: sealData.names, digest: sealData.digest };
           } catch (sealError) {
+            restoreDraft(draftSession, draft, activeOnboardingRef);
             submitInFlight.current = false;
             setIsSubmitting(false);
             setNotice(sealError instanceof Error ? sealError.message : String(sealError));
@@ -3098,10 +3119,7 @@ export function App(): React.JSX.Element {
           runtime: runTarget,
           ...(runTarget === "local" ? { targetMachineId: selectedLocalMachineId } : {}),
         };
-        const draft = task;
-        const draftSession = composerScope;
         const dispatchSurface = activeSurfaceScopeRef.current;
-        setTask("");
         submitInFlight.current = true;
         setIsSubmitting(true);
         try {
@@ -3172,6 +3190,11 @@ export function App(): React.JSX.Element {
         }
         return;
       }
+      // Capture and clear before the asynchronous seal/send chain for the same
+      // thread-switch reason as the direct queue path above.
+      const draft = task;
+      const draftSession = composerScope;
+      clearComposerForSubmit(draftSession);
       let sealedEnv: SealedEnvironment | null = null;
       const { namedEnvVars } = submission;
       if (namedEnvVars.length > 0) {
@@ -3179,6 +3202,7 @@ export function App(): React.JSX.Element {
         submitInFlight.current = true;
         setIsSubmitting(true);
         const sealFailed = (message: string) => {
+          restoreDraft(draftSession, draft, activeOnboardingRef);
           submitInFlight.current = false;
           setIsSubmitting(false);
           setNotice(message);
@@ -3229,9 +3253,6 @@ export function App(): React.JSX.Element {
       }
       setNotice(null);
       const message = orchestratorTaskMessage(submissionInput, submission, sealedEnv);
-      const draft = task;
-      const draftSession = composerScope;
-      setTask("");
       submitInFlight.current = true;
       submitFailed.current = false;
       setIsSubmitting(true);
@@ -3267,6 +3288,7 @@ export function App(): React.JSX.Element {
       appToolsWork,
       appToolsContext,
       activeOnboardingRef,
+      clearComposerForSubmit,
       composerScope,
       composerVisible,
       selectedOnboardingDraftRef,

@@ -9,6 +9,7 @@ import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
+import { writeConversationMode } from "./conversation-mode";
 import { composerDraftScope, readDraft, writeDraft, setSavedLibraryActor } from "./saved";
 import { chatSuggestionsUrl } from "./components/ChatSuggestions";
 
@@ -3171,6 +3172,57 @@ describe("bot run outputs across a thread switch", () => {
     expect(screen.queryByText(/does not support session-scoped runs/)).toBeNull();
     expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A);
   });
+
+  it("does not clear the next thread's draft while environment sealing is pending", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    writeConversationMode(THREAD_B, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    mocks.chat.messages = [];
+    const plainA = { ...threadA, metadata: undefined };
+    const plainB = { ...threadB, metadata: undefined };
+    let releaseSeal!: () => void;
+    const sealing = new Promise<void>((resolve) => { releaseSeal = resolve; });
+    const queued: unknown[] = [];
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA, plainB], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/runs/env-seal" && options?.method === "POST") {
+        await sealing;
+        return Response.json({ sealed: "sealed-fixture", names: ["FIXTURE_KEY"], digest: "digest-fixture" });
+      }
+      if (parsed.pathname === "/api/runs" && options?.method === "POST") {
+        queued.push(JSON.parse(String(options.body)));
+        return Response.json({ approvalId: "first-task" });
+      }
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
+    const composer = await screen.findByTestId("task-composer");
+    fireEvent.change(within(composer).getByRole("textbox", { name: "Task draft" }), { target: { value: "Write the first brief" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Add environment variable" }));
+    fireEvent.click(within(composer).getByRole("button", { name: "Queue fixture task" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/env-seal"), expect.objectContaining({ method: "POST" })));
+
+    fireEvent.click(await screen.findByRole("button", { name: /Second brief/ }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_B));
+    const nextComposer = await screen.findByTestId("task-composer");
+    const nextDraft = () => within(nextComposer).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+    fireEvent.change(nextDraft(), { target: { value: "Keep the second brief draft" } });
+
+    await act(async () => { releaseSeal(); await sealing; });
+    await waitFor(() => expect(queued).toHaveLength(1));
+    expect(nextDraft().value).toBe("Keep the second brief draft");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+    expect(readDraft(composerDraftScope("test-operator", THREAD_B))).toBe("Keep the second brief draft");
+  }, 10_000);
 
   it("keeps the previous thread's file on its own session while the next read is pending", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
