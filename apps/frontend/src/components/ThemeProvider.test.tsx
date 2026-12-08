@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
 
 function Probe() {
@@ -29,6 +29,17 @@ afterEach(() => {
 });
 
 describe("ThemeProvider shared preference", () => {
+  it("mounts without injecting a script into the React tree", () => {
+    const consoleError = vi.spyOn(console, "error");
+    try {
+      const { container } = render(<ThemeProvider><Probe /></ThemeProvider>);
+      expect(container.querySelector("script")).toBeNull();
+      expect(consoleError.mock.calls.flat().join("\n")).not.toContain("Encountered a script tag");
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it("starts from the shared cookie instead of the stored or default theme", () => {
     localStorage.setItem("shiba-theme", "dark");
     setCookie("shiba-theme=light; Path=/");

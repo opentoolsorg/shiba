@@ -1,64 +1,88 @@
-import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
-  primeThemeStorage,
+  type ThemePreference,
   readSharedThemePreference,
   sharedThemeCookie,
 } from "./theme-preference";
 
-function ThemeCookieBridge() {
-  const { theme, resolvedTheme, setTheme } = useTheme();
+const STORAGE_KEY = "shiba-theme";
+const SYSTEM_DARK = "(prefers-color-scheme: dark)";
+const ThemeContext = createContext<{
+  theme?: ThemePreference;
+  resolvedTheme?: "dark" | "light";
+  setTheme: (theme: ThemePreference) => void;
+}>({ setTheme: () => {} });
 
-  useEffect(() => {
-    const syncFromCookie = () => {
-      const shared = readSharedThemePreference(document.cookie);
-      if (shared && shared !== theme) setTheme(shared);
-    };
-    const syncToCookie = () => {
-      const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor) themeColor.setAttribute("content", resolvedTheme === "dark" ? "#09090b" : "#f3f4f8");
-      if (theme === "light" || theme === "dark" || theme === "system") {
-        // biome-ignore lint/suspicious/noDocumentCookie: the shared cookie is the cross-subdomain channel; Cookie Store API support is not universal.
-        document.cookie = sharedThemeCookie(theme, location.hostname, location.protocol);
-      }
-    };
-    syncToCookie();
-    window.addEventListener("focus", syncFromCookie);
-    document.addEventListener("visibilitychange", syncFromCookie);
-    return () => {
-      window.removeEventListener("focus", syncFromCookie);
-      document.removeEventListener("visibilitychange", syncFromCookie);
-    };
-  }, [theme, resolvedTheme, setTheme]);
+function isPreference(value: string | null): value is ThemePreference {
+  return value === "light" || value === "dark" || value === "system";
+}
 
-  return null;
+function initialTheme(): ThemePreference {
+  if (typeof document !== "undefined") {
+    const shared = readSharedThemePreference(document.cookie);
+    if (shared) return shared;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (isPreference(saved)) return saved;
+    } catch {}
+  }
+  return "light";
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.Element {
-  // Once, before NextThemesProvider reads storage; later renders must not
-  // overwrite a newer local choice with a stale cookie.
-  useState(() => {
-    if (typeof document === "undefined") return;
+  const [theme, setTheme] = useState(initialTheme);
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia(SYSTEM_DARK).matches,
+  );
+  const resolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+
+  useEffect(() => {
+    const media = window.matchMedia(SYSTEM_DARK);
+    const syncSystem = () => setSystemDark(media.matches);
+    const syncFromCookie = () => {
+      const shared = readSharedThemePreference(document.cookie);
+      if (shared) setTheme(shared);
+    };
+    const syncFromStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) setTheme(isPreference(event.newValue) ? event.newValue : "light");
+    };
+    media.addEventListener("change", syncSystem);
+    window.addEventListener("storage", syncFromStorage);
+    window.addEventListener("focus", syncFromCookie);
+    document.addEventListener("visibilitychange", syncFromCookie);
+    return () => {
+      media.removeEventListener("change", syncSystem);
+      window.removeEventListener("storage", syncFromStorage);
+      window.removeEventListener("focus", syncFromCookie);
+      document.removeEventListener("visibilitychange", syncFromCookie);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
-      primeThemeStorage(document.cookie, localStorage);
-    } catch {
-      // Keep rendering when browser storage is unavailable.
-    }
-  });
+      localStorage.setItem(STORAGE_KEY, theme);
+    } catch {}
+    // biome-ignore lint/suspicious/noDocumentCookie: the shared cookie is the cross-subdomain channel; Cookie Store API support is not universal.
+    document.cookie = sharedThemeCookie(theme, location.hostname, location.protocol);
+  }, [theme]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", resolvedTheme === "dark");
+    root.classList.toggle("light", resolvedTheme === "light");
+    root.style.colorScheme = resolvedTheme;
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", resolvedTheme === "dark" ? "#09090b" : "#f3f4f8");
+  }, [resolvedTheme]);
 
   return (
-    <NextThemesProvider
-      attribute="class"
-      defaultTheme="light"
-      enableSystem
-      storageKey="shiba-theme"
-      themes={["dark", "light"]}
-    >
-      <ThemeCookieBridge />
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
       {children}
-    </NextThemesProvider>
+    </ThemeContext.Provider>
   );
 }
 
-export { useTheme };
+export function useTheme() {
+  return useContext(ThemeContext);
+}
