@@ -17,7 +17,8 @@ test("canonical theme tokens match the design contract", () => {
     "#b1a6ff",
     "#cfc6ff",
     "#f0127f",
-    "#7CB342",
+    "#10b981",
+    "#059669",
     "#f59e0b",
     "#d97757",
     "#09090b",
@@ -98,5 +99,32 @@ test("legacy paper, navy, and teal brand literals do not re-enter web source", (
   for (const file of sourceFiles(join(root, "src"))) {
     const content = readFileSync(file, "utf8");
     assert.equal(forbidden.test(content), false, `${file} contains a superseded brand literal`);
+  }
+});
+
+test("every muted text level stays readable on every surface in both themes", () => {
+  const luminance = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string): number => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const theme of ["light", "dark"]) {
+    const start = design.indexOf(`\n  ${theme}:\n`);
+    const end = theme === "light" ? design.indexOf("\n  dark:\n") : design.indexOf("\nelevation:");
+    const block = design.slice(start, end);
+    const color = (name: string): string => {
+      const match = block.match(new RegExp(`^ {4}${name}: "(#[0-9a-fA-F]{6})"`, "m"));
+      assert.ok(match, `${theme} defines ${name}`);
+      return match[1];
+    };
+    const surfaces = ["background", "canvas-deep", "surface-elevated", "surface-muted", "surface-subtle"].map(color);
+    for (const level of ["muted", "muted-light", "muted-faint"]) {
+      for (const surface of surfaces) {
+        assert.ok(contrast(color(level), surface) >= 4.5, `${theme} ${level} on ${surface} is at least 4.5:1`);
+      }
+    }
   }
 });

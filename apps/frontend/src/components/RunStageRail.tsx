@@ -12,7 +12,7 @@ export type StageApproval = "approved" | "rejected" | "waiting";
 
 const DOT: Record<StageState, string> = {
   done: "bg-[var(--success)]",
-  current: "bg-[var(--warning)]",
+  current: "bg-[var(--warning-fg)]",
   upcoming: "bg-[var(--muted-foreground-3)]",
   blocked: "bg-[var(--destructive)]",
 };
