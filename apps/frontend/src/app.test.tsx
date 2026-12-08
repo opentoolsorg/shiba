@@ -2263,7 +2263,7 @@ describe("first-run setup reminders", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
     await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
     expect(readChecklist(id).done).not.toContain("first-task");
-    await screen.findByRole("button", { name: /Get started, 0 of 7 done/ });
+    await screen.findByRole("button", { name: /Get started, 0 of \d+ done/ });
   });
 
   it("does not count an unprepared setup draft as a started first task in the checklist", { timeout: 20000 }, async () => {

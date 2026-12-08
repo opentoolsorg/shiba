@@ -60,15 +60,6 @@ export function markChecklistDone(scope: string, id: ChecklistItemId) {
   writeChecklist(scope, { ...current, enabled, done: [...new Set<ChecklistItemId>([...current.done, id])] });
 }
 
-/** Clicking is not the only way an item completes: real workspace state counts too. */
-export function markChecklistDone(scope: string, id: ChecklistItemId) {
-  const current = readChecklist(scope);
-  // Completing a real setup step surfaces the remaining steps; a dismissed checklist stays hidden.
-  const enabled = current.dismissed ? current.enabled : true;
-  if (current.done.includes(id) && enabled === current.enabled) return;
-  writeChecklist(scope, { ...current, enabled, done: [...new Set<ChecklistItemId>([...current.done, id])] });
-}
-
 export function checklistVisible(state: ChecklistState, derivedDone: readonly ChecklistItemId[], items: readonly typeof CHECKLIST_ITEMS[number][] = CHECKLIST_ITEMS): boolean {
   const done = new Set([...state.done, ...derivedDone]);
   return state.enabled && !state.dismissed && items.some((item) => !done.has(item.id));
