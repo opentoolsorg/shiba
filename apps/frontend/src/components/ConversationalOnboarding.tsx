@@ -69,7 +69,8 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
   });
   const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLElement>(null);
   const resumeGeneration = useRef(0);
   const [sources, setSources] = useState<MemorySource[]>([]);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
@@ -97,14 +98,14 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
     setInput(savedInput);
     if (savedInput) setFirstChoice({ scope: draftScope, area: "task" });
     setRoleQuery("");
-    inputRef.current?.focus();
-    endRef.current?.scrollIntoView?.({ block: "end", behavior: "auto" });
   // Saved answer changes must not replace unsent input on a background refresh.
   }, [scope, step, draftScope]);
 
   useEffect(() => {
-    if (!showChoices) inputRef.current?.focus();
-  }, [showChoices]);
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = questionRef.current?.offsetTop ?? 0;
+    if (!showChoices) inputRef.current?.focus({ preventScroll: true });
+  }, [showChoices, step]);
 
   useEffect(() => {
     const generation = ++resumeGeneration.current;
@@ -198,7 +199,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
         <div><h1 className="text-base font-semibold text-[var(--fg)]">{showChoices ? "What would you like to do first?" : "Let’s shape your first task"}</h1><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{showChoices ? "Choose where to begin. Work still requires your approval." : "A saved brief first. You decide when work starts."}</p></div>
         <div className="flex gap-2"><button type="button" disabled={busy} onClick={onLegacyGuide} className={BUTTON}>Advanced setup guide</button><button type="button" disabled={busy} onClick={() => { void leave(); }} className={BUTTON}>Skip setup</button></div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+      <div ref={transcriptRef} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
           {showChoices ? <section aria-label="First-run choices" className="flex flex-col gap-3">
             <p className="text-sm text-[var(--muted-foreground-2)]">These choices open setup or help you draft a task. Choosing does not connect an app, configure an employee, start work, or grant approval.</p>
@@ -225,7 +226,7 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
               </article>
             ))}
           </div>
-          <article aria-label={`Current question: ${current.label}`} className="flex flex-col gap-3">
+          <article ref={questionRef} aria-label={`Current question: ${current.label}`} className="flex flex-col gap-3 pt-2">
             <h2 id="setup-current-question" className="text-base font-medium text-[var(--fg)]"><span className="mr-2 font-semibold">Shiba</span>{current.question}</h2>
             {step !== "review" && stepChoices.length ? <div role="group" className="flex flex-wrap gap-2" aria-label="Suggested answers">
               {stepChoices.map((choice) => <button key={choice} type="button" disabled={busy || Boolean(pending)} onClick={() => saveAnswer(choice)} className={BUTTON}>{choice}</button>)}
@@ -283,7 +284,6 @@ export function ConversationalOnboarding({ progress, onUpdate, onResume, onRefre
               }} className={BUTTON}>Edit answer</button> : null}<button type="button" disabled={busy} onClick={() => { if (pendingIsAnswer && pending.scope) writeDraft(pending.scope, ""); setPending(null); setError(null); setConflict(false); setInput(answerFor(draft, step)); }} className={BUTTON}>Use saved setup</button></div></> : <button type="button" disabled={busy} onClick={() => { void onRefresh().then(() => setError(null)).catch(() => setError("Saved setup still could not be loaded.")); }} className={`${BUTTON} mt-3`}>Retry loading setup</button>}
             <button type="button" disabled={busy} onClick={onClose} className="mt-3 block text-xs underline">Leave without saving</button>
           </section> : null}
-          <div ref={endRef} />
         </div>
       </div>
       <footer className="shrink-0 border-t border-[var(--border-1)] bg-[var(--bg)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
