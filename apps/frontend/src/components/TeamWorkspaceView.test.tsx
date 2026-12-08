@@ -263,6 +263,7 @@ describe("team workspace settings", () => {
       const key = localStorage.key(index);
       expect(key === null ? null : localStorage.getItem(key)).not.toContain("raw-token");
     }
+
     await waitFor(() =>
       expect(
         (

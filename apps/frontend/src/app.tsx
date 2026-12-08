@@ -1964,6 +1964,12 @@ export function App(): React.JSX.Element {
     },
     [checklistScope, draftTaskPrepared, updateFirstRunProgress],
   );
+  // Closing setup without finishing or skipping is still an abandon for now: the checklist
+  // carries the remaining steps, so closing must unlock it too.
+  const closeFirstRunSetup = useCallback(() => {
+    if (checklistScope) enableChecklist(checklistScope, draftTaskPrepared);
+    setShowFirstRun(false);
+  }, [checklistScope, draftTaskPrepared]);
   // Finishing setup (a prepared first task) or skipping it both earn the checklist.
   const draftPreparedAt = firstRunProgress?.draftTask?.preparedAt ?? null;
   useEffect(() => {
@@ -4884,7 +4890,7 @@ export function App(): React.JSX.Element {
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
-  if (firstRunProgress?.draftTask?.preparedAt != null || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
+  if (draftTaskPrepared || firstRunProgress?.firstSuccessfulRunAt) checklistDerived.push("first-task");
   if (firstRunProgress?.evidence?.connectedProvider === true || firstRunProgress?.connectionVerifiedAt != null) checklistDerived.push("provider");
   if (customAgentRecords.length > 0 || (firstRunProgress?.draftTask?.employeeId && firstRunProgress?.draftTask?.employeeVersion != null)) checklistDerived.push("employee");
   // The desktop step is already satisfied inside the shell or once any computer is paired.
@@ -5266,13 +5272,9 @@ export function App(): React.JSX.Element {
                       }
                     : undefined
                 }
-                onClose={() => {
-                  enableTeamChecklist(false);
-                  setShowFirstRun(false);
-                }}
+                onClose={closeFirstRunSetup}
                 onOpenRooms={() => {
-                  enableTeamChecklist(false);
-                  setShowFirstRun(false);
+                  closeFirstRunSetup();
                   openView("threads");
                 }}
               />
@@ -5371,7 +5373,7 @@ export function App(): React.JSX.Element {
                   }
                 }}
                 onOpenReview={() => {
-                  setShowFirstRun(false);
+                  closeFirstRunSetup();
                   openView("threads");
                 }}
                 taskStage={
@@ -5382,7 +5384,7 @@ export function App(): React.JSX.Element {
                     onResume={resumeFirstRunProgress}
                     onRefresh={refreshFirstRunProgress}
                     onDismiss={dismissOutcomeSetup}
-                    onClose={() => setShowFirstRun(false)}
+                    onClose={closeFirstRunSetup}
                     onNavigate={(view) => {
                       if (view === "memory") setMemoryView("sources");
                       openView(view);

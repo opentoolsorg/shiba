@@ -2539,6 +2539,7 @@ describe("first-run setup reminders", () => {
     delete window.shibaDesktop;
   });
 
+
   it("opens an offered review directly even when the saved position is earlier", async () => {
     const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
     const updates = installProgress({ draftTask: { ...reviewReadyDraft, currentStep: "name" } });

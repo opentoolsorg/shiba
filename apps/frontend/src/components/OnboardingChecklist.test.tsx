@@ -102,4 +102,5 @@ describe("OnboardingChecklist", () => {
     markChecklistDone("acct", "invite");
     expect(readChecklist("acct").done).toEqual(["invite"]);
   });
+
 });
