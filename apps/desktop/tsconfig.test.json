@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vitest*.mts"]
+  "include": ["src/**/*.ts", "scripts/**/*.cts", "test/**/*.ts", "test/**/*.cts", "vitest*.mts"]
 }

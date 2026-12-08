@@ -61,7 +61,7 @@ test("applyRemoteD1Migrations resolves the account id, invokes apply, and remove
       ],
     }`,
     );
-    const calls = [];
+    const calls: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const result = applyRemoteD1Migrations({
       cwd: dir,
       runner: () =>
@@ -71,8 +71,8 @@ test("applyRemoteD1Migrations resolves the account id, invokes apply, and remove
     });
     assert.equal(result.databaseId, "cccccccc-cccc-cccc-cccc-cccccccccccc");
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].args.slice(0, 5), ["exec", "wrangler", "d1", "migrations", "apply"]);
-    assert.equal(calls[0].env.CI, "1");
+    assert.deepEqual(calls[0]!.args.slice(0, 5), ["exec", "wrangler", "d1", "migrations", "apply"]);
+    assert.equal(calls[0]!.env.CI, "1");
     assert.equal(existsSync(result.config), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });

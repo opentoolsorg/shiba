@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const arg = (name) => {
+const arg = (name: string) => {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : undefined;
 };
@@ -56,7 +56,7 @@ const LOCAL_DEV_VARS = new Set([
 /** Alchemy deploy credentials — documented in `.env.schema`, not wrangler `.dev.vars`. */
 const SCHEMA_SENSITIVE_SKIP = new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]);
 
-function collectEnvOptionalFields(text) {
+function collectEnvOptionalFields(text: string) {
   const head = text.match(/export\s+interface\s+Env\s*(?:extends\s+[^{]+?)?\s*\{/);
   if (!head || head.index === undefined) throw new Error("no `export interface Env` found");
   const start = head.index + head[0].length - 1;
@@ -74,12 +74,12 @@ function collectEnvOptionalFields(text) {
   }
   if (end === -1) throw new Error("unbalanced braces in interface Env");
   const body = text.slice(start + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
-  const optional = new Set();
+  const optional = new Set<string>();
   let memberDepth = 0;
   let pending = "";
-  const takeMember = (seg) => {
+  const takeMember = (seg: string) => {
     const m = seg.match(/^\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\s*(\?)?\s*:/);
-    if (m && m[2] === "?") optional.add(m[1]);
+    if (m && m[2] === "?") optional.add(m[1]!);
   };
   for (const rawLine of body.split("\n")) {
     const line = rawLine.replace(/\/\/.*$/, "");
@@ -103,26 +103,26 @@ function collectEnvOptionalFields(text) {
   return optional;
 }
 
-function collectSchemaSensitiveKeys(text) {
-  const keys = new Set();
+function collectSchemaSensitiveKeys(text: string) {
+  const keys = new Set<string>();
   const lines = text.split("\n");
   let pendingSensitive = false;
   for (const line of lines) {
     if (line.includes("@sensitive")) pendingSensitive = true;
     const m = line.match(/^([A-Z][A-Z0-9_]+)=/);
     if (m) {
-      if (pendingSensitive && !SCHEMA_SENSITIVE_SKIP.has(m[1])) keys.add(m[1]);
+      if (pendingSensitive && !SCHEMA_SENSITIVE_SKIP.has(m[1]!)) keys.add(m[1]!);
       pendingSensitive = false;
     }
   }
   return keys;
 }
 
-function collectExampleKeys(text) {
-  const keys = new Set();
+function collectExampleKeys(text: string) {
+  const keys = new Set<string>();
   for (const line of text.split("\n")) {
     const m = line.match(/^(?:#\s*)?([A-Z][A-Z0-9_]+)=/);
-    if (m) keys.add(m[1]);
+    if (m) keys.add(m[1]!);
   }
   return keys;
 }
@@ -135,7 +135,7 @@ try {
   exampleText = readFileSync(examplePath, "utf8");
   schemaText = readFileSync(schemaPath, "utf8");
 } catch (err) {
-  console.error(`check-dev-vars-example: ${err.message}`);
+  console.error(`check-dev-vars-example: ${(err as Error).message}`);
   process.exit(1);
 }
 

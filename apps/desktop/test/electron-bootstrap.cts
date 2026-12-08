@@ -1,12 +1,18 @@
 // Keep native smoke tests out of the user's profile and OS protocol settings,
 // and answer notifications locally so the click path runs without a desktop
 // notification service. Nothing here ships in the packaged app.
-const path = require("node:path");
-const electron = require("electron");
+const path: typeof import("node:path") = require("node:path");
+const electron: typeof import("electron") = require("electron");
 const { app } = electron;
 
+declare global {
+  var __protocolRegistrations: number;
+  var __notifications: Electron.Notification[];
+  var __notificationClicks: number;
+}
+
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: direct native tests bypass Turbo caching.
-app.setPath("userData", process.env.SHIBA_DESKTOP_TEST_USER_DATA);
+app.setPath("userData", process.env.SHIBA_DESKTOP_TEST_USER_DATA as string);
 globalThis.__protocolRegistrations = 0;
 app.setAsDefaultProtocolClient = () => {
   globalThis.__protocolRegistrations += 1;

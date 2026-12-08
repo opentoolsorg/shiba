@@ -316,6 +316,33 @@ process.exit(child.status ?? 1);
     expect(out.status, out.stderr).toBe(0);
   });
 
+  it("dev creates the gitignored Worker assets directory when it is missing", () => {
+    const dir = mkdtempSync(join(tmpdir(), "shiba-dev-assets-"));
+    const lib = join(ROOT, "scripts", "shiba-dev-lib.ts");
+    expect(existsSync(join(dir, "app-public"))).toBe(false);
+    const out = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        `import { ensureWorkerAssetsDir } from ${JSON.stringify(lib)};
+ensureWorkerAssetsDir(${JSON.stringify(dir)});
+ensureWorkerAssetsDir(${JSON.stringify(dir)});`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(out.status, out.stderr).toBe(0);
+    expect(existsSync(join(dir, "app-public"))).toBe(true);
+  });
+
+  it("pnpm dev entry points create the assets directory wrangler.jsonc points at", () => {
+    const wrangler = readFileSync(join(ROOT, "apps", "backend", "wrangler.jsonc"), "utf8");
+    expect(wrangler).toContain('"directory": "../../app-public"');
+    for (const script of ["local-dev.ts", "shiba.ts"]) {
+      expect(readFileSync(join(ROOT, "scripts", script), "utf8")).toContain("ensureWorkerAssetsDir(");
+    }
+  });
+
   it("merge dev vars mints only missing AUTO_GENERATE keys", () => {
     const dir = mkdtempSync(join(tmpdir(), "shiba-dev-"));
     const example = join(dir, ".dev.vars.example");

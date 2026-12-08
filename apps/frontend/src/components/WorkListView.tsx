@@ -16,6 +16,16 @@ export const WORK_LIST_GROUPS: readonly { id: WorkListGroup; label: string }[] =
   { id: "done", label: "Done" },
 ];
 
+/** A failed outcome is its own state in the product contract, never "awaiting review". Personal Work shows it as a separate group. */
+export type WorkStatusGroup = WorkListGroup | "failed";
+
+/** Run and thread statuses that end in failure: the contract's "error or unknown" plus aborted. */
+const FAILED_STATUSES: ReadonlySet<string> = new Set(["error", "failed", "aborted", "unknown"]);
+
+export function isFailedStatus(status: string | undefined): boolean {
+  return status !== undefined && FAILED_STATUSES.has(status.toLowerCase().replace(/[\s-]/g, "_"));
+}
+
 /** Maps the server's run-oriented status onto the five planning groups. */
 export function workListGroup(status: string): WorkListGroup {
   switch (status.toLowerCase().replace(/[\s-]/g, "_")) {
@@ -42,7 +52,7 @@ export function WorkStatusIcon({
   group,
   className = "size-4",
 }: {
-  group: WorkListGroup;
+  group: WorkStatusGroup;
   className?: string;
 }): JSX.Element {
   return (
@@ -75,6 +85,11 @@ export function WorkStatusIcon({
         <g className="stroke-[var(--accent)] fill-[var(--accent)]">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <circle cx="8" cy="8" r="2.5" stroke="none" />
+        </g>
+      ) : group === "failed" ? (
+        <g className="stroke-[var(--destructive)]">
+          <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
+          <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" fill="none" strokeWidth="1.5" strokeLinecap="round" />
         </g>
       ) : (
         <g>

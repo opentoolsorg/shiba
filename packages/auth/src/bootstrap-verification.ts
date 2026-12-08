@@ -31,6 +31,46 @@ function provenance(accountId: string, email: string) {
     WHERE u.id=? AND lower(trim(u.email))=? AND p.email=? AND p.kind='bootstrap'
     AND p.invitation_id IS NULL AND p.workspace_id IS NULL AND u.emailVerified=0)`, values: [accountId, email, email] };
 }
+function verificationUrl(canonical: string, token: string): string {
+  const url = new URL("/app/?verify=bootstrap", canonical); url.hash = new URLSearchParams({ bootstrapVerification: token }).toString();
+  return url.href;
+}
+/** Mints and records one challenge, subject to the per-account resend limits (one per minute, five per hour). */
+async function mintChallenge(
+  env: VerificationEnv, canonical: string, account: { accountId: string; email: string }, guard: { sql: string; values: unknown[] },
+): Promise<{ token: string; tokenHash: string } | "limited" | "unavailable"> {
+  const nonce = crypto.randomUUID();
+  const [{ createEmailVerificationToken }, { verifyJWT }] = await Promise.all([import("better-auth/api"), import("better-auth/crypto")]);
+  const token = await createEmailVerificationToken(env.BETTER_AUTH_SECRET, account.email, undefined, 3600,
+    { shibaPurpose: PURPOSE, shibaAccountId: account.accountId, shibaNonce: nonce, shibaOrigin: canonical });
+  const signed = await verifyJWT<TokenPayload>(token, env.BETTER_AUTH_SECRET);
+  if (!signed || !Number.isSafeInteger(signed.exp)) return "unavailable";
+  const expiresAt = signed.exp * 1000;
+  const tokenHash = await hash(token), now = Date.now();
+  const inserted = await env.AGENT_AUDIT.prepare(`INSERT INTO shiba_auth_bootstrap_challenges(token_hash,account_id,email,nonce,origin,expires_at,created_at,consumed_at)
+    SELECT ?,?,?,?,?,?,?,NULL WHERE ${guard.sql}
+    AND NOT EXISTS(SELECT 1 FROM shiba_auth_bootstrap_challenges WHERE account_id=? AND created_at>?)
+    AND (SELECT COUNT(*) FROM shiba_auth_bootstrap_challenges WHERE account_id=? AND created_at>?)<5`)
+    .bind(tokenHash, account.accountId, account.email, nonce, canonical, expiresAt, now, ...guard.values, account.accountId, now - 60_000, account.accountId, now - 3600_000).run();
+  return inserted.meta.changes === 1 ? { token, tokenHash } : "limited";
+}
+
+/**
+ * Sends the bootstrap verification link for an account that has no session, for
+ * Better Auth's send-verification-email path. Only an unverified, exact bootstrap
+ * account receives a link, and only at its own address. A rate-limited request is
+ * a quiet no-op so callers cannot tell whether an address belongs to an account.
+ */
+export async function sendBootstrapVerificationLink(
+  env: VerificationEnv, adapter: BootstrapVerificationAdapter | undefined, account: { accountId: string; email: string },
+): Promise<void> {
+  const canonical = origin(env);
+  if (!canonical || !adapter?.enabled) throw new Error("Bootstrap verification is unavailable.");
+  const minted = await mintChallenge(env, canonical, account, provenance(account.accountId, account.email));
+  if (minted === "unavailable") throw new Error("Bootstrap verification is unavailable.");
+  if (minted === "limited") return;
+  await adapter.sendVerificationEmail({ email: account.email, url: verificationUrl(canonical, minted.token) });
+}
 function identityGuard(identity: BootstrapVerificationIdentity) {
   const current = provenance(identity.accountId, identity.email);
   return { sql: `${current.sql} AND EXISTS(SELECT 1 FROM "session" s WHERE s.id=? AND s.userId=? AND
@@ -110,25 +150,15 @@ export async function handleBootstrapVerification(
   const body = await readBody(request);
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1 || !("expectedSnapshot" in body) || body.expectedSnapshot !== expectedSnapshot) return failure(409);
   if (identity.emailVerified) return response({ sent: false, emailVerified: true });
-  const nonce = crypto.randomUUID();
-  const [{ createEmailVerificationToken }, { verifyJWT }] = await Promise.all([import("better-auth/api"), import("better-auth/crypto")]);
-  const token = await createEmailVerificationToken(env.BETTER_AUTH_SECRET, identity.email, undefined, 3600,
-    { shibaPurpose: PURPOSE, shibaAccountId: identity.accountId, shibaNonce: nonce, shibaOrigin: canonical });
-  const signed = await verifyJWT<TokenPayload>(token, env.BETTER_AUTH_SECRET);
-  if (!signed || !Number.isSafeInteger(signed.exp)) return failure(503);
-  const expiresAt = signed.exp * 1000;
-  const tokenHash = await hash(token), now = Date.now(), guard = identityGuard(identity);
-  const inserted = await env.AGENT_AUDIT.prepare(`INSERT INTO shiba_auth_bootstrap_challenges(token_hash,account_id,email,nonce,origin,expires_at,created_at,consumed_at)
-    SELECT ?,?,?,?,?,?,?,NULL WHERE ${guard.sql}
-    AND NOT EXISTS(SELECT 1 FROM shiba_auth_bootstrap_challenges WHERE account_id=? AND created_at>?)
-    AND (SELECT COUNT(*) FROM shiba_auth_bootstrap_challenges WHERE account_id=? AND created_at>?)<5`)
-    .bind(tokenHash, identity.accountId, identity.email, nonce, canonical, expiresAt, now, ...guard.values, identity.accountId, now - 60_000, identity.accountId, now - 3600_000).run();
-  if (inserted.meta.changes !== 1) return response({ error: "Verification is unavailable or was requested recently. Reload the account status and wait one minute before resending." }, 429);
+  const guard = identityGuard(identity);
+  const minted = await mintChallenge(env, canonical, { accountId: identity.accountId, email: identity.email }, guard);
+  if (minted === "unavailable") return failure(503);
+  if (minted === "limited") return response({ error: "Verification is unavailable or was requested recently. Reload the account status and wait one minute before resending." }, 429);
+  const { token, tokenHash } = minted;
   const current = await currentIdentity();
   if (!current || current.emailVerified || await snapshot(current) !== expectedSnapshot || !await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${guard.sql}
     AND EXISTS(SELECT 1 FROM shiba_auth_bootstrap_challenges WHERE token_hash=? AND consumed_at IS NULL AND expires_at>${CLOCK})`).bind(...guard.values, tokenHash).first()) return failure(409);
-  const verification = new URL("/app/?verify=bootstrap", canonical); verification.hash = new URLSearchParams({ bootstrapVerification: token }).toString();
-  try { await adapter!.sendVerificationEmail({ email: identity.email, url: verification.href }); }
+  try { await adapter!.sendVerificationEmail({ email: identity.email, url: verificationUrl(canonical, token) }); }
   catch { return response({ error: "Verification delivery could not be confirmed. Check your email before requesting a new link." }, 503); }
   return response({ sent: true });
 }

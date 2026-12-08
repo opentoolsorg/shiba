@@ -1,11 +1,13 @@
-const connection = document.querySelector<any>("#connection");
-const stateText = document.querySelector<any>("#state");
-const approvals = document.querySelector<any>("#approvals");
-const stop = document.querySelector<any>("#stop");
-const connectActive = document.querySelector<any>("#connect-active");
-let panelPort: any = null;
+type PanelState = { origin?: string | null; stoppedAt?: number; hostApprovals?: string[] };
+
+const connection = document.querySelector("#connection") as HTMLParagraphElement;
+const stateText = document.querySelector("#state") as HTMLParagraphElement;
+const approvals = document.querySelector("#approvals") as HTMLUListElement;
+const stop = document.querySelector("#stop") as HTMLButtonElement;
+const connectActive = document.querySelector("#connect-active") as HTMLButtonElement;
+let panelPort: chrome.runtime.Port | null = null;
 function connectPanel() {
-  let port;
+  let port: chrome.runtime.Port;
   try { port = chrome.runtime.connect({ name: "shiba.panel" }); } catch { return; }
   panelPort = port;
   port.onDisconnect.addListener(() => {
@@ -15,12 +17,12 @@ function connectPanel() {
 }
 connectPanel();
 async function render() {
-  const response = await chrome.runtime.sendMessage({ type: "shiba.panel.state" }).catch(() => null);
+  const response = await chrome.runtime.sendMessage({ type: "shiba.panel.state" }).catch(() => null) as PanelState | null;
   connection.textContent = response?.origin ? `Connected bridge: ${response.origin}` : "Not connected. Open Shiba in this Chrome profile and use browser lookup in Chat.";
   stateText.textContent = response?.stoppedAt ? `Stopped at ${new Date(response.stoppedAt).toLocaleTimeString()}.` : "Ready. The agent cannot act without your Shiba Chat request.";
   approvals.textContent = "";
   const prefix = response?.origin ? `host:${response.origin}:` : "";
-  const entries = (response?.hostApprovals ?? []).filter((key: any) => prefix && key.startsWith(prefix)).map((key: any) => key.slice(prefix.length)).sort();
+  const entries = (response?.hostApprovals ?? []).filter((key) => prefix && key.startsWith(prefix)).map((key) => key.slice(prefix.length)).sort();
   if (!entries.length) {
     const li = document.createElement("li"); li.textContent = "No hosts approved."; approvals.append(li);
   }

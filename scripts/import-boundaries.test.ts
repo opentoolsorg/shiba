@@ -5,9 +5,9 @@ import { ESLint } from "eslint";
 
 const eslint = new ESLint({ cwd: new URL("..", import.meta.url).pathname });
 
-async function restricted(filePath, code) {
+async function restricted(filePath: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath });
-  return result.messages
+  return result!.messages
     .filter((m) => m.ruleId === "no-restricted-imports" || m.ruleId === "no-restricted-syntax")
     .map((m) => m.message);
 }
@@ -82,14 +82,14 @@ test("portable client packages reject cloudflare imports and DOM globals", async
     { filePath: "packages/app-core/src/example.ts" },
   );
   assert.ok(
-    cloudflare.messages.some(
+    cloudflare!.messages.some(
       (m) => m.ruleId === "no-restricted-imports" || m.ruleId === "no-restricted-syntax",
     ),
   );
   const [dom] = await eslint.lintText("export const title = window.document.title;\n", {
     filePath: "packages/shared/src/example.ts",
   });
-  assert.ok(dom.messages.some((m) => m.ruleId === "no-restricted-globals"));
+  assert.ok(dom!.messages.some((m) => m.ruleId === "no-restricted-globals"));
   for (const source of [
     "new EventSource(\"https://example.test\");",
     "sessionStorage.getItem(\"token\");",
@@ -98,13 +98,13 @@ test("portable client packages reject cloudflare imports and DOM globals", async
     const [restricted] = await eslint.lintText(`export const value = ${source}\n`, {
       filePath: "packages/app-core/src/example.ts",
     });
-    assert.ok(restricted.messages.some((m) => m.ruleId === "no-restricted-globals"), source);
+    assert.ok(restricted!.messages.some((m) => m.ruleId === "no-restricted-globals"), source);
   }
   const [clean] = await eslint.lintText('export const title = "portable";\n', {
     filePath: "packages/shared/src/example.ts",
   });
   assert.deepEqual(
-    clean.messages.filter(
+    clean!.messages.filter(
       (m) =>
         m.ruleId === "no-restricted-imports" ||
         m.ruleId === "no-restricted-syntax" ||

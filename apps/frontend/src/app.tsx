@@ -99,7 +99,7 @@ import {
   type JourneyRun,
   OnboardingJourney,
 } from "./components/OnboardingJourney";
-import { detectSetupSteps, OnboardingModal } from "./components/OnboardingModal";
+import { OnboardingModal } from "./components/OnboardingModal";
 import { OnboardingNudgeBanner } from "./components/OnboardingNudgeBanner";
 import { OnboardingNudgePopup } from "./components/OnboardingNudgePopup";
 import { OperationalInboxView } from "./components/OperationalInboxView";
@@ -592,7 +592,6 @@ function mergedNavTarget(target: string, preservedSearch = "", preservedHash = "
   return `${pathname}${query ? `?${query}` : ""}${preservedHash}`;
 }
 
-const SETUP_TOTAL_STEPS = 6;
 const ANALYTICS_RUN_PARAM = "inspectRun";
 
 const STARTER_TEMPLATES = [
@@ -879,7 +878,6 @@ export function App(): React.JSX.Element {
   // (search text, selected thread, drafts) survives nav switches.
   const [inboxMounted, setInboxMounted] = useState(mainView === "inbox");
   if (mainView === "inbox" && !inboxMounted) setInboxMounted(true);
-  const [setupDone, setSetupDone] = useState<number | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const openRunInAnalytics = useCallback(
     (runId: string) => {
@@ -1745,7 +1743,7 @@ export function App(): React.JSX.Element {
     loading: customAgentsLoading,
     error: customAgentsError,
   } = useCustomAgentOptions(
-    signedIn && workspaceAuthorityReady && !teamDirectory.error,
+    signedIn && workspaceAuthorityReady && !teamDirectory.error && (!restrictedTeamMember || Boolean(teamWorkspaceId)),
     teamWorkspaceId || undefined,
     orchestratorName ?? undefined,
   );
@@ -1928,19 +1926,6 @@ export function App(): React.JSX.Element {
       document.removeEventListener("visibilitychange", recheck);
     };
   }, [privateDataEnabled, refreshProviderReadiness]);
-  // Header setup pill: count deployment-proven steps only after whoami.
-  useEffect(() => {
-    if (showOnboardingModal || !privateDataEnabled) return;
-    let cancelled = false;
-    detectSetupSteps()
-      .then((found) => {
-        if (!cancelled) setSetupDone(found.size);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [showOnboardingModal, privateDataEnabled]);
   // First-run progress belongs to the authenticated account; activation also
   // requires an explicitly approved artifact, not just setup dismissal/run completion.
   const [showFirstRun, setShowFirstRun] = useState(false);
@@ -1966,7 +1951,11 @@ export function App(): React.JSX.Element {
   } | null>(null);
   const nudgeScope = useRef("");
   nudgeScope.current = JSON.stringify([orchestratorName, teamWorkspaceId, privateDataEnabled]);
-  const nudgeStatus = firstRunProgress ? deriveOnboardingStatus(firstRunProgress) : null;
+  const nativePersonalSetup = authMode === "better-auth" && privateDataEnabled;
+  const nudgeStatus = nativePersonalSetup && firstRunProgress ? deriveOnboardingStatus(firstRunProgress) : null;
+  const requiredSetupSteps = nudgeStatus?.steps.filter((step) => !step.optional) ?? [];
+  const setupTotal = requiredSetupSteps.length;
+  const setupDone = nudgeStatus ? setupTotal - nudgeStatus.remaining.length : null;
   const nudgeVisible =
     authMode === "better-auth" &&
     privateDataEnabled &&
@@ -2004,6 +1993,10 @@ export function App(): React.JSX.Element {
   const refreshFirstRunProgress = useCallback(async (): Promise<void> => {
     await firstRunProgressClient.current?.read();
   }, []);
+  const refreshSetupAfterProviderChange = useCallback(() => {
+    refreshProviderReadiness();
+    if (nativePersonalSetup) void refreshFirstRunProgress().catch(() => {});
+  }, [nativePersonalSetup, refreshFirstRunProgress, refreshProviderReadiness]);
   const updateFirstRunProgress = useCallback((body: FirstRunProgressUpdate): Promise<void> => {
     return (
       firstRunProgressClient.current?.update(body) ??
@@ -2197,6 +2190,7 @@ export function App(): React.JSX.Element {
       return;
     }
     firstRunProgressClient.current?.reset();
+    setFirstRunProgress(null);
     setFirstRunProgressOwner(orchestratorName);
     setNudgeSession({
       owner: orchestratorName,
@@ -4863,18 +4857,20 @@ export function App(): React.JSX.Element {
         }}
       />
     );
-  } else if (mainView === "providers") {
-    // Providers is a Settings view: show the Settings panel; picking another section opens Settings there.
+  } else if (mainView === "providers" || mainView === "remote") {
+    // Providers and Remote Access are Settings views: keep the Settings panel; picking a section opens Settings there.
     destinationPanel = (
       <SettingsPanel
         {...panelProps}
-        active="providers"
+        active={mainView}
+        activeView={mainView}
         onSelect={(section) => {
-          if (section === "providers") return;
+          if (section === mainView) return;
           setSettingsSection(section);
           openView("settings");
         }}
         onBack={() => openView(DEFAULT_VIEW)}
+        onNavigate={openView}
       />
     );
   } else if (mainView === "inbox") {
@@ -5064,10 +5060,18 @@ export function App(): React.JSX.Element {
     return true;
   });
   // One checklist rendering for both rails; the mobile sheet skips the floating tip, which would cover its footer controls.
-  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => (
+  const renderOnboardingChecklist = (tipEnabled: boolean, closeSheetOnOpen = false) => nativePersonalSetup && setupDone === null ? null : (
     <OnboardingChecklist
       scope={checklistScope}
       derivedDone={checklistDerived}
+      firstRun={setupDone === null ? undefined : {
+        done: setupDone,
+        steps: requiredSetupSteps,
+        onOpenStep: (step) => {
+          if (closeSheetOnOpen) setMobileNavOpen(false);
+          void resumeNudgeStep(step);
+        },
+      }}
       onOpenItem={(id) => {
         if (closeSheetOnOpen) setMobileNavOpen(false);
         openChecklistItem(id);
@@ -5119,7 +5123,7 @@ export function App(): React.JSX.Element {
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
         setupDone={setupDone}
-        setupTotal={SETUP_TOTAL_STEPS}
+        setupTotal={setupTotal}
         onOpenSetup={openFirstRun}
         onOpenShortcuts={() => setShowShortcutsModal(true)}
         accountEmail={orchestratorName}
@@ -5186,7 +5190,7 @@ export function App(): React.JSX.Element {
               onToggleTheme={toggleTheme}
               activeSandboxCount={activeSandboxCount}
               setupDone={setupDone}
-              setupTotal={SETUP_TOTAL_STEPS}
+              setupTotal={setupTotal}
               onOpenSetup={() => {
                 setMobileNavOpen(false);
                 openFirstRun();
@@ -6106,7 +6110,7 @@ export function App(): React.JSX.Element {
                               : "ok"
                         }
                         setupDone={setupDone}
-                        setupTotal={SETUP_TOTAL_STEPS}
+                        setupTotal={setupTotal}
                         onOpenSetup={() => {
                           setMobileSessionsOpen(false);
                           openFirstRun();
@@ -7158,7 +7162,7 @@ export function App(): React.JSX.Element {
                 </section>
               ) : (
                 <ProvidersView
-                  onProviderStateChanged={refreshProviderReadiness}
+                  onProviderStateChanged={refreshSetupAfterProviderChange}
                   onOpenSettings={(section) => {
                     setSettingsSection(section);
                     openView("settings");
@@ -7240,6 +7244,7 @@ export function App(): React.JSX.Element {
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
+                    workspaceRole={teamWorkspace?.membership.role}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
                       orchestratorName

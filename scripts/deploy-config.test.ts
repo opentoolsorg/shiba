@@ -102,7 +102,7 @@ test("signed archive downloads reach Worker authentication without bypassing art
   const stack = readFileSync(new URL("../alchemy.run.ts", import.meta.url), "utf8");
   const source = stack.match(/export const ACCESS_BYPASS_PATHS = \[([\s\S]*?)\];/)?.[1];
   assert.ok(source);
-  const paths = [...source.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  const paths = [...source.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
   assert.ok(paths.includes("/api/artifacts/download"));
   assert.ok(!paths.some((path) => path !== "/api/artifacts/download" && path.startsWith("/api/artifacts")));
   assert.ok(!paths.some((path) => path.startsWith("/api/slack-canvas") || path.startsWith("/slack-canvas")));

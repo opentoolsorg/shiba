@@ -6,9 +6,9 @@
     "composite": false,
     "emitDeclarationOnly": false,
     "noEmit": true,
-    "strict": false,
-    "noImplicitAny": false,
-    "noUncheckedIndexedAccess": false
+    "incremental": true,
+    "tsBuildInfoFile": "../.turbo/typecheck/extensions.tsbuildinfo",
+    "strict": true
   },
   "include": ["*/*.ts", "chrome.d.ts"],
   "exclude": ["*/test/**"]

@@ -73,6 +73,7 @@ function markdownSearchText(text: string): string {
 
 export async function extractText(bytes: Uint8Array, mime: string, env: Env): Promise<string> {
   const lower = mime.toLowerCase();
+  if (lower.startsWith("image/")) return "";
   if (lower.startsWith("text/") || lower === "application/json") {
     const decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     return lower === "text/markdown" ? markdownSearchText(decoded) : decoded;
