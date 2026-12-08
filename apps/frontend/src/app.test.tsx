@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
-import { writeChecklist } from "./onboarding-checklist";
+import { readChecklist, writeChecklist } from "./onboarding-checklist";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
@@ -2241,6 +2241,29 @@ describe("first-run setup reminders", () => {
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
     expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
+  });
+
+  it("enables the team checklist when team setup is closed without a prepared task", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Set up a team task" }));
+    await screen.findByRole("heading", { name: "First task in Design team" });
+    expect(readChecklist(id).enabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Close setup" }));
+    await waitFor(() => expect(readChecklist(id).enabled).toBe(true));
+    expect(readChecklist(id).done).not.toContain("first-task");
+    await screen.findByRole("button", { name: /Get started, 0 of 7 done/ });
   });
 
   it("does not count an unprepared setup draft as a started first task in the checklist", { timeout: 20000 }, async () => {
