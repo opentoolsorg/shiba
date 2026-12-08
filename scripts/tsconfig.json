@@ -11,6 +11,8 @@
     "moduleDetection": "force"
   },
   "files": [
+    "../.cursor/skills/verify-shiba/scripts/github-stub.ts",
+    "../.cursor/skills/verify-shiba/scripts/seed-bot-panel.ts",
     "apply-remote-d1-migrations.test.ts",
     "apply-remote-d1-migrations.ts",
     "assemble-public.ts",

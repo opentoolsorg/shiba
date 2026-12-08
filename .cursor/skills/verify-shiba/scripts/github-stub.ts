@@ -4,14 +4,29 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+type StubCall = { method: string | undefined; url: string; body: string };
+type StubReview = { id: number; html_url: string; body: string; state: "COMMENTED" };
+type StubPull = {
+  node_id: string;
+  number: number;
+  html_url: string;
+  state: string;
+  merged: boolean;
+  title: string;
+  body: string;
+  mergeable: boolean;
+  head: { ref: string; sha: string };
+  base: { ref: string };
+};
+
 const port = Number(process.argv.includes("--port") ? process.argv[process.argv.indexOf("--port") + 1] : 8799);
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
-const calls = [];
-const reviews = [];
-const pulls = new Map();
-const blobs = [];
-const trees = [];
-const commits = [];
+const calls: StubCall[] = [];
+const reviews: StubReview[] = [];
+const pulls = new Map<number, StubPull>();
+const blobs: string[] = [];
+const trees: string[] = [];
+const commits: string[] = [];
 
 function snapshot() {
   return {
@@ -47,7 +62,7 @@ const server = createServer((req, res) => {
       return;
     }
     if (req.method === "POST" && /\/pulls\/\d+\/reviews$/.test(url)) {
-      const review = {
+      const review: StubReview = {
         id: reviews.length + 1,
         html_url: "https://github.com/mock/repo/pull/1#review-1",
         body,

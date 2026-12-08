@@ -1,4 +1,15 @@
 // Seeds two bots and two documents in the local D1 through the Worker APIs.
+type SeededFile = { id: string; name: string };
+type SeedConfig = {
+  name: string;
+  instructions: string;
+  harness: "opencode";
+  expectedDeliverables: string[];
+  libraryFileIds?: string[];
+};
+type SeededBot = { id: string; slug: string; version: number; config: SeedConfig };
+type SeedRequest = Omit<RequestInit, "headers"> & { headers?: Record<string, string> };
+
 const BASE = process.env.VERIFY_APP_URL ?? "http://localhost:8788";
 const ORIGIN = "http://localhost:8788";
 // Local dev identity: with no Access/better-auth configured, the dashboard is
@@ -11,28 +22,28 @@ const headers = (extra = {}) => ({
   ...extra,
 });
 
-async function json(path, init = {}) {
+async function json<T = unknown>(path: string, init: SeedRequest = {}) {
   const response = await fetch(`${BASE}${path}`, { ...init, headers: { ...headers(), ...(init.headers ?? {}) } });
-  const body = await response.json().catch(() => ({}));
+  const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(`${init.method ?? "GET"} ${path} -> ${response.status} ${JSON.stringify(body)}`);
-  return body;
+  return body as T;
 }
 
-async function ensureFile(name, mime, bytes, scope = "personal") {
-  const existing = await json(`/api/files?scope=${scope}`);
+async function ensureFile(name: string, mime: string, bytes: Uint8Array<ArrayBuffer>, scope = "personal") {
+  const existing = await json<{ files: SeededFile[] }>(`/api/files?scope=${scope}`);
   const found = existing.files.find((file) => file.name === name);
   if (found) return found;
   return upload(name, mime, bytes, scope);
 }
 
-async function ensureBot(slug, config) {
-  const listed = await json("/api/custom-agents");
+async function ensureBot(slug: string, config: SeedConfig) {
+  const listed = await json<{ agents: SeededBot[] }>("/api/custom-agents");
   const found = listed.agents.find((agent) => agent.slug === slug);
   if (!found) {
-    const created = await json("/api/custom-agents", { method: "POST", headers: headers(), body: JSON.stringify({ slug, config }) });
+    const created = await json<{ agent: SeededBot }>("/api/custom-agents", { method: "POST", headers: headers(), body: JSON.stringify({ slug, config }) });
     return created.agent;
   }
-  const updated = await json(`/api/custom-agents/${encodeURIComponent(found.id)}`, {
+  const updated = await json<{ agent: SeededBot }>(`/api/custom-agents/${encodeURIComponent(found.id)}`, {
     method: "PATCH",
     headers: headers(),
     body: JSON.stringify({ config, expectedVersion: found.version }),
@@ -40,8 +51,8 @@ async function ensureBot(slug, config) {
   return updated.agent;
 }
 
-async function upload(name, mime, bytes, scope = "personal") {
-  const begin = await json("/api/files/uploads", {
+async function upload(name: string, mime: string, bytes: Uint8Array<ArrayBuffer>, scope = "personal") {
+  const begin = await json<{ session: { sessionId: string; partSize: number } }>("/api/files/uploads", {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ action: "begin", name, mime, scope, folderId: null }),
@@ -54,7 +65,7 @@ async function upload(name, mime, bytes, scope = "personal") {
       `${BASE}/api/files/uploads?${new URLSearchParams({ scope, sessionId, partNumber: String(partNumber) })}`,
       { method: "POST", headers: headers({ "content-type": "application/octet-stream" }), body: chunk },
     );
-    const body = await response.json();
+    const body = await response.json() as { part: { etag: string } };
     if (!response.ok) throw new Error(`part ${partNumber} -> ${response.status} ${JSON.stringify(body)}`);
     parts.push({ partNumber, etag: body.part.etag });
   }
@@ -63,7 +74,7 @@ async function upload(name, mime, bytes, scope = "personal") {
     headers: headers(),
     body: JSON.stringify({ action: "complete", sessionId, parts }),
   });
-  const listed = await json(`/api/files?scope=${scope}`);
+  const listed = await json<{ files: SeededFile[] }>(`/api/files?scope=${scope}`);
   const created = listed.files.filter((file) => file.name === name).pop();
   if (!created) throw new Error(`uploaded ${name} but it is not listed`);
   return created;
