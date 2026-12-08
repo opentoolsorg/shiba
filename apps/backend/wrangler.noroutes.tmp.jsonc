@@ -144,7 +144,7 @@
   "containers": [
     {
       "class_name": "Sandbox",
-      "name": "shiba-ai-coworker-sandbox",
+      "name": "shiba-ai-coworker-sandbox-do",
       "image": "./Dockerfile",
       "instance_type": "standard-3",
       "max_instances": 5,
