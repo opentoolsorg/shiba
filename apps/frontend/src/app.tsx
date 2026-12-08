@@ -5096,6 +5096,24 @@ export function App(): React.JSX.Element {
     else if (id === "automations") openView("automations");
     else openView("remote");
   };
+  // Omit steps the viewer could never finish: automations and Remote Access pairing are
+  // personal-only, Slack installation is owner-only, invitations are owner/admin-only.
+  const checklistItems = orderChecklistItems(teamFirstChecklist).filter((item) => {
+    if (!teamWorkspaceId) return item.id !== "slack";
+    if (item.id === "automations" || item.id === "desktop") return false;
+    if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
+    if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
+    return true;
+  });
+  // One checklist element for both rails; the mobile sheet gets the same get-started presence.
+  const onboardingChecklist = (
+    <OnboardingChecklist
+      scope={checklistScope}
+      derivedDone={checklistDerived}
+      onOpenItem={openChecklistItem}
+      items={checklistItems}
+    />
+  );
   return (
     <AppShell
       activeView={mainView}
@@ -5132,22 +5150,7 @@ export function App(): React.JSX.Element {
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
-        checklist={
-          <OnboardingChecklist
-            scope={checklistScope}
-            derivedDone={checklistDerived}
-            onOpenItem={openChecklistItem}
-            // Omit steps the viewer could never finish: automations and Remote Access pairing are
-            // personal-only, Slack installation is owner-only, invitations are owner/admin-only.
-            items={orderChecklistItems(teamFirstChecklist).filter((item) => {
-              if (!teamWorkspaceId) return item.id !== "slack";
-              if (item.id === "automations" || item.id === "desktop") return false;
-              if (item.id === "slack") return teamWorkspace?.membership.role === "owner";
-              if (item.id === "invite") return teamWorkspace?.membership.role === "owner" || teamWorkspace?.membership.role === "admin";
-              return true;
-            })}
-          />
-        }
+        checklist={onboardingChecklist}
         pendingApprovalCount={
           teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
         }
@@ -5208,6 +5211,7 @@ export function App(): React.JSX.Element {
                 />
               }
               variant="sheet"
+              checklist={onboardingChecklist}
               onOpenRoster={() => {
                 openView("custom-agents");
                 setMobileNavOpen(false);
