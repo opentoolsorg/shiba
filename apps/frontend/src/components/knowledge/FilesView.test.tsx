@@ -449,7 +449,7 @@ describe("FilesView", () => {
     });
     vi.stubGlobal("fetch", api);
     render(<FilesView />);
-    await screen.findByText("1 item");
+    await screen.findByRole("button", { name: "Open folder Documents" });
     fireEvent.click(screen.getByRole("button", { name: "Cards layout" }));
     fireEvent.click(screen.getByRole("button", { name: /Archived/ }));
     await screen.findByText("notes.md", { selector: "span" });
