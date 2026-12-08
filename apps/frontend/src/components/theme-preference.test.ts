@@ -14,8 +14,11 @@ const legacyWebBootstrapScript = stripTypeScriptTypes(readFileSync(new URL("../.
 
 describe("shared theme preference", () => {
   it("applies the saved dashboard theme before first paint", () => {
-    expect(rootRoute).toContain('src="/assets/theme-bootstrap.js"');
+    expect(rootRoute).toMatch(/scripts:\s*\[\{\s*src:\s*"\/assets\/theme-bootstrap\.js"/);
     expect(rootRoute).not.toContain('className="dark"');
+  });
+  it("does not render the bootstrap as a raw React script", () => {
+    expect(rootRoute).not.toMatch(/<script\b[^>]*theme-bootstrap/);
   });
   it("keeps the legacy web-hosted bootstrap copy in sync", () => {
     expect(legacyWebBootstrapScript).toBe(themeBootstrapScript);

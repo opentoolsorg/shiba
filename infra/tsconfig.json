@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "composite": false,
+    "emitDeclarationOnly": false,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../.turbo/typecheck/infra.tsbuildinfo",
+    "noEmit": true
+  },
+  // The read-gateway planner is hashed as source by the operator-pinned manifest.
+  // Its importers need to migrate with that planner, not with this CLI.
+  "files": ["openconnector.ts", "openconnector.test.ts"],
+  "include": []
+}

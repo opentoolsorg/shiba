@@ -22,8 +22,8 @@ function readRoutes() {
     true,
     ts.ScriptKind.TS,
   );
-  let declarations;
-  function visit(node) {
+  let declarations: ts.NodeArray<ts.Expression> | undefined;
+  function visit(node: ts.Node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "ROUTES") {
       if (!node.initializer || !ts.isArrayLiteralExpression(node.initializer)) {
         throw new Error("ROUTES must be a literal array of route declarations.");
@@ -41,7 +41,7 @@ function readRoutes() {
     }
     const args = declaration.arguments;
     if (args.length < 6 || args.length > 7) throw new Error("Unexpected route argument count.");
-    function stringArgument(index) {
+    function stringArgument(index: number) {
       const argument = args[index];
       if (!argument || !ts.isStringLiteral(argument)) {
         throw new Error(`Route argument ${index + 1} must be a string literal.`);
@@ -59,11 +59,11 @@ function readRoutes() {
   });
 }
 
-function cell(value) {
+function cell(value: string) {
   return value.replaceAll("|", "\\|").replaceAll("`", "&#96;").replaceAll(/\r?\n/g, " ");
 }
 
-function render(routes) {
+function render(routes: ReturnType<typeof readRoutes>) {
   const rows = routes.map(({ id, phase, method, pattern, auth, note }) =>
     `| ${cell(id)} | ${cell(phase)} | \`${cell(method)}\` | \`${cell(pattern)}\` | ${cell(auth)} | ${cell(note)} |`,
   );
@@ -91,7 +91,7 @@ try {
     try {
       current = readFileSync(outputPath, "utf8");
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     if (current !== generated) {
       console.error("docs/ROUTES.md is missing or stale. Run node scripts/generate-routes.ts.");

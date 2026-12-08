@@ -76,8 +76,22 @@ const USAGE = `Usage:
 
 See the header comment in scripts/schema-snapshot.ts for details.`;
 
-function parseArgs(argv) {
-  const args = {
+interface SnapshotArgs {
+  migrations: string | null;
+  db: string;
+  fromJson: string | null;
+  label: string;
+  printSql: boolean;
+}
+
+interface SchemaRow {
+  name?: unknown;
+  type?: unknown;
+  sql?: unknown;
+}
+
+function parseArgs(argv: readonly string[]) {
+  const args: SnapshotArgs = {
     migrations: null,
     db: ":memory:",
     fromJson: null,
@@ -120,13 +134,13 @@ function parseArgs(argv) {
 }
 
 /** Canonical text form: stable across D1/local sqlite and whitespace drift. */
-function normalizeSql(sql) {
+function normalizeSql(sql: unknown) {
   return String(sql ?? "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function emitSnapshot(rows, label) {
+function emitSnapshot(rows: readonly SchemaRow[], label: string) {
   const objects = rows
     .filter((row) => {
       const name = String(row.name ?? "");
@@ -161,15 +175,16 @@ function emitSnapshot(rows, label) {
  * caller can tell "query succeeded with zero rows" (a legitimately empty
  * schema — the fixture rehearsal case) apart from "not wrangler JSON".
  */
-function rowsFromWranglerJson(text) {
-  const parsed = JSON.parse(text);
+function rowsFromWranglerJson(text: string) {
+  type WranglerRowOrStatement = (SchemaRow & { results?: unknown }) | null;
+  const parsed = JSON.parse(text) as WranglerRowOrStatement | WranglerRowOrStatement[];
   const list = Array.isArray(parsed) ? parsed : [parsed];
-  const rows = [];
+  const rows: SchemaRow[] = [];
   let statements = 0;
   for (const item of list) {
     if (Array.isArray(item?.results)) {
       statements += 1;
-      rows.push(...item.results);
+      rows.push(...(item.results as SchemaRow[]));
     } else if (
       item &&
       typeof item === "object" &&
@@ -203,7 +218,7 @@ async function loadNodeSqlite() {
   }
 }
 
-async function snapshotFromSqlite(dbPath, migrationsDir) {
+async function snapshotFromSqlite(dbPath: string, migrationsDir: string | null) {
   const { DatabaseSync } = await loadNodeSqlite();
   const db = new DatabaseSync(dbPath === ":memory:" ? ":memory:" : resolve(dbPath));
   try {
@@ -233,7 +248,7 @@ async function main() {
   try {
     args = parseArgs(process.argv.slice(2));
   } catch (error) {
-    console.error(`schema-snapshot: ${error.message}\n${USAGE}`);
+    console.error(`schema-snapshot: ${(error as Error).message}\n${USAGE}`);
     process.exit(2);
   }
 

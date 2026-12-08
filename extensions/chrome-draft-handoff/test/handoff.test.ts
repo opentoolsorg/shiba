@@ -14,7 +14,7 @@ import {
 } from "../handoff.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const read = (name) => readFileSync(join(root, name), "utf8");
+const read = (name: string) => readFileSync(join(root, name), "utf8");
 
 test("sanitizePageUrl keeps scheme, host and path only", () => {
   assert.deepEqual(sanitizePageUrl("https://example.com/docs/intro"), {
@@ -130,7 +130,7 @@ test("handoffUrl builds the dashboard's documented ?prompt= address", () => {
 
 test("handoffUrl encodes characters that would otherwise break the address", () => {
   const draft = "Review this & send a summary\n#2 (please)";
-  const url = handoffUrl("https://shiba.example.com", draft);
+  const url = handoffUrl("https://shiba.example.com", draft) as string;
   assert.equal(new URL(url).searchParams.get("prompt"), draft);
   assert.equal(url.includes("#"), false);
   assert.equal(url.slice(url.indexOf("?")).includes("&"), false);
@@ -138,17 +138,17 @@ test("handoffUrl encodes characters that would otherwise break the address", () 
 
 test("handoffUrl caps the draft at the dashboard's 4000-character limit", () => {
   const url = handoffUrl("https://shiba.example.com", "x".repeat(DRAFT_LIMIT + 250));
-  assert.equal(new URL(url).searchParams.get("prompt").length, DRAFT_LIMIT);
+  assert.equal((new URL(url as string).searchParams.get("prompt") as string).length, DRAFT_LIMIT);
 });
 
 test("handoffUrl never splits a character at the limit", () => {
   const draft = `${"x".repeat(DRAFT_LIMIT - 1)}😀 tail`;
   const url = handoffUrl("https://shiba.example.com", draft);
   assert.notEqual(url, null);
-  assert.equal(new URL(url).searchParams.get("prompt"), "x".repeat(DRAFT_LIMIT - 1));
+  assert.equal(new URL(url as string).searchParams.get("prompt"), "x".repeat(DRAFT_LIMIT - 1));
   const exact = `${"x".repeat(DRAFT_LIMIT - 2)}😀`;
   assert.equal(
-    new URL(handoffUrl("https://shiba.example.com", exact)).searchParams.get("prompt"),
+    new URL(handoffUrl("https://shiba.example.com", exact) as string).searchParams.get("prompt"),
     exact,
   );
 });
@@ -202,14 +202,19 @@ test("every refusal reason has words a person can read", () => {
     "origin-only",
     "insecure-destination",
     "empty-draft",
-  ]) {
+  ] as const) {
     assert.equal(typeof REASON_MESSAGES[reason], "string", reason);
     assert.ok(REASON_MESSAGES[reason].length > 0, reason);
   }
 });
 
 test("the manifest asks for the two permissions it uses and nothing else", () => {
-  const manifest = JSON.parse(read("manifest.json"));
+  const manifest = JSON.parse(read("manifest.json")) as {
+    manifest_version: unknown;
+    permissions: unknown;
+    action: { default_popup: unknown };
+    options_ui: { page: unknown };
+  };
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ["activeTab", "storage"]);
   assert.deepEqual(manifest.action.default_popup, "popup.html");

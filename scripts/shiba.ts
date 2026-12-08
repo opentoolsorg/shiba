@@ -14,6 +14,7 @@ import {
   checkNodeVersion,
   checkPnpmVersion,
   ensureDevVars,
+  ensureWorkerAssetsDir,
   formatDryRun,
   nextStepsBanner,
   parseDevVars,
@@ -305,6 +306,7 @@ async function cmdDev() {
   });
 
   ensureDevVars();
+  ensureWorkerAssetsDir(REPO_ROOT);
   const devVarsPath = resolve(REPO_ROOT, DEV_VARS_PATH);
   const loopbackSecret =
     process.env.SHIBA_DEV_OAUTH_LOOPBACK_SECRET?.trim() ??

@@ -5,9 +5,10 @@ import { fileURLToPath } from "node:url";
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceRoot = path.join(repo, "apps/backend/src");
 const outputPath = path.join(repo, "docs/SOURCE-LAYOUT.md");
-const domains = ["workspace", "employee", "thread/collaboration", "run", "approval", "channels", "connectors", "sandbox", "model", "founder", "platform"];
+const domains = ["workspace", "employee", "thread/collaboration", "run", "approval", "channels", "connectors", "sandbox", "model", "founder", "platform"] as const;
+type Domain = (typeof domains)[number];
 
-const overrides = new Map([
+const overrides = new Map<string, Domain>([
   ["index.ts", "platform"],
   ["agents/orchestrator.ts", "run"],
   ["agents/orchestrator-projections.ts", "run"],
@@ -23,7 +24,7 @@ const overrides = new Map([
   ["recorded-skill-routes.ts", "run"],
 ]);
 
-function filesUnder(directory, prefix = "") {
+function filesUnder(directory: string, prefix = ""): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const relative = path.posix.join(prefix, entry.name);
     const absolute = path.join(directory, entry.name);
@@ -31,8 +32,8 @@ function filesUnder(directory, prefix = "") {
   });
 }
 
-function classify(relative, source) {
-  if (overrides.has(relative)) return overrides.get(relative);
+function classify(relative: string, source: string): Domain {
+  if (overrides.has(relative)) return overrides.get(relative)!;
   if (relative.startsWith("founder/") || path.basename(relative).startsWith("founder-")) return "founder";
   const name = path.basename(relative).toLowerCase();
   const text = `${name} ${source.slice(0, 1200).toLowerCase()}`;
@@ -50,11 +51,11 @@ function classify(relative, source) {
 }
 
 const files = filesUnder(sourceRoot).sort();
-const grouped = new Map(domains.map((domain) => [domain, []]));
+const grouped = new Map<Domain, string[]>(domains.map((domain) => [domain, []]));
 for (const relative of files) {
   const source = fs.readFileSync(path.join(sourceRoot, relative), "utf8");
   const domain = classify(relative, source);
-  grouped.get(domain).push(relative);
+  grouped.get(domain)!.push(relative);
 }
 
 const content = [
@@ -64,7 +65,7 @@ const content = [
   "",
   "| Domain | Current files |",
   "|---|---|",
-  ...domains.map((domain) => `| ${domain} | ${grouped.get(domain).map((file) => `\`${file}\``).join(", ")} |`),
+  ...domains.map((domain) => `| ${domain} | ${grouped.get(domain)!.map((file) => `\`${file}\``).join(", ")} |`),
   "",
   "New founder implementation files belong under `founder/`. Root `founder-*` files are compatibility re-exports and can be removed after open PRs have merged.",
   "",

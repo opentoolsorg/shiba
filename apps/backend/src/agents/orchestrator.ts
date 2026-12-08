@@ -11702,7 +11702,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       } catch {
         return Response.json({ ok: false, error: "invalid_id" }, { status: 400 });
       }
-      const rounds = this.state.reviewRounds ?? [];
+      const rounds = this.state?.reviewRounds ?? [];
       const round =
         latestRoundForCodingRun(rounds, runId) ??
         rounds.find((item) => item.codingRunId === runId || item.reviewRunId === runId);

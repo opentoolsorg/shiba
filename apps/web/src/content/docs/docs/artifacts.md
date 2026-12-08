@@ -7,6 +7,8 @@ An artifact is a file an AI employee produces for you, such as a launch brief, r
 
 For generated images, video modes, Chat reports and pages, and the Outputs gallery, see [Images, videos, reports, pages, and Outputs](/docs/media-generation/).
 
+In **Library → Files**, deleting an individual file asks for confirmation. Confirmed files move to **Archived**, where they can be restored.
+
 ## Choose the output before starting
 
 Give the employee an audience, source material, and a clear definition of done. For example:

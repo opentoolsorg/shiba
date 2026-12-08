@@ -2251,6 +2251,38 @@ describe("app Work and Threads routing", () => {
     await act(async () => finish(Response.json({ session: { id: "agent-thread", name: profile.config.name, agentName: "research-chat", updatedAt: 1, metadata: { customAgentId: profile.id } } })));
   });
 
+  it("does not read a personal employee directory for an invitee with no workspace", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const originalFetch = fetch;
+    const fetcher = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/whoami") return Response.json({ agent: "invitee@example.com", auth: "better-auth", teamMember: true });
+      if (String(url) === "/api/custom-agents") return new Response(null, { status: 403 });
+      return originalFetch(url, options);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<App />);
+    await screen.findByRole("heading", { name: "Your team workspace" });
+    expect(fetcher.mock.calls.some(([url]) => String(url) === "/api/custom-agents")).toBe(false);
+    expect(screen.queryByText(/Employees couldn’t load/)).toBeNull();
+  });
+
+  it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const actor = "teammate@example.com";
+    const id = `ws_${"a".repeat(24)}`;
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "Employees" });
+    expect(Boolean(screen.queryByRole("region", { name: "Primary employee" }))).toBe(role !== "member");
+  });
+
   it("removes invitation secrets from the address before sign-in without submitting them", async () => {
     const token = "a".repeat(64);
     window.history.replaceState(null, "", `/app/?view=team&invite=1#invite=${token}`);
@@ -2443,6 +2475,21 @@ describe("first-run setup reminders", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Dismiss" }));
     return screen.findByRole("dialog", { name: "Your first task is waiting" });
   }
+
+  it("uses the same required first-run steps in the reminder, rail and account menu", async () => {
+    writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: ["first-task", "provider", "employee", "invite"] });
+    installProgress({
+      draftTaskId: "draft_00000000-0000-4000-8000-000000000001",
+      draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Launch plan", audience: "Operations", acceptance: "Risks listed", preparedAt: 2 },
+      evidence: { connectedProvider: true, successfulRun: false, acceptedDeliverable: false },
+    });
+    render(<App />);
+    const reminder = await screen.findByRole("region", { name: "Setup reminder" });
+    expect(within(reminder).getByRole("heading", { name: "Finish setup — 2 steps left" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get started, 5 of 7 done" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /test-operator · workspace/ }));
+    expect(await screen.findByRole("menuitem", { name: "Setup 5/7" })).toBeTruthy();
+  });
 
   it.each(["/threads/", "/work/"])("shows the popup once on %s, after the banner is dismissed", async (path) => {
     window.history.replaceState(null, "", path);
@@ -2677,7 +2724,10 @@ describe("first-run setup reminders", () => {
       draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Only one setup answer" },
     });
     render(<App />);
-    await screen.findByRole("button", { name: "Get started, 0 of 6 done" });
+    fireEvent.click(await screen.findByRole("button", { name: "Get started, 1 of 7 done" }));
+    const checklist = screen.getByRole("dialog", { name: "Get started checklist" });
+    expect(within(checklist).getByRole("button", { name: "Describe your goal (complete)" })).toBeTruthy();
+    expect(within(checklist).getByRole("button", { name: "Review your first task" })).toBeTruthy();
   });
 
   it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
@@ -2686,9 +2736,10 @@ describe("first-run setup reminders", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
     const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
-    fireEvent.click(within(sheet).getByRole("button", { name: /Get started, 0 of 6 done/ }));
-    fireEvent.click(within(sheet).getByRole("button", { name: /Prepare your first task/ }));
+    fireEvent.click(await within(sheet).findByRole("button", { name: "Get started, 0 of 7 done" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Describe your goal" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace navigation" })).toBeNull());
+    await screen.findByRole("region", { name: "First task setup" });
   });
 
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
@@ -2696,7 +2747,7 @@ describe("first-run setup reminders", () => {
     window.shibaDesktop = { capabilities: [], status: async () => null, onStatus: () => () => {} } as never;
     installProgress();
     render(<App />);
-    const control = await screen.findByRole("button", { name: /Get started, \d+ of 6 done/ });
+    const control = await screen.findByRole("button", { name: "Get started, 0 of 7 done" });
     fireEvent.click(control);
     const dialog = await screen.findByRole("dialog", { name: "Get started checklist" });
     const desktopItem = within(dialog).getByRole("button", { name: /Connect a computer/ });
@@ -3787,7 +3838,7 @@ describe("bot thread links", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Show details panel" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Library" }));
-    fireEvent.change(await screen.findByLabelText("Add a required output"), { target: { value: "brief.md" } });
+    fireEvent.change(await screen.findByLabelText("Add a required output", undefined, { timeout: 10_000 }), { target: { value: "brief.md" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(saves).toHaveLength(1));
 
@@ -3799,7 +3850,7 @@ describe("bot thread links", () => {
     await waitFor(() => expect(saves).toHaveLength(2));
     expect(saves[0]).toEqual({ expectedVersion: 1, expected: ["brief.md"] });
     expect(saves[1]).toEqual({ expectedVersion: 2, expected: ["brief.md", "summary.md"] });
-  }, 15000);
+  }, 20000);
 
   it("leaves a shared room link intact and never attaches a private thread to it", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");

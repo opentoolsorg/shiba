@@ -47,6 +47,10 @@
       "dependsOn": ["^typecheck"],
       "outputs": []
     },
+    "@shiba/selfhost#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    },
     // `test` stays uncached by decision: a stale green result is worse than a
     // slow one. If a live-suite escape hatch is ever needed, keep it here.
     "test": {
