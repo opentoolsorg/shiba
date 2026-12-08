@@ -1,8 +1,16 @@
 import type { FormEvent, JSX } from "react";
 import type { CollabRoomKind } from "@shiba/shared";
 import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "../ui/Tabs";
+import { primaryButtonClass } from "../ui/button-classes";
 
 type RoomListTab = CollabRoomKind | "saved";
+
+const SECTION_LABELS: Record<RoomListTab, string> = {
+  channel: "Channels",
+  dm: "Direct messages",
+  room: "Rooms",
+  saved: "Saved messages",
+};
 
 interface RailRoom {
   roomId: string;
@@ -53,7 +61,7 @@ export function RoomRail({
 }): JSX.Element {
   return (
     <aside aria-label="Group chats" className="flex min-w-0 flex-col gap-3 border border-[var(--line)] bg-[var(--card)] p-3">
-      <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex-wrap rounded-none border-[var(--line)]">
+      <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full">
         <SegmentedControlSelection />
           {(
             [
@@ -68,19 +76,19 @@ export function RoomRail({
               <SegmentedControlItem
                 key={tab.id}
                 value={tab.id}
-                className="min-h-11 flex-1 border-b-0 px-1 py-1 text-[12px] font-semibold data-[checked]:border-b-2 data-[checked]:border-[var(--navy)] data-[checked]:text-[var(--ink)]"
+                className="min-h-11 min-w-0 flex-1 gap-1 px-1.5 text-xs font-medium"
               >
                 {tab.label}
-                {unread > 0 ? <span className="ml-1 font-mono text-[12px] text-[var(--navy)]">({unread})</span> : null}
+                {unread > 0 ? <span className="text-xs tabular-nums text-[var(--navy)]">({unread})</span> : null}
               </SegmentedControlItem>
             );
           })}
       </SegmentedControlRoot>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-mono text-[12px]">
-          {roomListTab === "saved" ? "Saved messages" : roomListTab}
+        <h2 className="text-xs font-medium text-[var(--ink-2)]">
+          {SECTION_LABELS[roomListTab]}
         </h2>
-        <span className="font-mono text-[12px] text-[var(--ink-2)]">
+        <span className="text-xs tabular-nums text-[var(--ink-2)]">
           {roomListTab === "saved" ? savedItems.length : rooms.length}
         </span>
       </div>
@@ -92,14 +100,14 @@ export function RoomRail({
             onChange={(event) => onTitle(event.target.value)}
             placeholder="Name a group chat"
             maxLength={120}
-            className="min-h-11 min-w-0 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-sm"
+            className="min-h-11 min-w-0 rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-base sm:text-sm"
           />
           <div className="flex gap-2">
             <select
               aria-label="Room visibility"
               value={roomVisibility}
               onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
-              className="min-h-11 min-w-0 flex-1 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-base sm:text-sm"
             >
               <option value="private">Private</option>
               <option value="shared">Shared (membership required)</option>
@@ -107,7 +115,7 @@ export function RoomRail({
             <button
               type="submit"
               disabled={busy || !roomTitle.trim()}
-              className="min-h-11 rounded-none bg-[var(--navy)] px-3 py-2 text-xs font-semibold text-[var(--paper-title-fg)] disabled:opacity-50"
+              className={primaryButtonClass}
             >
               Create
             </button>
