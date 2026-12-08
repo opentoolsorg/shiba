@@ -1613,8 +1613,10 @@ export function App(): React.JSX.Element {
         // A reload ends the request without a response. Its outbox text becomes a
         // normal draft again, unless the browser already has a newer draft there.
         if (recovered) {
-          if (!readDraft(composerScope)) writeDraft(composerScope, recovered.text, recovered.onboardingDraft ?? null);
-          clearSubmittedDraft(composerScope);
+          const existing = readDraft(composerScope);
+          // Keep the outbox when its recovery write cannot reach storage; a later
+          // reload can retry instead of losing the only persistent copy.
+          if (existing || writeDraft(composerScope, recovered.text, recovered.onboardingDraft ?? null)) clearSubmittedDraft(composerScope);
         }
       }
       const quick = quickDraft.current?.scope === composerScope ? quickDraft.current : null;
@@ -1690,9 +1692,11 @@ export function App(): React.JSX.Element {
   // overwriting any follow-up draft the user writes meanwhile.
   const preserveComposerForSubmit = useCallback(
     (scope: string, text: string, reference: OnboardingDraftRef | null) => {
-      writeSubmittedDraft(scope, text, reference, orchestratorName ?? "");
-      if (pendingDraft.current?.scope === scope) pendingDraft.current = null;
-      writeDraft(scope, "", null, orchestratorName ?? "");
+      const persisted = writeSubmittedDraft(scope, text, reference, orchestratorName ?? "");
+      if (persisted) {
+        if (pendingDraft.current?.scope === scope) pendingDraft.current = null;
+        writeDraft(scope, "", null, orchestratorName ?? "");
+      }
       submittedComposerDraft.current = { scope, text, reference };
       setTask("");
     },

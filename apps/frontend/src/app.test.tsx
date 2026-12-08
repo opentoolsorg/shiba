@@ -3267,6 +3267,40 @@ describe("bot run outputs across a thread switch", () => {
     expect(readDraft(scope)).toBe("Recovered interrupted brief");
   });
 
+  it("keeps an interrupted submit outbox when recovery cannot write the normal draft store", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "work");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Recovered interrupted brief", null);
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (key === "shiba-composer-drafts-v1:actor:test-operator") throw new Error("Storage full");
+      originalSetItem(key, value);
+    });
+    try {
+      render(<App />);
+      await screen.findByTestId("task-composer");
+      await waitFor(() => expect(storage).toHaveBeenCalledWith("shiba-composer-drafts-v1:actor:test-operator", expect.any(String)));
+      expect(readDraft(scope)).toBe("");
+      expect(readSubmittedDraft(scope)?.text).toBe("Recovered interrupted brief");
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it("keeps the previous thread's file on its own session while the next read is pending", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);

@@ -443,12 +443,12 @@ export function readDraftReference(scope: string, actorId?: string | null): Onbo
   return isOnboardingDraftRef(ref) ? { draftTaskId: ref.draftTaskId, version: ref.version } : null;
 }
 
-export function writeDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): void {
+export function writeDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): boolean {
   const key = privateKey(DRAFTS_KEY, actorId);
-  if (key === null) return;
+  if (key === null) return false;
   // Composer scopes contain their verified owner; stale callbacks cannot save it for a new actor.
   if (libraryActor !== undefined) {
-    try { const ownerScope: unknown = JSON.parse(scope); if (Array.isArray(ownerScope) && ownerScope[0] !== libraryActor) return; }
+    try { const ownerScope: unknown = JSON.parse(scope); if (Array.isArray(ownerScope) && ownerScope[0] !== libraryActor) return false; }
     catch { /* Onboarding uses an opaque, actor-namespaced scope. */ }
   }
   try {
@@ -460,8 +460,10 @@ export function writeDraft(scope: string, text: string, onboardingDraft?: Onboar
       .sort(([, a], [, b]) => (a?.updatedAt ?? 0) - (b?.updatedAt ?? 0))
       .slice(-100);
     localStorage.setItem(key, JSON.stringify(Object.fromEntries(newest)));
+    return true;
   } catch {
     // Storage full or blocked: the draft lives only in component state.
+    return false;
   }
 }
 
@@ -480,13 +482,15 @@ function readSubmittedDrafts(actorId?: string | null): Drafts {
   }
 }
 
-function writeSubmittedDrafts(drafts: Drafts, actorId?: string | null): void {
+function writeSubmittedDrafts(drafts: Drafts, actorId?: string | null): boolean {
   const key = privateKey(SUBMITTED_DRAFTS_KEY, actorId);
-  if (key === null) return;
+  if (key === null) return false;
   try {
     localStorage.setItem(key, JSON.stringify(drafts));
+    return true;
   } catch {
     // Storage full or blocked: the in-flight text lives only in memory.
+    return false;
   }
 }
 
@@ -500,12 +504,12 @@ function scopeOwnedByLibraryActor(scope: string): boolean {
   }
 }
 
-export function writeSubmittedDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): void {
-  if (!scopeOwnedByLibraryActor(scope)) return;
+export function writeSubmittedDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): boolean {
+  if (!scopeOwnedByLibraryActor(scope)) return false;
   const drafts = readSubmittedDrafts(actorId);
   delete drafts[scope];
   if (text.trim()) drafts[scope] = { text, updatedAt: Date.now(), ...(isOnboardingDraftRef(onboardingDraft) ? { onboardingDraft } : {}) };
-  writeSubmittedDrafts(drafts, actorId);
+  return writeSubmittedDrafts(drafts, actorId);
 }
 
 export function readSubmittedDraft(scope: string, actorId?: string | null): DraftRecord | null {

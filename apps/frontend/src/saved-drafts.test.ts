@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activeSkillPin, composerDraftScope, readDraft, readDraftReference, writeDraft } from "./saved";
+import { activeSkillPin, composerDraftScope, readDraft, readDraftReference, readSubmittedDraft, writeDraft, writeSubmittedDraft } from "./saved";
 
 const KEY = "shiba-composer-drafts-v1";
 let store: Map<string, string>;
@@ -81,6 +81,8 @@ describe("composer drafts", () => {
       setItem: () => { throw new Error("full"); },
     });
     expect(readDraft("a")).toBe("");
-    expect(() => writeDraft("a", "x")).not.toThrow();
+    expect(writeDraft("a", "x")).toBe(false);
+    expect(writeSubmittedDraft("a", "x")).toBe(false);
+    expect(readSubmittedDraft("a")).toBeNull();
   });
 });
