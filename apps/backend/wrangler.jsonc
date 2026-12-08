@@ -237,12 +237,12 @@
   // Megaplan T4: agent bearer tokens, records keyed `tok_<sha256(raw)>`.
   // Provision: `wrangler kv namespace create AGENT_TOKENS` then paste the id.
   "kv_namespaces": [
-    { "binding": "AGENT_TOKENS", "id": "59cf73c3a6e0447fad8ced723d03fd13" },
+    { "binding": "AGENT_TOKENS", "id": "2dac4ed6003e432d992e9c914c142205" },
   ],
   // Megaplan T4: MCP tool-call audit log. Provision:
   // `wrangler d1 create shiba-audit` then paste the database_id.
   "d1_databases": [
-    { "binding": "AGENT_AUDIT", "database_name": "shiba-audit", "database_id": "a426d79d-295d-4875-ae93-90b8679aa466", "migrations_dir": "migrations" },
+    { "binding": "AGENT_AUDIT", "database_name": "shiba-audit", "database_id": "a221413f-bf07-4872-bd19-ecad3159a774", "migrations_dir": "migrations" },
   ],
   // Pre-auth limit on /mcp: verifyToken is a KV read per request, so an
   // unauthenticated flood is a quota-exhaustion vector. Per-source-IP
