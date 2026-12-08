@@ -1580,6 +1580,7 @@ export function App(): React.JSX.Element {
   const draftScope = useRef<string | null>(null);
   const [restoredComposerScope, setRestoredComposerScope] = useState<string | null>(null);
   const composerVisible = composerScope !== null && restoredComposerScope === composerScope;
+  const chatMessagesRef = useRef<readonly { id: string }[]>([]);
   const pendingDraft = useRef<{
     ownerId: string;
     scope: string;
@@ -1613,10 +1614,17 @@ export function App(): React.JSX.Element {
         // A reload ends the request without a response. Its outbox text becomes a
         // normal draft again, unless the browser already has a newer draft there.
         if (recovered) {
-          const existing = readDraft(composerScope);
-          // Keep the outbox when its recovery write cannot reach storage; a later
-          // reload can retry instead of losing the only persistent copy.
-          if (existing || writeDraft(composerScope, recovered.text, recovered.onboardingDraft ?? null)) clearSubmittedDraft(composerScope);
+          const delivered = recovered.chatMessageId
+            ? chatMessagesRef.current.some((message) => message.id === recovered.chatMessageId)
+            : false;
+          if (delivered) {
+            clearSubmittedDraft(composerScope);
+          } else {
+            const existing = readDraft(composerScope);
+            // Keep the outbox when its recovery write cannot reach storage; a later
+            // reload can retry instead of losing the only persistent copy.
+            if (existing || writeDraft(composerScope, recovered.text, recovered.onboardingDraft ?? null)) clearSubmittedDraft(composerScope);
+          }
         }
       }
       const quick = quickDraft.current?.scope === composerScope ? quickDraft.current : null;
@@ -1691,8 +1699,8 @@ export function App(): React.JSX.Element {
   // the outbox, while failure or reload can return the text as a draft without
   // overwriting any follow-up draft the user writes meanwhile.
   const preserveComposerForSubmit = useCallback(
-    (scope: string, text: string, reference: OnboardingDraftRef | null) => {
-      const persisted = writeSubmittedDraft(scope, text, reference, orchestratorName ?? "");
+    (scope: string, text: string, reference: OnboardingDraftRef | null, chatMessageId?: string) => {
+      const persisted = writeSubmittedDraft(scope, text, reference, orchestratorName ?? "", chatMessageId);
       if (persisted) {
         if (pendingDraft.current?.scope === scope) pendingDraft.current = null;
         writeDraft(scope, "", null, orchestratorName ?? "");
@@ -2372,6 +2380,7 @@ export function App(): React.JSX.Element {
       submitFailed.current = true;
     },
   });
+  chatMessagesRef.current = chat.messages;
   // Three views of one response, kept distinct on purpose: `chatStreaming`
   // ignores a submitted turn that has not started streaming yet, and only
   // `chatResponseActive` also waits out a resumable-stream recovery.
@@ -2912,15 +2921,17 @@ export function App(): React.JSX.Element {
       // Manual sends move the exact draft into the submit outbox. Queued sends
       // never touch it: the composer may already hold the person's next unsent
       // message, even when its text happens to match the queued one.
-      if (!options?.preserveComposer) preserveComposerForSubmit(draftSession, draft, activeOnboardingRef);
+      const chatMessageId = options?.preserveComposer ? undefined : crypto.randomUUID();
+      if (!options?.preserveComposer) preserveComposerForSubmit(draftSession, draft, activeOnboardingRef, chatMessageId);
       submitInFlight.current = true;
       submitFailed.current = false;
       setIsSubmitting(true);
       try {
         const streamId = startRealtimeStream(draft.trim());
         try {
-          await chat.sendMessage({
-            text: draft.trim(),
+          const outgoingMessage = {
+            ...(chatMessageId ? { id: chatMessageId } : {}),
+            parts: [{ type: "text" as const, text: draft.trim() }],
             metadata: {
               shibaMode: "chat",
               ...(options?.computerRunId ? { shibaComputerRunId: options.computerRunId } : {}),
@@ -2930,7 +2941,8 @@ export function App(): React.JSX.Element {
                 ? { shibaChatTools: selectedChatLookups(chatLookupsRef.current) }
                 : {}),
             },
-          });
+          };
+          await chat.sendMessage(outgoingMessage);
           finishRealtimeStream(streamId, "complete");
         } catch (error) {
           finishRealtimeStream(streamId, "failed");

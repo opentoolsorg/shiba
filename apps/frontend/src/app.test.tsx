@@ -129,6 +129,19 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
 /** The explicit Open details control for an employee, not the Pin, New thread or Expand controls beside it. */
 const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse|Show|Open)\b/.test(name);
 
+const sentMessageText = (message: unknown): string | undefined => {
+  const value = message as { text?: unknown; parts?: unknown };
+  if (typeof value.text === "string") return value.text;
+  if (!Array.isArray(value.parts)) return undefined;
+  return value.parts.map((part) => {
+    const item = part as { type?: unknown; text?: unknown };
+    return item.type === "text" && typeof item.text === "string" ? item.text : "";
+  }).join("");
+};
+const chatPayloadWithText = (text: string) => expect.objectContaining({
+  parts: expect.arrayContaining([expect.objectContaining({ type: "text", text })]),
+});
+
 async function openSidebarThread(thread: RegExp, employee: string) {
   if (screen.queryAllByRole("button", { name: thread }).length === 0) {
     fireEvent.click(await screen.findByRole("button", { name: `Show ${employee} threads` }));
@@ -366,6 +379,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.submit(screen.getByTestId("chat-composer"));
     const scope = composerDraftScope("test-operator", "default");
     await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this interrupted chat"));
+    expect(readSubmittedDraft(scope)?.chatMessageId).toBe((mocks.chat.sendMessage.mock.calls[0]?.[0] as { id?: string } | undefined)?.id);
     expect(readDraft(scope)).toBe("");
     await act(async () => { releaseSend?.(); });
     await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
@@ -411,7 +425,8 @@ describe("app Work and Threads routing", () => {
       fireEvent.change(draft, { target: { value: "Open the public site." } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
       expect(mocks.chat.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({
-        text: "Open the public site.", metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
+        parts: expect.arrayContaining([expect.objectContaining({ type: "text", text: "Open the public site." })]),
+        metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
       }));
       fireEvent.change(draft, { target: { value: "Fix the public site." } });
       fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
@@ -911,7 +926,7 @@ describe("app Work and Threads routing", () => {
       // composer scope the queue is keyed to is the real one.
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       const sentBefore = mocks.chat.sendMessage.mock.calls.length;
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
@@ -928,9 +943,9 @@ describe("app Work and Threads routing", () => {
       // ordinary chat send path — one chat turn each, no work dispatched.
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "First follow-up" })));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Second follow-up" })));
-      const calls = mocks.chat.sendMessage.mock.calls.map(([message]) => (message as { text?: string }).text);
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("First follow-up")));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Second follow-up")));
+      const calls = mocks.chat.sendMessage.mock.calls.map(([message]) => sentMessageText(message));
       expect(calls.indexOf("First follow-up")).toBeLessThan(calls.indexOf("Second follow-up"));
       expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
       await waitFor(() => expect(screen.queryByRole("group", { name: "Queued messages" })).toBeNull());
@@ -950,7 +965,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
       fireEvent.change(draft, { target: { value: "First follow-up" } });
@@ -962,19 +977,19 @@ describe("app Work and Threads routing", () => {
       mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseFirst = resolve; }));
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "First follow-up" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("First follow-up")));
       fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
       releaseFirst();
       await act(async () => {});
 
-      const sentTexts = () => mocks.chat.sendMessage.mock.calls.map(([message]) => (message as { text?: string }).text);
+      const sentTexts = () => mocks.chat.sendMessage.mock.calls.map(([message]) => sentMessageText(message));
       expect(sentTexts()).not.toContain("Second follow-up");
       expect(screen.getByRole("group", { name: "Queued messages" }).textContent).toContain("Second follow-up");
 
       fireEvent.change(draft, { target: { value: "Resume manually" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Resume manually" })));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Second follow-up" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Resume manually")));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Second follow-up")));
     } finally {
       mocks.chat.isStreaming = previousStreaming;
       mocks.chat.sendMessage.mockReset();
@@ -991,7 +1006,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
       fireEvent.change(draft, { target: { value: "Repeat me" } });
@@ -1000,7 +1015,7 @@ describe("app Work and Threads routing", () => {
 
       mocks.chat.isStreaming = false;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Repeat me" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Repeat me")));
       expect((draft as HTMLTextAreaElement).value).toBe("Repeat me");
     } finally {
       mocks.chat.isStreaming = previousStreaming;
@@ -1019,7 +1034,7 @@ describe("app Work and Threads routing", () => {
       await act(async () => {});
       fireEvent.change(draft, { target: { value: "Start the analysis" } });
       await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Start the analysis" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Start the analysis")));
       const sentBefore = mocks.chat.sendMessage.mock.calls.length;
       mocks.chat.isStreaming = true;
       view.rerender(<App />);
@@ -1035,7 +1050,7 @@ describe("app Work and Threads routing", () => {
 
       mocks.agent.identified = true;
       view.rerender(<App />);
-      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ text: "Wait for reconnect" })));
+      await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledWith(chatPayloadWithText("Wait for reconnect")));
     } finally {
       mocks.agent.identified = previousIdentified;
       mocks.chat.isStreaming = previousStreaming;
@@ -3325,6 +3340,37 @@ describe("bot run outputs across a thread switch", () => {
     await waitFor(() => expect((within(composer).getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Recovered interrupted brief"));
     expect(readSubmittedDraft(scope)).toBeNull();
     expect(readDraft(scope)).toBe("Recovered interrupted brief");
+  });
+
+  it("discards a recovered chat outbox already present in the transcript", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    writeConversationMode(THREAD_A, "chat");
+    window.history.replaceState(null, "", `/threads/?session=${THREAD_A}`);
+    const scope = composerDraftScope("test-operator", THREAD_A);
+    writeSubmittedDraft(scope, "Already delivered chat", null, undefined, "delivered-user-message");
+    const previousMessages = mocks.chat.messages;
+    mocks.chat.messages = [{ id: "delivered-user-message", role: "user", parts: [{ type: "text", text: "Already delivered chat" }] }] as never;
+    const plainA = { ...threadA, metadata: undefined };
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const parsed = new URL(String(url), "http://localhost");
+      if (parsed.pathname === "/api/whoami") return Response.json({ agent: "test-operator", auth: "access" });
+      if (parsed.pathname === "/api/custom-agents" && options?.method !== "POST") return Response.json({ agents: [] });
+      if (parsed.pathname === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: [plainA], defaultSessionId: "default" });
+      if (/^\/api\/sessions\/[^/]+\/resume$/.test(parsed.pathname)) return Response.json({ resumed: true });
+      if (parsed.pathname === "/api/approvals") return Response.json({ approvals: [], decided: [] });
+      if (parsed.pathname.startsWith("/api/runs")) return Response.json({ runs: [] });
+      return originalFetch(url, options);
+    }));
+    try {
+      render(<App />);
+      await screen.findByTestId("chat-composer");
+      await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
+      expect(readDraft(scope)).toBe("");
+      expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("");
+    } finally {
+      mocks.chat.messages = previousMessages;
+    }
   });
 
   it("keeps an interrupted submit outbox when recovery cannot write the normal draft store", async () => {

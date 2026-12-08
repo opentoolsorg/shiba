@@ -419,7 +419,7 @@ const DRAFTS_KEY = "shiba-composer-drafts-v1";
 export function composerDraftScope(owner: string, sessionId: string): string {
   return JSON.stringify([owner, sessionId]);
 }
-type DraftRecord = { text: string; updatedAt: number; onboardingDraft?: OnboardingDraftRef };
+type DraftRecord = { text: string; updatedAt: number; onboardingDraft?: OnboardingDraftRef; chatMessageId?: string };
 type Drafts = Record<string, DraftRecord>;
 
 function readDrafts(actorId?: string | null): Drafts {
@@ -504,11 +504,11 @@ function scopeOwnedByLibraryActor(scope: string): boolean {
   }
 }
 
-export function writeSubmittedDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null): boolean {
+export function writeSubmittedDraft(scope: string, text: string, onboardingDraft?: OnboardingDraftRef | null, actorId?: string | null, chatMessageId?: string): boolean {
   if (!scopeOwnedByLibraryActor(scope)) return false;
   const drafts = readSubmittedDrafts(actorId);
   delete drafts[scope];
-  if (text.trim()) drafts[scope] = { text, updatedAt: Date.now(), ...(isOnboardingDraftRef(onboardingDraft) ? { onboardingDraft } : {}) };
+  if (text.trim()) drafts[scope] = { text, updatedAt: Date.now(), ...(isOnboardingDraftRef(onboardingDraft) ? { onboardingDraft } : {}), ...(chatMessageId ? { chatMessageId } : {}) };
   return writeSubmittedDrafts(drafts, actorId);
 }
 
