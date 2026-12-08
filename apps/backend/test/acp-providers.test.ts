@@ -791,14 +791,15 @@ describe("Providers page states", () => {
     expect(html).toContain("My default · Claude Code");
     expect(html).toContain("Configuration checked");
     expect(html).toContain("Open ChatGPT sign-in");
-    expect(html).toContain("Callback URL (optional if loopback is running)");
+    expect(html).toContain("Callback URL");
+    expect(html).toContain("(optional)");
     expect(html).not.toContain("https://chatgpt.com/");
     expect(html).not.toContain("Confirmation code");
     expect(html).toContain("Sign-in pending");
     expect(html).toContain("Connection failed");
     expect(html).toContain("Finish sign-in");
     expect(html).toContain("Check saved configuration");
-    expect(html).toContain("Use API credential");
+    expect(html).toContain("Connect with API key");
     expect(html).not.toContain("Connect with sign-in</button>");
   });
 

@@ -83,8 +83,8 @@ function renderApp(view?: "threads" | "work" | "tasks", mode: "chat" | "work" = 
 
 /** A rail area button named by its visible label; `current` requires aria-current="page". */
 function railArea(label: string, current = false): RegExp {
-  const ariaCurrent = current ? ' aria-current="page"' : '(?: aria-current="page")?';
-  return new RegExp(`<button type="button"${ariaCurrent} class="[^"]*shiba-area-(?:button|heading)">(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
+  const ariaCurrent = current ? '(?=[^>]*aria-current="page")' : "";
+  return new RegExp(`<button type="button"${ariaCurrent}[^>]*class="[^"]*shiba-area-(?:button|heading)"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
 }
 
 describe("dashboard rendering", () => {
