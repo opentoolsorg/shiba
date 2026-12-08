@@ -1556,7 +1556,7 @@ describe("workspace room deep links", () => {
   it("rechecks recipient room membership with the workspace header and does not fall back after denial", async () => {
     const fetcher = fixture(true), onRoomChange = vi.fn();
     render(<CollaborationView workspaceId={workspaceId} initialRoomId={roomId} onRoomChange={onRoomChange} />);
-    await screen.findByText("Access to this room ended. Its contents are no longer available in this session.");
+    await screen.findByText("That group chat isn't available to you.");
     expect(screen.queryByText("Confidential room note")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy room link" })).toBeNull();
     expect(onRoomChange).not.toHaveBeenCalled();
