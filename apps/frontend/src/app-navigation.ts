@@ -124,6 +124,15 @@ export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((are
   ...area,
   views: area.views.filter((view) => !NAV_HIDDEN_VIEWS.has(view)),
 }));
+// Team chat needs a team: these views stay routable but are only listed while a team workspace is selected.
+const TEAM_ONLY_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["collaboration"]);
+/** An area's listed views for the selected workspace scope. */
+export function areaViewsForScope(
+  area: Pick<AppAreaDefinition, "views">,
+  teamWorkspaceSelected: boolean,
+): readonly AppNavView[] {
+  return teamWorkspaceSelected ? area.views : area.views.filter((view) => !TEAM_ONLY_VIEWS.has(view));
+}
 /** Areas that get their own rail icon; the other areas the rail offers live in its More menu. */
 export const PRIMARY_RAIL_AREAS: readonly AppArea[] = ["agents", "chat", "work"];
 export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "extensions", "automations"];

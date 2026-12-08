@@ -71,7 +71,7 @@ import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
-import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
+import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
 import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
@@ -7062,6 +7062,7 @@ export function App(): React.JSX.Element {
               <CollaborationView
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
+                teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}

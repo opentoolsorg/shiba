@@ -1,7 +1,7 @@
 import { Blocks, BookOpen, Bot, Brain, ChevronDown, FileText, Folder, Images, LayoutGrid, Plug, Server, Sparkles, UserCheck, Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
-import { type AppNavView, areaForView, navigationLabel } from "../app-navigation";
+import { type AppNavView, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
 
 /** The same workspace choices the account menu offers, for side-panel headers. */
 export interface ShellWorkspaceMenu {
@@ -77,9 +77,10 @@ export function AppAreaNavigation() {
   const listId = useId();
   if (!shell) return null;
   const area = areaForView(shell.activeView);
+  const views = areaViewsForScope(area, Boolean(shell.workspaceMenu?.selectedWorkspaceId));
   return (
     <nav aria-label={`${area.label} destinations`} className="shiba-area-navigation">
-      {area.views.length > 1 ? (
+      {views.length > 1 ? (
         <button
           type="button"
           aria-expanded={open}
@@ -98,7 +99,7 @@ export function AppAreaNavigation() {
       {/* Always present so the toggle's aria-controls points at a real element. */}
       <div id={listId} className="contents">
         {open
-          ? area.views.map((view) => {
+          ? views.map((view) => {
               const Icon = AREA_VIEW_ICONS[view];
               return (
                 <button
