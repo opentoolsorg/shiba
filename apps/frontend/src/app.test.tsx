@@ -2251,6 +2251,38 @@ describe("app Work and Threads routing", () => {
     await act(async () => finish(Response.json({ session: { id: "agent-thread", name: profile.config.name, agentName: "research-chat", updatedAt: 1, metadata: { customAgentId: profile.id } } })));
   });
 
+  it("does not read a personal employee directory for an invitee with no workspace", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const originalFetch = fetch;
+    const fetcher = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/whoami") return Response.json({ agent: "invitee@example.com", auth: "better-auth", teamMember: true });
+      if (String(url) === "/api/custom-agents") return new Response(null, { status: 403 });
+      return originalFetch(url, options);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<App />);
+    await screen.findByRole("heading", { name: "Your team workspace" });
+    expect(fetcher.mock.calls.some(([url]) => String(url) === "/api/custom-agents")).toBe(false);
+    expect(screen.queryByText(/Employees couldn’t load/)).toBeNull();
+  });
+
+  it.each(["owner", "admin", "member"] as const)("checks primary employee picker visibility for the %s role", async (role) => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const actor = "teammate@example.com";
+    const id = `ws_${"a".repeat(24)}`;
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role, version: 1, joinedAt: 1 } }] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("heading", { name: "Your employee roster" });
+    expect(Boolean(screen.queryByRole("region", { name: "Primary employee" }))).toBe(role !== "member");
+  });
+
   it("removes invitation secrets from the address before sign-in without submitting them", async () => {
     const token = "a".repeat(64);
     window.history.replaceState(null, "", `/app/?view=team&invite=1#invite=${token}`);

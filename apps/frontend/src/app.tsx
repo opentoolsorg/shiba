@@ -1745,7 +1745,7 @@ export function App(): React.JSX.Element {
     loading: customAgentsLoading,
     error: customAgentsError,
   } = useCustomAgentOptions(
-    signedIn && workspaceAuthorityReady && !teamDirectory.error,
+    signedIn && workspaceAuthorityReady && !teamDirectory.error && (!restrictedTeamMember || Boolean(teamWorkspaceId)),
     teamWorkspaceId || undefined,
     orchestratorName ?? undefined,
   );
@@ -7236,6 +7236,7 @@ export function App(): React.JSX.Element {
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
+                    workspaceRole={teamWorkspace?.membership.role}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
                       orchestratorName

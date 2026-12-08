@@ -19,6 +19,8 @@ Use **Team** to manage the workspace and its members. The available invitation a
 
 Joining a workspace does not automatically grant the member every connected account, the operator's computer, or the operator's model credentials and billing. Execution and app access still need their own configured permissions.
 
+An invite-only account can open the shared employee roster after accepting an invitation. Workspace owners and admins can choose its primary employee.
+
 ## Share the context a task needs
 
 Use the collaboration-room controls to share work with the intended audience. Check who can read the room before adding notes or reviewing a saved task there.
