@@ -640,7 +640,7 @@ ${input.prompt}`, mode: "chat" };
   }
 
   private async delegationLevel(body: ChatBody): Promise<EmployeeToolLevel> {
-    if (!this.env.AGENT_AUDIT) return "auto";
+    if (!this.env.AGENT_AUDIT) return "off";
     try {
       return await getEmployeeDelegationLevel(this.env, { orgId: body.profile.orgId, employeeId: body.profile.employeeId });
     } catch (error) {
@@ -769,8 +769,7 @@ ${input.prompt}`, mode: "chat" };
     body: ChatBody, executionId: string, delegationId: string,
     target: Awaited<ReturnType<typeof listCustomAgents>>[number],
     parsed: z.infer<typeof employeeDelegateInputSchema>, ceiling: string[],
-    resourceCeiling: Record<string, string[]>,
-    levelCeiling: Record<string, "auto" | "ask" | "off">,
+    resourceCeiling: Record<string, string[]>, levelCeiling: Record<string, string>,
   ) {
     const child = { id: target.id, name: target.config.name, profileVersion: target.version };
     const actorId = body.toolActorId;
@@ -787,8 +786,7 @@ ${input.prompt}`, mode: "chat" };
         orgId: body.profile.orgId, actorId, conversationId: body.conversationId,
         asker: { employeeId: body.profile.employeeId, employeeVersion: body.profile.employeeVersion },
         target: { employeeId: target.id, employeeVersion: target.version, name: target.config.name },
-        task: parsed.task, context: parsed.context ?? null, permissions: ceiling,
-        resourceCeiling, levelCeiling,
+        task: parsed.task, context: parsed.context ?? null, permissions: ceiling, resourceCeiling, levelCeiling,
       });
       if (approval.state === "approved" && await consumeEmployeeDelegationApproval(this.env, { orgId: body.profile.orgId, approvalId: approval.approvalId, delegationId })) return null;
       const denied = approval.state === "denied";

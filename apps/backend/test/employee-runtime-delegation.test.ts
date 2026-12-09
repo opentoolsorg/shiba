@@ -615,24 +615,37 @@ describe("EmployeeRuntime agent delegation", () => {
       expect(childMessageCount(databases)).toMatchObject({ n: 0 });
     });
 
-    it("Ask: an approval does not expand to new inherited resources after decision", async () => {
+    it("a missing approval store or a failing level read closes to Off", async () => {
+      const { env, parent } = fixture();
+      const toolsAfterTurn = async () => {
+        const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chatBody()),
+        }));
+        expect(response.status).toBe(200);
+        return (vi.mocked(generateText).mock.calls.at(-1)?.[0] as { tools?: Record<string, unknown> }).tools ?? {};
+      };
+      const original = env.AGENT_AUDIT;
+      (env as { AGENT_AUDIT?: unknown }).AGENT_AUDIT = undefined;
+      expect(await toolsAfterTurn()).not.toHaveProperty("delegate_agent");
+      (env as { AGENT_AUDIT?: unknown }).AGENT_AUDIT = { prepare: () => { throw new Error("D1 unavailable"); } };
+      const tools = await toolsAfterTurn();
+      expect(tools).not.toHaveProperty("delegate_agent");
+      expect(tools).not.toHaveProperty("list_agents");
+      (env as { AGENT_AUDIT?: unknown }).AGENT_AUDIT = original;
+      expect(await toolsAfterTurn()).toHaveProperty("delegate_agent");
+    });
+
+    it("Ask: a widened resource or level ceiling is a different request needing its own approval", async () => {
       const { parent, databases, d1 } = fixture();
       await setLevel(d1, "ask");
       const tools = await turnAndTools(parent);
       const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { approvalId: string };
       await decide(d1, first.approvalId, true);
-      resolveContext.mockImplementationOnce(async () => ({
-        employeeId: "emp-parent",
-        employeeVersion: 1,
-        actorId: "owner@example.test",
-        role: "owner",
-        principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
-        allowed: ["mcp:shiba:one", "mcp:shiba:two"],
-        resources: { "mcp:shiba:one": ["resource", "resource-b"], "mcp:shiba:two": ["resource"] },
-      }));
-      const expanded = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
-      expect(expanded.status).toBe("pending_approval");
-      expect(expanded.approvalId).not.toBe(first.approvalId);
+      const base = await resolveContext() as { resources: Record<string, string[]> };
+      resolveContext.mockResolvedValueOnce({ ...base, resources: { ...base.resources, "mcp:shiba:one": ["resource", "extra"] } } as never);
+      const widened = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
+      expect(widened.status).toBe("pending_approval");
+      expect(widened.approvalId).not.toBe(first.approvalId);
       expect(childMessageCount(databases)).toMatchObject({ n: 0 });
     });
 

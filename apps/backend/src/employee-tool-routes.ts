@@ -887,7 +887,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
     if (!toolName || toolName !== record.action) return jsonError("approval_not_decidable", 409);
     const alwaysApprove = body.approved === true && body.alwaysApprove === true;
     if (alwaysApprove) {
-      if (!allowedEmployeeToolLevels(toolName).includes("auto")) return jsonError("employee_tool_level_not_allowed", 400);
+      if (toolName === EMPLOYEE_DELEGATION_TOOL || !allowedEmployeeToolLevels(toolName).includes("auto")) return jsonError("employee_tool_level_not_allowed", 400);
       if (auth.workspace) {
         const denied = employeeAccessDenial(await resolveEmployeeAccess(env, auth.workspace.workspaceId, record.employeeId, ownerId), "manage");
         if (denied) return denied;
