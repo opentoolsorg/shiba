@@ -111,6 +111,7 @@ import { RoomApprovalReview } from "./components/RoomApprovalReview";
 import { RoomExecutionPanel } from "./components/RoomExecutionPanel";
 import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { RunProgressCard } from "./components/RunProgressCard";
+import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
 import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
@@ -749,6 +750,9 @@ export function App(): React.JSX.Element {
   const [chatQueuePaused, setChatQueuePaused] = useState(false);
   const chatQueueStopVersion = useRef(0);
   const [cancellingRunId, setCancellingRunId] = useState<string | null>(null);
+  // Phones only: run progress and the browser panel stay behind a one-line
+  // summary until opened, so the conversation and composer fit the first screen.
+  const [runDetailsOpen, setRunDetailsOpen] = useState(false);
   const cancellingRunRef = useRef<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
@@ -2193,6 +2197,15 @@ export function App(): React.JSX.Element {
     setIdentityIssue("signin");
     retryIdentity();
   }, [retryIdentity, flushDraft]);
+  // "Sign in again" on a 401 list load. Only modes that can sign someone in get
+  // it: Better Auth signs out to the sign-in screen, Access reloads through its
+  // login. A server without sign-in gets no button.
+  const signInAgain =
+    authMode === "better-auth"
+      ? () => void handleSignOut()
+      : authMode === "access"
+        ? () => window.location.reload()
+        : undefined;
   useEffect(() => {
     let cancelled = false;
     let timer: number | undefined;
@@ -4533,6 +4546,8 @@ export function App(): React.JSX.Element {
     videoHandoffScope !== composerScope
       ? activeEmployee
       : null;
+  const showChatBrowserPanel =
+    privateDataEnabled && !runtimeMainEmployee && !threadLinkPending && conversationMode === "chat";
   const mentionableAgents = customAgentRecords.map((record) => ({
     id: record.id,
     name: record.config.name,
@@ -6313,6 +6328,18 @@ export function App(): React.JSX.Element {
                         </div>
                       ) : null}
 
+                      {!runtimeMainEmployee && (reviewThreadId || showChatBrowserPanel) ? (
+                        <RunProgressSummary
+                          run={reviewThreadId ? reviewRun : undefined}
+                          expanded={runDetailsOpen}
+                          onToggle={() => setRunDetailsOpen((open) => !open)}
+                          controls={[
+                            reviewThreadId ? "chat-run-progress" : null,
+                            showChatBrowserPanel ? "chat-browser-panel" : null,
+                          ].filter(Boolean).join(" ")}
+                        />
+                      ) : null}
+
                       {/* TIMELINE (scrollable) — hidden on the empty-state hero */}
                       <div
                         className={`min-h-0 px-3 sm:px-5 xl:px-8 py-5 ${conversationMode === "chat" ? "flex-auto xl:flex-1 xl:overflow-y-auto xl:overscroll-contain" : "flex-1 overflow-y-auto overscroll-contain"} ${threadHasWork ? "" : "hidden"}`}
@@ -6344,6 +6371,10 @@ export function App(): React.JSX.Element {
                         ) : null}
                         {reviewThreadId ? (
                           <div className="mt-4 flex flex-col gap-3">
+                            <div
+                              id="chat-run-progress"
+                              className={runDetailsOpen ? "contents" : "hidden md:contents"}
+                            >
                             <RunProgressCard
                               run={reviewRun}
                               sessionId={selectedSessionId}
@@ -6363,6 +6394,7 @@ export function App(): React.JSX.Element {
                                 setMainView("work");
                               }}
                             />
+                            </div>
                             <RunUsageCard runs={retainedRuns} />
                             <PullRequestCard
                               threadId={reviewThreadId}
@@ -6379,11 +6411,13 @@ export function App(): React.JSX.Element {
                         ) : null}
                       </div>
 
-                      {privateDataEnabled &&
-                      !runtimeMainEmployee &&
-                      !threadLinkPending &&
-                      conversationMode === "chat" ? (
-                        <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                      {showChatBrowserPanel ? (
+                        <div
+                          id="chat-browser-panel"
+                          className={runDetailsOpen ? "contents" : "hidden md:contents"}
+                        >
+                          <BrowserPanel key={orchestratorName} sessionId={selectedSessionId} />
+                        </div>
                       ) : null}
 
                       {/* COMPOSER — hero when the session is empty, docked once the run is going */}
@@ -6884,13 +6918,7 @@ export function App(): React.JSX.Element {
                 key={teamWorkspaceId || "personal"}
                 workspaceId={teamWorkspaceId || null}
                 authMode={authMode}
-                onSignIn={
-                  authMode === "better-auth"
-                    ? () => void handleSignOut()
-                    : authMode === "access"
-                      ? () => window.location.reload()
-                      : undefined
-                }
+                onSignIn={signInAgain}
                 appPreviewOwner={
                   privateDataEnabled && authMode === "access"
                     ? orchestratorName?.trim().toLowerCase()
@@ -7084,6 +7112,7 @@ export function App(): React.JSX.Element {
               ) : (
                 <ProvidersView
                   onProviderStateChanged={refreshSetupAfterProviderChange}
+                  onSignIn={signInAgain}
                   onOpenSettings={(section) => {
                     setSettingsSection(section);
                     openView("settings");

@@ -1043,6 +1043,7 @@ export function ProvidersBoard({
   onDisconnect,
   onDefault,
   onOpenSettings,
+  onSignIn,
   scope = "personal",
   embedded = false,
 }: {
@@ -1061,6 +1062,8 @@ export function ProvidersBoard({
   onDisconnect: (id: string) => void;
   onDefault: (id: string) => void;
   onOpenSettings?: (section: "models") => void;
+  /** Set only while the load failed because the session expired; adds a "Sign in again" action. */
+  onSignIn?: () => void;
   scope?: Scope;
   embedded?: boolean;
 }): JSX.Element {
@@ -1086,7 +1089,13 @@ export function ProvidersBoard({
 
   const body = (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 pb-10">
-      {error ? <LoadErrorState message={error} onRetry={onRetry} /> : null}
+      {error ? (
+        <LoadErrorState
+          message={error}
+          onRetry={onRetry}
+          {...(onSignIn ? { action: { label: "Sign in again", onClick: onSignIn } } : {})}
+        />
+      ) : null}
       {actionError && !snapshot?.providers.some((card) => card.id === actionError.id) ? (
         <p data-testid="providers-action-error" role="alert" className="text-[13px] text-[var(--destructive)]">
           {actionError.message}
@@ -1226,6 +1235,11 @@ export interface ProvidersViewProps {
    */
   onProviderStateChanged?: () => void;
   onOpenSettings?: (section: "models") => void;
+  /**
+   * Starts a fresh sign-in. Pass it only when the server's auth mode can sign
+   * someone in; a 401 then offers "Sign in again" beside Retry.
+   */
+  onSignIn?: () => void;
 }
 
 export function ProvidersView({
@@ -1233,10 +1247,12 @@ export function ProvidersView({
   embedded = false,
   onProviderStateChanged,
   onOpenSettings,
+  onSignIn,
 }: ProvidersViewProps = {}): JSX.Element {
   const [snapshot, setSnapshot] = useState<AcpProvidersSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<CardAction | null>(null);
@@ -1251,7 +1267,10 @@ export function ProvidersView({
     const reload = attempt;
     void fetch("/api/providers", { cache: reload === 0 ? "default" : "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error(providersLoadErrorMessage(response.status));
+        if (!response.ok) {
+          if (ticket === generation.current) setSessionExpired(response.status === 401);
+          throw new Error(providersLoadErrorMessage(response.status));
+        }
         const body = (await response.json()) as AcpProvidersSnapshot;
         // A body without a usable provider list would reach ProvidersBoard and
         // throw during render, taking the whole app tree down; fail into the
@@ -1263,6 +1282,7 @@ export function ProvidersView({
         if (ticket !== generation.current) return;
         setSnapshot(body);
         setError(null);
+        setSessionExpired(false);
       })
       .catch((err: unknown) => {
         if (ticket !== generation.current) return;
@@ -1333,6 +1353,7 @@ export function ProvidersView({
         void run(id, "default", () => postProvider(`/api/providers/${id}/default`, {}))
       }
       onOpenSettings={onOpenSettings}
+      onSignIn={error && sessionExpired ? onSignIn : undefined}
       scope={scope}
       embedded={embedded}
     />
