@@ -89,6 +89,47 @@ describe("EmployeeToolPolicyView", () => {
     expect(screen.queryByText(/Frozen write/)).toBeNull();
   });
 
+  describe("employee intent link", () => {
+    const stubTwoEmployees = (policyRequests: string[]) => vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "sales", version: 1, config: { name: "Sales" } }, { id: "employee-2", slug: "ops", version: 1, config: { name: "Ops" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy")) { policyRequests.push(url); return json({ employeeVersion: 1, toolScopes: [], grants: [] }); }
+      return json({ error: "unexpected" }, 500);
+    }));
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("preselects the employee named by ?employee=", async () => {
+      const policyRequests: string[] = [];
+      stubTwoEmployees(policyRequests);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");
+      render(<EmployeeToolPolicyView />);
+      await waitFor(() => expect((screen.getByLabelText("Employee") as HTMLSelectElement).value).toBe("employee-2"));
+      expect(policyRequests).toEqual(["/api/employee-tools/employee-2/policy"]);
+      expect(screen.queryByText(/not available to you/)).toBeNull();
+    });
+
+    it("keeps an unknown ?employee= from selecting anyone and says so", async () => {
+      const policyRequests: string[] = [];
+      stubTwoEmployees(policyRequests);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=cag-other-workspace");
+      render(<EmployeeToolPolicyView />);
+      await screen.findByText(/not available to you/);
+      expect(policyRequests).not.toContain("/api/employee-tools/cag-other-workspace/policy");
+      expect((screen.getByLabelText("Employee") as HTMLSelectElement).value).toBe("employee-1");
+    });
+
+    it("lets the in-app request win over the URL", async () => {
+      stubTwoEmployees([]);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");
+      render(<EmployeeToolPolicyView initialEmployeeId="employee-1" />);
+      await waitFor(() => expect((screen.getByLabelText("Employee") as HTMLSelectElement).value).toBe("employee-1"));
+    });
+  });
+
   it("sets per-tool levels, offers the standing-approval suggestion and Always allow, and lists approval history", async () => {
     const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
     const level = (tool: string, current: string, allowedLevels: string[], extra: Record<string, unknown> = {}) => ({ capabilityId: `mcp:shiba:${tool}`, tool, level: current, allowedLevels, defaultLevel: current, recentApprovals: 0, suggestStanding: false, ...extra });

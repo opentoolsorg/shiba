@@ -38,6 +38,21 @@ Queueing a coding run and admitting an employee into a collaboration room both r
 
 A direct `PUT /levels` change returns a receipt and a ten-minute single-use undo token (migration `0082`). The stored token is SHA-256 hashed; the raw token appears only in that response. The write captures the overwritten level with a compare-and-write guard, so undo restores the actual predecessor rather than a stale concurrent read. `POST /levels/undo` requires the same human manage authority, consumes the token atomically, and restores only the policy level. It does not recall work already dispatched or reverse an external effect. A newer level mutation invalidates the older undo credential.
 
+## Employee page: MCP tool assignments
+
+The employee page's Tools tab lists the reviewed external MCP tools already granted to that employee. It reads the same `GET /api/employee-tools/:id/policy` response the Tool policy editor uses (`grants`, `toolScopes`, `externalCapabilities`, `externalResourceArguments`); there is no new route, grant model or migration, and the page writes nothing.
+
+Each row shows server and tool, the bounded resource field and exact resource values, the level, and a state:
+
+- **Ready:** the tool is still offered (server enabled and healthy, tool enabled and reviewed, one flat required string field), its schema and server generation match the grant, and the employee profile lists its scope.
+- **Not in profile:** the grant exists but the profile's saved tool scopes do not list it, so it cannot run.
+- **Needs review:** the tool is offered but the server generation or schema changed since the grant; the grant cannot run until the tool is reviewed and assigned again.
+- **Unavailable:** the tool is no longer offered (server disabled or unhealthy, tool unreviewed or without a bounded resource field). The response does not say which, so the page names all of them.
+
+An external tool's level is read from its reviewed effect: `Ask` (each call waits for an exact-payload approval) or `Read`. The per-tool Off / Ask / Auto levels above cover native tools only, so an external tool has no Off level; remove the grant to stop it.
+
+**Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
+
 ## Paused runs waiting on an app account
 
 An app call refused because the account is missing, replaced or no longer ready pauses the run instead of ending the turn. The Worker stores one `run_connection_pauses` row (migration `0080`) keyed by run, action and argument hash, and adds one `connect_app` block so the dashboard chat shows a Connect card. The row freezes only the request: run, owner, workspace, employee version, capability, action, resource and exact arguments. It is never a permission.

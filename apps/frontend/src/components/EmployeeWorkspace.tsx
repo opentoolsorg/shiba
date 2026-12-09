@@ -7,6 +7,8 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import type { TeamWorkItem } from "../team-work-items";
 import type { RetainedRun } from "../types";
 import { formatTimeAgo, statusLabel } from "../ui-helpers";
+import { EmployeeMcpAssignments } from "./employees/EmployeeMcpAssignments";
+import { isEmployeeMcpGrant, type McpPolicySnapshot } from "../employee-mcp-assignments";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 
 export interface EmployeeWorkspaceProps {
@@ -33,7 +35,7 @@ const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
-type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[] };
+type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[]; mcp: McpPolicySnapshot };
 
 function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   // Keyed by employee id so a result for a previous employee is never shown under a new one.
@@ -44,10 +46,12 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
     setResult(null);
     void fetch(`/api/employee-tools/${encodeURIComponent(employeeId)}/policy`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { toolScopes?: string[]; grants?: { capabilityId: string; resourceId: string; lifecycle: string }[] };
+        const body = await response.json().catch(() => ({})) as Partial<McpPolicySnapshot>;
         if (controller.signal.aborted) return;
         if (response.ok && Array.isArray(body.toolScopes) && Array.isArray(body.grants)) {
-          setResult({ employeeId, state: { status: "ready", tools: body.grants.filter((grant) => grant.lifecycle === "active" && body.toolScopes?.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+          const { toolScopes, grants } = body;
+          setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants },
+            tools: grants.filter((grant) => grant.lifecycle === "active" && !isEmployeeMcpGrant(grant.capabilityId) && toolScopes.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
         } else setResult({ employeeId, state: { status: "failed" } });
       }).catch(() => { if (!controller.signal.aborted) setResult({ employeeId, state: { status: "failed" } }); });
     return () => controller.abort();
@@ -118,8 +122,11 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
         {workspaceId ? <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p>
           : policy.status === "loading" ? <p className={`text-xs ${MUTED}`}>Loading tool policy…</p>
           : policy.status === "failed" ? <p className={`text-xs ${MUTED}`}>Tool policy is unavailable; no tool access is implied.</p>
-          : policy.tools.length ? <ul aria-label="Active tools" className="flex flex-col gap-1 font-mono text-xs">{policy.tools.map((tool) => <li key={tool} className="break-all">{tool}</li>)}</ul>
-          : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
+          : <>
+            {policy.tools.length ? <ul aria-label="Active tools" className="flex flex-col gap-1 font-mono text-xs">{policy.tools.map((tool) => <li key={tool} className="break-all">{tool}</li>)}</ul>
+              : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
+            <EmployeeMcpAssignments employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
+          </>}
         {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage in Tool policy</button></div>
           : !workspaceId ? <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p> : null}
       </> : null}
