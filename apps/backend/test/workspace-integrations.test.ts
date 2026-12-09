@@ -461,7 +461,7 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
 });
 
 describe("grants listed by employee for the viewing actor", { timeout: 20_000 }, () => {
-  type Listed = { grants: Array<{ id: string; version: number; connectionId: string; connectionVersion: number; providerKey: string; actorId: string; permissions: string[]; status: string }> };
+  type Listed = { truncated: boolean; grants: Array<{ id: string; version: number; providerKey: string; actorId: string; permissions: string[]; status: string }> };
   const grantFor = async (f: Awaited<ReturnType<typeof fixture>>, connection: { id: string; version: number }, email: string, permissions = ["discover", "execute"]) => {
     actor.email = OWNER;
     const target = await getTeamWorkspaceMembership(f.env, f.workspace.workspaceId, email);
@@ -479,7 +479,7 @@ describe("grants listed by employee for the viewing actor", { timeout: 20_000 },
     const body = mine.body as unknown as Listed & { actorId: string; employeeId: string };
     expect(body).toMatchObject({ workspaceId: f.workspace.workspaceId, employeeId: f.employee.id, actorId: MEMBER });
     expect(body.grants).toHaveLength(1);
-    expect(body.grants[0]).toMatchObject({ connectionId: connection.id, connectionVersion: connection.version, providerKey: "github", actorId: MEMBER, permissions: ["discover", "execute"], status: "ready", employeeVersion: f.employee.version });
+    expect(body.grants[0]).toMatchObject({ providerKey: "github", actorId: MEMBER, permissions: ["discover", "execute"], status: "ready", employeeVersion: f.employee.version });
     expect(body.grants[0]!.id).toMatch(/^wcg_[a-f0-9]{32}$/);
     const row = f.sqlite.prepare("SELECT fingerprint, provider_connection_id FROM workspace_app_connections WHERE id=?").get(connection.id) as { fingerprint: string; provider_connection_id: string };
     const text = JSON.stringify(mine.body);
@@ -521,11 +521,63 @@ describe("grants listed by employee for the viewing actor", { timeout: 20_000 },
     f.sqlite.prepare("UPDATE org_custom_agents SET version=version-1 WHERE id=?").run(f.employee.id);
     f.sqlite.prepare("UPDATE workspace_app_connections SET generation=generation+1 WHERE id=?").run(connection.id);
     expect(await status()).toBe("connection_replaced");
-    f.sqlite.prepare("UPDATE workspace_app_connections SET state='revoked' WHERE id=?").run(connection.id);
+    f.sqlite.prepare("UPDATE workspace_app_connections SET provider_connection_id=NULL WHERE id=?").run(connection.id);
     expect(await status()).toBe("connection_unavailable");
-    f.sqlite.prepare("UPDATE workspace_app_grants SET state='revoked' WHERE connection_id=?").run(connection.id);
-    expect(((await listFor(f, MEMBER)).body as unknown as Listed).grants).toEqual([]);
     expect(f.effects).toHaveLength(0);
+  });
+
+  it("reports an archived connector as unavailable, as the runtime does", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    f.sqlite.prepare("INSERT INTO workspace_connectors (id, workspace_id, user_id, provider, provider_key, connected_account_id, scope, archived_at, workspace_app_connection_id, created_at, updated_at) VALUES ('wc_1', ?, ?, 'openconnector', 'github', 'acct', 'workspace', 1, ?, 1, 1)")
+      .run(f.workspace.workspaceId, OWNER, connection.id);
+    expect((((await listFor(f, MEMBER)).body as unknown as Listed).grants[0])?.status).toBe("connection_unavailable");
+  });
+
+  it("omits grants on a revoked connection and flags a truncated list", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    expect(((await listFor(f, MEMBER)).body as unknown as Listed).truncated).toBe(false);
+    f.sqlite.prepare("UPDATE workspace_app_connections SET state='revoked' WHERE id=?").run(connection.id);
+    expect(((await listFor(f, MEMBER)).body as unknown as Listed).grants).toEqual([]);
+    f.sqlite.prepare("UPDATE workspace_app_connections SET state='active' WHERE id=?").run(connection.id);
+    const row = f.sqlite.prepare("SELECT * FROM workspace_app_grants WHERE connection_id=?").get(connection.id) as Record<string, unknown>;
+    const insert = f.sqlite.prepare(`INSERT INTO workspace_app_grants (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`);
+    for (let index = 0; index < 50; index += 1) {
+      const copy = { ...row, id: `wcg_${String(index).padStart(32, "0")}`, connection_id: `wci_${String(index).padStart(32, "0")}` };
+      f.sqlite.prepare("INSERT INTO workspace_app_connections SELECT ?,workspace_id,'p'||?,version,generation,state,issuer_id,issuer_account_id,issuer_version,issuer_role,pending_id,pending_expires_at,fingerprint,provider_connection_id,identity_label,created_at,updated_at FROM workspace_app_connections WHERE id=?").run(copy.connection_id, index, connection.id);
+      insert.run(...Object.values(copy));
+    }
+    const listed = (await listFor(f, MEMBER)).body as unknown as Listed;
+    expect(listed.truncated).toBe(true);
+    expect(listed.grants).toHaveLength(50);
+  });
+
+  it("drops a grant revoked while the list is being read", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    const prepare = f.env.AGENT_AUDIT.prepare.bind(f.env.AGENT_AUDIT);
+    let revoked = false;
+    const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement => new Proxy(statement, {
+      get(target, key) {
+        if (key === "bind") return (...args: unknown[]) => wrap(target.bind(...args), sql);
+        if (key === "first") return async (...args: unknown[]) => {
+          const value = await Reflect.apply(target.first, target, args);
+          if (!revoked && sql.startsWith("SELECT * FROM workspace_app_grants WHERE id=?")) {
+            revoked = true;
+            f.sqlite.prepare("UPDATE workspace_app_grants SET state='revoked',version=version+1 WHERE connection_id=?").run(connection.id);
+          }
+          return value;
+        };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const spy = vi.spyOn(f.env.AGENT_AUDIT, "prepare").mockImplementation((sql) => wrap(prepare(sql), sql));
+    const raced = await listFor(f, MEMBER);
+    expect(revoked).toBe(true);
+    expect((raced.body as unknown as Listed).grants).toEqual([]);
+    spy.mockRestore();
   });
 
   it("is read-only and refuses non-GET methods and malformed employee ids", async () => {
