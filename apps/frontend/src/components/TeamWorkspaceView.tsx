@@ -143,6 +143,9 @@ function TeamWorkspaceSurface({
     invitationId: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // True when the last read failed for a reason other than lost access (a 5xx or a dropped connection).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [acceptedToken, setAcceptedToken] = useState<string | null>(null);
   /** Role picked in a row's select but not yet saved, keyed by member userId. */
@@ -205,11 +208,15 @@ function TeamWorkspaceSurface({
     if (busyRef.current || !workspaceId || !actorId) return;
     try {
       const next = await readWorkspace();
-      if (active() && next) setError(null);
+      if (active() && next) {
+        setError(null);
+        setLoadFailed(false);
+      }
     } catch (cause) {
       if (active()) {
         setWorkspace(null);
         setCreatedLink(null);
+        setLoadFailed(!lostWorkspaceAccess(cause));
         setError(cause instanceof Error ? cause.message : "Workspace unavailable.");
         if (cause instanceof TeamWorkspaceRequestError && [401, 403, 404].includes(cause.status))
           onChanged?.();
@@ -238,6 +245,11 @@ function TeamWorkspaceSurface({
       window.removeEventListener("focus", onFocus);
     };
   }, []);
+
+  useEffect(() => {
+    if (retryCount === 0) return;
+    void refreshWorkspace();
+  }, [retryCount]);
 
   const mutate = async (target: ActionTarget, operation: () => Promise<void>) => {
     if (!actorId || !active() || busyRef.current) return;
@@ -657,6 +669,30 @@ function TeamWorkspaceSurface({
             <p role="status" className="text-xs text-[var(--muted-foreground-1)]">
               Checking workspace membership…
             </p>
+          </div>
+        ) : !workspace && loadFailed ? (
+          <div className={PANEL}>
+            <h3 className="text-sm font-semibold text-[var(--fg)]">Couldn't load this workspace</h3>
+            <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
+              The server did not respond. This is usually temporary. Try again, or return to your
+              personal workspace.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={BUTTON_SECONDARY}
+                onClick={() => setRetryCount((count) => count + 1)}
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                className={BUTTON_SECONDARY}
+                onClick={() => onSelectWorkspace?.("")}
+              >
+                Use personal workspace
+              </button>
+            </div>
           </div>
         ) : !workspace ? (
           <div className={PANEL}>
