@@ -796,7 +796,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
       <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
         <MoreHorizontal size={13} />
       </MenuTrigger>
-      <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
+      <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
         <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
       </MenuContent>
     </Menu>;
