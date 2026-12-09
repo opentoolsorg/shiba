@@ -392,4 +392,24 @@ describe("approval index write hook (session DOs)", () => {
     }
     vi.restoreAllMocks();
   });
+
+  it("logs a fixed code and the error class name, never the error message text", async () => {
+    const lines: string[] = [];
+    for (const method of ["log", "warn", "info", "error"] as const)
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => void lines.push(String(args[0])));
+    const h = sessionHost("shadow");
+    const secretText = "owner unreachable for alice@example.test token=sk-SHOULD-NOT-APPEAR";
+    h.ownerFetch.mockRejectedValueOnce(new TypeError(secretText));
+    await mint(h.instance);
+    await h.settled();
+    const failure = lines.find((line) => line.includes("approval_index_flush_failed"));
+    expect(failure).toBeDefined();
+    expect(JSON.parse(failure as string)).toMatchObject({ reason: "transport", code: "flush_transport", errorName: "TypeError" });
+    for (const line of lines.filter((l) => l.includes("approval_index_"))) {
+      expect(line).not.toContain("SHOULD-NOT-APPEAR");
+      expect(line).not.toContain("owner unreachable");
+      expect(line).not.toMatch(/"error":/);
+    }
+    vi.restoreAllMocks();
+  });
 });

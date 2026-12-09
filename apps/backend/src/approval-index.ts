@@ -46,6 +46,11 @@ export const approvalIndexLog = {
     log.warn(msg, { ...fields, threadId: "approval-index" }),
 };
 
+/** Index failure fields: a fixed code and the error class name, never free-text error messages. */
+export function approvalIndexErrorFields(code: string, error: unknown): { code: string; errorName: string } {
+  return { code, errorName: error instanceof Error ? error.name : typeof error };
+}
+
 export const APPROVAL_INDEX_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
 export const APPROVAL_INDEX_RETRY_SECONDS = 30;
 const MAX_INDEX_ROWS_PER_SESSION = 200;

@@ -122,6 +122,7 @@ import {
   approvalDigest,
   approvalIndexLog,
   approvalIndexActive,
+  approvalIndexErrorFields,
   approvalIndexRows,
   parseApprovalIndexState,
   parseFlushBody,
@@ -1288,7 +1289,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         this.retainApprovalIndexSessions(next.webSessions ?? []);
       }
     } catch (error) {
-      approvalIndexLog.warn("approval_index_hook_failed", { error: redactSecrets(String(error)) });
+      approvalIndexLog.warn("approval_index_hook_failed", approvalIndexErrorFields("hook_session", error));
     }
   }
 
@@ -1332,10 +1333,10 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
           idempotent: true,
         }),
       ).catch((error) =>
-        approvalIndexLog.warn("approval_index_alarm_failed", { error: redactSecrets(String(error)) }),
+        approvalIndexLog.warn("approval_index_alarm_failed", approvalIndexErrorFields("alarm_schedule", error)),
       );
     } catch (error) {
-      approvalIndexLog.warn("approval_index_alarm_failed", { error: redactSecrets(String(error)) });
+      approvalIndexLog.warn("approval_index_alarm_failed", approvalIndexErrorFields("alarm_schedule", error));
     }
   }
 
@@ -1382,7 +1383,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         } catch (error) {
           approvalIndexLog.warn("approval_index_flush_failed", {
             reason: "transport",
-            error: redactSecrets(String(error)),
+            ...approvalIndexErrorFields("flush_transport", error),
           });
           return;
         }
@@ -1399,7 +1400,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         });
       }
     } catch (error) {
-      approvalIndexLog.warn("approval_index_flush_failed", { error: redactSecrets(String(error)) });
+      approvalIndexLog.warn("approval_index_flush_failed", approvalIndexErrorFields("flush", error));
     } finally {
       this.approvalIndexFlying = false;
     }
@@ -1412,7 +1413,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       const state = this.readApprovalIndexState();
       if (state && state.flushedSeq < state.seq) this.armApprovalIndexFlush();
     } catch (error) {
-      approvalIndexLog.warn("approval_index_hook_failed", { error: redactSecrets(String(error)) });
+      approvalIndexLog.warn("approval_index_hook_failed", approvalIndexErrorFields("hook_registry", error));
     }
   }
 
