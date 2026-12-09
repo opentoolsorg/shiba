@@ -58,6 +58,8 @@ import {
   selectDelegationTarget,
   type EmployeeDelegationEnvelope,
 } from "./employee-delegation.js";
+import { consumeEmployeeDelegationApproval, resolveEmployeeDelegationApproval } from "./employee-delegation-approval.js";
+import { getEmployeeDelegationLevel, type EmployeeToolLevel } from "./employee-tool-levels.js";
 
 type RuntimeState = { startedAt: number };
 
@@ -513,7 +515,7 @@ ${input.prompt}`, mode: "chat" };
               if (!this.env.AI) throw new Error("Workers AI binding is unavailable.");
               const prompt = this.inferencePrompt(body);
               const workersAi = createWorkersAI({ binding: this.env.AI });
-              const tools = this.runtimeTools(body, execution.id);
+              const tools = await this.runtimeTools(body, execution.id);
               const executionStartedAt = Date.now();
               const result = streamText({
                 model: workersAi(prompt.modelName, { sessionAffinity: this.sessionAffinity }),
@@ -637,9 +639,19 @@ ${input.prompt}`, mode: "chat" };
     return new Response(stream, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
   }
 
-  private runtimeTools(body: ChatBody, executionId: string): ToolSet {
+  private async delegationLevel(body: ChatBody): Promise<EmployeeToolLevel> {
+    if (!this.env.AGENT_AUDIT) return "off";
+    try {
+      return await getEmployeeDelegationLevel(this.env, { orgId: body.profile.orgId, employeeId: body.profile.employeeId });
+    } catch (error) {
+      log.warn("employee_runtime_delegation_level_unavailable", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
+      return "off";
+    }
+  }
+
+  private async runtimeTools(body: ChatBody, executionId: string): Promise<ToolSet> {
     if (body.inferenceOnly) return {};
-    const delegationTools = this.createDelegationTools(body, executionId);
+    const delegationTools = await this.delegationLevel(body) === "off" ? {} : this.createDelegationTools(body, executionId);
     if (!body.toolActorId) return delegationTools;
     const appTools = createEmployeeRunTools(
       this.env,
@@ -753,6 +765,52 @@ ${input.prompt}`, mode: "chat" };
     };
   }
 
+  private async delegationAskGate(
+    body: ChatBody, executionId: string, delegationId: string,
+    target: Awaited<ReturnType<typeof listCustomAgents>>[number],
+    parsed: z.infer<typeof employeeDelegateInputSchema>, ceiling: string[],
+    resourceCeiling: Record<string, string[]>, levelCeiling: Record<string, string>,
+  ) {
+    const child = { id: target.id, name: target.config.name, profileVersion: target.version };
+    const actorId = body.toolActorId;
+    if (!actorId || !this.env.AGENT_AUDIT) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "This employee asks for approval before asking another employee, and no person is attached to this turn to approve.",
+        evidence: `delegation level is ask; actor ${actorId ? "present" : "missing"}; approval storage ${this.env.AGENT_AUDIT ? "available" : "unavailable"}`,
+        unblock: "Start the conversation from a signed-in person, or a manager can set the level to Auto.",
+      });
+    }
+    try {
+      const approval = await resolveEmployeeDelegationApproval(this.env, {
+        orgId: body.profile.orgId, actorId, conversationId: body.conversationId,
+        asker: { employeeId: body.profile.employeeId, employeeVersion: body.profile.employeeVersion },
+        target: { employeeId: target.id, employeeVersion: target.version, name: target.config.name },
+        task: parsed.task, context: parsed.context ?? null, permissions: ceiling, resourceCeiling, levelCeiling,
+      });
+      if (approval.state === "approved" && await consumeEmployeeDelegationApproval(this.env, { orgId: body.profile.orgId, approvalId: approval.approvalId, delegationId })) return null;
+      const denied = approval.state === "denied";
+      return {
+        ...this.delegationBlocked({
+          parentExecutionId: executionId,
+          result: denied ? `The request to ask ${target.config.name} was declined; no conversation was started.` : `Asking ${target.config.name} needs a person's approval; no conversation was started.`,
+          evidence: `approval ${approval.approvalId} is ${denied ? "denied" : "pending"} for ${target.config.name} v${target.version}`,
+          unblock: "Tell the person to review the request under Employee tool policy. After they approve it, repeat the same request unchanged; a changed task needs a new approval.",
+        }),
+        status: denied ? "denied" : "pending_approval",
+        approvalId: approval.approvalId,
+        child,
+      };
+    } catch (error) {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "The approval for this request could not be recorded; no conversation was started.",
+        evidence: redactSecrets(error instanceof Error ? error.message : String(error)),
+        unblock: "Retry once approval storage is available.",
+      });
+    }
+  }
+
   private async delegateAgentTurn(body: ChatBody, executionId: string, input: unknown, signal?: AbortSignal) {
     if (this.delegationsInFlight.has(executionId)) {
       return this.delegationBlocked({
@@ -772,6 +830,15 @@ ${input.prompt}`, mode: "chat" };
 
   private async delegateAgentTurnInner(body: ChatBody, executionId: string, input: unknown, signal?: AbortSignal) {
     const parsed = employeeDelegateInputSchema.parse(input);
+    const level = await this.delegationLevel(body);
+    if (level === "off") {
+      return this.delegationBlocked({
+        parentExecutionId: executionId,
+        result: "Asking other employees is turned off for this employee.",
+        evidence: `delegation level for employee ${body.profile.employeeId} is off`,
+        unblock: "A person with manage access can turn it on in Employee tool policy.",
+      });
+    }
     const parentHop = body.delegation?.hop ?? 0;
     const hop = parentHop + 1;
     if (hop > EMPLOYEE_DELEGATION_MAX_HOPS) {
@@ -865,6 +932,10 @@ ${input.prompt}`, mode: "chat" };
         lineage,
         permissionCeiling: ceiling,
       };
+    }
+    if (level === "ask") {
+      const blocked = await this.delegationAskGate(body, executionId, id, target, parsed, ceiling, resourceCeiling, levelCeiling);
+      if (blocked) return blocked;
     }
     this.store.createDelegation({
       id,
@@ -1175,7 +1246,7 @@ ${transcript}` }],
     if (!this.env.AI) throw new Error("Workers AI binding is unavailable.");
     const prompt = this.inferencePrompt(body, replayMessages);
     const workersAi = createWorkersAI({ binding: this.env.AI });
-    const tools = this.runtimeTools(body, executionId);
+    const tools = await this.runtimeTools(body, executionId);
     const executionStartedAt = Date.now();
     const runTurn = async (modelName: string, turnTools: ToolSet = tools) => generateText({
       model: workersAi(modelName, { sessionAffinity: this.sessionAffinity }),

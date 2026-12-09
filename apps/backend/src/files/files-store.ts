@@ -8,7 +8,7 @@ import {
   type KnowledgeScope,
 } from "@shiba/shared";
 import type { Env } from "../env.js";
-import { KnowledgeAccessError } from "../knowledge/knowledge-access.js";
+import { copyIdFor, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { randomHex } from "../mailbox-store.js";
 
@@ -332,9 +332,10 @@ export async function insertFileRecord(
     createdBy: string;
     projectId?: string | null;
     ingestionState?: "pending" | "done";
+    id?: string;
   },
 ): Promise<KnowledgeFile> {
-  const id = `file_${randomHex(12)}`;
+  const id = input.id ?? `file_${randomHex(12)}`;
   const now = Date.now();
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO files
@@ -436,6 +437,53 @@ export async function createEmptyTextFile(
     return { file, r2Key };
   } catch (error) {
     await bucket.delete(r2Key).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function copyFileToWorkspace(
+  env: Env,
+  fileId: string,
+  copiedBy: string,
+  maxBytes: number,
+): Promise<{ file: KnowledgeFile; r2Key: string; created: boolean }> {
+  const source = await getFile(env, fileId);
+  if (!source || source.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
+  const id = await copyIdFor("file", source.id, source.version);
+  const r2Key = `files/${source.workspaceId}/workspace/copied/${id.slice("file_".length)}`;
+  const existing = await getFile(env, id);
+  if (existing) {
+    if (existing.archivedAt) throw new FilesStoreError("This version was already copied; restore the archived copy.", 409);
+    return { file: existing, r2Key, created: false };
+  }
+  const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
+    .bind(fileId)
+    .first<{ r2_key: string }>();
+  if (!stored) throw new FilesStoreError("File bytes missing.", 404);
+  const sourceBucket = stored.r2_key.startsWith("outputs/videos/") ? env.ARTIFACTS : filesBucket(env);
+  if (!sourceBucket) throw new FilesStoreError("File storage unavailable.", 503);
+  const object = await sourceBucket.get(stored.r2_key);
+  if (!object) throw new FilesStoreError("File bytes missing.", 404);
+  if (object.size > maxBytes) throw new FilesStoreError("File exceeds the size limit for copying.", 413);
+  const bytes = await object.arrayBuffer();
+  await filesBucket(env).put(r2Key, bytes, { httpMetadata: { contentType: source.mime } });
+  try {
+    const file = await insertFileRecord(env, {
+      id,
+      workspaceId: source.workspaceId,
+      scope: "workspace",
+      folderId: null,
+      name: source.name,
+      mime: source.mime,
+      size: object.size,
+      r2Key,
+      sha256: source.sha256,
+      createdBy: copiedBy,
+    });
+    return { file, r2Key, created: true };
+  } catch (error) {
+    const raced = await getFile(env, id);
+    if (raced && !raced.archivedAt) return { file: raced, r2Key, created: false };
     throw error;
   }
 }

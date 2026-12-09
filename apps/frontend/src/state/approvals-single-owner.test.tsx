@@ -64,6 +64,18 @@ describe("approvals single owner", () => {
     vi.unstubAllGlobals();
   });
 
+  it("sends exactly one read per mount and per refresh", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ approvals: [{ approvalId: "a1", status: "pending" }], decided: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result, rerender } = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    rerender({ token: 2 });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("sends one team-scoped decision for two rapid decide calls and ignores the second", async () => {
     const fetchMock = stubApprovalsFetch();
     const { result } = renderHook(() => useApprovalsState(1, true, false, { scope: teamScope }));

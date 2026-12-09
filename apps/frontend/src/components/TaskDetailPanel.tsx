@@ -14,11 +14,11 @@ import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
 import type { TeamWorkItem, TeamWorkPriority } from "../team-work-items";
-import type { WorkTaskPatch } from "../work-mutations";
+import type { TaskReviewDecision, WorkTaskPatch } from "../work-mutations";
 import { AgentAvatar } from "./AgentAvatar";
 import { TaskActivity } from "./TaskActivity";
 import { TaskDetailSections } from "./TaskDetailSections";
-import { viewButtonClass } from "./ui/ViewChrome";
+import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
 export interface TaskDetailAgent {
   id: string;
@@ -41,6 +41,73 @@ export interface TaskDetailPanelProps {
   onReviewDecision?(): void;
   /** Opens the room conversation that owns this task. */
   onOpenConversation?(): void;
+  /** Given only to the named reviewer of an in-review task; rejects when the server refuses the decision. */
+  onDecideReview?(decision: TaskReviewDecision): Promise<void>;
+  /** False when only the reviewer or an admin may mark this task done; the Done option is then not offered. */
+  canComplete?: boolean;
+}
+
+function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskReviewDecision): Promise<void> }) {
+  const [sendingBack, setSendingBack] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const decide = async (decision: TaskReviewDecision) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onDecide(decision);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The decision could not be saved.");
+    }
+    setBusy(false);
+  };
+  const trimmed = reason.trim();
+  const buttonClass = `${viewButtonClass} flex-1 disabled:opacity-50 sm:flex-none`;
+  const approveClass = `${primaryButtonClass} flex-1 sm:flex-none`;
+  return (
+    <section aria-labelledby={`${id}-review`} className="mt-6 rounded-lg border border-[var(--border-1)] bg-[var(--section)] p-3 text-[13px]">
+      <h3 id={`${id}-review`} className="font-medium">Waiting for your review</h3>
+      <p className="mt-1 text-[var(--muted-foreground-2)]">
+        Approving marks the task done. Sending it back returns it to in progress. Neither starts a run or publishes anything.
+      </p>
+      {sendingBack ? (
+        <div className="mt-2 flex flex-col gap-2">
+          <label htmlFor={`${id}-reason`} className="text-[var(--muted-foreground-2)]">What needs to change?</label>
+          <textarea
+            id={`${id}-reason`}
+            value={reason}
+            rows={3}
+            maxLength={2000}
+            onChange={(event) => setReason(event.target.value)}
+            className="w-full min-w-0 resize-y rounded-md border border-[var(--border-1)] bg-transparent p-2 text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+          />
+        </div>
+      ) : null}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {sendingBack ? (
+          <>
+            <button type="button" disabled={busy || !trimmed} onClick={() => void decide({ decision: "send-back", reason: trimmed })} className={buttonClass}>
+              Send back
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setSendingBack(false); setError(null); }} className={buttonClass}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={busy} onClick={() => void decide({ decision: "approve" })} className={approveClass}>
+              Approve
+            </button>
+            <button type="button" disabled={busy} onClick={() => setSendingBack(true)} className={buttonClass}>
+              Send back
+            </button>
+          </>
+        )}
+      </div>
+      {error ? <p role="alert" className="mt-2 text-[var(--destructive-fg)]">{error}</p> : null}
+    </section>
+  );
 }
 
 type StatusValue = TeamWorkItem["status"];
@@ -121,6 +188,8 @@ export function TaskDetailPanel({
   onClose,
   onReviewDecision,
   onOpenConversation,
+  onDecideReview,
+  canComplete = true,
 }: TaskDetailPanelProps): JSX.Element {
   const [title, setTitle] = useState(task.title);
   const pending = useRef<{
@@ -235,7 +304,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ status: event.target.value as StatusValue })}
               className={fieldClass}
             >
-              {TASK_STATUS_OPTIONS.map((option) => (
+              {TASK_STATUS_OPTIONS.filter((option) => canComplete || option.value !== "done" || taskStatusOption(task.status) === "done").map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -394,6 +463,10 @@ export function TaskDetailPanel({
               </button>
             ) : null}
           </section>
+        ) : null}
+
+        {onDecideReview && task.status === "in-review" ? (
+          <ReviewDecision key={task.id} id={id("decision")} onDecide={onDecideReview} />
         ) : null}
 
         <div className="mt-6 flex flex-col gap-6">

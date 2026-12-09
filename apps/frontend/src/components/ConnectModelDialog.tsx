@@ -5,8 +5,12 @@
  * ready.
  */
 import { type JSX, useEffect } from "react";
-import { ProvidersView } from "./ProvidersView";
+import { lazyView } from "../lazy-view";
 import { Dialog, DialogBackdrop, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogIconClose, DialogTitle } from "./ui/Dialog";
+
+const ProvidersView = lazyView(() =>
+  import("./ProvidersView").then((m) => ({ default: m.ProvidersView })),
+);
 
 export function ConnectModelDialog({
   open,

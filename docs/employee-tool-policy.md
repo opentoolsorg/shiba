@@ -53,6 +53,26 @@ An external tool's level is read from its reviewed effect: `Ask` (each call wait
 
 **Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects no one, leaves the address as it is, says so, and keeps Save disabled until a person chooses an employee. Once an employee is selected the address names that employee: the editor writes `employee=<id>` when it opens, adds a history entry when the selector changes, and follows Back and Forward, so a reload or history step shows, and saves to, the same employee. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
 
+## Employee page: app assignments
+
+The Tools tab also lists the employee's app grants, beside the MCP section. It adds no grant model and writes nothing.
+
+- **Personal workspace:** the active `integrations.search_actions` (Discover) and `integrations.execute` (Execute with approval) grants from the same policy response, grouped by app, each beside the state of the owner's own connection read from `GET /api/integrations/provider/connections?includeUnavailable=1`: Connected, Not connected, Needs reconnecting (with the provider's reason), Several accounts (a grant cannot choose between accounts), or Unknown when the connection read fails. The policy response does not carry the connection generation a grant was made against, so a replaced personal connection is not reported as stale here.
+- **Team workspace:** the shared-account grants the viewing member holds for this employee, from `GET /api/workspace-integrations/employees/:employeeId/grants` (see `docs/workspace-integrations.md`). Status shows Ready, Needs reconnecting, Connection replaced (grant stale), Employee changed or Authority changed. Other members' grants are not listed. "Open shared accounts" goes to the existing grant editor.
+
+Connected is not permitted: a connected app runs only what a grant allows, and every execute still waits for exact-payload approval.
+
+## Asking other employees
+
+An employee's level for asking other employees is stored in the same `employee_tool_levels` table under capability id `mcp:shiba:delegate_agent` (no migration) and is changed only through the same `PUT /levels` and `POST /levels/undo` routes, so it has the same manage-access rule, receipt and undo. An employee with no stored row stays on Auto, which is the behaviour before this level existed; an unreadable stored value reads as Ask.
+
+- **Off** removes `list_agents` and `delegate_agent` from the employee's turns. The level is read when a turn starts and again at admission, so a call that began before the change is refused at admission without creating a child conversation; a child already admitted is not interrupted. When the level cannot be read, or there is no approval storage, it reads as Off.
+- **Ask** raises an exact-payload approval for each request before the child is admitted. The record binds the asking person, the asking employee and its version, the conversation, the target employee and version, the task, the explicit context, the permission ceiling and the resource and level ceilings it inherits, so a widened ceiling is a different request; a changed task, context, target or version is a different request. It shows in the same pending list as other approvals, to the asking person only; the external-MCP approvals routes (`/api/v1/mcp/servers/:id/approvals`) never list or decide it. A rejection admits no child and creates no child conversation. An approval is used once: admission marks it consumed, and asking the same request again raises a new approval. It is never a credential: the child still runs inference only and inherits only the narrowed ceiling.
+- **Auto** admits the child without a card.
+
+Each employee's level governs that employee's own asks, so a child that asks onward follows its own setting. A delegation approval has no "Approve and always allow": the level is changed only from the policy row, by a person with manage access, and the route refuses `alwaysApprove` for this capability. Asking never starts a sandbox, queues a run or publishes anything.
+
+
 ## Paused runs waiting on an app account
 
 An app call refused because the account is missing, replaced or no longer ready pauses the run instead of ending the turn. The Worker stores one `run_connection_pauses` row (migration `0080`) keyed by run, action and argument hash, and adds one `connect_app` block so the dashboard chat shows a Connect card. The row freezes only the request: run, owner, workspace, employee version, capability, action, resource and exact arguments. It is never a permission.

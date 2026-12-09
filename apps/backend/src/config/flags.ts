@@ -244,6 +244,13 @@ const DEFINITIONS = [
       "Exactly \"1\" publishes server-derived collaboration agent presence (working/waiting-on-approval/idle) on room realtime sockets. Default off preserves human-only presence.",
   },
   {
+    name: "SHIBA_APPROVAL_INDEX",
+    source: "var",
+    default: "off",
+    description:
+      "off | shadow | on. Controls the pending-approvals candidate index. shadow maintains the index and compares it with the full fan-out in logs; on is treated exactly like shadow, and nothing serves /api/approvals from the index. Default off keeps the write hook and shadow read inert.",
+  },
+  {
     name: "VAULT_KEYRING",
     source: "secret",
     description:

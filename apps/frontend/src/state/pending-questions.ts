@@ -34,7 +34,6 @@ export function usePendingQuestions(enabled: boolean, intervalMs = 15_000): Pend
       }
     };
     const poll = createCompletionDrivenPoll({ intervalMs, load, pause: documentVisibilityPause() });
-    void load();
     return () => { controller.abort(); poll.stop(); };
   }, [enabled, intervalMs]);
   return questions;

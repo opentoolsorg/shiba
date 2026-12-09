@@ -43,6 +43,8 @@ export interface TeamWorkItem {
   doneWhen?: string[];
   activity?: TeamWorkActivity[];
   archived?: boolean;
+  /** Server projection: the viewer is a workspace owner or admin. */
+  viewerIsAdmin?: boolean;
 }
 
 export type TeamWorkPriority = "none" | "low" | "medium" | "high" | "urgent";
@@ -71,6 +73,24 @@ export function teamWorkNeedsViewer(task: TeamWorkItem): boolean {
   );
 }
 
+/** Mirrors the server rule: a reviewed task is marked done only by its reviewer or a workspace admin. */
+export function teamWorkViewerMayComplete(task: TeamWorkItem, currentActorId?: string): boolean {
+  return !task.reviewerId || task.viewerIsAdmin === true || task.reviewerId === currentActorId;
+}
+
+export type TeamWorkNeedsReason = "approval" | "review" | "blocked";
+
+const isOpenTask = (task: TeamWorkItem) => task.status !== "done" && task.status !== "completed" && task.status !== "cancelled";
+
+/** Why a task is on the viewer's Needs you list, or null when it is not. */
+export function teamWorkNeedsYouReason(task: TeamWorkItem, currentActorId?: string): TeamWorkNeedsReason | null {
+  if (teamWorkNeedsViewer(task)) return "approval";
+  if (!currentActorId || !isOpenTask(task)) return null;
+  if (task.status === "in-review" && task.reviewerId === currentActorId) return "review";
+  if (task.blocked === true && (task.ownerId === currentActorId || task.reviewerId === currentActorId)) return "blocked";
+  return null;
+}
+
 /** Reject stale workspace rows before rendering, including during navigation fetches. */
 export function selectTeamWorkItems(
   items: readonly TeamWorkItem[],
@@ -85,7 +105,7 @@ export function selectTeamWorkItems(
         (filter === "assigned"
           ? isTeamWorkAssignedToViewer(task, currentActorId)
           : filter === "needs-you"
-            ? teamWorkNeedsViewer(task)
+            ? teamWorkNeedsYouReason(task, currentActorId) !== null
             : true),
     )
     .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));

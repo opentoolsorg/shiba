@@ -14,6 +14,7 @@ import {
 } from "../external-mcp-oauth.js";
 import { CURATED_MCP_VENDORS, curatedMcpVendorByCatalogId } from "@shiba/shared";
 import { listMcpGrants, revokeMcpGrant } from "../mcp-grants.js";
+import { isEmployeeDelegationApproval } from "../employee-delegation-approval.js";
 import { decideEmployeeActionApproval as decideApproval, getEmployeeActionApproval, listEmployeeActionApprovals } from "../employee-tool-store.js";
 import { resolveCapabilityInvocationApproval } from "../capability-invocations.js";
 import { executeApprovedExternalMcpAction } from "../external-mcp.js";
@@ -265,14 +266,14 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
 
   if (action === "approvals" && ctx.request.method === "GET") {
     const approvals = await listEmployeeActionApprovals(ctx.env, { orgId: server.orgId, status: "pending", limit: 50 });
-    return response({ ok: true, approvals: approvals.filter((item) => item.employeeId === server.id) });
+    return response({ ok: true, approvals: approvals.filter((item) => item.employeeId === server.id && !isEmployeeDelegationApproval(item)) });
   }
   const approvalMatch = action.match(/^approvals\/([^/]+)$/);
   if (approvalMatch && ctx.request.method === "POST") {
     let approvalId: string; try { approvalId = decodeURIComponent(approvalMatch[1]!); } catch { return response({ ok: false, error: "invalid_approval_id" }, 400); }
     const input = await body(ctx); if (!input || !knownKeys(input, ["approved"]) || typeof input.approved !== "boolean") return response({ ok: false, error: "invalid_request" }, 400);
     const approval = await getEmployeeActionApproval(ctx.env, { orgId: server.orgId, employeeId: server.id, approvalId });
-    if (!approval) return response({ ok: false, error: "approval_not_found" }, 404);
+    if (!approval || isEmployeeDelegationApproval(approval)) return response({ ok: false, error: "approval_not_found" }, 404);
     const decided = await decideApproval(ctx.env, { orgId: server.orgId, employeeId: server.id, approvalId, approved: input.approved, decidedBy: ctx.principal.principal });
     if (!decided) return response({ ok: false, error: "approval_not_found" }, 404);
     const status = input.approved ? "approved" : "denied";

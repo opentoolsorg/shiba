@@ -58,6 +58,8 @@
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     // Server-derived working/waiting-on-approval/idle agent presence is opt-in.
     "SHIBA_AGENT_PRESENCE_V2": "0",
+    // Pending-approvals candidate index: off | shadow | on. "on" still serves the full fan-out.
+    "SHIBA_APPROVAL_INDEX": "off",
     // Emergency stop for deployment-funded inference (AI Gateway, Workers AI team turns). "1" = stopped.
     "SHIBA_HOSTED_PROVIDER_KILL_SWITCH": "0",
     // 1 = every lane stops at zero credits; 0 = plan subscriptions and paired computers are exempt.

@@ -32,6 +32,22 @@ export const workspaceIntegrationGrantsResponseSchema = z.object({
   grants: z.array(workspaceIntegrationGrantSchema),
 });
 export type WorkspaceIntegrationGrantsResponse = z.infer<typeof workspaceIntegrationGrantsResponseSchema>;
+/** Why a stored shared-account grant can or cannot run now. Never a permission: a grant that reads `ready` still needs the usual approval for each action. */
+export const workspaceEmployeeAppGrantStatusSchema = z.enum(["ready", "connection_unavailable", "connection_replaced", "employee_changed", "authority_changed"]);
+export type WorkspaceEmployeeAppGrantStatus = z.infer<typeof workspaceEmployeeAppGrantStatusSchema>;
+/** One viewing actor's grant for one employee. `id`, `version`, `connectionId`, `connectionVersion` and the two membership/employee versions are the identity a later single-grant write must present. */
+export const workspaceEmployeeAppGrantSchema = z.object({
+  id: z.string(), version: z.number().int().positive(),
+  connectionId: z.string(), connectionVersion: z.number().int().positive(), providerKey: z.string(), identityLabel: z.string().nullable(),
+  employeeId: z.string(), employeeVersion: z.number().int().positive(), actorId: z.string(), actorMembershipVersion: z.number().int().positive(),
+  permissions: z.array(z.enum(["discover", "execute"])).max(2), status: workspaceEmployeeAppGrantStatusSchema,
+});
+export type WorkspaceEmployeeAppGrant = z.infer<typeof workspaceEmployeeAppGrantSchema>;
+export const workspaceEmployeeAppGrantsResponseSchema = z.object({
+  ok: z.literal(true), workspaceId: z.string(), employeeId: z.string(), employeeVersion: z.number().int().positive(), actorId: z.string(),
+  grants: z.array(workspaceEmployeeAppGrantSchema),
+});
+export type WorkspaceEmployeeAppGrantsResponse = z.infer<typeof workspaceEmployeeAppGrantsResponseSchema>;
 /** Provider-declared metadata, never a read-only guarantee or approval grant. */
 export const integrationActionOperationTypeSchema = z.enum(["read", "write", "destructive", "unclassified"]);
 export type IntegrationActionOperationType = z.infer<typeof integrationActionOperationTypeSchema>;

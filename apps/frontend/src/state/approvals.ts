@@ -141,7 +141,6 @@ export function useApprovalsState(
       load,
       pause: documentVisibilityPause(),
     });
-    void load();
     return () => {
       cancelled = true;
       poll.stop();
