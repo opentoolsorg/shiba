@@ -98,6 +98,15 @@ The exact route names can change during implementation. The required property is
 that approvals, employees, goals, runs, deliverables, and publication receipts
 are independently addressable.
 
+Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
+`&workspace=ws_<id>` for a team workspace (`employee-links.ts`). The selector is a
+request, not a grant: verified membership may select the workspace, and the
+employee opens only if it is in the roster the reader already loads. Unknown,
+archived, unauthorized and other-workspace ids share one "Employee unavailable"
+state. The selector is read only on the Employees route. Opening pushes history;
+a workspace the reader picks always wins and drops the employee (replace), and a
+link never switches into a workspace the reader may not use.
+
 ## 5. Feature ownership
 
 | Feature folder | Owns |

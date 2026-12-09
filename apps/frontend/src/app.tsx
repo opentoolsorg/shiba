@@ -40,8 +40,6 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { ActivityReportView } from "./components/ActivityReportView";
-import { ActivityView } from "./components/ActivityView";
 import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
 import { AgentChatHeader } from "./components/AgentChatHeader";
 import { AgentComposerShell } from "./components/AgentComposerShell";
@@ -54,10 +52,8 @@ import {
   ONBOARDING_DISMISSED_KEY,
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
-import { AgentsView } from "./components/AgentsView";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
-import { ApprovalsView } from "./components/ApprovalsView";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import {
   type AutomationRecord,
@@ -75,8 +71,8 @@ import {
   MODEL_SEND_FAILED_MESSAGE,
 } from "./components/ComposerModelGate";
 import { ChatsPanel } from "./components/ChatsPanel";
-import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
-import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
+import type { IncomingTaskDraft } from "./components/CollaborationView";
+import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
 import { ConnectModelDialog } from "./components/ConnectModelDialog";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
@@ -85,31 +81,23 @@ import {
   type CustomAgentWire,
   useCustomAgentOptions,
 } from "./components/CustomAgentsView";
-import { DashboardView } from "./components/DashboardView";
+import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
-import { MarketplaceView } from "./components/MarketplaceView";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
   FirstRunWizard,
 } from "./components/FirstRunWizard";
-import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
 import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { OperationalInboxView } from "./components/OperationalInboxView";
-import { ProvidersView } from "./components/ProvidersView";
 import { PullRequestCard } from "./components/PullRequestCard";
 import { CommandPalette } from "./components/palette/CommandPalette";
-import { RemoteAccessView } from "./components/RemoteAccessView";
 import { ReviewFindings } from "./components/ReviewFindings";
-import { RoomApprovalReview } from "./components/RoomApprovalReview";
-import { RoomExecutionPanel } from "./components/RoomExecutionPanel";
-import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
@@ -117,14 +105,10 @@ import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar"
 import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaMark } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { SkillsView } from "./components/SkillsView";
 import { StepTimeline } from "./components/StepTimeline";
-import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
+import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
 import { TaskComposer } from "./components/TaskComposer";
 import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
-import { TasksHomeView } from "./components/TasksHomeView";
-import { TeamOnboardingDraft } from "./components/TeamOnboardingDraft";
-import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
 import { useTheme } from "./components/ThemeProvider";
 import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
@@ -176,6 +160,7 @@ import {
 } from "./onboarding-progress-client";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
+import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
@@ -253,6 +238,25 @@ const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView"
 const MemoryTab = lazyView(() => import("./components/MemoryTab").then((m) => ({ default: m.MemoryTab })));
 const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => ({ default: m.SpacesView })));
 const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
+const ActivityReportView = lazyView(() => import("./components/ActivityReportView").then((m) => ({ default: m.ActivityReportView })));
+const ActivityView = lazyView(() => import("./components/ActivityView").then((m) => ({ default: m.ActivityView })));
+const ApprovalsView = lazyView(() => import("./components/ApprovalsView").then((m) => ({ default: m.ApprovalsView })));
+const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
+const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
+const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
+const MarketplaceView = lazyView(() => import("./components/MarketplaceView").then((m) => ({ default: m.MarketplaceView })));
+const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
+const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
+const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
+const OperationalInboxView = lazyView(() => import("./components/OperationalInboxView").then((m) => ({ default: m.OperationalInboxView })));
+const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
+const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
+const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
+const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
+const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
+const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
+const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
+const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
@@ -693,7 +697,6 @@ export function App(): React.JSX.Element {
       ...(patch.executionTargetKind === "artifact-workspace" ? { publishPullRequest: false, runSetup: false } : {}),
     });
   }, [updateWorkDraft]);
-  const [workspaceEmployee, setWorkspaceEmployee] = useState<CustomAgentWire | null>(null);
   // Closed until the person opens it from the header toggle.
   const [agentDetailsOpen, setAgentDetailsOpen] = useState(false);
   // A bot page can be open without its conversation: the bot has no thread yet,
@@ -808,6 +811,7 @@ export function App(): React.JSX.Element {
   const [teamWorkspaceCreateOpen, setTeamWorkspaceCreateOpen] = useState(false);
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
+  const closeEmployeeLinkRef = useRef<() => void>(() => {});
   const [analyticsRunId, setAnalyticsRunId] = useState<string | null>(() =>
     mainView === "analytics" && typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
@@ -824,7 +828,7 @@ export function App(): React.JSX.Element {
     setAnalyticsRunId(null);
     if (view === "custom-agents") {
       employeesLandingPending.current = false;
-      setWorkspaceEmployee(null);
+      closeEmployeeLinkRef.current();
     }
     if (view === "settings")
       previousViewRef.current =
@@ -838,7 +842,6 @@ export function App(): React.JSX.Element {
     openView("team");
   }, [openView]);
   useEffect(() => {
-    if (mainView !== "custom-agents") setWorkspaceEmployee(null);
     if (mainView !== "team") setTeamWorkspaceCreateOpen(false);
   }, [mainView]);
   // The Employees area opens the default employee's conversation; the roster stays at its own view.
@@ -1159,9 +1162,24 @@ export function App(): React.JSX.Element {
     teamDirectory,
   );
   useProjectWorkspaceRoute(teamDirectory);
+  const employeeRoute = useEmployeeLinkRoute(
+    teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
+    teamDirectory,
+    !restrictedTeamMember,
+  );
+  const hasTeamWorkspaces = teamDirectory.workspaces.length > 0;
+  useEffect(() => {
+    if (hasTeamWorkspaces) void CollaborationView.preload();
+  }, [hasTeamWorkspaces]);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
+  useEffect(() => {
+    closeEmployeeLinkRef.current = employeeRoute.close;
+  }, [employeeRoute.close]);
+  useEffect(() => {
+    if (mainView !== "custom-agents") employeeRoute.clearIntent();
+  }, [mainView, employeeRoute.clearIntent]);
   const workspaceAuthorityReady =
     roomRoute.ready && (!teamIdentityAvailable || teamDirectory.verified);
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
@@ -1405,6 +1423,7 @@ export function App(): React.JSX.Element {
       flushDraft();
       setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection("");
+      employeeRoute.clearForWorkspaceSelection("");
       teamDirectory.selectWorkspace("");
       return;
     }
@@ -1421,6 +1440,7 @@ export function App(): React.JSX.Element {
       flushDraft();
       setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection(target.workspaceId);
+      employeeRoute.clearForWorkspaceSelection(target.workspaceId);
       teamDirectory.selectWorkspace(target.workspaceId);
     } else {
       roomRoute.clear();
@@ -1725,6 +1745,11 @@ export function App(): React.JSX.Element {
     },
     [restoreDraft],
   );
+  const customAgentsEnabled =
+    signedIn &&
+    workspaceAuthorityReady &&
+    !teamDirectory.error &&
+    (!restrictedTeamMember || Boolean(teamWorkspaceId));
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
@@ -1732,10 +1757,21 @@ export function App(): React.JSX.Element {
     loading: customAgentsLoading,
     error: customAgentsError,
   } = useCustomAgentOptions(
-    signedIn && workspaceAuthorityReady && !teamDirectory.error && (!restrictedTeamMember || Boolean(teamWorkspaceId)),
+    customAgentsEnabled,
     teamWorkspaceId || undefined,
     orchestratorName ?? undefined,
   );
+  const employeeLinkTarget = resolveEmployeeLink(employeeRoute.link, {
+    actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
+    directory: teamDirectory,
+    personalAllowed: !restrictedTeamMember,
+    agents: {
+      enabled: customAgentsEnabled,
+      loading: customAgentsLoading,
+      error: customAgentsError,
+      records: customAgentRecords,
+    },
+  });
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -1777,9 +1813,6 @@ export function App(): React.JSX.Element {
       })),
     [customAgentRecords],
   );
-  useEffect(() => {
-    setWorkspaceEmployee(null);
-  }, [teamWorkspaceId]);
   const {
     localRunAvailable,
     targetMachineId: selectedLocalMachineId,
@@ -5090,6 +5123,7 @@ export function App(): React.JSX.Element {
     flushDraft();
     setTeamWorkspaceCreateOpen(false);
     roomRoute.clearForWorkspaceSelection(id);
+    employeeRoute.clearForWorkspaceSelection(id);
     teamDirectory.selectWorkspace(id);
   };
   // Omit steps the viewer could never finish: automations and Remote Access pairing are
@@ -5526,6 +5560,7 @@ export function App(): React.JSX.Element {
                       className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
                       onClick={() => {
                         roomRoute.clear();
+                        employeeRoute.clearForWorkspaceSelection("");
                         teamDirectory.selectWorkspace("");
                       }}
                     >
@@ -5540,7 +5575,8 @@ export function App(): React.JSX.Element {
               </section>
             ) : restrictedTeamMember &&
               !teamWorkspaceId &&
-              !["team", "providers", "memory"].includes(mainView) ? (
+              !["team", "providers", "memory"].includes(mainView) &&
+              !(mainView === "custom-agents" && employeeLinkTarget.kind !== "none") ? (
               <TeamWorkspaceView
                 actorId={orchestratorName ?? null}
                 checklistScopes={checklistScopes}
@@ -5549,10 +5585,12 @@ export function App(): React.JSX.Element {
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {
@@ -5576,6 +5614,7 @@ export function App(): React.JSX.Element {
                   className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
                   onClick={() => {
                     roomRoute.clear();
+                    employeeRoute.clearForWorkspaceSelection("");
                     teamDirectory.selectWorkspace("");
                   }}
                 >
@@ -7075,11 +7114,13 @@ export function App(): React.JSX.Element {
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
                   setTeamWorkspaceCreateOpen(false);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
                   setTeamWorkspaceCreateOpen(false);
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {
@@ -7160,18 +7201,19 @@ export function App(): React.JSX.Element {
                     </button>
                   </section>
                 ) : null}
-                {workspaceEmployee ? (
+                {employeeLinkTarget.kind !== "none" ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <button
                       type="button"
                       className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs"
-                      onClick={() => setWorkspaceEmployee(null)}
+                      onClick={() => employeeRoute.close()}
                     >
                       Back to employees
                     </button>
+                    {employeeLinkTarget.kind === "found" ? (
                     <EmployeeWorkspace
-                      key={workspaceEmployee.id}
-                      employee={workspaceEmployee}
+                      key={employeeLinkTarget.employee.id}
+                      employee={employeeLinkTarget.employee}
                       employees={customAgentRecords}
                       actorId={orchestratorName ?? undefined}
                       workspaceId={teamWorkspaceId || undefined}
@@ -7183,11 +7225,17 @@ export function App(): React.JSX.Element {
                       sharedTasks={sharedWork.tasks}
                       runs={retainedRuns}
                     />
+                    ) : (
+                      <EmployeeLinkStatus
+                        state={employeeLinkTarget.kind}
+                        onRetry={refreshCustomAgents}
+                      />
+                    )}
                   </div>
                 ) : (
                   <CustomAgentsView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
-                    onOpenWorkspace={setWorkspaceEmployee}
+                    onOpenWorkspace={(employee) => employeeRoute.open(employee.id)}
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
@@ -7272,10 +7320,9 @@ export function App(): React.JSX.Element {
                   teamWorkspaceId
                     ? undefined
                     : (id) => {
-                        const record = customAgentRecords.find((item) => item.id === id);
-                        if (!record) return;
+                        if (!customAgentRecords.some((item) => item.id === id)) return;
                         openView("custom-agents");
-                        setWorkspaceEmployee(record);
+                        employeeRoute.open(id);
                       }
                 }
               />
@@ -7302,7 +7349,10 @@ export function App(): React.JSX.Element {
                 workspaceName={teamWorkspace?.name}
                 workspaceRole={teamWorkspace?.membership.role}
                 allowPersonalScope={!restrictedTeamMember}
-                onPersonalScope={() => teamDirectory.selectWorkspace("")}
+                onPersonalScope={() => {
+                  employeeRoute.clearForWorkspaceSelection("");
+                  teamDirectory.selectWorkspace("");
+                }}
                 onChooseWorkspace={() => openView("team")}
                 sidebarCollapsed={sessionsCollapsed}
                 onToggleSidebar={toggleSessionsCollapsed}
@@ -7324,7 +7374,12 @@ export function App(): React.JSX.Element {
                 withPanel={false}
                 showSectionSwitcher={sessionsCollapsed}
                 onOpenPersonalWorkspace={
-                  teamWorkspaceId ? () => teamDirectory.selectWorkspace("") : undefined
+                  teamWorkspaceId
+                    ? () => {
+                        employeeRoute.clearForWorkspaceSelection("");
+                        teamDirectory.selectWorkspace("");
+                      }
+                    : undefined
                 }
                 personalDataBlocked={!privateDataEnabled}
                 providersBlocked={restrictedTeamMember}
@@ -7350,10 +7405,12 @@ export function App(): React.JSX.Element {
                 invitationToken={invitationToken}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {

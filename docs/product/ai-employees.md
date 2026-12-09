@@ -74,6 +74,17 @@ without sending, posting, deploying or changing an external system.
 - An employee's open question on a run appears in Needs you and on that run in
   Work ("Question for you"). The owner answers it from the Work task panel;
   answering never approves execution or publication.
+- A workspace task can name a reviewer. Once it has one, only that reviewer or
+  a workspace owner or admin can mark it done (from any status, by edit, board
+  move or create), cancel it from review, or change the reviewer; other members
+  get a 403, the Done choice is not offered to them, and they can still edit
+  every other field. On an in-review
+  task the named reviewer sees Approve (task becomes done) and Send back (a
+  reason is required; task returns to in progress). Each decision writes one
+  activity entry naming who decided. A decision moves the task only: it starts
+  no run and grants no publication, access or sandbox. Needs you in the Work
+  panel lists in-review tasks you review and blocked tasks you own or review. A
+  person outside the workspace gets 404 from the decision route.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact
@@ -131,6 +142,13 @@ than silently dropped.
   the shared memory cap cannot evict its private source, and shared rooms
   continue to use explicitly frozen room sources rather than loading personal
   memory.
+  The same one-way rule holds for a person's personal files and notes: the
+  item's owner, while an active workspace member, can copy it into the
+  workspace after confirming. The copy is independent (own storage object, own
+  version history), keeps the name, lands at the top level, and is owned by the
+  person who copied it. The original stays personal and never changes because
+  of the copy. A non-owner, a removed member, a caller in another workspace and
+  an item that is already shared are refused; archive the copy to undo it.
 - Each child inherits no more authority than its parent plan grants. Repository,
   service, publication and budget limits follow the delegation. Required human
   approval precedes execution, and authorized reviewers can inspect the parent

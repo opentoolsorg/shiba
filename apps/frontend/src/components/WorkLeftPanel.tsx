@@ -12,6 +12,8 @@ export interface WorkLeftPanelTask {
   title: string;
   /** Any server/run status; mapped onto the five planning groups for the status circle. */
   status: string;
+  /** Why this row needs the viewer, shown at the end of a Needs you row. */
+  reason?: string;
 }
 
 export interface WorkLeftPanelProps {
@@ -140,6 +142,7 @@ export function WorkLeftPanel({
                           >
                             <WorkStatusIcon group={workListGroup(task.status)} className="size-3.5" />
                             <span className="min-w-0 flex-1 truncate">{task.title || "Untitled task"}</span>
+                            {task.reason ? <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">{task.reason}</span> : null}
                           </button>
                         </li>
                       ))}

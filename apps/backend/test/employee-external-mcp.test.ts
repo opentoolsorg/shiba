@@ -16,6 +16,7 @@ import { listEmployeeActionApprovals } from "../src/employee-tool-store.js";
 import { listCapabilityInvocations } from "../src/capability-invocations.js";
 import { createToolRegistry } from "../src/mcp-gateway.js";
 import { handleMcp } from "../src/v1/mcp.js";
+import { resolveEmployeeDelegationApproval } from "../src/employee-delegation-approval.js";
 import type { V1Context } from "../src/v1/context.js";
 import { createEmployeeRunTools, isSupportedEmployeeToolScope, resolveAppToolsEmployeeContext, resolveEmployeeRunToolContext } from "../src/employee-run-tools.js";
 import { handleEmployeeDraftRequest, type EmployeeDraftStore, type EmployeeDraft, type EmployeeReadReceipt } from "../src/employee-drafts.js";
@@ -209,6 +210,34 @@ describe("ordinary employee external MCP boundary", () => {
     expect(f.calls).toHaveLength(0);
     expect(await employeeExternalMcpCatalog(f.env, f.binding)).toEqual({ actions: [], totalAuthorized: 0, returned: 0 });
     expect((await getExternalMcpServer(f.env, "self-hosted", owner, f.serverId))?.status).toBe("discovered");
+  });
+
+  it("never lists or decides a delegation approval through the external MCP approvals routes", async () => {
+    const f = await fixture();
+    const delegation = (employeeId: string, employeeVersion = 2) => ({
+      orgId: "self-hosted", actorId: owner, conversationId: "conversation-1",
+      asker: { employeeId, employeeVersion }, target: { employeeId: "emp-target", employeeVersion: 2, name: "Target" },
+      task: "Compare vendors.", context: "Private context.", permissions: [], resourceCeiling: {}, levelCeiling: {},
+    });
+    await handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/${f.binding.employeeId}/levels`, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ capabilityId: "mcp:shiba:delegate_agent", level: "ask" }),
+    }), f.env);
+    const colliding = await resolveEmployeeDelegationApproval(f.env, delegation(f.serverId));
+    const url = (suffix: string) => new URL(`https://shiba.test/api/v1/mcp/servers/${f.serverId}/approvals${suffix}`);
+    const ctx = (target: URL, init?: RequestInit) => ({ env: f.env, url: target, request: new Request(target, init),
+      principal: { principal: owner, orgId: "self-hosted", scopes: ["api:read", "api:write"] }, forward: async () => new Response() } as V1Context);
+    const listed = await (await handleMcp(ctx(url(""))))!.json() as { approvals: Array<{ approvalId: string }> };
+    expect(listed.approvals.map((item) => item.approvalId)).not.toContain(colliding.approvalId);
+    const denied = await handleMcp(ctx(url(`/${colliding.approvalId}`), { method: "POST", body: JSON.stringify({ approved: false }) }));
+    expect(denied?.status).toBe(404);
+    expect(f.sqlite.prepare("SELECT status FROM employee_tool_approvals WHERE approval_id=?").get(colliding.approvalId)).toEqual({ status: "pending" });
+
+    const real = await resolveEmployeeDelegationApproval(f.env, delegation(f.binding.employeeId));
+    const decided = await handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/approvals/${real.approvalId}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ employeeId: f.binding.employeeId, approved: true }),
+    }), f.env);
+    expect(decided?.status).toBe(200);
+    expect((await resolveEmployeeDelegationApproval(f.env, delegation(f.binding.employeeId))).state).toBe("approved");
   });
 
   it("keeps an unknown approved write one-shot and never turns it into read evidence", async () => {

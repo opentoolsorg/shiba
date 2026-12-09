@@ -553,4 +553,118 @@ describe("WorkView", () => {
     expect(onOpenSharedTask).toHaveBeenCalledWith(pendingTask);
     expect(screen.queryByRole("button", { name: /^(approve|reject)/i })).toBeNull();
   });
+
+  describe("reviewer decisions", () => {
+    const reviewed = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...sharedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
+      reviewerId: "human:me", ...over,
+    });
+    const open = (tasks: TeamWorkItem[], actor = "human:me") => {
+      window.history.replaceState(null, "", "/work?task=task_review");
+      return render(<WorkView workspaceId="workspace-1" currentActorId={actor} onScopeChange={vi.fn()} sharedTasks={tasks} />);
+    };
+
+    it("lists in-review tasks you review and blocked tasks you own or review in Needs you", () => {
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[
+        reviewed(),
+        reviewed({ id: "t2", title: "Someone else reviews", reviewerId: "human:you" }),
+        reviewed({ id: "t3", title: "Stuck on legal", status: "in-progress", blocked: true, ownerId: "human:me", reviewerId: undefined }),
+        reviewed({ id: "t4", title: "Stuck but not mine", status: "in-progress", blocked: true, ownerId: "human:you", reviewerId: "human:you" }),
+      ]} />);
+      const needsYou = screen.getByRole("region", { name: "Needs you" });
+      expect(within(needsYou).getByRole("button", { name: "Pricing page copy In review" })).toBeTruthy();
+      expect(within(needsYou).getByRole("button", { name: "Stuck on legal Blocked" })).toBeTruthy();
+      expect(within(needsYou).queryByText("Someone else reviews")).toBeNull();
+      expect(within(needsYou).queryByText("Stuck but not mine")).toBeNull();
+    });
+
+    it("shows the decision buttons only to the named reviewer", () => {
+      const view = open([reviewed()]);
+      expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Send back" })).toBeTruthy();
+      view.unmount();
+      open([reviewed()], "human:owner");
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Send back" })).toBeNull();
+    });
+
+    it("posts the decision to the workspace route and shows the task as decided without a refetch", async () => {
+      const decided = { ...reviewed(), status: "in-progress", updatedAt: 200, activity: [] };
+      const fetchMock = vi.fn(async () => Response.json({ task: decided }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        open([reviewed()]);
+        fireEvent.click(screen.getByRole("button", { name: "Send back" }));
+        fireEvent.change(screen.getByLabelText("What needs to change?"), { target: { value: "Add pricing" } });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send back" })); });
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe("/api/workspaces/workspace-1/work/task_review/decision");
+        expect(init.method).toBe("POST");
+        expect(JSON.parse(String(init.body))).toEqual({ decision: "send-back", reason: "Add pricing" });
+        expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+        expect(within(screen.getByRole("region", { name: "Needs you" })).queryByText("Pricing page copy")).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("keeps the task in review and shows the refusal when the server says no", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Only the reviewer or a workspace admin can decide this review." }, { status: 403 })));
+      try {
+        open([reviewed()]);
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve" })); });
+        expect((await screen.findByRole("alert")).textContent).toContain("Only the reviewer");
+        expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  describe("marking a reviewed task done", () => {
+    const reviewedTask = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...sharedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
+      reviewerId: "human:you", ...over,
+    });
+    const mount = (task: TeamWorkItem, extra: Record<string, unknown> = {}) => {
+      const onUpdateTask = vi.fn();
+      window.history.replaceState(null, "", "/work");
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[task]} onUpdateTask={onUpdateTask} {...extra} />);
+      return onUpdateTask;
+    };
+
+    it("blocks every control that would set it done for a member who is not the reviewer", () => {
+      const onUpdateTask = mount(reviewedTask());
+      const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
+      expect(toggle.disabled).toBe(true);
+      fireEvent.click(toggle);
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Work pages" })).getByRole("button", { name: "Board" }));
+      const menu = screen.getByRole("combobox", { name: "Status of Locked copy" }) as HTMLSelectElement;
+      expect(Array.from(menu.options).map((option) => option.value)).not.toContain("done");
+      const store = new Map<string, string>();
+      const dataTransfer = { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
+      fireEvent.dragStart(screen.getByTestId("board-card-task_locked"), { dataTransfer });
+      fireEvent.drop(screen.getByTestId("board-column-done"), { dataTransfer });
+      fireEvent.click(within(screen.getByTestId("board-card-task_locked")).getByRole("button", { name: "Locked copy" }));
+      const panelStatus = screen.getByLabelText("Status") as HTMLSelectElement;
+      expect(Array.from(panelStatus.options).map((option) => option.value)).not.toContain("done");
+      expect(onUpdateTask).not.toHaveBeenCalled();
+    });
+
+    it("keeps Done available to the reviewer, to an admin and on tasks without a reviewer", () => {
+      for (const [task, actor] of [
+        [reviewedTask({ reviewerId: "human:me" }), "human:me"],
+        [reviewedTask({ viewerIsAdmin: true }), "human:me"],
+        [reviewedTask({ reviewerId: undefined }), "human:me"],
+      ] as const) {
+        const onUpdateTask = mount(task);
+        const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
+        expect(toggle.disabled).toBe(false);
+        fireEvent.click(toggle);
+        expect(onUpdateTask).toHaveBeenCalledWith("task_locked", { status: "done" });
+        cleanup();
+        expect(actor).toBe("human:me");
+      }
+    });
+  });
 });

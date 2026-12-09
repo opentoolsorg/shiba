@@ -86,6 +86,27 @@ export async function assertKnowledgeWrite(
   }
 }
 
+/** Same source version always maps to the same copy id, so repeated and concurrent copies converge on one row. */
+export async function copyIdFor(prefix: "file" | "note", sourceId: string, sourceVersion: number): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`copy:${sourceId}:${sourceVersion}`));
+  const hex = Array.from(new Uint8Array(digest).slice(0, 12), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${prefix}_${hex}`;
+}
+
+export async function assertCopyToWorkspace(
+  env: Env,
+  viewerUserId: string,
+  resource: KnowledgeResourceAccess,
+): Promise<void> {
+  if (resource.scope !== "personal") {
+    throw new KnowledgeAccessError("Only personal items can be copied to the workspace.", 409);
+  }
+  if (!sameUser(viewerUserId, resource.createdBy)) throw new KnowledgeAccessError("Resource not found.", 404);
+  if (!isTeamWorkspaceId(resource.workspaceId)) return;
+  const membership = await getTeamWorkspaceMembership(env, resource.workspaceId, viewerUserId);
+  if (!membership) throw new KnowledgeAccessError("Only workspace members can copy items into the workspace.", 403);
+}
+
 export async function assertKnowledgeRead(
   env: Env,
   viewerUserId: string,

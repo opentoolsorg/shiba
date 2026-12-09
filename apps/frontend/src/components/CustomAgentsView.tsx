@@ -23,6 +23,7 @@ import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import { employeeLinkHref } from "../employee-links";
 import type { TeamWorkItem } from "../team-work-items";
 import type { WorkTaskPatch } from "../work-mutations";
 
@@ -1476,6 +1477,7 @@ function ScopedCustomAgentsView({
                             const summary = employeeSummary(agent.config.instructions, EMPLOYEE_TEMPLATES.find((item) => item.id === roleId)?.description);
                             const lastThread = agentThreads(threads, agent.id)[0];
                             const manageable = canManage(agent.id);
+                            const employeeHref = employeeLinkHref({ employeeId: agent.id, workspaceId: workspaceId ?? null });
                             const roleLine = [agent.config.title, employeeRoleLabel(roleId)].filter(Boolean).join(" · ");
                             return (
                               <li key={agent.id} className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
@@ -1511,7 +1513,19 @@ function ScopedCustomAgentsView({
                                       {startingAgentId === agent.id ? "Opening chat…" : "Chat"}
                                     </button>
                                   ) : null}
-                                  {onOpenWorkspace && !showArchived ? (
+                                  {onOpenWorkspace && !showArchived && employeeHref ? (
+                                    <a
+                                      href={employeeHref}
+                                      aria-disabled={busy || undefined}
+                                      onClick={(event) => {
+                                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                        event.preventDefault();
+                                        if (!busy) onOpenWorkspace(agent);
+                                      }}
+                                      aria-label={`Open workspace ${agent.config.name}`}
+                                      className={`${QUIET_BTN} aria-disabled:opacity-50`}
+                                    >Open</a>
+                                  ) : onOpenWorkspace && !showArchived ? (
                                     <button type="button" disabled={busy} onClick={() => onOpenWorkspace(agent)} aria-label={`Open workspace ${agent.config.name}`} className={QUIET_BTN}>Open</button>
                                   ) : (
                                     <button type="button" onClick={(event) => openProfile(agent, event.currentTarget)} aria-label={`Open ${agent.config.name}`} className={QUIET_BTN}>Open</button>
