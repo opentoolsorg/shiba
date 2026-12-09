@@ -7,6 +7,7 @@ import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
+import { readEmployeeToolPolicyRequest } from "../employee-tool-policy-link";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
@@ -50,11 +51,12 @@ async function readJson<T>(response: Response): Promise<T> {
   return body;
 }
 
-/** `initialEmployeeId` opens the policy for one bot, so a bot panel can hand off its Tools row. */
+/** `initialEmployeeId` opens the policy for one bot, so a bot panel can hand off its Tools row; a `?employee=` link carries the same request when no prop is given. */
 export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeId?: string | null } = {}): JSX.Element {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [principals, setPrincipals] = useState<EmployeeActor[]>([]);
   const [employeeId, setEmployeeId] = useState("");
+  const [requestUnavailable, setRequestUnavailable] = useState(false);
   const [actorId, setActorId] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -156,7 +158,9 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         }
         setEmployees(listed); setPrincipals(registered);
         // A named bot wins over the first row, but only when it is still in the directory.
-        const requested = initialEmployeeId && listed.some((item) => item.id === initialEmployeeId) ? initialEmployeeId : "";
+        const wanted = initialEmployeeId ?? readEmployeeToolPolicyRequest(window.location.search);
+        const requested = wanted && listed.some((item) => item.id === wanted) ? wanted : "";
+        setRequestUnavailable(Boolean(wanted) && !requested);
         const firstEmployee = requested || (listed[0]?.id ?? "");
         const firstActor = currentIdentity ?? registered.find((item) => item.live)?.principal ?? registered[0]?.principal ?? "";
         setEmployeeId(firstEmployee); setActorId(firstActor);
@@ -298,6 +302,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
       {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}
+      {requestUnavailable ? <StatusNotice tone="info">The employee in this link is not available to you. Confirm the employee selected below before granting anything.</StatusNotice> : null}
       {!employees.length ? <StatusNotice tone="info">Create an employee profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
       {!principals.some((principal) => principal.live) ? <StatusNotice tone="info">No active MCP principals are registered. Existing grants can still be revoked; granting requires an active principal.</StatusNotice> : null}
 
