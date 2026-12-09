@@ -504,6 +504,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
 
   const viewTitle = activeView.charAt(0).toUpperCase() + activeView.slice(1);
   const crumbs = ["Personal", "Work", viewTitle];
+  // A failed runs load with nothing cached is not an empty list: never show "No tasks yet" or "0 open" for it.
+  const tasksLoadFailed = Boolean(props.runsError) && tasks.length === 0;
   const panelTask = (t: WorkTask) => ({ id: personalTaskKey(t), title: t.title, status: workStatus(t, "needs-approval") });
   const panelLists: PanelLists = {
     needsYou: tasks.filter((t) => t.group === "needs-approval").map(panelTask),
@@ -519,7 +521,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     <div className="shiba-main-card h-full text-[var(--fg)]">
       <WorkHeader
         crumbs={crumbs}
-        countLabel={`${openCount} open`}
+        countLabel={tasksLoadFailed ? undefined : `${openCount} open`}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={onToggleSidebar ?? (() => {})}
         searchOpen={searchOpen}
@@ -582,7 +584,14 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       {/* Main body by view */}
       {activeView === "list" ? (
         <section aria-label="List view" className="flex-1 overflow-y-auto px-4 pb-4 min-h-0 flex flex-col">
-          {tasks.length === 0 ? (
+          {tasksLoadFailed ? (
+            <div role="alert" className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center">
+              <h3 className="text-sm font-bold text-[var(--fg)]">Tasks couldn't load</h3>
+              <p className="mt-1 max-w-sm break-words text-sm text-[var(--muted-foreground-1)]">
+                Reload the page to try again.
+              </p>
+            </div>
+          ) : tasks.length === 0 ? (
             <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
               <ListChecks
                 className="mb-2 h-8 w-8 stroke-[1.5] text-[var(--muted-foreground-3)]"
