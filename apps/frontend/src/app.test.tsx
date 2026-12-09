@@ -2074,7 +2074,7 @@ describe("app Work and Threads routing", () => {
   });
 
   describe("employee workspace navigation", () => {
-    const employee = { id: "employee-1", slug: "finance-auditor", version: 1, config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" } };
+    const employee = { id: `cag-${"f".repeat(24)}`, slug: "finance-auditor", version: 1, config: { name: "Finance Auditor", instructions: "Review supplied records.", harness: "opencode", roleTemplateId: "finance" } };
     const stub = () => {
       const originalFetch = fetch;
       localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
@@ -2090,11 +2090,49 @@ describe("app Work and Threads routing", () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();
       render(<App />);
-      fireEvent.click(await screen.findByRole("button", { name: "Open workspace Finance Auditor" }));
+      fireEvent.click(await screen.findByRole("link", { name: "Open workspace Finance Auditor" }));
       const back = await screen.findByRole("button", { name: "Back to employees" });
       fireEvent.click(back);
-      await screen.findByRole("button", { name: "Open workspace Finance Auditor" });
+      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
       expect(screen.queryByRole("button", { name: "Back to employees" })).toBeNull();
+    });
+    it("gives the employee a URL that survives reload and browser Back", async () => {
+      window.history.replaceState(null, "", "/custom-agents/");
+      stub();
+      const { unmount } = render(<App />);
+      const open = await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      expect(open.getAttribute("href")).toBe(`/custom-agents/?employee=${employee.id}`);
+      fireEvent.click(open);
+      await screen.findByRole("region", { name: "Finance Auditor workspace" });
+      expect(window.location.pathname + window.location.search).toBe(`/custom-agents/?employee=${employee.id}`);
+      unmount();
+      render(<App />);
+      await screen.findByRole("region", { name: "Finance Auditor workspace" });
+      await act(async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+    });
+    it("shows one unavailable state for an unknown id and opens no other employee", async () => {
+      window.history.replaceState(null, "", `/custom-agents/?employee=cag-${"0".repeat(24)}`);
+      stub();
+      render(<App />);
+      await screen.findByRole("region", { name: "Employee unavailable" });
+      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Back to employees" }));
+      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      expect(window.location.search).toBe("");
+    });
+    it("refuses a link into a workspace the reader is not a member of, even for an id it can list", async () => {
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=ws_${"9".repeat(24)}`);
+      stub();
+      render(<App />);
+      const unavailable = await screen.findByRole("region", { name: "Employee unavailable" });
+      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      expect(within(unavailable).queryByText(/Finance Auditor/)).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("workspace")).toBe(`ws_${"9".repeat(24)}`);
     });
     it("opens that employee's workspace from the Chief of Staff page", async () => {
       window.history.replaceState(null, "", "/chief-of-staff/");
@@ -2675,8 +2713,8 @@ describe("first-run setup reminders", () => {
 });
 
 describe("bot page without a thread", () => {
-  const research = { id: "cag-research", orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
-  const engineering = { id: "cag-engineering", orgId: "self-hosted", slug: "engineering", version: 1, config: { name: "Engineering bot", instructions: "Review code.", harness: "opencode" } };
+  const research = { id: `cag-${"a".repeat(24)}`, orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
+  const engineering = { id: `cag-${"e".repeat(24)}`, orgId: "self-hosted", slug: "engineering", version: 1, config: { name: "Engineering bot", instructions: "Review code.", harness: "opencode" } };
   const RESEARCH_THREAD = "11111111-1111-4111-8111-111111111111";
   const ENGINEERING_THREAD = "22222222-2222-4222-8222-222222222222";
   const researchThread = { id: RESEARCH_THREAD, name: "Competitor brief", agentName: `web:test-operator:${RESEARCH_THREAD}`, createdAt: 3, updatedAt: 3, metadata: { customAgentId: research.id } };
@@ -2707,7 +2745,7 @@ describe("bot page without a thread", () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("button", {
+    fireEvent.click(await screen.findByRole("link", {
       name: (accessible) => accessible.startsWith("Open workspace ") && name.test(accessible),
     }));
     fireEvent.click(await screen.findByRole("button", { name: "Open conversation" }));
@@ -3090,7 +3128,7 @@ describe("bot page without a thread", () => {
 });
 
 describe("bot run outputs across a thread switch", () => {
-  const research = { id: "cag-research", orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
+  const research = { id: `cag-${"a".repeat(24)}`, orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
   const THREAD_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const THREAD_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const threadA = { id: THREAD_A, name: "First brief", agentName: `web:test-operator:${THREAD_A}`, createdAt: 9, updatedAt: 9, metadata: { customAgentId: research.id } };
@@ -3339,7 +3377,7 @@ describe("bot run outputs across a thread switch", () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Open workspace Research bot" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Open workspace Research bot" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open conversation" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
 
@@ -3427,8 +3465,8 @@ describe("bot run outputs across a thread switch", () => {
 });
 
 describe("bot thread links", () => {
-  const research = { id: "cag-research", orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
-  const engineering = { id: "cag-engineering", orgId: "self-hosted", slug: "engineering", version: 1, config: { name: "Engineering bot", instructions: "Review code.", harness: "opencode" } };
+  const research = { id: `cag-${"a".repeat(24)}`, orgId: "self-hosted", slug: "research", version: 1, config: { name: "Research bot", instructions: "Write briefs.", harness: "opencode" } };
+  const engineering = { id: `cag-${"e".repeat(24)}`, orgId: "self-hosted", slug: "engineering", version: 1, config: { name: "Engineering bot", instructions: "Review code.", harness: "opencode" } };
   const RESEARCH_THREAD = "11111111-1111-4111-8111-111111111111";
   const ENGINEERING_THREAD = "22222222-2222-4222-8222-222222222222";
   const threads = [
