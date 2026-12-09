@@ -71,6 +71,9 @@ without sending, posting, deploying or changing an external system.
 - Work shows the frozen destination when reviewing approvals or runs, including
   the name of an artifact workspace when one was supplied. Repository-free work
   does not imply an unknown repository.
+- An employee's open question on a run appears in Needs you and on that run in
+  Work ("Question for you"). The owner answers it from the Work task panel;
+  answering never approves execution or publication.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact
