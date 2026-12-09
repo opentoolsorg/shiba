@@ -1,6 +1,7 @@
 import { getAgentByName } from "agents/routing";
 import { sha256Hex } from "./agent-tokens.js";
 import {
+  approvalIndexErrorFields,
   approvalIndexLog,
   approvalIndexMode,
   approvalIndexRows,
@@ -245,7 +246,7 @@ export function scheduleApprovalIndexShadow(
   ctx?: ApprovalIndexShadowContext,
 ): Promise<void> {
   const work = runApprovalIndexShadow(input).catch((error) => {
-    approvalIndexLog.warn("approval_index_shadow_failed", { error: error instanceof Error ? error.name : "error" });
+    approvalIndexLog.warn("approval_index_shadow_failed", approvalIndexErrorFields("shadow", error));
   });
   try {
     ctx?.waitUntil(work);
