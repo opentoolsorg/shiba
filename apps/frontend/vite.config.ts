@@ -41,6 +41,41 @@ const BROWSER_SCRIPTS: Record<string, string> = {
 const browserScript = (source: string) =>
   stripTypeScriptTypes(readFileSync(resolve(rootDir, "browser", source), "utf8"));
 
+type ModuleLookup = (id: string) => { isEntry: boolean; importers: readonly string[] } | null;
+const entryReachability = new Map<string, boolean>();
+
+// True when the module is statically imported (directly or transitively) by an
+// entry. Those modules ship on the cold path whatever happens, so they are
+// grouped into one app chunk and one vendor chunk instead of being scattered
+// over dozens of tiny shared chunks that each cost a request.
+function entryReachable(id: string, getModuleInfo: ModuleLookup): boolean {
+  const known = entryReachability.get(id);
+  if (known !== undefined) return known;
+  const seen = new Set<string>([id]);
+  const queue = [id];
+  while (queue.length) {
+    const current = queue.pop() as string;
+    const info = getModuleInfo(current);
+    if (!info) continue;
+    if (info.isEntry) {
+      entryReachability.set(id, true);
+      return true;
+    }
+    for (const importer of info.importers) {
+      if (entryReachability.get(importer) === true) {
+        entryReachability.set(id, true);
+        return true;
+      }
+      if (!seen.has(importer)) {
+        seen.add(importer);
+        queue.push(importer);
+      }
+    }
+  }
+  for (const visited of seen) entryReachability.set(visited, false);
+  return false;
+}
+
 export default defineConfig({
   root: rootDir,
   resolve: {
@@ -58,14 +93,20 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     sourcemap: false,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return undefined;
-          if (/\.(?:m?js|cjs)$/.test(id) && id.includes("/@xterm/")) return "xterm";
-          if (id.includes("@git-diff-view") || id.includes("diff-match-patch"))
-            return "diff-viewer";
-          return undefined;
+  },
+  environments: {
+    client: {
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks(id, { getModuleInfo }) {
+              if (!id.includes("node_modules")) return entryReachable(id, getModuleInfo) ? "app" : undefined;
+              if (/\.(?:m?js|cjs)$/.test(id) && id.includes("/@xterm/")) return "xterm";
+              if (id.includes("@git-diff-view") || id.includes("diff-match-patch"))
+                return "diff-viewer";
+              return entryReachable(id, getModuleInfo) ? "vendor" : undefined;
+            },
+          },
         },
       },
     },

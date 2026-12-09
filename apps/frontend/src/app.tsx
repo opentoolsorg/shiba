@@ -116,7 +116,7 @@ import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
-import type { WorkViewMode } from "./components/WorkView";
+import { WorkView, type WorkViewMode } from "./components/WorkView";
 import {
   type ConversationMode,
   readConversationMode,
@@ -249,7 +249,6 @@ const ProvidersView = lazyView(() => import("./components/ProvidersView").then((
 const OperationalInboxView = lazyView(() => import("./components/OperationalInboxView").then((m) => ({ default: m.OperationalInboxView })));
 const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
 const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
-const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
 const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
 const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
 const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
@@ -1162,6 +1161,10 @@ export function App(): React.JSX.Element {
     teamDirectory,
   );
   useProjectWorkspaceRoute(teamDirectory);
+  const hasTeamWorkspaces = teamDirectory.workspaces.length > 0;
+  useEffect(() => {
+    if (hasTeamWorkspaces) void CollaborationView.preload();
+  }, [hasTeamWorkspaces]);
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
   }, [roomRoute.clearIntent]);
