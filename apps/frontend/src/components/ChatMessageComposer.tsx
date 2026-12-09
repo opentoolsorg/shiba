@@ -1,8 +1,9 @@
-import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { ArrowUp, AtSign, BookOpen, Globe2, ListChecks, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { isImeComposing } from "../ime";
+import { ComposerModelNotice, useComposerModelGate } from "./ComposerModelGate";
 import type { MenuController } from "@ui-sdk/react/menu";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
@@ -86,6 +87,9 @@ export function ChatMessageComposer({
   const formRef = useRef<HTMLFormElement | null>(null);
   const localTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const resolvedTextareaRef = textareaRef ?? localTextareaRef;
+  // With no usable model the draft stays editable, but nothing sends or queues.
+  const { blocked: modelBlocked } = useComposerModelGate();
+  const modelReasonId = useId();
   const voice = useVoiceInput({
     disabled: busy || streaming,
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
@@ -118,6 +122,7 @@ export function ChatMessageComposer({
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
       event.preventDefault();
+      if (modelBlocked) return;
       if (streaming) {
         enqueueDraft();
         return;
@@ -130,12 +135,17 @@ export function ChatMessageComposer({
 
   return (
     <div className="w-full max-w-3xl mx-auto flex flex-col">
+      <ComposerModelNotice id={modelReasonId} className="mb-2" />
       <form
         ref={formRef}
         id="chat-message-composer"
         data-testid="chat-composer"
         aria-label="Chat composer"
         onSubmit={(event) => {
+          if (modelBlocked) {
+            event.preventDefault();
+            return;
+          }
           if (streaming) {
             event.preventDefault();
             enqueueDraft();
@@ -351,8 +361,9 @@ export function ChatMessageComposer({
             ) : (
             <button
               type="submit"
-              disabled={value.trim() === "" || (streaming ? !queue : busy)}
-              title={streaming && queue ? "Queue this message to send when the response finishes" : undefined}
+              disabled={modelBlocked || value.trim() === "" || (streaming ? !queue : busy)}
+              aria-describedby={modelBlocked ? modelReasonId : undefined}
+              title={streaming && queue && !modelBlocked ? "Queue this message to send when the response finishes" : undefined}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
               aria-label={streaming && queue ? "Queue message" : "Send message"}
             >

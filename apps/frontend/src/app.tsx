@@ -69,6 +69,11 @@ import type { BotRunsScope } from "./components/bot/BotPanel";
 import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
+import {
+  ComposerModelGateProvider,
+  isModelConnectionFailure,
+  MODEL_SEND_FAILED_MESSAGE,
+} from "./components/ComposerModelGate";
 import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
@@ -1817,6 +1822,10 @@ export function App(): React.JSX.Element {
   // Bumped when something outside this render can change readiness: a provider
   // screen mutation, the guide reopening, or the window regaining focus.
   const [providerReadinessRevision, setProviderReadinessRevision] = useState(0);
+  // The server's answer to "does this account have a usable model?"
+  // (`modelRoute.ready` on /api/setup/status). Only a definite "no" blocks the
+  // chat composers; a failed or missing answer leaves sending to report itself.
+  const [modelRouteMissing, setModelRouteMissing] = useState(false);
   const refreshProviderReadiness = useCallback(
     () => setProviderReadinessRevision((value) => value + 1),
     [],
@@ -1824,6 +1833,7 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!privateDataEnabled) {
       setLaunchBlocked(false);
+      setModelRouteMissing(false);
       return;
     }
     let cancelled = false;
@@ -1836,6 +1846,7 @@ export function App(): React.JSX.Element {
       .then(([setup, providers]) => {
         if (cancelled) return;
         setToolSetup((setup as SetupStatus | null)?.toolSetup ?? null);
+        setModelRouteMissing((setup as SetupStatus | null)?.modelRoute?.ready === false);
         const gateway = Boolean(
           setup &&
             typeof setup === "object" &&
@@ -1883,6 +1894,7 @@ export function App(): React.JSX.Element {
         // never silently keeps an older answer as if it were current.
         if (!cancelled) {
           setProviderReadiness((previous) => ({ ...previous, pending: false, error: true }));
+          setModelRouteMissing(false);
         }
       });
     return () => {
@@ -1903,6 +1915,18 @@ export function App(): React.JSX.Element {
       document.removeEventListener("visibilitychange", recheck);
     };
   }, [privateDataEnabled, refreshProviderReadiness]);
+  // Personal chat composers wait for a usable model. Team workspaces run on the
+  // team's funded model lane, so this account's providers never gate them.
+  const composerModelGate = useMemo(
+    () => ({
+      blocked: modelRouteMissing && !teamWorkspaceId,
+      onConnect: () => openView("providers"),
+    }),
+    [modelRouteMissing, teamWorkspaceId, openView],
+  );
+  // Read inside the send callback without changing its identity.
+  const modelReadyRef = useRef(false);
+  modelReadyRef.current = providerReadiness.ready && !modelRouteMissing;
   // First-run progress belongs to the authenticated account; activation also
   // requires an explicitly approved artifact, not just setup dismissal/run completion.
   const [showFirstRun, setShowFirstRun] = useState(false);
@@ -2827,14 +2851,12 @@ export function App(): React.JSX.Element {
         return;
       }
       if (!orchestratorName || agent.connectionError || !agent.identified) {
+        // The typed text stays in the composer. Only a confirmed working model
+        // earns the "try again" wording; anything else points at Providers.
         setNotice(
-          `Message not sent: ${
-            agent.connectionError
-              ? `connection error: ${agent.connectionError.message ?? "unknown"}`
-              : !orchestratorName
-                ? "still resolving your agent identity"
-                : "still connecting to the orchestrator"
-          }.`,
+          modelReadyRef.current && !agent.connectionError
+            ? "Message not sent. Still connecting. Try again in a moment."
+            : MODEL_SEND_FAILED_MESSAGE,
         );
         return;
       }
@@ -2882,8 +2904,11 @@ export function App(): React.JSX.Element {
         if (!options?.preserveComposer) {
           abandonComposerSubmit(draftSession, draft, activeOnboardingRef);
         }
+        const reason = error instanceof Error ? error.message : String(error);
         setNotice(
-          `Message could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+          isModelConnectionFailure(reason)
+            ? MODEL_SEND_FAILED_MESSAGE
+            : `Message could not be sent: ${reason}`,
         );
         return false;
       } finally {
@@ -5092,7 +5117,7 @@ export function App(): React.JSX.Element {
       tipEnabled={tipEnabled}
     />
   );
-  return (
+  const shell = (
     <AppShell
       activeView={railActiveView}
       onNavigate={openView}
@@ -6222,7 +6247,11 @@ export function App(): React.JSX.Element {
                                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                                 />
                               </svg>
-                              <div className="break-words">Chat error: {chat.error.message}</div>
+                              <div className="break-words">
+                                {isModelConnectionFailure(chat.error.message)
+                                  ? MODEL_SEND_FAILED_MESSAGE
+                                  : `Chat error: ${chat.error.message}`}
+                              </div>
                             </div>
                           ) : null}
                           {runsError ? (
@@ -7486,4 +7515,5 @@ export function App(): React.JSX.Element {
       </div>
     </AppShell>
   );
+  return <ComposerModelGateProvider value={composerModelGate}>{shell}</ComposerModelGateProvider>;
 }
