@@ -132,7 +132,7 @@ export function ChatMessageComposer({
 
   return (
     <div className="w-full max-w-3xl mx-auto flex flex-col">
-      <ComposerModelNotice id={modelReasonId} />
+      <ComposerModelNotice id={modelReasonId} className="mb-2" />
       <form
         ref={formRef}
         id="chat-message-composer"

@@ -30,16 +30,16 @@ export function isModelConnectionFailure(message: string): boolean {
 
 /**
  * The "Connect a model" notice shown above a chat composer. The status region
- * stays mounted while the gate is open, so its text is announced once when the
- * gate closes. `id` labels the reason that the Send button's `aria-describedby`
- * points at.
+ * stays mounted, empty, while sending is allowed, so its text is announced once
+ * when sending becomes blocked. `id` names the reason that the Send button's
+ * `aria-describedby` points at; `className` spaces the notice when shown.
  */
-export function ComposerModelNotice({ id }: { id: string }): JSX.Element {
+export function ComposerModelNotice({ id, className = "" }: { id: string; className?: string }): JSX.Element {
   const { blocked, onConnect } = useComposerModelGate();
   return (
     <div
       data-testid="composer-model-notice"
-      className={blocked ? "mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-panel)] border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] px-3 py-2" : "contents"}
+      className={blocked ? `${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-panel)] border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] px-3 py-2` : "contents"}
     >
       <p id={id} role="status" className={blocked ? "min-w-0 flex-1 text-[13px] leading-5 text-[var(--fg)]" : "sr-only"}>
         {blocked ? CONNECT_MODEL_NOTICE : ""}

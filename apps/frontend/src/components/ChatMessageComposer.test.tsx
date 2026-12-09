@@ -90,9 +90,10 @@ describe("ChatMessageComposer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
     expect(onStop).toHaveBeenCalledOnce();
     // The first status region is the model-gate notice, mounted empty so it can announce later.
-    const [modelNotice, responding] = screen.getAllByRole("status");
-    expect(modelNotice.textContent).toBe("");
-    expect(responding.textContent).toContain("Shiba is responding");
+    const statuses = screen.getAllByRole("status").map((region) => region.textContent);
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toBe("");
+    expect(statuses[1]).toContain("Shiba is responding");
   });
 
   it("retries the existing failed turn without resubmitting its user message", () => {
