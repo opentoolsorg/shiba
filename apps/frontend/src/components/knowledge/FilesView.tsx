@@ -152,7 +152,46 @@ function CsvPreview({ source }: { source: string }) {
   );
 }
 
-export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavigate?: (view: AppNavView) => void; appPreviewOwner?: string; workspaceId?: string | null } = {}): JSX.Element {
+/** How the dashboard proves identity, as reported by `/api/me`. */
+type FilesAuthMode = "better-auth" | "access" | "none";
+
+/** A failed file or folder list request, keeping the HTTP status so the view can say what to do. */
+class FilesLoadError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+type ListLoadError = { status: number; message: string };
+
+function toListLoadError(error: unknown, fallback: string): ListLoadError {
+  if (error instanceof FilesLoadError) return { status: error.status, message: error.message };
+  return { status: 0, message: error instanceof Error && error.message ? error.message : fallback };
+}
+
+/**
+ * Turns a list failure into what the person should know and do. A 401 on a
+ * server without sign-in is a setup problem, not an expired session: the Files
+ * routes need a real user identity that loopback development never supplies.
+ */
+function describeListLoadError(error: ListLoadError, authMode: FilesAuthMode | null | undefined): { message: string; signIn: boolean } {
+  if (error.status === 401) {
+    if (authMode === "none") {
+      return { message: "Files need a signed-in user, and this server has no sign-in set up. Configure Better Auth or Cloudflare Access to use Files.", signIn: false };
+    }
+    return { message: "Your session has expired. Sign in again to see your files.", signIn: true };
+  }
+  if (error.status === 503) return { message: "File storage isn't set up on this server.", signIn: false };
+  return { message: error.message, signIn: false };
+}
+
+export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, onSignIn }: {
+  onNavigate?: (view: AppNavView) => void;
+  appPreviewOwner?: string;
+  workspaceId?: string | null;
+  authMode?: FilesAuthMode | null;
+  onSignIn?: () => void;
+} = {}): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [files, setFiles] = useState<KnowledgeFile[]>([]);
   const filesRef = useRef<KnowledgeFile[]>([]);
@@ -179,6 +218,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   const [folderFormOpen, setFolderFormOpen] = useState(false);
   const [fileFormOpen, setFileFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // List failures are kept apart from action errors: a failed list hides the
+  // list and its empty state, while a failed delete or move leaves the list up.
+  const [filesLoadError, setFilesLoadError] = useState<ListLoadError | null>(null);
+  const [foldersLoadError, setFoldersLoadError] = useState<ListLoadError | null>(null);
+  const [loadedListKey, setLoadedListKey] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -255,17 +299,37 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     filesRef.current = files;
   }, [files]);
 
+  const listKey = `${scope}|${folderId}|${showArchived ? "archived" : "live"}`;
+  const listError = filesLoadError ?? foldersLoadError;
+  const listLoading = !listError && loadedListKey !== listKey;
+  const reportFilesLoadError = useCallback((err: unknown) => setFilesLoadError(toListLoadError(err, "Files failed to load.")), []);
+  const reportFoldersLoadError = useCallback((err: unknown) => setFoldersLoadError(toListLoadError(err, "Folders failed to load.")), []);
+
+  function retryListLoad() {
+    setFilesLoadError(null);
+    setFoldersLoadError(null);
+    void load().catch(reportFilesLoadError);
+    void loadFolders().catch(reportFoldersLoadError);
+  }
+
   const load = useCallback(async () => {
     const request = ++fileRequest.current;
     const previousCount = filesRef.current.length;
     setError(null);
     const fetchPage = async (cursor: string | null) => {
       const response = await fetch(`/api/files?scope=${scope}${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ""}${showArchived ? "&archived=1" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-      const body = await response.json() as Partial<KnowledgeFilePage> & { error?: string };
-      if (!response.ok || !Array.isArray(body.files)) throw new Error(body.error ?? `Files unavailable (${response.status}).`);
+      const body = await response.json().catch(() => ({})) as Partial<KnowledgeFilePage> & { error?: string };
+      if (!response.ok || !Array.isArray(body.files)) throw new FilesLoadError(body.error ?? `Files unavailable (${response.status}).`, response.status);
       return body;
     };
-    const first = await fetchPage(null);
+    let first: Partial<KnowledgeFilePage> & { error?: string };
+    try {
+      first = await fetchPage(null);
+    } catch (err) {
+      // A newer request (scope, folder or archive switch) owns the view now.
+      if (request !== fileRequest.current) return;
+      throw err;
+    }
     const filesAcrossLoadedPages = [...first.files!];
     let hasMore = first.hasMore === true;
     let nextCursor = first.nextCursor ?? null;
@@ -284,8 +348,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
     if (request === fileRequest.current) {
       setFiles(filesAcrossLoadedPages);
       setFilePage({ hasMore, nextCursor });
+      setFilesLoadError(null);
+      setLoadedListKey(listKey);
     }
-  }, [scope, folderId, showArchived, workspaceHeaders]);
+  }, [scope, folderId, showArchived, workspaceHeaders, listKey]);
 
   const loadMoreFiles = useCallback(async () => {
     if (!filePage.hasMore || !filePage.nextCursor || loadingMoreFiles) return;
@@ -310,23 +376,25 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
   }, [filePage, folderId, loadingMoreFiles, scope, showArchived, workspaceHeaders]);
 
   useEffect(() => {
-    void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
+    void load().catch(reportFilesLoadError);
     return () => { fileRequest.current++; };
-  }, [load]);
+  }, [load, reportFilesLoadError]);
 
 
   const loadFolders = useCallback(async () => {
     const request = ++folderRequest.current;
     const response = await fetch(`/api/files/folders?scope=${scope}`, { credentials: "same-origin", cache: "no-store", headers: workspaceHeaders });
-    const body = await response.json() as { folders?: FolderRow[]; error?: string };
-    if (!response.ok || !Array.isArray(body.folders)) throw new Error(body.error ?? "Folders unavailable.");
-    if (request === folderRequest.current) setFolders(body.folders);
+    const body = await response.json().catch(() => ({})) as { folders?: FolderRow[]; error?: string };
+    if (request !== folderRequest.current) return;
+    if (!response.ok || !Array.isArray(body.folders)) throw new FilesLoadError(body.error ?? "Folders unavailable.", response.status);
+    setFolders(body.folders);
+    setFoldersLoadError(null);
   }, [scope, workspaceHeaders]);
 
   useEffect(() => {
-    void loadFolders().catch((err: unknown) => setError(err instanceof Error ? err.message : "Folders failed to load."));
+    void loadFolders().catch(reportFoldersLoadError);
     return () => { folderRequest.current++; };
-  }, [loadFolders]);
+  }, [loadFolders, reportFoldersLoadError]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -334,9 +402,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
 
   useEffect(() => {
     if (!files.some((file) => file.ingestion.state === "pending" || file.ingestion.state === "processing")) return;
-    const timer = setInterval(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load.")); }, 3000);
+    const timer = setInterval(() => { void load().catch(reportFilesLoadError); }, 3000);
     return () => clearInterval(timer);
-  }, [files, load]);
+  }, [files, load, reportFilesLoadError]);
 
 
   const viewerLoadedRef = useRef<{ id: string; version: number } | null>(null);
@@ -516,7 +584,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
           update(index, { state: "Failed", error: err instanceof Error ? err.message : "Upload failed." });
           continue;
         }
-        await load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
+        await load().catch(reportFilesLoadError);
       }
       if (createdFolders.size) await loadFolders().catch(() => undefined);
     } finally {
@@ -579,7 +647,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
         return next;
       });
       setSourceOpenFor(null);
-      void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."));
+      void load().catch(reportFilesLoadError);
     } catch (err: unknown) {
       setContentError(err instanceof Error ? err.message : "File content could not be saved.");
     } finally {
@@ -966,7 +1034,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-6 py-3">
         <div className="flex min-w-0 items-baseline gap-3">
           <h1 className="truncate text-sm font-normal">All</h1>
-          <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>
+          {listError || listLoading ? null : <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>}
           <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
           <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
             <span className="sr-only">Scope</span>
@@ -1109,10 +1177,17 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
             </section>
           ) : null}
 
-          {error ? <LoadErrorState message={error} onRetry={() => void load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Files failed to load."))} /> : null}
+          {listError ? (() => {
+            const shown = describeListLoadError(listError, authMode);
+            return <LoadErrorState
+              message={shown.message}
+              onRetry={retryListLoad}
+              {...(shown.signIn && onSignIn ? { action: { label: "Sign in again", onClick: onSignIn } } : {})}
+            />;
+          })() : error ? <LoadErrorState message={error} onRetry={() => void load().catch(reportFilesLoadError)} /> : null}
 
-          {selectedFile ? renderFileDetail(selectedFile) : null}
-          {!selectedFile ? <section aria-label="File list" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
+          {selectedFile && !listError ? renderFileDetail(selectedFile) : null}
+          {!selectedFile && !listError ? <section aria-label="File list" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
             e.preventDefault();
             if (!showArchived) void uploadFiles(e.dataTransfer.files);
           }}>
@@ -1135,7 +1210,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 {upload.error ? <span role="alert"> — {upload.error}</span> : null}
               </li>)}
             </ul> : null}
-            {layout === "list" ? (
+            {listLoading ? (
+              <div role="status" className="flex min-h-36 items-center justify-center text-xs text-[var(--muted-light)]">Loading files…</div>
+            ) : layout === "list" ? (
               <ul className="space-y-0.5 text-sm">
                 {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
                   <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
@@ -1198,7 +1275,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId }: { onNavi
                 })}
               </ul>
             )}
-            {(showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)]">Clear search</button> : null}</div> : null}
+            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)]">Clear search</button> : null}</div> : null}
             {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>

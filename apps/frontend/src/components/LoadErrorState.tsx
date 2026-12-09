@@ -4,9 +4,12 @@ import type { JSX } from "react";
 export function LoadErrorState({
   message,
   onRetry,
+  action,
 }: {
   message: string;
   onRetry: () => void;
+  /** An optional fix the user can take besides retrying, such as signing in again. */
+  action?: { label: string; onClick: () => void };
 }): JSX.Element {
   return (
     <div
@@ -14,6 +17,16 @@ export function LoadErrorState({
       className="flex flex-col items-center justify-center gap-3 py-8 border border-dashed border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] rounded-button bg-[color-mix(in_oklch,var(--destructive)_5%,transparent)] text-center px-4"
     >
       <p className="text-xs text-[var(--destructive)] break-words">{message}</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+      {action ? (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="text-xs font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft-hover)] rounded-button px-3 py-1.5 touch:min-h-11 transition-colors"
+        >
+          {action.label}
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={onRetry}
@@ -21,6 +34,7 @@ export function LoadErrorState({
       >
         Retry
       </button>
+      </div>
     </div>
   );
 }

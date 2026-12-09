@@ -46,9 +46,6 @@ export interface SessionsSidebarProps {
   onNewTask: () => void;
   connectionLabel: string; // "Connected" | "Connecting" | error text
   connectionTone: "ok" | "pending" | "error";
-  setupDone: number | null;
-  setupTotal: number;
-  onOpenSetup: () => void;
   onToggleCollapse?: () => void;
   isMobileDrawer?: boolean;
 
@@ -157,9 +154,6 @@ export function SessionsSidebar({
   onNewTask,
   connectionLabel,
   connectionTone,
-  setupDone,
-  setupTotal,
-  onOpenSetup,
   onToggleCollapse,
   isMobileDrawer = false,
   variant = "work",
@@ -427,26 +421,13 @@ export function SessionsSidebar({
       </div>
       )}
 
-      {/* Optional discrete status footer if setup is incomplete or connection has error */}
-      {(setupDone !== null && setupDone < setupTotal) || connectionTone === "error" ? (
-        <div className="border-t border-[var(--border-1)] px-3 py-2 flex items-center justify-between text-[12px] text-[var(--muted-foreground-1)] shrink-0 bg-[var(--surface-subtle)]">
-          {setupDone !== null && setupDone < setupTotal ? (
-            <button
-              type="button"
-              onClick={onOpenSetup}
-              className="text-[var(--warning-fg)] hover:underline font-medium"
-            >
-              Setup {setupDone}/{setupTotal}
-            </button>
-          ) : (
-            <span />
-          )}
-          {connectionTone === "error" ? (
-            <span className="flex items-center gap-1.5 text-[var(--destructive-fg)]">
-              <span className="size-1.5 rounded-full bg-[var(--destructive)]" />
-              {connectionLabel}
-            </span>
-          ) : null}
+      {/* Discrete status footer when the connection has an error */}
+      {connectionTone === "error" ? (
+        <div className="border-t border-[var(--border-1)] px-3 py-2 flex items-center justify-end text-[12px] text-[var(--muted-foreground-1)] shrink-0 bg-[var(--surface-subtle)]">
+          <span className="flex items-center gap-1.5 text-[var(--destructive-fg)]">
+            <span className="size-1.5 rounded-full bg-[var(--destructive)]" />
+            {connectionLabel}
+          </span>
         </div>
       ) : null}
     </aside>

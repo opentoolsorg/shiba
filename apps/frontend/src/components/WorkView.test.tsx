@@ -70,6 +70,29 @@ const sharedTask: TeamWorkItem = {
 };
 
 describe("WorkView", () => {
+  it("shows a frozen artifact workspace instead of an unknown repository in approvals and runs", () => {
+    const launchNotes = {
+      kind: "artifact-workspace" as const,
+      workspaceName: "Launch notes",
+      expectedDeliverables: ["deliverables/brief.md"],
+    };
+    render(<WorkView
+      storedApprovals={[
+        { ...mockApprovals[0]!, approvalId: "artifact", task: "Draft the launch brief", repoUrl: "", executionTarget: launchNotes },
+        mockApprovals[0]!,
+      ]}
+      runs={[{ ...mockRuns[0]!, task: "Draft a checklist", repoUrl: "", executionTarget: { ...launchNotes, workspaceName: undefined } }]}
+    />);
+    fireEvent.click(screen.getByText("Draft the launch brief"));
+    const inspector = within(screen.getByRole("dialog", { name: /Draft the launch brief/ }));
+    expect(inspector.getByText("Artifact workspace · Launch notes")).toBeTruthy();
+    expect(screen.queryByText("unknown repository")).toBeNull();
+    fireEvent.click(inspector.getByRole("button", { name: "Close task" }));
+    expect(screen.getByText("acme/api")).toBeTruthy();
+    fireEvent.click(screen.getByText("Draft a checklist"));
+    expect(within(screen.getByRole("dialog", { name: /Draft a checklist/ })).getByText("Artifact workspace")).toBeTruthy();
+  });
+
   it("derives published PRs from pullUrl, excludes archived runs and separates unsuccessful runs", () => {
     const base = mockRuns[2]!;
     render(<WorkView runs={[

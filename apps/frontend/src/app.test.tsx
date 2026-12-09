@@ -2468,15 +2468,14 @@ describe("first-run setup reminders", () => {
     return updates;
   }
 
-  /** One prompt at a time: the popup only follows once the banner is dismissed. */
-  async function dismissBannerForPopup() {
-    const banner = await screen.findByRole("region", { name: "Setup reminder" });
-    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
-    fireEvent.click(within(banner).getByRole("button", { name: "Dismiss" }));
-    return screen.findByRole("dialog", { name: "Your first task is waiting" });
+  /** The rail checklist is the one place that lists unfinished setup steps. */
+  async function openChecklistStep(label: string) {
+    fireEvent.click(await screen.findByRole("button", { name: /^Get started, \d+ of \d+ done$/ }));
+    const steps = await screen.findByRole("list", { name: "Required setup steps" });
+    fireEvent.click(within(steps).getByRole("button", { name: label }));
   }
 
-  it("uses the same required first-run steps in the reminder, rail and account menu", async () => {
+  it("counts the required first-run steps only in the rail checklist", async () => {
     writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: ["first-task", "provider", "employee", "invite"] });
     installProgress({
       draftTaskId: "draft_00000000-0000-4000-8000-000000000001",
@@ -2484,68 +2483,27 @@ describe("first-run setup reminders", () => {
       evidence: { connectedProvider: true, successfulRun: false, acceptedDeliverable: false },
     });
     render(<App />);
-    const reminder = await screen.findByRole("region", { name: "Setup reminder" });
-    expect(within(reminder).getByRole("heading", { name: "Finish setup — 2 steps left" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Get started, 5 of 7 done" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Get started, 5 of 7 done" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
+    expect(screen.queryByText(/steps? left/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /test-operator · workspace/ }));
-    expect(await screen.findByRole("menuitem", { name: "Setup 5/7" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Get started" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /^Setup/ })).toBeNull();
   });
 
-  it.each(["/threads/", "/work/"])("shows the popup once on %s, after the banner is dismissed", async (path) => {
+  it.each(["/threads/", "/work/"])("shows no setup bar or popup on %s after setup is skipped", async (path) => {
     window.history.replaceState(null, "", path);
     const updates = installProgress();
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Not now" }));
-    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Get started, 0 of 7 done" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
+    expect(screen.queryByText(/steps? left/)).toBeNull();
     expect(updates).not.toHaveBeenCalled();
-    cleanup();
-    render(<App />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/onboarding/progress", expect.anything()));
-    await act(async () => {});
-    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
     expect(window.location.pathname).toBe(path);
   });
 
-  it("blocks app navigation and submit shortcuts while the popup is open", async () => {
-    window.history.replaceState(null, "", "/threads/?prompt=Draft%20a%20brief");
-    installProgress();
-    render(<App />);
-    await dismissBannerForPopup();
-    const sentBefore = mocks.chat.sendMessage.mock.calls.length;
-    fireEvent.keyDown(window, { key: "2", code: "Digit2", altKey: true });
-    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
-    await act(async () => {});
-    expect(window.location.pathname).toBe("/threads/");
-    expect(mocks.chat.sendMessage.mock.calls.length).toBe(sentBefore);
-    expect(vi.mocked(fetch).mock.calls.some(([url, options]) => String(url).startsWith("/api/runs") && options?.method === "POST")).toBe(false);
-    expect(screen.getByRole("dialog", { name: "Your first task is waiting" })).toBeTruthy();
-  });
-
-  it("keeps banner dismissal in the tab session without changing server progress", async () => {
-    const updates = installProgress();
-    render(<App />);
-    fireEvent.click(within(await dismissBannerForPopup()).getByRole("button", { name: "Not now" }));
-    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
-    cleanup();
-    render(<App />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/onboarding/progress", expect.anything()));
-    await act(async () => {});
-    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
-    expect(updates).not.toHaveBeenCalled();
-    cleanup();
-    sessionStorage.clear();
-    render(<App />);
-    await screen.findByRole("region", { name: "Setup reminder" });
-    expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
-    await dismissBannerForPopup();
-  });
-
-  it("never shows reminders for an activated account with old session flags", async () => {
-    sessionStorage.setItem("shiba:onboarding-nudge:popup-shown:test-operator", "1");
+  it("never shows reminders for an activated account", async () => {
     installProgress({ activatedAt: 9 });
     render(<App />);
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/onboarding/progress", expect.anything()));
@@ -2688,8 +2646,7 @@ describe("first-run setup reminders", () => {
   it("saves the missing goal step before resuming first-task setup", async () => {
     const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Describe your goal");
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
     expect(screen.getByText("What should be ready when this is done?")).toBeTruthy();
@@ -2699,8 +2656,7 @@ describe("first-run setup reminders", () => {
   it("resumes setup in place when the saved position is earlier than the missing brief step", async () => {
     const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "name", heardFrom: "Search", completedSteps: ["heard"] } });
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Describe your goal");
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).not.toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
     expect(screen.getByRole("textbox", { name: "Your answer: Your name" })).toBeTruthy();
@@ -2710,8 +2666,7 @@ describe("first-run setup reminders", () => {
   it("starts a brand-new setup draft at the top of the conversation", async () => {
     const updates = installProgress({ draftTask: null });
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Describe your goal");
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
     expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
@@ -2760,8 +2715,7 @@ describe("first-run setup reminders", () => {
     const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
     const updates = installProgress({ draftTask: { ...reviewReadyDraft, currentStep: "name" } });
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Review your first task");
     await screen.findByRole("region", { name: "First task setup" });
     expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "review" } }));
     expect(screen.getByRole("region", { name: "First task draft review" })).toBeTruthy();
@@ -2799,7 +2753,7 @@ describe("first-run setup reminders", () => {
       return response;
     }));
     render(<App />);
-    fireEvent.click(within(await dismissBannerForPopup()).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Describe your goal");
     await waitFor(() => expect(finish).toBeTypeOf("function"));
     await act(async () => { window.history.pushState(null, "", "/team/"); window.dispatchEvent(new PopStateEvent("popstate")); });
     await act(async () => finish());
@@ -2812,8 +2766,7 @@ describe("first-run setup reminders", () => {
       ...EMPTY_ONBOARDING_DRAFT, goal: "A brief", audience: "My team", acceptance: "Reviewed", preparedAt: 1,
     } });
     render(<App />);
-    const popup = await dismissBannerForPopup();
-    fireEvent.click(within(popup).getByRole("button", { name: "Continue setup" }));
+    await openChecklistStep("Connect a provider");
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(updates).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "First task setup" })).toBeNull();
