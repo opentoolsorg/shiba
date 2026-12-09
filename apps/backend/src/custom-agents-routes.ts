@@ -1,6 +1,8 @@
+import { validateCustomAgentReporting } from "./custom-agents-reporting.js";
 import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
 import {
   createCustomAgent,
+  CustomAgentWriteConflict,
   deleteCustomAgent,
   getCustomAgentById,
   listCustomAgents,
@@ -406,7 +408,9 @@ export async function handleCustomAgents(
       );
     }
     try {
-      const created = await createCustomAgent(env, auth.orgId, parsed.slug, parsed.config);
+      const reporting = await validateCustomAgentReporting(request, env, auth, parsed.config);
+      if (reporting.error) return Response.json({ ok: false, error: reporting.error }, { status: 400 });
+      const created = await createCustomAgent(env, auth.orgId, parsed.slug, parsed.config, reporting.guard);
       if (!auth.principal) {
         const ownerId = await resolveUserId(request, env);
         if (ownerId) await recordEmployeeBundleProfileOwner(env, auth.orgId, created.id, ownerId);
@@ -415,7 +419,7 @@ export async function handleCustomAgents(
     } catch (error) {
       return Response.json(
         { ok: false, error: error instanceof Error ? error.message : "create_failed" },
-        { status: 400 },
+        { status: error instanceof CustomAgentWriteConflict ? 409 : 400 },
       );
     }
   }
@@ -477,17 +481,22 @@ export async function handleCustomAgents(
           { status: 400 },
         );
       }
+      const reporting = await validateCustomAgentReporting(
+        request, env, auth, parsed.config, current,
+      );
+      if (reporting.error) return Response.json({ ok: false, error: reporting.error }, { status: 400 });
       const updated = await updateCustomAgent(
         env,
         auth.orgId,
         agentId,
         parsed.config,
         parsed.expectedVersion,
+        reporting.guard,
       );
       return Response.json({ ok: true, agent: publicAgent(updated) });
     } catch (error) {
       const message = error instanceof Error ? error.message : "update_failed";
-      const status = message.includes("Version conflict")
+      const status = error instanceof CustomAgentWriteConflict
         ? 409
         : message.toLowerCase().includes("not found")
           ? 404
