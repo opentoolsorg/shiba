@@ -172,7 +172,7 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/does not install a Slack app/i)).toBeTruthy();
   });
 
-  it("renders TeamWorkspaceView when section is team", () => {
+  it("renders TeamWorkspaceView when section is team", async () => {
     const fetcher = vi.fn(async () => Response.json({ workspace: null }));
     vi.stubGlobal("fetch", fetcher);
 
@@ -184,7 +184,7 @@ describe("SettingsPage", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Team workspace settings")).toBeTruthy();
+    expect(await screen.findByLabelText("Team workspace settings")).toBeTruthy();
   });
 
   it("forwards an exact mixed-case actor and checklist scopes to team settings", async () => {
@@ -261,12 +261,12 @@ describe("SettingsPage", () => {
     expect(onOpenApps).toHaveBeenCalledOnce();
   });
 
-  it("renders RemoteAccessView when section is remote", () => {
+  it("renders RemoteAccessView when section is remote", async () => {
     const fetcher = vi.fn(async () => Response.json({ computers: [] }));
     vi.stubGlobal("fetch", fetcher);
 
     render(<SettingsPage section="remote" />);
-    expect(screen.getByRole("heading", { name: /Remote Access/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Remote Access/i })).toBeTruthy();
   });
 
   it("explains experimental features inside Deployment and keeps switches read-only", () => {

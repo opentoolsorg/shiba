@@ -40,8 +40,6 @@ import { authClient } from "./auth-client";
 import { type BotConfigEdit, saveBotConfig, saveBotDeliverables } from "./bot-library";
 import { type ChatLookupId, chatLookupOptions, selectedChatLookups } from "./chat-lookups";
 import { ChromeBrowserBridge } from "./chrome-browser-bridge";
-import { ActivityReportView } from "./components/ActivityReportView";
-import { ActivityView } from "./components/ActivityView";
 import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
 import { AgentChatHeader } from "./components/AgentChatHeader";
 import { AgentComposerShell } from "./components/AgentComposerShell";
@@ -54,10 +52,8 @@ import {
   ONBOARDING_DISMISSED_KEY,
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
-import { AgentsView } from "./components/AgentsView";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
-import { ApprovalsView } from "./components/ApprovalsView";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import {
   type AutomationRecord,
@@ -75,8 +71,8 @@ import {
   MODEL_SEND_FAILED_MESSAGE,
 } from "./components/ComposerModelGate";
 import { ChatsPanel } from "./components/ChatsPanel";
-import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
-import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
+import type { IncomingTaskDraft } from "./components/CollaborationView";
+import { teamWorkspaceChoice } from "./components/collaboration-workspace-choice";
 import { ConnectModelDialog } from "./components/ConnectModelDialog";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
@@ -85,31 +81,22 @@ import {
   type CustomAgentWire,
   useCustomAgentOptions,
 } from "./components/CustomAgentsView";
-import { DashboardView } from "./components/DashboardView";
 import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
-import { MarketplaceView } from "./components/MarketplaceView";
 import {
   type FirstRunProgressSnapshot,
   type FirstRunStepId,
   FirstRunWizard,
 } from "./components/FirstRunWizard";
-import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
 import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { OperationalInboxView } from "./components/OperationalInboxView";
-import { ProvidersView } from "./components/ProvidersView";
 import { PullRequestCard } from "./components/PullRequestCard";
 import { CommandPalette } from "./components/palette/CommandPalette";
-import { RemoteAccessView } from "./components/RemoteAccessView";
 import { ReviewFindings } from "./components/ReviewFindings";
-import { RoomApprovalReview } from "./components/RoomApprovalReview";
-import { RoomExecutionPanel } from "./components/RoomExecutionPanel";
-import { RepeatRoutineDialog } from "./components/RoutinesView";
 import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
@@ -117,14 +104,10 @@ import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar"
 import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaMark } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { SkillsView } from "./components/SkillsView";
 import { StepTimeline } from "./components/StepTimeline";
-import { SETTINGS_SECTION_LABELS } from "./components/settings-sections";
+import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
 import { TaskComposer } from "./components/TaskComposer";
 import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
-import { TasksHomeView } from "./components/TasksHomeView";
-import { TeamOnboardingDraft } from "./components/TeamOnboardingDraft";
-import { TeamWorkspaceView } from "./components/TeamWorkspaceView";
 import { useTheme } from "./components/ThemeProvider";
 import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
@@ -133,7 +116,7 @@ import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
-import { WorkView, type WorkViewMode } from "./components/WorkView";
+import type { WorkViewMode } from "./components/WorkView";
 import {
   type ConversationMode,
   readConversationMode,
@@ -253,6 +236,26 @@ const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView"
 const MemoryTab = lazyView(() => import("./components/MemoryTab").then((m) => ({ default: m.MemoryTab })));
 const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => ({ default: m.SpacesView })));
 const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
+const ActivityReportView = lazyView(() => import("./components/ActivityReportView").then((m) => ({ default: m.ActivityReportView })));
+const ActivityView = lazyView(() => import("./components/ActivityView").then((m) => ({ default: m.ActivityView })));
+const ApprovalsView = lazyView(() => import("./components/ApprovalsView").then((m) => ({ default: m.ApprovalsView })));
+const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
+const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
+const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
+const MarketplaceView = lazyView(() => import("./components/MarketplaceView").then((m) => ({ default: m.MarketplaceView })));
+const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
+const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
+const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
+const OperationalInboxView = lazyView(() => import("./components/OperationalInboxView").then((m) => ({ default: m.OperationalInboxView })));
+const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
+const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
+const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
+const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
+const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
+const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
+const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
+const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
+const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
