@@ -5640,6 +5640,7 @@ export function App(): React.JSX.Element {
                   <WorkView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     routinesEnabled={privateDataEnabled && !teamWorkspaceId}
+                    questionsEnabled={privateDataEnabled && !teamWorkspaceId}
                     routinesRefreshToken={refreshToken}
                     onRepeatTask={
                       !teamWorkspaceId

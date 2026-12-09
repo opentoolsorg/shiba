@@ -10,6 +10,7 @@ import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
 import { RunLivePanel } from "./RunLivePanel";
 import { type RunStage, RunStageRail, runStages } from "./RunStageRail";
+import { UiBlockQuestions } from "./UiBlockQuestions";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { budgetHoldPeriodLabel, isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
@@ -212,6 +213,12 @@ export function WorkPeek(props: WorkPeekProps) {
       )
     ) : (
       <div className="flex flex-col gap-4">
+        {task.kind === "run" && task.question ? (
+          <section aria-label="Question from the employee" className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Waiting for your answer</p>
+            <UiBlockQuestions runId={task.id} sessionId={props.sessionId} />
+          </section>
+        ) : null}
         {run?.error ? (
           <p role="alert" className="break-words text-[var(--destructive)]">
             {run.error}
