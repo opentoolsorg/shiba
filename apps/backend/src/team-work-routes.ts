@@ -37,7 +37,7 @@ export interface TeamWorkItemDto {
   updatedAt: number; createdAt?: number; runId?: string; approvalRequired?: boolean; viewerCanApprove: boolean; resultAvailable?: boolean;
   priority?: TeamWorkTaskPriority; ownerId?: string; reviewerId?: string; startDate?: string; endDate?: string; parentId?: string;
   blocked?: boolean; objective?: string; waitingOn?: string[]; context?: string[]; doneWhen?: string[];
-  activity?: TeamWorkActivityEntry[]; archived?: boolean; viewerIsAdmin?: boolean;
+  activity?: TeamWorkActivityEntry[]; archived?: boolean; viewerIsAdmin?: boolean; version?: number;
 }
 
 export const TEAM_WORK_LIMITS = { rooms: 20, tasks: 100, concurrentReads: 4 } as const;
@@ -45,7 +45,8 @@ const ROUTE = /^\/api\/workspaces\/([^/]+)\/work(?:\/(task_[a-f0-9]{24})(?:\/(ar
 const BODY_LIMIT = 32_768;
 const line = (max: number) => z.string().trim().min(1).max(max);
 const lines = z.array(line(500)).max(50);
-const actorRef = z.string().regex(/^(human|agent):\S{1,320}$/);
+const actorRef = z.string().regex(/^(human|agent):\S{1,320}$/)
+  .transform((actor) => actor.startsWith("human:") ? actor.toLowerCase() : actor);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Invalid date.");
 const PATCH_FIELDS = z.object({
   title: line(200), status: z.enum(["backlog", "todo", "in-progress", "in-review", "done", "cancelled"]),
@@ -56,9 +57,13 @@ const PATCH_FIELDS = z.object({
 }).partial();
 const CREATE_BODY = PATCH_FIELDS.extend({ title: line(200) }).strict();
 const COMMENT_BODY = z.object({ text: line(4000) }).strict();
+const expectedVersion = z.number().int().positive().optional();
 const DECISION_BODY = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("approve") }).strict(),
-  z.object({ decision: z.literal("send-back"), reason: line(2000) }).strict(),
+  z.object({ decision: z.literal("approve"), expectedVersion }).strict(),
+  z.object({
+    decision: z.literal("send-back"), expectedVersion,
+    reason: z.string().refine((value) => !/\p{Cc}/u.test(value), "Reason must not contain control characters.").pipe(line(2000)),
+  }).strict(),
 ]);
 const PATCH_BODY = z.object({
   patch: PATCH_FIELDS.strict().refine((patch) => Object.keys(patch).length > 0, "Patch must change at least one field."),
@@ -165,7 +170,7 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean): TeamWorkItemDto
     id: task.taskId, workspaceId: task.workspaceId, roomId: "", roomTitle: "", title: task.title,
     assigneeKind: owner?.startsWith("agent:") ? "agent" : "human", assigneeActorId: owner,
     assigneeUserId: owner?.startsWith("human:") ? owner.slice("human:".length) : undefined,
-    status: task.status, updatedAt: task.updatedAt, createdAt: task.createdAt, viewerCanApprove: false, priority: task.priority, ownerId: owner,
+    status: task.status, updatedAt: task.updatedAt, createdAt: task.createdAt, version: task.version, viewerCanApprove: false, priority: task.priority, ownerId: owner,
     reviewerId: task.reviewerId ?? undefined, startDate: task.startDate ?? undefined, endDate: task.endDate ?? undefined,
     parentId: task.parentId ?? undefined, blocked: task.blocked, viewerIsAdmin, objective: task.objective ?? undefined,
     waitingOn: task.waitingOn, context: task.context, doneWhen: task.doneWhen, activity: task.activity, archived: task.archived,
@@ -223,7 +228,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     catch { return json({ error: "Authenticated email identity required." }, 403); }
     const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
     if (!membership) return action === "decision" ? missing() : json({ error: "Workspace membership required." }, 403);
-    const authority = { admin: membership.role === "owner" || membership.role === "admin" };
+    const authority = { admin: membership.role === "owner" || membership.role === "admin", userId, memberVersion: membership.version };
     const actorId = humanActorId(userId), body = await readJson(request);
     if (action === "decision") {
       const task = await decideTeamWorkTaskReview(env, workspaceId, taskId ?? "", actorId, parse(DECISION_BODY, body), authority);
@@ -255,7 +260,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     }
     // Pre-check what the follow-up update would reject so a failed create leaves no half-made task.
     const denied = teamWorkReviewAuthorityError({ status: "todo", reviewerId: null }, actorId, fields, authority);
-    if (denied) return json({ error: denied }, 403);
+    if (denied) throw denied;
     if (fields.startDate && fields.endDate && fields.startDate > fields.endDate) return json({ error: "Start date must be on or before the end date." }, 400);
     const parent = fields.parentId ? await getTeamWorkTask(env, workspaceId, fields.parentId) : null;
     if (fields.parentId && (!parent || parent.archived)) return json({ error: "Parent task not found." }, 400);
@@ -331,12 +336,14 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
         tasks.push({ ...task, status: "unknown", runId: undefined, resultAvailable: false, approvalRequired: false, viewerCanApprove: false });
       } else tasks.push(task);
     }
-    const stored = await listTeamWorkTasks(env, workspaceId);
-    tasks.push(...stored.tasks.map((task) => storedItem(task, membership.role === "owner" || membership.role === "admin")));
+    const [stored, workspace] = await Promise.all([listTeamWorkTasks(env, workspaceId), getTeamWorkspace(env, workspaceId, userId)]);
+    const viewerIsAdmin = membership.role === "owner" || membership.role === "admin";
+    tasks.push(...stored.tasks.map((task) => storedItem(task, viewerIsAdmin)));
     truncated ||= stored.truncated;
     const finalMembership = await getTeamWorkspaceMembership(env, workspaceId, userId);
-    if (!finalMembership || finalMembership.version !== membership.version) return missing();
-    return json({ workspaceId, currentActorId: humanActorId(userId), tasks: tasks.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)), truncated });
+    if (!workspace || !finalMembership || finalMembership.version !== membership.version) return missing();
+    const reviewerCandidates = workspace.members.map((member) => ({ id: humanActorId(member.userId), name: member.userId }));
+    return json({ workspaceId, currentActorId: humanActorId(userId), reviewerCandidates, viewerIsAdmin, tasks: tasks.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)), truncated });
   } catch {
     return json({ error: "Workspace work is temporarily unavailable." }, 503);
   }
