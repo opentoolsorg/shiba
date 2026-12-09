@@ -8,9 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // an authoring dependency only; the checked-in PNG remains the runtime asset.
 // playwright-core comes from apps/desktop, the one workspace that already ships it.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const filename = 'shiba-employees-v3.png';
+const filename = 'shiba-employees-v2.png';
 // Older share URLs that scrapers or posts may still point at.
-const aliases = ['shiba-employees-v2.png', 'shiba-og.png'];
+const aliases = ['shiba-og.png'];
 const template = resolve(root, 'scripts/og/shiba-share-card.html');
 const sourceDirectory = resolve(root, 'apps/web/public/assets/og');
 mkdirSync(sourceDirectory, { recursive: true });
