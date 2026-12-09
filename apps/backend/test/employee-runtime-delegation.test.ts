@@ -64,6 +64,9 @@ import { generateText } from "ai";
 import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import type { Env } from "../src/env.js";
 import { clampEmployeeRunToolContext } from "../src/employee-delegation.js";
+import { decideEmployeeActionApproval, listEmployeeActionApprovals } from "../src/employee-tool-store.js";
+import { EMPLOYEE_DELEGATION_CAPABILITY_ID, setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 function ctxFor(db: DatabaseSync): DurableObjectState {
   return {
@@ -83,6 +86,7 @@ function ctxFor(db: DatabaseSync): DurableObjectState {
 }
 
 function fixture() {
+  const d1 = customAgentD1();
   const instances = new Map<string, EmployeeRuntime>();
   const databases = new Map<string, DatabaseSync>();
   const namespace = {
@@ -98,7 +102,7 @@ function fixture() {
   };
   const env = {
     AI: {},
-    AGENT_AUDIT: {},
+    AGENT_AUDIT: d1.database,
     ORCHESTRATOR_MODEL: "parent-primary-model",
     REVIEW_MODEL: "backup-model",
     EmployeeRuntime: namespace,
@@ -113,7 +117,7 @@ function fixture() {
   };
   const parent = make("emp-parent");
   make("emp-child");
-  return { env, parent, instances, databases };
+  return { env, parent, instances, databases, d1 };
 }
 
 const parentProfile = {
@@ -525,6 +529,104 @@ describe("EmployeeRuntime agent delegation", () => {
     };
     expect(childReceipt).toMatchObject({ outcome: "cancelled", cancellation: { propagated: false } });
     expect(childReceipt.cancellation?.failures?.[0]).toMatchObject({ delegationId: grandchildDelegationId, childEmployeeId: "emp-missing" });
+  });
+
+  describe("per-employee delegation level", () => {
+    const delegation = { description: "research specialist for vendor evidence", task: "Compare two vendors against the stated constraints.", context: "Use only the supplied constraints." } as never;
+    const setLevel = (d1: ReturnType<typeof customAgentD1>, level: EmployeeToolLevel) =>
+      setEmployeeToolLevel({ AGENT_AUDIT: d1.database } as never, { orgId: "self-hosted", employeeId: "emp-parent", capabilityId: EMPLOYEE_DELEGATION_CAPABILITY_ID, level, setBy: "manager@example.test" });
+    const childMessageCount = (databases: Map<string, DatabaseSync>) =>
+      requiredDb(databases, "emp-child").prepare("SELECT COUNT(*) AS n FROM employee_runtime_messages").get();
+    const decide = (d1: ReturnType<typeof customAgentD1>, approvalId: string, approved: boolean) =>
+      decideEmployeeActionApproval({ AGENT_AUDIT: d1.database } as never, { orgId: "self-hosted", employeeId: "emp-parent", approvalId, approved, decidedBy: "owner@example.test", requirePendingTransition: true });
+
+    it("Off removes both delegation tools from the turn and refuses a stale call", async () => {
+      const { parent, d1 } = fixture();
+      await setLevel(d1, "off");
+      const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chatBody()),
+      }));
+      expect(response.status).toBe(200);
+      const call = vi.mocked(generateText).mock.calls.at(-1)?.[0] as { tools?: Record<string, unknown> };
+      expect(call.tools).not.toHaveProperty("list_agents");
+      expect(call.tools).not.toHaveProperty("delegate_agent");
+    });
+
+    it("Off set after the turn began blocks admission without creating a child conversation", async () => {
+      const { parent, databases, d1 } = fixture();
+      const tools = await turnAndTools(parent);
+      await setLevel(d1, "off");
+      const result = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; reply: string };
+      expect(result.status).toBe("blocked");
+      expect(result.reply).toContain("turned off");
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+    });
+
+    it("Ask admits no child until the exact request is approved, then admits exactly one", async () => {
+      const { parent, databases, d1 } = fixture();
+      await setLevel(d1, "ask");
+      const tools = await turnAndTools(parent);
+      const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string; child: { id: string; profileVersion: number } };
+      expect(first).toMatchObject({ ok: false, status: "pending_approval", child: { id: "emp-child", profileVersion: 3 } });
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+      expect(requiredDb(databases, "emp-parent").prepare("SELECT COUNT(*) AS n FROM employee_runtime_delegations").get()).toMatchObject({ n: 0 });
+      const [pending] = await listEmployeeActionApprovals({ AGENT_AUDIT: d1.database } as never, { orgId: "self-hosted", status: "pending", limit: 10 });
+      expect(pending).toMatchObject({ approvalId: first.approvalId, action: "delegate_agent", actorId: "owner@example.test", resourceId: "emp-child",
+        payload: { kind: "employee_delegation", target: { employeeId: "emp-child", employeeVersion: 3 }, task: "Compare two vendors against the stated constraints.", context: "Use only the supplied constraints." } });
+
+      const again = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
+      expect(again).toMatchObject({ status: "pending_approval", approvalId: first.approvalId });
+
+      await decide(d1, first.approvalId, true);
+      const admitted = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; delegationId: string };
+      expect(admitted.status).toBe("completed");
+      expect(childMessageCount(databases)).toMatchObject({ n: 2 });
+      expect(d1.sqlite.prepare("SELECT consumed_invocation_id AS id, level_at_execution AS level FROM employee_tool_approvals WHERE approval_id=?").get(first.approvalId))
+        .toMatchObject({ id: admitted.delegationId, level: "ask" });
+
+      const nextTools = await turnAndTools(parent, { message: "ask again" });
+      const repeat = await requiredTool(nextTools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
+      expect(repeat.status).toBe("pending_approval");
+      expect(repeat.approvalId).not.toBe(first.approvalId);
+    });
+
+    it("Ask: a rejection creates no child conversation and a retry raises a fresh approval", async () => {
+      const { parent, databases, d1 } = fixture();
+      await setLevel(d1, "ask");
+      const tools = await turnAndTools(parent);
+      const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { approvalId: string };
+      await decide(d1, first.approvalId, false);
+      const denied = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
+      expect(denied.status).toBe("pending_approval");
+      expect(denied.approvalId).not.toBe(first.approvalId);
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+      expect(requiredDb(databases, "emp-parent").prepare("SELECT COUNT(*) AS n FROM employee_runtime_delegations").get()).toMatchObject({ n: 0 });
+    });
+
+    it("Ask: an approval covers only the exact task, context and target", async () => {
+      const { parent, databases, d1 } = fixture();
+      await setLevel(d1, "ask");
+      const tools = await turnAndTools(parent);
+      const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { approvalId: string };
+      await decide(d1, first.approvalId, true);
+      const changed = await requiredTool(tools, "delegate_agent").execute({ ...(delegation as object), task: "Compare three vendors instead." } as never, options) as { status: string; approvalId: string };
+      expect(changed.status).toBe("pending_approval");
+      expect(changed.approvalId).not.toBe(first.approvalId);
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+    });
+
+    it("Ask without a person on the turn blocks instead of admitting", async () => {
+      const { parent, databases, d1 } = fixture();
+      await setLevel(d1, "ask");
+      const response = await parent.onRequest(new Request("https://do/internal/employee-runtime/chat", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...chatBody(), toolActorId: undefined }),
+      }));
+      expect(response.status).toBe(200);
+      const tools = (vi.mocked(generateText).mock.calls.at(-1)?.[0] as { tools: Record<string, { execute: (input: never, options: never) => Promise<unknown> }> }).tools;
+      const result = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; reply: string };
+      expect(result.status).toBe("blocked");
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+    });
   });
 
 });
