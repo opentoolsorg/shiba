@@ -1917,12 +1917,15 @@ export function App(): React.JSX.Element {
   }, [privateDataEnabled, refreshProviderReadiness]);
   // Personal chat composers wait for a usable model. Team workspaces run on the
   // team's funded model lane, so this account's providers never gate them.
+  // "Connect a model" opens the provider list in a dialog, so the person stays
+  // in the thread they were writing in.
+  const [connectModelOpen, setConnectModelOpen] = useState(false);
   const composerModelGate = useMemo(
     () => ({
       blocked: modelRouteMissing && !teamWorkspaceId,
-      onConnect: () => openView("providers"),
+      onConnect: () => setConnectModelOpen(true),
     }),
-    [modelRouteMissing, teamWorkspaceId, openView],
+    [modelRouteMissing, teamWorkspaceId],
   );
   // Read inside the send callback without changing its identity.
   const modelReadyRef = useRef(false);
@@ -4728,14 +4731,6 @@ export function App(): React.JSX.Element {
     if (firstRunStep === "done" && firstRunActive && checklistScope)
       enableChecklist(checklistScope, true);
   }, [firstRunStep, firstRunActive, checklistScope]);
-  const [connectModelOpen, setConnectModelOpen] = useState(false);
-  // Chat cannot answer without a model, so Send says why and opens the connect dialog.
-  const chatNeedsModel =
-    privateDataEnabled &&
-    !teamWorkspaceId &&
-    !providerReadiness.pending &&
-    !providerReadiness.error &&
-    !providerReadiness.ready;
   // Steps 3 and 4 above the composer, or the one-time invite once the first
   // result is in. Read at render time, so it can be placed in either chat view.
   const renderFirstRunGuide = () => {
@@ -6314,7 +6309,6 @@ export function App(): React.JSX.Element {
                             starters={firstRunThreadStep === "task" ? [] : undefined}
                             beforeComposer={renderFirstRunGuide()}
                             onSent={firstRunThreadStep === "task" ? recordFirstTask : undefined}
-                            connectModel={chatNeedsModel ? () => setConnectModelOpen(true) : undefined}
                           />
                         </div>
                       ) : null}
@@ -6552,8 +6546,7 @@ export function App(): React.JSX.Element {
                               key={composerScope}
                               agentName={employeeName}
                               agents={mentionableAgents}
-                              connectModel={chatNeedsModel ? () => setConnectModelOpen(true) : undefined}
-                              value={composerVisible ? task : ""}
+                                value={composerVisible ? task : ""}
                               onChange={setTask}
                               onPrepareWork={() => prepareWork()}
                               onSubmit={submitTask}
@@ -7378,7 +7371,7 @@ export function App(): React.JSX.Element {
           {privateDataEnabled && !teamWorkspaceId ? (
             <ConnectModelDialog
               open={connectModelOpen}
-              ready={providerReadiness.ready}
+              ready={!composerModelGate.blocked}
               onOpenChange={setConnectModelOpen}
               onProviderStateChanged={refreshSetupAfterProviderChange}
             />

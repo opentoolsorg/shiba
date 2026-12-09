@@ -25,15 +25,4 @@ describe("BotRuntimeChat during first run", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Send runtime message" }));
     expect(onSent).toHaveBeenCalledWith("Draft a brief");
   });
-
-  it("replaces Send with Connect a model to send, and Enter does not send", async () => {
-    const connectModel = vi.fn();
-    const onSent = vi.fn();
-    render(<BotRuntimeChat agentId="cag-1" conversationId="thread-1" variant="main" draft="Draft a brief" onDraftChange={vi.fn()} onSent={onSent} connectModel={connectModel} />);
-    expect(screen.queryByRole("button", { name: "Send runtime message" })).toBeNull();
-    fireEvent.keyDown(screen.getByLabelText("Runtime message"), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Connect a model to send" }));
-    expect(connectModel).toHaveBeenCalledOnce();
-    expect(onSent).not.toHaveBeenCalled();
-  });
 });
