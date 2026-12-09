@@ -39,18 +39,24 @@ import {
   PanelNavItem,
   type Scope,
 } from "./ui/ContextPanel";
-import {
-  SETTINGS_SECTION_LABELS,
-  SettingsSectionBody,
-  type SettingsSectionId,
-} from "./settings-sections";
-import { TeamWorkspaceView, type TeamWorkspaceViewProps } from "./TeamWorkspaceView";
-import { RemoteAccessView } from "./RemoteAccessView";
+import { lazyView } from "../lazy-view";
+import { SETTINGS_SECTION_LABELS, type SettingsSectionId } from "./settings-section-labels";
+import type { TeamWorkspaceViewProps } from "./TeamWorkspaceView";
 import { GroupsSettings } from "./settings/Groups";
 import { SharingSettings } from "./settings/Sharing";
 import { ArchivedSettings } from "./settings/Archived";
 import { AdminSettings } from "./settings/Admin";
 import { ViewHeader } from "./ui/ViewChrome";
+
+const SettingsSectionBody = lazyView(() =>
+  import("./settings-sections").then((m) => ({ default: m.SettingsSectionBody })),
+);
+const TeamWorkspaceView = lazyView(() =>
+  import("./TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })),
+);
+const RemoteAccessView = lazyView(() =>
+  import("./RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })),
+);
 
 export type SettingsPageSectionId = SettingsSectionId | "overview" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 
