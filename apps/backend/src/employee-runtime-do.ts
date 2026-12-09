@@ -265,6 +265,8 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/routines/clear` && request.method === "POST") return await this.clearRoutines();
       if (url.pathname === `${PREFIX}/cancel` && request.method === "POST") return await this.cancel(request);
       if (url.pathname === `${PREFIX}/delegation/cancel` && request.method === "POST") return await this.cancelDelegationTree(request);
+      if (url.pathname === `${PREFIX}/delegation` && request.method === "GET") return this.delegationRecord(url);
+      if (url.pathname === `${PREFIX}/delegation/messages` && request.method === "GET") return this.delegationChildMessages(url);
       if (url.pathname === `${PREFIX}/recover` && request.method === "POST") return this.recover(request);
       return json({ error: "Not found." }, { status: 404 });
     } catch (error) {
@@ -272,6 +274,25 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       log.error("employee_runtime_request_failed", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
       return json({ error: "Employee runtime request failed." }, { status: 500 });
     }
+  }
+
+  /** Looked up by delegation id inside one parent conversation, so another conversation's delegation is indistinguishable from a missing one. */
+  private delegationRecord(url: URL): Response {
+    const conversationId = url.searchParams.get("conversationId") ?? "";
+    const delegationId = url.searchParams.get("delegationId") ?? "";
+    const delegation = conversationId && delegationId ? this.store.getDelegation(delegationId) : null;
+    if (!delegation || delegation.conversationId !== conversationId) return json({ error: "Not found." }, { status: 404 });
+    return json({ delegation });
+  }
+
+  /** Serves only conversations minted for a delegation, never an interactive conversation. */
+  private delegationChildMessages(url: URL): Response {
+    const conversationId = url.searchParams.get("conversationId") ?? "";
+    if (!/^delegation:[a-f0-9]{40}$/.test(conversationId)) return json({ error: "Not found." }, { status: 404 });
+    const messages = this.store.listMessages(conversationId, 200)
+      .filter((message) => message.role === "user" || message.role === "assistant")
+      .map(({ id, role, content, createdAt }) => ({ id, role, content, createdAt }));
+    return json({ messages });
   }
 
   private executionContext(url: URL): Response {

@@ -98,6 +98,18 @@ from the turn; Ask holds admission behind an exact-payload approval
 conversation. The level changes whether a person approves; it grants no
 authority.
 
+A person can read one delegation and its child's messages through
+`GET /api/custom-agents/:id/runtime/delegation?delegationId=&conversationId=`
+(`handleDelegationExchange` in `employee-runtime-routes.ts`). The route is
+read-only and returns one delegation plus the child conversation's user and
+assistant messages, nothing else from the child (no private memory, no
+interactive conversation). The delegation is looked up in the asker's runtime
+object under the caller's actor-scoped conversation key, so only the person
+who owns the parent conversation finds it, and that person must still have view
+access to both the asker and the target employee. Every refusal (other
+member, other workspace, lost access, missing or malformed id) is the same 404
+body. The child runtime object serves only `delegation:` conversations.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |
