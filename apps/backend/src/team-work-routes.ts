@@ -416,6 +416,15 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
        WHERE owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50`,
     ).bind(ownerId).all<{ run_id: string; ask_id: string; request_json: string; created_at: number }>()).results
     : [];
+  // Questions an employee asked through a question card on one of this scope's runs.
+  const cardQuestions = env.AGENT_AUDIT
+    ? (await env.AGENT_AUDIT.prepare(
+      `SELECT run_id, block_id, fallback_text, created_at FROM ui_block_questions
+       WHERE tenant_id = ? AND owner_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50`,
+    ).bind(COLLAB_TENANT_ID, ownerId).all<{ run_id: string; block_id: string; fallback_text: string; created_at: number }>()).results
+      .map((row) => ({ ...row, run_id: row.run_id.split(":ui-task:")[0]! }))
+      .filter((row) => runIds.includes(row.run_id))
+    : [];
   let approvals: unknown[] = [];
   try {
     const listed = await fetch(new Request(new URL("/api/approvals", request.url), { headers: request.headers }));
@@ -446,7 +455,7 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
   for (const row of await milestoneRows<{ run_id: string; text: string }>(env, "status", runIds, 80)) {
     if (!progress[row.run_id]) progress[row.run_id] = row.text;
   }
-  for (const row of [...blocked, ...questions.map((item) => ({ run_id: item.run_id }))]) {
+  for (const row of [...blocked, ...questions, ...cardQuestions]) {
     if (!runIds.includes(row.run_id) || progress[row.run_id]) continue;
     const status = await latestStatusText(env, row.run_id);
     if (status) progress[row.run_id] = status;
@@ -481,7 +490,13 @@ async function handleNeedsYou(request: Request, env: Env): Promise<Response> {
       prompt: (() => { try { return String((JSON.parse(row.request_json) as { prompt?: string }).prompt ?? "Question"); } catch { return "Question"; } })(),
       updatedAt: row.created_at,
       progressText: progress[row.run_id] ?? null,
-    })),
+    })).concat(cardQuestions.map((row) => ({
+      runId: row.run_id,
+      askId: row.block_id,
+      prompt: row.fallback_text.split("\n").find((line) => line.trim())?.trim().slice(0, 240) || "Question",
+      updatedAt: row.created_at,
+      progressText: progress[row.run_id] ?? null,
+    }))),
     mentions,
     handoffs,
     progress,

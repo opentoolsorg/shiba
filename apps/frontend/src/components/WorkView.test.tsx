@@ -70,6 +70,30 @@ const sharedTask: TeamWorkItem = {
 };
 
 describe("WorkView", () => {
+  it("flags a run waiting on an employee question and lets the owner answer it from Work", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ ok: true, questions: [{
+      runId: "run-1", blockId: "pick-region", status: "pending", fallbackText: "Which region should the launch target?",
+      block: { version: 1, type: "quick_replies", id: "pick-region", prompt: "Which region should the launch target?", options: [{ id: "eu", label: "EU" }, { id: "us", label: "US" }] },
+    }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      render(<WorkView runs={mockRuns} pendingQuestions={[
+        { runId: "run-1", askId: "pick-region", prompt: "Which region should the launch target?", updatedAt: Date.now() },
+        { runId: "run-2", askId: "stale", prompt: "Finished run", updatedAt: Date.now() },
+      ]} />);
+      const row = (title: string) => screen.getByText(title).closest("button")!;
+      expect(row("Retry webhook handler").textContent).toContain("Question for you");
+      expect(row("Fix flaky checkout test").textContent).not.toContain("Question for you");
+      fireEvent.click(screen.getByText("Retry webhook handler"));
+      const inspector = within(screen.getByRole("dialog", { name: /Retry webhook handler/ }));
+      expect(inspector.getByRole("region", { name: "Question from the employee" })).toBeTruthy();
+      await waitFor(() => expect(inspector.getByRole("button", { name: "EU" })).toBeTruthy());
+      expect(fetchMock).toHaveBeenCalledWith("/api/runs/run-1/ui-blocks", expect.anything());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows a frozen artifact workspace instead of an unknown repository in approvals and runs", () => {
     const launchNotes = {
       kind: "artifact-workspace" as const,

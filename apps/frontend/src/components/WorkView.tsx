@@ -4,6 +4,7 @@ import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsViewer } from "../team-work-items";
 import type { StoredApprovalDecisions } from "../state/approvals";
+import { type PendingQuestion, usePendingQuestions } from "../state/pending-questions";
 import type { RetainedRun, StoredApproval } from "../types";
 import { type PendingApproval as ChatPendingApproval, parseRepoName, statusLabel } from "../ui-helpers";
 import type { WorkTaskPatch } from "../work-mutations";
@@ -49,6 +50,8 @@ export interface WorkTask {
   /** Original run/session status, used to keep failure kinds distinct on the board. */
   rawStatus?: string;
   routine?: RoutineInfo;
+  /** The prompt of an unanswered question the employee asked on this run. */
+  question?: string;
 }
 
 export interface WorkViewProps {
@@ -58,6 +61,10 @@ export interface WorkViewProps {
   runs?: RetainedRun[];
   sessions?: SessionItem[];
   storedApprovals?: StoredApproval[];
+  /** Polls the viewer's unanswered employee questions (personal Work only). */
+  questionsEnabled?: boolean;
+  /** Explicit questions; takes precedence over polling. */
+  pendingQuestions?: PendingQuestion[];
   /** Already-decided approvals: a receipt stays addressable after it leaves the pending queue. */
   decidedApprovals?: StoredApproval[];
   /** The runs owner has landed a full payload, so a summary is not a missing diff. */
@@ -333,6 +340,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   } = props;
 
   const routineState = useRoutines(Boolean(props.routinesEnabled), props.routinesRefreshToken);
+  const polledQuestions = usePendingQuestions(Boolean(props.questionsEnabled) && props.pendingQuestions === undefined);
+  const questions = props.pendingQuestions ?? polledQuestions;
   const [showRoutines, setShowRoutines] = useState(false);
   const [filterQuery, setFilterQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -367,8 +376,16 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             task.kind === "approval" && storedApprovals.some((item) => item.approvalId === task.id && item.threadKey === `automation:${record.id}`)) task.routine = info;
       }
     }
+    for (const question of questions) {
+      const task = map.get(`run-${question.runId}`);
+      // A finished run no longer waits on its question, even if the card was never answered.
+      if (!task || task.rawStatus === "completed" || task.group === "done" || isFailedStatus(task.rawStatus)) continue;
+      task.question = question.prompt;
+      task.stateLabel = "Question for you";
+      task.updatedAt = Math.max(task.updatedAt, question.updatedAt);
+    }
     return Array.from(map.values()).sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [runs, sessions, storedApprovals, pendingApprovals, routineState.routines]);
+  }, [runs, sessions, storedApprovals, pendingApprovals, routineState.routines, questions]);
 
   const q = filterQuery.trim().toLowerCase();
   const filteredTasks = tasks.filter((t) => !q || `${t.title} ${t.repo} ${t.stateLabel}`.toLowerCase().includes(q));
@@ -520,7 +537,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const tasksLoadFailed = Boolean(props.runsError) && tasks.length === 0;
   const panelTask = (t: WorkTask) => ({ id: personalTaskKey(t), title: t.title, status: workStatus(t, "needs-approval") });
   const panelLists: PanelLists = {
-    needsYou: tasks.filter((t) => t.group === "needs-approval").map(panelTask),
+    needsYou: tasks.filter((t) => t.group === "needs-approval" || t.question).map(panelTask),
     // Personal runs and threads carry no human assignee, so this stays a real empty state.
     assignedToMe: [],
     everything: tasks.filter((t) => t.group !== "done").map(panelTask),

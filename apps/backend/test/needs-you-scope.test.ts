@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import worker from "../src/index.js";
+import { COLLAB_TENANT_ID } from "../src/collaboration-store.js";
 
 const runsByOwner = vi.hoisted(() => new Map<string, Array<{ runId: string; orgId?: string; createdAt?: number; task?: string; status?: string; queuedBy?: string; parentRunId?: string }>>());
 vi.mock("../src/request-auth.js", async (original) => ({
@@ -25,7 +26,7 @@ vi.mock("../src/onboarding-progress.js", () => ({ handleOnboardingProgress: onbo
 const ORIGIN = "http://127.0.0.1:1";
 const TEAM = `ws_${"ab".repeat(12)}`;
 
-function database(): D1Database {
+function database(seed?: (db: DatabaseSync) => void): D1Database {
   const db = new DatabaseSync(":memory:");
   db.exec(`
     CREATE TABLE ask_user_pending (
@@ -45,6 +46,7 @@ function database(): D1Database {
   insert.run("run-a-team", 1, "blocked", "A team blocker", 12);
   insert.run("run-b", 1, "blocked", "B blocker", 13);
   insert.run("run-b", 2, "status", "B status", 14);
+  seed?.(db);
   return {
     prepare: (sql: string) => ({
       bind: (...values: unknown[]) => ({
@@ -71,14 +73,14 @@ beforeEach(() => {
   ]);
 });
 
-function environment() { return { AGENT_AUDIT: database(), WorkOrchestrator: {} } as unknown as Env; }
+function environment(seed?: (db: DatabaseSync) => void) { return { AGENT_AUDIT: database(seed), WorkOrchestrator: {} } as unknown as Env; }
 
 async function needsYou(userId: string, workspaceId?: string, env = environment()) {
   const headers = new Headers({ "X-Test-User": userId });
   if (workspaceId) headers.set("X-Shiba-Workspace", workspaceId);
   const response = await worker.fetch(new Request(`${ORIGIN}/api/needs-you`, { headers }), env);
   expect(response.status).toBe(200);
-  return await response.json() as { blocked: Array<{ runId: string; title: string }>; progress: Record<string, string>; suggestions: Array<{ id: string }> };
+  return await response.json() as { questions: Array<{ runId: string; askId: string; prompt: string }>; blocked: Array<{ runId: string; title: string }>; progress: Record<string, string>; suggestions: Array<{ id: string }> };
 }
 
 describe("needs-you milestone scope", () => {
@@ -141,5 +143,32 @@ describe("needs-you suggestion routes", () => {
     expect((await needsYou("user-a@example.test", undefined, env)).suggestions).toHaveLength(1);
     expect((await dismiss("user-a@example.test")).status).toBe(200);
     expect((await needsYou("user-a@example.test", undefined, env)).suggestions).toEqual([]);
+  });
+});
+
+describe("needs-you employee questions", () => {
+  const seeded = () => environment((db) => {
+    const ask = db.prepare(`INSERT INTO ui_block_questions (tenant_id, owner_id, run_id, block_id, block_json, fallback_text, status, created_at)
+      VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`);
+    ask.run(COLLAB_TENANT_ID, "user-a@example.test", "run-a", "pick-region", "\nWhich region should the launch target?\n1. EU", "pending", 20);
+    ask.run(COLLAB_TENANT_ID, "user-a@example.test", "run-a:ui-task:2", "confirm-copy", "Approve the headline?", "pending", 21);
+    ask.run(COLLAB_TENANT_ID, "user-a@example.test", "run-a-team", "team-ask", "Team question", "pending", 22);
+    ask.run(COLLAB_TENANT_ID, "user-a@example.test", "run-a", "old-ask", "Already answered", "answered", 5);
+    ask.run(COLLAB_TENANT_ID, "user-b@example.test", "run-b", "b-ask", "B question", "pending", 23);
+    ask.run(COLLAB_TENANT_ID, "user-a@example.test", "run-gone", "orphan", "Orphan question", "pending", 24);
+  });
+
+  it("lists pending question cards on the caller's runs in this workspace only", async () => {
+    const env = seeded();
+    const personal = await needsYou("user-a@example.test", undefined, env);
+    expect(personal.questions).toEqual([
+      expect.objectContaining({ runId: "run-a", askId: "confirm-copy", prompt: "Approve the headline?" }),
+      expect.objectContaining({ runId: "run-a", askId: "pick-region", prompt: "Which region should the launch target?" }),
+    ]);
+    const team = await needsYou("user-a@example.test", TEAM, env);
+    expect(team.questions.map((question) => question.askId)).toEqual(["team-ask"]);
+    const other = await needsYou("user-b@example.test", undefined, env);
+    expect(other.questions.map((question) => question.askId)).toEqual(["b-ask"]);
+    expect(JSON.stringify(other)).not.toContain("headline");
   });
 });
