@@ -22,6 +22,12 @@ function folderPathLabel(folder: FolderRow, folders: FolderRow[], depth = 0): st
 }
 
 const REVEAL_ON_HOVER = "transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100";
+/**
+ * On pointer devices a list row's hover-only details float over the row's right edge
+ * instead of reserving width, so file names use the whole row until the row is hovered
+ * or focused. Touch devices keep the details in the flow, always visible.
+ */
+const ROW_DETAILS_OVERLAY = "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-y-0 [@media(hover:hover)]:right-0 [@media(hover:hover)]:rounded-r-md [@media(hover:hover)]:bg-[var(--panel)] [@media(hover:hover)]:px-3";
 
 type FileViewerKind =
   | "markdown"
@@ -1032,9 +1038,9 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)] text-[var(--fg)]">
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-6 py-3">
-        <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="truncate text-sm font-normal">All</h1>
-          {listError || listLoading ? null : <span className="text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="shrink-0 text-sm font-normal">All</h1>
+          {listError || listLoading ? null : <span className="whitespace-nowrap text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>}
           <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
           <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
             <span className="sr-only">Scope</span>
@@ -1052,7 +1058,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
             </select>
           </label>
           {onNavigate ? (
-            <button type="button" className="text-xs leading-5 text-[var(--muted-foreground-2)] underline-offset-2 transition-colors hover:text-[var(--fg)] hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
+            <button type="button" className="whitespace-nowrap text-xs leading-5 text-[var(--muted-foreground-2)] underline-offset-2 transition-colors hover:text-[var(--fg)] hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
           ) : null}
         </div>
 
@@ -1226,16 +1232,18 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
-                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]" : "group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]"}>
+                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]" : "group relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]"}>
                     {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-[var(--accent)]" /> : iconFor(file)}
                     <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60">
                       <span className="block truncate">{file.name}</span>
                     </button>
-                    {!selectMode ? <div className={`flex shrink-0 items-center gap-0.5 ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div> : null}
-                    <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} lg:inline`}>{file.mime ?? "file"}</span>
-                    <span className={`hidden shrink-0 text-xs text-[var(--muted-light)] ${REVEAL_ON_HOVER} sm:inline`}>{new Date(file.updatedAt).toLocaleDateString()}</span>
-                    <span className={`shrink-0 text-xs tabular-nums text-[var(--muted-light)] ${REVEAL_ON_HOVER}`}>{file.size.toLocaleString()} bytes</span>
-                    <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] leading-4 text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{file.ingestion.state}</span>
+                    <div className={`flex shrink-0 items-center gap-3 ${REVEAL_ON_HOVER} ${canPreview ? "" : ROW_DETAILS_OVERLAY}`}>
+                      {!selectMode ? <div className="flex shrink-0 items-center gap-0.5">{fileActions(file)}</div> : null}
+                      <span className="hidden shrink-0 text-xs text-[var(--muted-light)] lg:inline">{file.mime ?? "file"}</span>
+                      <span className="hidden shrink-0 text-xs text-[var(--muted-light)] sm:inline">{new Date(file.updatedAt).toLocaleDateString()}</span>
+                      <span className="hidden shrink-0 text-xs tabular-nums text-[var(--muted-light)] sm:inline">{file.size.toLocaleString()} bytes</span>
+                      <span className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]">{file.ingestion.state}</span>
+                    </div>
                     {canPreview && <div className="basis-full sm:basis-auto"><FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} /></div>}
                   </li>;
                 })}
