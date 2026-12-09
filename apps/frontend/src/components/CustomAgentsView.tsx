@@ -1476,14 +1476,16 @@ function ScopedCustomAgentsView({
                             const summary = employeeSummary(agent.config.instructions, EMPLOYEE_TEMPLATES.find((item) => item.id === roleId)?.description);
                             const lastThread = agentThreads(threads, agent.id)[0];
                             const manageable = canManage(agent.id);
+                            const roleLine = [agent.config.title, employeeRoleLabel(roleId)].filter(Boolean).join(" · ");
                             return (
                               <li key={agent.id} className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-[var(--sh-card)]">
                                 <div className="flex items-start gap-3">
                                   <AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={roleId} />
                                   <div className="min-w-0 flex-1">
-                                    <button type="button" onClick={(event) => openProfile(agent, event.currentTarget)} aria-label={`View profile ${agent.config.name}`}
-                                      className="block max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</button>
-                                    <p className="break-words text-[13px] text-[var(--muted-foreground-1)]">{[agent.config.title, employeeRoleLabel(roleId)].filter(Boolean).join(" · ")}</p>
+                                    {/* Names and titles are user-entered: clamp them so one long value can't stretch the card; the profile shows the full name. */}
+                                    <button type="button" onClick={(event) => openProfile(agent, event.currentTarget)} aria-label={`View profile ${agent.config.name}`} title={agent.config.name}
+                                      className="line-clamp-2 max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</button>
+                                    <p title={roleLine} className="line-clamp-2 break-words text-[13px] text-[var(--muted-foreground-1)]">{roleLine}</p>
                                   </div>
                                   <Menu>
                                     <MenuTrigger aria-label={`More actions for ${agent.config.name}`} disabled={busy} className={ICON_BTN}>
