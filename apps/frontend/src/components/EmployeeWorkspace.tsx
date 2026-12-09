@@ -36,7 +36,7 @@ const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
-type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[]; mcp: McpPolicySnapshot };
+type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[]; granted: number; mcp: McpPolicySnapshot };
 
 function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   // Keyed by employee id so a result for a previous employee is never shown under a new one.
@@ -51,8 +51,10 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
         if (controller.signal.aborted) return;
         if (response.ok && Array.isArray(body.toolScopes) && Array.isArray(body.grants)) {
           const { toolScopes, grants } = body;
-          setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants },
-            tools: grants.filter((grant) => grant.lifecycle === "active" && !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations.") && toolScopes.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+          const active = grants.filter((grant) => grant.lifecycle === "active" && toolScopes.includes(grant.capabilityId));
+          const native = active.filter((grant) => !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations."));
+          setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants }, granted: active.length,
+            tools: native.map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
         } else setResult({ employeeId, state: { status: "failed" } });
       }).catch(() => { if (!controller.signal.aborted) setResult({ employeeId, state: { status: "failed" } }); });
     return () => controller.abort();
@@ -60,7 +62,16 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   return result?.employeeId === employeeId ? result.state : { status: "loading" };
 }
 
-export function EmployeeWorkspace({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
+/** An opened employee belongs to the scope it was opened in. After a workspace switch it is never read or shown under the new scope, so no request pairs its id with another workspace. */
+export function EmployeeWorkspace(props: EmployeeWorkspaceProps): JSX.Element {
+  const [openedIn] = useState(props.workspaceId ?? null);
+  if ((props.workspaceId ?? null) !== openedIn) {
+    return <p role="status" className={`m-4 text-xs ${MUTED}`}>The workspace changed. Go back to employees and open this employee again.</p>;
+  }
+  return <EmployeeWorkspaceBody {...props} />;
+}
+
+function EmployeeWorkspaceBody({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
   const [tab, setTab] = useState<TabId>("conversation");
   const { config } = employee;
   const role = employeeRole(employee.slug, config.roleTemplateId);
@@ -83,7 +94,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
       ? "loading"
       : policy.status === "failed"
         ? "unavailable; no access implied"
-        : `${policy.tools.length} granted, ungranted tools require approval`;
+        : `${policy.granted} granted, ungranted tools require approval`;
 
   return <section aria-label={`${config.name} workspace`} className="flex flex-col gap-5 p-4 lg:p-8">
     <header className="flex items-center gap-4">
@@ -128,7 +139,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
           : policy.status === "failed" ? <p className={`text-xs ${MUTED}`}>Tool policy is unavailable; no tool access is implied.</p>
           : <>
             {policy.tools.length ? <ul aria-label="Active tools" className="flex flex-col gap-1 font-mono text-xs">{policy.tools.map((tool) => <li key={tool} className="break-all">{tool}</li>)}</ul>
-              : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
+              : policy.granted === 0 ? <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p> : null}
             <PersonalEmployeeApps employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
             <EmployeeMcpAssignments employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
           </>}

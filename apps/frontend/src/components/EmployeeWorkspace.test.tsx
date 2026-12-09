@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EmployeeWorkspace } from "./EmployeeWorkspace";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
@@ -71,6 +71,19 @@ describe("EmployeeWorkspace", () => {
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
   });
 
+  it("never pairs an opened employee with another workspace after a switch while Tools is open", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true, workspaceId: "ws-1", employeeId: agent.id, employeeVersion: 1, actorId: "me", truncated: false, grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<EmployeeWorkspace employee={agent} workspaceId="ws-1" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    await screen.findByText("No shared app account is granted to you for this employee.");
+    fetchMock.mockClear();
+    view.rerender(<EmployeeWorkspace employee={agent} workspaceId="ws-2" />);
+    expect(screen.getByRole("status").textContent).toContain("workspace changed");
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("lists granted MCP tools with state and resource, and links Assign to the employee's Tool policy", async () => {
     const ready = `mcp:shiba:ext_${"a".repeat(12)}_${"b".repeat(16)}`;
     const gone = `mcp:shiba:ext_${"c".repeat(12)}_${"d".repeat(16)}`;
@@ -101,8 +114,28 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByText(/A connected server is not a permission/)).toBeTruthy();
     const assign = screen.getByRole("link", { name: "Assign MCP tools" });
     expect(assign.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=fin-1");
+    fireEvent.click(assign, { ctrlKey: true });
+    fireEvent.click(assign, { metaKey: true });
+    fireEvent.click(assign, { button: 1 });
+    expect(onOpenToolPolicy).not.toHaveBeenCalled();
     fireEvent.click(assign);
+    expect(onOpenToolPolicy).toHaveBeenCalledTimes(1);
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
+  });
+
+  it("counts MCP and app grants in the header and does not call a page with only those grants empty", async () => {
+    const ready = `mcp:shiba:ext_${"a".repeat(12)}_${"b".repeat(16)}`;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      toolScopes: [ready],
+      grants: [{ capabilityId: ready, resourceId: "repo-a", lifecycle: "active" }],
+      externalCapabilities: [{ capabilityId: ready, label: "Docs · search", effect: "approval_required", resourceArguments: ["repo"] }],
+      externalResourceArguments: { [ready]: "repo" },
+    })));
+    render(<EmployeeWorkspace employee={agent} />);
+    await screen.findByText(/1 granted, ungranted tools require approval/);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    await screen.findByRole("list", { name: "MCP tool assignments" });
+    expect(screen.queryByText("No active tool grants are configured.")).toBeNull();
   });
 
   it("says no MCP tool is granted or assignable, and keeps the link usable without a callback", async () => {

@@ -189,31 +189,44 @@ export async function workspaceGrantDirectory(env: Env, member: WorkspaceNativeM
     employees: employees.map((employee) => ({ id: employee.id, name: employee.config.name || employee.slug, version: employee.version })),
     actors: actors.results.map((actor) => ({ userId: actor.user_id, role: actor.role, version: actor.version })), grants: grants.results.map(grantDto) };
 }
-/** The viewing actor's own active grants for one employee, across shared accounts. Other actors' grants and the connection fingerprint never leave this function. */
+const EMPLOYEE_GRANT_LIMIT = 50;
+/** The viewing actor's own active grants for one employee, across shared accounts. Other actors' grants, connection identifiers and provider labels never leave this function. */
 export async function workspaceEmployeeGrants(env: Env, member: WorkspaceNativeMember, employeeId: string) {
   await ensureWorkspaceIntegrationSchema(env);
-  await assertWorkspaceMemberCurrent(env, member);
-  const denied = employeeAccessDenial(await resolveEmployeeAccess(env, member.workspaceId, employeeId, member.userId), "view");
-  if (denied) throw new WorkspaceIntegrationError("workspace_employee_not_found", denied.status);
+  const { assertConnectorRegistryAllowsRuntime } = await import("./extensions/connectors-store.js");
+  const authorize = async () => {
+    await assertWorkspaceMemberCurrent(env, member);
+    const denied = employeeAccessDenial(await resolveEmployeeAccess(env, member.workspaceId, employeeId, member.userId), "view");
+    if (denied) throw new WorkspaceIntegrationError("workspace_employee_not_found", denied.status);
+  };
+  await authorize();
   const employee = await getCustomAgentById(env, `team:${member.workspaceId}`, employeeId, { includeArchived: true });
   if (!employee) throw new WorkspaceIntegrationError("workspace_employee_not_found", 404);
-  const rows = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_grants WHERE workspace_id=? AND employee_id=? AND actor_id=? AND state='active' ORDER BY connection_id LIMIT 50")
-    .bind(member.workspaceId, employee.id, member.userId).all<WorkspaceGrantRow>();
+  const candidates = await env.AGENT_AUDIT.prepare(`SELECT g.id FROM workspace_app_grants g JOIN workspace_app_connections c ON c.id=g.connection_id AND c.workspace_id=g.workspace_id
+    WHERE g.workspace_id=? AND g.employee_id=? AND g.actor_id=? AND g.state='active' AND c.state<>'revoked' ORDER BY g.connection_id LIMIT ?`)
+    .bind(member.workspaceId, employee.id, member.userId, EMPLOYEE_GRANT_LIMIT + 1).all<{ id: string }>();
   const grants: WorkspaceEmployeeAppGrant[] = [];
-  for (const row of rows.results) {
+  for (const { id: grantId } of candidates.results.slice(0, EMPLOYEE_GRANT_LIMIT)) {
+    const row = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_grants WHERE id=? AND workspace_id=? AND actor_id=? AND state='active'")
+      .bind(grantId, member.workspaceId, member.userId).first<WorkspaceGrantRow>();
+    if (!row) continue;
     const connection = await readWorkspaceConnection(env, member.workspaceId, row.connection_id);
-    if (!connection) continue;
+    if (!connection || connection.state === "revoked") continue;
     let status: WorkspaceEmployeeAppGrantStatus;
-    if (connection.state !== "active" || !connection.provider_connection_id) status = "connection_unavailable";
+    const archived = await assertConnectorRegistryAllowsRuntime(env, connection.id).then(() => false, () => true);
+    if (archived || connection.state !== "active" || !connection.provider_connection_id) status = "connection_unavailable";
     else if (connection.version !== row.connection_version || connection.generation !== row.generation || connection.fingerprint !== row.fingerprint) status = "connection_replaced";
     else if (employee.archivedAt || employee.version !== row.employee_version) status = "employee_changed";
     else status = await currentWorkspaceGrant(env, row).then(() => "ready" as const, () => "authority_changed" as const);
-    grants.push({ id: row.id, version: row.version, connectionId: connection.id, connectionVersion: row.connection_version, providerKey: connection.provider_key,
-      identityLabel: connection.identity_label, employeeId: row.employee_id, employeeVersion: row.employee_version, actorId: row.actor_id,
-      actorMembershipVersion: row.actor_version, permissions: JSON.parse(row.permissions_json) as WorkspaceEmployeeAppGrant["permissions"], status });
+    grants.push({ id: row.id, version: row.version, providerKey: connection.provider_key, employeeId: row.employee_id, employeeVersion: row.employee_version,
+      actorId: row.actor_id, actorMembershipVersion: row.actor_version, permissions: JSON.parse(row.permissions_json) as WorkspaceEmployeeAppGrant["permissions"], status });
   }
-  await assertWorkspaceMemberCurrent(env, member);
-  return { ok: true as const, workspaceId: member.workspaceId, employeeId: employee.id, employeeVersion: employee.version, actorId: member.userId, grants };
+  await authorize();
+  const live = grants.length ? await env.AGENT_AUDIT.prepare(`SELECT id,version FROM workspace_app_grants WHERE workspace_id=? AND actor_id=? AND state='active' AND id IN (${grants.map(() => "?").join(",")})`)
+    .bind(member.workspaceId, member.userId, ...grants.map((grant) => grant.id)).all<{ id: string; version: number }>() : { results: [] };
+  const current = new Map(live.results.map((row) => [row.id, row.version]));
+  return { ok: true as const, workspaceId: member.workspaceId, employeeId: employee.id, employeeVersion: employee.version, actorId: member.userId,
+    truncated: candidates.results.length > EMPLOYEE_GRANT_LIMIT, grants: grants.filter((grant) => current.get(grant.id) === grant.version) };
 }
 export async function saveWorkspaceGrant(env: Env, member: WorkspaceNativeMember, connectionId: string, input: { employeeId: string; employeeVersion: number; actorId: string; actorMembershipVersion: number; expectedConnectionVersion: number; expectedGrantVersion: number | null; permissions: Array<"discover" | "execute"> }) {
   await assertWorkspaceMemberCurrent(env, member, true);

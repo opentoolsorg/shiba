@@ -162,7 +162,7 @@ export async function handleCustomAgents(
   }
 
   const runtimeRoute = url.pathname.match(
-    /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/promote|memory\/undo|routines|routines\/delete|cancel|clear|recover)\/?$/,
+    /^\/api\/custom-agents\/([^/]+)\/runtime\/(chat\/stream\/resume|chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/promote|memory\/undo|routines|routines\/delete|cancel|clear|recover|delegation)\/?$/,
   );
   if (runtimeRoute) {
     let runtimeAgentId: string;

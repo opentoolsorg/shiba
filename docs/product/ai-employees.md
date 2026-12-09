@@ -148,7 +148,11 @@ than silently dropped.
   version history), keeps the name, lands at the top level, and is owned by the
   person who copied it. The original stays personal and never changes because
   of the copy. A non-owner, a removed member, a caller in another workspace and
-  an item that is already shared are refused; archive the copy to undo it.
+  an item that is already shared are refused. Copying is idempotent per source
+  version: the first copy answers 201, repeating it (or racing it) answers 200
+  with the existing copy, and a changed source copies again. Archiving the copy
+  undoes it; while only the archived copy of that version exists, copying again
+  answers 409 until the copy is restored or the source changes.
 - Each child inherits no more authority than its parent plan grants. Repository,
   service, publication and budget limits follow the delegation. Required human
   approval precedes execution, and authorized reviewers can inspect the parent

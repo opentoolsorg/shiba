@@ -24,13 +24,16 @@ export function personalAppAssignments(policy: McpPolicySnapshot, connections: r
   }
   return [...byApp].map(([providerKey, granted]): PersonalAppAssignment => {
     const permissions = (["discover", "execute"] as const).filter((permission) => granted.has(permission));
-    const matches = connections?.filter((connection) => connection.providerKey === providerKey) ?? [];
     if (!connections) return { providerKey, permissions, state: "unknown" };
+    const matches = connections.filter((connection) => connection.providerKey === providerKey);
     if (matches.length === 0) return { providerKey, permissions, state: "not_connected" };
-    if (matches.length > 1) return { providerKey, permissions, state: "ambiguous" };
-    const [connection] = matches;
-    const ready = connection?.executionReady !== false && (connection?.connectionState ?? "active") === "active";
-    return ready ? { providerKey, permissions, state: "connected" } : { providerKey, permissions, state: "needs_reconnecting", ...(connection?.unavailableReason ? { detail: connection.unavailableReason } : {}) };
+    const available = matches.filter((connection) => connection.executionReady !== false && (connection.connectionState ?? "active") === "active");
+    if (available.length > 1) return { providerKey, permissions, state: "ambiguous" };
+    if (available.length === 0) {
+      const reason = matches.find((connection) => connection.unavailableReason)?.unavailableReason;
+      return { providerKey, permissions, state: "needs_reconnecting", ...(reason ? { detail: reason } : {}) };
+    }
+    return { providerKey, permissions, state: "connected" };
   }).sort((a, b) => a.providerKey.localeCompare(b.providerKey));
 }
 
@@ -41,7 +44,7 @@ export const APP_STATE_COPY: Record<AppConnectionState, string> = {
   connected: "The account is connected. Connected is not permitted: only the granted actions can run, and each execute action still waits for exact-payload approval.",
   not_connected: "No connected account matches this grant, so it cannot run. Connect the app, then check the grant.",
   needs_reconnecting: "The account needs to be reconnected before this grant can run.",
-  ambiguous: "More than one account is connected for this app. A grant cannot choose between them, so it cannot run until one remains.",
+  ambiguous: "More than one account is available for this app. This page cannot tell which one the grant is bound to, so it does not say whether the grant can run. Check the grant in Tool policy.",
   unknown: "The account state could not be read. No access is implied.",
 };
 

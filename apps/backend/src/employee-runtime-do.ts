@@ -265,6 +265,8 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/routines/clear` && request.method === "POST") return await this.clearRoutines();
       if (url.pathname === `${PREFIX}/cancel` && request.method === "POST") return await this.cancel(request);
       if (url.pathname === `${PREFIX}/delegation/cancel` && request.method === "POST") return await this.cancelDelegationTree(request);
+      if (url.pathname === `${PREFIX}/delegation` && request.method === "GET") return this.delegationRecord(url);
+      if (url.pathname === `${PREFIX}/delegation/messages` && request.method === "GET") return this.delegationChildMessages(url);
       if (url.pathname === `${PREFIX}/recover` && request.method === "POST") return this.recover(request);
       return json({ error: "Not found." }, { status: 404 });
     } catch (error) {
@@ -272,6 +274,25 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       log.error("employee_runtime_request_failed", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
       return json({ error: "Employee runtime request failed." }, { status: 500 });
     }
+  }
+
+  /** Looked up by delegation id inside one parent conversation, so another conversation's delegation is indistinguishable from a missing one. */
+  private delegationRecord(url: URL): Response {
+    const conversationId = url.searchParams.get("conversationId") ?? "";
+    const delegationId = url.searchParams.get("delegationId") ?? "";
+    const delegation = conversationId && delegationId ? this.store.getDelegation(delegationId) : null;
+    if (!delegation || delegation.conversationId !== conversationId) return json({ error: "Not found." }, { status: 404 });
+    return json({ delegation });
+  }
+
+  /** Serves only conversations minted for a delegation, never an interactive conversation. */
+  private delegationChildMessages(url: URL): Response {
+    const conversationId = url.searchParams.get("conversationId") ?? "";
+    if (!/^delegation:[a-f0-9]{40}$/.test(conversationId)) return json({ error: "Not found." }, { status: 404 });
+    const messages = this.store.listMessages(conversationId, 200)
+      .filter((message) => message.role === "user" || message.role === "assistant")
+      .map(({ id, role, content, createdAt }) => ({ id, role, content, createdAt }));
+    return json({ messages });
   }
 
   private executionContext(url: URL): Response {
@@ -699,6 +720,18 @@ ${input.prompt}`, mode: "chat" };
         description: "List visible employees in this workspace with server-derived live runtime status. Use this before delegation when the best specialist is uncertain. Results contain no private memory, instructions, credentials, or transcripts.",
         inputSchema: z.object({ query: z.string().trim().min(1).max(200).optional() }).strict(),
         execute: async ({ query }) => {
+          if (await this.delegationLevel(body) === "off") {
+            return {
+              ...this.delegationBlocked({
+                parentExecutionId: executionId,
+                result: "Asking other employees is turned off for this employee, so the roster is not available.",
+                evidence: `delegation level for employee ${body.profile.employeeId} is off`,
+                unblock: "A person with manage access can turn it on in Employee tool policy.",
+              }),
+              agents: [],
+              count: 0,
+            };
+          }
           const needle = query?.toLowerCase();
           const roster = (await this.delegationRoster(body))
             .filter((agent) => !needle || [agent.id, agent.slug, agent.config.name, agent.config.title ?? "", agent.config.department ?? ""].join("\n").toLowerCase().includes(needle))

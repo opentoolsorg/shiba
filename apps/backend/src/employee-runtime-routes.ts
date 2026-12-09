@@ -12,10 +12,14 @@ import {
   employeeRuntimeRoutineDeleteSchema,
   employeeRuntimeRoutineWriteSchema,
   employeeRuntimeStreamResumeSchema,
+  type CustomAgentRecord,
   type EmployeeAccessLevel,
+  type EmployeeRuntimeDelegation,
+  type EmployeeRuntimeDelegationExchange,
 } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
+import { EMPLOYEE_DELEGATION_MAX_HOPS } from "./employee-delegation.js";
 import { employeeRuntimeStub } from "./employee-runtime-do.js";
 import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
@@ -146,6 +150,53 @@ async function employeeRuntimeAccess(env: Env, auth: ResolvedOrgAuth, employeeId
   return await resolveEmployeeAccess(env, workspaceId, employeeId, userId);
 }
 
+const DELEGATION_ID = /^del_[a-f0-9]{24}$/;
+
+/**
+ * One delegation and its child messages, for the person who owns the parent conversation.
+ * Ownership comes from the actor-scoped conversation key, so another member's conversation is a miss.
+ * Every refusal is the same 404 so a caller cannot tell which check failed.
+ */
+async function handleDelegationExchange(
+  request: Request, env: Env, auth: ResolvedOrgAuth, parent: CustomAgentRecord, actorIdentity: string,
+): Promise<Response> {
+  const notFound = () => json({ ok: false, error: "not_found" }, { status: 404 });
+  if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  const incoming = new URL(request.url);
+  const delegationId = incoming.searchParams.get("delegationId") ?? "";
+  if (!DELEGATION_ID.test(delegationId)) return notFound();
+  if (await employeeRuntimeAccess(env, auth, parent.id) === "none") return notFound();
+  const conversationId = incoming.searchParams.get("conversationId") ?? "default";
+  const recordUrl = new URL("https://internal/internal/employee-runtime/delegation");
+  recordUrl.searchParams.set("conversationId", await scopedConversationId(actorIdentity, conversationId));
+  recordUrl.searchParams.set("delegationId", delegationId);
+  const recordResponse = await employeeRuntimeStub(env, auth.orgId, parent.id).fetch(recordUrl);
+  if (!recordResponse.ok) return notFound();
+  const delegation = (await recordResponse.json().catch(() => null) as { delegation?: EmployeeRuntimeDelegation } | null)?.delegation;
+  if (!delegation) return notFound();
+  const target = await getCustomAgentById(env, auth.orgId, delegation.childEmployeeId, { includeArchived: true });
+  if (!target || await employeeRuntimeAccess(env, auth, target.id) === "none") return notFound();
+  const messagesUrl = new URL("https://internal/internal/employee-runtime/delegation/messages");
+  messagesUrl.searchParams.set("conversationId", delegation.childConversationId);
+  const messagesResponse = await employeeRuntimeStub(env, auth.orgId, target.id).fetch(messagesUrl);
+  const messages = messagesResponse.ok
+    ? (await messagesResponse.json().catch(() => null) as { messages?: EmployeeRuntimeDelegationExchange["messages"] } | null)?.messages ?? []
+    : [];
+  const exchange: EmployeeRuntimeDelegationExchange = {
+    delegation: {
+      id: delegation.id, status: delegation.status, hop: delegation.lineage.hop, maxHops: EMPLOYEE_DELEGATION_MAX_HOPS,
+      task: delegation.task, permissionCeiling: delegation.permissionCeiling,
+      ...(delegation.result !== undefined ? { result: delegation.result } : {}),
+      ...(delegation.cancellationReason !== undefined ? { cancellationReason: delegation.cancellationReason } : {}),
+      createdAt: delegation.createdAt, updatedAt: delegation.updatedAt,
+      asker: { employeeId: parent.id, name: parent.config.name },
+      target: { employeeId: target.id, name: target.config.name, archived: Boolean(target.archivedAt) },
+    },
+    messages,
+  };
+  return json(exchange);
+}
+
 function runtimeAccessRequired(action: string, method: string): EmployeeAccessLevel {
   if (action === "recover" || action === "routine-delete" || (action === "routines" && method !== "GET")) return "manage";
   return method === "GET" ? "view" : "chat";
@@ -169,6 +220,7 @@ export async function handleEmployeeRuntimeRequest(
   if (!env.EmployeeRuntime) return json({ ok: false, error: "employee_runtime_unavailable" }, { status: 503 });
   const agent = await getCustomAgentById(env, orgId, agentId, { includeArchived: true });
   if (!agent) return json({ ok: false, error: "not_found" }, { status: 404 });
+  if (action === "delegation") return handleDelegationExchange(request, env, auth, agent, actorIdentity);
   if (agent.archivedAt && !["state", "memory-search", "clear"].includes(action)) return json({ ok: false, error: "employee_archived" }, { status: 409 });
   const stub = employeeRuntimeStub(env, orgId, agent.id);
   const internal = `https://internal/internal/employee-runtime${action === "state" ? "/state" : action === "memory" ? "/memory" : action === "memory-update" ? "/memory/update" : action === "memory-delete" ? "/memory/delete" : action === "memory-promote" ? "/memory/promote" : action === "memory-undo" ? "/memory/undo" : action === "memory-search" ? "/memory/search" : action === "cancel" ? "/cancel" : action === "clear" ? "/clear" : action === "recover" ? "/recover" : action === "routines" ? "/routines" : action === "routine-delete" ? "/routines/delete" : action === "chat-stream" ? "/chat/stream" : action === "chat-stream-resume" ? "/chat/stream/resume" : "/chat"}`;

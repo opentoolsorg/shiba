@@ -215,6 +215,25 @@ export interface EmployeeRuntimeDelegation {
   updatedAt: number;
 }
 
+/** One delegation and the child conversation it created, as shown to the person who owns the parent conversation. */
+export interface EmployeeRuntimeDelegationExchange {
+  delegation: {
+    id: string;
+    status: EmployeeRuntimeDelegation["status"];
+    hop: number;
+    maxHops: number;
+    task: string;
+    permissionCeiling: string[];
+    result?: string;
+    cancellationReason?: string;
+    createdAt: number;
+    updatedAt: number;
+    asker: { employeeId: string; name: string };
+    target: { employeeId: string; name: string; archived: boolean };
+  };
+  messages: Array<Pick<EmployeeRuntimeMessage, "id" | "role" | "content" | "createdAt">>;
+}
+
 export interface EmployeeRuntimeConversationSummary {
   conversationId: string;
   summary: string;

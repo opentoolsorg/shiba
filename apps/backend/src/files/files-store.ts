@@ -454,7 +454,7 @@ export async function copyFileToWorkspace(
   const existing = await getFile(env, id);
   if (existing) {
     if (existing.archivedAt) throw new FilesStoreError("This version was already copied; restore the archived copy.", 409);
-    return { file: existing, r2Key, created: false };
+    return { file: existing, r2Key: await storedR2Key(env, id), created: false };
   }
   const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
     .bind(fileId)
@@ -483,9 +483,15 @@ export async function copyFileToWorkspace(
     return { file, r2Key, created: true };
   } catch (error) {
     const raced = await getFile(env, id);
-    if (raced && !raced.archivedAt) return { file: raced, r2Key, created: false };
+    if (raced && !raced.archivedAt) return { file: raced, r2Key: await storedR2Key(env, id), created: false };
     throw error;
   }
+}
+
+async function storedR2Key(env: Env, fileId: string): Promise<string> {
+  const row = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`).bind(fileId).first<{ r2_key: string }>();
+  if (!row) throw new FilesStoreError("File missing.", 500);
+  return row.r2_key;
 }
 
 export async function updateTextFileContent(
