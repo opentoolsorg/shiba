@@ -19,8 +19,9 @@ How to use this file:
   that employee with server, tool, resource field, exact resources, level and
   state (ready, not in profile, needs review, unavailable). "Assign MCP tools"
   opens Tool policy with that employee selected, and a
-  `?tab=employee-tools&employee=<id>` link does the same. The list reads existing
-  grants and adds no permission.
+  `?tab=employee-tools&employee=<id>` link does the same. Tool policy now keeps the
+  selected employee in the address, so a reload, Back or Forward shows and saves
+  to the same employee. The list reads existing grants and adds no permission.
 - Completed runs can be saved as compiled skill drafts from the dashboard. The
   compile preview parameterizes user-specific values, removes credential-shaped
   values before storage, and saves only a draft that still needs review,

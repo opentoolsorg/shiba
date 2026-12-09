@@ -51,7 +51,7 @@ Each row shows server and tool, the bounded resource field and exact resource va
 
 An external tool's level is read from its reviewed effect: `Ask` (each call waits for an exact-payload approval) or `Read`. The per-tool Off / Ask / Auto levels above cover native tools only, so an external tool has no Off level; remove the grant to stop it.
 
-**Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
+**Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. The address always names the selected employee: the editor writes `employee=<id>` when it opens, adds a history entry when the selector changes, and follows Back and Forward, so a reload or history step shows, and saves to, the same employee. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
 
 ## Paused runs waiting on an app account
 

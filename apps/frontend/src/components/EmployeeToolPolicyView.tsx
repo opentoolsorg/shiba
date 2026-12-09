@@ -1,5 +1,5 @@
 import { shiba } from "../shiba-client.js";
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useSetupStatus } from "../live-status";
 import { ToolSetupList } from "./SetupCards";
 import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
@@ -7,7 +7,8 @@ import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
-import { readEmployeeToolPolicyRequest } from "../employee-tool-policy-link";
+import { useRouter } from "@tanstack/react-router";
+import { readEmployeeToolPolicyRequest, withToolPolicyEmployee } from "../employee-tool-policy-link";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
@@ -57,6 +58,13 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   const [principals, setPrincipals] = useState<EmployeeActor[]>([]);
   const [employeeId, setEmployeeId] = useState("");
   const [requestUnavailable, setRequestUnavailable] = useState(false);
+  const router = useRouter({ warn: false });
+  const showInUrl = useCallback((id: string, mode: "push" | "replace") => {
+    const target = withToolPolicyEmployee(window.location, id);
+    if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    if (router) router.history[mode](target);
+    else window.history[mode === "push" ? "pushState" : "replaceState"](window.history.state, "", target);
+  }, [router]);
   const [actorId, setActorId] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -164,19 +172,35 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         const firstEmployee = requested || (listed[0]?.id ?? "");
         const firstActor = currentIdentity ?? registered.find((item) => item.live)?.principal ?? registered[0]?.principal ?? "";
         setEmployeeId(firstEmployee); setActorId(firstActor);
+        if (firstEmployee) showInUrl(firstEmployee, "replace");
         await Promise.all([firstEmployee ? refreshPolicy(firstEmployee, firstActor) : Promise.resolve(), refreshApprovals()]);
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
       } finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [initialEmployeeId, refreshApprovals, refreshPolicy]);
+  }, [initialEmployeeId, refreshApprovals, refreshPolicy, showInUrl]);
 
-  const chooseEmployee = async (id: string) => {
+  const selectEmployee = async (id: string, preferredActor: string) => {
     setEmployeeId(id); setPolicy(null); setError(null); setNotice(null); setUndoReceipt(null);
     if (!id) return;
-    try { await refreshPolicy(id, actorId); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    try { await refreshPolicy(id, preferredActor); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
+  const chooseEmployee = async (id: string) => {
+    if (id) showInUrl(id, "push");
+    await selectEmployee(id, actorId);
+  };
+  const shown = useRef({ employeeId, employees, actorId, selectEmployee });
+  shown.current = { employeeId, employees, actorId, selectEmployee };
+  useEffect(() => {
+    const follow = () => {
+      const current = shown.current;
+      const wanted = readEmployeeToolPolicyRequest(window.location.search);
+      if (wanted && wanted !== current.employeeId && current.employees.some((item) => item.id === wanted)) void current.selectEmployee(wanted, current.actorId);
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
 
   const chooseActor = async (id: string) => {
     setActorId(id); setError(null); setNotice(null);
