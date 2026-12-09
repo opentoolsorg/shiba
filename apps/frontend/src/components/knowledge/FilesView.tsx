@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, RotateCcw, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Code, Download, Eye, FileArchive, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, MoreHorizontal, RotateCcw, SquareMousePointer, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { isEditableKnowledgeTextFile, isUtf8TextBytes, type KnowledgeFile, type KnowledgeFilePage, type KnowledgeScope, type KnowledgeSearchHit } from "@shiba/shared";
 import { MarkedSnippet } from "../palette/ResultRow";
 import { uploadFile } from "../../files-upload-client";
@@ -9,6 +9,7 @@ import { LoadErrorState } from "../LoadErrorState";
 import { FileAppPreview } from "./FileAppPreview";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { queueNewNoteIntent } from "./new-note-intent";
+import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTitle } from "@ui-sdk/react/popover";
 import { confirmAction } from "../ui/ConfirmDialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
@@ -624,6 +625,29 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     }
   }
 
+  async function copyFileToWorkspace(file: KnowledgeFile): Promise<void> {
+    const confirmed = await confirmAction({
+      title: `Copy ${file.name} to the workspace?`,
+      description: "Workspace members will see the copy. The original stays personal, and changes to either one never reach the other.",
+      confirmLabel: "Copy to workspace",
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/files/${encodeURIComponent(file.id)}/copy-to-workspace`, {
+        method: "POST", credentials: "same-origin", headers: workspaceHeaders,
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error ?? "File could not be copied to the workspace.");
+      toast.success(`Copied ${file.name} to the workspace.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "File could not be copied to the workspace.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveFileContent(file: KnowledgeFile) {
     if (viewer.status !== "ready" || contentSaving) return;
     const draft = contentDrafts[file.id];
@@ -703,7 +727,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
         Restore
       </button>;
     }
-    return <>{moveControls(file)}{deleteControl(file)}</>;
+    return <>{moveControls(file)}{file.scope === "personal" ? moreControls(file) : null}{deleteControl(file)}</>;
   }
 
   function toggleFileSelected(id: string) {
@@ -763,6 +787,17 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
       <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
         <MenuItem value="all-files" onSelect={() => void mutateFile(file, "PATCH", { folderId: null })}>All files</MenuItem>
         {folders.map((folder) => <MenuItem key={folder.id} value={folder.id} onSelect={() => void mutateFile(file, "PATCH", { folderId: folder.id })}><span className="truncate">{folderPathLabel(folder, folders)}</span></MenuItem>)}
+      </MenuContent>
+    </Menu>;
+  }
+
+  function moreControls(file: KnowledgeFile) {
+    return <Menu>
+      <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+        <MoreHorizontal size={13} />
+      </MenuTrigger>
+      <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
+        <MenuItem value="copy-to-workspace" onSelect={() => void copyFileToWorkspace(file)}>Copy to workspace</MenuItem>
       </MenuContent>
     </Menu>;
   }

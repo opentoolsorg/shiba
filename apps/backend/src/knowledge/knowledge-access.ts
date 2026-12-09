@@ -86,6 +86,20 @@ export async function assertKnowledgeWrite(
   }
 }
 
+export async function assertCopyToWorkspace(
+  env: Env,
+  viewerUserId: string,
+  resource: KnowledgeResourceAccess,
+): Promise<void> {
+  if (resource.scope !== "personal") {
+    throw new KnowledgeAccessError("Only personal items can be copied to the workspace.", 409);
+  }
+  if (!sameUser(viewerUserId, resource.createdBy)) throw new KnowledgeAccessError("Resource not found.", 404);
+  if (!isTeamWorkspaceId(resource.workspaceId)) return;
+  const membership = await getTeamWorkspaceMembership(env, resource.workspaceId, viewerUserId);
+  if (!membership) throw new KnowledgeAccessError("Only workspace members can copy items into the workspace.", 403);
+}
+
 export async function assertKnowledgeRead(
   env: Env,
   viewerUserId: string,

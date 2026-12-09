@@ -271,6 +271,81 @@ describe("FilesView", () => {
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ folderId: "folder-1" });
   });
 
+  describe("copy to workspace", () => {
+    const record = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, scope: "personal", ingestion: { state: "done" } };
+    function stubCopyApi(copyResponse: () => Response = () => Response.json({ file: { ...record, id: "file-2", scope: "workspace" }, jobId: "job" }, { status: 201 })) {
+      const api = vi.fn(async (input: string, init?: RequestInit) => {
+        const url = new URL(input, "http://localhost");
+        if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+        if (url.pathname === "/api/files") return Response.json({ files: [record] });
+        if (url.pathname === "/api/files/file-1/copy-to-workspace" && init?.method === "POST") return copyResponse();
+        return Response.json({ error: "unexpected" }, { status: 404 });
+      });
+      vi.stubGlobal("fetch", api);
+      return api;
+    }
+    const copyCalls = (api: ReturnType<typeof stubCopyApi>) => api.mock.calls.filter(([url]) => String(url).endsWith("/copy-to-workspace"));
+
+    it("asks for confirmation from the row menu, then posts the copy and keeps the original listed", async () => {
+      const api = stubCopyApi();
+      render(<><FilesView workspaceId="ws_aaaaaaaaaaaaaaaaaaaaaaaa" /><ConfirmHost /></>);
+      await screen.findByText("notes.md", { selector: "span" });
+      fireEvent.click(screen.getByRole("button", { name: "More actions for notes.md" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(within(dialog).getByText("Copy notes.md to the workspace?")).toBeTruthy();
+      expect(copyCalls(api)).toHaveLength(0);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy to workspace" }));
+      await waitFor(() => expect(copyCalls(api)).toHaveLength(1));
+      expect(copyCalls(api)[0]![1]).toMatchObject({ method: "POST", headers: { "X-Shiba-Workspace": "ws_aaaaaaaaaaaaaaaaaaaaaaaa" } });
+      expect(api.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+      expect(screen.getByText("notes.md", { selector: "span" })).toBeTruthy();
+    });
+
+    it("sends nothing when the confirmation is cancelled", async () => {
+      const api = stubCopyApi();
+      render(<><FilesView /><ConfirmHost /></>);
+      await screen.findByText("notes.md", { selector: "span" });
+      fireEvent.click(screen.getByRole("button", { name: "More actions for notes.md" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      const dialog = await screen.findByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(copyCalls(api)).toHaveLength(0);
+    });
+
+    it("shows the server refusal", async () => {
+      stubCopyApi(() => Response.json({ error: "Only workspace members can copy items into the workspace." }, { status: 403 }));
+      render(<><FilesView /><ConfirmHost /></>);
+      await screen.findByText("notes.md", { selector: "span" });
+      fireEvent.click(screen.getByRole("button", { name: "More actions for notes.md" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Copy to workspace" }));
+      await screen.findByText("Only workspace members can copy items into the workspace.");
+    });
+
+    it("offers no copy action for workspace files or archived files", async () => {
+      const shared = { ...record, scope: "workspace" };
+      vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+        const url = new URL(input, "http://localhost");
+        if (url.pathname === "/api/files/folders") return Response.json({ folders: [] });
+        if (url.pathname === "/api/files") return Response.json({ files: [shared] });
+        void init;
+        return Response.json({ error: "unexpected" }, { status: 404 });
+      }));
+      render(<FilesView />);
+      await screen.findByText("notes.md", { selector: "span" });
+      expect(screen.queryByRole("button", { name: "More actions for notes.md" })).toBeNull();
+    });
+
+    it("keeps the row menu trigger a 44px touch target", async () => {
+      stubCopyApi();
+      render(<FilesView />);
+      await screen.findByText("notes.md", { selector: "span" });
+      expect(screen.getByRole("button", { name: "More actions for notes.md" }).className).toContain("size-11");
+    });
+  });
+
   it("confirms an individual file deletion before archiving it", async () => {
     const file = { id: "file-1", name: "notes.md", mime: "text/markdown", size: 17, updatedAt: 1, folderId: null, ingestion: { state: "done" } };
     const remove = vi.fn();

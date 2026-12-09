@@ -3,15 +3,15 @@ import type { Env } from "../env.js";
 import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../request-auth.js";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { InputError } from "../security.js";
-import { assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
+import { assertCopyToWorkspace, assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
-  archiveFile, createEmptyTextFile, createFolder, FilesStoreError, getFile, listArchivedFilesPage, listFilesPage, listFolders, restoreFile, retryFileIngestion, updateFileDetails, updateTextFileContent,
+  archiveFile, copyFileToWorkspace, createEmptyTextFile, createFolder, FilesStoreError, getFile, listArchivedFilesPage, listFilesPage, listFolders, restoreFile, retryFileIngestion, updateFileDetails, updateTextFileContent,
 } from "./files-store.js";
 import {
-  completeMultipartUpload, createMultipartUploadSession, uploadPart,
+  completeMultipartUpload, createMultipartUploadSession, maxUploadBytes, uploadPart,
 } from "./files-uploads.js";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: {
@@ -171,7 +171,7 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
     return json({ error: "Method not allowed." }, 405);
   }
 
-  const fileMatch = /^\/api\/files\/([^/]+)(\/(download|preview|retry-ingest|restore))?$/.exec(url.pathname);
+  const fileMatch = /^\/api\/files\/([^/]+)(\/(download|preview|retry-ingest|restore|copy-to-workspace))?$/.exec(url.pathname);
   if (!fileMatch) return json({ error: "Not found." }, 404);
   const fileId = fileMatch[1]!;
   const suffix = fileMatch[2];
@@ -210,6 +210,31 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
       }
       const current = jobId ? await getFile(env, fileId) : restored;
       return json({ file: current ?? restored, ...(jobId ? { jobId } : {}) });
+    } catch (error) {
+      if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
+        return json({ error: error.message }, error.status);
+      }
+      throw error;
+    }
+  }
+
+  if (suffix === "/copy-to-workspace" && request.method === "POST") {
+    const blocked = requireSameOriginBrowserMutation(request);
+    if (blocked) return blocked;
+    if (env.UPLOAD_RATE_LIMIT) {
+      const outcome = await env.UPLOAD_RATE_LIMIT.limit({ key: userId });
+      if (!outcome.success) return json({ error: "Upload rate limit exceeded." }, 429);
+    }
+    try {
+      await assertCopyToWorkspace(env, userId, {
+        workspaceId: file.workspaceId, scope: file.scope, createdBy: file.createdBy, resourceId: file.id, resourceKind: "file",
+      });
+      const copied = await copyFileToWorkspace(env, fileId, userId, maxUploadBytes(env));
+      const jobId = await enqueueIngestion(env, {
+        sourceKind: "file", sourceId: copied.file.id, workspaceId: copied.file.workspaceId, scope: copied.file.scope,
+        sha256: copied.file.sha256, version: copied.file.version, r2Key: copied.r2Key, mime: copied.file.mime,
+      });
+      return json({ file: copied.file, jobId }, 201);
     } catch (error) {
       if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
         return json({ error: error.message }, error.status);

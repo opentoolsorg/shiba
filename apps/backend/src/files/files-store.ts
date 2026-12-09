@@ -440,6 +440,46 @@ export async function createEmptyTextFile(
   }
 }
 
+export async function copyFileToWorkspace(
+  env: Env,
+  fileId: string,
+  copiedBy: string,
+  maxBytes: number,
+): Promise<{ file: KnowledgeFile; r2Key: string }> {
+  const source = await getFile(env, fileId);
+  if (!source || source.archivedAt) throw new KnowledgeAccessError("File not found.", 404);
+  if (source.size > maxBytes) throw new FilesStoreError("File exceeds the size limit for copying.", 413);
+  const stored = await env.AGENT_AUDIT.prepare(`SELECT r2_key FROM files WHERE id=?`)
+    .bind(fileId)
+    .first<{ r2_key: string }>();
+  if (!stored) throw new FilesStoreError("File bytes missing.", 404);
+  const sourceBucket = stored.r2_key.startsWith("outputs/videos/") ? env.ARTIFACTS : filesBucket(env);
+  if (!sourceBucket) throw new FilesStoreError("File storage unavailable.", 503);
+  const object = await sourceBucket.get(stored.r2_key);
+  if (!object) throw new FilesStoreError("File bytes missing.", 404);
+  const bytes = await object.arrayBuffer();
+  const bucket = filesBucket(env);
+  const r2Key = `files/${source.workspaceId}/workspace/copied/${randomHex(12)}`;
+  await bucket.put(r2Key, bytes, { httpMetadata: { contentType: source.mime } });
+  try {
+    const file = await insertFileRecord(env, {
+      workspaceId: source.workspaceId,
+      scope: "workspace",
+      folderId: null,
+      name: source.name,
+      mime: source.mime,
+      size: source.size,
+      r2Key,
+      sha256: source.sha256,
+      createdBy: copiedBy,
+    });
+    return { file, r2Key };
+  } catch (error) {
+    await bucket.delete(r2Key).catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function updateTextFileContent(
   env: Env,
   fileId: string,
