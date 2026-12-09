@@ -36,6 +36,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -46,8 +47,10 @@ import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "../repository-
 import { formatBytes } from "../ui-helpers";
 import { AgentConversationEmpty } from "./AgentExperience";
 import type { SavedSkill } from "../saved";
-import { HARNESS_REASONING_EFFORTS, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId } from "@shiba/shared";
+import { HARNESS_REASONING_EFFORTS, MODEL_CAPABILITIES, type ComputerDisplay, type ConnectedComputer, type CustomAgentRoleTemplateId } from "@shiba/shared";
 import { hasComposerInput, OUTPUT_QUICK_PICKS, parseArtifactDeliverables } from "../execution-target-input";
+import { useWhoami } from "../live-status";
+import { readModelFavorites, writeModelFavorites } from "../model-favorites";
 import { describeTaskRoute } from "../supported-task-routes";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import type { ComposerDraft } from "../state/composer-draft";
@@ -254,9 +257,10 @@ function Popover({
   }, [open, onClose, labelledBy, returnFocusId]);
   if (!open) return null;
   return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: both roles name the popover with aria-labelledby; the model list holds buttons and a search field, so it is a dialog rather than a menu.
     <div
       ref={ref}
-      role="menu"
+      role={kind === "model" ? "dialog" : "menu"}
       aria-labelledby={labelledBy}
       data-popover={kind}
       className={`absolute bottom-full mb-1.5 z-40 bg-[var(--popover)] border border-[var(--border-1)] rounded-overlay shadow-overlay max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-y-auto ${className}`}
@@ -286,6 +290,89 @@ const sectionLabelClass =
   "text-xs font-medium text-[var(--muted-foreground-1)]";
 const inputClass =
   "min-w-0 min-h-11 bg-[var(--input)] border border-[var(--border-1)] rounded-sm text-[var(--fg)] px-2.5 py-1.5 text-base sm:text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[var(--primary)] placeholder-[var(--muted-foreground-1)] transition-colors";
+
+function ModelOptions({ models, selected, onPick }: {
+  models: readonly string[];
+  selected: string;
+  onPick: (model: string) => void;
+}): JSX.Element {
+  const { state } = useWhoami();
+  const actor = state.kind === "data" && typeof state.data.agent === "string" ? state.data.agent.trim() : "";
+  const stored = useMemo(() => actor ? readModelFavorites(actor) : [], [actor]);
+  const [overrides, setOverrides] = useState<{ actor: string; ids: readonly string[] }>();
+  const favorites = overrides?.actor === actor ? overrides.ids : stored;
+  const prefix = useId();
+  const restoreFocus = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!restoreFocus.current) return;
+    document.getElementById(restoreFocus.current)?.focus();
+    restoreFocus.current = null;
+  }, [favorites]);
+
+  const renderModel = (model: string) => {
+    const favorite = favorites.includes(model);
+    const caps = MODEL_CAPABILITIES[model];
+    const badgeId = `${prefix}-${model}-badges`;
+    const starId = `${prefix}-${model}-star`;
+    return (
+      <div key={model} className="flex min-w-0 items-center">
+        <button
+          type="button"
+          aria-label={model}
+          aria-describedby={caps ? badgeId : undefined}
+          aria-pressed={model === selected}
+          className={`${menuRowClass} min-w-0 flex-1 justify-between font-mono focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)]`}
+          onClick={() => onPick(model)}
+        >
+          <span className="min-w-0">
+            <span className="block break-all">{model}</span>
+            {caps ? (
+              <span id={badgeId} className="mt-1 flex flex-wrap gap-1 font-sans text-[11px] text-[var(--muted-foreground-1)]">
+                {caps.imageInput ? <span className="rounded-sm border border-[var(--border-1)] px-1.5">Image input</span> : null}
+                {caps.reasoning ? <span className="rounded-sm border border-[var(--border-1)] px-1.5">Reasoning</span> : null}
+              </span>
+            ) : null}
+          </span>
+          {model === selected ? <Check aria-hidden="true" className={menuCheckClass} /> : null}
+        </button>
+        <button
+          id={starId}
+          type="button"
+          aria-label={`Favorite ${model}`}
+          aria-pressed={favorite}
+          disabled={!actor}
+          className="flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-1)] hover:bg-[var(--secondary-hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)] aria-pressed:text-[var(--text-link)] disabled:opacity-40"
+          onClick={(event) => {
+            if (!actor) return;
+            if (document.activeElement === event.currentTarget) restoreFocus.current = starId;
+            const ids = favorite ? favorites.filter((entry) => entry !== model) : [...favorites, model];
+            writeModelFavorites(actor, ids);
+            setOverrides({ actor, ids });
+          }}
+        >
+          <Star aria-hidden="true" className={`size-4 ${favorite ? "fill-current" : ""}`} />
+        </button>
+      </div>
+    );
+  };
+  const pinned = models.filter((model) => favorites.includes(model));
+  const unpinned = models.filter((model) => !favorites.includes(model));
+  return <>
+    {pinned.length > 0 ? (
+      <div role="group" aria-labelledby={`${prefix}-favorites`}>
+        <p id={`${prefix}-favorites`} className={`px-3 pt-2 ${sectionLabelClass}`}>Favorites</p>
+        {pinned.map(renderModel)}
+      </div>
+    ) : null}
+    {unpinned.length > 0 ? (
+      <div role="group" aria-labelledby={`${prefix}-models`}>
+        <p id={`${prefix}-models`} className={`px-3 pt-2 ${sectionLabelClass}`}>Models</p>
+        {unpinned.map(renderModel)}
+      </div>
+    ) : null}
+  </>;
+}
 
 export function TaskComposer({
   draft,
@@ -1583,7 +1670,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
             <button
               type="button"
               id={idFor("model-button")}
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               aria-expanded={open === "model"}
               aria-label={`Model: ${codingModel || "Auto"}`}
               onClick={() => toggle("model")}
@@ -1622,8 +1709,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
             <div className="max-h-64 overflow-y-auto py-1">
               <button
                 type="button"
-                role="menuitemradio"
-                aria-checked={codingModel === ""}
+                aria-pressed={codingModel === ""}
                 className={menuRowClass}
                 onClick={() => {
                   onDraftChange({ codingModel: "" });
@@ -1636,28 +1722,12 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   <Check aria-hidden="true" className={menuCheckClass} />
                 ) : null}
               </button>
-              {filteredModels.length > 0 ? (
-                <>
-                  <div className="mx-3 my-1 border-t border-[var(--border-1)]" aria-hidden="true" />
-                  {filteredModels.map((model) => (
-                    <button
-                      key={model}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={model === codingModel}
-                      className={`${menuRowClass} font-mono`}
-                      onClick={() => {
-                        onDraftChange({ codingModel: model });
-                        setOpen(null);
-                      }}
-                    >
-                      <span className="flex-1 truncate text-left">{model}</span>
-                      {model === codingModel ? (
-                        <Check aria-hidden="true" className={menuCheckClass} />
-                      ) : null}
-                    </button>
-                  ))}
-                </>
+              {modelSuggestions.length > 0 ? (
+                <ModelOptions models={filteredModels} selected={codingModel} onPick={(model) => {
+                  onDraftChange({ codingModel: model });
+                  setOpen(null);
+                  document.getElementById(idFor("model-button"))?.focus();
+                }} />
               ) : null}
               {connections.length > 0 ? (
                 <>
@@ -1665,8 +1735,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                   <p className={`px-3 pt-1.5 pb-0.5 ${sectionLabelClass}`}>Route via</p>
                   <button
                     type="button"
-                    role="menuitemradio"
-                    aria-checked={connectionId === ""}
+                    aria-pressed={connectionId === ""}
                     className={menuRowClass}
                     onClick={() => onDraftChange({ connectionId: "" })}
                   >
@@ -1679,8 +1748,7 @@ placeholder={executionTargetKind === "artifact-workspace" ? "Describe the docume
                     <button
                       key={connection.id}
                       type="button"
-                      role="menuitemradio"
-                      aria-checked={connection.id === connectionId}
+                      aria-pressed={connection.id === connectionId}
                       className={menuRowClass}
                       onClick={() => onDraftChange({ connectionId: connection.id })}
                     >

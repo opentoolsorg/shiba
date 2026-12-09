@@ -26,6 +26,20 @@ export function isReasoningEffort(value: unknown): value is ReasoningEffort {
   return typeof value === "string" && (REASONING_EFFORTS as readonly string[]).includes(value);
 }
 
+const imageAndReasoning = { imageInput: true, reasoning: true } as const;
+
+export const MODEL_CAPABILITIES: Readonly<Partial<Record<string, {
+  imageInput?: true;
+  reasoning?: true;
+}>>> = {
+  "anthropic/claude-sonnet-4-6": imageAndReasoning,
+  "anthropic-subscription/claude-sonnet-4-6": imageAndReasoning,
+  "google/gemini-3.5-flash-lite": imageAndReasoning,
+  "google/gemini-3.5-flash": { imageInput: true },
+  "openai/gpt-5.3-codex": imageAndReasoning,
+  "openai-subscription/gpt-5.3-codex": imageAndReasoning,
+};
+
 /**
  * The frozen custom-endpoint pin of an approved route: the endpoint's base
  * URL and host as resolved server-side at queue time. Egress and the harness
