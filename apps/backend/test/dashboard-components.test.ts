@@ -44,7 +44,7 @@ const agents: AgentPrincipal[] = [
 ];
 
 describe("dashboard components SSR (T14 sweep)", () => {
-  it("SessionsSidebar renders session groups, agents, and the footer setup chip", () => {
+  it("SessionsSidebar renders session groups and agents without a setup count", () => {
     const html = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         sessions,
@@ -54,9 +54,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNewTask: () => {},
         connectionLabel: "Connected",
         connectionTone: "ok",
-        setupDone: 2,
-        setupTotal: 6,
-        onOpenSetup: () => {},
       }),
     );
     expect(html).toContain("Waiting on you");
@@ -66,7 +63,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Fix flaky audit test");
     expect(html).toContain('aria-label="Employees"');
     expect(html).toContain("ci-bot");
-    expect(html).toContain("Setup 2/6");
+    expect(html).not.toMatch(/Setup \d+\/\d+/);
   });
 
   it("SessionsSidebar renders the empty state when there are no sessions", () => {
@@ -79,9 +76,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNewTask: () => {},
         connectionLabel: "Connecting",
         connectionTone: "pending",
-        setupDone: null,
-        setupTotal: 6,
-        onOpenSetup: () => {},
       }),
     );
     expect(html).toContain("No recent tasks");
@@ -188,8 +182,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNavigate: () => {},
         activeSandboxCount: 2,
         pendingApprovalCount: 3,
-        setupDone: 4,
-        setupTotal: 6,
         onOpenSetup: () => {},
         onOpenShortcuts: () => {},
       })

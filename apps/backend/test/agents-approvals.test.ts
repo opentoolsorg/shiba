@@ -124,9 +124,6 @@ describe("SessionsSidebar agents group", () => {
     onNewTask: noop,
     connectionLabel: "Connected",
     connectionTone: "ok" as const,
-    setupDone: 6,
-    setupTotal: 6,
-    onOpenSetup: noop,
   };
 
   it("renders an Employees group with principal, connection state, and scope summary", () => {
@@ -166,7 +163,6 @@ describe("SessionsSidebar agents group", () => {
         sessions: [],
         agents: [],
         selectedId: null,
-        setupDone: null,
       }),
     );
     expect(markup).not.toContain('aria-label="Employees"');
