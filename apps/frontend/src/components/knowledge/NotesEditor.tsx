@@ -38,6 +38,7 @@ class NoteVersionConflict extends Error {}
 export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavigate }: { workspaceId?: string | null; workspaceRole?: "owner" | "admin" | "member"; actorId?: string; onNavigate?: (view: AppNavView) => void }): JSX.Element {
   const [scope, setScope] = useState<KnowledgeScope>("personal");
   const [notes, setNotes] = useState<KnowledgeNote[]>([]);
+  const copyingNoteIds = useRef(new Set<string>());
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const [showArchived, setShowArchived] = useState(false);
@@ -419,6 +420,16 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
   }
 
   async function copyNoteToWorkspace(note: KnowledgeNote) {
+    if (copyingNoteIds.current.has(note.id)) return;
+    copyingNoteIds.current.add(note.id);
+    try {
+      await runCopyNoteToWorkspace(note);
+    } finally {
+      copyingNoteIds.current.delete(note.id);
+    }
+  }
+
+  async function runCopyNoteToWorkspace(note: KnowledgeNote) {
     const title = note.title || "Untitled";
     const confirmed = await confirmAction({
       title: `Copy ${title} to the workspace?`,
@@ -434,7 +445,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
         const body = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(body.error ?? "Note could not be copied to the workspace.");
       }
-      toast.success(`Copied ${title} to the workspace.`);
+      toast.success(response.status === 200 ? `${title} is already in the workspace.` : `Copied ${title} to the workspace.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Note could not be copied to the workspace.");
     }

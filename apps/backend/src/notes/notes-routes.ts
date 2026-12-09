@@ -4,7 +4,7 @@ import type { Env } from "../env.js";
 import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../request-auth.js";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { assertCopyToWorkspace, assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
-import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
+import { enqueueIngestion, enqueueOrMarkFailed } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { archiveNote, copyNoteToWorkspace, createNote, getNote, listArchivedNotes, listNotes, NotesConflictError, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
 import { handleNoteChat } from "./note-chat.js";
@@ -128,13 +128,21 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
       await assertCopyToWorkspace(env, userId, {
         workspaceId: note.workspaceId, scope: note.scope, createdBy: note.createdBy, resourceId: note.id, resourceKind: "note",
       });
+      if (env.UPLOAD_RATE_LIMIT) {
+        const outcome = await env.UPLOAD_RATE_LIMIT.limit({ key: userId });
+        if (!outcome.success) return json({ error: "Upload rate limit exceeded." }, 429);
+      }
       const copied = await copyNoteToWorkspace(env, note, userId);
-      const jobId = await enqueueIngestion(env, {
-        sourceKind: "note", sourceId: copied.id, workspaceId, scope: copied.scope,
-        sha256: copied.sha256, version: copied.version, r2Key: copied.r2Key, mime: "text/markdown",
-      });
-      await publishNote(env, "note.created", copied);
-      return json({ note: knowledgeNoteSchema.parse(copied), jobId }, 201);
+      let current = copied.note;
+      if (copied.created || current.ingestion.state === "pending" || current.ingestion.state === "failed") {
+        await enqueueOrMarkFailed(env, "notes", {
+          sourceKind: "note", sourceId: current.id, workspaceId, scope: current.scope,
+          sha256: current.sha256, version: current.version, r2Key: current.r2Key, mime: "text/markdown",
+        }, { restartExisting: !copied.created });
+        current = (await getNote(env, current.id)) ?? current;
+      }
+      if (copied.created) await publishNote(env, "note.created", current);
+      return json({ note: knowledgeNoteSchema.parse(current) }, copied.created ? 201 : 200);
     } catch (error) {
       if (error instanceof KnowledgeAccessError || error instanceof NotesStoreError) return json({ error: error.message }, error.status);
       throw error;

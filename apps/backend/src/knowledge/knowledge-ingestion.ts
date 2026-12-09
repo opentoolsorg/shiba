@@ -408,6 +408,34 @@ export async function enqueueIngestion(
   return jobId;
 }
 
+/** Queues ingestion for a new item; a dispatch failure is recorded on the job and the item so the existing retry path can resume it. */
+export async function enqueueOrMarkFailed(
+  env: Env,
+  table: "files" | "notes",
+  input: Omit<IngestQueueMessage, "jobId"> & { mime: string },
+  options?: { restartExisting?: boolean },
+): Promise<string | null> {
+  try {
+    if (options?.restartExisting) {
+      await env.AGENT_AUDIT.prepare(
+        `UPDATE ${table} SET ingestion_state='pending', ingestion_error=NULL WHERE id=? AND ingestion_state='failed'`,
+      ).bind(input.sourceId).run();
+    }
+    return await enqueueIngestion(env, input, options);
+  } catch {
+    const now = Date.now();
+    const error = "Could not queue ingestion.";
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=?
+       WHERE source_kind=? AND source_id=? AND sha256=? AND version=?`,
+    ).bind(error, now, input.sourceKind, input.sourceId, input.sha256, input.version).run();
+    await env.AGENT_AUDIT.prepare(
+      `UPDATE ${table} SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=?`,
+    ).bind(error, now, input.sourceId).run();
+    return null;
+  }
+}
+
 export function parseIngestMessage(body: unknown): IngestQueueMessage | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;

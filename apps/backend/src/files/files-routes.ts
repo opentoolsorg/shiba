@@ -4,7 +4,7 @@ import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../req
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
 import { InputError } from "../security.js";
 import { assertCopyToWorkspace, assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
-import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
+import { enqueueIngestion, enqueueOrMarkFailed } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
@@ -221,20 +221,24 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
   if (suffix === "/copy-to-workspace" && request.method === "POST") {
     const blocked = requireSameOriginBrowserMutation(request);
     if (blocked) return blocked;
-    if (env.UPLOAD_RATE_LIMIT) {
-      const outcome = await env.UPLOAD_RATE_LIMIT.limit({ key: userId });
-      if (!outcome.success) return json({ error: "Upload rate limit exceeded." }, 429);
-    }
     try {
       await assertCopyToWorkspace(env, userId, {
         workspaceId: file.workspaceId, scope: file.scope, createdBy: file.createdBy, resourceId: file.id, resourceKind: "file",
       });
+      if (env.UPLOAD_RATE_LIMIT) {
+        const outcome = await env.UPLOAD_RATE_LIMIT.limit({ key: userId });
+        if (!outcome.success) return json({ error: "Upload rate limit exceeded." }, 429);
+      }
       const copied = await copyFileToWorkspace(env, fileId, userId, maxUploadBytes(env));
-      const jobId = await enqueueIngestion(env, {
-        sourceKind: "file", sourceId: copied.file.id, workspaceId: copied.file.workspaceId, scope: copied.file.scope,
-        sha256: copied.file.sha256, version: copied.file.version, r2Key: copied.r2Key, mime: copied.file.mime,
-      });
-      return json({ file: copied.file, jobId }, 201);
+      let current = copied.file;
+      if (copied.created || current.ingestion.state === "pending" || current.ingestion.state === "failed") {
+        await enqueueOrMarkFailed(env, "files", {
+          sourceKind: "file", sourceId: current.id, workspaceId: current.workspaceId, scope: current.scope,
+          sha256: current.sha256, version: current.version, r2Key: copied.r2Key, mime: current.mime,
+        }, { restartExisting: !copied.created });
+        current = (await getFile(env, current.id)) ?? current;
+      }
+      return json({ file: current }, copied.created ? 201 : 200);
     } catch (error) {
       if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
         return json({ error: error.message }, error.status);
