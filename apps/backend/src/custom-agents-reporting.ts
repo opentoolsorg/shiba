@@ -1,11 +1,50 @@
-import type { CustomAgentConfig, CustomAgentRecord } from "@shiba/shared";
-import { getCustomAgentById } from "./custom-agents-store.js";
+import type { CustomAgentConfig, CustomAgentRecord, CustomAgentReportsTo } from "@shiba/shared";
+import { COLLAB_TENANT_ID } from "./collaboration-store.js";
+import { type CustomAgentWriteGuard, getCustomAgentById } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import type { ResolvedOrgAuth } from "./org-request-auth.js";
 import { resolveUserId } from "./request-auth.js";
-import { isTeamWorkspaceMember, TeamWorkspaceError } from "./team-workspaces-store.js";
+import { getTeamWorkspaceMembership, TeamWorkspaceError } from "./team-workspaces-store.js";
 
 const MAX_REPORTING_EDGES = 8;
+const ACTIVE_MANAGER = `SELECT 1 FROM org_custom_agents
+  WHERE org_id = ? AND id = ? AND deleted_at IS NULL AND archived_at IS NULL`;
+
+type ReportingValidation =
+  | { error: string; guard?: never }
+  | { error?: never; guard?: CustomAgentWriteGuard };
+
+function unchangedReporting(manager: CustomAgentReportsTo): ReportingValidation {
+  const [path, id] =
+    manager.kind === "user"
+      ? ["$.reportsTo.userId", manager.userId]
+      : ["$.reportsTo.agentId", manager.agentId];
+  return {
+    guard: {
+      where:
+        "json_extract(config_json, '$.reportsTo.kind') = ? AND json_extract(config_json, ?) = ?",
+      values: [manager.kind, path, id],
+    },
+  };
+}
+
+function checkedManagerChain(
+  orgId: string,
+  snapshots: Map<string, number>,
+  unavailableId?: string,
+): ReportingValidation {
+  const conditions: string[] = [];
+  const values: (string | number)[] = [];
+  for (const [id, version] of snapshots) {
+    conditions.push(`EXISTS (${ACTIVE_MANAGER} AND version = ?)`);
+    values.push(orgId, id, version);
+  }
+  if (unavailableId !== undefined) {
+    conditions.push(`NOT EXISTS (${ACTIVE_MANAGER} AND json_valid(config_json))`);
+    values.push(orgId, unavailableId);
+  }
+  return { guard: { where: conditions.join(" AND "), values } };
+}
 
 export async function validateCustomAgentReporting(
   request: Request,
@@ -13,21 +52,30 @@ export async function validateCustomAgentReporting(
   auth: ResolvedOrgAuth,
   config: CustomAgentConfig,
   current?: CustomAgentRecord,
-): Promise<string | null> {
+): Promise<ReportingValidation> {
   const next = config.reportsTo;
-  if (!next) return null;
+  if (!next) return {};
   const previous = current?.config.reportsTo;
 
   if (next.kind === "user") {
-    if (previous?.kind === "user" && previous.userId === next.userId) return null;
+    if (previous?.kind === "user" && previous.userId === next.userId)
+      return unchangedReporting(next);
     if (auth.orgId.startsWith("team:")) {
       const workspaceId = auth.orgId.slice("team:".length);
       try {
-        if (await isTeamWorkspaceMember(env, workspaceId, next.userId)) return null;
+        const member = await getTeamWorkspaceMembership(env, workspaceId, next.userId);
+        if (member)
+          return {
+            guard: {
+              where: `EXISTS (SELECT 1 FROM team_workspace_memberships
+              WHERE tenant_id = ? AND workspace_id = ? AND user_id = ? AND status = 'active')`,
+              values: [COLLAB_TENANT_ID, workspaceId, member.userId],
+            },
+          };
       } catch (error) {
         if (!(error instanceof TeamWorkspaceError) || error.status !== 400) throw error;
       }
-      return "The reporting manager must be an active member of this workspace.";
+      return { error: "The reporting manager must be an active member of this workspace." };
     }
 
     const caller = auth.principal
@@ -36,28 +84,31 @@ export async function validateCustomAgentReporting(
         : null
       : await resolveUserId(request, env);
     return caller && caller !== "default" && caller === next.userId
-      ? null
-      : "In a personal workspace, you can only assign yourself as the reporting manager.";
+      ? {}
+      : {
+          error: "In a personal workspace, you can only assign yourself as the reporting manager.",
+        };
   }
 
-  if (previous?.kind === "agent" && previous.agentId === next.agentId) return null;
-  if (next.agentId === current?.id) return "An employee cannot report to themselves.";
+  if (previous?.kind === "agent" && previous.agentId === next.agentId)
+    return unchangedReporting(next);
+  if (next.agentId === current?.id) return { error: "An employee cannot report to themselves." };
 
-  const seen = new Set<string>();
+  const snapshots = new Map<string, number>();
   let managerId = next.agentId;
   for (let edge = 0; edge < MAX_REPORTING_EDGES; edge++) {
-    if (managerId === current?.id || seen.has(managerId)) {
-      return "This reporting line would create or join a cycle.";
+    if (managerId === current?.id || snapshots.has(managerId)) {
+      return { error: "This reporting line would create or join a cycle." };
     }
-    seen.add(managerId);
     const manager = await getCustomAgentById(env, auth.orgId, managerId);
     if (!manager)
       return edge === 0
-        ? "Choose an active employee in this workspace as the reporting manager."
-        : null;
+        ? { error: "Choose an active employee in this workspace as the reporting manager." }
+        : checkedManagerChain(auth.orgId, snapshots, managerId);
+    snapshots.set(managerId, manager.version);
     const upstream = manager.config.reportsTo;
-    if (upstream?.kind !== "agent") return null;
+    if (upstream?.kind !== "agent") return checkedManagerChain(auth.orgId, snapshots);
     managerId = upstream.agentId;
   }
-  return `Reporting lines cannot exceed ${MAX_REPORTING_EDGES} employee links.`;
+  return { error: `Reporting lines cannot exceed ${MAX_REPORTING_EDGES} employee links.` };
 }

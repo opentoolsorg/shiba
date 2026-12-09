@@ -8,6 +8,7 @@ import {
   createCustomAgent,
   deleteCustomAgent,
   getCustomAgentById,
+  getCustomAgentVersion,
   listCustomAgents,
   setCustomAgentArchived,
   updateCustomAgent,
@@ -182,6 +183,63 @@ describe("employee reporting lines", () => {
     expect(await nine.json()).toMatchObject({ error: expect.stringContaining("8 employee links") });
   });
 
+  it("rejects one of two reciprocal reporting writes that both passed preflight", async () => {
+    const { env, orgId, seed, request } = await setup();
+    const first = await seed("first");
+    const second = await seed("second");
+    const commit = env.AGENT_AUDIT.batch.bind(env.AGENT_AUDIT);
+    let release: (() => void) | undefined;
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let waiting = 0;
+    env.AGENT_AUDIT.batch = async <T>(statements: D1PreparedStatement[]) => {
+      if (++waiting === 2) release?.();
+      await ready;
+      return commit<T>(statements);
+    };
+
+    const [aToB, bToA] = await Promise.all([
+      request("PATCH", `/${first.id}`, {
+        config: { ...config, reportsTo: employeeManager(second.id) },
+      }),
+      request("PATCH", `/${second.id}`, {
+        config: { ...config, reportsTo: employeeManager(first.id) },
+      }),
+    ]);
+    expect([aToB.status, bToA.status].sort()).toEqual([200, 409]);
+    const [winner, loser] = aToB.ok ? [first, second] : [second, first];
+    expect(await getCustomAgentById(env, orgId, winner.id)).toMatchObject({
+      version: 2,
+      config: { reportsTo: employeeManager(loser.id) },
+    });
+    expect(await getCustomAgentById(env, orgId, loser.id)).toMatchObject({ version: 1, config });
+    expect(await getCustomAgentVersion(env, orgId, loser.id, 2)).toBeNull();
+  });
+
+  it("does not create a profile or version if the manager is archived before commit", async () => {
+    const { env, orgId, seed, request } = await setup();
+    const manager = await seed("manager");
+    const commit = env.AGENT_AUDIT.batch.bind(env.AGENT_AUDIT);
+    env.AGENT_AUDIT.batch = async <T>(statements: D1PreparedStatement[]) => {
+      await setCustomAgentArchived(env, orgId, manager.id, true);
+      return commit<T>(statements);
+    };
+    const response = await request("POST", "", {
+      slug: "report",
+      config: { ...config, reportsTo: employeeManager(manager.id) },
+    });
+    expect(response.status).toBe(409);
+    expect(await listCustomAgents(env, orgId)).toEqual([]);
+    expect(
+      await env.AGENT_AUDIT.prepare(
+        "SELECT COUNT(*) AS count FROM org_custom_agent_versions WHERE org_id = ?",
+      )
+        .bind(orgId)
+        .first(),
+    ).toEqual({ count: 1 });
+  });
+
   it("validates new human assignments against current workspace membership", async () => {
     const { env, orgId, workspaceId, inviteMember, request, seed } = await setup();
     const elsewhere = "elsewhere@example.test";
@@ -313,10 +371,6 @@ describe("employee reporting lines", () => {
       .filter((path) => /\.[cm]?[jt]sx?$/.test(path))
       .filter((path) => /\breportsTo\b/.test(readFileSync(resolve(source, path), "utf8")))
       .sort();
-    expect(readers).toEqual([
-      "custom-agents-reporting.ts",
-      "custom-agents-routes.ts",
-      "custom-agents-schema.ts",
-    ]);
+    expect(readers).toEqual(["custom-agents-reporting.ts", "custom-agents-schema.ts"]);
   });
 });
