@@ -5,6 +5,7 @@ import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, Custo
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
+import { ComposerModelNotice, isModelConnectionFailure, MODEL_SEND_FAILED_MESSAGE, useComposerModelGate } from "../ComposerModelGate";
 import { QUIET_BUTTON } from "./BotPanel";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
@@ -118,6 +119,9 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const [localDraft, setLocalDraft] = useState(() => runtimeDrafts.get(draftKey) ?? "");
   const draft = controlledDraft ?? localDraft;
   const draftId = useId();
+  const modelReasonId = useId();
+  // With no usable model the draft stays editable and starters still fill it, but nothing sends.
+  const { blocked: modelBlocked } = useComposerModelGate();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -280,7 +284,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || busy || activeExecution) return;
+    if (!text || busy || activeExecution || modelBlocked) return;
     if (text.length > EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH) {
       setError(`Runtime messages must be ${EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()} characters or fewer. Shorten the draft and try again.`);
       return;
@@ -298,14 +302,18 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     };
     try {
       const streamError = await consumeExecutionStream({ path: "/chat/stream", body: { conversationId, message: text, mode: "chat" } });
-      if (streamError) {
+      if (streamError && isModelConnectionFailure(streamError)) {
+        setError(MODEL_SEND_FAILED_MESSAGE);
+        restoreDraft();
+      } else if (streamError) {
         setError(streamError);
       } else {
         setReplyAnnouncement(`${displayName} replied.`);
       }
       await finishTurn();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : replyFailedMessage);
+      const message = cause instanceof Error ? cause.message : replyFailedMessage;
+      setError(isModelConnectionFailure(message) ? MODEL_SEND_FAILED_MESSAGE : message);
       restoreDraft();
       await finishTurn();
     } finally {
@@ -513,7 +521,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             </div>
           ) : null}
 
-          <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)] transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
+          <div className="mt-2 shrink-0">
+            <ComposerModelNotice id={modelReasonId} />
+          </div>
+          <div className="sticky bottom-3 z-10 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)] transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
               <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--muted-foreground-1)] opacity-40">
                 <Plus className="size-4" aria-hidden="true" />
@@ -536,7 +547,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 placeholder="What do you want to get done?"
                 className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline-none"
               />
-              <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+              <button type="button" disabled={busy || activeExecution !== null || !draft.trim() || modelBlocked} onClick={() => void send()} aria-label="Send runtime message" aria-describedby={modelBlocked ? modelReasonId : undefined} className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
                 <Send className="size-4" aria-hidden="true" />
                 <span className="sr-only">{busy || activeExecution ? "Sending…" : "Send runtime message"}</span>
               </button>
