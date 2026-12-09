@@ -41,6 +41,8 @@ beforeEach(() => {
     if (path === "/api/sessions") return json({ sessions: [thread], defaultSessionId: "default" });
     if (path === `/api/sessions/${thread.id}/resume`) return json({ session: thread, resumed: true });
     if (path.endsWith("/chat-suggestions")) return json({ suggestions: ["Discuss the agenda"] });
+    // A ready model: without one, Send becomes "Connect a model to send".
+    if (path === "/api/setup/status") return json({ gateway: { token: true } });
     return json({ workspaces: [], runs: [], approvals: [], decided: [], agents: [], connections: [], computers: [], entries: [] });
   }));
 });

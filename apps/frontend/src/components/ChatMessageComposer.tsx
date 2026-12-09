@@ -53,6 +53,7 @@ export function ChatMessageComposer({
   onCreateChange,
   computerRunId,
   queue,
+  connectModel,
   children,
 }: {
   value: string;
@@ -78,6 +79,8 @@ export function ChatMessageComposer({
   onCreateChange?: (choice?: ChatCreateChoice) => void;
   computerRunId?: string;
   queue?: ChatComposerQueue;
+  /** No model is connected: Send becomes "Connect a model to send" and opens this instead. */
+  connectModel?: () => void;
   children?: ReactNode;
 }): JSX.Element {
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -119,7 +122,7 @@ export function ChatMessageComposer({
         enqueueDraft();
         return;
       }
-      if (!busy && value.trim() !== "") {
+      if (!busy && value.trim() !== "" && !connectModel) {
         formRef.current?.requestSubmit();
       }
     }
@@ -136,6 +139,10 @@ export function ChatMessageComposer({
           if (streaming) {
             event.preventDefault();
             enqueueDraft();
+            return;
+          }
+          if (connectModel) {
+            event.preventDefault();
             return;
           }
           const checkbox = event.currentTarget.elements.namedItem("useComputer");
@@ -333,6 +340,15 @@ export function ChatMessageComposer({
                 <span className="sr-only [@container(min-width:26rem)]:not-sr-only">Turn into task</span>
               </button>
             ) : null}
+            {connectModel && !streaming ? (
+              <button
+                type="button"
+                onClick={connectModel}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+              >
+                Connect a model to send
+              </button>
+            ) : (
             <button
               type="submit"
               disabled={value.trim() === "" || (streaming ? !queue : busy)}
@@ -342,6 +358,7 @@ export function ChatMessageComposer({
             >
               <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />
             </button>
+            )}
           </div>
         </div>
         {children}

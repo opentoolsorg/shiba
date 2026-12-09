@@ -6,7 +6,7 @@ import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from
 import type { CustomAgentWire } from "./CustomAgentsView";
 import type { WebThread } from "../agent-threads";
 import { threadAgentId } from "../agent-threads";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTemplate, type EmployeeRole } from "../employee-templates";
+import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks, type EmployeeTemplate, type EmployeeRole } from "../employee-templates";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
 import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
@@ -20,20 +20,7 @@ const quietButton = QUIET_BUTTON;
 export const ONBOARDING_DISMISSED_KEY = "shiba.employee-onboarding.dismissed";
 
 export function employeeExamples(agent?: CustomAgentWire): readonly string[] {
-  const role = employeeRole(agent?.slug, agent?.config.roleTemplateId);
-  switch (role) {
-    case "engineering": return ["Fix a small bug and add a regression test", "Review this repository and suggest three focused improvements"];
-    case "marketing": return ["Draft a launch brief from the product documentation", "Write three landing page headlines for review"];
-    case "sales": return ["Draft an account brief from my supplied notes", "Write a follow-up email draft for review"];
-    case "product": return ["Turn this feedback into a scoped product brief", "Write acceptance criteria for the next release"];
-    case "design": return ["Review this flow for accessibility gaps", "Draft empty and error states for this interface"];
-    case "research": return ["Research my top three competitors and write a one-page brief", "Summarize the evidence in my supplied research"];
-    case "operations": return ["Write a release runbook with rollback steps", "Review our setup instructions for missing checks"];
-    case "gtm": return ["Draft a go-to-market plan from our supplied research", "Propose launch experiments and approval checkpoints"];
-    case "hr": return ["Draft a new-hire onboarding checklist from our policies", "Prepare a job description draft for human review"];
-    case "finance": return ["Analyze this supplied budget and document assumptions", "Reconcile these figures and flag missing evidence"];
-    default: return [];
-  }
+  return starterTasks(employeeRole(agent?.slug, agent?.config.roleTemplateId));
 }
 
 export function AgentAvatar({ name, slug, role, agentId, mascotPreset, look, avatar, large = false, size = large ? 112 : 40 }: { name: string; slug?: string; role?: EmployeeRole; agentId?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice; large?: boolean; size?: number }) {

@@ -72,7 +72,7 @@ import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestion
 import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
 import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
-import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
+import { ConnectModelDialog } from "./components/ConnectModelDialog";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
 import {
@@ -94,11 +94,7 @@ import { InboxTab } from "./components/InboxTab";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
-import {
-  type JourneyEmployee,
-  type JourneyRun,
-  OnboardingJourney,
-} from "./components/OnboardingJourney";
+import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { OperationalInboxView } from "./components/OperationalInboxView";
 import { ProvidersView } from "./components/ProvidersView";
@@ -146,7 +142,7 @@ import {
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
-import { employeeRole, employeeRoleLabel } from "./employee-templates";
+import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks } from "./employee-templates";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
@@ -164,8 +160,9 @@ import {
 } from "./live-status";
 import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
-import { EMPTY_ONBOARDING_DRAFT, OUTCOME_STEPS, nextUnresolvedOnboardingStep, type OnboardingDraftPatch, type OnboardingDraftRef, type OutcomeStepId, type SelectedOnboardingDraft } from "./onboarding-draft";
-import { deriveJourney, type JourneyStepId, shouldOpenJourney } from "./onboarding-journey";
+import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
+import { deriveFirstRunStep, employeeChosenPatch, firstTaskSentPatch, inviteCardSeen, isTakeoverStep, markInviteCardSeen, modelSkippedPatch } from "./first-run-flow";
+import { shouldOpenJourney } from "./onboarding-journey";
 import { enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
@@ -222,7 +219,7 @@ import {
   resolveLinkedThread,
   withThreadLink,
 } from "./thread-links";
-import type { AgentPrincipal, RetainedRun, StoredApproval, ToolRunRecord } from "./types";
+import type { AgentPrincipal, RetainedRun, ToolRunRecord } from "./types";
 import { normalizeRunStatus, type VMRun } from "./types";
 import {
   extractCompletedDiff,
@@ -1824,9 +1821,6 @@ export function App(): React.JSX.Element {
     () => setProviderReadinessRevision((value) => value + 1),
     [],
   );
-  // Which guided-journey stage the person is looking at; null follows the
-  // derived resume point, so a satisfied stage is never re-asked.
-  const [journeyStage, setJourneyStage] = useState<JourneyStepId | null>(null);
   useEffect(() => {
     if (!privateDataEnabled) {
       setLaunchBlocked(false);
@@ -2007,7 +2001,6 @@ export function App(): React.JSX.Element {
   const openFirstRun = useCallback(() => {
     journeyAutoOpened.current = false;
     refreshProviderReadiness();
-    setJourneyStage(null);
     if (authMode === "better-auth") {
       setMainView("threads");
       setShowFirstRun(true);
@@ -2092,29 +2085,9 @@ export function App(): React.JSX.Element {
     const target = step.target;
     try {
       if (target.kind === "setup") {
-        const savedStep = firstRunProgress?.draftTask?.currentStep as OutcomeStepId | undefined;
-        // A draft that does not exist yet starts at the top of the conversation; the step target
-        // describes the furthest incomplete outcome, not where a new writer should begin.
-        // Resume in place when the saved position is earlier in the flow than
-        // the step target, so profile questions already queued are not jumped.
-        // An offered review always opens the review; only mid-flow targets yield to a saved earlier position.
-        const resumeStep = !firstRunProgress?.draftTask
-          ? OUTCOME_STEPS[0]
-          : target.outcomeStep !== "review" && savedStep && OUTCOME_STEPS.includes(savedStep) && OUTCOME_STEPS.indexOf(savedStep) < OUTCOME_STEPS.indexOf(target.outcomeStep)
-            ? savedStep
-            : target.outcomeStep;
-        if (firstRunProgress?.draftTask?.currentStep !== resumeStep) {
-          await updateFirstRunProgress({
-            action: "save-draft",
-            draftTask: { currentStep: resumeStep },
-          });
-        }
-        if (stillCurrent()) {
-          // Open the guided flow on the stage that owns the answered step, not
-          // on whatever the derived resume point would be.
-          openFirstRun();
-          setJourneyStage("task");
-        }
+        // The first-run flow works out its own step from saved progress, so a
+        // brief step opens the flow where it stands without writing anything.
+        if (stillCurrent()) openFirstRunFlow();
       } else if (target.view === "custom-agents") {
         setInitialEmployeeTemplateId(firstRunProgress?.draftTask?.employeeTemplateId ?? null);
         openView("custom-agents");
@@ -4577,6 +4550,169 @@ export function App(): React.JSX.Element {
   const busy = isSubmitting || clearing || chatResponseActive;
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
+
+  // First-run flow (personal workspace, native sign-in). Each step comes from
+  // the saved draft plus live readiness, so a reload resumes in place.
+  const firstRunDraft = firstRunProgress?.draftTask ?? null;
+  const [createdFirstRunEmployee, setCreatedFirstRunEmployee] = useState<CustomAgentWire | null>(
+    null,
+  );
+  const firstRunEmployee: CustomAgentWire | null = firstRunDraft?.employeeId
+    ? (customAgentRecords.find((record) => record.id === firstRunDraft.employeeId) ??
+      (createdFirstRunEmployee?.id === firstRunDraft.employeeId ? createdFirstRunEmployee : null))
+    : null;
+  const firstRunResultReady =
+    firstRunProgress?.activatedAt != null ||
+    firstRunProgress?.firstSuccessfulRunAt != null ||
+    retainedRuns.some((run) => run.status === "completed");
+  const firstRunStep = deriveFirstRunStep({
+    draft: firstRunDraft,
+    employeeAvailable: firstRunEmployee !== null || (customAgentsLoading && !customAgentsError),
+    modelReady: providerReadiness.ready,
+    resultReady: firstRunResultReady,
+  });
+  // The flow lives only in the personal workspace of a natively signed-in
+  // account that has not skipped it and has no earlier completed work.
+  const firstRunActive =
+    nativePersonalSetup &&
+    !teamWorkspaceId &&
+    firstRunProgress !== null &&
+    firstRunProgress.dismissedAt === null &&
+    firstRunProgress.activatedAt === null &&
+    !returningWorkRef.current;
+  const firstRunTakeover =
+    showFirstRun && privateDataEnabled && !teamWorkspaceId && isTakeoverStep(firstRunStep);
+  // Steps 3 and 4 show only in a chat thread with the employee chosen in step 1.
+  const firstRunInEmployeeThread =
+    firstRunEmployee !== null && sessionCustomAgentId === firstRunEmployee.id;
+  const firstRunThreadStep =
+    firstRunActive &&
+    firstRunInEmployeeThread &&
+    (firstRunStep === "task" || firstRunStep === "result")
+      ? firstRunStep
+      : null;
+  const [inviteCardDismissed, setInviteCardDismissed] = useState(false);
+  const showInviteCard =
+    nativePersonalSetup &&
+    !teamWorkspaceId &&
+    firstRunStep === "done" &&
+    firstRunProgress?.dismissedAt === null &&
+    firstRunInEmployeeThread &&
+    !inviteCardDismissed &&
+    Boolean(checklistScope) &&
+    !inviteCardSeen(checklistScope ?? "");
+  const dismissInviteCard = () => {
+    if (checklistScope) markInviteCardSeen(checklistScope);
+    setInviteCardDismissed(true);
+  };
+  // Skipping always lets the person in, even when the skip cannot be saved.
+  const skipFirstRun = () => {
+    dismissEmployeeOnboarding();
+    setShowFirstRun(false);
+    void dismissOutcomeSetup().catch(() =>
+      setNotice("Setup closed, but skipping could not be saved. It may open again next time."),
+    );
+  };
+  const chooseFirstRunEmployee = async (employee: CustomAgentWire): Promise<void> => {
+    const role = employeeRole(employee.slug, employee.config.roleTemplateId);
+    await updateFirstRunProgress({
+      action: "save-draft",
+      draftTask: employeeChosenPatch(firstRunDraft, {
+        id: employee.id,
+        version: employee.version,
+        name: employee.config.name,
+        templateId: role === "custom" ? null : role,
+      }),
+    });
+  };
+  const createFirstRunEmployee = async (templateId: string): Promise<void> => {
+    const template = EMPLOYEE_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+    const profile = await createEmployeeAgent(template);
+    setCreatedFirstRunEmployee(profile);
+    refreshCustomAgents();
+    await chooseFirstRunEmployee(profile);
+  };
+  const skipFirstRunModel = (): Promise<void> =>
+    updateFirstRunProgress({
+      action: "save-draft",
+      draftTask: modelSkippedPatch(firstRunDraft ?? { skippedSteps: [] }),
+    });
+  // Leaving the setup screen opens a new thread with the employee, and the
+  // screen stays until that thread is selected, so nothing flashes between.
+  const firstRunTakeoverShown = useRef(false);
+  const firstRunHandoff = useRef(false);
+  useEffect(() => {
+    if (!showFirstRun || teamWorkspaceId || !privateDataEnabled) return;
+    if (isTakeoverStep(firstRunStep)) {
+      firstRunTakeoverShown.current = true;
+      return;
+    }
+    if (!firstRunTakeoverShown.current) {
+      setShowFirstRun(false);
+      return;
+    }
+    if (!firstRunEmployee || firstRunHandoff.current) return;
+    firstRunHandoff.current = true;
+    firstRunTakeoverShown.current = false;
+    void handleStartAgentThread(firstRunEmployee)
+      .catch((error: unknown) =>
+        setNotice(
+          `${firstRunEmployee.config.name} is ready. Start a thread from its sidebar row. ${error instanceof Error ? error.message : ""}`.trim(),
+        ),
+      )
+      .finally(() => {
+        firstRunHandoff.current = false;
+        setShowFirstRun(false);
+      });
+  }, [
+    showFirstRun,
+    teamWorkspaceId,
+    privateDataEnabled,
+    firstRunStep,
+    firstRunEmployee,
+    handleStartAgentThread,
+  ]);
+  // The first message sent to the employee is the first task's goal.
+  const firstUserMessage =
+    firstRunThreadStep === "task"
+      ? chat.messages.find((message) => message.role === "user")
+      : undefined;
+  const firstUserText = firstUserMessage
+    ? firstUserMessage.parts.map((part) => (part.type === "text" ? part.text : "")).join("")
+    : "";
+  const savedFirstTask = useRef<string | null>(null);
+  useEffect(() => {
+    if (!firstUserText || !firstRunDraft || savedFirstTask.current === firstUserText) return;
+    const patch = firstTaskSentPatch(firstRunDraft, firstUserText);
+    if (!patch) return;
+    savedFirstTask.current = firstUserText;
+    void updateFirstRunProgress({ action: "save-draft", draftTask: patch }).catch(() => {
+      savedFirstTask.current = null;
+    });
+  }, [firstUserText, firstRunDraft, updateFirstRunProgress]);
+  // Finishing the flow unlocks the rail checklist, the same as skipping it.
+  useEffect(() => {
+    if (firstRunStep === "done" && firstRunActive && checklistScope)
+      enableChecklist(checklistScope, true);
+  }, [firstRunStep, firstRunActive, checklistScope]);
+  const [connectModelOpen, setConnectModelOpen] = useState(false);
+  // Chat cannot answer without a model, so Send says why and opens the connect dialog.
+  const chatNeedsModel =
+    privateDataEnabled &&
+    !teamWorkspaceId &&
+    !providerReadiness.pending &&
+    !providerReadiness.error &&
+    !providerReadiness.ready;
+  // The checklist, command menu and rail reopen setup where it stands: the
+  // setup screen for steps 1 and 2, the employee's thread for steps 3 and 4.
+  const openFirstRunFlow = () => {
+    if (!teamWorkspaceId && firstRunEmployee && !isTakeoverStep(firstRunStep)) {
+      openBotPanel(firstRunEmployee.id, { showDetails: false });
+      return;
+    }
+    openFirstRun();
+  };
   // "Turn into task": an empty chat draft takes the seed (the latest reply) so the
   // task composer never opens blank after a normal exchange. Nothing runs here.
   const prepareWork = (seed?: string) => {
@@ -4858,98 +4994,6 @@ export function App(): React.JSX.Element {
     );
   }
 
-  // Guided journey: every stage is derived from state the server already owns,
-  // so a reload or relaunch resumes in place and a satisfied stage is skipped.
-  const journeyDraft = firstRunProgress?.draftTask ?? null;
-  // The guided approval is the one the server issued for this draft, matched only
-  // on the draft id the approval was frozen with. Task text is not an identifier:
-  // an unrelated approval can carry the same words, and offering it here would put
-  // this flow's framing on someone else's decision.
-  const journeyApproval: StoredApproval | null = firstRunProgress?.draftTaskId
-    ? (visibleStoredApprovals.find(
-        (approval) => approval.draftTaskId === firstRunProgress.draftTaskId,
-      ) ?? null)
-    : null;
-  const journeyOtherApprovalCount = visibleStoredApprovals.filter(
-    (approval) => approval.approvalId !== journeyApproval?.approvalId,
-  ).length;
-  const journeyRunRecord = firstRunProgress?.draftTaskId
-    ? (retainedRuns.find((candidate) => candidate.draftTaskId === firstRunProgress.draftTaskId) ??
-      null)
-    : null;
-  const journeyRun: JourneyRun | null = journeyRunRecord
-    ? {
-        runId: journeyRunRecord.runId,
-        status: journeyRunRecord.status,
-        summary: journeyRunRecord.summary,
-        error: journeyRunRecord.error,
-        ...(journeyRunRecord.errorDetail !== undefined ? { errorDetail: journeyRunRecord.errorDetail } : {}),
-        deliverables: journeyRunRecord.deliverables,
-      }
-    : null;
-  const journeyRunState = journeyRun
-    ? journeyRun.status === "completed"
-      ? "completed"
-      : ["error", "aborted", "unknown", "cancelled"].includes(journeyRun.status)
-        ? "failed"
-        : journeyRun.status === "pending"
-          ? "awaiting-approval"
-          : "running"
-    : journeyApproval
-      ? "awaiting-approval"
-      : "none";
-  const journey = deriveJourney({
-    workspaceReady: signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-    providerReady: providerReadiness.ready,
-    employeeReady: Boolean(journeyDraft?.employeeId && journeyDraft.employeeVersion != null),
-    taskPrepared: Boolean(journeyDraft?.preparedAt && firstRunProgress?.draftTaskId),
-    run: journeyRunState,
-    activated: firstRunProgress?.activatedAt != null,
-    dismissed: firstRunProgress?.dismissedAt != null,
-  });
-  // A finished flow opens on its result; an unfinished one on its resume point.
-  const activeJourneyStage: JourneyStepId =
-    journeyStage ?? journey.resume ?? (journey.complete ? "result" : "task");
-  const journeyEmployees: JourneyEmployee[] = customAgentRecords
-    .filter((record) => record.archivedAt === undefined)
-    .map((record) => ({
-      id: record.id,
-      version: record.version,
-      name: record.config.name,
-      slug: record.slug,
-      look: record.config.look,
-      roleTemplateId: record.config.roleTemplateId,
-    }));
-  const createJourneyWorkspace = async (name: string): Promise<void> => {
-    const body = await teamWorkspaceRequest<{ workspace: { workspaceId: string } }>(
-      "/api/workspaces",
-      {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      },
-    );
-    await teamDirectory.refresh();
-    teamDirectory.selectWorkspace(body.workspace.workspaceId);
-  };
-  const selectJourneyEmployee = (employee: JourneyEmployee): Promise<void> => {
-    // Choosing the employee here answers the draft's own employee question, so the
-    // guided brief continues at the first unanswered outcome question.
-    const draftPatch: OnboardingDraftPatch = {
-      employeeAnswer: employee.name,
-      employeeId: employee.id,
-      employeeVersion: employee.version,
-      employeeTemplateId: null,
-      employeeTemplateVersion: null,
-      completedSteps: [
-        ...new Set([...(journeyDraft?.completedSteps ?? []), "employee" as const]),
-      ],
-    };
-    draftPatch.currentStep = nextUnresolvedOnboardingStep(journeyDraft ?? EMPTY_ONBOARDING_DRAFT, draftPatch);
-    return updateFirstRunProgress({
-      action: "save-draft",
-      draftTask: draftPatch,
-    });
-  };
   const railActiveView: AppNavView =
     mainView === "threads" && employeePageOpen ? "custom-agents" : mainView;
   const checklistDerived: ChecklistItemId[] = [];
@@ -4961,7 +5005,7 @@ export function App(): React.JSX.Element {
   if (pairedLocalComputers.length > 0 || isDesktopShell()) checklistDerived.push("desktop");
   const teamFirstChecklist = firstRunProgress?.draftTask?.team === "With a team" || Boolean(teamWorkspaceId);
   const openChecklistItem = (id: ChecklistItemId) => {
-    if (id === "first-task") openFirstRun();
+    if (id === "first-task") openFirstRunFlow();
     else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
@@ -5052,7 +5096,7 @@ export function App(): React.JSX.Element {
         theme={theme}
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
-        onOpenSetup={openFirstRun}
+        onOpenSetup={openFirstRunFlow}
         onOpenShortcuts={() => setShowShortcutsModal(true)}
         accountEmail={orchestratorName}
         onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
@@ -5119,7 +5163,7 @@ export function App(): React.JSX.Element {
               activeSandboxCount={activeSandboxCount}
               onOpenSetup={() => {
                 setMobileNavOpen(false);
-                openFirstRun();
+                openFirstRunFlow();
               }}
               onOpenShortcuts={() => {
                 setMobileNavOpen(false);
@@ -5347,131 +5391,35 @@ export function App(): React.JSX.Element {
                   openView("threads");
                 }}
               />
-            ) : showFirstRun && privateDataEnabled ? (
-              <OnboardingJourney
+            ) : firstRunTakeover && (firstRunStep === "employee" || firstRunStep === "model") ? (
+              <FirstRunSetup
                 key={orchestratorName ?? "pending"}
-                status={journey}
-                stage={activeJourneyStage}
-                onSelectStage={setJourneyStage}
-                onSkip={() => {
-                  void dismissOutcomeSetup()
-                    .then(() => setShowFirstRun(false))
-                    .catch(() =>
-                      setNotice("Your setup place could not be saved. Retry Skip for now."),
-                    );
+                step={firstRunStep}
+                employees={customAgentRecords
+                  .filter((record) => record.archivedAt === undefined)
+                  .map((record) => ({
+                    id: record.id,
+                    name: record.config.name,
+                    role: employeeRole(record.slug, record.config.roleTemplateId),
+                  }))}
+                onCreateEmployee={createFirstRunEmployee}
+                onUseEmployee={async (id) => {
+                  const employee = customAgentRecords.find((record) => record.id === id);
+                  if (employee) await chooseFirstRunEmployee(employee);
                 }}
-                workspace={{
-                  personalReady: signedIn && workspaceAuthorityReady && !restrictedTeamMember,
-                  workspaces: teamDirectory.workspaces.map((item) => ({
-                    id: item.workspaceId,
-                    name: item.name,
-                    role: item.membership?.role,
-                  })),
-                  selectedId: teamWorkspaceId || null,
-                  canCreate:
-                    workspaceAuthorityReady && !restrictedTeamMember && !teamDirectory.error,
-                  onSelect: (id) => {
-                    flushDraft();
-                    setTeamWorkspaceCreateOpen(false);
-                    roomRoute.clearForWorkspaceSelection(id ?? "");
-                    teamDirectory.selectWorkspace(id ?? "");
-                  },
-                  onCreate: createJourneyWorkspace,
-                }}
-                provider={{
-                  ready: providerReadiness.ready,
+                employeeName={firstRunEmployee?.config.name ?? "Your employee"}
+                model={{
                   pending: providerReadiness.pending,
-                  label: providerReadiness.label,
-                  findings: providerReadiness.findings,
                   error: providerReadiness.error,
-                  onOpenProviders: () => {
-                    setShowFirstRun(false);
-                    openView("providers");
-                  },
-                  onRecheck: refreshProviderReadiness,
+                  ready: providerReadiness.ready,
+                  label: providerReadiness.label,
                 }}
-                employees={journeyEmployees}
-                selectedEmployeeId={journeyDraft?.employeeId ?? null}
-                onSelectEmployee={selectJourneyEmployee}
-                onCreateEmployee={(templateId) => {
-                  setInitialEmployeeTemplateId(templateId);
-                  setShowFirstRun(false);
-                  openView("custom-agents");
-                }}
-                approval={
-                  journeyApproval
-                    ? {
-                        approvalId: journeyApproval.approvalId,
-                        task: journeyApproval.task,
-                        repoUrl: journeyApproval.repoUrl,
-                      }
-                    : null
+                connectPanel={
+                  <ProvidersView embedded onProviderStateChanged={refreshSetupAfterProviderChange} />
                 }
-                otherApprovalCount={journeyOtherApprovalCount}
-                onReviewApproval={(approval) => {
-                  // The decision is taken on the existing approval surface, so the
-                  // guide steps aside and the person lands on that surface rather
-                  // than at the top of a new view.
-                  setShowFirstRun(false);
-                  inspectWork(approval.approvalId, "approval", "approval");
-                  let frames = 0;
-                  const land = () => {
-                    const card = document.querySelector<HTMLElement>(
-                      `[data-approval-id="${CSS.escape(approval.approvalId)}"]`,
-                    );
-                    if (card) card.focus();
-                    else if (frames++ < 20) window.requestAnimationFrame(land);
-                  };
-                  window.requestAnimationFrame(land);
-                }}
-                onOpenApprovals={() => {
-                  setShowFirstRun(false);
-                  openView("approvals");
-                }}
-                draftPrepared={Boolean(journeyDraft?.preparedAt && firstRunProgress?.draftTaskId)}
-                onSendForApproval={() => {
-                  if (preparedOnboardingSelection)
-                    applyOnboardingDraft(preparedOnboardingSelection, true);
-                }}
-                onOpenDraft={() => setJourneyStage("task")}
-                run={journeyRun}
-                onOpenRun={() => {
-                  if (journeyRun) {
-                    setShowFirstRun(false);
-                    inspectWork(journeyRun.runId, "run", "steps");
-                  }
-                }}
-                onOpenReview={() => {
-                  closeFirstRunSetup();
-                  openView("threads");
-                }}
-                taskStage={
-                  <ConversationalOnboarding
-                    key={`${orchestratorName ?? "pending"}:task`}
-                    progress={firstRunProgress}
-                    onUpdate={updateFirstRunProgress}
-                    onResume={resumeFirstRunProgress}
-                    onRefresh={refreshFirstRunProgress}
-                    onDismiss={dismissOutcomeSetup}
-                    onClose={closeFirstRunSetup}
-                    onNavigate={(view) => {
-                      if (view === "memory") setMemoryView("sources");
-                      openView(view);
-                    }}
-                    onLegacyGuide={() => {
-                      setShowFirstRun(false);
-                      setShowLegacyFirstRun(true);
-                    }}
-                    onConfigureEmployee={(templateId) => {
-                      setInitialEmployeeTemplateId(templateId);
-                      setShowFirstRun(false);
-                      openView("custom-agents");
-                    }}
-                    onUseDraft={applyOnboardingDraft}
-                    employees={customAgentRecords}
-                    draftScope={orchestratorName ?? undefined}
-                  />
-                }
+                onRecheckModel={refreshProviderReadiness}
+                onConnectLater={skipFirstRunModel}
+                onSkip={skipFirstRun}
               />
             ) : (!roomRoute.ready ||
                 (teamIdentityAvailable && (!teamDirectory.verified || teamDirectory.error))) &&
@@ -5812,7 +5760,7 @@ export function App(): React.JSX.Element {
                         (candidate) => item.id === `setup:${candidate.id}`,
                       );
                       if (step) void resumeSetupStep(step);
-                      else openFirstRun();
+                      else openFirstRunFlow();
                       return;
                     }
                     const view = item.action.payload.view;
@@ -6389,7 +6337,7 @@ export function App(): React.JSX.Element {
                             viewerId={realtimeViewerId}
                           />
                         ) : null}
-                        {firstRunProgress?.draftTask ? (
+                        {firstRunProgress?.draftTask?.preparedAt ? (
                           <section
                             aria-label="Saved first task draft"
                             className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"
@@ -6512,8 +6460,31 @@ export function App(): React.JSX.Element {
                                 />
                               </div>
                             ) : null}
+                            {firstRunThreadStep && firstRunEmployee ? (
+                              <FirstRunThreadGuide
+                                step={firstRunThreadStep}
+                                employeeName={firstRunEmployee.config.name}
+                                starterTasks={starterTasks(
+                                  employeeRole(firstRunEmployee.slug, firstRunEmployee.config.roleTemplateId),
+                                )}
+                                starterTasksHidden={!composerVisible || task.trim() !== ""}
+                                onPickStarter={pickSuggestion}
+                                onSkip={skipFirstRun}
+                              />
+                            ) : null}
+                            {showInviteCard ? (
+                              <InviteTeamCard
+                                onInvite={() => {
+                                  dismissInviteCard();
+                                  if (checklistScope) markChecklistDone(checklistScope, "invite");
+                                  openView("team");
+                                }}
+                                onDismiss={dismissInviteCard}
+                              />
+                            ) : null}
                             {privateDataEnabled &&
                             !runtimeMainEmployee &&
+                            !firstRunThreadStep &&
                             chatAgentName &&
                             !busy &&
                             !chat.error &&
@@ -6531,6 +6502,7 @@ export function App(): React.JSX.Element {
                               key={composerScope}
                               agentName={employeeName}
                               agents={mentionableAgents}
+                              connectModel={chatNeedsModel ? () => setConnectModelOpen(true) : undefined}
                               value={composerVisible ? task : ""}
                               onChange={setTask}
                               onPrepareWork={() => prepareWork()}
@@ -7103,7 +7075,6 @@ export function App(): React.JSX.Element {
                         })
                           .then(() => {
                             openFirstRun();
-                            setJourneyStage("employee");
                           })
                           .catch(() =>
                             setNotice(
@@ -7354,6 +7325,14 @@ export function App(): React.JSX.Element {
             </div>
           ) : null}
 
+          {privateDataEnabled && !teamWorkspaceId ? (
+            <ConnectModelDialog
+              open={connectModelOpen}
+              ready={providerReadiness.ready}
+              onOpenChange={setConnectModelOpen}
+              onProviderStateChanged={refreshSetupAfterProviderChange}
+            />
+          ) : null}
           {/* ONBOARDING SETUP MODAL */}
           {privateDataEnabled ? (
             <FirstRunWizard
@@ -7427,7 +7406,7 @@ export function App(): React.JSX.Element {
                 run: () => openView(item.id),
               })),
               { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
-              { id: "setup-guide", label: "Open setup guide", run: openFirstRun },
+              { id: "setup-guide", label: "Open setup guide", run: openFirstRunFlow },
             ]}
             onNewTask={() => {
               void handleNewTask();
