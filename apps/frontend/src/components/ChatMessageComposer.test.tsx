@@ -89,7 +89,11 @@ describe("ChatMessageComposer", () => {
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={onStop} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
     expect(onStop).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status").textContent).toContain("Shiba is responding");
+    // The first status region is the model-gate notice, mounted empty so it can announce later.
+    const statuses = screen.getAllByRole("status").map((region) => region.textContent);
+    expect(statuses).toHaveLength(2);
+    expect(statuses[0]).toBe("");
+    expect(statuses[1]).toContain("Shiba is responding");
   });
 
   it("retries the existing failed turn without resubmitting its user message", () => {
