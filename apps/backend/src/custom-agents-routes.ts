@@ -1,3 +1,4 @@
+import { validateCustomAgentReporting } from "./custom-agents-reporting.js";
 import { decodeCreateCustomAgent, decodeUpdateCustomAgent } from "./custom-agents-schema.js";
 import {
   createCustomAgent,
@@ -406,6 +407,8 @@ export async function handleCustomAgents(
       );
     }
     try {
+      const reportingError = await validateCustomAgentReporting(request, env, auth, parsed.config);
+      if (reportingError) return Response.json({ ok: false, error: reportingError }, { status: 400 });
       const created = await createCustomAgent(env, auth.orgId, parsed.slug, parsed.config);
       if (!auth.principal) {
         const ownerId = await resolveUserId(request, env);
@@ -477,12 +480,16 @@ export async function handleCustomAgents(
           { status: 400 },
         );
       }
+      const reportingError = await validateCustomAgentReporting(
+        request, env, auth, parsed.config, current,
+      );
+      if (reportingError) return Response.json({ ok: false, error: reportingError }, { status: 400 });
       const updated = await updateCustomAgent(
         env,
         auth.orgId,
         agentId,
         parsed.config,
-        parsed.expectedVersion,
+        parsed.expectedVersion ?? (parsed.config.reportsTo ? current.version : undefined),
       );
       return Response.json({ ok: true, agent: publicAgent(updated) });
     } catch (error) {
