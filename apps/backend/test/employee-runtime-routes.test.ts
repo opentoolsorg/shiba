@@ -3,6 +3,7 @@ import type { Env } from "../src/env.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { handleEmployeeRuntimeRequest } from "../src/employee-runtime-routes.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
+import { EMPLOYEE_DELEGATION_MAX_HOPS } from "../src/employee-delegation.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const authState = vi.hoisted(() => ({ dashboard: false, userId: "owner@example.test" }));
@@ -325,6 +326,139 @@ describe("employee runtime routes", () => {
     const allowed = await handleEmployeeRuntimeRequest(new Request(stateUrl), env, authFor("viewer@example.test"), agent.id, "state");
     expect(allowed.status).toBe(200);
     expect(calls).toHaveLength(1);
+  });
+
+
+  describe("delegation exchange", () => {
+    const delegationId = `del_${"a".repeat(24)}`;
+    const childMessages = [
+      { id: "msg_1", role: "user", content: "Draft the summary.", createdAt: 1 },
+      { id: "msg_2", role: "assistant", content: "Summary drafted.", createdAt: 2 },
+    ];
+
+    async function scoped(userId: string, conversationId: string): Promise<string> {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`user:${userId}`));
+      const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
+      return `u_${hash}_${btoa(conversationId).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
+    }
+
+    async function fixture() {
+      const base = runtimeEnv([]);
+      const workspaceId = `ws_${"c".repeat(24)}`;
+      const orgId = `team:${workspaceId}`;
+      const db = base.AGENT_AUDIT;
+      await db.prepare(`INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,?,1,1)`).bind(workspaceId, "Team").run();
+      for (const userId of ["owner@example.test", "other@example.test", "lost@example.test"]) {
+        await db.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)`).bind(workspaceId, userId).run();
+      }
+      const parent = await createCustomAgent(base, orgId, "lead", { name: "Lead", instructions: "Coordinate." });
+      const child = await createCustomAgent(base, orgId, "writer", { name: "Writer", instructions: "Write." });
+      await db.prepare(`INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES('self-hosted',?,?,'user','lost@example.test','Lost','none')`).bind(workspaceId, child.id).run();
+      const ownerConversation = await scoped("owner@example.test", "client-thread");
+      const lostConversation = await scoped("lost@example.test", "client-thread");
+      const childConversation = `delegation:${"b".repeat(40)}`;
+      const delegationFor = (conversationId: string) => ({
+        id: delegationId, conversationId, parentExecutionId: "exec_1", childEmployeeId: child.id, childConversationId: childConversation,
+        status: "completed", task: "Draft the summary.", lineage: { hop: 1, rootExecutionId: "exec_1", path: [parent.id, child.id] },
+        permissionCeiling: ["read"], result: "Summary drafted.", createdAt: 10, updatedAt: 20,
+      });
+      const fetched: string[] = [];
+      const namespace = {
+        idFromName: (name: string) => ({ name }),
+        get: (id: { name: string }) => ({
+          fetch: async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            fetched.push(`${id.name}${url.pathname}`);
+            const conversationId = url.searchParams.get("conversationId");
+            if (url.pathname.endsWith("/delegation/messages")) {
+              return id.name.endsWith(`:${child.id}`) && conversationId === childConversation ? Response.json({ messages: childMessages }) : Response.json({ messages: [] });
+            }
+            const record = [ownerConversation, lostConversation].includes(conversationId ?? "") && url.searchParams.get("delegationId") === delegationId && id.name.endsWith(`:${parent.id}`)
+              ? delegationFor(conversationId ?? "")
+              : null;
+            return record ? Response.json({ delegation: record }) : Response.json({ error: "Not found." }, { status: 404 });
+          },
+        }),
+      };
+      const env = { ...base, EmployeeRuntime: namespace } as unknown as Env;
+      const authFor = (userId: string, auth: { workspaceId: string; orgId: string } = { workspaceId, orgId }) => ({
+        orgId: auth.orgId, principal: null, workspace: { workspaceId: auth.workspaceId, userId, role: "member" as const, version: 1, joinedAt: 1 },
+      });
+      const read = (userId: string, query = `delegationId=${delegationId}&conversationId=client-thread`, agentId = parent.id) =>
+        handleEmployeeRuntimeRequest(new Request(`https://x/api/custom-agents/${agentId}/runtime/delegation?${query}`), env, authFor(userId), agentId, "delegation");
+      return { env, parent, child, read, fetched, authFor, orgId };
+    }
+
+    it("returns the delegation and only its child messages to the owner of the parent conversation", async () => {
+      const { read, parent, child } = await fixture();
+      const response = await read("owner@example.test");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        delegation: {
+          id: delegationId, status: "completed", hop: 1, maxHops: EMPLOYEE_DELEGATION_MAX_HOPS, task: "Draft the summary.", permissionCeiling: ["read"],
+          result: "Summary drafted.", createdAt: 10, updatedAt: 20,
+          asker: { employeeId: parent.id, name: "Lead" },
+          target: { employeeId: child.id, name: "Writer", archived: false },
+        },
+        messages: childMessages,
+      });
+    });
+
+    it("refuses the owner once they lose view access to the child employee, with the not-found body", async () => {
+      const { read } = await fixture();
+      const refused = await read("lost@example.test");
+      const missing = await read("lost@example.test", `delegationId=del_${"f".repeat(24)}&conversationId=client-thread`);
+      expect(refused.status).toBe(404);
+      expect(await refused.json()).toEqual(await missing.json());
+    });
+
+    it("answers another workspace member 404 with the same body as a missing delegation", async () => {
+      const { read, fetched } = await fixture();
+      const other = await read("other@example.test");
+      const missing = await read("owner@example.test", `delegationId=del_${"f".repeat(24)}&conversationId=client-thread`);
+      expect(other.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(await other.json()).toEqual(await missing.json());
+      expect(fetched.filter((entry) => entry.endsWith("/delegation/messages"))).toEqual([]);
+    });
+
+    it("answers a caller from another workspace 404 without reaching either runtime object", async () => {
+      const { env, parent, fetched } = await fixture();
+      const foreignWorkspace = `ws_${"d".repeat(24)}`;
+      await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspaces(tenant_id,workspace_id,name,version,created_at) VALUES('self-hosted',?,?,1,1)`).bind(foreignWorkspace, "Elsewhere").run();
+      await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) VALUES('self-hosted',?,?,'member','active',1,1)`).bind(foreignWorkspace, "owner@example.test").run();
+      const response = await handleEmployeeRuntimeRequest(
+        new Request(`https://x/api/custom-agents/${parent.id}/runtime/delegation?delegationId=${delegationId}&conversationId=client-thread`),
+        env,
+        { orgId: `team:${foreignWorkspace}`, principal: null, workspace: { workspaceId: foreignWorkspace, userId: "owner@example.test", role: "member", version: 1, joinedAt: 1 } },
+        parent.id,
+        "delegation",
+      );
+      expect(response.status).toBe(404);
+      expect(fetched).toEqual([]);
+    });
+
+    it("answers a non-existent delegation, employee, or malformed id with one 404 body", async () => {
+      const { read } = await fixture();
+      const bodies = await Promise.all([
+        read("owner@example.test", `delegationId=del_${"0".repeat(24)}&conversationId=client-thread`),
+        read("owner@example.test", `delegationId=not-an-id&conversationId=client-thread`),
+        read("owner@example.test", `conversationId=client-thread`),
+        read("owner@example.test", undefined, "agent_missing"),
+      ]);
+      for (const response of bodies) expect(response.status).toBe(404);
+      const texts = await Promise.all(bodies.map((response) => response.text()));
+      expect(new Set(texts).size).toBe(1);
+    });
+
+    it("rejects writes and is reachable only through GET", async () => {
+      const { env, parent, authFor } = await fixture();
+      const response = await handleEmployeeRuntimeRequest(
+        new Request(`https://x/api/custom-agents/${parent.id}/runtime/delegation?delegationId=${delegationId}`, { method: "POST" }),
+        env, authFor("owner@example.test"), parent.id, "delegation",
+      );
+      expect(response.status).toBe(405);
+    });
   });
 
 });

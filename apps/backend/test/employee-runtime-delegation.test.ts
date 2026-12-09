@@ -222,6 +222,46 @@ describe("EmployeeRuntime agent delegation", () => {
     expect(childMessages[0]?.conversation_id).not.toContain("owner@example.test");
   });
 
+  it("serves one delegation by id inside its parent conversation and only the child's delegated messages", async () => {
+    const { parent, instances, databases } = fixture();
+    const child = instances.get("employee-runtime:self-hosted:emp-child");
+    if (!child) throw new Error("child runtime missing");
+    const tools = await turnAndTools(parent);
+    const result = await requiredTool(tools, "delegate_agent").execute({
+      description: "research specialist", task: "Compare two vendors.", permissions: ["mcp:shiba:one"],
+    } as never, options) as { delegationId: string };
+    const get = (runtime: EmployeeRuntime, path: string, query: Record<string, string | undefined>) =>
+      runtime.onRequest(new Request(`https://do/internal/employee-runtime/${path}?${new URLSearchParams(Object.entries(query).flatMap(([key, value]) => value === undefined ? [] : [[key, value]]))}`));
+
+    const found = await get(parent, "delegation", { conversationId: "default", delegationId: result.delegationId });
+    expect(found.status).toBe(200);
+    const { delegation } = await found.json() as { delegation: { id: string; childConversationId: string; childEmployeeId: string } };
+    expect(delegation).toMatchObject({ id: result.delegationId, childEmployeeId: "emp-child" });
+
+    for (const query of [
+      { conversationId: "another-conversation", delegationId: result.delegationId },
+      { conversationId: "default", delegationId: "del_000000000000000000000000" },
+      { delegationId: result.delegationId },
+      { conversationId: "default" },
+    ]) {
+      const missing = await get(parent, "delegation", query);
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toEqual({ error: "Not found." });
+    }
+
+    const messages = await get(child, "delegation/messages", { conversationId: delegation.childConversationId });
+    expect(messages.status).toBe(200);
+    const body = await messages.json() as { messages: Array<Record<string, unknown>> };
+    expect(body.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(Object.keys(body.messages[0] ?? {}).sort()).toEqual(["content", "createdAt", "id", "role"]);
+
+    requiredDb(databases, "emp-child").prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES('msg_private','default','user','private chat',1)`).run();
+    for (const conversationId of ["default", "delegation:nothexnothexnothexnothexnothexnothexnoth", ""]) {
+      const refused = await get(child, "delegation/messages", { conversationId });
+      expect(refused.status).toBe(404);
+    }
+  });
+
   it("refuses permission widening with the required blocked lines and does not invoke the child", async () => {
     const { parent, databases } = fixture();
     const tools = await turnAndTools(parent);
