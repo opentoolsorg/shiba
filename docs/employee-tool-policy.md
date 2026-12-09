@@ -53,6 +53,15 @@ An external tool's level is read from its reviewed effect: `Ask` (each call wait
 
 **Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. The address always names the selected employee: the editor writes `employee=<id>` when it opens, adds a history entry when the selector changes, and follows Back and Forward, so a reload or history step shows, and saves to, the same employee. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
 
+## Employee page: app assignments
+
+The Tools tab also lists the employee's app grants, beside the MCP section. It adds no grant model and writes nothing.
+
+- **Personal workspace:** the active `integrations.search_actions` (Discover) and `integrations.execute` (Execute with approval) grants from the same policy response, grouped by app, each beside the state of the owner's own connection read from `GET /api/integrations/provider/connections?includeUnavailable=1`: Connected, Not connected, Needs reconnecting (with the provider's reason), Several accounts (a grant cannot choose between accounts), or Unknown when the connection read fails. The policy response does not carry the connection generation a grant was made against, so a replaced personal connection is not reported as stale here.
+- **Team workspace:** the shared-account grants the viewing member holds for this employee, from `GET /api/workspace-integrations/employees/:employeeId/grants` (see `docs/workspace-integrations.md`). Status shows Ready, Needs reconnecting, Connection replaced (grant stale), Employee changed or Authority changed. Other members' grants are not listed. "Open shared accounts" goes to the existing grant editor.
+
+Connected is not permitted: a connected app runs only what a grant allows, and every execute still waits for exact-payload approval.
+
 ## Paused runs waiting on an app account
 
 An app call refused because the account is missing, replaced or no longer ready pauses the run instead of ending the turn. The Worker stores one `run_connection_pauses` row (migration `0080`) keyed by run, action and argument hash, and adds one `connect_app` block so the dashboard chat shows a Connect card. The row freezes only the request: run, owner, workspace, employee version, capability, action, resource and exact arguments. It is never a permission.

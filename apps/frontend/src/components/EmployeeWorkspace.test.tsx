@@ -67,7 +67,7 @@ describe("EmployeeWorkspace", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
     expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
-    await waitFor(() => expect(fetchMock).not.toHaveBeenCalled());
+    await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
   });
 

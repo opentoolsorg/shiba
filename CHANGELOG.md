@@ -22,6 +22,12 @@ How to use this file:
   `?tab=employee-tools&employee=<id>` link does the same. Tool policy now keeps the
   selected employee in the address, so a reload, Back or Forward shows and saves
   to the same employee. The list reads existing grants and adds no permission.
+- The employee page's Tools tab lists the employee's app grants. Personal
+  workspaces show tool-policy app grants beside each connection's state; team
+  workspaces show the shared-account grants the viewing member holds for the
+  employee, read from the new read-only
+  `GET /api/workspace-integrations/employees/:id/grants`. It lists only the
+  viewer's own grants, returns no credential, and grants nothing.
 - Completed runs can be saved as compiled skill drafts from the dashboard. The
   compile preview parameterizes user-specific values, removes credential-shaped
   values before storage, and saves only a draft that still needs review,
