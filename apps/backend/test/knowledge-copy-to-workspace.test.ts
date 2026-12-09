@@ -24,7 +24,7 @@ vi.mock("../src/org-request-auth.js", () => ({
 
 const enc = (text: string) => new TextEncoder().encode(text);
 
-const control = { failQueue: false, rateLimit: null as null | { limit: (input: { key: string }) => Promise<{ success: boolean }> } };
+const control = { failQueue: false, beforeFailure: null as null | (() => void), rateLimit: null as null | { limit: (input: { key: string }) => Promise<{ success: boolean }> } };
 
 async function setup(options: { maxUploadBytes?: string } = {}) {
   const { database, sqlite } = customAgentD1();
@@ -32,7 +32,7 @@ async function setup(options: { maxUploadBytes?: string } = {}) {
   const queued: unknown[] = [];
   const env = {
     AGENT_AUDIT: database,
-    INGEST_QUEUE: { send: async (message: unknown) => { if (control.failQueue) throw new Error("queue down"); queued.push(message); } },
+    INGEST_QUEUE: { send: async (message: unknown) => { if (control.failQueue) { control.beforeFailure?.(); throw new Error("queue down"); } queued.push(message); } },
     ...(control.rateLimit ? { UPLOAD_RATE_LIMIT: control.rateLimit } : {}),
     ...(options.maxUploadBytes ? { FILES_MAX_UPLOAD_BYTES: options.maxUploadBytes } : {}),
     FILES: {
@@ -72,7 +72,7 @@ const rows = (ctx: Awaited<ReturnType<typeof setup>>, table: "files" | "notes") 
   (ctx.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
 
 describe("copy a personal file into the workspace", () => {
-  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.rateLimit = null; });
+  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.beforeFailure = null; control.rateLimit = null; });
 
   it("creates an independent workspace copy with the same name and leaves the original personal", async () => {
     const ctx = await setup();
@@ -165,7 +165,7 @@ describe("copy a personal file into the workspace", () => {
 });
 
 describe("copy a personal note into the workspace", () => {
-  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.rateLimit = null; });
+  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.beforeFailure = null; control.rateLimit = null; });
 
   it("creates an independent workspace note with the same title and body", async () => {
     const ctx = await setup();
@@ -208,7 +208,7 @@ describe("copy a personal note into the workspace", () => {
 });
 
 describe("repeated and failing copies", () => {
-  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.rateLimit = null; });
+  beforeEach(() => { state.userId = OWNER; control.failQueue = false; control.beforeFailure = null; control.rateLimit = null; });
 
   it("returns the existing file copy for repeated and concurrent requests", async () => {
     const ctx = await setup();
@@ -311,5 +311,31 @@ describe("repeated and failing copies", () => {
     state.workspaceId = "self-hosted";
     state.userId = PEER;
     expect((await handleFiles(post(`/api/files/${local.id}/copy-to-workspace`), ctx.env))?.status).toBe(404);
+  });
+
+  it("re-queues a repeat copy of an edited, pending copy with the copy's current object and version", async () => {
+    const ctx = await setup();
+    const original = await personalFile(ctx);
+    const { file: copy } = await (await handleFiles(post(`/api/files/${original.id}/copy-to-workspace`), ctx.env))!.json() as { file: { id: string } };
+    const edited = await updateTextFileContent(ctx.env, copy.id, { content: "edited copy", expectedVersion: 1 });
+    const repeat = await handleFiles(post(`/api/files/${original.id}/copy-to-workspace`), ctx.env);
+    expect(repeat?.status).toBe(200);
+    const message = (ctx.queued.at(-1) as { body: { sourceId: string; r2Key: string; version: number; sha256: string } }).body;
+    expect(message).toMatchObject({ sourceId: copy.id, r2Key: edited.r2Key, version: 2, sha256: edited.file.sha256 });
+    expect(new TextDecoder().decode(ctx.objects.get(message.r2Key))).toBe("edited copy");
+  });
+
+  it("does not let a losing dispatch failure overwrite a job that already finished", async () => {
+    const ctx = await setup();
+    const original = await personalFile(ctx);
+    control.failQueue = true;
+    control.beforeFailure = () => {
+      ctx.sqlite.prepare(`UPDATE files SET ingestion_state='done' WHERE scope='workspace'`).run();
+      ctx.sqlite.prepare(`UPDATE ingestion_jobs SET state='done'`).run();
+    };
+    const response = await handleFiles(post(`/api/files/${original.id}/copy-to-workspace`), ctx.env);
+    expect(response?.status).toBe(201);
+    expect(((await response!.json()) as { file: { ingestion: { state: string } } }).file.ingestion.state).toBe("done");
+    expect((ctx.sqlite.prepare(`SELECT state FROM ingestion_jobs`).get() as { state: string }).state).toBe("done");
   });
 });
