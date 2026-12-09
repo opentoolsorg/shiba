@@ -63,6 +63,15 @@ const FIELD_HINT = "mt-1 text-[12px] leading-5 text-[var(--muted-foreground-2)]"
 const INPUT = `mt-1.5 block w-full rounded-md border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] aria-[invalid=true]:border-[var(--destructive)] disabled:opacity-60 sm:text-sm ${FOCUS}`;
 const SECTION_TITLE = "text-sm font-semibold text-[var(--fg)]";
 const SECTION_DETAIL = "mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]";
+/** A provider message past this length is clamped to three lines behind a "Show full message" toggle. */
+const LONG_MESSAGE_CHARS = 280;
+
+/** What a failed provider list load tells the person, by HTTP status. */
+function providersLoadErrorMessage(status: number): string {
+  if (status === 401) return "Your session has expired. Sign in again to see your providers.";
+  if (status === 403) return "You don't have access to provider settings in this workspace.";
+  return `Unable to load providers (error ${status}). Try again.`;
+}
 
 function NewTabLabel({ children }: { children: string }): JSX.Element {
   return (
@@ -621,6 +630,9 @@ function ProviderRow({
     card.connection.message !== "" &&
     !(waiting && card.connection.signInKind === "claude-setup-token");
   const failedCheck = connected && card.connection.testOk === false;
+  // Provider messages are server text; a long one is clamped with a way back to the full text.
+  const [messageExpanded, setMessageExpanded] = useState(false);
+  const longMessage = (card.connection.message?.length ?? 0) > LONG_MESSAGE_CHARS;
 
   async function disconnect(): Promise<void> {
     const ok = await confirmAction({
@@ -727,18 +739,34 @@ function ProviderRow({
           </Menu>
         </div>
         {showRowMessage ? (
-          <p
-            data-testid={`provider-signin-message-${card.id}`}
-            className={`basis-full text-[13px] leading-5 sm:pl-12 ${
-              failedCheck || card.connection.phase === "failed"
-                ? "text-[var(--destructive)]"
-                : card.connection.phase === "disconnected"
-                  ? "text-[var(--muted-foreground-2)]"
-                  : "text-[var(--fg)]"
-            }`}
-          >
-            {card.connection.message}
-          </p>
+          <div className="min-w-0 basis-full sm:pl-12">
+            <p
+              id={`${panelId}-message`}
+              data-testid={`provider-signin-message-${card.id}`}
+              className={`break-words text-[13px] leading-5 ${
+                longMessage && !messageExpanded ? "line-clamp-3" : ""
+              } ${
+                failedCheck || card.connection.phase === "failed"
+                  ? "text-[var(--destructive)]"
+                  : card.connection.phase === "disconnected"
+                    ? "text-[var(--muted-foreground-2)]"
+                    : "text-[var(--fg)]"
+              }`}
+            >
+              {card.connection.message}
+            </p>
+            {longMessage ? (
+              <button
+                type="button"
+                aria-expanded={messageExpanded}
+                aria-controls={`${panelId}-message`}
+                onClick={() => setMessageExpanded((value) => !value)}
+                className={`mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] ${FOCUS}`}
+              >
+                {messageExpanded ? "Show less" : "Show full message"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {error ? (
           <p
@@ -1042,9 +1070,10 @@ export function ProvidersBoard({
     snapshot?.providers.filter((provider) => provider.connection.phase === "connected").length ?? 0;
   const total = snapshot?.providers.length ?? 0;
   const scopeCrumb = scope === "workspace" ? "Workspace" : "Personal";
+  // A default id with no matching card (for example a provider the deployment no longer
+  // offers) is not shown: a bare id beside "No model connected" contradicts the page.
   const defaultLabel = snapshot?.defaultProviderId
-    ? (snapshot.providers.find((provider) => provider.id === snapshot.defaultProviderId)?.label ??
-      snapshot.defaultProviderId)
+    ? (snapshot.providers.find((provider) => provider.id === snapshot.defaultProviderId)?.label ?? null)
     : null;
   const activeId = snapshot ? connectedTaskDefault(snapshot)?.id ?? null : null;
 
@@ -1222,7 +1251,7 @@ export function ProvidersView({
     const reload = attempt;
     void fetch("/api/providers", { cache: reload === 0 ? "default" : "no-store" })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Providers request failed: ${response.status}`);
+        if (!response.ok) throw new Error(providersLoadErrorMessage(response.status));
         const body = (await response.json()) as AcpProvidersSnapshot;
         // A body without a usable provider list would reach ProvidersBoard and
         // throw during render, taking the whole app tree down; fail into the

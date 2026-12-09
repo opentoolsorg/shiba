@@ -483,7 +483,7 @@ export function ConnectionsCard(): JSX.Element {
           onChange={(event) => setCredentialRef(event.target.value)}
           placeholder="Credential alias (never a key)"
           aria-label="Credential reference"
-          className="flex-1 min-w-[140px] font-mono bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 text-xs focus:border-[var(--accent-border)] placeholder-[var(--muted-foreground-3)]/60"
+          className="flex-1 min-w-[140px] font-mono placeholder:font-sans bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 text-xs focus:border-[var(--accent-border)] placeholder-[var(--muted-foreground-3)]/60"
         />
         <button
           type="button"
