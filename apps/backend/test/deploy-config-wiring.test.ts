@@ -119,6 +119,12 @@ describe("deploy config wiring", () => {
     }
   });
 
+  it("pins the production verification sender in both deploy paths", () => {
+    expect(WRANGLER).toContain('"BETTER_AUTH_VERIFICATION_FROM": "no-reply@tryshiba.dev"');
+    expect(ALCHEMY).toContain('BETTER_AUTH_VERIFICATION_FROM: "no-reply@tryshiba.dev"');
+    expect(ENV_TYPES).toContain("BETTER_AUTH_VERIFICATION_FROM?: string;");
+  });
+
   // P7 #6: flags missing from wrangler vars are wiped on every wrangler deploy.
   // d301d04 deliberately ships codex-subscription registered: the ROLE_MODEL_MAP
   // orchestrator pin routes through it.

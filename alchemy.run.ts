@@ -262,6 +262,7 @@ export const Worker = Cloudflare.Worker("Worker", {
     // Preview stages use their validated workers.dev host, never the live origin.
     WORKER_HOSTNAME: workerHost,
     BETTER_AUTH_URL: workerOrigin,
+    BETTER_AUTH_VERIFICATION_FROM: "no-reply@tryshiba.dev",
     ...(openDashboard && !isPreview ? { OPEN_DASHBOARD: "1" } : {}),
     ...(isPreview ? { SHIBA_PREVIEW_COMMIT: process.env.EXPECTED_HEAD ?? "" } : {}),
 
