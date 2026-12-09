@@ -1,7 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
-import config from "../../../tailwind.config";
 
 export function pointerClick(element: Element): void {
   const init = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1 };
@@ -13,7 +12,7 @@ export function pointerClick(element: Element): void {
 }
 
 export async function injectTailwindUtilities(markup: string): Promise<void> {
-  const result = await postcss([tailwindcss({ ...config, content: [{ raw: markup }], corePlugins: { preflight: false } })]).process("@tailwind utilities;", { from: undefined });
+  const result = await postcss([tailwindcss({ content: [{ raw: markup }], corePlugins: { preflight: false }, future: { hoverOnlyWhenSupported: true } })]).process("@tailwind utilities;", { from: undefined });
   const style = document.createElement("style");
   style.textContent = result.css;
   document.head.append(style);
