@@ -130,4 +130,16 @@ describe("WorkLeftPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search tasks" }));
     expect(onSearch).toHaveBeenCalledOnce();
   });
+
+  it("labels why a task is in Needs you", () => {
+    setup({ needsYou: [
+      { id: "r", title: "Pricing page", status: "in-review", reason: "In review" },
+      { id: "b", title: "Legal copy", status: "in-progress", reason: "Blocked" },
+      { id: "a", title: "Approve launch", status: "needs-approval" },
+    ] });
+    const needsYou = screen.getByRole("region", { name: "Needs you" });
+    expect(within(needsYou).getByRole("button", { name: "Pricing page In review" })).toBeDefined();
+    expect(within(needsYou).getByRole("button", { name: "Legal copy Blocked" })).toBeDefined();
+    expect(within(needsYou).getByRole("button", { name: "Approve launch" })).toBeDefined();
+  });
 });

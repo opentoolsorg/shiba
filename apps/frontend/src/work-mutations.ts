@@ -2,7 +2,8 @@
  *  create(title, patch?), update(id, patch), archive(id), comment(id, text), dismissError() }.
  *  Each mutation applies optimistically and resolves to the server task, or null on failure (rolled back, `error` set).
  *  Endpoints: POST /api/workspaces/:id/work {title, ...patch}; PATCH .../work/:taskId {patch};
- *  POST .../:taskId/archive; POST .../:taskId/comments {text}. All respond {task}.
+ *  POST .../:taskId/archive; POST .../:taskId/comments {text};
+ *  POST .../:taskId/decision {decision: "approve"} | {decision: "send-back", reason} (reviewer or admin only). All respond {task}.
  *  `tasks` merges server rows with local changes and excludes archived rows. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTeamWorkItems } from "./team-work-client";
@@ -47,6 +48,9 @@ export const updateTaskRequest = (ws: string, id: string, patch: WorkTaskPatch) 
   send(ws, `/${encodeURIComponent(id)}`, "PATCH", { patch });
 export const archiveTaskRequest = (ws: string, id: string) =>
   send(ws, `/${encodeURIComponent(id)}/archive`, "POST", {});
+export type TaskReviewDecision = { decision: "approve" } | { decision: "send-back"; reason: string };
+export const decideTaskReviewRequest = (ws: string, id: string, decision: TaskReviewDecision) =>
+  send(ws, `/${encodeURIComponent(id)}/decision`, "POST", decision);
 export const addCommentRequest = (ws: string, id: string, text: string) =>
   send(ws, `/${encodeURIComponent(id)}/comments`, "POST", { text });
 

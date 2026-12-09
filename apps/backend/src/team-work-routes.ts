@@ -15,7 +15,7 @@ import { signInternalRequest } from "./edge-identity.js";
 import type { Env } from "./env.js";
 import { isAuthorizedRequest, requireJsonContentType, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
 import {
-  archiveTeamWorkTask, commentTeamWorkTask, createTeamWorkTask, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, updateTeamWorkTask,
+  archiveTeamWorkTask, commentTeamWorkTask, createTeamWorkTask, decideTeamWorkTaskReview, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, updateTeamWorkTask,
   type TeamWorkActivityEntry, type TeamWorkTask, type TeamWorkTaskPriority, type TeamWorkTaskStatus,
 } from "./team-work-tasks-store.js";
 import { getTeamWorkspace, getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
@@ -41,7 +41,7 @@ export interface TeamWorkItemDto {
 }
 
 export const TEAM_WORK_LIMITS = { rooms: 20, tasks: 100, concurrentReads: 4 } as const;
-const ROUTE = /^\/api\/workspaces\/([^/]+)\/work(?:\/(task_[a-f0-9]{24})(?:\/(archive|comments))?)?$/;
+const ROUTE = /^\/api\/workspaces\/([^/]+)\/work(?:\/(task_[a-f0-9]{24})(?:\/(archive|comments|decision))?)?$/;
 const BODY_LIMIT = 32_768;
 const line = (max: number) => z.string().trim().min(1).max(max);
 const lines = z.array(line(500)).max(50);
@@ -56,6 +56,10 @@ const PATCH_FIELDS = z.object({
 }).partial();
 const CREATE_BODY = PATCH_FIELDS.extend({ title: line(200) }).strict();
 const COMMENT_BODY = z.object({ text: line(4000) }).strict();
+const DECISION_BODY = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("approve") }).strict(),
+  z.object({ decision: z.literal("send-back"), reason: line(2000) }).strict(),
+]);
 const PATCH_BODY = z.object({
   patch: PATCH_FIELDS.strict().refine((patch) => Object.keys(patch).length > 0, "Patch must change at least one field."),
 }).strict();
@@ -201,7 +205,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
-/** Workspace-owned tasks: any active member may create and edit; the actor comes from the session. */
+/** Workspace-owned tasks: any active member may create and edit; a reviewed task closes only by its reviewer or an admin. The actor comes from the session. */
 async function mutateTeamWork(request: Request, env: Env, workspaceId: string, taskId: string | undefined, action: string | undefined): Promise<Response> {
   const allowed = taskId === undefined || action !== undefined ? "POST" : "PATCH";
   if (request.method !== allowed) return json({ error: "Method not allowed." }, 405);
@@ -217,8 +221,15 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     let userId: string;
     try { userId = normalizeTeamWorkspaceEmail(identity); }
     catch { return json({ error: "Authenticated email identity required." }, 403); }
-    if (!await getTeamWorkspaceMembership(env, workspaceId, userId)) return json({ error: "Workspace membership required." }, 403);
+    const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
+    if (!membership) return action === "decision" ? missing() : json({ error: "Workspace membership required." }, 403);
+    const authority = { admin: membership.role === "owner" || membership.role === "admin" };
     const actorId = humanActorId(userId), body = await readJson(request);
+    if (action === "decision") {
+      const task = await decideTeamWorkTaskReview(env, workspaceId, taskId ?? "", actorId, parse(DECISION_BODY, body), authority);
+      await publishTask(env, workspaceId, task, "task.updated", userId);
+      return json({ task: storedItem(task) });
+    }
     if (action === "archive") {
       const task = await archiveTeamWorkTask(env, workspaceId, taskId ?? "", actorId);
       await publishTask(env, workspaceId, task, "task.updated", userId);
@@ -237,7 +248,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
       }
     }
     if (taskId !== undefined) {
-      const updated = await updateTeamWorkTask(env, workspaceId, taskId, actorId, { title, ...fields });
+      const updated = await updateTeamWorkTask(env, workspaceId, taskId, actorId, { title, ...fields }, authority);
       void upsertWorkspaceSearchDoc(env, workspaceId, updated.taskId, "task", updated.title, updated.objective ?? "", updated.updatedAt);
       await publishTask(env, workspaceId, updated, "task.updated", userId);
       return json({ task: storedItem(updated) });
@@ -247,7 +258,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     const parent = fields.parentId ? await getTeamWorkTask(env, workspaceId, fields.parentId) : null;
     if (fields.parentId && (!parent || parent.archived)) return json({ error: "Parent task not found." }, 400);
     const created = await createTeamWorkTask(env, workspaceId, actorId, title ?? "");
-    const task = Object.keys(fields).length ? await updateTeamWorkTask(env, workspaceId, created.taskId, actorId, fields) : created;
+    const task = Object.keys(fields).length ? await updateTeamWorkTask(env, workspaceId, created.taskId, actorId, fields, authority) : created;
     void upsertWorkspaceSearchDoc(env, workspaceId, task.taskId, "task", task.title, task.objective ?? "", task.updatedAt);
     await publishTask(env, workspaceId, task, "task.created", userId);
     return json({ task: storedItem(task) }, 201);
