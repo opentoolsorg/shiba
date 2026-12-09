@@ -8,7 +8,24 @@ afterEach(() => {
 });
 
 import { CustomAgentsView, type CustomAgentWire, useCustomAgentOptions } from "./CustomAgentsView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
 import { createAgentThread } from "../agent-threads";
+
+/** The hire form is its own screen, opened from the roster header. */
+const hire = () => fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+/** Opens a card's ⋯ menu, where Edit, Archive/Restore and Delete live. */
+async function openCardMenu(employeeName: string) {
+  const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
+  trigger.focus();
+  await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+}
+async function chooseCardAction(employeeName: string, action: string) {
+  await openCardMenu(employeeName);
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: action })); });
+}
+async function closeCardMenu() {
+  await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }); });
+}
 
 describe("CustomAgentsView", () => {
   it.each(["view", "chat", "manage", "error"])("gates profile settings with the access endpoint's %s level", async (level) => {
@@ -22,14 +39,18 @@ describe("CustomAgentsView", () => {
       return Response.json({ agents: [agent] });
     }));
     render(<CustomAgentsView workspaceId={`ws_${"a".repeat(24)}`} onStartThread={vi.fn()} />);
-    const edit = await screen.findByRole("button", { name: "Edit employee" }) as HTMLButtonElement;
-    await waitFor(() => expect(edit.disabled).toBe(level !== "manage"));
-    expect((screen.getByRole("button", { name: "Archive employee Finance" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
-    expect((screen.getByRole("button", { name: "Delete employee" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
-    fireEvent.click(screen.getByRole("button", { name: "View profile Finance" }));
-    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(level !== "manage");
-    fireEvent.click(edit);
-    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(level === "manage" ? "Finance" : "");
+    fireEvent.click(await screen.findByRole("button", { name: "View profile Finance" }));
+    const editProfile = screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement;
+    await waitFor(() => expect(editProfile.disabled).toBe(level !== "manage"));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    await openCardMenu("Finance");
+    const edit = screen.getByRole("menuitem", { name: "Edit employee" });
+    expect(edit.hasAttribute("data-disabled")).toBe(level !== "manage");
+    expect(screen.getByRole("menuitem", { name: "Archive employee" }).hasAttribute("data-disabled")).toBe(level !== "manage");
+    expect(screen.getByRole("menuitem", { name: "Delete employee" }).hasAttribute("data-disabled")).toBe(level !== "manage");
+    await act(async () => { fireEvent.click(edit); });
+    if (level === "manage") expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Finance");
+    else expect(screen.queryByLabelText("Name")).toBeNull();
   });
   it("searches persisted employee defaults and opens a profile without mutating it", async () => {
     const agents: CustomAgentWire[] = [
@@ -45,18 +66,20 @@ describe("CustomAgentsView", () => {
     expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(within(roster).getByRole("button", { name: "View profile Release reviewer" }));
     const profile = screen.getByRole("region", { name: "Release reviewer overview" });
-    expect(document.activeElement).toBe(profile);
+    expect(document.activeElement).toBe(within(profile).getByRole("heading", { level: 1, name: "Release reviewer" }));
     expect(within(profile).getByText("Inspect changes before publication.")).toBeTruthy();
     expect(within(profile).getByText("https://github.com/example/release")).toBeTruthy();
     expect(within(profile).getByText("Saved profile · v3")).toBeTruthy();
     expect(request.mock.calls.every((call) => !call[1]?.method)).toBe(true);
-    fireEvent.click(within(profile).getByRole("button", { name: "Close profile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
     expect(screen.queryByRole("region", { name: "Release reviewer overview" })).toBeNull();
-    expect(document.activeElement).toBe(within(roster).getByRole("button", { name: "View profile Release reviewer" }));
+    const returned = screen.getByRole("list", { name: "Saved employees" });
+    expect(within(returned).getAllByRole("listitem")).toHaveLength(1);
+    expect(document.activeElement).toBe(within(returned).getByRole("button", { name: "View profile Release reviewer" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "unknown" } });
     expect(screen.getByText("No employees match your search.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
-    expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("brings the name field into focus for Hire employee and look starters", async () => {
@@ -82,6 +105,7 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", request);
     render(<CustomAgentsView modelSuggestions={["google/gemini-2.5-pro"]} />);
     await screen.findByText("No employees");
+    hire();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "My dog" } });
     fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Review project notes." } });
     fireEvent.change(screen.getByLabelText("Coding model"), { target: { value: "google/gemini-2.5-pro" } });
@@ -91,7 +115,7 @@ describe("CustomAgentsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await waitFor(() => expect(saved?.config).toMatchObject({ look: { eyes: "sleepy" }, codingModel: "google/gemini-2.5-pro", model: "@cf/test/chat-model", defaultRepoUrl: "https://github.com/example/project" }));
     expect(saved?.config).not.toHaveProperty("mascotPreset");
-    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("My dog", "Edit employee");
     expect(screen.getByRole("button", { name: "Sleepy" }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByLabelText("Coding model") as HTMLInputElement).value).toBe("google/gemini-2.5-pro");
     expect((screen.getByLabelText("Conversation model") as HTMLInputElement).value).toBe("@cf/test/chat-model");
@@ -104,7 +128,7 @@ describe("CustomAgentsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved?.config.look).toMatchObject({ eyes: "sleepy", acc: "wrench" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("My dog", "Edit employee");
     fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved?.config).not.toHaveProperty("look"));
@@ -148,8 +172,7 @@ describe("CustomAgentsView", () => {
     });
     vi.stubGlobal("fetch", request);
     render(<CustomAgentsView actorId={self.userId} />);
-    const card = (await screen.findByRole("button", { name: "View profile Support assistant" })).closest("li")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Support assistant", "Edit employee");
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).getByRole("option", { selected: true }).textContent).toBe(initialLabel);
     expect(within(picker).queryByRole("option", { name: "Support assistant (general)" })).toBeNull();
@@ -167,6 +190,7 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
+    hire();
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).getByRole("option", { name: "No manager", selected: true })).toBeTruthy();
     expect(within(picker).queryByRole("option", { name: "Directly to you" })).toBeNull();
@@ -176,6 +200,7 @@ describe("CustomAgentsView", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView actorId="default" />);
     await screen.findByText("No employees");
+    hire();
     const picker = screen.getByRole("combobox", { name: "Reports to" });
     expect(within(picker).queryByRole("option", { name: "Directly to you" })).toBeNull();
   });
@@ -199,6 +224,7 @@ describe("CustomAgentsView", () => {
       });
       vi.stubGlobal("fetch", request);
       render(<CustomAgentsView actorId={self.userId} draftScope={scope} />);
+      hire();
       const picker = screen.getByRole("combobox", { name: "Reports to" });
       await within(picker).findByRole("option", { name: employeeLabel, selected: true });
       fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
@@ -268,7 +294,8 @@ describe("CustomAgentsView", () => {
       { id: "b", name: "Build another project", agentName: "web:user:b", updatedAt: 2, metadata: { customAgentId: "ag-2" } },
       { id: "c", name: "Generic conversation", agentName: "web:user:c", updatedAt: 3 },
     ]} onOpenThread={onOpenThread} />);
-    const thread = await screen.findByRole("button", { name: /Review authentication/ });
+    fireEvent.click(await screen.findByRole("button", { name: "View profile Reviewer" }));
+    const thread = within(screen.getByRole("list", { name: "Reviewer threads" })).getByRole("button", { name: /Review authentication/ });
     expect(screen.queryByText("Build another project")).toBeNull();
     expect(screen.queryByText("Generic conversation")).toBeNull();
     fireEvent.click(thread);
@@ -281,8 +308,8 @@ describe("CustomAgentsView", () => {
       config: { name: "Reviewer", instructions: "Review carefully.", harness: "codex" },
     }] })));
     render(<CustomAgentsView onOpenThread={vi.fn()} threadsUnavailable />);
-    await screen.findByText("Reviewer");
-    expect(screen.getByText(/Thread history is unavailable/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "View profile Reviewer" }));
+    expect(within(screen.getByRole("region", { name: "Reviewer overview" })).getByText(/Thread history is unavailable/)).toBeTruthy();
     expect(screen.queryByText("No threads yet.")).toBeNull();
   });
 
@@ -296,7 +323,7 @@ describe("CustomAgentsView", () => {
     let finish!: () => void;
     const onStartThread = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    const start = await screen.findByRole("button", { name: "Launch employee Reviewer" });
+    const start = await screen.findByRole("button", { name: "Chat with Reviewer" });
     fireEvent.click(start);
     fireEvent.click(start);
     expect(onStartThread).toHaveBeenCalledOnce();
@@ -314,9 +341,9 @@ describe("CustomAgentsView", () => {
     }] })));
     const onStartThread = vi.fn().mockRejectedValueOnce(new Error("Session limit reached")).mockResolvedValue(undefined);
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Launch employee Reviewer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chat with Reviewer" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Session limit reached"));
-    fireEvent.click(screen.getByRole("button", { name: "Launch employee Reviewer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat with Reviewer" }));
     await waitFor(() => expect(onStartThread).toHaveBeenCalledTimes(2));
   });
 
@@ -350,10 +377,14 @@ describe("CustomAgentsView", () => {
     await waitFor(() => {
       expect(screen.getByText("Reviewer")).toBeTruthy();
     });
-    expect(screen.getByText(/reviewer/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View profile Reviewer" }));
+    expect(within(screen.getByRole("region", { name: "Reviewer overview" })).getByText(/reviewer/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    hire();
     expect(screen.getByRole("button", { name: "Create employee" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Reviewer", "Edit employee");
     expect(screen.getByDisplayValue("Reviewer")).toBeTruthy();
   });
 
@@ -401,6 +432,7 @@ describe("CustomAgentsView", () => {
     expect(savedSession).toMatchObject({ metadata: { customAgentId: "research-1" }, id: "research-session" });
 
     view.rerender(<CustomAgentsView {...props} threads={[savedSession!]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "View profile Research bot" }));
     const thread = within(screen.getByRole("list", { name: "Research bot threads" })).getByRole("button", { name: /Research bot/ });
     fireEvent.click(thread);
     expect(onOpenThread).toHaveBeenCalledWith("research-session");
@@ -415,12 +447,12 @@ describe("CustomAgentsView", () => {
     }] })));
     const onStartThread = vi.fn(() => request);
     render(<CustomAgentsView onStartThread={onStartThread} />);
-    const launch = await screen.findByRole("button", { name: "Launch employee Research bot" });
+    const launch = await screen.findByRole("button", { name: "Chat with Research bot" });
     fireEvent.click(launch);
     fireEvent.click(launch);
     expect(onStartThread).toHaveBeenCalledOnce();
     release();
-    await waitFor(() => expect((screen.getByRole("button", { name: "Launch employee Research bot" }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Chat with Research bot" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("shows a skeleton, then an error with retry", async () => {
@@ -453,6 +485,7 @@ describe("CustomAgentsView", () => {
     await waitFor(() => {
       expect(screen.getByText("No employees")).toBeTruthy();
     });
+    hire();
     const createBtn = screen.getByRole("button", { name: "Create employee" });
     expect(createBtn.hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Reviewer" } });
@@ -479,11 +512,13 @@ describe("CustomAgentsView", () => {
       };
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<CustomAgentsView />);
+    render(<><CustomAgentsView /><ConfirmHost /></>);
     await waitFor(() => expect(screen.getByText("Reviewer")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Delete employee" }));
-    expect(screen.getByRole("button", { name: "Confirm delete employee" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete employee" }));
+    await chooseCardAction("Reviewer", "Delete employee");
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("Delete Reviewer?")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Delete employee" }));
     await waitFor(() => {
       expect(screen.getByText("Employee deleted.")).toBeTruthy();
     });
@@ -611,25 +646,29 @@ describe("account-scoped employee directory", () => {
       throw new Error(`Unexpected request: ${String(path)}`);
     });
     vi.stubGlobal("fetch", fetcher);
-    const view = render(<CustomAgentsView actorId="a@example.test" workspaceId={scopeWorkspace} />);
+    const view = render(<><CustomAgentsView actorId="a@example.test" workspaceId={scopeWorkspace} /><ConfirmHost /></>);
     await screen.findByText("Old employee");
-    await waitFor(() => expect((screen.getByRole("button", { name: "Edit employee" }) as HTMLButtonElement).disabled).toBe(false));
+    await openCardMenu("Old employee");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Edit employee" }).hasAttribute("data-disabled")).toBe(false));
+    await closeCardMenu();
     if (operation === "create") {
+      hire();
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Old saved employee" } });
       fireEvent.change(screen.getByRole("textbox", { name: /instructions|description/i }), { target: { value: "Old private draft" } });
       fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     } else if (operation === "save") {
-      fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
+      await chooseCardAction("Old employee", "Edit employee");
       fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Old saved employee" } });
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     } else if (operation === "archive") {
-      fireEvent.click(screen.getByRole("button", { name: "Archive employee Old employee" }));
+      await chooseCardAction("Old employee", "Archive employee");
     } else {
-      fireEvent.click(screen.getByRole("button", { name: "Delete employee" }));
-      fireEvent.click(screen.getByRole("button", { name: "Confirm delete employee" }));
+      await chooseCardAction("Old employee", "Delete employee");
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete employee" }));
+      await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
     }
     currentActor = "b";
-    view.rerender(<CustomAgentsView actorId="b@example.test" workspaceId={scopeWorkspace} />);
+    view.rerender(<><CustomAgentsView actorId="b@example.test" workspaceId={scopeWorkspace} /><ConfirmHost /></>);
     expect(screen.queryByText("Old employee")).toBeNull();
     expect(screen.queryByDisplayValue("Old private draft")).toBeNull();
     await screen.findByText("Current account employee");
@@ -744,7 +783,7 @@ describe("account-scoped employee directory", () => {
       assigneeKind: "agent" as const, assigneeActorId: "agent:old-2", status: "todo" as const, updatedAt: 100,
     };
     render(<CustomAgentsView workspaceId={designWorkspace} sharedTasks={[task]} onUpdateSharedTask={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Archived employees" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Archived" }));
     const restore = await screen.findByRole("button", { name: "Restore employee Archived Helper" });
     await waitFor(() => expect(restore).toHaveProperty("disabled", false));
     fireEvent.click(restore);
@@ -765,7 +804,7 @@ describe("account-scoped employee directory", () => {
     };
     const onUpdateSharedTask = vi.fn();
     render(<CustomAgentsView workspaceId={designWorkspace} sharedTasks={[task]} onUpdateSharedTask={onUpdateSharedTask} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Archived employees" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Archived" }));
     fireEvent.click(await screen.findByRole("button", { name: "View profile Archived Helper" }));
     const queue = await screen.findByRole("region", { name: "Archived Helper task queue" });
     const select = await within(queue).findByLabelText("Reassign Archived queue task");
@@ -823,7 +862,7 @@ describe("employee directory and hire design", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: roster })));
     render(<CustomAgentsView />);
     const list = await screen.findByRole("list", { name: "Saved employees" });
-    expect(screen.getByText("3 of 3 saved employees")).toBeTruthy();
+    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
     const filter = screen.getByLabelText("Filter by role") as HTMLSelectElement;
     // Only roles a saved employee carries are offered, once each, in roster order.
     expect([...filter.options].map((option) => option.textContent)).toEqual(["All roles", "Engineering", "Finance"]);
@@ -831,7 +870,7 @@ describe("employee directory and hire design", () => {
     fireEvent.change(filter, { target: { value: "finance" } });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(within(list).queryByRole("button", { name: "View profile Builder" })).toBeNull();
-    expect(screen.getByText("2 of 3 saved employees")).toBeTruthy();
+    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
 
     // Search narrows inside the chosen role; clearing resets both controls.
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "codex" } });
@@ -840,7 +879,7 @@ describe("employee directory and hire design", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "builder" } });
     expect(screen.getByText("No employees match your search.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
-    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(3);
     expect(filter.value).toBe("all");
   });
 
@@ -885,8 +924,15 @@ describe("employee directory and hire design", () => {
     const boundaries = within(screen.getByRole("region", { name: "Auditor overview" })).getByRole("complementary", { name: "Boundaries" });
     expect(within(boundaries).getByText(/available for personal employee profiles only/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: /employee tool policy/ })).toBeNull();
-    // The Boundaries card, the workflow tools note and the hire stage say it; none links to a personal-only page.
-    expect(screen.getAllByText(/available for personal employee profiles only/)).toHaveLength(3);
+    // The Boundaries card and the workflow tools note say it on the profile...
+    expect(screen.getAllByText(/available for personal employee profiles only/)).toHaveLength(2);
+    // ...and the hire stage says it on the hire screen. None links to a personal-only page.
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    hire();
+    const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
+    expect(within(stage).getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
+    expect(screen.getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /employee tool policy/ })).toBeNull();
   });
 
   it("shows the personal tool-access setup CTA after hiring without granting access", async () => {
@@ -902,6 +948,7 @@ describe("employee directory and hire design", () => {
     }));
     render(<CustomAgentsView onOpenToolPolicy={onOpenToolPolicy} />);
     await screen.findByText("No employees");
+    hire();
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Define the role");
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Set boundaries");
     expect(screen.getByRole("list", { name: "Hire steps" }).textContent).toContain("Review the hire");
@@ -921,6 +968,7 @@ describe("employee directory and hire design", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
+    hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     expect(within(stage).getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
     expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
@@ -955,14 +1003,15 @@ describe("employee directory and hire design", () => {
     }));
     render(<CustomAgentsView workspaceId={designWorkspace} connections={[{ id: "conn-1", label: "Team OpenAI", status: "ready" } as never]} />);
     await screen.findByText("No employees");
+    expect(screen.queryByRole("heading", { name: "Define the role" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     expect(screen.getByRole("heading", { name: "Define the role" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Set boundaries" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Review the hire" })).toBeTruthy();
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.getByText("Step 3 of 3")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     const review = screen.getByRole("heading", { name: "Review the hire" }).closest("section") as HTMLElement;
     expect(within(review).getByText("Not named yet · Custom")).toBeTruthy();
     expect(within(review).getByText("None required")).toBeTruthy();
@@ -1006,7 +1055,12 @@ describe("employee directory and hire design", () => {
     }));
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
-    const picker = screen.getByRole("group", { name: "Avatar" });
+    hire();
+    const customize = screen.getByText("Customize").closest("details") as HTMLDetailsElement;
+    expect(customize.open).toBe(false);
+    fireEvent.click(screen.getByText("Customize"));
+    expect(customize.open).toBe(true);
+    const picker = within(customize).getByRole("group", { name: "Avatar" });
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(picker.querySelector('svg.shiba-agent-mascot[data-eyes="sleepy"]')).toBeTruthy();
     expect(formPreview()?.getAttribute("data-eyes")).toBe("sleepy");
@@ -1048,7 +1102,8 @@ describe("employee directory and hire design", () => {
     fireEvent.click(within(profile).getByRole("button", { name: "Edit profile" }));
     expect(formPreview()?.getAttribute("data-eyes")).toBe("code");
     expect(formPreview()?.getAttribute("data-color")).toBe("#2c3e6b");
-    expect(screen.getByText(/saved avatar, which takes precedence over the look above/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Customize"));
+    expect(within(screen.getByText("Customize").closest("details") as HTMLElement).getByText(/saved avatar, which takes precedence over this look/)).toBeTruthy();
     // Picking a look while a saved avatar exists does not repaint the preview...
     fireEvent.click(screen.getByRole("button", { name: "Sleepy" }));
     expect(formPreview()?.getAttribute("data-eyes")).toBe("code");
@@ -1067,26 +1122,30 @@ describe("employee directory and hire design", () => {
     render(<CustomAgentsView />);
     await screen.findByRole("list", { name: "Saved employees" });
     expect(screen.queryByText(/saved avatar, which takes precedence/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Writer", "Edit employee");
     expect(screen.queryByText(/saved avatar, which takes precedence/)).toBeNull();
   });
 
-  it("filters the directory by department chips with real counts and opens a workspace", async () => {
+  it("finds employees by department with real counts and opens a workspace", async () => {
     const mk = (id: string, name: string, department: "finance" | "engineering"): CustomAgentWire => ({ id, slug: id, version: 1, config: { name, instructions: "Work.", harness: "opencode", department } });
     stubWorkspaceDirectory([mk("a", "Ledger", "finance"), mk("b", "Tally", "finance"), mk("c", "Builder", "engineering")]);
     const onOpenWorkspace = vi.fn();
     render(<CustomAgentsView onOpenWorkspace={onOpenWorkspace} />);
     await screen.findByText("Ledger");
-    const chips = screen.getByRole("group", { name: "Filter by department" });
-    expect(within(chips).getByRole("button", { name: "All (3)" })).toBeTruthy();
-    expect(within(chips).getByRole("button", { name: "finance (2)" })).toBeTruthy();
-    fireEvent.click(within(chips).getByRole("button", { name: "engineering (1)" }));
-    expect(screen.getByRole("heading", { name: "Department: engineering (1)" })).toBeTruthy();
+    // One role filter only: departments are found through search, not a second row of chips.
+    expect(screen.queryByRole("group", { name: "Filter by department" })).toBeNull();
+    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
+    const search = screen.getByRole("searchbox", { name: "Search employees" });
+    fireEvent.change(search, { target: { value: "finance" } });
+    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
+    expect(screen.queryByText("Builder")).toBeNull();
+    fireEvent.change(search, { target: { value: "engineering" } });
+    expect(screen.getByText("1 of 3 saved")).toBeTruthy();
     expect(screen.queryByText("Ledger")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open workspace Builder" }));
     expect(onOpenWorkspace).toHaveBeenCalledWith(expect.objectContaining({ id: "c" }));
-    fireEvent.click(within(chips).getByRole("button", { name: "All (3)" }));
-    expect(screen.queryByRole("heading", { name: /^Department:/ })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByText("3 of 3 saved")).toBeTruthy();
     expect(screen.getByText("Ledger")).toBeTruthy();
   });
 
@@ -1097,17 +1156,24 @@ describe("employee directory and hire design", () => {
     expect(screen.queryByRole("button", { name: /Open workspace/ })).toBeNull();
   });
 
-  it("disables Open workspace while an edit is in progress and counts the filtered department", async () => {
+  it("keeps Open workspace out of reach while an edit is in progress and counts the searched department", async () => {
     const mk = (id: string, name: string): CustomAgentWire => ({ id, slug: id, version: 1, config: { name, instructions: "Work.", harness: "opencode", department: "finance" } });
     const other: CustomAgentWire = { id: "z", slug: "z", version: 1, config: { name: "Builder", instructions: "Work.", harness: "opencode", department: "engineering" } };
     stubWorkspaceDirectory([mk("a", "Ledger"), mk("b", "Tally"), other]);
-    render(<CustomAgentsView onOpenWorkspace={vi.fn()} />);
+    const onOpenWorkspace = vi.fn();
+    render(<CustomAgentsView onOpenWorkspace={onOpenWorkspace} />);
     await screen.findByText("Ledger");
-    fireEvent.click(within(screen.getByRole("group", { name: "Filter by department" })).getByRole("button", { name: "finance (2)" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "finance" } });
+    expect(screen.getByText("2 of 3 saved")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "Ledger" } });
-    expect(screen.getByRole("heading", { name: "Department: finance (1)" })).toBeTruthy();
+    expect(screen.getByText("1 of 3 saved")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Open workspace Ledger" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit employee" })[0]!);
-    expect((screen.getByRole("button", { name: "Open workspace Ledger" }) as HTMLButtonElement).disabled).toBe(true);
+    await chooseCardAction("Ledger", "Edit employee");
+    // The edit form replaces the roster, so no workspace can be opened mid-edit.
+    expect(screen.getByRole("heading", { name: "Edit employee" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open workspace Ledger" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+    expect((screen.getByRole("button", { name: "Open workspace Ledger" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(onOpenWorkspace).not.toHaveBeenCalled();
   });
 });

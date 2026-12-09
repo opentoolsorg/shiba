@@ -46,7 +46,7 @@ export async function openAppView(page, view) {
     // "All employees" in the Employees side panel.
     await rail.getByRole("button", { name: "Employees", exact: true }).click();
     await page.getByRole("button", { name: "All employees", exact: true }).filter({ visible: true }).first().click();
-    await page.getByRole("heading", { name: "Your employee roster", exact: true }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Employees", exact: true }).waitFor();
     return;
   }
   if (view === "Integrations") {

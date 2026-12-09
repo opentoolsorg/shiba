@@ -126,7 +126,9 @@ describe("dashboard rendering", () => {
     // The roster shows a loading skeleton, not a false empty state, until employees arrive.
     expect(markup).toContain('aria-label="Loading employees"');
     expect(markup).not.toContain("No employees yet.");
-    expect(markup).toContain('aria-label="Create employee"');
+    // Hiring is one click away; the hire form itself is its own screen, not part of the landing.
+    expect(markup).toContain("Hire employee</button>");
+    expect(markup).not.toContain('aria-label="Create employee"');
     expect(markup).toMatch(railArea("Chats"));
   });
 

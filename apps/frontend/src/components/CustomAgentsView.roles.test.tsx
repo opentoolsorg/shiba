@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { departmentForRoleTemplate, type CustomAgentConfig } from "@shiba/shared";
 import { EMPLOYEE_TEMPLATES } from "../employee-templates";
 import { CustomAgentsView, type CustomAgentWire } from "./CustomAgentsView";
@@ -35,6 +35,15 @@ function stubDirectory(initial: CustomAgentWire[] = []) {
 
 const change = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const value = (label: string | RegExp) => (screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+/** The hire form is its own screen, opened from the roster header. */
+const hire = () => fireEvent.click(screen.getByRole("button", { name: "Hire employee" }));
+/** Card actions other than Chat and Open live in the card's ⋯ menu. */
+async function chooseCardAction(employeeName: string, action: string) {
+  const trigger = await screen.findByRole("button", { name: `More actions for ${employeeName}` });
+  trigger.focus();
+  await act(async () => { fireEvent.keyDown(trigger, { key: "ArrowDown" }); });
+  await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: action })); });
+}
 const connections = [{ id: "conn-openai", label: "Approved OpenAI", service: "openai", status: "ready" as const }];
 
 describe("role drafts in the Bots directory", () => {
@@ -42,6 +51,8 @@ describe("role drafts in the Bots directory", () => {
   it("creates from the primary fields using the keyboard and leaves optional settings collapsed", async () => {
     const server = stubDirectory();
     render(<CustomAgentsView />);
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    hire();
     const advanced = screen.getByText("Advanced settings").closest("details");
     const templates = screen.getByText("Use a role template").closest("details");
     expect(advanced?.open).toBe(false);
@@ -60,6 +71,7 @@ describe("role drafts in the Bots directory", () => {
   it("expands native advanced controls and restores their values from the account draft", () => {
     stubDirectory();
     const view = render(<CustomAgentsView draftScope="owner-a" connections={connections} />);
+    hire();
     const summary = screen.getByText("Advanced settings").closest("summary") as HTMLElement;
     expect(summary.tagName).toBe("SUMMARY");
     fireEvent.click(summary);
@@ -71,6 +83,7 @@ describe("role drafts in the Bots directory", () => {
     change("Default repository", "https://github.com/example/research");
     view.unmount();
     render(<CustomAgentsView draftScope="owner-a" connections={connections} />);
+    hire();
     const restoredSummary = screen.getByText("Advanced settings");
     expect(restoredSummary.closest("details")?.open).toBe(false);
     fireEvent.click(restoredSummary);
@@ -86,11 +99,13 @@ describe("role drafts in the Bots directory", () => {
   it("restores a browser draft after remount, isolates owners, and clears it only after creation", async () => {
     const server = stubDirectory();
     const view = render(<CustomAgentsView draftScope="owner-a" />);
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Research" }));
     change("Name", "My research helper");
     change("Default repository", "https://github.com/example/research");
     view.unmount();
     const other = render(<CustomAgentsView draftScope="owner-b" />);
+    hire();
     expect(value("Name")).toBe("");
     other.unmount();
     const resumed = render(<CustomAgentsView draftScope="owner-a" initialTemplateId="marketing" />);
@@ -103,6 +118,7 @@ describe("role drafts in the Bots directory", () => {
     expect(server.writes).toHaveLength(1);
     resumed.unmount();
     render(<CustomAgentsView draftScope="owner-a" />);
+    hire();
     expect(value("Name")).toBe("");
     expect(localStorage.getItem("shiba-role-draft-v1:owner-a")).toBeNull();
   });
@@ -111,6 +127,7 @@ describe("role drafts in the Bots directory", () => {
     stubDirectory();
     vi.stubGlobal("localStorage", { getItem: () => null, removeItem: () => {}, clear: () => {}, setItem: () => { throw new Error("Storage blocked"); } });
     render(<CustomAgentsView draftScope="owner-a" />);
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     expect(value("Name")).toBe("Operations bot");
     expect(screen.getByText(/Browser storage is unavailable/)).toBeTruthy();
@@ -123,6 +140,7 @@ describe("role drafts in the Bots directory", () => {
       : Response.json({ agents: [] }));
     vi.stubGlobal("fetch", request);
     render(<CustomAgentsView />);
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     const instructions = screen.getByLabelText(/^Instructions/);
     fireEvent.keyDown(instructions, { key: "Enter", ctrlKey: true });
@@ -142,7 +160,9 @@ describe("role drafts in the Bots directory", () => {
     const custom = screen.getByText("Design bot").closest("li");
     expect(known?.querySelector('[data-employee-role="design"]')).toBeTruthy();
     expect(custom?.querySelector('[data-employee-role="custom"]')).toBeTruthy();
-    expect(known?.textContent).toContain("Runs on codex");
+    fireEvent.click(screen.getByRole("button", { name: "View profile Interface partner" }));
+    const profile = within(screen.getByRole("region", { name: "Interface partner overview" }));
+    expect(profile.getByText("Coding harness").nextElementSibling?.textContent).toBe("codex");
     expect(server.writes).toEqual([]);
 
   });
@@ -152,6 +172,7 @@ describe("role drafts in the Bots directory", () => {
     const launch = vi.fn();
     render(<CustomAgentsView onStartThread={launch} />);
     await screen.findByText("No employees");
+    hire();
     const roleCard = screen.getByRole("button", { name: template.label });
     expect(roleCard.querySelector(`[data-employee-role="${template.id}"]`)).toBeTruthy();
     fireEvent.click(roleCard);
@@ -187,16 +208,18 @@ describe("role drafts in the Bots directory", () => {
   it("retains the chosen role when both its name and slug are customized and the draft is restored", async () => {
     const server = stubDirectory();
     const view = render(<CustomAgentsView draftScope="role-owner" />);
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Finance" }));
     change("Name", "Budget partner");
     change("Slug", "budget-partner");
     view.unmount();
     render(<CustomAgentsView draftScope="role-owner" />);
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await screen.findByText("Employee created.");
     expect(server.writes[0]?.body).toMatchObject({ slug: "budget-partner", config: { name: "Budget partner", roleTemplateId: "finance" } });
     expect((await screen.findByText("Budget partner")).closest("li")?.querySelector('[data-employee-role="finance"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Budget partner", "Edit employee");
     change("Name", "Renamed budget partner");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText("Employee updated.");
@@ -211,6 +234,7 @@ describe("role drafts in the Bots directory", () => {
       codingModel: "", connectionId: "", sandboxProvider: "", defaultRepoUrl: "", expectedDeliverables: "",
     }));
     render(<CustomAgentsView draftScope="legacy-owner" />);
+    hire();
     expect(value("Name")).toBe("Existing draft");
     fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
     await screen.findByText("Employee created.");
@@ -221,6 +245,7 @@ describe("role drafts in the Bots directory", () => {
     const server = stubDirectory();
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
+    hire();
     change("Name", "My draft"); change("Slug", "my-draft"); change("Mark", "X");
     change(/^Instructions/, "Keep this content.");
     change(/^Required deliverables/, "existing/notes.md");
@@ -249,6 +274,7 @@ describe("role drafts in the Bots directory", () => {
     const server = stubDirectory();
     render(<CustomAgentsView connections={connections} />);
     await screen.findByText("No employees");
+    hire();
     change("Name", "Prior draft"); change(/^Instructions/, "Prior instructions");
     change("Harness", "codex"); change("Coding model", "openai/gpt-6-sol");
     change(/^Model connection/, "conn-openai"); change(/^Sandbox/, "docker-local");
@@ -280,7 +306,7 @@ describe("role drafts in the Bots directory", () => {
     } };
     const server = stubDirectory([bot]);
     render(<CustomAgentsView connections={connections} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Existing bot", "Edit employee");
     expect(screen.getByText("Advanced settings").closest("details")?.open).toBe(true);
     for (const template of EMPLOYEE_TEMPLATES) {
       const button = screen.getByRole("button", { name: template.label }) as HTMLButtonElement;
@@ -304,7 +330,7 @@ describe("role drafts in the Bots directory", () => {
       name: "Existing bot", instructions: "Keep instructions", harness: "opencode", expectedDeliverables: ["existing/report.md"],
     } }]);
     render(<CustomAgentsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit employee" }));
+    await chooseCardAction("Existing bot", "Edit employee");
     change(/^Required deliverables/, "");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText("Employee updated.");
@@ -316,6 +342,7 @@ describe("role drafts in the Bots directory", () => {
     const server = stubDirectory();
     render(<CustomAgentsView />);
     await screen.findByText("No employees");
+    hire();
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     const paths = Array.from({ length: 9 }, (_, index) => `reports/file-${index}.md`).join("\n");
     change(/^Required deliverables/, paths);
