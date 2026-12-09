@@ -120,15 +120,20 @@ describe("EmployeeToolPolicyView", () => {
       expect(screen.queryByText(/not available to you/)).toBeNull();
     });
 
-    it("keeps an unknown ?employee= from selecting that id, says so, and rewrites the address to the employee actually selected", async () => {
+    it("keeps an unknown ?employee= from selecting anyone, leaves the address alone and keeps Save disabled until an employee is chosen", async () => {
       const calls: { method: string; url: string }[] = [];
       stubTwoEmployees(calls);
       window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=cag-other-workspace");
       render(<EmployeeToolPolicyView />);
       await screen.findByText(/not available to you/);
-      expect(calls.map((call) => call.url)).not.toContain("/api/employee-tools/cag-other-workspace/policy");
-      expect(selected()).toBe("employee-1");
-      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-1");
+      expect(calls).toEqual([]);
+      expect(selected()).toBe("");
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("cag-other-workspace");
+      expect((screen.getByRole("button", { name: "Revoke all grants" }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText("Employee"), { target: { value: "employee-2" } });
+      await waitForSelected("employee-2");
+      expect(calls.map((call) => call.url)).toEqual(["/api/employee-tools/employee-2/policy"]);
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-2");
     });
 
     it("lets the in-app request win over the URL", async () => {
