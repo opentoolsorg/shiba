@@ -4,6 +4,8 @@
  * render as steps on a left icon rail with a vertical connecting line.
  * waiting-approval tool parts also render the inline approval card —
  * the approval gate is sacred: never auto-approve, never hide.
+ * A finished run folds its steps into one "Worked for …" row above the
+ * result; a streaming run, or one holding an approval, stays unfolded.
  */
 import {
   getToolApproval,
@@ -13,8 +15,8 @@ import {
   getToolPartState,
 } from "@cloudflare/ai-chat/react";
 import { isToolUIPart, type UIMessage } from "ai";
-import { memo, useState, type CSSProperties } from "react";
-import { Check, Copy, LoaderCircle, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Check, ChevronRight, Copy, LoaderCircle, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { ApprovalCard } from "./ApprovalCard";
 import { RetainedDraftCard } from "./RetainedDraftCard";
 import { GeneratedDocumentCard, GeneratedImageCard } from "./GeneratedDocumentCard";
@@ -161,6 +163,220 @@ function statusChipClass(rejected: boolean, waiting: boolean): string {
   return "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--panel)]";
 }
 
+type TimelineEntry =
+  | { kind: "user"; key: string; message: UIMessage }
+  | { kind: "run"; key: string; messages: UIMessage[] };
+
+interface RunProblem {
+  tool: string;
+  outcome: "failed" | "rejected";
+}
+
+const DELIVERABLE_TOOLS = new Set(["generate_report", "generate_page", "generate_image", "generate_video", "employee_retain_draft"]);
+
+function isDeliverablePart(part: ToolPart): boolean {
+  if (!isToolUIPart(part) || getToolPartState(part) !== "complete") return false;
+  const tool = toolDisplayName(part);
+  return DELIVERABLE_TOOLS.has(tool) || Boolean(searchSources(tool, getToolOutput(part)));
+}
+
+interface RunFold {
+  resultMessageId: string | null;
+  resultIndex: number;
+  stepCount: number;
+  problems: RunProblem[];
+  waitingApproval: boolean;
+}
+
+function groupTimeline(messages: UIMessage[]): TimelineEntry[] {
+  const entries: TimelineEntry[] = [];
+  let lastUserId: string | null = null;
+  for (const message of messages) {
+    if (message.role === "user") {
+      lastUserId = message.id;
+      entries.push({ kind: "user", key: message.id, message });
+      continue;
+    }
+    const previous = entries[entries.length - 1];
+    if (previous?.kind === "run") {
+      previous.messages.push(message);
+    } else {
+      entries.push({ kind: "run", key: lastUserId ?? message.id, messages: [message] });
+    }
+  }
+  return entries;
+}
+
+function summarizeRun(messages: UIMessage[]): RunFold {
+  const fold: RunFold = { resultMessageId: null, resultIndex: -1, stepCount: 0, problems: [], waitingApproval: false };
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (!isToolUIPart(part)) continue;
+      if (!isDeliverablePart(part)) fold.stepCount += 1;
+      const state = getToolPartState(part);
+      if (state === "waiting-approval") fold.waitingApproval = true;
+      const tool = toolDisplayName(part);
+      if (state === "error") fold.problems.push({ tool, outcome: "failed" });
+      else if (state === "denied" || getToolApproval(part)?.approved === false) fold.problems.push({ tool, outcome: "rejected" });
+    }
+  }
+  const last = messages[messages.length - 1];
+  if (!last) return fold;
+  for (let index = last.parts.length - 1; index >= 0; index -= 1) {
+    const part = last.parts[index];
+    if (!part) continue;
+    if (isToolUIPart(part)) break;
+    if (partText(part) !== null) {
+      fold.resultMessageId = last.id;
+      fold.resultIndex = index;
+      break;
+    }
+  }
+  return fold;
+}
+
+function formatWorkedFor(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 1) return "under 1s";
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+function problemLabel(problems: RunProblem[]): string | null {
+  const parts = (["failed", "rejected"] as const).flatMap((outcome) => {
+    const matching = problems.filter((problem) => problem.outcome === outcome);
+    const [only] = matching;
+    if (!only) return [];
+    return [matching.length === 1 ? `${only.tool} ${outcome}` : `${matching.length} steps ${outcome}`];
+  });
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
+function useRunDurations(activeKey: string | null, isStreaming: boolean): Record<string, number> {
+  const active = useRef<{ key: string; startedAt: number } | null>(null);
+  const [durations, setDurations] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const open = active.current;
+    const keepOpen = isStreaming && activeKey !== null && open?.key === activeKey;
+    if (open && !keepOpen) {
+      const elapsed = Date.now() - open.startedAt;
+      active.current = null;
+      setDurations((current) => ({ ...current, [open.key]: elapsed }));
+    }
+    if (isStreaming && activeKey !== null && !active.current) {
+      active.current = { key: activeKey, startedAt: Date.now() };
+    }
+  }, [activeKey, isStreaming]);
+  return durations;
+}
+
+function RunGroup({
+  runKey,
+  messages,
+  fold,
+  isLive,
+  durationMs,
+  pendingApprovals,
+  decisions,
+  onDecideApproval,
+  renderToolOutput,
+  reviewAfterPublishById,
+}: {
+  runKey: string;
+  messages: UIMessage[];
+  fold: RunFold;
+  isLive: boolean;
+  durationMs: number | undefined;
+  pendingApprovals: PendingApproval[];
+  decisions: Record<string, boolean>;
+  onDecideApproval: (approvalId: string, approved: boolean) => void;
+  renderToolOutput: (part: ToolPart) => string | null;
+  reviewAfterPublishById?: Record<string, boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const rowProps = { pendingApprovals, decisions, onDecideApproval, renderToolOutput, reviewAfterPublishById };
+  const folded = !isLive && !fold.waitingApproval && fold.stepCount > 0;
+
+  if (!folded) {
+    return (
+      <>
+        {messages.map((message) => (
+          <AssistantMessageRow key={message.id} message={message} resultIndex={-1} view="all" {...rowProps} />
+        ))}
+      </>
+    );
+  }
+
+  const problems = problemLabel(fold.problems);
+  const label = durationMs === undefined
+    ? `Worked through ${fold.stepCount} step${fold.stepCount === 1 ? "" : "s"}`
+    : `Worked for ${formatWorkedFor(durationMs)}`;
+
+  return (
+    <>
+      <li className="flex flex-col items-start" data-run-summary={runKey}>
+        <div className="relative w-full pl-9">
+          <span
+            className={`absolute left-0 top-2.5 flex sm:top-[7px] h-6 w-6 items-center justify-center rounded-button border bg-[var(--panel)] ${
+              problems
+                ? "border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)]"
+                : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"
+            }`}
+          >
+            <RailIcon kind="tool" />
+          </span>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((current) => !current)}
+            className="flex min-h-11 w-full max-w-full items-center gap-2 rounded-button border border-[var(--border-1)] bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] px-3 py-2 text-left text-sm text-[var(--muted-foreground-1)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 md:max-w-[85%] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
+          >
+            <ChevronRight
+              className={`size-4 shrink-0 motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 break-words">
+              <span className="font-medium">{label}</span>
+              {problems ? (
+                <span className="font-medium text-[var(--destructive)]">{" · "}{problems}</span>
+              ) : null}
+            </span>
+          </button>
+        </div>
+      </li>
+      {open ? (
+        <li id={panelId} className="min-w-0">
+          <ol className="flex flex-col gap-5">
+            {messages.map((message) => (
+              <AssistantMessageRow
+                key={message.id}
+                message={message}
+                resultIndex={message.id === fold.resultMessageId ? fold.resultIndex : -1}
+                view="steps"
+                {...rowProps}
+              />
+            ))}
+          </ol>
+        </li>
+      ) : null}
+      {messages.map((message) => (
+        <AssistantMessageRow
+          key={message.id}
+          message={message}
+          resultIndex={message.id === fold.resultMessageId ? fold.resultIndex : -1}
+          view="result"
+          {...rowProps}
+        />
+      ))}
+    </>
+  );
+}
+
 export function StepTimeline({
   messages,
   isStreaming,
@@ -172,6 +388,9 @@ export function StepTimeline({
   onStarter,
   reviewAfterPublishById,
 }: StepTimelineProps) {
+  const entries = useMemo(() => groupTimeline(messages), [messages]);
+  const lastEntry = entries[entries.length - 1];
+  const durations = useRunDurations(lastEntry?.key ?? null, isStreaming);
   if (messages.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[var(--border-1)] rounded-button bg-[color-mix(in_oklch,var(--panel)_40%,transparent)] px-6 text-center animate-enter">
@@ -205,16 +424,20 @@ export function StepTimeline({
 
   return (
     <ol className="flex flex-col gap-5">
-      {messages.map((message) => {
-        if (message.role === "user") {
-          return <UserMessageRow key={message.id} message={message} />;
+      {entries.map((entry) => {
+        if (entry.kind === "user") {
+          return <UserMessageRow key={"user:" + entry.key} message={entry.message} />;
         }
 
         // Assistant / tool steps on the left icon rail.
         return (
-          <AssistantMessageRow
-            key={message.id}
-            message={message}
+          <RunGroup
+            key={"run:" + entry.key}
+            runKey={entry.key}
+            messages={entry.messages}
+            fold={summarizeRun(entry.messages)}
+            isLive={isStreaming && entry === lastEntry}
+            durationMs={durations[entry.key]}
             pendingApprovals={pendingApprovals}
             decisions={decisions}
             onDecideApproval={onDecideApproval}
@@ -280,6 +503,8 @@ const UserMessageRow = memo(function UserMessageRow({
 
 interface AssistantMessageRowProps {
   message: UIMessage;
+  view: "all" | "steps" | "result";
+  resultIndex: number;
   pendingApprovals: PendingApproval[];
   decisions: Record<string, boolean>;
   onDecideApproval: (approvalId: string, approved: boolean) => void;
@@ -289,16 +514,23 @@ interface AssistantMessageRowProps {
 
 const AssistantMessageRow = memo(function AssistantMessageRow({
   message,
+  view,
+  resultIndex,
   pendingApprovals,
   decisions,
   onDecideApproval,
   renderToolOutput,
   reviewAfterPublishById,
 }: AssistantMessageRowProps) {
+  const shown = (part: ToolPart, index: number) =>
+    view === "all" || (view === "result") === (index === resultIndex || isDeliverablePart(part));
+  const hasShownPart = message.parts.some((part, index) => shown(part, index) && (partText(part) !== null || isToolUIPart(part)));
+  if (!hasShownPart) return null;
   return (
     <li className="flex flex-col items-start">
       <div className="relative pl-9 flex flex-col gap-3 w-full before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-[var(--secondary)]">
         {message.parts.map((part, index) => {
+          if (!shown(part, index)) return null;
           const text = partText(part);
           if (text !== null) {
             const untrustedChildRun = splitUntrustedChildRunData(text);
@@ -387,7 +619,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                   <RailIcon kind={waiting ? "approval" : "tool"} />
                 </span>
                 <div className="flex flex-wrap items-center gap-2 bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] p-2.5 rounded-button border border-[var(--border-1)] font-mono text-xs w-fit max-w-full">
-                  <span className="text-[var(--text-link)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-button">
+                  <span className="min-w-0 break-all text-[var(--text-link)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-button">
                     Ran {tool}
                   </span>
                   <span
