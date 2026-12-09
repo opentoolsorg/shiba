@@ -1,6 +1,6 @@
 import type { JSX, MouseEvent } from "react";
 import { employeeMcpAssignments, MCP_STATE_COPY, type McpAssignmentState, type McpPolicySnapshot } from "../../employee-mcp-assignments";
-import { employeeToolPolicyHref } from "../../employee-tool-policy-link";
+import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
@@ -17,7 +17,7 @@ export interface EmployeeMcpAssignmentsProps {
 export function EmployeeMcpAssignments({ employeeId, policy, onOpenToolPolicy }: EmployeeMcpAssignmentsProps): JSX.Element {
   const { assignments, assignableCount } = employeeMcpAssignments(policy);
   const href = employeeToolPolicyHref(employeeId);
-  const open = onOpenToolPolicy ? (event: MouseEvent<HTMLAnchorElement>) => { event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined;
+  const open = onOpenToolPolicy ? (event: MouseEvent<HTMLAnchorElement>) => { if (!isPlainClick(event)) return; event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined;
   return <section aria-labelledby={`mcp-assignments-${employeeId}`} className="flex flex-col gap-3">
     <div>
       <h3 id={`mcp-assignments-${employeeId}`} className="text-sm font-semibold text-[var(--fg)]">MCP tools</h3>

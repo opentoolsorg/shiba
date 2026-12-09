@@ -81,12 +81,16 @@ read-only, uses the same header and native-session checks, and answers 404 for a
 non-member, another workspace's employee, a missing employee, or an employee the
 member cannot view. Other members' grants are never returned, including to
 managers (they use the per-account grant editor). Each grant carries its identity
-(`id`, `version`, `connectionId`, `connectionVersion`, `actorMembershipVersion`,
-`employeeVersion`) so a later single-grant write can present it, plus a status:
+(`id`, `version`, `actorMembershipVersion`, `employeeVersion`) so a later
+single-grant write can present it, plus the app's `providerKey` and a status:
 `ready`, `connection_unavailable`, `connection_replaced`, `employee_changed` or
 `authority_changed`. A `ready` grant is not permission to act; every execute still
-needs its exact-payload approval. The response carries no fingerprint, provider
-connection id or credential.
+needs its exact-payload approval. An archived connector reports
+`connection_unavailable`, as the runtime does. Grants on a revoked connection are
+omitted, and `truncated` is true when more than 50 grants exist. Before returning,
+the route re-checks the member, the employee view access and each grant's live
+state, and drops any grant revoked during the read. The response carries no
+connection id, account label, fingerprint, provider connection id or credential.
 
 The backend owns policy, provider calls and the `0010_workspace_integrations.sql`
 migration. D1 stores workspace connection receipts, explicit grant tuples and

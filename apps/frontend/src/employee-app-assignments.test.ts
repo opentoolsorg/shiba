@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IntegrationProviderConnection } from "@shiba/shared";
-import { personalAppAssignments } from "./employee-app-assignments";
+import { APP_STATE_COPY, personalAppAssignments } from "./employee-app-assignments";
 import type { McpPolicySnapshot } from "./employee-mcp-assignments";
 
 const grant = (capabilityId: string, resourceId: string, lifecycle = "active") => ({ subjectType: "actor", subjectId: "me", capabilityId, resourceId, lifecycle });
@@ -20,6 +20,13 @@ describe("personalAppAssignments", () => {
       { providerKey: "linear", permissions: ["execute"], state: "ambiguous" },
       { providerKey: "slack", permissions: ["execute"], state: "not_connected" },
     ]);
+  });
+
+  it("counts only available accounts and never claims a grant cannot choose", () => {
+    const policyForLinear = { ...policy, grants: [grant("mcp:shiba:integrations.execute", "linear")] };
+    expect(personalAppAssignments(policyForLinear, [connection("linear"), connection("linear", { id: "linear-2", executionReady: false })])[0]?.state).toBe("connected");
+    expect(personalAppAssignments(policyForLinear, [connection("linear", { executionReady: false }), connection("linear", { id: "linear-2", executionReady: false })])[0]?.state).toBe("needs_reconnecting");
+    expect(APP_STATE_COPY.ambiguous).not.toMatch(/cannot (run|choose)/);
   });
 
   it("never lists a revoked grant, a native tool or a grant outside the saved scopes", () => {

@@ -3,7 +3,7 @@ import { integrationProviderConnectionsResponseSchema, type IntegrationProviderC
 import { pathForView } from "../../app-navigation";
 import { APP_STATE_COPY, APP_STATE_LABEL, personalAppAssignments, TEAM_GRANT_COPY, TEAM_GRANT_LABEL, type AppConnectionState } from "../../employee-app-assignments";
 import type { McpPolicySnapshot } from "../../employee-mcp-assignments";
-import { employeeToolPolicyHref } from "../../employee-tool-policy-link";
+import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 import { workspaceEmployeeAppGrants } from "../../workspace-integrations-client";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -59,7 +59,7 @@ export function PersonalEmployeeApps({ employeeId, policy, onOpenToolPolicy }: P
         <p className={`mt-2 ${MUTED}`}>{APP_STATE_COPY[assignment.state]}{assignment.detail ? ` ${assignment.detail}` : ""}</p>
       </li>)}</ul>}
     <div className="flex flex-wrap gap-2">
-      <a className={ACTION} href={href} onClick={onOpenToolPolicy ? (event) => { event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined}>Manage app grants</a>
+      <a className={ACTION} href={href} onClick={onOpenToolPolicy ? (event) => { if (!isPlainClick(event)) return; event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined}>Manage app grants</a>
       <a className={ACTION} href={pathForView("integrations")}>Connect apps</a>
     </div>
   </section>;
@@ -73,11 +73,11 @@ export interface TeamEmployeeAppsProps {
 /** Team scope: the shared-account grants the viewing member holds for this employee. Other members' grants are never listed here. */
 export function TeamEmployeeApps({ employeeId, workspaceId }: TeamEmployeeAppsProps): JSX.Element {
   const key = `${workspaceId}:${employeeId}`;
-  const [loaded, setLoaded] = useState<Loaded<readonly WorkspaceEmployeeAppGrant[]>>(null);
+  const [loaded, setLoaded] = useState<Loaded<{ grants: readonly WorkspaceEmployeeAppGrant[]; truncated: boolean }>>(null);
   useEffect(() => {
     const controller = new AbortController();
     void workspaceEmployeeAppGrants(workspaceId, employeeId, controller.signal)
-      .then((body) => { if (!controller.signal.aborted) setLoaded({ key, value: body.grants }); })
+      .then((body) => { if (!controller.signal.aborted) setLoaded({ key, value: { grants: body.grants, truncated: body.truncated } }); })
       .catch(() => { if (!controller.signal.aborted) setLoaded({ key, failed: true }); });
     return () => controller.abort();
   }, [employeeId, workspaceId, key]);
@@ -86,15 +86,16 @@ export function TeamEmployeeApps({ employeeId, workspaceId }: TeamEmployeeAppsPr
     <Heading employeeId={employeeId} />
     {!current ? <p className={`text-xs ${MUTED}`}>Loading shared app grants…</p>
       : "failed" in current ? <p className={`text-xs ${MUTED}`}>Shared app grants are unavailable; no access is implied.</p>
-      : current.value.length === 0 ? <p className={`text-xs ${MUTED}`}>No shared app account is granted to you for this employee.</p>
-      : <ul aria-label="Shared app grants" className="flex flex-col gap-2">{current.value.map((grant) => <li key={grant.id} className="rounded-button border border-[var(--border-1)] p-3 text-xs">
+      : current.value.grants.length === 0 ? <p className={`text-xs ${MUTED}`}>No shared app account is granted to you for this employee.</p>
+      : <ul aria-label="Shared app grants" className="flex flex-col gap-2">{current.value.grants.map((grant) => <li key={grant.id} className="rounded-button border border-[var(--border-1)] p-3 text-xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--fg)]">{grant.providerKey}{grant.identityLabel ? ` · ${grant.identityLabel}` : ""}</p>
+          <p className="min-w-0 break-words text-sm font-medium text-[var(--fg)]">{grant.providerKey}</p>
           <span className={`font-medium ${TONE[grant.status === "ready" ? "ready" : grant.status === "connection_unavailable" ? "needs_reconnecting" : "stale"]}`}>{TEAM_GRANT_LABEL[grant.status]}</span>
         </div>
         <p className="mt-2"><span className={MUTED}>Granted to you: </span>{grant.permissions.length ? grant.permissions.map((permission) => PERMISSION_LABEL[permission]).join(", ") : "No permission"}</p>
         <p className={`mt-2 ${MUTED}`}>{TEAM_GRANT_COPY[grant.status]}</p>
       </li>)}</ul>}
+    {current && "value" in current && current.value.truncated ? <p className={`text-xs ${MUTED}`}>Only the first {current.value.grants.length} grants are shown. Open shared accounts to see the rest.</p> : null}
     <div><a className={ACTION} href={pathForView("integrations")}>Open shared accounts</a></div>
   </section>;
 }

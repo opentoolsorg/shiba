@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PersonalEmployeeApps, TeamEmployeeApps } from "./EmployeeAppAssignments";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -23,6 +23,18 @@ describe("PersonalEmployeeApps", () => {
     expect(screen.getByRole("link", { name: "Manage app grants" }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=emp-1");
   });
 
+  it("takes over only an unmodified primary click on Manage app grants", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, provider: "openconnector", connections: [] })));
+    const open = vi.fn();
+    render(<PersonalEmployeeApps employeeId="emp-1" policy={{ toolScopes: [], grants: [] }} onOpenToolPolicy={open} />);
+    const link = await screen.findByRole("link", { name: "Manage app grants" });
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(open).toHaveBeenCalledWith("emp-1");
+  });
+
   it("states that connections could not be read instead of implying access", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
     render(<PersonalEmployeeApps employeeId="emp-1" policy={{ toolScopes: ["mcp:shiba:integrations.execute"], grants: [grant("mcp:shiba:integrations.execute", "hubspot")] }} />);
@@ -38,15 +50,16 @@ describe("PersonalEmployeeApps", () => {
 });
 
 describe("TeamEmployeeApps", () => {
-  const listed = (grants: unknown[]) => ({ ok: true, workspaceId: "tw_1", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", grants });
-  const one = (status: string, extra: Record<string, unknown> = {}) => ({ id: "wcg_1", version: 1, connectionId: "wci_1", connectionVersion: 2, providerKey: "github", identityLabel: "Team GitHub", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", actorMembershipVersion: 1, permissions: ["discover", "execute"], status, ...extra });
+  const listed = (grants: unknown[]) => ({ ok: true, workspaceId: "tw_1", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", truncated: false, grants });
+  const one = (status: string, extra: Record<string, unknown> = {}) => ({ id: "wcg_1", version: 1, providerKey: "github", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", actorMembershipVersion: 1, permissions: ["discover", "execute"], status, ...extra });
 
   it("lists only the grants the route returns for the viewing actor, sends the workspace header, and shows readiness", async () => {
     const fetchMock = vi.fn(async () => Response.json(listed([one("ready")])));
     vi.stubGlobal("fetch", fetchMock);
     render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
     const list = await screen.findByRole("list", { name: "Shared app grants" });
-    expect(list.textContent).toContain("github · Team GitHub");
+    expect(list.textContent).toContain("github");
+    expect(list.textContent).not.toContain("Team GitHub");
     expect(list.textContent).toContain("Ready");
     expect(list.textContent).toContain("Discover actions, Execute with approval");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -75,5 +88,11 @@ describe("TeamEmployeeApps", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...listed([one("ready")]), workspaceId: "tw_other" })));
     render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
     await screen.findByText("Shared app grants are unavailable; no access is implied.");
+  });
+
+  it("says when the list was cut short", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...listed([one("ready")]), truncated: true })));
+    render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
+    await screen.findByText(/Only the first 1 grants are shown/);
   });
 });
