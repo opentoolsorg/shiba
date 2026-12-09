@@ -48,6 +48,21 @@ tests.
     opens only for approved destinations. Other lanes use explicit provider or
     connector credentials and audited action paths.
 
+## Approval candidate index is not authority
+
+The shadow pending-approvals index (`SHIBA_APPROVAL_INDEX`, see
+`docs/architecture/durable-objects.md`) is a derived, payload-free list of which
+sessions may hold approvals. It never grants, resolves or carries approval
+content, and nothing serves `/api/approvals` from it. A stale or missing row can
+hide or show a card in a shadow comparison; it cannot start a sandbox, because
+execution still needs a granted approval on the DO that owns the record. Decide
+and resolve, input-hash binding, `DASHBOARD_APPROVERS`, web-session ownership and
+approval-before-sandbox do not read it. Its owner route derives the owner from
+the receiving DO's name, accepts a flush only for a session in that owner's
+registry that is not tombstoned, and guards writes with a monotonic `seq`.
+Index log lines carry counts and approval ids only, never task text, payloads,
+repository URLs or user identifiers.
+
 ## Mobile and versioned API access
 
 `/api/v1` is not an Access trust inheritance path. The Worker verifies a

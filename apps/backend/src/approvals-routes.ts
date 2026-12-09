@@ -19,6 +19,8 @@ import {
   type WebSessionRecord,
 } from "./web-sessions.js";
 import { log } from "./obs/log.js";
+import { approvalIndexActive } from "./approval-index.js";
+import { type ApprovalIndexShadowContext, scheduleApprovalIndexShadow } from "./approval-index-shadow.js";
 
 /**
  * Approval pointers live on the orchestrator Durable Object, not the
@@ -36,7 +38,11 @@ import { log } from "./obs/log.js";
  * multi-user Access policy admits people who were never meant to sign off
  * on shared side effects.
  */
-export async function handleApprovals(request: Request, env: Env): Promise<Response | null> {
+export async function handleApprovals(
+  request: Request,
+  env: Env,
+  ctx?: ApprovalIndexShadowContext,
+): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/approvals") {
     return null;
@@ -55,6 +61,7 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
   const sharedName = orchestratorNameFor(env, { workspaceId });
   const userId = (await resolveUserId(request, env)) ?? ORCHESTRATOR_NAME;
   const userStub = await getAgentByName(env.WorkOrchestrator, teamScope ? sharedName : userId);
+  const legacyStarted = Date.now();
   let sessionAgentNames: string[] = [];
   try {
     if (!teamScope) {
@@ -103,6 +110,20 @@ export async function handleApprovals(request: Request, env: Env): Promise<Respo
     const decided = [...decidedSeen.values()]
       .sort((a, b) => (b.decidedAt ?? b.createdAt) - (a.decidedAt ?? a.createdAt))
       .slice(0, DECIDED_APPROVALS_LIMIT);
+    if (!teamScope && approvalIndexActive(env)) {
+      // Shadow only: the fan-out above is the response. The index-derived read
+      // runs best-effort beside it and can only log.
+      void scheduleApprovalIndexShadow(
+        {
+          env,
+          userId,
+          userStub,
+          sharedName,
+          legacy: { approvals, decided, probes: 1 + stubs.length, ms: Date.now() - legacyStarted },
+        },
+        ctx,
+      );
+    }
     const routines = await readRoutines(env, workspaceId);
     const decorate = (approval: PendingApproval) => {
       const routine = routineForRecord(approval, routines);

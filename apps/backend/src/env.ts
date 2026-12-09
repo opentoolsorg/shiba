@@ -259,6 +259,11 @@ export interface Env {
   SHIBA_TEAM_MODEL_SESSIONS?: string;
   /** Server-derived collaboration agent realtime presence. Exactly "1" enables; default off. */
   SHIBA_AGENT_PRESENCE_V2?: string;
+  /**
+   * Pending-approvals candidate index: "off" (default) | "shadow" | "on".
+   * "on" is treated exactly like "shadow"; /api/approvals never serves from the index.
+   */
+  SHIBA_APPROVAL_INDEX?: string;
   /** Exact supported Workers AI model; changes invalidate prior funding grants. */
   SHIBA_TEAM_MODEL_MODEL?: string;
   /** Reason Network local companion dispatch is explicitly disabled unless set to "1". */
