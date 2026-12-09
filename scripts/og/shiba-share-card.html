@@ -1,0 +1,116 @@
+<!doctype html>
+<!--
+  Source for the Shiba link-preview card. scripts/generate-shiba-og.ts renders
+  this page at 1200x630 CSS pixels and 2x scale into a 2400x1260 PNG. Colors
+  follow the dark tokens in packages/theme/tokens.css; type is Geist.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Geist; src: url("../../apps/web/public/fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("../../apps/web/public/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --background: #09090b;
+    --foreground: #f5f5f5;
+    --muted: #a1a1aa;
+    --border: #27272a;
+    --surface: #111113;
+    --surface-muted: #151518;
+    --accent: #b1a6ff;
+    --accent-soft: rgba(177, 166, 255, 0.14);
+    --accent-contrast: #050507;
+    --success: #34d399;
+    --warning: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(640px 420px at 960px 300px, rgba(177, 166, 255, 0.10), transparent 70%),
+      var(--background);
+    color: var(--foreground);
+    font-family: Geist, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01";
+    display: grid;
+    grid-template-columns: 520px 1fr;
+    gap: 48px;
+    padding: 64px 56px 56px 72px;
+  }
+  .mono { font-family: "Geist Mono", monospace; }
+
+  .copy { display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .brand img { width: 36px; height: 36px; }
+  .eyebrow { margin-top: 56px; font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin-top: 16px; font-size: 56px; line-height: 1.06; font-weight: 600; letter-spacing: -0.035em; text-wrap: balance; }
+  h1 span { color: var(--accent); }
+  .sub { margin-top: 20px; font-size: 21px; line-height: 1.45; color: var(--muted); max-width: 440px; }
+  .foot { margin-top: auto; display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+  .foot b { color: var(--foreground); font-weight: 500; }
+
+  .frame {
+    align-self: center;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    overflow: hidden;
+  }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #3f3f46; }
+  .bar .title { margin-left: 10px; font-size: 13px; color: var(--muted); }
+  .bar .count { margin-left: auto; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+  .card { margin: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-muted); padding: 18px 20px; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+  .avatar { width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+  .who b { color: var(--foreground); font-weight: 500; }
+  .task { margin-top: 12px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .steps { margin-top: 14px; display: flex; flex-direction: column; gap: 9px; list-style: none; font-size: 14px; color: var(--muted); }
+  .steps li { display: flex; align-items: center; gap: 10px; }
+  .step-n { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-size: 11px; color: var(--foreground); }
+  .gate { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--warning); display: flex; align-items: center; gap: 8px; }
+  .actions { margin-top: 14px; display: flex; gap: 10px; }
+  .btn { font-size: 14px; font-weight: 500; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); color: var(--foreground); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+
+  .receipt { margin: 0 18px 18px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; }
+  .receipt .ok { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+  .receipt b { color: var(--foreground); font-weight: 500; }
+</style>
+</head>
+<body>
+  <section class="copy">
+    <div class="brand"><img src="../../apps/web/public/shiba-mark.svg" alt="">Shiba</div>
+    <p class="eyebrow mono">The workspace for your AI employees</p>
+    <h1>Hire AI employees you own. <span>Approve every move.</span></h1>
+    <p class="sub">Every run waits for your approval and leaves a receipt you can check.</p>
+    <p class="foot mono"><b>tryshiba.dev</b> · Open source · Your infrastructure</p>
+  </section>
+
+  <section class="frame" aria-hidden="true">
+    <div class="bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="title">Approvals</span>
+      <span class="count mono">1 waiting</span>
+    </div>
+    <div class="card">
+      <div class="who"><span class="avatar">M</span><span><b>Maya</b> · Marketing</span></div>
+      <p class="task">Draft the launch email for the December release</p>
+      <ul class="steps">
+        <li><span class="step-n mono">1</span>Read the merged pull requests</li>
+        <li><span class="step-n mono">2</span>Write the email and three subject lines</li>
+        <li><span class="step-n mono">3</span>Save the draft for your review</li>
+      </ul>
+      <p class="gate mono">● Sending needs your approval</p>
+      <div class="actions">
+        <span class="btn primary">Approve plan</span>
+        <span class="btn">Edit plan</span>
+      </div>
+    </div>
+    <div class="receipt mono"><span class="ok"></span><span style="white-space:nowrap"><b>Last receipt</b> · 4 files read · 1 draft · nothing sent</span></div>
+  </section>
+</body>
+</html>
