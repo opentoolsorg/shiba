@@ -81,8 +81,8 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   };
 
   return (
-    <section aria-label="Primary employee" className="border border-[var(--line)] bg-[var(--card)] p-4">
-      <label className="flex max-w-md flex-col gap-1 text-xs text-[var(--ink-2)]">
+    <section aria-label="Primary employee" className="border border-[var(--border-1)] bg-[var(--card)] p-4">
+      <label className="flex max-w-md flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">
         Primary employee
         <select
           aria-label="Primary employee"
@@ -90,7 +90,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
           disabled={!loaded || busy}
           value={actorId}
           onChange={(event) => void save(event.target.value)}
-          className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
+          className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-2 text-sm text-[var(--fg)]"
         >
           <option value="" disabled>Choose an employee</option>
           {actorId && !agents.some((agent) => `agent:${agent.slug}` === actorId) ? (
@@ -105,7 +105,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
       </label>
       {busy ? <p role="status" className="mt-2 text-xs">{loaded ? "Saving primary employee…" : "Loading primary employee…"}</p> : null}
       {source === "default" ? (
-        <p className="mt-2 text-xs text-[var(--ink-2)]">Using the earliest saved employee until you choose one.</p>
+        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Using the earliest saved employee until you choose one.</p>
       ) : null}
       {error ? <p role="alert" className="mt-2 text-xs">{error}</p> : null}
       {error && !loaded && !busy ? (

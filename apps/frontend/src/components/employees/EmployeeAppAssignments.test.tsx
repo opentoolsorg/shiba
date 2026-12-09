@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PersonalEmployeeApps, TeamEmployeeApps } from "./EmployeeAppAssignments";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -94,5 +94,50 @@ describe("TeamEmployeeApps", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...listed([one("ready")]), truncated: true })));
     render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
     await screen.findByText(/Only the first 1 grants are shown/);
+  });
+
+  describe("revoke", () => {
+    const withRevoke = (grants: unknown[], canRevoke = true) => ({ ...listed(grants), canRevoke });
+    const stub = (responses: Array<() => Response>) => {
+      const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => (responses.shift() ?? (() => Response.json(withRevoke([]))))());
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+
+    it("asks for confirmation, revokes by grant id and version, then refreshes the list", async () => {
+      const fetchMock = stub([() => Response.json(withRevoke([one("ready")])), () => Response.json({ ok: true, workspaceId: "tw_1", grantId: "wcg_1", version: 2 }), () => Response.json(withRevoke([]))]);
+      render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
+      fireEvent.click(await screen.findByRole("button", { name: "Revoke github grant" }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(screen.getByRole("group", { name: "Confirm revoking github" })).getByRole("button", { name: "Confirm revoke" }));
+      await screen.findByText("No shared app account is granted to you for this employee.");
+      const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+      expect(url).toBe("/api/workspace-integrations/grants/wcg_1/revoke");
+      expect(init.method).toBe("POST");
+      expect(JSON.parse(String(init.body))).toEqual({ expectedGrantVersion: 1 });
+      expect(new Headers(init.headers).get("X-Shiba-Workspace")).toBe("tw_1");
+      expect(screen.getByRole("status").textContent).toContain("Revoked github access");
+    });
+
+    it("cancel revokes nothing, and a changed grant answers 409 and refreshes without claiming success", async () => {
+      const fetchMock = stub([() => Response.json(withRevoke([one("ready")])), () => Response.json({ error: "workspace_grant_changed" }, { status: 409 }), () => Response.json(withRevoke([one("ready", { version: 2 })]))]);
+      render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
+      fireEvent.click(await screen.findByRole("button", { name: "Revoke github grant" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "Revoke github grant" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm revoke" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("nothing was revoked");
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+      expect(screen.queryByText(/Revoked github access/)).toBeNull();
+      expect(screen.getByRole("list", { name: "Shared app grants" })).toBeTruthy();
+    });
+
+    it("shows no revoke control to someone who could not revoke in the grant editor", async () => {
+      stub([() => Response.json(withRevoke([one("ready")], false))]);
+      render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
+      await screen.findByRole("list", { name: "Shared app grants" });
+      expect(screen.queryByRole("button", { name: /Revoke/ })).toBeNull();
+    });
   });
 });

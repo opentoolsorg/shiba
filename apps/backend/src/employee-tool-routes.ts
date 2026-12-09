@@ -24,7 +24,7 @@ import {
   getCapabilityInvocationByIdempotencyKey,
 } from "./capability-invocations.js";
 import { registerAllMcpTools } from "./mcp-tool-registration.js";
-import { isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
+import { explainEmployeeExternalMcpGaps, isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
 import {
@@ -484,8 +484,11 @@ async function readPolicy(request: Request, env: Env, employeeId: string): Promi
     const grant = grants.find((item) => item.capabilityId === choice.capabilityId && item.lifecycle === "active" && item.policyVersion.startsWith(prefix));
     return grant ? [[choice.capabilityId, grant.policyVersion.slice(prefix.length)]] : [];
   }));
+  const offered = new Set(externalCapabilities.map((choice) => choice.capabilityId));
+  const externalGaps = ownerId ? await explainEmployeeExternalMcpGaps(env, auth.orgId, ownerId,
+    [...new Set(grants.filter((grant) => grant.lifecycle === "active" && isEmployeeExternalMcpScope(grant.capabilityId) && !offered.has(grant.capabilityId)).map((grant) => grant.capabilityId))]) : {};
   return Response.json({ ok: true, employeeId, employeeVersion: profile.version,
-    externalCapabilities, externalResourceArguments, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId),
+    externalCapabilities, externalResourceArguments, externalGaps, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId),
     toolScopes: profile.config.toolScopes ?? [], grants: grants.map(({ subjectType, subjectId, capabilityId, resourceId, lifecycle, updatedAt }) => ({
       subjectType, subjectId, capabilityId, resourceId, lifecycle, updatedAt,
     })) }, { headers: { "cache-control": "no-store" } });

@@ -45,7 +45,7 @@ export const workspaceEmployeeAppGrantSchema = z.object({
 export type WorkspaceEmployeeAppGrant = z.infer<typeof workspaceEmployeeAppGrantSchema>;
 export const workspaceEmployeeAppGrantsResponseSchema = z.object({
   ok: z.literal(true), workspaceId: z.string(), employeeId: z.string(), employeeVersion: z.number().int().positive(), actorId: z.string(),
-  truncated: z.boolean(), grants: z.array(workspaceEmployeeAppGrantSchema),
+  canRevoke: z.boolean().default(false), truncated: z.boolean(), grants: z.array(workspaceEmployeeAppGrantSchema),
 });
 export type WorkspaceEmployeeAppGrantsResponse = z.infer<typeof workspaceEmployeeAppGrantsResponseSchema>;
 /** Provider-declared metadata, never a read-only guarantee or approval grant. */
@@ -65,3 +65,5 @@ export const workspaceIntegrationApprovalSchema = z.object({
 export type WorkspaceIntegrationApproval = z.infer<typeof workspaceIntegrationApprovalSchema>;
 export const workspaceIntegrationApprovalsResponseSchema = z.object({ ok: z.literal(true), workspaceId: z.string(), approvals: z.array(workspaceIntegrationApprovalSchema), approvalId: z.string().optional() });
 export type WorkspaceIntegrationApprovalsResponse = z.infer<typeof workspaceIntegrationApprovalsResponseSchema>;
+export const workspaceGrantRevokeResponseSchema = z.object({ ok: z.literal(true), workspaceId: z.string(), grantId: z.string(), version: z.number().int().positive() });
+export type WorkspaceGrantRevokeResponse = z.infer<typeof workspaceGrantRevokeResponseSchema>;

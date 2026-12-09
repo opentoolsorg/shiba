@@ -29,21 +29,44 @@ function resourceArguments(tool: ExternalMcpTool): string[] {
   });
 }
 
+export type EmployeeExternalMcpGap = "server_off" | "server_unhealthy" | "tool_off" | "tool_unreviewed" | "no_resource_field";
+
+function externalMcpGap(env: Env, server: ExternalMcpServer, tool: ExternalMcpTool): EmployeeExternalMcpGap | null {
+  if (server.status !== "enabled") return "server_off";
+  if (server.health !== "healthy") return "server_unhealthy";
+  try { validateExternalMcpEndpoint(server.endpoint, env); } catch { return "server_unhealthy"; }
+  if (!tool.enabled) return "tool_off";
+  if (!tool.reviewedAt || tool.effect === "unreviewed") return "tool_unreviewed";
+  if (!resourceArguments(tool).length) return "no_resource_field";
+  return null;
+}
+
 /** Owner policy UI: only reviewed, enabled, healthy tools with a bounded resource field. No network discovery. */
 export async function listEmployeeExternalMcpChoices(env: Env, orgId: string, ownerId: string) {
   const choices = [];
   for (const server of await listExternalMcpServers(env, orgId, ownerId)) {
-    if (server?.status !== "enabled" || server.health !== "healthy") continue;
-    try { validateExternalMcpEndpoint(server.endpoint, env); } catch { continue; }
     for (const tool of server.tools) {
-      const fields = resourceArguments(tool);
-      if (!tool.enabled || !tool.reviewedAt || tool.effect === "unreviewed" || !fields.length) continue;
+      if (externalMcpGap(env, server, tool)) continue;
       choices.push({ capabilityId: capabilityId(tool.gatewayName), tool: tool.gatewayName, label: `${server.name} · ${tool.remoteName}`,
         serverId: server.id, generation: server.generation, schemaVersion: tool.schemaVersion,
-        resourceArguments: fields, effect: tool.effect });
+        resourceArguments: resourceArguments(tool), effect: tool.effect });
     }
   }
   return choices;
+}
+
+/** Why each named granted tool is not offered right now. A tool that is offered, or no longer exists, has no entry. */
+export async function explainEmployeeExternalMcpGaps(env: Env, orgId: string, ownerId: string, capabilityIds: readonly string[]) {
+  const wanted = new Set(capabilityIds);
+  const gaps: Record<string, EmployeeExternalMcpGap> = {};
+  if (!wanted.size) return gaps;
+  for (const server of await listExternalMcpServers(env, orgId, ownerId)) {
+    for (const tool of server.tools) {
+      const id = capabilityId(tool.gatewayName), gap = wanted.has(id) ? externalMcpGap(env, server, tool) : null;
+      if (gap) gaps[id] = gap;
+    }
+  }
+  return gaps;
 }
 
 type Authority = NonNullable<Awaited<ReturnType<typeof resolveEmployeeExternalMcpPolicy>>>;

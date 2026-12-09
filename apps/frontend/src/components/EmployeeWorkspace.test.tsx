@@ -71,6 +71,23 @@ describe("EmployeeWorkspace", () => {
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
   });
 
+  it("labels tools that are Off, unreviewed or on an unhealthy server", async () => {
+    const cap = (letter: string) => `mcp:shiba:ext_${letter.repeat(12)}_${letter.repeat(16)}`;
+    const [unreviewed, unhealthy, off] = [cap("a"), cap("b"), cap("c")];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      toolScopes: ["mcp:shiba:gmail", unreviewed, unhealthy, off],
+      grants: [{ capabilityId: "mcp:shiba:gmail", resourceId: "inbox", lifecycle: "active" }, { capabilityId: unreviewed, resourceId: "r1", lifecycle: "active" },
+        { capabilityId: unhealthy, resourceId: "r2", lifecycle: "active" }, { capabilityId: off, resourceId: "r3", lifecycle: "active" }],
+      levels: [{ capabilityId: "mcp:shiba:gmail", level: "off" }],
+      externalCapabilities: [], externalGaps: { [unreviewed]: "tool_unreviewed", [unhealthy]: "server_unhealthy", [off]: "tool_off" },
+    })));
+    render(<EmployeeWorkspace employee={agent} onOpenToolPolicy={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    expect((await screen.findByRole("list", { name: "Active tools" })).textContent).toBe("gmail · inbox · Off");
+    const list = await screen.findByRole("list", { name: "MCP tool assignments" });
+    for (const label of ["Tool unreviewed", "Server unhealthy", "Off"]) expect(within(list).getAllByText(label).length).toBeGreaterThan(0);
+  });
+
   it("never pairs an opened employee with another workspace after a switch while Tools is open", async () => {
     const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true, workspaceId: "ws-1", employeeId: agent.id, employeeVersion: 1, actorId: "me", truncated: false, grants: [] }));
     vi.stubGlobal("fetch", fetchMock);
