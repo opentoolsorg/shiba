@@ -38,6 +38,30 @@ Queueing a coding run and admitting an employee into a collaboration room both r
 
 A direct `PUT /levels` change returns a receipt and a ten-minute single-use undo token (migration `0082`). The stored token is SHA-256 hashed; the raw token appears only in that response. The write captures the overwritten level with a compare-and-write guard, so undo restores the actual predecessor rather than a stale concurrent read. `POST /levels/undo` requires the same human manage authority, consumes the token atomically, and restores only the policy level. It does not recall work already dispatched or reverse an external effect. A newer level mutation invalidates the older undo credential.
 
+## Employee page: MCP tool assignments
+
+The employee page's Tools tab lists the reviewed external MCP tools already granted to that employee. It reads the same `GET /api/employee-tools/:id/policy` response the Tool policy editor uses (`grants`, `toolScopes`, `externalCapabilities`, `externalResourceArguments`); there is no new route, grant model or migration, and the page writes nothing.
+
+Each row shows server and tool, the bounded resource field and exact resource values, the level, and a state:
+
+- **Ready:** the tool is still offered (server enabled and healthy, tool enabled and reviewed, one flat required string field), its schema and server generation match the grant, and the employee profile lists its scope.
+- **Not in profile:** the grant exists but the profile's saved tool scopes do not list it, so it cannot run.
+- **Needs review:** the tool is offered but the server generation or schema changed since the grant; the grant cannot run until the tool is reviewed and assigned again.
+- **Unavailable:** the tool is no longer offered (server disabled or unhealthy, tool unreviewed or without a bounded resource field). The response does not say which, so the page names all of them.
+
+An external tool's level is read from its reviewed effect: `Ask` (each call waits for an exact-payload approval) or `Read`. The per-tool Off / Ask / Auto levels above cover native tools only, so an external tool has no Off level; remove the grant to stop it.
+
+**Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. The address always names the selected employee: the editor writes `employee=<id>` when it opens, adds a history entry when the selector changes, and follows Back and Forward, so a reload or history step shows, and saves to, the same employee. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
+
+## Employee page: app assignments
+
+The Tools tab also lists the employee's app grants, beside the MCP section. It adds no grant model and writes nothing.
+
+- **Personal workspace:** the active `integrations.search_actions` (Discover) and `integrations.execute` (Execute with approval) grants from the same policy response, grouped by app, each beside the state of the owner's own connection read from `GET /api/integrations/provider/connections?includeUnavailable=1`: Connected, Not connected, Needs reconnecting (with the provider's reason), Several accounts (a grant cannot choose between accounts), or Unknown when the connection read fails. The policy response does not carry the connection generation a grant was made against, so a replaced personal connection is not reported as stale here.
+- **Team workspace:** the shared-account grants the viewing member holds for this employee, from `GET /api/workspace-integrations/employees/:employeeId/grants` (see `docs/workspace-integrations.md`). Status shows Ready, Needs reconnecting, Connection replaced (grant stale), Employee changed or Authority changed. Other members' grants are not listed. "Open shared accounts" goes to the existing grant editor.
+
+Connected is not permitted: a connected app runs only what a grant allows, and every execute still waits for exact-payload approval.
+
 ## Asking other employees
 
 An employee's level for asking other employees is stored in the same `employee_tool_levels` table under capability id `mcp:shiba:delegate_agent` (no migration) and is changed only through the same `PUT /levels` and `POST /levels/undo` routes, so it has the same manage-access rule, receipt and undo. An employee with no stored row stays on Auto, which is the behaviour before this level existed; an unreadable stored value reads as Ask.
@@ -47,6 +71,7 @@ An employee's level for asking other employees is stored in the same `employee_t
 - **Auto** admits the child without a card.
 
 Each employee's level governs that employee's own asks, so a child that asks onward follows its own setting. A delegation approval has no "Approve and always allow": the level is changed only from the policy row, by a person with manage access, and the route refuses `alwaysApprove` for this capability. Asking never starts a sandbox, queues a run or publishes anything.
+
 
 ## Paused runs waiting on an app account
 

@@ -8,7 +8,7 @@ import { isConnectorSetupError, connectorProviderGate, parseReadiness } from "./
 import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog } from "@shiba/shared";
 import {
   WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
-  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, saveWorkspaceGrant, workspaceGrantDirectory,
+  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, saveWorkspaceGrant, workspaceEmployeeGrants, workspaceGrantDirectory,
 } from "./workspace-integrations-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
@@ -115,6 +115,8 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     return json({ ok: true, workspaceId: member.workspaceId, connection: await connectionDto(env, result.row), pendingId: result.pendingId,
       authorizationFingerprint: result.authorizationFingerprint, redirectUrl: result.redirectUrl }, 201);
   }
+  const employeeGrants = /^\/employees\/([A-Za-z0-9_-]{1,120})\/grants$/.exec(suffix);
+  if (employeeGrants && request.method === "GET") return json(await workspaceEmployeeGrants(env, member, employeeGrants[1]!));
   const connection = /^\/connections\/(wci_[a-f0-9]{32})\/(reconcile|disconnect|grants|actions(?:\/request)?)$/.exec(suffix);
   if (connection) {
     const connectionId = connection[1]!, operation = connection[2]!;

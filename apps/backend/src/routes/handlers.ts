@@ -532,8 +532,8 @@ export const handlers = {
     return null;
   },
   async approvalsResponse(context: RequestContext): Promise<Response | null> {
-    const { request, env } = context;
-    return handleApprovals(request, env);
+    const { request, env, execution } = context;
+    return handleApprovals(request, env, execution);
   },
   async collaborationResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

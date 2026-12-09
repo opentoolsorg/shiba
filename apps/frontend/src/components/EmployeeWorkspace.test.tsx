@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EmployeeWorkspace } from "./EmployeeWorkspace";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
@@ -67,7 +67,51 @@ describe("EmployeeWorkspace", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
     expect(screen.queryByRole("button", { name: "Manage in Tool policy" })).toBeNull();
     expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
-    await waitFor(() => expect(fetchMock).not.toHaveBeenCalled());
+    await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
+    expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
+  });
+
+  it("lists granted MCP tools with state and resource, and links Assign to the employee's Tool policy", async () => {
+    const ready = `mcp:shiba:ext_${"a".repeat(12)}_${"b".repeat(16)}`;
+    const gone = `mcp:shiba:ext_${"c".repeat(12)}_${"d".repeat(16)}`;
+    const stale = `mcp:shiba:ext_${"e".repeat(12)}_${"f".repeat(16)}`;
+    const unscoped = `mcp:shiba:ext_${"1".repeat(12)}_${"2".repeat(16)}`;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      toolScopes: ["mcp:shiba:gmail", ready, gone, stale],
+      grants: [{ capabilityId: "mcp:shiba:gmail", resourceId: "inbox", lifecycle: "active" }, { capabilityId: ready, resourceId: "repo-a", lifecycle: "active" }, { capabilityId: ready, resourceId: "old", lifecycle: "revoked" }, { capabilityId: gone, resourceId: "repo-z", lifecycle: "active" },
+        { capabilityId: stale, resourceId: "stale-1", lifecycle: "active" }, { capabilityId: unscoped, resourceId: "unscoped-1", lifecycle: "active" }],
+      externalCapabilities: [{ capabilityId: ready, label: "Docs · search", effect: "approval_required", resourceArguments: ["repo"] }, { capabilityId: stale, label: "Docs · stale", effect: "read", resourceArguments: ["repo"] },
+        { capabilityId: unscoped, label: "Docs · unscoped", effect: "read", resourceArguments: ["repo"] }],
+      externalResourceArguments: { [ready]: "repo", [unscoped]: "repo" },
+    })));
+    const onOpenToolPolicy = vi.fn();
+    render(<EmployeeWorkspace employee={agent} onOpenToolPolicy={onOpenToolPolicy} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    const list = await screen.findByRole("list", { name: "MCP tool assignments" });
+    expect(list.textContent).toContain("Docs · search");
+    expect(list.textContent).toContain("Ready");
+    expect(list.textContent).toContain("repo-a");
+    expect(list.textContent).not.toContain("old");
+    expect(list.textContent).toContain("Unavailable");
+    const row = (label: string) => within(screen.getAllByRole("listitem").find((item) => item.textContent?.includes(label)) as HTMLElement);
+    expect(row("Docs · stale").getByText("Needs review")).toBeTruthy();
+    expect(row("Docs · unscoped").getByText("Not in profile")).toBeTruthy();
+    expect(row("Docs · search").getByText("Ready")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Active tools" }).textContent).toBe("gmail · inbox");
+    expect(screen.getByText(/A connected server is not a permission/)).toBeTruthy();
+    const assign = screen.getByRole("link", { name: "Assign MCP tools" });
+    expect(assign.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=fin-1");
+    fireEvent.click(assign);
+    expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
+  });
+
+  it("says no MCP tool is granted or assignable, and keeps the link usable without a callback", async () => {
+    stubPolicy();
+    render(<EmployeeWorkspace employee={agent} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    await screen.findByText("No MCP tools are granted to this employee.");
+    expect(screen.getByText(/No tool can be assigned yet/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Assign MCP tools" }).getAttribute("href")).toContain("employee=fin-1");
   });
 
   it("states an unavailable policy without implying access", async () => {

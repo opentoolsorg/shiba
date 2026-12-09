@@ -115,6 +115,22 @@ import type { TokenRecord } from "../agent-tokens.js";
 import { sha256Hex } from "../agent-tokens.js";
 import { approvalResolveForbidden } from "../approval-resolve-auth.js";
 import {
+  APPROVAL_INDEX_RECONCILE_INTERVAL_MS,
+  APPROVAL_INDEX_RETRY_SECONDS,
+  APPROVAL_INDEX_STATE_KEY,
+  ApprovalIndexStore,
+  approvalDigest,
+  approvalIndexLog,
+  approvalIndexActive,
+  approvalIndexErrorFields,
+  approvalIndexRows,
+  parseApprovalIndexState,
+  parseFlushBody,
+  parseRepairBody,
+  selectCandidateSessionIds,
+  type ApprovalIndexSessionState,
+} from "../approval-index.js";
+import {
   allocateArtifactVersions,
   artifactIdentity,
   artifactReviewRevision,
@@ -1225,6 +1241,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     });
     next = { ...next, runs };
     const committedSpine = this.applySpine(next);
+    const priorSessions = this.state?.webSessions;
     try {
       super.setState(next);
     } catch (error) {
@@ -1236,9 +1253,247 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       throw error;
     }
     this.spineBuf = [];
+    this.noteApprovalIndexChange(next, priorSessions);
     this.queueSpineNotifications(committedSpine);
     if (this.env.SLACK_AGENT_SESSIONS_ENABLED === "true")
       void this.#scheduleSlackAgentSessionStatus();
+  }
+
+  private approvalIndexStateCache?: ApprovalIndexSessionState;
+  private approvalIndexStoreCache?: ApprovalIndexStore;
+  private approvalIndexFlight?: Promise<void>;
+  private approvalIndexFlying = false;
+
+  private approvalIndexSession(): { userId: string; sessionId: string } | null {
+    try {
+      return parseSessionAgentName(this.name);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Shadow-index write hook, run synchronously after every committed state write.
+   * Inert unless SHIBA_APPROVAL_INDEX is shadow or on: no kv marks, alarms or
+   * flushes when off. It never throws into the state write it observes.
+   */
+  private noteApprovalIndexChange(
+    next: OrchestratorState,
+    priorSessions: WebSessionRecord[] | undefined,
+  ): void {
+    if (!approvalIndexActive(this.env)) return;
+    try {
+      if (this.approvalIndexSession()) {
+        this.markApprovalIndexDirty(next.pendingApprovals ?? []);
+      } else if (next.webSessions !== priorSessions && isDashboardAgentName(this.name)) {
+        this.retainApprovalIndexSessions(next.webSessions ?? []);
+      }
+    } catch (error) {
+      approvalIndexLog.warn("approval_index_hook_failed", approvalIndexErrorFields("hook_session", error));
+    }
+  }
+
+  private readApprovalIndexState(): ApprovalIndexSessionState | undefined {
+    this.approvalIndexStateCache ??= parseApprovalIndexState(
+      this.ctx.storage.kv.get(APPROVAL_INDEX_STATE_KEY),
+    );
+    return this.approvalIndexStateCache;
+  }
+
+  private writeApprovalIndexState(state: ApprovalIndexSessionState): void {
+    this.ctx.storage.kv.put(APPROVAL_INDEX_STATE_KEY, state);
+    this.approvalIndexStateCache = state;
+  }
+
+  /**
+   * Session DOs only. When the (approvalId, status, createdAt, decidedAt,
+   * expiresAt) digest changes, bump seq and persist the dirty mark in the same
+   * synchronous tick as the state commit, then start a flush and arm the SDK
+   * schedule (shared alarm, deduplicated) as the retry.
+   */
+  private markApprovalIndexDirty(approvals: PendingApproval[]): void {
+    const prior = this.readApprovalIndexState();
+    const digest = approvalDigest(approvals);
+    if ((prior?.digest ?? approvalDigest([])) === digest) return;
+    const pending = prior !== undefined && prior.flushedSeq < prior.seq;
+    this.writeApprovalIndexState({
+      digest,
+      seq: (prior?.seq ?? 0) + 1,
+      flushedSeq: prior?.flushedSeq ?? 0,
+      dirtyAt: pending && prior.dirtyAt !== null ? prior.dirtyAt : Date.now(),
+    });
+    this.armApprovalIndexFlush();
+  }
+
+  private armApprovalIndexFlush(): void {
+    this.holdOpen(this.flushApprovalIndex());
+    try {
+      void Promise.resolve(
+        this.schedule(APPROVAL_INDEX_RETRY_SECONDS, "flushApprovalIndex", undefined, {
+          idempotent: true,
+        }),
+      ).catch((error) =>
+        approvalIndexLog.warn("approval_index_alarm_failed", approvalIndexErrorFields("alarm_schedule", error)),
+      );
+    } catch (error) {
+      approvalIndexLog.warn("approval_index_alarm_failed", approvalIndexErrorFields("alarm_schedule", error));
+    }
+  }
+
+  /**
+   * Public: also the `schedule()` retry callback. Single-flight; a no-op unless
+   * dirty. `approvalIndexFlying` is cleared in the same synchronous step that
+   * decides the loop is done, so a state write can never land in a window where
+   * a finished flush still looks in flight.
+   */
+  async flushApprovalIndex(): Promise<void> {
+    if (!approvalIndexActive(this.env)) return;
+    const session = this.approvalIndexSession();
+    if (!session) return;
+    if (this.approvalIndexFlying) return this.approvalIndexFlight;
+    this.approvalIndexFlying = true;
+    const flight = this.runApprovalIndexFlush(session);
+    this.approvalIndexFlight = flight;
+    return flight;
+  }
+
+  private async runApprovalIndexFlush(session: { userId: string; sessionId: string }): Promise<void> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const state = this.readApprovalIndexState();
+        if (!state || state.flushedSeq >= state.seq) return;
+        const seq = state.seq;
+        const rows = approvalIndexRows(this.state?.pendingApprovals ?? []);
+        let status: number;
+        try {
+          const owner = await getAgentByName(this.env.WorkOrchestrator, session.userId);
+          const response = await owner.fetch(
+            new Request("https://internal/internal/approval-index", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                sessionId: session.sessionId,
+                seq,
+                ...(state.dirtyAt !== null ? { dirtyAt: state.dirtyAt } : {}),
+                rows,
+              }),
+            }),
+          );
+          status = response.status;
+        } catch (error) {
+          approvalIndexLog.warn("approval_index_flush_failed", {
+            reason: "transport",
+            ...approvalIndexErrorFields("flush_transport", error),
+          });
+          return;
+        }
+        if (status >= 500) {
+          approvalIndexLog.warn("approval_index_flush_failed", { reason: "owner_error", status });
+          return;
+        }
+        if (status >= 400) approvalIndexLog.info("approval_index_flush_rejected", { status, seq });
+        const current = this.readApprovalIndexState() ?? state;
+        this.writeApprovalIndexState({
+          ...current,
+          flushedSeq: Math.max(current.flushedSeq, seq),
+          dirtyAt: current.seq <= seq ? null : current.dirtyAt,
+        });
+      }
+    } catch (error) {
+      approvalIndexLog.warn("approval_index_flush_failed", approvalIndexErrorFields("flush", error));
+    } finally {
+      this.approvalIndexFlying = false;
+    }
+  }
+
+  /** Re-arm after wake when a durable dirty mark outlived the process that made it. */
+  private resumeApprovalIndexFlush(): void {
+    if (!approvalIndexActive(this.env) || !this.approvalIndexSession()) return;
+    try {
+      const state = this.readApprovalIndexState();
+      if (state && state.flushedSeq < state.seq) this.armApprovalIndexFlush();
+    } catch (error) {
+      approvalIndexLog.warn("approval_index_hook_failed", approvalIndexErrorFields("hook_registry", error));
+    }
+  }
+
+  private approvalIndexStore(): ApprovalIndexStore {
+    this.approvalIndexStoreCache ??= new ApprovalIndexStore(this.ctx.storage);
+    return this.approvalIndexStoreCache;
+  }
+
+  private approvalIndexValidSessions(sessions: WebSessionRecord[]): Set<string> {
+    const owner = typeof this.name === "string" && this.name ? this.name : undefined;
+    return new Set(
+      sessions
+        .filter((s) => !s.deletingAt && validateSessionRecordIntegrity(s, owner) === null)
+        .map((s) => s.id),
+    );
+  }
+
+  /** Owner DO: drop index rows for sessions the registry no longer lists (deleted, pruned, tombstoned). */
+  private retainApprovalIndexSessions(sessions: WebSessionRecord[]): void {
+    this.approvalIndexStore().retainSessions(this.approvalIndexValidSessions(sessions));
+  }
+
+  /**
+   * Owner-side index surface. The owner is this DO's own name, never request
+   * input, and a flush is accepted only for a session this DO's registry lists
+   * as valid and not tombstoned.
+   */
+  private async handleInternalApprovalIndex(request: Request, url: URL): Promise<Response> {
+    if (
+      !approvalIndexActive(this.env) ||
+      !this.name ||
+      this.approvalIndexSession() ||
+      !isDashboardAgentName(this.name)
+    )
+      return Response.json({ error: "Not found." }, { status: 404 });
+    this.sessionState.prune(Date.now());
+    const valid = this.approvalIndexValidSessions(this.storedWebSessions);
+    const store = this.approvalIndexStore();
+    if (url.pathname === "/internal/approval-index" && request.method === "GET") {
+      const now = Date.now();
+      const rows = store.rows(valid);
+      return Response.json(
+        {
+          candidates: selectCandidateSessionIds(rows),
+          sessions: valid.size,
+          rows: rows.length,
+          ...(url.searchParams.get("reconcile") === "1" &&
+          store.claimReconcile(now, APPROVAL_INDEX_RECONCILE_INTERVAL_MS)
+            ? { reconcile: { sessionIds: [...valid].sort(), rows, seqs: store.seqs(valid) } }
+            : {}),
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (request.method !== "POST")
+      return Response.json({ error: "Method not allowed." }, { status: 405 });
+    const body = await request.json().catch(() => null);
+    if (url.pathname === "/internal/approval-index") {
+      const flush = parseFlushBody(body);
+      if (!flush) return Response.json({ error: "Invalid approval index payload." }, { status: 400 });
+      if (!valid.has(flush.sessionId))
+        return Response.json({ error: "Session not found." }, { status: 404 });
+      const now = Date.now();
+      const result = store.apply(flush.sessionId, flush.seq, flush.rows, now);
+      approvalIndexLog.info("approval_index_flush", {
+        result,
+        rows: flush.rows.length,
+        ...(flush.dirtyAt !== undefined ? { lagMs: Math.max(0, now - flush.dirtyAt) } : {}),
+      });
+      return Response.json({ result });
+    }
+    if (url.pathname === "/internal/approval-index/repair") {
+      const repair = parseRepairBody(body);
+      if (!repair) return Response.json({ error: "Invalid approval index payload." }, { status: 400 });
+      if (!valid.has(repair.sessionId))
+        return Response.json({ error: "Session not found." }, { status: 404 });
+      const result = store.repair(repair.sessionId, repair.expectedSeq, repair.rows, Date.now());
+      return Response.json({ result });
+    }
+    return Response.json({ error: "Not found." }, { status: 404 });
   }
 
   #slackAgentSessionWork: Promise<void> | undefined;
@@ -1397,6 +1652,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
 
   private async onStartInner(): Promise<void> {
     await super.onStart();
+    this.resumeApprovalIndexFlush();
     // Client liveness ping, answered by the runtime without waking a hibernated DO.
     if (
       typeof this.ctx === "object" &&
@@ -11189,6 +11445,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         },
         executorCancellationPending ? { status: 202 } : undefined,
       );
+    }
+    if (url.pathname.startsWith("/internal/approval-index")) {
+      return this.handleInternalApprovalIndex(request, url);
     }
     if (url.pathname.startsWith("/internal/web-sessions")) {
       return this.handleInternalWebSessions(request, url);

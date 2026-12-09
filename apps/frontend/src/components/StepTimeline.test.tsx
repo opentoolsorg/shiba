@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepTimeline } from "./StepTimeline";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("child run observations", () => {
   it("keeps untrusted child run data available behind a compact disclosure", () => {
@@ -69,5 +73,161 @@ describe("child run observations", () => {
     expect(disclosure?.textContent).toContain("pnpm typecheck");
     expect(disclosure?.textContent).toContain("Do not deploy");
     expect(disclosure?.textContent).toContain("still inspectable");
+  });
+});
+
+function toolPart(tool: string, state: string, extra: Record<string, unknown> = {}) {
+  return { type: `tool-${tool}`, toolCallId: `call-${tool}`, state, input: {}, ...extra } as UIMessage["parts"][number];
+}
+
+function runMessages(parts: UIMessage["parts"]): UIMessage[] {
+  return [
+    { id: "u1", role: "user", parts: [{ type: "text", text: "Fix the build" }] },
+    { id: "a1", role: "assistant", parts },
+  ];
+}
+
+function timeline(messages: UIMessage[], isStreaming = false, pendingApprovals: Parameters<typeof StepTimeline>[0]["pendingApprovals"] = []) {
+  return <StepTimeline
+    messages={messages}
+    isStreaming={isStreaming}
+    pendingApprovals={pendingApprovals}
+    decisions={{}}
+    onDecideApproval={vi.fn()}
+  />;
+}
+
+const finishedParts: UIMessage["parts"] = [
+  toolPart("read_file", "output-available", { output: "file contents" }),
+  toolPart("run_tests", "output-available", { output: "all green" }),
+  { type: "text", text: "The build is fixed." },
+];
+
+describe("finished run summary row", () => {
+  it("folds the steps into one collapsed row above the result", () => {
+    render(timeline(runMessages(finishedParts)));
+
+    const row = screen.getByRole("button", { name: "Worked through 2 steps" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Ran read_file")).toBeNull();
+    expect(screen.queryByText("Ran run_tests")).toBeNull();
+    const result = screen.getByText("The build is fixed.");
+    expect(row.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("expands the ordered steps on click and collapses again", () => {
+    render(timeline(runMessages(finishedParts)));
+    const row = screen.getByRole("button", { name: "Worked through 2 steps" });
+
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    const first = screen.getByText("Ran read_file");
+    const second = screen.getByText("Ran run_tests");
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const panel = document.getElementById(row.getAttribute("aria-controls") ?? "");
+    expect(panel).not.toBeNull();
+    expect(within(panel as HTMLElement).queryByText("The build is fixed.")).toBeNull();
+    expect(screen.getAllByText("The build is fixed.")).toHaveLength(1);
+
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Ran read_file")).toBeNull();
+  });
+
+  it("reports the time observed while the run streamed", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+    const { rerender } = render(timeline(runMessages([toolPart("run_tests", "input-available")]), true));
+    expect(screen.queryByRole("button", { name: /Worked/ })).toBeNull();
+
+    act(() => {
+      vi.setSystemTime(new Date("2026-12-09T10:02:14Z"));
+    });
+    rerender(timeline(runMessages(finishedParts), false));
+    expect(screen.getByRole("button", { name: "Worked for 2m 14s" })).toBeTruthy();
+  });
+
+  it("keeps a failed step visible in the folded label", () => {
+    render(timeline(runMessages([
+      toolPart("read_file", "output-available", { output: "ok" }),
+      toolPart("deploy_preview", "output-error", { errorText: "boom" }),
+      { type: "text", text: "Deploy failed." },
+    ])));
+
+    const row = screen.getByRole("button", { name: /Worked through 2 steps/ });
+    expect(row.textContent).toContain("deploy_preview failed");
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("counts several failures and rejections in the label", () => {
+    render(timeline(runMessages([
+      toolPart("a", "output-error"),
+      toolPart("b", "output-error"),
+      toolPart("c", "output-denied"),
+    ])));
+
+    const row = screen.getByRole("button", { name: /Worked through 3 steps/ });
+    expect(row.textContent).toContain("2 steps failed, c rejected");
+  });
+
+  it("shows steps unfolded while the run is streaming", () => {
+    render(timeline(runMessages([
+      toolPart("read_file", "output-available", { output: "file contents" }),
+      toolPart("run_tests", "input-available"),
+    ]), true));
+
+    expect(screen.getByText("Ran read_file")).toBeTruthy();
+    expect(screen.getByText("Ran run_tests")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Worked/ })).toBeNull();
+  });
+
+  it("never folds a run that is waiting on an approval", () => {
+    render(timeline(runMessages([
+      toolPart("read_file", "output-available", { output: "ok" }),
+      toolPart("publish_pr", "approval-requested", { approval: { id: "ap1" } }),
+    ])));
+
+    expect(screen.queryByRole("button", { name: /Worked/ })).toBeNull();
+    expect(screen.getByText("Ran publish_pr")).toBeTruthy();
+    expect(screen.getByText("Ran read_file")).toBeTruthy();
+  });
+
+  it("leaves a plain text answer unfolded", () => {
+    render(timeline(runMessages([{ type: "text", text: "Just an answer." }])));
+    expect(screen.getByText("Just an answer.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Worked/ })).toBeNull();
+  });
+
+  it("folds each finished run separately and keeps the latest result visible", () => {
+    const messages: UIMessage[] = [
+      ...runMessages(finishedParts),
+      { id: "u2", role: "user", parts: [{ type: "text", text: "Now ship it" }] },
+      { id: "a2", role: "assistant", parts: [toolPart("ship", "output-available", { output: "ok" }), { type: "text", text: "Shipped." }] },
+    ];
+    render(timeline(messages));
+
+    expect(screen.getAllByRole("button", { name: /Worked through/ })).toHaveLength(2);
+    expect(screen.getByText("The build is fixed.")).toBeTruthy();
+    expect(screen.getByText("Shipped.")).toBeTruthy();
+  });
+
+  it("sizes the row as a 44px target that wraps its label", () => {
+    render(timeline(runMessages(finishedParts)));
+    const row = screen.getByRole("button", { name: "Worked through 2 steps" });
+    expect(row.className).toContain("min-h-11");
+    expect(row.querySelector(".break-words")).not.toBeNull();
+  });
+
+  it("keeps a generated deliverable visible outside the folded steps", () => {
+    render(timeline(runMessages([
+      toolPart("read_file", "output-available", { output: "ok" }),
+      toolPart("generate_video", "output-available", { output: { ok: false, error: "Video generation timed out." } }),
+      { type: "text", text: "Here is what happened." },
+    ])));
+
+    expect(screen.getByRole("button", { name: "Worked through 1 step" })).toBeTruthy();
+    expect(screen.queryByText("Ran read_file")).toBeNull();
+    expect(screen.getByText("Ran generate_video")).toBeTruthy();
+    expect(screen.getAllByText(/Video generation timed out/).length).toBeGreaterThan(0);
   });
 });

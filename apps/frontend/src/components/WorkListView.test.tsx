@@ -159,4 +159,23 @@ describe("WorkListView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
     expect(onNewTask).toHaveBeenCalledOnce();
   });
+
+  it("disables the done toggle for a task only its reviewer or an admin may complete, and still allows reopening", () => {
+    const onToggleDone = vi.fn();
+    render(
+      <WorkListView
+        tasks={[task("r", "Reviewed", "in-progress"), task("o", "Open", "in-progress"), task("d", "Finished", "done")]}
+        onOpen={vi.fn()}
+        onToggleDone={onToggleDone}
+        canComplete={(item) => item.id !== "r" && item.id !== "d"}
+      />,
+    );
+    const locked = screen.getByRole("button", { name: "Mark Reviewed done" }) as HTMLButtonElement;
+    expect(locked.disabled).toBe(true);
+    fireEvent.click(locked);
+    expect(onToggleDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Mark Open done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark Finished not done" }));
+    expect(onToggleDone.mock.calls).toEqual([["o"], ["d"]]);
+  });
 });
