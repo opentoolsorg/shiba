@@ -165,11 +165,11 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           registered.unshift({ principal: currentIdentity, scopes: [], created: Date.now(), live: true, source: "web-session" });
         }
         setEmployees(listed); setPrincipals(registered);
-        // A named bot wins over the first row, but only when it is still in the directory.
+        // A named bot wins over the first row, but only when it is still in the directory; an unavailable one selects no one.
         const wanted = initialEmployeeId ?? readEmployeeToolPolicyRequest(window.location.search);
         const requested = wanted && listed.some((item) => item.id === wanted) ? wanted : "";
         setRequestUnavailable(Boolean(wanted) && !requested);
-        const firstEmployee = requested || (listed[0]?.id ?? "");
+        const firstEmployee = requested || (wanted ? "" : listed[0]?.id ?? "");
         const firstActor = currentIdentity ?? registered.find((item) => item.live)?.principal ?? registered[0]?.principal ?? "";
         setEmployeeId(firstEmployee); setActorId(firstActor);
         if (firstEmployee) showInUrl(firstEmployee, "replace");
@@ -326,7 +326,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
       {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}
-      {requestUnavailable ? <StatusNotice tone="info">The employee in this link is not available to you. Confirm the employee selected below before granting anything.</StatusNotice> : null}
+      {requestUnavailable ? <StatusNotice tone="info">The employee in this link is not available to you. No employee is selected. Choose one below before granting anything.</StatusNotice> : null}
       {!employees.length ? <StatusNotice tone="info">Create an employee profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
       {!principals.some((principal) => principal.live) ? <StatusNotice tone="info">No active MCP principals are registered. Existing grants can still be revoked; granting requires an active principal.</StatusNotice> : null}
 
@@ -334,7 +334,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         <div><h3 className="text-sm font-semibold text-[var(--fg)]">Configure grants</h3><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Saving replaces this employee’s current grant set. Clear selections and save to revoke access.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">Employee
-            <select className={FIELD} value={employeeId} disabled={busy} onChange={(event) => void chooseEmployee(event.target.value)}>{activeEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.config.name || employee.slug}</option>)}</select>
+            <select className={FIELD} value={employeeId} disabled={busy} onChange={(event) => void chooseEmployee(event.target.value)}>{employeeId ? null : <option value="">Choose an employee</option>}{activeEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.config.name || employee.slug}</option>)}</select>
           </label>
           <label className="space-y-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">Actor identity
             <select className={FIELD} value={actorId} onChange={(event) => void chooseActor(event.target.value)}>{principals.map((principal) => <option key={principal.principal} value={principal.principal}>{principal.principal}{principal.source === "web-session" ? " · current web identity" : principal.live ? " · active MCP" : " · inactive"}</option>)}</select>
