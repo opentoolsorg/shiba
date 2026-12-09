@@ -1,9 +1,15 @@
 ---
 title: Task settings reference
-description: Technical details for reasoning effort, repository setup, and per-task environment variables.
+description: Technical details for favorite models, reasoning effort, repository setup, and per-task environment variables.
 ---
 
 Use this reference when a task needs more than the default settings. For the everyday flow, see [Threads and results](/docs/dashboard/).
+
+## Favorite models
+
+Each model route in the picker has a star. Starring a route moves it into a **Favorites** group at the top of the list; it does not select the route. Favorites are saved in this browser for the account you are signed in as, so another account in the same browser starts with none, and they do not follow you to another browser. Each route is starred on its own: `openai/gpt-5.3-codex` and `openai-subscription/gpt-5.3-codex` are separate entries.
+
+A route can show **Image input** and **Reasoning** badges. A badge appears only for routes whose capability Shiba lists; a route it does not list, such as a custom endpoint model, shows none, and no badge means unknown, not unsupported. Favorites and badges never change which route a task runs on or what it is approved to use.
 
 ## Reasoning effort
 
