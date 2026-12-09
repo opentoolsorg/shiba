@@ -12,6 +12,8 @@ export function readRoomLink(search: string): RoomLinkIntent {
   // A workspace paired with a project selector is a project deep link, not a
   // malformed room link; the project route owns that workspace context.
   if (!params.has("room") && params.has("project")) return null;
+  // Likewise an employee selector owns the workspace it was copied from.
+  if (!params.has("room") && params.has("employee")) return null;
   const workspaceId = params.get("workspace");
   const roomId = params.get("room") ?? "";
   if (params.getAll("workspace").length !== 1 || params.getAll("room").length !== 1 ||
