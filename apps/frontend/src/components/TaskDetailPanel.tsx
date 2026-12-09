@@ -43,6 +43,8 @@ export interface TaskDetailPanelProps {
   onOpenConversation?(): void;
   /** Given only to the named reviewer of an in-review task; rejects when the server refuses the decision. */
   onDecideReview?(decision: TaskReviewDecision): Promise<void>;
+  /** False when only the reviewer or an admin may mark this task done; the Done option is then not offered. */
+  canComplete?: boolean;
 }
 
 function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskReviewDecision): Promise<void> }) {
@@ -187,6 +189,7 @@ export function TaskDetailPanel({
   onReviewDecision,
   onOpenConversation,
   onDecideReview,
+  canComplete = true,
 }: TaskDetailPanelProps): JSX.Element {
   const [title, setTitle] = useState(task.title);
   const pending = useRef<{
@@ -301,7 +304,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ status: event.target.value as StatusValue })}
               className={fieldClass}
             >
-              {TASK_STATUS_OPTIONS.map((option) => (
+              {TASK_STATUS_OPTIONS.filter((option) => canComplete || option.value !== "done" || taskStatusOption(task.status) === "done").map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

@@ -268,4 +268,25 @@ describe("TaskDetailPanel", () => {
       }
     });
   });
+
+  describe("completing a reviewed task", () => {
+    const statusOptions = () =>
+      Array.from((screen.getByLabelText("Status") as HTMLSelectElement).options).map((option) => option.value);
+
+    it("offers Done by default and when the viewer may complete the task", () => {
+      setup({ task: task({ status: "in-progress" }) });
+      expect(statusOptions()).toContain("done");
+      cleanup();
+      setup({ task: task({ status: "in-progress" }), canComplete: true });
+      expect(statusOptions()).toContain("done");
+    });
+
+    it("does not offer Done to a viewer who may not complete the task, but keeps it for a finished task", () => {
+      setup({ task: task({ status: "in-progress", reviewerId: "human:you" }), canComplete: false });
+      expect(statusOptions()).toEqual(["backlog", "todo", "in-progress", "in-review"]);
+      cleanup();
+      setup({ task: task({ status: "done", reviewerId: "human:you" }), canComplete: false });
+      expect(statusOptions()).toContain("done");
+    });
+  });
 });

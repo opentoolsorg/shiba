@@ -35,6 +35,8 @@ export interface WorkBoardViewProps {
   onOpen: (id: string) => void;
   /** Moves a task to another column; drag-and-drop and the status menu are disabled without it. */
   onMove?: (id: string, status: BoardWireStatus) => void;
+  /** False when only a reviewer or admin may mark the task done: dropping it on Done is refused and the status menu omits Done. */
+  canComplete?: (id: string) => boolean;
   /** Opens the approval review for a needs-approval card. */
   onReview?: (id: string) => void;
   className?: string;
@@ -185,6 +187,7 @@ export function WorkBoardView({
   agents = [],
   onOpen,
   onMove,
+  canComplete,
   onReview,
   className = "",
   execution = false,
@@ -197,6 +200,7 @@ export function WorkBoardView({
 
   const move = (id: string, to: WorkListGroup) => {
     const task = normalized.find((t) => t.id === id);
+    if (to === "done" && canComplete?.(id) === false) return;
     if (task && boardColumn(task.status) !== to) movable?.(id, toWireStatus(to));
   };
 
@@ -290,7 +294,7 @@ export function WorkBoardView({
                                 onChange={(e) => move(task.id, e.target.value as WorkListGroup)}
                                 className="absolute inset-0 cursor-pointer opacity-0"
                               >
-                                {WORK_LIST_GROUPS.map((g) => (
+                                {WORK_LIST_GROUPS.filter((g) => g.id !== "done" || boardColumn(task.status) === "done" || canComplete?.(task.id) !== false).map((g) => (
                                   <option key={g.id} value={g.id}>
                                     {g.label}
                                   </option>
