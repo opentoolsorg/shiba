@@ -32,7 +32,12 @@ describe("six-area desktop shell", () => {
   it.each(APP_NAV_ITEMS)("marks the area for $id and exposes its actual destinations", ({ id }) => {
     const onNavigate = vi.fn();
     render(
-      <AppShell activeView={id} onNavigate={onNavigate} pendingApprovalCount={3}>
+      <AppShell
+        activeView={id}
+        onNavigate={onNavigate}
+        pendingApprovalCount={3}
+        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}
+      >
         <AppNavRail activeView={id} onNavigate={onNavigate} />
         <ContextPanel title="Surface controls">
           <button type="button">Existing control</button>
@@ -110,7 +115,16 @@ describe("six-area desktop shell", () => {
       fireEvent.keyDown(more, { key: "ArrowDown" });
     });
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent)).toEqual(["Files", "Extensions", "Automations"]);
+    // Each area is followed by its pin button; Customize rail closes the menu.
+    expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Files",
+      "Pin Files to rail",
+      "Extensions",
+      "Pin Extensions to rail",
+      "Automations",
+      "Pin Automations to rail",
+      "Customize rail…",
+    ]);
     expect(screen.getByRole("menuitem", { name: "Extensions" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("menuitem", { name: "Files" }).getAttribute("aria-current")).toBeNull();
     await act(async () => {
@@ -177,7 +191,7 @@ describe("six-area desktop shell", () => {
     fireEvent.click(expand);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse sidebar" }));
   });
-  it("preserves account actions, theme, setup and Escape focus", () => {
+  it("preserves account actions, theme, the get-started entry and Escape focus", () => {
     const onNavigate = vi.fn(),
       onToggleTheme = vi.fn(),
       onOpenSetup = vi.fn(),
@@ -188,7 +202,6 @@ describe("six-area desktop shell", () => {
         onNavigate={onNavigate}
         theme="light"
         onToggleTheme={onToggleTheme}
-        setupDone={2}
         onOpenSetup={onOpenSetup}
         onSignOut={onSignOut}
         connectionLabel="Live connection lost"
@@ -204,7 +217,8 @@ describe("six-area desktop shell", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(profile);
     fireEvent.click(profile);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Setup 2/6" }));
+    expect(screen.queryByRole("menuitem", { name: /^Setup/ })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Get started" }));
     expect(onOpenSetup).toHaveBeenCalledOnce();
     fireEvent.click(profile);
     fireEvent.click(screen.getByRole("menuitem", { name: /Remote access/ }));

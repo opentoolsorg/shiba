@@ -53,9 +53,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
         onSearchClick={onSearchClick}
       />,
     );
@@ -78,9 +75,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
       />,
     );
 
@@ -106,9 +100,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
         onScopeChange={onScopeChange}
       />,
     );
@@ -129,9 +120,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
         onNavChange={onNavChange}
       />,
     );
@@ -159,9 +147,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
       />,
     );
 
@@ -185,9 +170,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
       />,
     );
 
@@ -215,7 +197,7 @@ describe("SessionsSidebar", () => {
       { id: "c-1", title: "Old thread", repoName: "", status: "completed", updatedAt: 4 },
     ];
     render(
-      <SessionsSidebar sessions={sessions} agents={[]} selectedId={null} onSelect={vi.fn()} onNewTask={vi.fn()} connectionLabel="Connected" connectionTone="ok" setupDone={null} setupTotal={6} onOpenSetup={vi.fn()} />,
+      <SessionsSidebar sessions={sessions} agents={[]} selectedId={null} onSelect={vi.fn()} onNewTask={vi.fn()} connectionLabel="Connected" connectionTone="ok" />,
     );
     const within = (name: string) => screen.getByRole("region", { name });
     expect(within("Waiting on you").textContent).toContain("Needs a key");
@@ -235,9 +217,6 @@ describe("SessionsSidebar", () => {
         onNewTask={vi.fn()}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
       />,
     );
 
@@ -256,7 +235,7 @@ describe("SessionsSidebar", () => {
 
   it("lists registered agents in the sessions drawer variant", () => {
     render(
-      <SessionsSidebar variant="sessions" sessions={mockSessions} agents={mockAgents} selectedId={null} onSelect={vi.fn()} onNewTask={vi.fn()} connectionLabel="Connected" connectionTone="ok" setupDone={null} setupTotal={6} onOpenSetup={vi.fn()} />,
+      <SessionsSidebar variant="sessions" sessions={mockSessions} agents={mockAgents} selectedId={null} onSelect={vi.fn()} onNewTask={vi.fn()} connectionLabel="Connected" connectionTone="ok" />,
     );
     expect(screen.getByText("claude-code-subagent")).toBeTruthy();
   });
@@ -274,9 +253,6 @@ describe("SessionsSidebar", () => {
         onNewTask={onNewTask}
         connectionLabel="Connected"
         connectionTone="ok"
-        setupDone={null}
-        setupTotal={6}
-        onOpenSetup={vi.fn()}
       />,
     );
 

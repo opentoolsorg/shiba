@@ -68,6 +68,9 @@ without sending, posting, deploying or changing an external system.
   awaiting review, failed, cancelled and completed outcomes. These are product
   states to implement consistently, not a declaration that the existing run
   status enum already provides a goal state machine.
+- Work shows the frozen destination when reviewing approvals or runs, including
+  the name of an artifact workspace when one was supplied. Repository-free work
+  does not imply an unknown repository.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact

@@ -96,6 +96,8 @@ SHIBA_API_KEY=shk_... pnpm shiba chat --model <employee-id> "Summarize this"
 
 Failed responses throw `ShibaApiError` with `status` and a **redacted** `body` (API keys and bearer tokens are stripped). Idempotent requests (`GET`, thread `create` with `requestId`, and `send` with `clientKey`) retry on `408`, `429`, and `5xx` with exponential backoff.
 
+When `/api/v1/capabilities` or another schema-owned route rejects an unsupported HTTP method, the `405` response includes an `Allow` header listing the methods that route serves. `HEAD` and `OPTIONS` are not implicit replacements for the documented methods.
+
 ## Regenerating types
 
 When `apps/backend/src/v1/openapi.json` changes:

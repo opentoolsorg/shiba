@@ -279,7 +279,7 @@ export function WorkPeek(props: WorkPeekProps) {
           {task.repo ? (
             <p className="mt-1 break-all font-mono text-xs text-[var(--muted-foreground-2)]">
               {task.repo}
-              {run?.baseBranch ? ` · base ${run.baseBranch}` : ""}
+              {run?.baseBranch && run.executionTarget?.kind !== "artifact-workspace" && run.executionTarget?.kind !== "connected-app" ? ` · base ${run.baseBranch}` : ""}
             </p>
           ) : null}
         </div>

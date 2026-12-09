@@ -166,7 +166,6 @@ describe("SessionsSidebar agents group", () => {
         sessions: [],
         agents: [],
         selectedId: null,
-        setupDone: null,
       }),
     );
     expect(markup).not.toContain('aria-label="Employees"');

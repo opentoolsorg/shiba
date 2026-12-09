@@ -44,7 +44,7 @@ const agents: AgentPrincipal[] = [
 ];
 
 describe("dashboard components SSR (T14 sweep)", () => {
-  it("SessionsSidebar renders session groups, agents, and the footer setup chip", () => {
+  it("SessionsSidebar renders session groups and agents", () => {
     const html = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         sessions,
@@ -54,9 +54,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNewTask: () => {},
         connectionLabel: "Connected",
         connectionTone: "ok",
-        setupDone: 2,
-        setupTotal: 6,
-        onOpenSetup: () => {},
       }),
     );
     expect(html).toContain("Waiting on you");
@@ -66,7 +63,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Fix flaky audit test");
     expect(html).toContain('aria-label="Employees"');
     expect(html).toContain("ci-bot");
-    expect(html).toContain("Setup 2/6");
   });
 
   it("SessionsSidebar renders the empty state when there are no sessions", () => {
@@ -79,9 +75,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNewTask: () => {},
         connectionLabel: "Connecting",
         connectionTone: "pending",
-        setupDone: null,
-        setupTotal: 6,
-        onOpenSetup: () => {},
       }),
     );
     expect(html).toContain("No recent tasks");
@@ -188,8 +181,6 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onNavigate: () => {},
         activeSandboxCount: 2,
         pendingApprovalCount: 3,
-        setupDone: 4,
-        setupTotal: 6,
         onOpenSetup: () => {},
         onOpenShortcuts: () => {},
       })
@@ -200,7 +191,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     const areaLabels = ["Employees", "Chats", "Work", "Files", "Extensions", "Automations", "Settings"];
     // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.
     const areaButton = (label: string, current = false) =>
-      new RegExp(`<button type="button"${current ? ' aria-current="page"' : ""} class="shiba-area-heading">(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="">${label}</span>`);
+      new RegExp(`<button type="button"[^>]*class="shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="">${label}</span>`);
     const areaPositions = areaLabels.map((area) => html.search(areaButton(area, area === "Work")));
     for (const [index, position] of areaPositions.entries()) expect(position, areaLabels[index]).toBeGreaterThan(-1);
     expect(areaPositions).toEqual([...areaPositions].sort((a, b) => a - b));

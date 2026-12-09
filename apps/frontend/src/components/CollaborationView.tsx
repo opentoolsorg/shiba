@@ -1,3 +1,4 @@
+import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useWorkspaceEvents } from "../state/workspace-events";
@@ -27,6 +28,8 @@ import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplet
 import { RoomRail } from "./collab/RoomRail";
 import { ThreadPane } from "./collab/ThreadPane";
 import { ToolbarControlButton, ToolbarRoot } from "./ui/Controls";
+import { EmptyState } from "./ui/EmptyState";
+import { primaryButtonClass } from "./ui/button-classes";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 import { PersonalExecutionSetup } from "./PersonalExecutionSetup";
 import { TeamModelSessions } from "./TeamModelSessions";
@@ -305,6 +308,8 @@ export interface CollaborationViewProps {
   onTaskDraftConsumed?: (id: string) => void;
   renderExecution?: (handoff: CollaborationExecutionHandoff) => ReactNode;
   renderApproval?: (handoff: CollaborationExecutionHandoff) => ReactNode;
+  /** Set by a host that can switch to or create a team workspace; shown instead of rooms when none is selected. */
+  teamWorkspaceAction?: { label: string; onSelect: () => void };
 }
 
 type DetailTab = "members" | "context" | "work" | "slack" | "execution";
@@ -462,9 +467,45 @@ function messageElementId(workspaceId: string | undefined, roomId: string, messa
   return `collaboration-${reply ? "reply" : "message"}-${encodeURIComponent(workspaceId ?? "personal")}-${encodeURIComponent(roomId)}-${encodeURIComponent(messageId)}`;
 }
 
+/**
+ * The way into team chat from the personal workspace: switch straight to the only team
+ * workspace, choose among several on the Team page, or create the first one.
+ */
+export function teamWorkspaceChoice(
+  workspaces: ReadonlyArray<{ workspaceId: string; name: string }>,
+  onSwitch: (workspaceId: string) => void,
+  onChoose: () => void,
+  onCreate: () => void,
+): { label: string; onSelect: () => void } {
+  const [only] = workspaces;
+  if (workspaces.length === 1 && only) return { label: `Switch to ${only.name}`, onSelect: () => onSwitch(only.workspaceId) };
+  if (workspaces.length > 1) return { label: "Choose a team workspace", onSelect: onChoose };
+  return { label: "Create a team workspace", onSelect: onCreate };
+}
+
 /** A workspace switch remounts all drafts, reads, and sockets before old content can paint. */
 export function CollaborationView(props: CollaborationViewProps = {}): JSX.Element {
   const workspaceId = props.workspaceId?.startsWith("ws_") ? props.workspaceId : undefined;
+  // Team chat needs a team: with no team workspace selected, point at one instead of
+  // loading rooms the personal workspace has no one to share with.
+  if (!workspaceId && props.teamWorkspaceAction) {
+    const action = props.teamWorkspaceAction;
+    return (
+      <section aria-label="Team chat" className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto bg-[var(--bg)] p-4">
+        <EmptyState
+          icon={Users}
+          headingLevel={2}
+          title="Team chat lives in a team workspace"
+          description="Group chats are shared with the people in a team workspace. Your personal workspace stays private to you."
+          action={
+            <button type="button" onClick={action.onSelect} className={primaryButtonClass}>
+              {action.label}
+            </button>
+          }
+        />
+      </section>
+    );
+  }
   return (
     <ScopedCollaborationView key={workspaceId ?? "personal"} {...props} workspaceId={workspaceId} />
   );
@@ -590,6 +631,16 @@ function ScopedCollaborationView({
   const activeRoomRef = useRef(activeRoomId);
   const roomReadEpoch = useRef(0);
   const revokedRooms = useRef(new Set<string>());
+  // Rooms whose contents this mount has shown. Losing one of them is news; a remembered,
+  // linked or auto-picked room that never opened is only a stale selection.
+  const openedRooms = useRef(new Set<string>());
+  const [staleRoomNotice, setStaleRoomNotice] = useState("");
+  const openedRoomId = detail?.room.roomId;
+  useEffect(() => {
+    if (!openedRoomId) return;
+    openedRooms.current.add(openedRoomId);
+    setStaleRoomNotice("");
+  }, [openedRoomId]);
 
   useEffect(() => {
     setDraftReplacement(null);
@@ -638,9 +689,10 @@ function ScopedCollaborationView({
 
   const loseRoomAccess = useCallback(
     (roomId: string) => {
-      if (activeRoomRef.current !== roomId) return;
+      // No room is selected (a list or workspace read was refused): there is nothing to clear.
+      if (!roomId || activeRoomRef.current !== roomId) return;
       roomReadEpoch.current++;
-      if (roomId) revokedRooms.current.add(roomId);
+      revokedRooms.current.add(roomId);
       roomPatches.current.delete(roomId);
       messagePatches.current.delete(roomId);
       setPendingMessages((current) => current.filter((message) => message.roomId !== roomId));
@@ -650,8 +702,13 @@ function ScopedCollaborationView({
       setDetail(null);
       setActiveRoomId("");
       setRooms((current) => current.filter((room) => room.roomId !== roomId));
-      setError("Access to this room ended. Its contents are no longer available in this session.");
       setRetryableError(false);
+      if (openedRooms.current.has(roomId)) {
+        setError("Access to this room ended. Its contents are no longer available in this session.");
+        return;
+      }
+      setError("");
+      setStaleRoomNotice("That group chat isn't available to you.");
     },
     [clearRoomDrafts],
   );
@@ -1415,24 +1472,25 @@ function ScopedCollaborationView({
       className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-[var(--paper)] text-[var(--ink)]"
     >
       <div className="flex min-h-full min-w-0 flex-col gap-3 p-3 sm:p-5">
-        <header className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="font-mono text-[12px] text-[var(--ink-2)]">
-              {workspaceId ? "Workspace" : "Personal"} / team chat
-            </p>
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h1 className="font-serif text-2xl">Team conversations</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="max-w-sm text-xs text-[var(--ink-2)]">
+            <p className="mt-1 max-w-prose text-pretty text-sm text-[var(--ink-2)]">
               Chat with your team. Request employee work separately for human approval.
             </p>
-            <NotificationsPanel
-              workspaceId={workspaceId}
-              onOpenSource={(item) => { if (item.roomId && item.messageId) openRoomMessage(item.roomId, item.messageId); }}
-              onOpenPreferences={onOpenNotificationPreferences}
-            />
           </div>
+          <NotificationsPanel
+            workspaceId={workspaceId}
+            onOpenSource={(item) => { if (item.roomId && item.messageId) openRoomMessage(item.roomId, item.messageId); }}
+            onOpenPreferences={onOpenNotificationPreferences}
+          />
         </header>
+
+        {staleRoomNotice && !error ? (
+          <p role="status" className="text-sm text-[var(--ink-2)]">
+            {staleRoomNotice}
+          </p>
+        ) : null}
 
         {error && (
           <p
@@ -1452,7 +1510,7 @@ function ScopedCollaborationView({
           </p>
         )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[220px_minmax(0,1fr)] min-h-[70dvh]">
+        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[256px_minmax(0,1fr)] min-h-[70dvh]">
           <RoomRail
             roomListTab={roomListTab}
             tabUnread={tabUnread}

@@ -71,7 +71,7 @@ import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import { ChatsPanel } from "./components/ChatsPanel";
 import { ChiefOfStaffView } from "./components/ChiefOfStaffView";
-import { CollaborationView, type IncomingTaskDraft } from "./components/CollaborationView";
+import { CollaborationView, type IncomingTaskDraft, teamWorkspaceChoice } from "./components/CollaborationView";
 import { ConversationalOnboarding } from "./components/ConversationalOnboarding";
 import { ConversationRoomPresence, RemoteAgentStream } from "./components/ConversationRoomPresence";
 import { ConversationWorkspaceHeading } from "./components/ConversationWorkspaceHeading";
@@ -100,8 +100,6 @@ import {
   OnboardingJourney,
 } from "./components/OnboardingJourney";
 import { OnboardingModal } from "./components/OnboardingModal";
-import { OnboardingNudgeBanner } from "./components/OnboardingNudgeBanner";
-import { OnboardingNudgePopup } from "./components/OnboardingNudgePopup";
 import { OperationalInboxView } from "./components/OperationalInboxView";
 import { ProvidersView } from "./components/ProvidersView";
 import { PullRequestCard } from "./components/PullRequestCard";
@@ -252,21 +250,6 @@ const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView"
 const MemoryTab = lazyView(() => import("./components/MemoryTab").then((m) => ({ default: m.MemoryTab })));
 const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => ({ default: m.SpacesView })));
 const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
-
-function readNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-shown"): boolean {
-  try {
-    return sessionStorage.getItem(`shiba:onboarding-nudge:${flag}:${owner}`) === "true";
-  } catch {
-    return false;
-  }
-}
-function rememberNudgeFlag(owner: string, flag: "banner-dismissed" | "popup-shown"): void {
-  try {
-    sessionStorage.setItem(`shiba:onboarding-nudge:${flag}:${owner}`, "true");
-  } catch {
-    /* Keep this visit usable when browser storage is unavailable. */
-  }
-}
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
@@ -1943,46 +1926,13 @@ export function App(): React.JSX.Element {
   const [firstRunProgressOwner, setFirstRunProgressOwner] = useState<string | null>(null);
   const firstRunProgress =
     firstRunProgressOwner === orchestratorName ? storedFirstRunProgress : null;
-  const [nudgeSession, setNudgeSession] = useState<{
-    owner: string;
-    bannerDismissed: boolean;
-    popupPending: boolean;
-    popupOpen: boolean;
-  } | null>(null);
-  const nudgeScope = useRef("");
-  nudgeScope.current = JSON.stringify([orchestratorName, teamWorkspaceId, privateDataEnabled]);
+  const setupScope = useRef("");
+  setupScope.current = JSON.stringify([orchestratorName, teamWorkspaceId, privateDataEnabled]);
   const nativePersonalSetup = authMode === "better-auth" && privateDataEnabled;
-  const nudgeStatus = nativePersonalSetup && firstRunProgress ? deriveOnboardingStatus(firstRunProgress) : null;
-  const requiredSetupSteps = nudgeStatus?.steps.filter((step) => !step.optional) ?? [];
+  const setupStatus = nativePersonalSetup && firstRunProgress ? deriveOnboardingStatus(firstRunProgress) : null;
+  const requiredSetupSteps = setupStatus?.steps.filter((step) => !step.optional) ?? [];
   const setupTotal = requiredSetupSteps.length;
-  const setupDone = nudgeStatus ? setupTotal - nudgeStatus.remaining.length : null;
-  const nudgeVisible =
-    authMode === "better-auth" &&
-    privateDataEnabled &&
-    identityIssue !== "signin" &&
-    !!orchestratorName &&
-    nudgeSession?.owner === orchestratorName &&
-    !!nudgeStatus &&
-    !nudgeStatus.complete &&
-    !teamWorkspaceId &&
-    !showFirstRun &&
-    !showLegacyFirstRun &&
-    !showOnboardingModal;
-  const nudgePopupVisible = nudgeVisible && nudgeSession?.bannerDismissed === true && nudgeSession.popupOpen;
-  useEffect(() => {
-    if (!nudgeVisible || !nudgeSession?.bannerDismissed || !nudgeSession.popupPending) return;
-    rememberNudgeFlag(nudgeSession.owner, "popup-shown");
-    setNudgeSession((session) =>
-      session ? { ...session, popupPending: false, popupOpen: true } : session,
-    );
-  }, [nudgeVisible, nudgeSession]);
-  const closeNudgePopup = () =>
-    setNudgeSession((session) => (session ? { ...session, popupOpen: false } : session));
-  const dismissNudgeBanner = () => {
-    if (!orchestratorName) return;
-    rememberNudgeFlag(orchestratorName, "banner-dismissed");
-    setNudgeSession((session) => (session ? { ...session, bannerDismissed: true } : session));
-  };
+  const setupDone = setupStatus ? setupTotal - setupStatus.remaining.length : null;
   const firstRunProgressClient = useRef<OnboardingProgressClient | null>(null);
   if (!firstRunProgressClient.current) {
     firstRunProgressClient.current = new OnboardingProgressClient(
@@ -2134,20 +2084,19 @@ export function App(): React.JSX.Element {
     },
     [firstRunProgress, task, composerScope, openFirstRun, setConversationMode],
   );
-  const resumeNudgeStep = async (step: OnboardingStepStatus): Promise<void> => {
-    closeNudgePopup();
-    const scope = nudgeScope.current;
+  const resumeSetupStep = async (step: OnboardingStepStatus): Promise<void> => {
+    const scope = setupScope.current;
     const navigation = currentNavigation.current;
     const stillCurrent = () =>
-      scope === nudgeScope.current && navigation === currentNavigation.current;
+      scope === setupScope.current && navigation === currentNavigation.current;
     const target = step.target;
     try {
       if (target.kind === "setup") {
         const savedStep = firstRunProgress?.draftTask?.currentStep as OutcomeStepId | undefined;
-        // A draft that does not exist yet starts at the top of the conversation; the nudge target
+        // A draft that does not exist yet starts at the top of the conversation; the step target
         // describes the furthest incomplete outcome, not where a new writer should begin.
         // Resume in place when the saved position is earlier in the flow than
-        // the nudge target, so profile questions already queued are not jumped.
+        // the step target, so profile questions already queued are not jumped.
         // An offered review always opens the review; only mid-flow targets yield to a saved earlier position.
         const resumeStep = !firstRunProgress?.draftTask
           ? OUTCOME_STEPS[0]
@@ -2185,19 +2134,12 @@ export function App(): React.JSX.Element {
     if (authMode !== "better-auth" || !privateDataEnabled || orchestratorName === null) {
       firstRunProgressClient.current?.reset();
       setFirstRunProgressOwner(null);
-      setNudgeSession(null);
       setShowFirstRun(false);
       return;
     }
     firstRunProgressClient.current?.reset();
     setFirstRunProgress(null);
     setFirstRunProgressOwner(orchestratorName);
-    setNudgeSession({
-      owner: orchestratorName,
-      bannerDismissed: readNudgeFlag(orchestratorName, "banner-dismissed"),
-      popupPending: false,
-      popupOpen: false,
-    });
     const navigation = currentNavigation.current;
     let cancelled = false;
     void firstRunProgressClient
@@ -2212,16 +2154,6 @@ export function App(): React.JSX.Element {
             progress.activatedAt === null &&
             progress.dismissedAt === null &&
             !returningWorkRef.current;
-          const autoOpened =
-            show && navigation === currentNavigation.current && navigation.view === "threads";
-          setNudgeSession((session) =>
-            session?.owner === orchestratorName
-              ? {
-                  ...session,
-                  popupPending: !autoOpened && !readNudgeFlag(orchestratorName, "popup-shown"),
-                }
-              : session,
-          );
           if (navigation === currentNavigation.current && navigation.view === "threads") {
             journeyAutoOpened.current = show;
             setShowFirstRun(show);
@@ -2390,6 +2322,10 @@ export function App(): React.JSX.Element {
     // base or named-session agent and discard responses from a previous thread.
     getInitialMessages: ({ name, url }) =>
       !privateDataEnabled ? Promise.resolve([]) : loadThreadMessages(name, url, chatAgentNameRef),
+    // The stream-resume probe goes out on mount. Sent on the closed placeholder
+    // socket, it is buffered and then dropped when the socket swaps to the real
+    // thread, so only probe once the socket is the active thread's.
+    resume: privateDataEnabled && agent.name === chatAgentName,
     onError: () => {
       submitFailed.current = true;
     },
@@ -3667,7 +3603,6 @@ export function App(): React.JSX.Element {
         setCommandMenuOpen(false);
         return;
       }
-      if (nudgePopupVisible) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandMenuOpen((prev) => !prev);
@@ -3783,7 +3718,6 @@ export function App(): React.JSX.Element {
     openView,
     openArea,
     commandMenuOpen,
-    nudgePopupVisible,
     showShortcutsModal,
     showClearModal,
     showOnboardingModal,
@@ -5065,7 +4999,7 @@ export function App(): React.JSX.Element {
         steps: requiredSetupSteps,
         onOpenStep: (step) => {
           if (closeSheetOnOpen) setMobileNavOpen(false);
-          void resumeNudgeStep(step);
+          void resumeSetupStep(step);
         },
       }}
       onOpenItem={(id) => {
@@ -5118,8 +5052,6 @@ export function App(): React.JSX.Element {
         theme={theme}
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
-        setupDone={setupDone}
-        setupTotal={setupTotal}
         onOpenSetup={openFirstRun}
         onOpenShortcuts={() => setShowShortcutsModal(true)}
         accountEmail={orchestratorName}
@@ -5185,8 +5117,6 @@ export function App(): React.JSX.Element {
               theme={theme}
               onToggleTheme={toggleTheme}
               activeSandboxCount={activeSandboxCount}
-              setupDone={setupDone}
-              setupTotal={setupTotal}
               onOpenSetup={() => {
                 setMobileNavOpen(false);
                 openFirstRun();
@@ -5344,29 +5274,6 @@ export function App(): React.JSX.Element {
               Retry now
             </button>
           </div>
-        ) : null}
-
-        {nudgeVisible && nudgeStatus ? (
-          <>
-            {!nudgeSession?.bannerDismissed ? (
-              <OnboardingNudgeBanner
-                key={orchestratorName}
-                status={nudgeStatus}
-                onResume={(step) => {
-                  void resumeNudgeStep(step);
-                }}
-                onDismiss={dismissNudgeBanner}
-              />
-            ) : null}
-            <OnboardingNudgePopup
-              status={nudgeStatus}
-              open={nudgePopupVisible}
-              onResume={(step) => {
-                void resumeNudgeStep(step);
-              }}
-              onDismiss={closeNudgePopup}
-            />
-          </>
         ) : null}
 
         <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
@@ -5901,10 +5808,10 @@ export function App(): React.JSX.Element {
                   }}
                   onOpenSuggestion={(item) => {
                     if (item.kind === "setup") {
-                      const step = nudgeStatus?.steps.find(
+                      const step = setupStatus?.steps.find(
                         (candidate) => item.id === `setup:${candidate.id}`,
                       );
-                      if (step) void resumeNudgeStep(step);
+                      if (step) void resumeSetupStep(step);
                       else openFirstRun();
                       return;
                     }
@@ -6105,12 +6012,6 @@ export function App(): React.JSX.Element {
                               ? "pending"
                               : "ok"
                         }
-                        setupDone={setupDone}
-                        setupTotal={setupTotal}
-                        onOpenSetup={() => {
-                          setMobileSessionsOpen(false);
-                          openFirstRun();
-                        }}
                         isMobileDrawer={true}
                         onToggleCollapse={() => setMobileSessionsOpen(false)}
                       />
@@ -6967,6 +6868,14 @@ export function App(): React.JSX.Element {
               <FilesView
                 key={teamWorkspaceId || "personal"}
                 workspaceId={teamWorkspaceId || null}
+                authMode={authMode}
+                onSignIn={
+                  authMode === "better-auth"
+                    ? () => void handleSignOut()
+                    : authMode === "access"
+                      ? () => window.location.reload()
+                      : undefined
+                }
                 appPreviewOwner={
                   privateDataEnabled && authMode === "access"
                     ? orchestratorName?.trim().toLowerCase()
@@ -7066,6 +6975,7 @@ export function App(): React.JSX.Element {
               <CollaborationView
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
+                teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}

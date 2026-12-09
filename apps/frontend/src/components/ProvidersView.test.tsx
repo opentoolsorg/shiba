@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AcpProviderCard, AcpProvidersSnapshot } from "@shiba/shared";
 import { ProvidersView } from "./ProvidersView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
 
 afterEach(() => {
   cleanup();
@@ -246,14 +247,23 @@ describe("ProvidersView sign-in", () => {
       return Response.json({ org: "self", defaultProviderId: provider.isDefault ? provider.id : null, providers: [provider] });
     });
     vi.stubGlobal("fetch", fetcher);
-    render(<ProvidersView embedded />);
-    const keyInput = await screen.findByLabelText("OpenRouter API key");
+    render(<><ProvidersView embedded /><ConfirmHost /></>);
+    fireEvent.click(await screen.findByRole("button", { name: "Connect OpenRouter" }));
+    const keyInput = screen.getByLabelText("OpenRouter API key");
     fireEvent.change(keyInput, { target: { value: "test-credential" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use API credential" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Set as my default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect with API key" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for OpenRouter" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Set as my default" }));
     expect(await screen.findByText("Default")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for OpenRouter" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Disconnect OpenRouter?");
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/disconnect"))).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect OpenRouter" }));
     expect(await screen.findByLabelText("OpenRouter API key")).toBeTruthy();
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/disconnect"))).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("provider-status-openrouter").textContent).toContain("Not connected"));
     expect(
       fetcher.mock.calls.every(([url, init]) => {
         const path = String(url);
@@ -270,7 +280,8 @@ describe("ProvidersView sign-in", () => {
     render(<ProvidersView scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
-    expect(nav.textContent).toContain("Extensions");
+    expect(nav.textContent).toContain("Settings");
+    expect(nav.textContent).not.toContain("Extensions");
     expect(nav.textContent).toContain("Providers");
   });
 
