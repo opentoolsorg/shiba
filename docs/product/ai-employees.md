@@ -131,6 +131,13 @@ than silently dropped.
   the shared memory cap cannot evict its private source, and shared rooms
   continue to use explicitly frozen room sources rather than loading personal
   memory.
+  The same one-way rule holds for a person's personal files and notes: the
+  item's owner, while an active workspace member, can copy it into the
+  workspace after confirming. The copy is independent (own storage object, own
+  version history), keeps the name, lands at the top level, and is owned by the
+  person who copied it. The original stays personal and never changes because
+  of the copy. A non-owner, a removed member, a caller in another workspace and
+  an item that is already shared are refused; archive the copy to undo it.
 - Each child inherits no more authority than its parent plan grants. Repository,
   service, publication and budget limits follow the delegation. Required human
   approval precedes execution, and authorized reviewers can inspect the parent

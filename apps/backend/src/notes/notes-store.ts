@@ -98,6 +98,19 @@ export async function createNote(
   return note;
 }
 
+export async function copyNoteToWorkspace(
+  env: Env,
+  source: KnowledgeNote & { r2Key: string },
+  copiedBy: string,
+): Promise<KnowledgeNote & { r2Key: string }> {
+  const object = await filesBucket(env).get(source.r2Key);
+  if (!object) throw new NotesStoreError("Note body missing.", 404);
+  const markdown = new TextDecoder().decode(await object.arrayBuffer());
+  return createNote(env, {
+    workspaceId: source.workspaceId, scope: "workspace", title: source.title, markdown, createdBy: copiedBy,
+  });
+}
+
 export async function updateNoteMarkdown(
   env: Env,
   noteId: string,

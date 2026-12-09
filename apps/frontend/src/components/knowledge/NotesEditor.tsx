@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { knowledgeNoteSchema, type KnowledgeNote, type KnowledgeScope } from "@shiba/shared";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
-import { Plus, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { confirmAction } from "../ui/ConfirmDialog";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/Menu";
 import { consumeNewNoteIntent } from "./new-note-intent";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { toast } from "sonner";
@@ -416,6 +418,28 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     }
   }
 
+  async function copyNoteToWorkspace(note: KnowledgeNote) {
+    const title = note.title || "Untitled";
+    const confirmed = await confirmAction({
+      title: `Copy ${title} to the workspace?`,
+      description: "Workspace members will see the copy. The original stays personal, and changes to either one never reach the other.",
+      confirmLabel: "Copy to workspace",
+    });
+    if (!confirmed) return;
+    try {
+      const response = await fetch(`/api/notes/${encodeURIComponent(note.id)}/copy-to-workspace`, {
+        method: "POST", credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId ?? undefined),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error ?? "Note could not be copied to the workspace.");
+      }
+      toast.success(`Copied ${title} to the workspace.`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Note could not be copied to the workspace.");
+    }
+  }
+
   function restoring(id: string, value: boolean) {
     setRestoringIds((current) => {
       const next = new Set(current);
@@ -511,6 +535,14 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     : notes.length
       ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-md transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
         <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-md px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
+        {note.scope === "personal" && !note.id.startsWith("pending:") ? <Menu>
+          <MenuTrigger aria-label={`More actions for ${note.title || "Untitled"}`} title="More actions" className="inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-opacity hover:bg-[var(--border-1)] focus-visible:opacity-100 [@media(hover:hover)]:size-7 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
+            <MoreHorizontal size={13} />
+          </MenuTrigger>
+          <MenuContent align="end" aria-label={`Actions for ${note.title || "Untitled"}`} className="w-52 text-xs">
+            <MenuItem value="copy-to-workspace" onSelect={() => void copyNoteToWorkspace(note)}>Copy to workspace</MenuItem>
+          </MenuContent>
+        </Menu> : null}
         {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-[var(--border-1)] focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
       </li>)}</ul>
       : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No notes yet</p>;

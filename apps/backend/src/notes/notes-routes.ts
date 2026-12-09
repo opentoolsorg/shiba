@@ -3,10 +3,10 @@ import { publishWorkspaceEvent } from "../platform/workspace-events-do.js";
 import type { Env } from "../env.js";
 import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../request-auth.js";
 import { resolveOrgForApiRequest } from "../org-request-auth.js";
-import { assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
+import { assertCopyToWorkspace, assertKnowledgeRead, assertKnowledgeWrite, KnowledgeAccessError } from "../knowledge/knowledge-access.js";
 import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
-import { archiveNote, createNote, getNote, listArchivedNotes, listNotes, NotesConflictError, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
+import { archiveNote, copyNoteToWorkspace, createNote, getNote, listArchivedNotes, listNotes, NotesConflictError, NotesStoreError, restoreNote, updateNoteMarkdown } from "./notes-store.js";
 import { handleNoteChat } from "./note-chat.js";
 import { canMutateProject } from "../knowledge/knowledge-projects-routes.js";
 import { getProject } from "../knowledge/knowledge-projects.js";
@@ -105,7 +105,7 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
     }
   }
 
-  const match = /^\/api\/notes\/([^/]+)(\/body|\/chat)?$/.exec(url.pathname);
+  const match = /^\/api\/notes\/([^/]+)(\/body|\/chat|\/copy-to-workspace)?$/.exec(url.pathname);
   if (!match) return json({ error: "Not found." }, 404);
   const noteId = match[1]!;
   const note = await getNote(env, noteId);
@@ -120,6 +120,26 @@ export async function handleNotes(request: Request, env: Env): Promise<Response 
   }
 
   if (match[2] === "/chat") return handleNoteChat(request, env, userId, note);
+
+  if (match[2] === "/copy-to-workspace" && request.method === "POST") {
+    const blocked = requireSameOriginBrowserMutation(request);
+    if (blocked) return blocked;
+    try {
+      await assertCopyToWorkspace(env, userId, {
+        workspaceId: note.workspaceId, scope: note.scope, createdBy: note.createdBy, resourceId: note.id, resourceKind: "note",
+      });
+      const copied = await copyNoteToWorkspace(env, note, userId);
+      const jobId = await enqueueIngestion(env, {
+        sourceKind: "note", sourceId: copied.id, workspaceId, scope: copied.scope,
+        sha256: copied.sha256, version: copied.version, r2Key: copied.r2Key, mime: "text/markdown",
+      });
+      await publishNote(env, "note.created", copied);
+      return json({ note: knowledgeNoteSchema.parse(copied), jobId }, 201);
+    } catch (error) {
+      if (error instanceof KnowledgeAccessError || error instanceof NotesStoreError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
 
   if (match[2] === "/body" && request.method === "GET") {
     const object = await filesBucket(env).get(note.r2Key);
