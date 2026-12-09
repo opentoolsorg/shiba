@@ -71,6 +71,25 @@ describe("BotRuntimeChat", () => {
     expect(boundary?.textContent).toContain("Lightweight Chat mode uses");
   });
 
+  it("renders assistant markdown as formatted content", async () => {
+    const markdownAssistant: EmployeeRuntimeMessage = {
+      ...assistant,
+      content: "**Findings**\n\n- Technical setup\n- Content plan\n\n`robots.txt`",
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) return json({ conversationId: "thread-1", messages: [user, markdownAssistant], memories: [], executions: [] });
+      throw new Error(`unexpected fetch ${path}`);
+    }));
+    render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" />);
+
+    const heading = await screen.findByText("Findings");
+    expect(heading.tagName).toBe("STRONG");
+    expect((await screen.findByText("Technical setup")).closest("li")).toBeTruthy();
+    expect((await screen.findByText("robots.txt")).tagName).toBe("CODE");
+    expect(screen.queryByText("**Findings**")).toBeNull();
+  });
+
   it("does not resume routine or recovery executions that have no durable stream", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
