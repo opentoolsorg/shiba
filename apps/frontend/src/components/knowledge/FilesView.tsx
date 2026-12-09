@@ -258,9 +258,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     }
     return trail;
   }, [currentFolder, folders]);
-  const childFolders = useMemo(() => folders
+  // The Archived view lists archived files only; folders are never archived, so none show there.
+  const childFolders = useMemo(() => showArchived ? [] : folders
     .filter((folder) => (folder.parent_id ?? null) === (folderId || null))
-    .sort((left, right) => left.name.localeCompare(right.name)), [folders, folderId]);
+    .sort((left, right) => left.name.localeCompare(right.name)), [folders, folderId, showArchived]);
 
   const nameNeedle = searchOpen ? query.trim().toLowerCase() : "";
   const shownFolders = nameNeedle ? childFolders.filter((folder) => folder.name.toLowerCase().includes(nameNeedle)) : childFolders;
