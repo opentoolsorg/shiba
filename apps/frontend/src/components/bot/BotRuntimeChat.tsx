@@ -5,6 +5,7 @@ import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, Custo
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
+import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
@@ -501,7 +502,13 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                           {user ? null : <Bot className="size-3" aria-hidden="true" />}
                           {user ? "You" : displayName}
                         </p>
-                        <p className={`mt-1 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 ${user ? "rounded-2xl rounded-tr-md bg-[var(--surface-subtle)] px-4 py-2.5 text-[var(--fg)]" : "py-1 text-[var(--fg)]"}`}>{message.content}</p>
+                        {user ? (
+                          <p className="mt-1 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl rounded-tr-md bg-[var(--surface-subtle)] px-4 py-2.5 text-sm leading-6 text-[var(--fg)]">{message.content}</p>
+                        ) : (
+                          <div className="mt-1 max-w-[min(100%,72ch)] rounded-2xl border border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-sm leading-6 text-[var(--fg)] shadow-[var(--sh-plate)] [overflow-wrap:anywhere] [&_a]:text-[var(--text-link)] [&_code]:font-mono [&_li]:leading-6 [&_ol]:flex [&_ol]:flex-col [&_ol]:gap-1 [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1">
+                            <MarkdownPreview source={message.content} allowMailto={false} />
+                          </div>
+                        )}
                       </div>
                       <MessageCopyButton text={message.content} label={`Copy ${user ? "your" : "employee"} message`} />
                     </div>

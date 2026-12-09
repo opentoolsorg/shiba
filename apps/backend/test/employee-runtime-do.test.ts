@@ -257,6 +257,16 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(db.prepare("SELECT status FROM employee_runtime_executions WHERE id='run_other'").get()).toEqual({ status: "running" });
   });
 
+  it("instructs chat employees to coordinate specialist work before refusing", () => {
+    const { runtime } = fixture();
+    const prompt = (runtime as unknown as { inferencePrompt(body: { profile: typeof profile; conversationId: string; message: string; mode: "chat" }): { system: string } })
+      .inferencePrompt({ profile, conversationId: "default", message: "research current SEO", mode: "chat" });
+    expect(prompt.system).toContain("act as a coordinator");
+    expect(prompt.system).toContain("list_agents");
+    expect(prompt.system).toContain("delegate_agent");
+    expect(prompt.system).toContain("Never claim a capability is unavailable before checking those options");
+  });
+
   it("consolidates older conversation context into a bounded working summary", async () => {
     const { runtime, db } = fixture();
     for (let index = 0; index < 36; index += 1) {

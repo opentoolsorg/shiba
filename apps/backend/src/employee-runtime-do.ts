@@ -1153,7 +1153,7 @@ ${transcript}` }],
         body.inferenceOnly
           ? "Inference-only API turn: answer directly. No employee app tools, delegation, repository, sandbox, coding harness, credential, or external effect is available. Do not claim tool use or external actions."
           : body.mode === "chat"
-            ? "Chat mode: answer directly. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed for the answer."
+            ? "Chat mode: answer directly. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed for the answer. For current research, specialist knowledge, or multi-step work, act as a coordinator: inspect the available tools, use list_agents when a specialist may help, delegate one bounded subtask with delegate_agent when an eligible employee exists, and synthesize the result with evidence. Never claim a capability is unavailable before checking those options; if none fit, state the concrete missing capability and suggest Turn into task."
             : "Work mode foundation: reason and plan only in this slice. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed.",
         body.delegation
           ? `Delegated turn ${body.delegation.hop}/${EMPLOYEE_DELEGATION_MAX_HOPS}: use only the explicitly supplied task/context plus your own employee memory. If blocked, answer exactly with four lines: Status: blocked, Result: ..., Evidence: ..., Unblock: .... Never self-approve or claim broader authority.`
