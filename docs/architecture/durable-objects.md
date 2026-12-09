@@ -54,6 +54,52 @@ fact. Do not mirror a complete D1 record into a Durable Object only because a
 live session uses it. Load the record, pin the version or authority snapshot in
 the run envelope, and write results back through the owning control-plane path.
 
+## Pending-approvals candidate index (shadow)
+
+`GET /api/approvals` fans out to the caller's user DO, every registered web
+session DO, and `default`. Approval records stay authoritative on the DO that
+holds them. `SHIBA_APPROVAL_INDEX` (`off` | `shadow` | `on`, default `off`)
+enables a payload-free candidate index beside that fan-out. In this change `on`
+is treated exactly like `shadow`: **nothing serves `/api/approvals` from the
+index.** Serving is a later, separate change.
+
+- **Store.** Separate SQLite tables in the owner DO (`shiba_approval_index*`),
+  never `OrchestratorState`, so nothing is broadcast. Rows hold only
+  `(sessionId, approvalId, status, createdAt, decidedAt, expiresAt)`: every
+  pending row plus each session's newest decided tail.
+- **Write path.** Only session DOs (`web:<owner>:<uuid>`) mark changes. After a
+  committed `setState`, a digest over the indexed fields decides whether
+  anything changed. On change the DO bumps a durable `seq` and dirty mark in its
+  kv in the same synchronous tick, starts a single-flight flush, and arms a
+  deduplicated SDK `schedule()` retry (the SDK owns the one DO alarm, so
+  existing schedules are not displaced). A durable dirty mark is re-armed on wake.
+  With the flag `off` the hook does nothing: no marks, schedules or flushes.
+- **Owner route.** `POST /internal/approval-index` on the owner DO. The owner is
+  the receiving DO's own name, never request input. The session must be in the
+  owner's registry with a valid record and no tombstone, and `seq` must be newer
+  than the stored one, so a late flush cannot overwrite a newer one. Rows are
+  removed when a session is deleted, tombstoned or pruned from the registry.
+- **Shadow read.** After the fan-out response is built, a best-effort pass
+  (`ctx.waitUntil` where available) reads the owner index, probes the direct DOs
+  plus only the candidate sessions in parallel, compares ids with the fan-out
+  result and logs `approval_index_shadow`: pending/decided counts for both
+  paths, missing/extra approval ids, probe counts and latency per path.
+  Failures are caught and can never change the response. Team scope keeps its
+  single probe and is not indexed.
+- **Reconcile.** The owner DO grants a full-scan claim at most every five
+  minutes. The scan probes every registered session, diffs it against its rows,
+  repairs differences with a compare-and-set write (skipped if a flush landed
+  first) and logs `approval_index_mismatch` (or `approval_index_reconcile` when
+  clean) with counts and approval ids.
+- **Consistency model.** The index is bounded-stale with repair, not linearizable.
+  A lagging flush can hide a new card or show a decided one for a moment; the
+  DO's own record is what any later reader would still fetch, and a missed row
+  never starts a sandbox. Decide, resolve, input-hash binding,
+  `DASHBOARD_APPROVERS` and web-session ownership checks do not use the index.
+  An execution stamp changes no indexed field and so does not re-flush.
+- **Logs.** Index lines carry counts and approval ids only. The owner appears as
+  a short hash; the ambient thread id (a DO name) is replaced.
+
 ## Artifact, recall, and lookup state
 
 | Store | Owns |
