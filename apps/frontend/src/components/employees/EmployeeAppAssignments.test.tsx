@@ -50,15 +50,16 @@ describe("PersonalEmployeeApps", () => {
 });
 
 describe("TeamEmployeeApps", () => {
-  const listed = (grants: unknown[]) => ({ ok: true, workspaceId: "tw_1", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", grants });
-  const one = (status: string, extra: Record<string, unknown> = {}) => ({ id: "wcg_1", version: 1, connectionId: "wci_1", connectionVersion: 2, providerKey: "github", identityLabel: "Team GitHub", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", actorMembershipVersion: 1, permissions: ["discover", "execute"], status, ...extra });
+  const listed = (grants: unknown[]) => ({ ok: true, workspaceId: "tw_1", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", truncated: false, grants });
+  const one = (status: string, extra: Record<string, unknown> = {}) => ({ id: "wcg_1", version: 1, providerKey: "github", employeeId: "emp-1", employeeVersion: 2, actorId: "me@example.test", actorMembershipVersion: 1, permissions: ["discover", "execute"], status, ...extra });
 
   it("lists only the grants the route returns for the viewing actor, sends the workspace header, and shows readiness", async () => {
     const fetchMock = vi.fn(async () => Response.json(listed([one("ready")])));
     vi.stubGlobal("fetch", fetchMock);
     render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
     const list = await screen.findByRole("list", { name: "Shared app grants" });
-    expect(list.textContent).toContain("github · Team GitHub");
+    expect(list.textContent).toContain("github");
+    expect(list.textContent).not.toContain("Team GitHub");
     expect(list.textContent).toContain("Ready");
     expect(list.textContent).toContain("Discover actions, Execute with approval");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -87,5 +88,11 @@ describe("TeamEmployeeApps", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...listed([one("ready")]), workspaceId: "tw_other" })));
     render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
     await screen.findByText("Shared app grants are unavailable; no access is implied.");
+  });
+
+  it("says when the list was cut short", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...listed([one("ready")]), truncated: true })));
+    render(<TeamEmployeeApps employeeId="emp-1" workspaceId="tw_1" />);
+    await screen.findByText(/Only the first 1 grants are shown/);
   });
 });

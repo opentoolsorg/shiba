@@ -62,7 +62,16 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   return result?.employeeId === employeeId ? result.state : { status: "loading" };
 }
 
-export function EmployeeWorkspace({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
+/** An opened employee belongs to the scope it was opened in. After a workspace switch it is never read or shown under the new scope, so no request pairs its id with another workspace. */
+export function EmployeeWorkspace(props: EmployeeWorkspaceProps): JSX.Element {
+  const [openedIn] = useState(props.workspaceId ?? null);
+  if ((props.workspaceId ?? null) !== openedIn) {
+    return <p role="status" className={`m-4 text-xs ${MUTED}`}>The workspace changed. Go back to employees and open this employee again.</p>;
+  }
+  return <EmployeeWorkspaceBody {...props} />;
+}
+
+function EmployeeWorkspaceBody({ employee, employees = [], actorId, workspaceId, onOpenConversation, onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, sharedTasks = [], runs = [] }: EmployeeWorkspaceProps): JSX.Element {
   const [tab, setTab] = useState<TabId>("conversation");
   const { config } = employee;
   const role = employeeRole(employee.slug, config.roleTemplateId);

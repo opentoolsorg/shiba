@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EmployeeWorkspace } from "./EmployeeWorkspace";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
@@ -69,6 +69,19 @@ describe("EmployeeWorkspace", () => {
     expect(screen.getByText("Tool grants are managed in a personal workspace.")).toBeTruthy();
     await waitFor(() => expect((fetchMock.mock.calls as unknown as [RequestInfo][]).map(([url]) => String(url)).filter((url) => url.startsWith("/api/employee-tools"))).toEqual([]));
     expect(screen.queryByRole("link", { name: "Assign MCP tools" })).toBeNull();
+  });
+
+  it("never pairs an opened employee with another workspace after a switch while Tools is open", async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true, workspaceId: "ws-1", employeeId: agent.id, employeeVersion: 1, actorId: "me", truncated: false, grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<EmployeeWorkspace employee={agent} workspaceId="ws-1" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    await screen.findByText("No shared app account is granted to you for this employee.");
+    fetchMock.mockClear();
+    view.rerender(<EmployeeWorkspace employee={agent} workspaceId="ws-2" />);
+    expect(screen.getByRole("status").textContent).toContain("workspace changed");
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("lists granted MCP tools with state and resource, and links Assign to the employee's Tool policy", async () => {
