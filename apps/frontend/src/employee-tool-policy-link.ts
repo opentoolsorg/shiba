@@ -19,3 +19,8 @@ export function withToolPolicyEmployee(location: { pathname: string; search: str
   params.set(EMPLOYEE_PARAM, employeeId);
   return `${location.pathname}?${params.toString()}${location.hash}`;
 }
+
+/** A primary click with no modifier: the only click an in-app handler may take over from the link's own address. */
+export function isPlainClick(event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean }): boolean {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}

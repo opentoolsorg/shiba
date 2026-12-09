@@ -3,7 +3,7 @@ import { integrationProviderConnectionsResponseSchema, type IntegrationProviderC
 import { pathForView } from "../../app-navigation";
 import { APP_STATE_COPY, APP_STATE_LABEL, personalAppAssignments, TEAM_GRANT_COPY, TEAM_GRANT_LABEL, type AppConnectionState } from "../../employee-app-assignments";
 import type { McpPolicySnapshot } from "../../employee-mcp-assignments";
-import { employeeToolPolicyHref } from "../../employee-tool-policy-link";
+import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 import { workspaceEmployeeAppGrants } from "../../workspace-integrations-client";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
@@ -59,7 +59,7 @@ export function PersonalEmployeeApps({ employeeId, policy, onOpenToolPolicy }: P
         <p className={`mt-2 ${MUTED}`}>{APP_STATE_COPY[assignment.state]}{assignment.detail ? ` ${assignment.detail}` : ""}</p>
       </li>)}</ul>}
     <div className="flex flex-wrap gap-2">
-      <a className={ACTION} href={href} onClick={onOpenToolPolicy ? (event) => { event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined}>Manage app grants</a>
+      <a className={ACTION} href={href} onClick={onOpenToolPolicy ? (event) => { if (!isPlainClick(event)) return; event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined}>Manage app grants</a>
       <a className={ACTION} href={pathForView("integrations")}>Connect apps</a>
     </div>
   </section>;

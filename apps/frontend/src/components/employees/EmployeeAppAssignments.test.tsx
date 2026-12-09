@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PersonalEmployeeApps, TeamEmployeeApps } from "./EmployeeAppAssignments";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -21,6 +21,18 @@ describe("PersonalEmployeeApps", () => {
     expect(row("slack").getByText("Not connected")).toBeTruthy();
     expect(screen.getAllByText(/Connected is not permitted/).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Manage app grants" }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=emp-1");
+  });
+
+  it("takes over only an unmodified primary click on Manage app grants", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, provider: "openconnector", connections: [] })));
+    const open = vi.fn();
+    render(<PersonalEmployeeApps employeeId="emp-1" policy={{ toolScopes: [], grants: [] }} onOpenToolPolicy={open} />);
+    const link = await screen.findByRole("link", { name: "Manage app grants" });
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(open).toHaveBeenCalledWith("emp-1");
   });
 
   it("states that connections could not be read instead of implying access", async () => {

@@ -36,7 +36,7 @@ const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
 
-type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[]; mcp: McpPolicySnapshot };
+type PolicyState = { status: "loading" } | { status: "failed" } | { status: "ready"; tools: string[]; granted: number; mcp: McpPolicySnapshot };
 
 function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
   // Keyed by employee id so a result for a previous employee is never shown under a new one.
@@ -51,8 +51,15 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
         if (controller.signal.aborted) return;
         if (response.ok && Array.isArray(body.toolScopes) && Array.isArray(body.grants)) {
           const { toolScopes, grants } = body;
+<<<<<<< HEAD
           setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants },
             tools: grants.filter((grant) => grant.lifecycle === "active" && !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations.") && toolScopes.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+=======
+          const active = grants.filter((grant) => grant.lifecycle === "active" && toolScopes.includes(grant.capabilityId));
+          const native = active.filter((grant) => !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations."));
+          setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants }, granted: active.length,
+            tools: native.map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+>>>>>>> pri-56-employee-mcp-assignments
         } else setResult({ employeeId, state: { status: "failed" } });
       }).catch(() => { if (!controller.signal.aborted) setResult({ employeeId, state: { status: "failed" } }); });
     return () => controller.abort();
@@ -83,7 +90,7 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
       ? "loading"
       : policy.status === "failed"
         ? "unavailable; no access implied"
-        : `${policy.tools.length} granted, ungranted tools require approval`;
+        : `${policy.granted} granted, ungranted tools require approval`;
 
   return <section aria-label={`${config.name} workspace`} className="flex flex-col gap-5 p-4 lg:p-8">
     <header className="flex items-center gap-4">
@@ -128,8 +135,12 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
           : policy.status === "failed" ? <p className={`text-xs ${MUTED}`}>Tool policy is unavailable; no tool access is implied.</p>
           : <>
             {policy.tools.length ? <ul aria-label="Active tools" className="flex flex-col gap-1 font-mono text-xs">{policy.tools.map((tool) => <li key={tool} className="break-all">{tool}</li>)}</ul>
+<<<<<<< HEAD
               : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
             <PersonalEmployeeApps employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
+=======
+              : policy.granted === 0 ? <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p> : null}
+>>>>>>> pri-56-employee-mcp-assignments
             <EmployeeMcpAssignments employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
           </>}
         {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage in Tool policy</button></div>
