@@ -2125,6 +2125,28 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
       expect(window.location.search).toBe("");
     });
+    it.each([["without", false], ["with", true]])("shows only the unavailable state for a personal link opened by a team-only member %s a selected workspace", async (_label, remembered) => {
+      const actor = "teammate@example.com";
+      const id = `ws_${"a".repeat(24)}`;
+      if (remembered) localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("region", { name: "Employee unavailable" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
+      expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(remembered ? id : null);
+    });
     it("refuses a link into a workspace the reader is not a member of, even for an id it can list", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=ws_${"9".repeat(24)}`);
       stub();

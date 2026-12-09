@@ -1163,6 +1163,7 @@ export function App(): React.JSX.Element {
   const employeeRoute = useEmployeeLinkRoute(
     teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     teamDirectory,
+    !restrictedTeamMember,
   );
   useEffect(() => {
     clearRoomIntentRef.current = roomRoute.clearIntent;
@@ -1416,6 +1417,7 @@ export function App(): React.JSX.Element {
       flushDraft();
       setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection("");
+      employeeRoute.clearForWorkspaceSelection("");
       teamDirectory.selectWorkspace("");
       return;
     }
@@ -1432,6 +1434,7 @@ export function App(): React.JSX.Element {
       flushDraft();
       setTeamWorkspaceCreateOpen(false);
       roomRoute.clearForWorkspaceSelection(target.workspaceId);
+      employeeRoute.clearForWorkspaceSelection(target.workspaceId);
       teamDirectory.selectWorkspace(target.workspaceId);
     } else {
       roomRoute.clear();
@@ -5114,6 +5117,7 @@ export function App(): React.JSX.Element {
     flushDraft();
     setTeamWorkspaceCreateOpen(false);
     roomRoute.clearForWorkspaceSelection(id);
+    employeeRoute.clearForWorkspaceSelection(id);
     teamDirectory.selectWorkspace(id);
   };
   // Omit steps the viewer could never finish: automations and Remote Access pairing are
@@ -5564,7 +5568,8 @@ export function App(): React.JSX.Element {
               </section>
             ) : restrictedTeamMember &&
               !teamWorkspaceId &&
-              !["team", "providers", "memory"].includes(mainView) ? (
+              !["team", "providers", "memory"].includes(mainView) &&
+              !(mainView === "custom-agents" && employeeLinkTarget.kind !== "none") ? (
               <TeamWorkspaceView
                 actorId={orchestratorName ?? null}
                 checklistScopes={checklistScopes}
@@ -5577,6 +5582,7 @@ export function App(): React.JSX.Element {
                 }}
                 onSelectWorkspace={(id) => {
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {
@@ -7104,6 +7110,7 @@ export function App(): React.JSX.Element {
                 onSelectWorkspace={(id) => {
                   setTeamWorkspaceCreateOpen(false);
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {
@@ -7384,6 +7391,7 @@ export function App(): React.JSX.Element {
                 }}
                 onSelectWorkspace={(id) => {
                   roomRoute.clearForWorkspaceSelection(id);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onChanged={() => {

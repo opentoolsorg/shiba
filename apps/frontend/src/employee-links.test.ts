@@ -6,6 +6,7 @@ import type { CustomAgentWire } from "./components/CustomAgentsView";
 import {
   employeeLinkHref,
   readEmployeeLink,
+  readEmployeeLinkAt,
   resolveEmployeeLink,
   useEmployeeLinkRoute,
   type EmployeeLinkContext,
@@ -172,6 +173,82 @@ describe("employee link route", () => {
     act(() => result.current.open("ledger"));
     expect(result.current.link).toBeNull();
     expect(window.location.search).toBe("");
+  });
+
+  it("lets a workspace the reader picks win over a link that has not settled yet", async () => {
+    const other = `ws_${"c".repeat(24)}`;
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
+    let value = { ...directory(), workspaces: [workspace, { ...workspace, workspaceId: other, membership: { ...workspace.membership, workspaceId: other } }] };
+    const { result, rerender } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(workspaceId));
+    // The person picks another workspace before the link's request lands.
+    value = { ...value, selectedWorkspaceId: other };
+    rerender();
+    await waitFor(() => expect(result.current.link).toBeNull());
+    expect(value.selectWorkspace).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
+  });
+
+  it("drops the employee as soon as a workspace switch starts", () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
+    const value = directory(workspaceId);
+    const { result } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    act(() => result.current.clearForWorkspaceSelection(workspaceId));
+    expect(result.current.link).toEqual({ employeeId, workspaceId });
+    act(() => result.current.clearForWorkspaceSelection(""));
+    expect(result.current.link).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
+  });
+
+  it("never leaves the current workspace for a personal link the reader may not use", async () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}`);
+    const value = directory(workspaceId);
+    const { result } = renderHook(() => useEmployeeLinkRoute(actor, value, false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    expect(result.current.link).toEqual({ employeeId, workspaceId: null });
+    expect(resolveEmployeeLink(result.current.link, context({ personalAllowed: false }, workspaceId))).toEqual({ kind: "unavailable" });
+  });
+
+  it("reads the selector only on the Employees route", async () => {
+    window.history.replaceState(null, "", `/threads/?employee=${employeeId}&workspace=${workspaceId}`);
+    const value = directory();
+    const { result } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    expect(result.current.link).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    expect(readEmployeeLinkAt("/custom-agents/", `?employee=${employeeId}&tab=team`)).toBeNull();
+    expect(readEmployeeLinkAt("/custom-agents/", `?employee=${employeeId}`)).toEqual({ employeeId, workspaceId: null });
+  });
+
+  it("restores the linked workspace on Back after leaving and re-entering the route", async () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
+    let value = directory(workspaceId);
+    const { result, rerender } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Leave the route, then return to personal scope from elsewhere.
+    await act(async () => {
+      window.history.pushState(null, "", `/threads/?employee=${employeeId}&workspace=${workspaceId}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(result.current.link).toBeNull();
+    value = { ...value, selectedWorkspaceId: "" };
+    rerender();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    // Native Back to the employee entry restores it instead of treating it as a stale switch.
+    await act(async () => {
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => expect(value.selectWorkspace).toHaveBeenCalledWith(workspaceId));
+    expect(result.current.link).toEqual({ employeeId, workspaceId });
+    // Forward to the other route lets it go again.
+    await act(async () => {
+      window.history.replaceState(null, "", "/threads/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(result.current.link).toBeNull();
   });
 
   it("closes to the roster and drops the employee when the reader switches workspace", async () => {

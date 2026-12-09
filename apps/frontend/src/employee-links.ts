@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
-import { pathForView } from "./app-navigation";
+import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
 export interface EmployeeLink {
@@ -93,59 +93,93 @@ function writeLocation(path: string, mode: "push" | "replace") {
     .call(window.history, window.history.state, "", path);
 }
 
+/** The selector belongs to the Employees view; any other route ignores it. */
+export function readEmployeeLinkAt(pathname: string, search: string): EmployeeLinkIntent {
+  return readNavigationView(pathname, search) === "custom-agents" ? readEmployeeLink(search) : null;
+}
+
+const readCurrentLink = (): EmployeeLinkIntent =>
+  typeof window === "undefined" ? null : readEmployeeLinkAt(window.location.pathname, window.location.search);
+
 /**
  * Owns `?employee=` on the Employees view. Opening pushes an entry so Back returns
  * to the roster; closing after a refusal or a workspace switch replaces it. A
- * linked team workspace is selected only through verified membership, and once
- * the link has settled a later workspace switch drops the employee.
+ * linked workspace is requested once, only through verified membership and only
+ * where the reader may use it. A workspace the reader picks always wins: the
+ * picker calls `clearForWorkspaceSelection` before it switches, and any other
+ * change of selection away from the link's workspace drops the employee instead
+ * of being switched back.
  */
-export function useEmployeeLinkRoute(actorId: string | null, directory: Directory & { selectWorkspace: (id: string) => void }) {
-  const [link, setLink] = useState<EmployeeLinkIntent>(() =>
-    typeof window === "undefined" ? null : readEmployeeLink(window.location.search));
+export function useEmployeeLinkRoute(
+  actorId: string | null,
+  directory: Directory & { selectWorkspace: (id: string) => void },
+  personalAllowed = true,
+) {
+  const [link, setLink] = useState<EmployeeLinkIntent>(readCurrentLink);
   const settled = useRef<string | null>(null);
+  const requested = useRef<{ key: string; from: string } | null>(null);
+  const reset = useCallback((next: EmployeeLinkIntent) => {
+    settled.current = null;
+    requested.current = null;
+    setLink(next);
+  }, []);
   useEffect(() => {
-    const onPop = () => setLink(readEmployeeLink(window.location.search));
+    const onPop = () => reset(readCurrentLink());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [reset]);
 
   const open = useCallback((employeeId: string) => {
     const next = { employeeId, workspaceId: directory.selectedWorkspaceId || null };
     const href = employeeLinkHref(next);
     if (!href) return;
+    reset(next);
     settled.current = linkKey(next);
-    setLink(next);
     writeLocation(href, "push");
-  }, [directory.selectedWorkspaceId]);
+  }, [directory.selectedWorkspaceId, reset]);
 
   const close = useCallback((mode: "push" | "replace" = "push") => {
-    settled.current = null;
-    setLink(null);
+    reset(null);
     const url = new URL(window.location.href);
     if (!url.searchParams.has("employee")) return;
     url.searchParams.delete("employee");
     url.searchParams.delete("workspace");
     writeLocation(url.pathname + url.search + url.hash, mode);
-  }, []);
+  }, [reset]);
 
-  const clearIntent = useCallback(() => {
-    settled.current = null;
-    setLink(null);
-  }, []);
+  const clearIntent = useCallback(() => reset(null), [reset]);
+
+  /** Call before a person-initiated workspace switch; the employee never outlives it. */
+  const clearForWorkspaceSelection = useCallback((workspaceId: string) => {
+    if (!link) return;
+    if (link === "invalid" || (link.workspaceId ?? "") !== workspaceId) close("replace");
+  }, [link, close]);
 
   useEffect(() => {
     if (!link || link === "invalid" || directory.loading || directory.error || !directory.verified) return;
     const target = link.workspaceId ?? "";
-    if (target && !isMember(directory, actorId, target)) return;
+    if (target ? !isMember(directory, actorId, target) : !personalAllowed) return;
     const key = linkKey(link);
+    const selected = directory.selectedWorkspaceId;
     if (settled.current === key) {
-      if (directory.selectedWorkspaceId !== target) close("replace");
+      if (selected !== target) close("replace");
       return;
     }
-    if (directory.selectedWorkspaceId === target) settled.current = key;
-    else directory.selectWorkspace(target);
-  }, [link, actorId, directory.loading, directory.error, directory.verified, directory.workspaces,
+    if (selected === target) {
+      settled.current = key;
+      requested.current = null;
+      return;
+    }
+    const request = requested.current;
+    if (request?.key === key) {
+      // The selection moved somewhere the link did not ask for: someone else chose it.
+      if (selected !== request.from) close("replace");
+      return;
+    }
+    requested.current = { key, from: selected };
+    directory.selectWorkspace(target);
+  }, [link, actorId, personalAllowed, directory.loading, directory.error, directory.verified, directory.workspaces,
     directory.selectedWorkspaceId, directory.selectWorkspace, close]);
 
-  return { link, open, close, clearIntent };
+  return { link, open, close, clearIntent, clearForWorkspaceSelection };
 }

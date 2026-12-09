@@ -103,7 +103,9 @@ Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 request, not a grant: verified membership may select the workspace, and the
 employee opens only if it is in the roster the reader already loads. Unknown,
 archived, unauthorized and other-workspace ids share one "Employee unavailable"
-state. Opening pushes history; closing after a workspace switch replaces it.
+state. The selector is read only on the Employees route. Opening pushes history;
+a workspace the reader picks always wins and drops the employee (replace), and a
+link never switches into a workspace the reader may not use.
 
 ## 5. Feature ownership
 
