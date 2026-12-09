@@ -427,10 +427,10 @@ export async function enqueueOrMarkFailed(
     const error = "Could not queue ingestion.";
     await env.AGENT_AUDIT.prepare(
       `UPDATE ingestion_jobs SET state='failed', error=?, updated_at=?
-       WHERE source_kind=? AND source_id=? AND sha256=? AND version=?`,
+       WHERE source_kind=? AND source_id=? AND sha256=? AND version=? AND state='pending'`,
     ).bind(error, now, input.sourceKind, input.sourceId, input.sha256, input.version).run();
     await env.AGENT_AUDIT.prepare(
-      `UPDATE ${table} SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=?`,
+      `UPDATE ${table} SET ingestion_state='failed', ingestion_error=?, updated_at=? WHERE id=? AND ingestion_state='pending'`,
     ).bind(error, now, input.sourceId).run();
     return null;
   }
