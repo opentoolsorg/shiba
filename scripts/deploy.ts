@@ -126,7 +126,7 @@ export async function main(args = process.argv.slice(2)) {
       writeFileSync(resolve(root, deployConfig), JSON.stringify(parsed.config), { flag: "wx" });
     }
     try {
-      console.log(command("pnpm", ["exec", "wrangler", "deploy", "--config", deployConfig, ...(operation === "plan" ? ["--dry-run"] : [])]));
+      console.log(command("pnpm", ["exec", "wrangler", "deploy", "--minify", "--config", deployConfig, ...(operation === "plan" ? ["--dry-run"] : [])]));
     } finally {
       if (deployConfig !== config) rmSync(resolve(root, deployConfig), { force: true });
     }
