@@ -1019,6 +1019,7 @@ describe("employee tool level receipts", () => {
       orgId: "self-hosted", actorId: "owner@example.test", conversationId: "conversation-1",
       asker: { employeeId, employeeVersion: 1 }, target: { employeeId: "emp-target", employeeVersion: 2, name: "Target" },
       task: "Compare vendors.", context: null, permissions: ["mcp:shiba:run_status"],
+      resourceCeiling: { "mcp:shiba:run_status": ["run-1"] }, levelCeiling: { "mcp:shiba:run_status": "auto" },
     });
 
     it("reports Auto by default, keeps Auto/Ask/Off allowed, and records a receipt with undo", async () => {
@@ -1059,6 +1060,22 @@ describe("employee tool level receipts", () => {
       expect((await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id))).state).toBe("approved");
       expect(await consumeEmployeeDelegationApproval(bindings, { orgId: "self-hosted", approvalId: approval.approvalId, delegationId: "del_1" })).toBe(true);
       expect(await consumeEmployeeDelegationApproval(bindings, { orgId: "self-hosted", approvalId: approval.approvalId, delegationId: "del_2" })).toBe(false);
+    });
+
+    it("refuses Approve and always allow on a delegation approval and leaves it pending", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const employee = await createCustomAgent(bindings, "self-hosted", "delegation-always", { name: "Asker", instructions: "Coordinate", harness: "opencode" });
+      await handleEmployeeTools(levelRequest(employee.id, "ask"), bindings);
+      const approval = await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id));
+      const decided = await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approval.approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ employeeId: employee.id, approved: true, alwaysApprove: true }),
+      }), bindings);
+      expect(decided?.status).toBe(400);
+      expect(await decided!.json()).toMatchObject({ error: "employee_tool_level_not_allowed" });
+      expect((await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id))).state).toBe("pending");
+      const policy = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/policy`, { headers: owner }), bindings);
+      expect((await policy!.json() as { levels: Array<{ tool: string; level: string }> }).levels.find((item) => item.tool === "delegate_agent")?.level).toBe("ask");
     });
 
     it("refuses to decide a delegation approval once the level is Off", async () => {

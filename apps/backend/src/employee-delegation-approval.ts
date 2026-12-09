@@ -21,6 +21,12 @@ export interface EmployeeDelegationRequest {
   task: string;
   context: string | null;
   permissions: string[];
+  resourceCeiling: Record<string, string[]>;
+  levelCeiling: Record<string, string>;
+}
+
+function sortedRecord<T>(record: Record<string, T>, normalize: (value: T) => T): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, value]) => [key, normalize(value)]));
 }
 
 export function delegationApprovalContext(conversationId: string): string {
@@ -39,6 +45,8 @@ function approvalPayload(request: EmployeeDelegationRequest): Record<string, unk
     task: request.task,
     context: request.context,
     permissions: [...request.permissions].sort(),
+    resourceCeiling: sortedRecord(request.resourceCeiling, (resources) => [...resources].sort()),
+    levelCeiling: sortedRecord(request.levelCeiling, (level) => level),
   };
 }
 

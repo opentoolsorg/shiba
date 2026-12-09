@@ -143,7 +143,7 @@ describe("EmployeeToolPolicyView", () => {
       if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "scout", version: 2, config: { name: "Scout" } }] });
       if (url === "/api/agents") return json({ principals: [] });
       if (url === "/api/whoami") return json({ agent: "owner@example.test" });
-      if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [{ approvalId: "eap-delegation", employeeId: "employee-1", employeeVersion: 2, actorId: "owner@example.test", action: "delegate_agent", resourceId: "employee-2", payload: { kind: "employee_delegation" }, status: "pending", createdAt: 1, expiresAt: 99_999_999_999 }] });
       if (url === "/api/employee-tools/approvals?view=history") return json({ approvals: [] });
       if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
       if (url.endsWith("/policy") && method === "GET") return json({ employeeVersion: 2, toolScopes: [], grants: [], levels });
@@ -160,6 +160,9 @@ describe("EmployeeToolPolicyView", () => {
     fireEvent.click([...group.querySelectorAll("button")].find((button) => button.textContent === "Ask")!);
     await screen.findByText("Ask other employees is now Ask.");
     expect(writes).toEqual([{ url: "/api/employee-tools/employee-1/levels", body: { capabilityId: "mcp:shiba:delegate_agent", level: "ask" } }]);
+    await screen.findByText("delegate_agent · owner@example.test");
+    expect(screen.getByRole("button", { name: "Approve exact payload" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve and always allow" })).toBeNull();
   });
 
   it("selects Gmail resources from owner-discovered metadata and submits only checked message IDs", async () => {
