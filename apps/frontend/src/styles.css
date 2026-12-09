@@ -1037,7 +1037,8 @@ select:focus-visible,
 .shiba-app-rail-button { width: 40px; height: 32px; flex-shrink: 0; }
 .shiba-app-rail-nav .shiba-app-rail-button { width: 40px; height: 32px; flex-direction: column; gap: 0; }
 .shiba-app-rail-label { font-size: 11px; font-weight: 500; line-height: 1.2; }
-.shiba-app-rail-badge { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: var(--radius-md); background: var(--warning-subtle); color: var(--warning-fg); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Pinned to the button's top-right corner and kept small, so even "99+" stays inside the button and leaves the icon readable. */
+.shiba-app-rail-badge { position: absolute; top: 1px; right: 1px; display: grid; place-items: center; min-width: 14px; max-width: calc(100% - 2px); height: 14px; padding: 0 3px; border-radius: 999px; background: var(--warning-subtle); color: var(--warning-fg); font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .shiba-destination-panel { width: var(--shiba-context-w); min-width: var(--shiba-context-w); background: var(--sidebar-surface); border-right: 1px solid var(--border-1); border-radius: 0; }
 .shiba-app-rail { background: transparent; }
 .shiba-content-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
