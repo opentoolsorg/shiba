@@ -6,6 +6,7 @@ import { getIntegrationProvider } from "../src/integrations/runtime.js";
 import { ConnectorProviderError } from "../src/ports/connector/errors.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
+import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { CREDENTIAL_INPUT_UNAVAILABLE } from "../src/integrations/action-input-policy.js";
@@ -456,5 +457,83 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(catalog.response.status).toBe(200);
     expect(catalog.body).toMatchObject({ configured: true });
     expect((catalog.body.featured as Array<{ id: string; available: boolean }>).find((item) => item.id === "github")?.available).toBe(true);
+  });
+});
+
+describe("grants listed by employee for the viewing actor", { timeout: 20_000 }, () => {
+  type Listed = { grants: Array<{ id: string; version: number; connectionId: string; connectionVersion: number; providerKey: string; actorId: string; permissions: string[]; status: string }> };
+  const grantFor = async (f: Awaited<ReturnType<typeof fixture>>, connection: { id: string; version: number }, email: string, permissions = ["discover", "execute"]) => {
+    actor.email = OWNER;
+    const target = await getTeamWorkspaceMembership(f.env, f.workspace.workspaceId, email);
+    const saved = await f.call(`/connections/${connection.id}/grants`, "PUT", { employeeId: f.employee.id, employeeVersion: f.employee.version, actorId: email,
+      actorMembershipVersion: target!.version, expectedConnectionVersion: connection.version, expectedGrantVersion: null, permissions });
+    expect(saved.response.status, JSON.stringify(saved.body)).toBe(200);
+  };
+  const listFor = (f: Awaited<ReturnType<typeof fixture>>, email: string, employeeId = f.employee.id, space?: string) => { actor.email = email; return f.call(`/employees/${employeeId}/grants`, "GET", undefined, space); };
+
+  it("lets a member list only their own grants with a stable grant identity and no credential material", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER); await grantFor(f, connection, ADMIN, ["discover"]);
+    const mine = await listFor(f, MEMBER);
+    expect(mine.response.status, JSON.stringify(mine.body)).toBe(200);
+    const body = mine.body as unknown as Listed & { actorId: string; employeeId: string };
+    expect(body).toMatchObject({ workspaceId: f.workspace.workspaceId, employeeId: f.employee.id, actorId: MEMBER });
+    expect(body.grants).toHaveLength(1);
+    expect(body.grants[0]).toMatchObject({ connectionId: connection.id, connectionVersion: connection.version, providerKey: "github", actorId: MEMBER, permissions: ["discover", "execute"], status: "ready", employeeVersion: f.employee.version });
+    expect(body.grants[0]!.id).toMatch(/^wcg_[a-f0-9]{32}$/);
+    const row = f.sqlite.prepare("SELECT fingerprint, provider_connection_id FROM workspace_app_connections WHERE id=?").get(connection.id) as { fingerprint: string; provider_connection_id: string };
+    const text = JSON.stringify(mine.body);
+    for (const secret of [row.fingerprint, row.provider_connection_id, "fixture-admin", "fixture-runtime", "workspace-upstream-row"]) expect(text).not.toContain(secret);
+    const admins = (await listFor(f, ADMIN)).body as unknown as Listed;
+    expect(admins.grants.map((item) => [item.actorId, item.permissions])).toEqual([[ADMIN, ["discover"]]]);
+    expect(((await listFor(f, OWNER)).body as unknown as Listed).grants).toEqual([]);
+  });
+
+  it("answers 404 to a non-member, a member of another workspace and an employee from another workspace", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    expect((await listFor(f, "outsider@example.test")).response.status).toBe(404);
+    const foreign = await listFor(f, "other-owner@example.test", f.employee.id);
+    expect(foreign.response.status).toBe(404);
+    expect(JSON.stringify(foreign.body)).not.toContain(connection.id);
+    const elsewhere = await createCustomAgent(f.env, `team:${f.other.workspaceId}`, "other-helper", { name: "Other helper", instructions: "Other workspace", harness: "opencode" });
+    expect((await listFor(f, MEMBER, elsewhere.id)).response.status).toBe(404);
+    const crossHeader = await listFor(f, MEMBER, f.employee.id, f.other.workspaceId);
+    expect(crossHeader.response.status).toBe(404);
+    expect(JSON.stringify(crossHeader.body)).not.toContain(connection.id);
+    expect((await listFor(f, MEMBER, "no-such-employee")).response.status).toBe(404);
+  });
+
+  it("hides the employee, and so its grants, from a member without view access", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    await setEmployeeAccess(f.env, f.workspace.workspaceId, f.employee.id, OWNER, { principalKind: "everyone", level: "none" });
+    expect((await listFor(f, MEMBER)).response.status).toBe(404);
+  });
+
+  it("reports why a grant cannot run without granting anything", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    const status = async () => ((await listFor(f, MEMBER)).body as unknown as Listed).grants[0]?.status;
+    expect(await status()).toBe("ready");
+    f.sqlite.prepare("UPDATE org_custom_agents SET version=version+1 WHERE id=?").run(f.employee.id);
+    expect(await status()).toBe("employee_changed");
+    f.sqlite.prepare("UPDATE org_custom_agents SET version=version-1 WHERE id=?").run(f.employee.id);
+    f.sqlite.prepare("UPDATE workspace_app_connections SET generation=generation+1 WHERE id=?").run(connection.id);
+    expect(await status()).toBe("connection_replaced");
+    f.sqlite.prepare("UPDATE workspace_app_connections SET state='revoked' WHERE id=?").run(connection.id);
+    expect(await status()).toBe("connection_unavailable");
+    f.sqlite.prepare("UPDATE workspace_app_grants SET state='revoked' WHERE connection_id=?").run(connection.id);
+    expect(((await listFor(f, MEMBER)).body as unknown as Listed).grants).toEqual([]);
+    expect(f.effects).toHaveLength(0);
+  });
+
+  it("is read-only and refuses non-GET methods and malformed employee ids", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    await grantFor(f, connection, MEMBER);
+    actor.email = OWNER;
+    expect((await f.call(`/employees/${f.employee.id}/grants`, "PUT", {})).response.status).toBe(404);
+    expect((await f.call(`/employees/${f.employee.id}/grants`, "DELETE")).response.status).toBe(404);
+    expect((await f.call("/employees/bad%20id/grants")).response.status).toBe(404);
   });
 });

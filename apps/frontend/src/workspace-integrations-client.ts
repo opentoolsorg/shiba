@@ -3,6 +3,7 @@ import {
   workspaceIntegrationConnectResponseSchema,
   workspaceIntegrationConnectionResponseSchema,
   workspaceIntegrationGrantsResponseSchema,
+  workspaceEmployeeAppGrantsResponseSchema,
   workspaceIntegrationActionsResponseSchema,
   workspaceIntegrationApprovalsResponseSchema,
   type WorkspaceIntegrationConnection,
@@ -108,5 +109,12 @@ export async function decideWorkspaceAppAction(workspaceId: string, approvalId: 
 export async function executeWorkspaceAppAction(workspaceId: string, approvalId: string, signal?: AbortSignal) {
   const body = await request(workspaceId, `/approvals/${encodeURIComponent(approvalId)}/execute`, workspaceIntegrationApprovalsResponseSchema, signal, "POST", {});
   if (body.approvalId !== approvalId || !body.approvals.some((approval) => approval.id === approvalId)) throw new Error("The execution receipt could not be verified. Inspect the outcome before another action.");
+  return body;
+}
+
+/** The viewing actor's own shared-account grants for one employee; other members' grants are never returned. */
+export async function workspaceEmployeeAppGrants(workspaceId: string, employeeId: string, signal?: AbortSignal) {
+  const body = await request(workspaceId, `/employees/${encodeURIComponent(employeeId)}/grants`, workspaceEmployeeAppGrantsResponseSchema, signal);
+  if (body.employeeId !== employeeId) throw new Error("The grants belong to another employee. Refresh before continuing.");
   return body;
 }

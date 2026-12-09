@@ -7,6 +7,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import type { TeamWorkItem } from "../team-work-items";
 import type { RetainedRun } from "../types";
 import { formatTimeAgo, statusLabel } from "../ui-helpers";
+import { PersonalEmployeeApps, TeamEmployeeApps } from "./employees/EmployeeAppAssignments";
 import { EmployeeMcpAssignments } from "./employees/EmployeeMcpAssignments";
 import { isEmployeeMcpGrant, type McpPolicySnapshot } from "../employee-mcp-assignments";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
@@ -51,7 +52,7 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
         if (response.ok && Array.isArray(body.toolScopes) && Array.isArray(body.grants)) {
           const { toolScopes, grants } = body;
           setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants },
-            tools: grants.filter((grant) => grant.lifecycle === "active" && !isEmployeeMcpGrant(grant.capabilityId) && toolScopes.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+            tools: grants.filter((grant) => grant.lifecycle === "active" && !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations.") && toolScopes.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
         } else setResult({ employeeId, state: { status: "failed" } });
       }).catch(() => { if (!controller.signal.aborted) setResult({ employeeId, state: { status: "failed" } }); });
     return () => controller.abort();
@@ -119,12 +120,16 @@ export function EmployeeWorkspace({ employee, employees = [], actorId, workspace
       </> : null}
       {tab === "tools" ? <>
         <p className={`text-xs ${MUTED}`}>Hiring or connecting an employee never grants tool access.</p>
-        {workspaceId ? <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p>
+        {workspaceId ? <>
+          <p className={`text-xs ${MUTED}`}>Tool grants are managed in a personal workspace.</p>
+          <TeamEmployeeApps employeeId={employee.id} workspaceId={workspaceId} />
+        </>
           : policy.status === "loading" ? <p className={`text-xs ${MUTED}`}>Loading tool policy…</p>
           : policy.status === "failed" ? <p className={`text-xs ${MUTED}`}>Tool policy is unavailable; no tool access is implied.</p>
           : <>
             {policy.tools.length ? <ul aria-label="Active tools" className="flex flex-col gap-1 font-mono text-xs">{policy.tools.map((tool) => <li key={tool} className="break-all">{tool}</li>)}</ul>
               : <p className={`text-xs ${MUTED}`}>No active tool grants are configured.</p>}
+            <PersonalEmployeeApps employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
             <EmployeeMcpAssignments employeeId={employee.id} policy={policy.mcp} onOpenToolPolicy={onOpenToolPolicy} />
           </>}
         {onOpenToolPolicy && !workspaceId ? <div><button type="button" className={ACTION} onClick={() => onOpenToolPolicy(employee.id)}>Manage in Tool policy</button></div>
