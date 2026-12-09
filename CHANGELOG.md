@@ -90,6 +90,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The dashboard no longer sends every stored-approval and Needs you read twice on
+  load, refresh and workspace switch, halving the orchestrator reads behind each.
 - Cloud sandbox containers now default to `standard-3` so the current multi-harness image can unpack within the instance disk with documented runtime headroom.
 
 ### Changed
