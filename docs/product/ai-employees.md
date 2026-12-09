@@ -74,6 +74,15 @@ without sending, posting, deploying or changing an external system.
 - An employee's open question on a run appears in Needs you and on that run in
   Work ("Question for you"). The owner answers it from the Work task panel;
   answering never approves execution or publication.
+- A workspace task can name a reviewer. Once it has one, only that reviewer or
+  a workspace owner or admin can close it from review or change the reviewer;
+  other members get a 403 and can still edit every other field. On an in-review
+  task the named reviewer sees Approve (task becomes done) and Send back (a
+  reason is required; task returns to in progress). Each decision writes one
+  activity entry naming who decided. A decision moves the task only: it starts
+  no run and grants no publication, access or sandbox. Needs you in the Work
+  panel lists in-review tasks you review and blocked tasks you own or review. A
+  person outside the workspace gets 404 from the decision route.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact

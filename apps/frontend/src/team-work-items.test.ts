@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { selectTeamWorkItems, type TeamWorkItem } from "./team-work-items";
+import { selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsYouReason } from "./team-work-items";
 
 const ws = "ws_a";
 const item = (id: string, over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
@@ -42,4 +42,33 @@ it("filters to human tasks assigned to the viewer", () => {
 
 it("needs-you only includes approvals the server says the viewer may grant", () => {
   expect(selectTeamWorkItems(rows, ws, "needs-you").map((t) => t.id)).toEqual(["approve"]);
+});
+
+const reviewRows = [
+  item("review-mine", { status: "in-review", reviewerId: "human:me" }),
+  item("review-theirs", { status: "in-review", reviewerId: "human:you" }),
+  item("review-done", { status: "done", reviewerId: "human:me" }),
+  item("blocked-owned", { status: "in-progress", blocked: true, ownerId: "human:me" }),
+  item("blocked-reviewed", { status: "in-review", blocked: true, ownerId: "human:you", reviewerId: "human:me" }),
+  item("blocked-theirs", { status: "in-progress", blocked: true, ownerId: "human:you", reviewerId: "human:you" }),
+  item("blocked-closed", { status: "cancelled", blocked: true, ownerId: "human:me" }),
+  item("unblocked-owned", { status: "in-progress", ownerId: "human:me" }),
+];
+
+it("needs-you lists in-review tasks the viewer reviews and blocked tasks they own or review", () => {
+  expect(selectTeamWorkItems(reviewRows, ws, "needs-you", "human:me").map((t) => t.id).sort()).toEqual([
+    "blocked-owned",
+    "blocked-reviewed",
+    "review-mine",
+  ]);
+  expect(selectTeamWorkItems(reviewRows, ws, "needs-you")).toEqual([]);
+});
+
+it("names why a task needs the viewer", () => {
+  const reason = (id: string) => teamWorkNeedsYouReason(reviewRows.find((t) => t.id === id)!, "human:me");
+  expect(reason("review-mine")).toBe("review");
+  expect(reason("blocked-owned")).toBe("blocked");
+  expect(reason("blocked-reviewed")).toBe("review");
+  expect(reason("review-theirs")).toBeNull();
+  expect(teamWorkNeedsYouReason(rows[1]!, "human:me")).toBe("approval");
 });

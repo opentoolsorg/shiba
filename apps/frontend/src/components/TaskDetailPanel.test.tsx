@@ -207,4 +207,65 @@ describe("TaskDetailPanel", () => {
     expect(screen.queryByRole("heading", { name: /Waiting for/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open linked conversation" })).toBeNull();
   });
+
+  describe("reviewer decision", () => {
+    const reviewing = (onDecideReview = vi.fn(async () => {})) => {
+      setup({ task: task({ status: "in-review", reviewerId: "human:me" }), onDecideReview });
+      return onDecideReview;
+    };
+
+    it("shows Approve and Send back only to the reviewer of an in-review task", () => {
+      reviewing();
+      expect(screen.getByRole("heading", { name: "Waiting for your review" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Approve" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Send back" })).toBeDefined();
+      cleanup();
+      setup({ task: task({ status: "in-review", reviewerId: "human:you" }) });
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Send back" })).toBeNull();
+      cleanup();
+      setup({ task: task({ status: "in-progress", reviewerId: "human:me" }), onDecideReview: vi.fn(async () => {}) });
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    });
+
+    it("approves in one click", async () => {
+      const onDecideReview = reviewing();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve" })); });
+      expect(onDecideReview).toHaveBeenCalledWith({ decision: "approve" });
+    });
+
+    it("keeps Send back disabled until a reason is typed, then sends the trimmed reason", async () => {
+      const onDecideReview = reviewing();
+      fireEvent.click(screen.getByRole("button", { name: "Send back" }));
+      const confirm = screen.getByRole("button", { name: "Send back" }) as HTMLButtonElement;
+      expect(confirm.disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      fireEvent.change(screen.getByLabelText("What needs to change?"), { target: { value: "   " } });
+      expect(confirm.disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText("What needs to change?"), { target: { value: "  Add the pricing section  " } });
+      expect(confirm.disabled).toBe(false);
+      await act(async () => { fireEvent.click(confirm); });
+      expect(onDecideReview).toHaveBeenCalledWith({ decision: "send-back", reason: "Add the pricing section" });
+    });
+
+    it("cancels the send back form and shows a refused decision without losing the buttons", async () => {
+      const onDecideReview = reviewing(vi.fn(async () => { throw new Error("Only the reviewer or a workspace admin can decide this review."); }));
+      fireEvent.click(screen.getByRole("button", { name: "Send back" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.getByRole("button", { name: "Approve" })).toBeDefined();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve" })); });
+      expect(onDecideReview).toHaveBeenCalledOnce();
+      expect(screen.getByRole("alert").textContent).toContain("Only the reviewer");
+      expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("lets the buttons wrap instead of scrolling sideways on a narrow screen", () => {
+      reviewing();
+      const row = screen.getByRole("button", { name: "Approve" }).parentElement!;
+      expect(row.className).toContain("flex-wrap");
+      for (const name of ["Approve", "Send back"]) {
+        expect(screen.getByRole("button", { name }).className).toContain("min-h-11");
+      }
+    });
+  });
 });

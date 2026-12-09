@@ -553,4 +553,71 @@ describe("WorkView", () => {
     expect(onOpenSharedTask).toHaveBeenCalledWith(pendingTask);
     expect(screen.queryByRole("button", { name: /^(approve|reject)/i })).toBeNull();
   });
+
+  describe("reviewer decisions", () => {
+    const reviewed = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...sharedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",
+      reviewerId: "human:me", ...over,
+    });
+    const open = (tasks: TeamWorkItem[], actor = "human:me") => {
+      window.history.replaceState(null, "", "/work?task=task_review");
+      return render(<WorkView workspaceId="workspace-1" currentActorId={actor} onScopeChange={vi.fn()} sharedTasks={tasks} />);
+    };
+
+    it("lists in-review tasks you review and blocked tasks you own or review in Needs you", () => {
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[
+        reviewed(),
+        reviewed({ id: "t2", title: "Someone else reviews", reviewerId: "human:you" }),
+        reviewed({ id: "t3", title: "Stuck on legal", status: "in-progress", blocked: true, ownerId: "human:me", reviewerId: undefined }),
+        reviewed({ id: "t4", title: "Stuck but not mine", status: "in-progress", blocked: true, ownerId: "human:you", reviewerId: "human:you" }),
+      ]} />);
+      const needsYou = screen.getByRole("region", { name: "Needs you" });
+      expect(within(needsYou).getByRole("button", { name: "Pricing page copy In review" })).toBeTruthy();
+      expect(within(needsYou).getByRole("button", { name: "Stuck on legal Blocked" })).toBeTruthy();
+      expect(within(needsYou).queryByText("Someone else reviews")).toBeNull();
+      expect(within(needsYou).queryByText("Stuck but not mine")).toBeNull();
+    });
+
+    it("shows the decision buttons only to the named reviewer", () => {
+      const view = open([reviewed()]);
+      expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Send back" })).toBeTruthy();
+      view.unmount();
+      open([reviewed()], "human:owner");
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Send back" })).toBeNull();
+    });
+
+    it("posts the decision to the workspace route and shows the task as decided without a refetch", async () => {
+      const decided = { ...reviewed(), status: "in-progress", updatedAt: 200, activity: [] };
+      const fetchMock = vi.fn(async () => Response.json({ task: decided }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        open([reviewed()]);
+        fireEvent.click(screen.getByRole("button", { name: "Send back" }));
+        fireEvent.change(screen.getByLabelText("What needs to change?"), { target: { value: "Add pricing" } });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send back" })); });
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe("/api/workspaces/workspace-1/work/task_review/decision");
+        expect(init.method).toBe("POST");
+        expect(JSON.parse(String(init.body))).toEqual({ decision: "send-back", reason: "Add pricing" });
+        expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+        expect(within(screen.getByRole("region", { name: "Needs you" })).queryByText("Pricing page copy")).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("keeps the task in review and shows the refusal when the server says no", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Only the reviewer or a workspace admin can decide this review." }, { status: 403 })));
+      try {
+        open([reviewed()]);
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve" })); });
+        expect((await screen.findByRole("alert")).textContent).toContain("Only the reviewer");
+        expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 });
