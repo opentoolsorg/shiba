@@ -5554,6 +5554,7 @@ export function App(): React.JSX.Element {
                       className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
                       onClick={() => {
                         roomRoute.clear();
+                        employeeRoute.clearForWorkspaceSelection("");
                         teamDirectory.selectWorkspace("");
                       }}
                     >
@@ -5578,6 +5579,7 @@ export function App(): React.JSX.Element {
                 onOpenToolPolicy={teamWorkspaceId ? undefined : () => openView("employee-tools")}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
@@ -5606,6 +5608,7 @@ export function App(): React.JSX.Element {
                   className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
                   onClick={() => {
                     roomRoute.clear();
+                    employeeRoute.clearForWorkspaceSelection("");
                     teamDirectory.selectWorkspace("");
                   }}
                 >
@@ -7105,6 +7108,7 @@ export function App(): React.JSX.Element {
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
                   setTeamWorkspaceCreateOpen(false);
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
@@ -7339,7 +7343,10 @@ export function App(): React.JSX.Element {
                 workspaceName={teamWorkspace?.name}
                 workspaceRole={teamWorkspace?.membership.role}
                 allowPersonalScope={!restrictedTeamMember}
-                onPersonalScope={() => teamDirectory.selectWorkspace("")}
+                onPersonalScope={() => {
+                  employeeRoute.clearForWorkspaceSelection("");
+                  teamDirectory.selectWorkspace("");
+                }}
                 onChooseWorkspace={() => openView("team")}
                 sidebarCollapsed={sessionsCollapsed}
                 onToggleSidebar={toggleSessionsCollapsed}
@@ -7361,7 +7368,12 @@ export function App(): React.JSX.Element {
                 withPanel={false}
                 showSectionSwitcher={sessionsCollapsed}
                 onOpenPersonalWorkspace={
-                  teamWorkspaceId ? () => teamDirectory.selectWorkspace("") : undefined
+                  teamWorkspaceId
+                    ? () => {
+                        employeeRoute.clearForWorkspaceSelection("");
+                        teamDirectory.selectWorkspace("");
+                      }
+                    : undefined
                 }
                 personalDataBlocked={!privateDataEnabled}
                 providersBlocked={restrictedTeamMember}
@@ -7387,6 +7399,7 @@ export function App(): React.JSX.Element {
                 invitationToken={invitationToken}
                 onInvitationAccepted={(id) => {
                   setInvitationToken("");
+                  employeeRoute.clearForWorkspaceSelection(id);
                   void teamDirectory.refresh().then(() => teamDirectory.selectWorkspace(id));
                 }}
                 onSelectWorkspace={(id) => {
