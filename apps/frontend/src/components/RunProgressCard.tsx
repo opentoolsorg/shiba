@@ -4,7 +4,6 @@ import type { ExecutionTarget } from "@shiba/shared";
 import type { RetainedRun, RunProgressRecord, StoredApproval } from "../types";
 import { statusChipClass, statusLabel } from "../ui-helpers";
 import { RunDeliverables } from "./RunDeliverables";
-import { RunLivePanel } from "./RunLivePanel";
 import { RunStageRail, runStages } from "./RunStageRail";
 import { RunComputerPanel } from "./RunComputerPanel";
 import { SaveRunSkill } from "./SaveRunSkill";
@@ -84,7 +83,7 @@ export function RunProgressCard({
           <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
           {run.status === "pending"
             ? "Waiting for approval or dispatch. Refresh if you already approved."
-            : "Sandbox run in progress. Live output and diffs appear as work progresses."}
+            : "Sandbox run in progress. Status and deliverables update as work progresses."}
         </p>
       ) : null}
       {failed && run.error ? (
@@ -122,7 +121,6 @@ export function RunProgressCard({
       ) : null}
       <RunDeliverables runId={run.runId} status={run.status} expected={run.expectedDeliverables} deliverables={run.deliverables} sessionId={sessionId} />
       <SaveRunSkill key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} status={run.status} sessionId={sessionId} />
-      <RunLivePanel key={`${sessionId ?? "default"}:${run.runId}`} runId={run.runId} sessionId={sessionId} />
     </section>
   );
 }
