@@ -8,7 +8,7 @@ import { createContext, type JSX, useContext } from "react";
  */
 export interface ComposerModelGateValue {
   blocked: boolean;
-  /** Opens Settings → Providers. */
+  /** Opens the place to connect a model. */
   onConnect?: () => void;
 }
 

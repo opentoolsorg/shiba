@@ -652,7 +652,7 @@ describe("app Work and Threads routing", () => {
       const rail = await screen.findByRole("complementary", { name: "Primary Left Rail" });
       fireEvent.click(within(rail).getByRole("button", { name: "Search" }));
       fireEvent.click(await screen.findByRole("option", { name: "Open setup guide" }));
-      await screen.findByRole("region", { name: "Guided onboarding" });
+      await screen.findByRole("region", { name: "What should your first AI employee help with?" });
     }
     const recent = await screen.findByRole("region", { name: "Recent runs" });
     fireEvent.click(within(recent).getByRole("button", { name: new RegExp(run.task) }));
@@ -663,7 +663,7 @@ describe("app Work and Threads routing", () => {
     expect(document.activeElement).toBe(selected);
     expect(window.location.search).toBe(`?tab=analytics&inspectRun=${run.runId}`);
     expect(screen.getByRole("row", { name: new RegExp(otherRun.task) }).hasAttribute("aria-current")).toBe(false);
-    expect(screen.queryByRole("region", { name: "Guided onboarding" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "What should your first AI employee help with?" })).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/recent-run/resume", { method: "POST" });
 
     const insights = within(screen.getByRole("navigation", { name: "Insights navigation" }));
@@ -2512,45 +2512,52 @@ describe("first-run setup reminders", () => {
     expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
   });
 
-  it("hides reminders while the guided first-result flow auto-opens", async () => {
+  it("hides reminders while the first-run flow auto-opens on its first step", async () => {
     window.history.replaceState(null, "", "/threads/");
     installProgress({ dismissedAt: null });
     render(<App />);
-    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
-    expect(journey.textContent).toContain("Step 2 of 6");
-    // A signed-in account already owns its personal workspace, so the flow opens
-    // on the first unfinished stage rather than re-asking for it.
-    expect(journey.textContent).toContain("Step 2 of 6");
-    expect(journey.querySelector('[aria-current="step"]')?.textContent).toContain("Connect a provider");
+    const setup = await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+    expect(setup.textContent).toContain("Step 1 of 4");
+    expect(within(setup).getByRole("button", { name: "Skip setup" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
   });
 
-  it("re-reads provider readiness when the window returns, so a connection made in the session shows", async () => {
+  it("re-reads provider readiness when the window returns and leaves the model step once a model is ready", async () => {
     window.history.replaceState(null, "", "/threads/");
-    installProgress({ dismissedAt: null });
+    installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "goal", employeeId: "employee_1", employeeVersion: 3, completedSteps: ["employee"] } });
     const originalFetch = fetch;
     let connected = false;
     let providerReads = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      if (String(url) === "/api/custom-agents") {
+        return Response.json({ agents: [{ id: "employee_1", orgId: "self-hosted", slug: "scout", version: 3, config: { name: "Scout", instructions: "Research carefully.", harness: "opencode" } }] });
+      }
       if (String(url) === "/api/providers") {
         providerReads += 1;
         return Response.json({
-          providers: [{ id: "codex", label: "Codex plan", connection: { phase: connected ? "connected" : "disconnected" } }],
+          org: "self-hosted",
+          defaultProviderId: null,
+          providers: [{
+            id: "codex", label: "Codex plan", blurb: "Codex via sign-in.", adapter: "codex-acp", packageName: "codex-acp",
+            license: "Apache-2.0", harness: "codex-acp", protocol: "acp", spawn: ["codex"], defaultModel: "openai/example",
+            docsUrl: "https://example.com", credentialEnv: [], isDefault: false,
+            capabilities: { streamsText: true, toolCalls: true, permissions: true, setModel: true, oauth: true, apiKey: true, acp: true },
+            connection: { phase: connected ? "connected" : "disconnected", authMode: "oauth", testedAt: null, testOk: null },
+          }],
         });
       }
       return originalFetch(url, options);
     }));
     render(<App />);
-    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
-    await waitFor(() => expect(journey.textContent).toContain("No provider is ready yet"));
+    const step = await screen.findByRole("region", { name: "Scout needs a model to think with" });
+    expect(step.textContent).toContain("Step 2 of 4");
+    await waitFor(() => expect(providerReads).toBeGreaterThan(0));
     const readsBefore = providerReads;
     connected = true;
     act(() => { window.dispatchEvent(new Event("focus")); });
     await waitFor(() => expect(providerReads).toBeGreaterThan(readsBefore));
-    await waitFor(() =>
-      expect(within(screen.getByRole("region", { name: "Guided onboarding" })).getByRole("button", { name: /^Connect a provider — Provider ready/ })).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Scout needs a model to think with" })).toBeNull());
   });
 
   it("keeps a returning account with completed work out of setup once the runs read lands", async () => {
@@ -2566,110 +2573,15 @@ describe("first-run setup reminders", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Guided onboarding" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "What should your first AI employee help with?" })).toBeNull());
   });
 
-  it("offers only the approval issued for the saved draft, and opens the Work review for it", async () => {
-    window.history.replaceState(null, "", "/threads/");
-    const draftTask = {
-      ...EMPTY_ONBOARDING_DRAFT,
-      goal: "Draft the launch brief",
-      audience: "The team",
-      acceptance: "A one-page brief",
-      preparedAt: 2,
-      employeeId: "employee_1",
-      employeeVersion: 1,
-    };
-    installProgress({ dismissedAt: null, draftTaskId: "draft_1", draftTask });
-    const originalFetch = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      if (String(url) === "/api/approvals") {
-        return Response.json({
-          approvals: [
-            { approvalId: "approval_linked", draftTaskId: "draft_1", task: "Draft the launch brief", repoUrl: "", threadKey: "personal" },
-            // Same words as the draft, no server-issued draft association: it is
-            // still someone else's decision and must not be offered here.
-            { approvalId: "approval_lookalike", task: "Draft the launch brief", repoUrl: "", threadKey: "personal" },
-          ],
-          decided: [],
-        });
-      }
-      return originalFetch(url, options);
-    }));
-    render(<App />);
-    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
-    fireEvent.click(within(journey).getByRole("button", { name: /^Approve the run —/ }));
-    await screen.findByRole("button", { name: "Review and approve this run" });
-    // One linked approval, one text lookalike: only the linked one is offered.
-    expect(screen.getAllByText("Draft the launch brief")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Approve and start" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Review and approve this run" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/work/"));
-    // The decision surface is the existing Work approval card, and focus lands on it.
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Guided onboarding" })).toBeNull());
-    expect(vi.mocked(fetch).mock.calls.some(([url, init]) => String(url) === "/api/approvals" && init?.method === "POST")).toBe(false);
-  });
-
-  it("offers no action when the only pending approval merely shares the draft's text", async () => {
-    window.history.replaceState(null, "", "/threads/");
-    const draftTask = {
-      ...EMPTY_ONBOARDING_DRAFT,
-      goal: "Draft the launch brief",
-      audience: "The team",
-      acceptance: "A one-page brief",
-      preparedAt: 2,
-      employeeId: "employee_1",
-      employeeVersion: 1,
-    };
-    installProgress({ dismissedAt: null, draftTaskId: "draft_1", draftTask });
-    const originalFetch = fetch;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      if (String(url) === "/api/approvals") {
-        return Response.json({
-          approvals: [
-            { approvalId: "approval_lookalike", task: "Draft the launch brief", repoUrl: "", threadKey: "personal" },
-          ],
-          decided: [],
-        });
-      }
-      return originalFetch(url, options);
-    }));
-    render(<App />);
-    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
-    fireEvent.click(within(journey).getByRole("button", { name: /^Approve the run —/ }));
-    await screen.findByText(/One other approval is waiting/);
-    expect(screen.queryByRole("button", { name: "Review and approve this run" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Approve and start" })).toBeNull();
-    expect(vi.mocked(fetch).mock.calls.some(([url, init]) => String(url) === "/api/approvals" && init?.method === "POST")).toBe(false);
-  });
-
-  it("saves the missing goal step before resuming first-task setup", async () => {
-    const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
-    render(<App />);
-    await openChecklistStep("Describe your goal");
-    await screen.findByRole("region", { name: "First task setup" });
-    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
-    expect(screen.getByText("What should be ready when this is done?")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
-  });
-
-  it("resumes setup in place when the saved position is earlier than the missing brief step", async () => {
-    const updates = installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "name", heardFrom: "Search", completedSteps: ["heard"] } });
-    render(<App />);
-    await openChecklistStep("Describe your goal");
-    await screen.findByRole("region", { name: "First task setup" });
-    expect(updates).not.toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "goal" } }));
-    expect(screen.getByRole("textbox", { name: "Your answer: Your name" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Setup reminder" })).toBeNull();
-  });
-
-  it("starts a brand-new setup draft at the top of the conversation", async () => {
+  it("opens the first-run flow from a checklist step without writing progress", async () => {
     const updates = installProgress({ draftTask: null });
     render(<App />);
     await openChecklistStep("Describe your goal");
-    await screen.findByRole("region", { name: "First task setup" });
-    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "heard" } }));
-    expect(screen.getByRole("textbox", { name: "Your answer: How you found Shiba" })).toBeTruthy();
+    await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+    expect(updates).not.toHaveBeenCalled();
   });
 
   it("does not count an unprepared first-task draft as checklist completion", async () => {
@@ -2694,7 +2606,7 @@ describe("first-run setup reminders", () => {
     fireEvent.click(await within(sheet).findByRole("button", { name: "Get started, 0 of 7 done" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Describe your goal" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace navigation" })).toBeNull());
-    await screen.findByRole("region", { name: "First task setup" });
+    await screen.findByRole("region", { name: "What should your first AI employee help with?" });
   });
 
   it("counts the desktop checklist step as done inside the desktop shell", async () => {
@@ -2711,17 +2623,7 @@ describe("first-run setup reminders", () => {
     delete window.shibaDesktop;
   });
 
-  it("opens an offered review directly even when the saved position is earlier", async () => {
-    const reviewReadyDraft = { ...EMPTY_ONBOARDING_DRAFT, version: 1, goal: "Brief", audience: "Team", acceptance: "Cited", completedSteps: ["goal" as const, "audience" as const, "acceptance" as const] };
-    const updates = installProgress({ draftTask: { ...reviewReadyDraft, currentStep: "name" } });
-    render(<App />);
-    await openChecklistStep("Review your first task");
-    await screen.findByRole("region", { name: "First task setup" });
-    expect(updates).toHaveBeenCalledWith(expect.objectContaining({ action: "save-draft", draftTask: { currentStep: "review" } }));
-    expect(screen.getByRole("region", { name: "First task draft review" })).toBeTruthy();
-  });
-
-  it("returns guided employee selection to the first unanswered profile question", async () => {
+  it("saves an employee the account already has and moves on to the next step", async () => {
     window.history.replaceState(null, "", "/threads/");
     const updates = installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "heard" } });
     const progressFetch = fetch;
@@ -2732,33 +2634,13 @@ describe("first-run setup reminders", () => {
       return progressFetch(url, options);
     }));
     render(<App />);
-    const journey = await screen.findByRole("region", { name: "Guided onboarding" });
-    fireEvent.click(within(within(journey).getByRole("navigation", { name: "Onboarding steps" })).getByRole("button", { name: /Pick an AI employee/ }));
-    fireEvent.click(await within(journey).findByRole("button", { name: /Scout/ }));
+    const setup = await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+    fireEvent.click(await within(setup).findByRole("radio", { name: "Scout" }));
+    fireEvent.click(within(setup).getByRole("button", { name: "Continue with Scout" }));
     await waitFor(() => expect(updates).toHaveBeenCalledWith(expect.objectContaining({
       action: "save-draft",
-      draftTask: expect.objectContaining({ employeeId: "employee_1", currentStep: "heard" }),
+      draftTask: expect.objectContaining({ employeeId: "employee_1", employeeVersion: 3, currentStep: "goal", completedSteps: ["employee"] }),
     })));
-  });
-
-  it("does not let a delayed Continue write interrupt newer navigation", async () => {
-    installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "review" } });
-    const progressFetch = fetch;
-    let finish!: () => void;
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
-      const response = await progressFetch(url, options);
-      if (String(url) === "/api/onboarding/progress" && options?.method === "POST") {
-        await new Promise<void>((resolve) => { finish = resolve; });
-      }
-      return response;
-    }));
-    render(<App />);
-    await openChecklistStep("Describe your goal");
-    await waitFor(() => expect(finish).toBeTypeOf("function"));
-    await act(async () => { window.history.pushState(null, "", "/team/"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    await act(async () => finish());
-    expect(window.location.pathname).toBe("/custom-agents/");
-    expect(screen.queryByRole("region", { name: "First task setup" })).toBeNull();
   });
 
   it("resumes a prepared first task at Providers without writing progress", async () => {

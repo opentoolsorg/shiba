@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
@@ -85,7 +85,7 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, onSent }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -99,6 +99,12 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   onPrepareWork?: (seed?: string) => void;
   employeeNames?: Readonly<Record<string, string>>;
   employee?: { id: string; name: string; slug?: string; role?: EmployeeRole; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice };
+  /** Empty-thread prompts; an empty list hides them when the caller shows its own. */
+  starters?: readonly string[];
+  /** Rendered just above the composer, such as the first-run guide. */
+  beforeComposer?: ReactNode;
+  /** Called with the text of each message the person sends. */
+  onSent?: (text: string) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingUser, setPendingUser] = useState<ChatMessage | null>(null);
@@ -290,6 +296,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
     setReplyAnnouncement("");
     setDraft("");
     setPendingUser(runtimeMessage(`local-user-${Date.now()}`, "user", text));
+    onSent?.(text);
     setStreamingText("");
     setToolEvents([]);
     // A transport failure hands the typed text back unless the person already started a new draft.
@@ -465,8 +472,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                 <p className="mt-4 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]">{displayRole.replace(/-/g, " ")}</p>
                 <p className="shiba-agent-display mt-3 max-w-xl text-balance [overflow-wrap:anywhere] text-[clamp(28px,3.5vw,38px)] leading-[1.1] text-[var(--fg)]">{displayName}</p>
                 <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[var(--muted-foreground-1)]">Ask a question, draft a plan, or pick up prior context. Nothing executes until you approve it.</p>
-                <div role="group" className="mt-4 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
-                  {CHAT_STARTERS.map((starter) => (
+                {starters.length > 0 ? <div role="group" className="mt-4 flex max-w-2xl flex-row flex-wrap items-center justify-center gap-2" aria-label="Conversation starters">
+                  {starters.map((starter) => (
                     <button
                       key={starter}
                       type="button"
@@ -479,7 +486,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                       {starter}
                     </button>
                   ))}
-                </div>
+                </div> : null}
               </div>
             ) : null}
             {/* role="log" is implicitly polite; streaming deltas stay silent and the status below announces each finished reply once. */}
@@ -513,6 +520,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             </div>
           ) : null}
 
+          {beforeComposer ? <div className="mt-2 shrink-0">{beforeComposer}</div> : null}
           <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-[var(--input-border)] bg-[var(--input)] shadow-[var(--sh-overlay)] transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
               <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-[var(--muted-foreground-1)] opacity-40">

@@ -260,6 +260,31 @@ ${WORKING_AGREEMENT}`,
   },
 ];
 
+/**
+ * Two or three hand-written first tasks per role. They are fixed text, not
+ * model output, so they show before any model is connected. Picking one only
+ * fills the composer; the person still reviews and sends it.
+ */
+const STARTER_TASKS: Readonly<Record<CustomAgentRoleTemplateId, readonly string[]>> = {
+  engineering: ["Fix a small bug and add a regression test", "Review this repository and suggest three focused improvements", "Explain how this project is organized for a new teammate"],
+  marketing: ["Draft a launch brief from the product documentation", "Write three landing page headlines for review", "Draft a short product announcement email"],
+  sales: ["Draft an account brief from my supplied notes", "Write a follow-up email draft for review", "List questions to ask on a first sales call"],
+  product: ["Turn this feedback into a scoped product brief", "Write acceptance criteria for the next release", "Summarize the top three requests in this feedback"],
+  design: ["Review this flow for accessibility gaps", "Draft empty and error states for this interface", "Suggest clearer button labels for this screen"],
+  research: ["Research my top three competitors and write a one-page brief", "Summarize the evidence in my supplied research", "List the open questions this research does not answer"],
+  operations: ["Write a release runbook with rollback steps", "Review our setup instructions for missing checks", "Draft a checklist for a new teammate's first week"],
+  qa: ["Run the tests and summarize what fails", "Draft a test plan for the next release", "List the parts of this project that have no tests"],
+  gtm: ["Draft a go-to-market plan from our supplied research", "Propose launch experiments and approval checkpoints", "Describe our ideal customer from these notes"],
+  hr: ["Draft a new-hire onboarding checklist from our policies", "Prepare a job description draft for human review", "Write interview questions for a support role"],
+  support: ["Draft a reply to this customer question", "Sort these support requests by urgency", "Turn this answer into a short help article"],
+  finance: ["Analyze this supplied budget and document assumptions", "Reconcile these figures and flag missing evidence", "Draft a simple monthly budget template"],
+};
+
+/** The fixed first-task suggestions for a role; a custom employee has none. */
+export function starterTasks(role: EmployeeRole): readonly string[] {
+  return role === "custom" ? [] : STARTER_TASKS[role];
+}
+
 const ROLE_SIGNALS: Readonly<Record<CustomAgentRoleTemplateId, RegExp>> = {
   engineering: /\b(engineer(?:ing|s)?|developer|programmer|coding|software)\b/i,
   marketing: /\b(marketing|marketer|campaign|copywriting)\b/i,
