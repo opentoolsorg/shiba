@@ -2552,7 +2552,7 @@ describe("first-run setup reminders", () => {
     render(<App />);
     const step = await screen.findByRole("region", { name: "Scout needs a model to think with" });
     expect(step.textContent).toContain("Step 2 of 4");
-    await waitFor(() => expect(step.textContent).toContain("No model connected yet."));
+    await waitFor(() => expect(providerReads).toBeGreaterThan(0));
     const readsBefore = providerReads;
     connected = true;
     act(() => { window.dispatchEvent(new Event("focus")); });

@@ -4673,7 +4673,21 @@ export function App(): React.JSX.Element {
     firstRunEmployee,
     handleStartAgentThread,
   ]);
-  // The first message sent to the employee is the first task's goal.
+  // The first message sent to the employee is the first task's goal. Employee
+  // threads report it from their runtime chat; the plain chat reports it here.
+  const savedFirstTask = useRef<string | null>(null);
+  const recordFirstTask = useCallback(
+    (text: string) => {
+      if (!text || !firstRunDraft || savedFirstTask.current === text) return;
+      const patch = firstTaskSentPatch(firstRunDraft, text);
+      if (!patch) return;
+      savedFirstTask.current = text;
+      void updateFirstRunProgress({ action: "save-draft", draftTask: patch }).catch(() => {
+        savedFirstTask.current = null;
+      });
+    },
+    [firstRunDraft, updateFirstRunProgress],
+  );
   const firstUserMessage =
     firstRunThreadStep === "task"
       ? chat.messages.find((message) => message.role === "user")
@@ -4681,16 +4695,9 @@ export function App(): React.JSX.Element {
   const firstUserText = firstUserMessage
     ? firstUserMessage.parts.map((part) => (part.type === "text" ? part.text : "")).join("")
     : "";
-  const savedFirstTask = useRef<string | null>(null);
   useEffect(() => {
-    if (!firstUserText || !firstRunDraft || savedFirstTask.current === firstUserText) return;
-    const patch = firstTaskSentPatch(firstRunDraft, firstUserText);
-    if (!patch) return;
-    savedFirstTask.current = firstUserText;
-    void updateFirstRunProgress({ action: "save-draft", draftTask: patch }).catch(() => {
-      savedFirstTask.current = null;
-    });
-  }, [firstUserText, firstRunDraft, updateFirstRunProgress]);
+    recordFirstTask(firstUserText);
+  }, [firstUserText, recordFirstTask]);
   // Finishing the flow unlocks the rail checklist, the same as skipping it.
   useEffect(() => {
     if (firstRunStep === "done" && firstRunActive && checklistScope)
@@ -4704,6 +4711,37 @@ export function App(): React.JSX.Element {
     !providerReadiness.pending &&
     !providerReadiness.error &&
     !providerReadiness.ready;
+  // Steps 3 and 4 above the composer, or the one-time invite once the first
+  // result is in. Read at render time, so it can be placed in either chat view.
+  const renderFirstRunGuide = () => {
+    if (firstRunThreadStep && firstRunEmployee) {
+      return (
+        <FirstRunThreadGuide
+          step={firstRunThreadStep}
+          employeeName={firstRunEmployee.config.name}
+          starterTasks={starterTasks(
+            employeeRole(firstRunEmployee.slug, firstRunEmployee.config.roleTemplateId),
+          )}
+          starterTasksHidden={task.trim() !== ""}
+          onPickStarter={pickSuggestion}
+          onSkip={skipFirstRun}
+        />
+      );
+    }
+    if (showInviteCard) {
+      return (
+        <InviteTeamCard
+          onInvite={() => {
+            dismissInviteCard();
+            if (checklistScope) markChecklistDone(checklistScope, "invite");
+            openView("team");
+          }}
+          onDismiss={dismissInviteCard}
+        />
+      );
+    }
+    return null;
+  };
   // The checklist, command menu and rail reopen setup where it stands: the
   // setup screen for steps 1 and 2, the employee's thread for steps 3 and 4.
   const openFirstRunFlow = () => {
@@ -6244,6 +6282,10 @@ export function App(): React.JSX.Element {
                               slug: runtimeMainEmployee.slug,
                               roleTemplateId: runtimeMainEmployee.config.roleTemplateId,
                             }}
+                            starters={firstRunThreadStep === "task" ? [] : undefined}
+                            beforeComposer={renderFirstRunGuide()}
+                            onSent={firstRunThreadStep === "task" ? recordFirstTask : undefined}
+                            connectModel={chatNeedsModel ? () => setConnectModelOpen(true) : undefined}
                           />
                         </div>
                       ) : null}
@@ -6460,28 +6502,7 @@ export function App(): React.JSX.Element {
                                 />
                               </div>
                             ) : null}
-                            {firstRunThreadStep && firstRunEmployee ? (
-                              <FirstRunThreadGuide
-                                step={firstRunThreadStep}
-                                employeeName={firstRunEmployee.config.name}
-                                starterTasks={starterTasks(
-                                  employeeRole(firstRunEmployee.slug, firstRunEmployee.config.roleTemplateId),
-                                )}
-                                starterTasksHidden={!composerVisible || task.trim() !== ""}
-                                onPickStarter={pickSuggestion}
-                                onSkip={skipFirstRun}
-                              />
-                            ) : null}
-                            {showInviteCard ? (
-                              <InviteTeamCard
-                                onInvite={() => {
-                                  dismissInviteCard();
-                                  if (checklistScope) markChecklistDone(checklistScope, "invite");
-                                  openView("team");
-                                }}
-                                onDismiss={dismissInviteCard}
-                              />
-                            ) : null}
+                            {renderFirstRunGuide()}
                             {privateDataEnabled &&
                             !runtimeMainEmployee &&
                             !firstRunThreadStep &&

@@ -70,8 +70,8 @@ export function FirstRunSetup(props: FirstRunSetupProps): JSX.Element {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col bg-[var(--bg)]">
-      <header className="shrink-0 border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-2">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3">
+      <header className="shrink-0 border-b border-[var(--border-1)] bg-[var(--card)] py-2">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 pl-4 pr-1">
           <p id={progressId} className="text-[13px] font-medium text-[var(--muted-foreground-2)]">
             {stepLabel(props.step)}
           </p>
@@ -263,13 +263,15 @@ function ModelStep({ employeeName, model, connectPanel, onRecheckModel, onConnec
       setBusy(false);
     }
   };
+  // The connect panel shows "not connected" itself; this line only carries
+  // what the panel does not: the check in progress, a failed check, success.
   const status = model.ready
     ? `Connected: ${model.label ?? "a model"}`
     : model.pending
       ? "Checking for a connected model…"
       : model.error
         ? "Unable to check your model connection."
-        : "No model connected yet.";
+        : "";
   return (
     <div>
       <h1 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className={HEADING}>
@@ -278,6 +280,19 @@ function ModelStep({ employeeName, model, connectPanel, onRecheckModel, onConnec
       <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground-2)]">
         Sign in with an AI account or paste an API key. This page moves on by itself once a model is connected.
       </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={busy} onClick={() => void later()} className={viewButtonClass}>
+          Do this later
+        </button>
+        <p className="text-[13px] text-[var(--muted-foreground-2)]">
+          {employeeName} can’t reply until a model is connected.
+        </p>
+      </div>
+      {error ? (
+        <p role="alert" className="mt-3 text-[13px] text-[var(--destructive)]">
+          {error}
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <p role="status" className="text-[13px] font-medium text-[var(--fg)]">
           {status}
@@ -288,20 +303,7 @@ function ModelStep({ employeeName, model, connectPanel, onRecheckModel, onConnec
           </button>
         ) : null}
       </div>
-      <div className="mt-6">{connectPanel}</div>
-      {error ? (
-        <p role="alert" className="mt-4 text-[13px] text-[var(--destructive)]">
-          {error}
-        </p>
-      ) : null}
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-1)] pt-4">
-        <button type="button" disabled={busy} onClick={() => void later()} className={viewButtonClass}>
-          Do this later
-        </button>
-        <p className="text-[13px] text-[var(--muted-foreground-2)]">
-          {employeeName} can’t reply until a model is connected.
-        </p>
-      </div>
+      <div className="mt-4">{connectPanel}</div>
     </div>
   );
 }
