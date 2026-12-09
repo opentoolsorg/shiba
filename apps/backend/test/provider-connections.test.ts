@@ -82,8 +82,8 @@ describe("provider and settings connection surfaces", () => {
     const modelConnections = html.indexOf("Model connections");
     expect(adapters).toBeGreaterThan(-1);
     expect(modelConnections).toBeGreaterThan(adapters);
-    expect(html).toContain("Named credentials a task can route through.");
-    expect(html).toContain("Loading models…");
+    expect(html).toContain("Sign in with an account or paste an API key. Your default is used for tasks unless a task or an admin picks another model.");
+    expect(html).toContain("Loading providers…");
     expect(html).toContain('<option value="grok">grok</option>');
     expect(html).not.toContain('value="cursor"');
   });

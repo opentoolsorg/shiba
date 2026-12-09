@@ -50,6 +50,8 @@ async function assertThreadProfile(profileName, choiceText = profileName) {
 }
 try {
   await openAgentsDirectory();
+  // The hire form is its own screen, opened from the roster header.
+  await page.getByRole("button", { name: "Hire employee", exact: true }).click();
   await page.getByRole("button", { name: "Create employee", exact: true }).waitFor();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabel("Slug", { exact: true }).fill(`browser-auditor-${stamp}`);
@@ -99,6 +101,8 @@ try {
 
   await page.reload();
   await openAppView(page, "Roster");
+  // An employee's threads are listed on its profile.
+  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
   await page.getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();
@@ -132,11 +136,12 @@ try {
   passed("Switching to the protected default session clears the bot; returning restores it");
 
   await openAgentsDirectory();
+  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
   const botThreads = page.getByRole("list", { name: `${name} threads`, exact: true });
   await botThreads.getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();
-  passed("The bot card lists and reopens its persisted associated conversation");
+  passed("The bot profile lists and reopens its persisted associated conversation");
 
   await page.getByRole("button", { name: "Rename thread", exact: true }).click();
   const nameInput = page.getByLabel("Thread name", { exact: true });

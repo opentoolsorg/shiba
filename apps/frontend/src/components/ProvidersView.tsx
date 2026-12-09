@@ -961,7 +961,7 @@ function AdapterBody({
   if (loading && snapshot === null) {
     return (
       <div data-testid="providers-loading" role="status" className="flex flex-col gap-2">
-        <span className="sr-only">Loading models…</span>
+        <span className="sr-only">Loading providers…</span>
         {["a", "b", "c", "d"].map((key) => (
           <ProviderSkeleton key={key} />
         ))}
@@ -1142,7 +1142,7 @@ export function ProvidersBoard({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <SectionHeading
               title="Model connections"
-              detail="Named credentials a task can route through."
+              detail="Named credentials a run can route through."
             />
             {onOpenSettings ? (
               <button type="button" onClick={() => onOpenSettings("models")} className={SECONDARY}>
