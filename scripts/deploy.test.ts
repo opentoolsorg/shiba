@@ -29,6 +29,10 @@ test("Wrangler fallback cannot deploy previews or destroy any stage", () => {
   assert.throws(() => options(["--stage=prod", "--wrangler", "--destroy"], {}), /fallback/);
   assert.equal(options(["--stage=dogfood", "--wrangler", "--plan"], {}).operation, "plan");
 });
+test("Wrangler production deploys minify the worker before upload validation", () => {
+  const source = readFileSync(new URL("./deploy.ts", import.meta.url), "utf8");
+  assert.match(source, /"wrangler", "deploy", "--minify", "--config"/);
+});
 for (const script of ["ephemeral-stack.ts", "preview-update-existing.ts"]) {
   test(`${script} cannot execute its former deploy path`, () => {
     const result = spawnSync(process.execPath, [new URL(`./${script}`, import.meta.url).pathname, "--apply"], { encoding: "utf8" });
