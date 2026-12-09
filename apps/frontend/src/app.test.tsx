@@ -2854,7 +2854,7 @@ describe("bot page without a thread", () => {
       String(url).startsWith("/api/runs") ? Promise.resolve(Response.json({ runs: [run] })) : bots(url, options)));
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Compile the weekly brief/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Compile the weekly brief/ }));
     await screen.findByRole("heading", { name: "Usage" });
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
     expect(bots.mock.calls.some(([url]) => String(url).endsWith("/resume"))).toBe(false);
@@ -2869,7 +2869,7 @@ describe("bot page without a thread", () => {
     vi.stubGlobal("fetch", vi.fn((url: string | URL | Request, options?: RequestInit) =>
       String(url).startsWith("/api/runs") ? Promise.resolve(Response.json({ runs: [run] })) : bots(url, options)));
     render(<App />);
-    await screen.findByRole("button", { name: /Compile the weekly brief/ });
+    await screen.findByRole("button", { name: /^Compile the weekly brief/ });
 
     // A Back/Forward step inside one view never re-runs the URL-sync effect, so it
     // must not arm the traversal flag the next navigation depends on.
@@ -2877,7 +2877,7 @@ describe("bot page without a thread", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Compile the weekly brief/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Compile the weekly brief/ }));
     await screen.findByRole("heading", { name: "Usage" });
     await waitFor(() => expect(window.location.pathname).toBe("/settings/"));
   });
