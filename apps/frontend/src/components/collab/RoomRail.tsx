@@ -76,10 +76,10 @@ export function RoomRail({
               <SegmentedControlItem
                 key={tab.id}
                 value={tab.id}
-                className="min-h-11 min-w-0 flex-1 gap-1 px-1.5 text-xs font-medium"
+                className="min-h-11 min-w-0 flex-auto flex-wrap content-center gap-x-1 px-1.5 text-xs font-medium leading-4"
               >
                 {tab.label}
-                {unread > 0 ? <span className="text-xs tabular-nums text-[var(--navy)]">({unread})</span> : null}
+                {unread > 0 ? <span className="text-xs tabular-nums text-[var(--navy)]">({unread > 99 ? "99+" : unread})</span> : null}
               </SegmentedControlItem>
             );
           })}
