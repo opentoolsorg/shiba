@@ -29,6 +29,12 @@ describe("employeeMcpAssignments", () => {
     ]);
   });
 
+  it("names why a granted tool is not offered", () => {
+    const state = (gap?: string) => employeeMcpAssignments({ toolScopes: [], grants: [grant(ready, "a")], externalCapabilities: [], externalGaps: gap ? { [ready]: gap } : {} }).assignments[0]?.state;
+    expect([state("server_unhealthy"), state("tool_unreviewed"), state("server_off"), state("tool_off"), state("no_resource_field"), state()])
+      .toEqual(["server_unhealthy", "tool_unreviewed", "off", "off", "unavailable", "unavailable"]);
+  });
+
   it("marks a grant outside the profile's saved scopes inactive", () => {
     const { assignments } = employeeMcpAssignments({ ...policy, toolScopes: [] });
     expect(assignments.find((item) => item.capabilityId === ready)?.state).toBe("inactive");

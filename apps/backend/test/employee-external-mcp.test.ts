@@ -204,6 +204,24 @@ describe("ordinary employee external MCP boundary", () => {
     expect(f.calls).toHaveLength(2);
   });
 
+  it("explains why each granted tool is not offered without widening the policy response", async () => {
+    const f = await fixture();
+    const policy = async () => {
+      const response = await handleEmployeeTools(new Request(`https://shiba.test/api/employee-tools/${f.binding.employeeId}/policy`), f.env);
+      return await response!.json() as { externalCapabilities: Array<{ capabilityId: string }>; externalGaps: Record<string, string> };
+    };
+    const id = `mcp:shiba:${f.read.gatewayName}`;
+    const gapFor = async (sql: string, ...values: string[]) => { f.sqlite.prepare(sql).run(...values); return (await policy()).externalGaps[id]; };
+    expect((await policy()).externalGaps).toEqual({});
+    expect(await gapFor("UPDATE external_mcp_servers SET health='error' WHERE id=?", f.serverId)).toBe("server_unhealthy");
+    expect(await gapFor("UPDATE external_mcp_servers SET health='healthy', status='reviewed' WHERE id=?", f.serverId)).toBe("server_off");
+    expect(await gapFor("UPDATE external_mcp_servers SET status='disabled' WHERE id=?", f.serverId)).toBeUndefined();
+    expect(await gapFor("UPDATE external_mcp_servers SET status='enabled' WHERE id=?", f.serverId)).toBeUndefined();
+    expect(await gapFor("UPDATE external_mcp_tools SET enabled=0 WHERE id=?", f.read.id)).toBe("tool_off");
+    expect(await gapFor("UPDATE external_mcp_tools SET enabled=1, effect='unreviewed', reviewed_at=NULL WHERE id=?", f.read.id)).toBe("tool_unreviewed");
+    expect((await policy()).externalCapabilities.map((choice) => choice.capabilityId)).not.toContain(id);
+  });
+
   it("quarantines schema drift and hides the changed capabilities and schemas", async () => {
     const f = await fixture(); f.drift();
     expect((await callEmployeeExternalMcp(f.env, f.binding, f.read.gatewayName, { resourceId: "record-1" }, "drift-read")).isError).toBe(true);

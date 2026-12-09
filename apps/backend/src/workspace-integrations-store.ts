@@ -189,6 +189,20 @@ export async function workspaceGrantDirectory(env: Env, member: WorkspaceNativeM
     employees: employees.map((employee) => ({ id: employee.id, name: employee.config.name || employee.slug, version: employee.version })),
     actors: actors.results.map((actor) => ({ userId: actor.user_id, role: actor.role, version: actor.version })), grants: grants.results.map(grantDto) };
 }
+/** Revokes one grant by identity. Only a current owner or admin may, as in the grant editor; a stale version is a conflict. It adds no authority and revoking needs no live connection. */
+export async function revokeWorkspaceGrant(env: Env, member: WorkspaceNativeMember, grantId: string, expectedGrantVersion: number) {
+  await ensureWorkspaceIntegrationSchema(env);
+  await assertWorkspaceMemberCurrent(env, member, true);
+  const prior = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_grants WHERE id=? AND workspace_id=?").bind(grantId, member.workspaceId).first<WorkspaceGrantRow>();
+  if (!prior) throw new WorkspaceIntegrationError("workspace_grant_not_found", 404);
+  if (prior.version !== expectedGrantVersion || prior.state !== "active") throw new WorkspaceIntegrationError("workspace_grant_changed");
+  const manager = membershipSql(member, true);
+  const result = await updateGuarded(env, "workspace_app_grants", { state: "revoked", version: prior.version + 1,
+    manager_id: member.userId, manager_account_id: member.accountId, manager_version: member.version, manager_role: member.role, updated_at: Date.now() },
+    `id=? AND version=? AND state='active' AND workspace_id=? AND ${manager.sql}`, [prior.id, prior.version, member.workspaceId, ...manager.values]).run();
+  requireChanged(result, "workspace_grant_changed");
+  return { ok: true as const, workspaceId: member.workspaceId, grantId, version: prior.version + 1 };
+}
 const EMPLOYEE_GRANT_LIMIT = 50;
 /** The viewing actor's own active grants for one employee, across shared accounts. Other actors' grants, connection identifiers and provider labels never leave this function. */
 export async function workspaceEmployeeGrants(env: Env, member: WorkspaceNativeMember, employeeId: string) {
@@ -226,7 +240,7 @@ export async function workspaceEmployeeGrants(env: Env, member: WorkspaceNativeM
     .bind(member.workspaceId, member.userId, ...grants.map((grant) => grant.id)).all<{ id: string; version: number }>() : { results: [] };
   const current = new Map(live.results.map((row) => [row.id, row.version]));
   return { ok: true as const, workspaceId: member.workspaceId, employeeId: employee.id, employeeVersion: employee.version, actorId: member.userId,
-    truncated: candidates.results.length > EMPLOYEE_GRANT_LIMIT, grants: grants.filter((grant) => current.get(grant.id) === grant.version) };
+    canRevoke: member.role === "owner" || member.role === "admin", truncated: candidates.results.length > EMPLOYEE_GRANT_LIMIT, grants: grants.filter((grant) => current.get(grant.id) === grant.version) };
 }
 export async function saveWorkspaceGrant(env: Env, member: WorkspaceNativeMember, connectionId: string, input: { employeeId: string; employeeVersion: number; actorId: string; actorMembershipVersion: number; expectedConnectionVersion: number; expectedGrantVersion: number | null; permissions: Array<"discover" | "execute"> }) {
   await assertWorkspaceMemberCurrent(env, member, true);
