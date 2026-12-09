@@ -640,7 +640,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
       });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "File could not be copied to the workspace.");
-      toast.success(`Copied ${file.name} to the workspace.`);
+      toast.success(response.status === 200 ? `${file.name} is already in the workspace.` : `Copied ${file.name} to the workspace.`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "File could not be copied to the workspace.");
     } finally {
