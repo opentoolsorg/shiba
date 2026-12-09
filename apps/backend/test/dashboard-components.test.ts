@@ -44,7 +44,7 @@ const agents: AgentPrincipal[] = [
 ];
 
 describe("dashboard components SSR (T14 sweep)", () => {
-  it("SessionsSidebar renders session groups and agents", () => {
+  it("SessionsSidebar renders session groups and agents without a setup count", () => {
     const html = renderToStaticMarkup(
       React.createElement(SessionsSidebar, {
         sessions,
@@ -63,6 +63,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Fix flaky audit test");
     expect(html).toContain('aria-label="Employees"');
     expect(html).toContain("ci-bot");
+    expect(html).not.toMatch(/Setup \d+\/\d+/);
   });
 
   it("SessionsSidebar renders the empty state when there are no sessions", () => {
