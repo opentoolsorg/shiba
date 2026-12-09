@@ -22,19 +22,26 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
   );
 }
 
-/** Breadcrumb trail, `Workspace > Area > Item`; the last crumb is the current page. */
+/**
+ * Breadcrumb trail, `Workspace > Area > Item`; the last crumb is the current page.
+ * Below `sm` only the immediate parent and the current crumb show. Parents keep their
+ * intrinsic width (capped), so only the current crumb truncates and a parent never
+ * collapses to a few letters or a bare chevron.
+ */
 export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readonly string[]; count?: string; heading?: boolean }) {
+  const parentIdx = crumbs.length - 2;
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
       <ol className="flex min-w-0 items-center gap-1.5">
         {crumbs.map((crumb, idx) => {
           const isLast = idx === crumbs.length - 1;
           const Crumb = heading && isLast ? "h1" : "span";
+          const itemClass = isLast ? "flex min-w-0" : idx < parentIdx ? "sr-only shrink-0 sm:not-sr-only sm:flex" : "flex shrink-0";
           return (
-            <li key={`${crumb}-${idx}`} className="flex min-w-0 items-center gap-1.5">
-              {idx > 0 ? <ChevronRight className="size-3.5 shrink-0 text-[var(--muted-foreground-3)]" strokeWidth={1.5} aria-hidden="true" /> : null}
+            <li key={`${crumb}-${idx}`} className={`${itemClass} items-center gap-1.5`}>
+              {idx > 0 ? <ChevronRight className={`size-3.5 shrink-0 text-[var(--muted-foreground-3)] ${idx === parentIdx ? "hidden sm:block" : ""}`.trim()} strokeWidth={1.5} aria-hidden="true" /> : null}
               <Crumb
-                className={isLast ? "max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg)] sm:max-w-[20rem]" : "truncate text-[14px] text-[var(--muted-foreground-2)]"}
+                className={isLast ? "min-w-0 max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg)] sm:max-w-[20rem]" : "max-w-[8rem] truncate whitespace-nowrap text-[14px] text-[var(--muted-foreground-2)] sm:max-w-[12rem]"}
                 title={crumb}
                 aria-current={isLast ? "page" : undefined}
               >

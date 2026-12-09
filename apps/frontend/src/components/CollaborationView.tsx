@@ -321,6 +321,14 @@ const DETAIL_TABS: Array<{ id: DetailTab; label: string }> = [
   { id: "execution", label: "Execution" },
 ];
 
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** The handoff line counts what is selected for the next task, not what the room holds. */
+function handoffSelectionSummary(messageCount: number, noteCount: number): string {
+  if (messageCount === 0 && noteCount === 0) return "Nothing selected for the next approved task";
+  return `${plural(messageCount, "message", "messages")} and ${plural(noteCount, "note", "notes")} selected for the next approved task`;
+}
+
 interface ArtifactReviewState {
   status: string;
   revision: number;
@@ -1548,7 +1556,7 @@ function ScopedCollaborationView({
             {detail ? (
               <>
                 <div className="border-b border-[var(--line)] px-4 py-3 flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-64">
                     <p className="mb-1 font-mono text-[12px] text-[var(--ink-2)]">
                       Group conversation · {detail.room.visibility}
                     </p>
@@ -1609,8 +1617,7 @@ function ScopedCollaborationView({
                     Request employee work
                   </button>
                   <div className="w-full border-t border-[var(--line)] pt-2 font-mono text-[12px] text-[var(--ink-2)]">
-                    {selectedMessageIds.length} messages · {selectedMemoryIds.length} notes selected
-                    for the next approved task
+                    {handoffSelectionSummary(selectedMessageIds.length, selectedMemoryIds.length)}
                   </div>
                 </div>
 
@@ -1889,7 +1896,7 @@ function ScopedCollaborationView({
 
                   <aside aria-label="Conversation details" className="min-w-0 bg-[var(--paper)]">
                     <Tabs value={detailTab} onValueChange={(next) => { if (next) setDetailTab(next as DetailTab); }}>
-                      <TabsList aria-label="Conversation detail views" className="overflow-x-auto border-[var(--line)]">
+                      <TabsList aria-label="Conversation detail views" className="flex-wrap border-[var(--line)]">
                         {DETAIL_TABS.map((tab) => (
                           <TabsTab key={tab.id} value={tab.id} className="min-h-11 shrink-0 px-3 font-mono text-[12px] data-[selected]:border-[var(--navy)] data-[selected]:text-[var(--ink)]">
                             {tab.label}

@@ -7,7 +7,7 @@
 
 import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, WorkspaceBilling } from "@shiba/shared";
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
 
 /** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
@@ -323,7 +323,22 @@ export function useUsageReport(
   const path = sessionApiAvailable
     ? `/api/usage?session=${encodeURIComponent(sessionId)}`
     : "/api/usage";
-  return useApiJson<UsageReportWire>(path);
+  const result = useApiJson<UsageReportWire>(path);
+  const state = useMemo<LoadState<UsageReportWire>>(
+    () => (result.state.kind === "data" ? { kind: "data", data: normalizeUsageReport(result.state.data) } : result.state),
+    [result.state],
+  );
+  return { ...result, state };
+}
+
+/** Older or partial backends can omit the lists; default them here so the usage page never reads an undefined array. */
+function normalizeUsageReport(report: UsageReportWire): UsageReportWire {
+  const days = Array.isArray(report.days) ? report.days : [];
+  return {
+    ...report,
+    budgetUsd: report.budgetUsd ?? null,
+    days: days.map((day) => (Array.isArray(day.groups) ? day : { ...day, groups: [] })),
+  };
 }
 
 // ---------------------------------------------------------------------------

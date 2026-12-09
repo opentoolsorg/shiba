@@ -76,6 +76,9 @@ export function ApprovalsView({
     pendingApprovals.filter((a) => decisions[a.approvalId] === undefined).length +
     storedApprovals.filter((a) => storedDecisions[a.approvalId] === undefined).length;
 
+  // A failed queue load with nothing cached has an unknown count, not zero.
+  const countUnknown = storedApprovalsError !== null && pendingApprovals.length + storedApprovals.length === 0;
+
   const matches = (value: unknown) =>
     JSON.stringify(value).toLowerCase().includes(query.toLowerCase());
 
@@ -131,9 +134,11 @@ export function ApprovalsView({
                 </h1>
               </li>
             </ol>
-            <span className="ml-2 whitespace-nowrap rounded-full bg-[var(--secondary)]  px-2 py-0.5 text-xs text-[var(--muted-foreground-2)] tabular-nums">
-              {totalPending} open
-            </span>
+            {countUnknown ? null : (
+              <span className="ml-2 whitespace-nowrap rounded-full bg-[var(--secondary)]  px-2 py-0.5 text-xs text-[var(--muted-foreground-2)] tabular-nums">
+                {totalPending} open
+              </span>
+            )}
           </nav>
         </div>
 
@@ -192,9 +197,11 @@ export function ApprovalsView({
                 <h2 id="pending-approvals-heading" className="inline-flex items-center gap-2 py-1 font-medium text-sm">
                   <span aria-hidden="true" className="size-2 rounded-full bg-[var(--warning-fg)]" />
                   Needs approval
-                  <span className="text-xs text-[var(--muted-foreground-2)] font-mono">
-                    {totalPending}
-                  </span>
+                  {countUnknown ? null : (
+                    <span className="text-xs text-[var(--muted-foreground-2)] font-mono">
+                      {totalPending}
+                    </span>
+                  )}
                 </h2>
               </summary>
 
