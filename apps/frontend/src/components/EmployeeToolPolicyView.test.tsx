@@ -176,6 +176,33 @@ describe("EmployeeToolPolicyView", () => {
     expect(screen.getByText("Ask → Auto")).toBeTruthy();
   });
 
+  it("sets the level for asking other employees from its own row", async () => {
+    const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
+    let levels = [{ capabilityId: "mcp:shiba:delegate_agent", tool: "delegate_agent", level: "auto", allowedLevels: ["ask", "auto", "off"], defaultLevel: "auto", recentApprovals: 0, suggestStanding: false }];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input); const method = init?.method ?? "GET";
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "scout", version: 2, config: { name: "Scout" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
+      if (url === "/api/employee-tools/approvals?view=history") return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy") && method === "GET") return json({ employeeVersion: 2, toolScopes: [], grants: [], levels });
+      if (url.endsWith("/levels") && method === "PUT") {
+        const body = JSON.parse(String(init?.body)); writes.push({ url, body });
+        levels = levels.map((item) => item.capabilityId === body.capabilityId ? { ...item, level: body.level } : item);
+        return json({ ok: true, levels });
+      }
+      return json({ error: `Unexpected ${method} ${url}` }, 500);
+    }));
+    render(<EmployeeToolPolicyView />);
+    const group = await screen.findByRole("radiogroup", { name: "Approval level for asking other employees" });
+    expect((group.querySelector("[aria-checked='true']") as HTMLButtonElement).textContent).toBe("Auto");
+    fireEvent.click([...group.querySelectorAll("button")].find((button) => button.textContent === "Ask")!);
+    await screen.findByText("Ask other employees is now Ask.");
+    expect(writes).toEqual([{ url: "/api/employee-tools/employee-1/levels", body: { capabilityId: "mcp:shiba:delegate_agent", level: "ask" } }]);
+  });
+
   it("selects Gmail resources from owner-discovered metadata and submits only checked message IDs", async () => {
     let version = 1;
     const writes: Array<Record<string, unknown>> = [];

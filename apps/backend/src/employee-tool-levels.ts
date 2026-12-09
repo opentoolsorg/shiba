@@ -12,6 +12,10 @@ export const EMPLOYEE_TOOL_LEVELS: readonly EmployeeToolLevel[] = ["ask", "auto"
 
 const ASK_OR_OFF_ONLY = new Set(["queue_run", "integrations.execute", "send_email"]);
 
+export const EMPLOYEE_DELEGATION_TOOL = "delegate_agent";
+export const EMPLOYEE_DELEGATION_CAPABILITY_ID = `mcp:shiba:${EMPLOYEE_DELEGATION_TOOL}`;
+export const EMPLOYEE_DELEGATION_DEFAULT_LEVEL: EmployeeToolLevel = "auto";
+
 export const STANDING_SUGGESTION_APPROVALS = 2;
 export const STANDING_SUGGESTION_WINDOW_MS = 14 * 24 * 60 * 60_000;
 
@@ -32,6 +36,16 @@ export function effectiveEmployeeToolLevel(toolName: string, risk: "read" | "ext
   if (stored === undefined) return defaultEmployeeToolLevel(risk);
   if (!isEmployeeToolLevel(stored) || !allowedEmployeeToolLevels(toolName).includes(stored)) return "ask";
   return stored;
+}
+
+/** Delegation predates levels and ran unprompted, so an unset row stays Auto; an unreadable stored value narrows to Ask. */
+export function effectiveEmployeeDelegationLevel(stored: string | undefined): EmployeeToolLevel {
+  if (stored === undefined) return EMPLOYEE_DELEGATION_DEFAULT_LEVEL;
+  return isEmployeeToolLevel(stored) ? stored : "ask";
+}
+
+export async function getEmployeeDelegationLevel(env: AuditEnv, input: { orgId: string; employeeId: string }): Promise<EmployeeToolLevel> {
+  return effectiveEmployeeDelegationLevel(await getStoredEmployeeToolLevel(env, { ...input, capabilityId: EMPLOYEE_DELEGATION_CAPABILITY_ID }));
 }
 
 export interface EmployeeToolLevelRecord { capabilityId: string; level: EmployeeToolLevel; setBy: string; updatedAt: number; previousLevel?: EmployeeToolLevel; undoExpiresAt?: number }

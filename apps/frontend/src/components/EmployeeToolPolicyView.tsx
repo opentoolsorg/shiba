@@ -15,12 +15,20 @@ interface Employee { id: string; slug: string; version: number; config: { name: 
 interface Grant { subjectType: string; subjectId: string; capabilityId: string; resourceId: string; lifecycle: string }
 interface ExternalCapability { capabilityId: string; tool: string; label: string; schemaVersion: string; resourceArguments: string[]; effect: "read" | "approval_required" }
 type Level = "ask" | "auto" | "off";
-interface ToolLevel { capabilityId: string; tool: Capability; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
+type DelegationTool = "delegate_agent";
+interface ToolLevel { capabilityId: string; tool: Capability | DelegationTool; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
 interface LevelReceipt { id: string; capabilityId: string; level: Level; previousLevel: Level; createdAt: number; undoExpiresAt: number; undoToken: string }
 interface Policy { employeeVersion: number; toolScopes: string[]; grants: Grant[]; externalCapabilities?: ExternalCapability[]; externalResourceArguments?: Record<string, string>; levels?: ToolLevel[] }
 interface Approval { approvalId: string; employeeId: string; employeeVersion: number; actorId: string; executionContextId?: string; employeeContext?: { employeeId: string; employeeVersion: number; executionContextId: string; resourceIds: string[] }; action: string; resourceId?: string; payload: Record<string, unknown>; status: string; createdAt: number; expiresAt: number; decidedBy?: string; decidedAt?: number; levelAtDecision?: Level; levelAtExecution?: Level }
 const LEVEL_LABELS: Record<Level, string> = { ask: "Ask", auto: "Auto", off: "Off" };
 const LEVEL_HINTS: Record<Level, string> = { ask: "Every call waits for a person to approve the exact payload.", auto: "Runs without a per-call card. Approvals behind the tool itself still apply.", off: "Never runs and is hidden from the employee." };
+const DELEGATION_TOOL: DelegationTool = "delegate_agent";
+const DELEGATION_LABEL = "Ask other employees";
+const DELEGATION_HINTS: Record<Level, string> = {
+  ask: "Each request waits for you to approve the exact colleague, version, task and context.",
+  auto: "Colleagues are asked without a per-request card. They only get what this employee already has, never more.",
+  off: "This employee cannot ask other employees. Both delegation tools are removed from its turns.",
+};
 interface GmailCandidate { messageId: string; threadId: string; from: string; subject: string; date: string }
 interface EmployeeActor extends AgentPrincipal { source?: "web-session" }
 
@@ -239,7 +247,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     return { ...current, gmail_read: next.join("\n") };
   });
 
-  const changeLevel = async (capability: Capability, level: Level) => {
+  const changeLevel = async (capability: Capability | DelegationTool, level: Level) => {
     if (!employeeId || busy) return;
     setBusy(true); setError(null); setNotice(null);
     try {
@@ -249,7 +257,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       }));
       setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
       setUndoReceipt(body.receipt && Date.now() < body.receipt.undoExpiresAt ? body.receipt : null);
-      setNotice(`${CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
+      setNotice(`${capability === DELEGATION_TOOL ? DELEGATION_LABEL : CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
@@ -320,6 +328,19 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           </label>
         </div>
         {employeeId ? <EmployeeBrowserProfiles employeeId={employeeId} /> : null}
+        {(() => {
+          const level = policy?.levels?.find((item) => item.tool === DELEGATION_TOOL);
+          if (!employeeId || !level) return null;
+          return <section aria-label={DELEGATION_LABEL} className="border border-[var(--border-1)] p-3 space-y-2">
+            <div><h4 className="text-xs font-semibold text-[var(--fg)]">{DELEGATION_LABEL}</h4><p className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">Lets this employee hand one bounded question to a colleague you can see. The colleague answers in its own conversation; asking never grants access, memory, credentials or approvals.</p></div>
+            <RadioGroupRoot aria-label="Approval level for asking other employees" value={level.level} onValueChange={(next) => { if (next) void changeLevel(DELEGATION_TOOL, next as Level); }} className="items-center">
+              <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Approval</span>
+              {(["ask", "auto", "off"] as Level[]).map((value) => <RadioControl key={value} value={value} disabled={busy || !level.allowedLevels.includes(value)} title={DELEGATION_HINTS[value]}
+                className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-[var(--accent-border)] data-[checked]:text-[var(--text-link)]`}>{LEVEL_LABELS[value]}</RadioControl>)}
+              <span className="text-[12px] text-[var(--muted-foreground-2)]">{DELEGATION_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
+            </RadioGroupRoot>
+          </section>;
+        })()}
         <div className="space-y-5">{(["Discover", "Execute"] as const).map((group) => <section key={group} aria-label={group} className="space-y-3">
           <h4 className="border-b border-[var(--border-1)] pb-2 text-xs font-semibold text-[var(--muted-foreground-2)]">{group}</h4>
           {CAPABILITIES.filter((capability) => group === "Discover" ? capability.id === "integrations.search_actions" || capability.id === "gmail_read" || capability.id === "run_status" || capability.id === "knowledge_search" || capability.id === "knowledge_read" : capability.id !== "integrations.search_actions" && capability.id !== "gmail_read" && capability.id !== "run_status" && capability.id !== "knowledge_search" && capability.id !== "knowledge_read").map((capability) => <div key={capability.id} className="border border-[var(--border-1)] p-3">

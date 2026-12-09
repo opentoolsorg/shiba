@@ -53,6 +53,16 @@ An external tool's level is read from its reviewed effect: `Ask` (each call wait
 
 **Assign MCP tools** opens the existing editor with the employee selected, through `?tab=employee-tools&employee=<id>` (or the in-app navigation when the page supplies it). The editor treats the id only as a request: if the employee is not in the caller's directory it selects none by name and says so. Saving there still replaces the grant set as one version-checked write, so revoking one tool stays in the editor. Team workspaces show no MCP section because tool grants are personal-only. A connected server is not a permission.
 
+## Asking other employees
+
+An employee's level for asking other employees is stored in the same `employee_tool_levels` table under capability id `mcp:shiba:delegate_agent` (no migration) and is changed only through the same `PUT /levels` and `POST /levels/undo` routes, so it has the same manage-access rule, receipt and undo. An employee with no stored row stays on Auto, which is the behaviour before this level existed; an unreadable stored value reads as Ask.
+
+- **Off** removes `list_agents` and `delegate_agent` from the employee's turns. A call already in flight when the level changes is rechecked at admission and refused without creating a child conversation.
+- **Ask** raises an exact-payload approval for each request before the child is admitted. The record binds the asking person, the asking employee and its version, the conversation, the target employee and version, the task, the explicit context and the permission ceiling; a changed task, context, target or version is a different request. It shows in the same pending list as other approvals, to the asking person only. A rejection admits no child and creates no child conversation. An approval is used once: admission marks it consumed, and asking the same request again raises a new approval. It is never a credential: the child still runs inference only and inherits only the narrowed ceiling.
+- **Auto** admits the child without a card.
+
+Each employee's level governs that employee's own asks, so a child that asks onward follows its own setting. "Approve and always allow" on a delegation approval sets Auto and needs manage access. Asking never starts a sandbox, queues a run or publishes anything.
+
 ## Paused runs waiting on an app account
 
 An app call refused because the account is missing, replaced or no longer ready pauses the run instead of ending the turn. The Worker stores one `run_connection_pauses` row (migration `0080`) keyed by run, action and argument hash, and adds one `connect_app` block so the dashboard chat shows a Connect card. The row freezes only the request: run, owner, workspace, employee version, capability, action, resource and exact arguments. It is never a permission.

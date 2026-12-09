@@ -34,6 +34,7 @@ import {
   selectEmployeeCapabilities,
   type EmployeeRole,
 } from "./employee-tool-policy.js";
+import { isEmployeeDelegationApproval } from "./employee-delegation-approval.js";
 import {
   asEmployeeActionApproval,
   decideEmployeeActionApproval,
@@ -49,10 +50,14 @@ import {
   type EmployeeApprovalRecord,
 } from "./employee-tool-store.js";
 import {
+  EMPLOYEE_DELEGATION_CAPABILITY_ID,
+  EMPLOYEE_DELEGATION_DEFAULT_LEVEL,
+  EMPLOYEE_DELEGATION_TOOL,
   STANDING_SUGGESTION_APPROVALS,
   allowedEmployeeToolLevels,
   countRecentOneTimeApprovals,
   defaultEmployeeToolLevel,
+  effectiveEmployeeDelegationLevel,
   effectiveEmployeeToolLevel,
   getStoredEmployeeToolLevel,
   isEmployeeToolLevel,
@@ -105,6 +110,13 @@ async function currentNativeApprovalContext(env: Env, row: EmployeeApprovalRecor
 async function nativeApprovalAudience(env: Env, row: EmployeeApprovalRecord, userId: string, ownerAccountId: string | null): Promise<boolean> {
   if (!humanDecisionIdentity(userId) || !await currentNativeApprovalContext(env, row)) return false;
   return nativeApprovalViewer(env, row, userId, ownerAccountId);
+}
+
+/** A delegation approval belongs to the person whose turn asked, and only while the asking employee is still the approved version. */
+async function delegationApprovalAudience(env: Env, row: EmployeeApprovalRecord, userId: string): Promise<boolean> {
+  if (!humanDecisionIdentity(userId) || row.actorId !== userId) return false;
+  const profile = await getCustomAgentById(env, row.orgId, row.employeeId);
+  return Boolean(profile && !profile.archivedAt && !profile.deletedAt && profile.version === row.employeeVersion);
 }
 
 function nativeApprovalViewer(env: Env, row: EmployeeApprovalRecord, userId: string, ownerAccountId: string | null): boolean {
@@ -200,21 +212,43 @@ function nativeToolName(capability: string): keyof typeof EMPLOYEE_TOOL_ACTIONS 
   return Object.hasOwn(EMPLOYEE_TOOL_ACTIONS, name) ? name as keyof typeof EMPLOYEE_TOOL_ACTIONS : null;
 }
 
-/** Current level, allowed levels and standing-approval suggestion for every native employee action. */
+type EmployeeLevelSubject = keyof typeof EMPLOYEE_TOOL_ACTIONS | typeof EMPLOYEE_DELEGATION_TOOL;
+
+/** Native employee actions and the delegation level share one levels table and one receipt-and-undo path. */
+function levelSubject(capability: string): EmployeeLevelSubject | null {
+  return capability === EMPLOYEE_DELEGATION_CAPABILITY_ID ? EMPLOYEE_DELEGATION_TOOL : nativeToolName(capability);
+}
+
+function levelSubjectCapabilityId(subject: EmployeeLevelSubject): string {
+  return subject === EMPLOYEE_DELEGATION_TOOL ? EMPLOYEE_DELEGATION_CAPABILITY_ID : capabilityId(subject);
+}
+
+function effectiveSubjectLevel(subject: EmployeeLevelSubject, stored: string | undefined): EmployeeToolLevel {
+  return subject === EMPLOYEE_DELEGATION_TOOL
+    ? effectiveEmployeeDelegationLevel(stored)
+    : effectiveEmployeeToolLevel(subject, EMPLOYEE_TOOL_ACTIONS[subject].risk, stored);
+}
+
+function defaultSubjectLevel(subject: EmployeeLevelSubject): EmployeeToolLevel {
+  return subject === EMPLOYEE_DELEGATION_TOOL ? EMPLOYEE_DELEGATION_DEFAULT_LEVEL : defaultEmployeeToolLevel(EMPLOYEE_TOOL_ACTIONS[subject].risk);
+}
+
+/** Current level, allowed levels and standing-approval suggestion for every native employee action and for asking other employees. */
 async function describeEmployeeToolLevels(env: Env, orgId: string, employeeId: string) {
   const [stored, approvals] = await Promise.all([
     listEmployeeToolLevels(env, { orgId, employeeId }),
     countRecentOneTimeApprovals(env, { orgId, employeeId }),
   ]);
-  return (Object.keys(EMPLOYEE_TOOL_ACTIONS) as (keyof typeof EMPLOYEE_TOOL_ACTIONS)[]).map((toolName) => {
-    const id = capabilityId(toolName);
+  const subjects: EmployeeLevelSubject[] = [...(Object.keys(EMPLOYEE_TOOL_ACTIONS) as (keyof typeof EMPLOYEE_TOOL_ACTIONS)[]), EMPLOYEE_DELEGATION_TOOL];
+  return subjects.map((toolName) => {
+    const id = levelSubjectCapabilityId(toolName);
     const record = stored.find((item) => item.capabilityId === id);
-    const level = effectiveEmployeeToolLevel(toolName, EMPLOYEE_TOOL_ACTIONS[toolName].risk, record?.level);
+    const level = effectiveSubjectLevel(toolName, record?.level);
     const allowed = allowedEmployeeToolLevels(toolName);
     const recentApprovals = approvals.get(id) ?? 0;
     return {
       capabilityId: id, tool: toolName, level, allowedLevels: allowed,
-      defaultLevel: defaultEmployeeToolLevel(EMPLOYEE_TOOL_ACTIONS[toolName].risk),
+      defaultLevel: defaultSubjectLevel(toolName),
       ...(record ? { setBy: record.setBy, updatedAt: record.updatedAt } : {}),
       recentApprovals,
       suggestStanding: level === "ask" && allowed.includes("auto") && recentApprovals >= STANDING_SUGGESTION_APPROVALS,
@@ -235,14 +269,14 @@ async function configureLevel(request: Request, env: Env, employeeId: string): P
     if (denied) return denied;
   }
   const body = await parseObject(request);
-  const toolName = body && typeof body.capabilityId === "string" ? nativeToolName(body.capabilityId) : null;
+  const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || !isEmployeeToolLevel(body.level)) return jsonError("invalid_employee_tool_level", 400);
   if (!allowedEmployeeToolLevels(toolName).includes(body.level)) return jsonError("employee_tool_level_not_allowed", 400);
   const profile = await getCustomAgentById(env, auth.orgId, employeeId);
   if (!profile) return jsonError("not_found", 404);
-  const id = capabilityId(toolName);
+  const id = levelSubjectCapabilityId(toolName);
   const storedLevel = await getStoredEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: id });
-  const previousLevel = effectiveEmployeeToolLevel(toolName, EMPLOYEE_TOOL_ACTIONS[toolName].risk, storedLevel);
+  const previousLevel = effectiveSubjectLevel(toolName, storedLevel);
   try {
     const receipt = await setEmployeeToolLevel(env, { orgId: auth.orgId, employeeId, capabilityId: id, level: body.level, setBy: userId, previousLevel });
     return Response.json({ ok: true, employeeId, receipt, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
@@ -264,12 +298,12 @@ async function undoLevel(request: Request, env: Env, employeeId: string): Promis
     if (denied) return denied;
   }
   const body = await parseObject(request);
-  const toolName = body && typeof body.capabilityId === "string" ? nativeToolName(body.capabilityId) : null;
+  const toolName = body && typeof body.capabilityId === "string" ? levelSubject(body.capabilityId) : null;
   if (!body || !toolName || typeof body.undoToken !== "string" || body.undoToken.length < 16 || body.undoToken.length > 128) {
     return jsonError("invalid_employee_tool_level_undo", 400);
   }
   const result = await undoEmployeeToolLevel(env, {
-    orgId: auth.orgId, employeeId, capabilityId: capabilityId(toolName), undoToken: body.undoToken, setBy: userId,
+    orgId: auth.orgId, employeeId, capabilityId: levelSubjectCapabilityId(toolName), undoToken: body.undoToken, setBy: userId,
   });
   if (!result.ok) return jsonError(`employee_tool_level_undo_${result.reason}`, result.reason === "expired" ? 410 : result.reason === "token_mismatch" ? 403 : 404);
   return Response.json({ ok: true, employeeId, level: result.level, levels: await describeEmployeeToolLevels(env, auth.orgId, employeeId) }, { headers: { "cache-control": "no-store" } });
@@ -818,6 +852,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
     const visible = await Promise.all(rows.map(async (row) => {
       const employeeId = row.employeeContext?.employeeId ?? row.employeeId;
       if (auth.workspace && await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, ownerId) === "none") return null;
+      if (isEmployeeDelegationApproval(row)) return row.actorId === ownerId ? row : null;
       return row.employeeContext
         ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
         : nativeApprovalViewer(env, row, ownerId, ownerAccountId) ? row : null;
@@ -828,6 +863,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
     const rows = await listEmployeeActionApprovals(env, { orgId: auth.orgId, status: "pending", limit: 50 });
     const visible = await Promise.all(rows.map(async (row) => {
       if (auth.workspace && await resolveEmployeeAccess(env, auth.workspace.workspaceId, row.employeeId, ownerId) === "none") return null;
+      if (isEmployeeDelegationApproval(row)) return await delegationApprovalAudience(env, row, ownerId) ? row : null;
       return row.employeeContext
         ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
         : await nativeApprovalAudience(env, row, ownerId, ownerAccountId) ? row : null;
@@ -846,8 +882,8 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       if (denied) return denied;
     }
     if (record.employeeContext) return jsonError("external_mcp_owner_approval_route_required", 409);
-    if (!await nativeApprovalAudience(env, record, ownerId, ownerAccountId)) return jsonError("not_found", 404);
-    const toolName = nativeToolName(record.capability.id);
+    if (!await (isEmployeeDelegationApproval(record) ? delegationApprovalAudience(env, record, ownerId) : nativeApprovalAudience(env, record, ownerId, ownerAccountId))) return jsonError("not_found", 404);
+    const toolName = levelSubject(record.capability.id);
     if (!toolName || toolName !== record.action) return jsonError("approval_not_decidable", 409);
     const alwaysApprove = body.approved === true && body.alwaysApprove === true;
     if (alwaysApprove) {
