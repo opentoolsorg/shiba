@@ -22,7 +22,7 @@ type WithIndicator<T> = Omit<WithClass<T>, "children"> & { children?: ReactNode 
 
 const join = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(" ");
 
-const POPUP = "z-50 max-h-[min(var(--available-height),28rem)] overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--popover)] text-sm text-[var(--fg)] shadow-overlay focus-visible:outline-none";
+const POPUP = "pointer-events-auto z-50 max-h-[min(var(--available-height),28rem)] overflow-y-auto rounded-xl border border-[var(--border-1)] bg-[var(--popover)] text-sm text-[var(--fg)] shadow-overlay focus-visible:outline-none";
 const ITEM = "flex min-h-11 w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none data-[highlighted]:bg-[var(--secondary)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 sm:min-h-9 touch:min-h-11";
 const DESTRUCTIVE = "text-[var(--destructive)]";
 
