@@ -33,8 +33,8 @@ const {
 	modifiedTime,
 	schema,
 	breadcrumbs = [{ name: 'Home', path: '/' }],
-	ogImage = '/assets/og/shiba-employees-v2.png',
-	ogImageAlt = 'The workspace for your AI employees. Hire AI employees you own. Approve every move. Every run leaves a receipt.',
+	ogImage = '/assets/og/shiba-employees-v3.png',
+	ogImageAlt = 'Hire AI employees you own. Approve every move. A Shiba approval card waits for you to approve a marketing employee’s plan.',
 	noindex = false,
 	prev,
 	next,
@@ -105,7 +105,7 @@ const finalSchemas = schema
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImageUrl} />
-    {ogImageUrl === new URL('/assets/og/shiba-employees-v2.png', 'https://tryshiba.dev').href && <>
+    {ogImageUrl === new URL('/assets/og/shiba-employees-v3.png', 'https://tryshiba.dev').href && <>
       <meta property="og:image:width" content="2400" />
       <meta property="og:image:height" content="1260" />
       <meta property="og:image:type" content="image/png" />
