@@ -195,14 +195,23 @@ function TaskRow({
       <div className="flex items-start gap-2.5">
         <span className={`mt-1.5 size-2 shrink-0 rounded-full ${isWorking ? "bg-[var(--primary)]" : "bg-[var(--muted-foreground-3)]"}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={open} className="block max-w-full truncate rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
-            {item.title || "Untitled task"}
+          {/* The status pill sits in the meta row so a narrow queue column never squeezes the title to a few characters. */}
+          <button type="button" onClick={open} className="block max-w-full rounded text-left text-[13px] font-medium leading-5 text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2">
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">{item.title || "Untitled task"}</span>
           </button>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] tabular-nums text-[var(--muted-foreground-2)]">
-            {item.repoUrl ? <span className="max-w-full truncate">{item.repoUrl.replace(/^https:\/\/github\.com\//, "")}</span> : null}
-            {item.repoUrl ? <span aria-hidden="true">·</span> : null}
-            {item.updatedAt > 0 ? <span>{formatTimeAgo(item.updatedAt)}</span> : null}
-            {item.ownerLabel ? <span>Owner {item.ownerLabel}</span> : null}
+            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 ${tone}`}>
+              <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+              {item.status}
+            </span>
+            {item.repoUrl ? (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+                <span className="min-w-0 truncate">{item.repoUrl.replace(/^https:\/\/github\.com\//, "")}</span>
+                <span aria-hidden="true">·</span>
+              </span>
+            ) : null}
+            {item.updatedAt > 0 ? <span className="whitespace-nowrap">{formatTimeAgo(item.updatedAt)}</span> : null}
+            {item.ownerLabel ? <span className="whitespace-nowrap">Owner {item.ownerLabel}</span> : null}
           </div>
           {item.progressText ? (
             <div className="mt-2 flex items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]" data-testid="task-progress">
@@ -211,10 +220,6 @@ function TaskRow({
             </div>
           ) : null}
         </div>
-        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[12px] tabular-nums ${tone}`}>
-          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-          {item.status}
-        </span>
         <button type="button" onClick={open} aria-label={`Open ${item.title || "task"}`} className="-mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--section)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:size-11">
           <SquareArrowOutUpRight className="size-3.5" aria-hidden="true" />
         </button>

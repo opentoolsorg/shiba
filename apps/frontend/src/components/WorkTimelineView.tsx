@@ -170,7 +170,13 @@ export function WorkTimelineView({
   // Only on mount or when the range start shifts, so live task updates never yank the user's scroll.
   useEffect(() => {
     if (empty || !scrollerRef.current) return;
-    scrollerRef.current.scrollLeft = (Math.floor(todayIndex / 7) - LEAD_WEEKS) * WEEK_W;
+    const scroller = scrollerRef.current;
+    const lead = (Math.floor(todayIndex / 7) - LEAD_WEEKS) * WEEK_W;
+    // A narrow grid cannot show the lead weeks and today together; keep today's week in view instead.
+    const gutter = scroller.querySelector<HTMLElement>("[data-timeline-gutter]")?.offsetWidth ?? 0;
+    const visible = scroller.clientWidth - gutter;
+    const todayWeekEnd = (Math.floor(todayIndex / 7) + 1) * WEEK_W;
+    scroller.scrollLeft = visible > 0 && todayWeekEnd - lead > visible ? Math.max(0, todayWeekEnd - visible) : lead;
   }, [empty, todayIndex]);
 
   if (empty) {
@@ -197,7 +203,7 @@ export function WorkTimelineView({
     <div
       ref={scrollerRef}
       data-testid="timeline-scroller"
-      className={`relative w-full min-w-0 max-w-full overflow-auto [--tl-left:7rem] sm:[--tl-left:16rem] ${className}`.trim()}
+      className={`relative w-full min-w-0 max-w-full overflow-auto [--tl-left:11rem] sm:[--tl-left:16rem] ${className}`.trim()}
     >
       <div
         className="relative min-w-full"
@@ -207,7 +213,7 @@ export function WorkTimelineView({
           aria-hidden="true"
           className="sticky top-0 z-30 flex border-b border-[var(--border-1)] bg-[var(--card)]"
         >
-          <div className="sticky left-0 z-40 w-[var(--tl-left)] shrink-0 border-r border-[var(--border-1)] bg-[var(--card)]" />
+          <div data-timeline-gutter className="sticky left-0 z-40 w-[var(--tl-left)] shrink-0 border-r border-[var(--border-1)] bg-[var(--card)]" />
           <div className="relative shrink-0 select-none" style={gridLines}>
             <div className="flex h-6">
               {weeks.map((week) => (
@@ -302,7 +308,7 @@ export function WorkTimelineView({
                     <span
                       role="img"
                       aria-label="Unassigned"
-                      className="size-6 shrink-0 rounded-full border border-dashed border-[var(--muted-foreground-3)]"
+                      className="hidden size-6 shrink-0 sm:block rounded-full border border-dashed border-[var(--muted-foreground-3)]"
                     />
                   )}
                 </div>
