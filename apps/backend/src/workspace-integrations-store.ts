@@ -1,8 +1,9 @@
-import type { TeamWorkspaceMembership, WorkspaceIntegrationConnection, WorkspaceIntegrationGrant } from "@shiba/shared";
+import type { TeamWorkspaceMembership, WorkspaceEmployeeAppGrant, WorkspaceEmployeeAppGrantStatus, WorkspaceIntegrationConnection, WorkspaceIntegrationGrant } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import { ensureTeamWorkspacesSchema, getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
+import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { ConnectorProviderError } from "./ports/connector/errors.js";
 import { promoteConnectorToWorkspaceScope } from "./extensions/connectors-store.js";
@@ -187,6 +188,32 @@ export async function workspaceGrantDirectory(env: Env, member: WorkspaceNativeM
   return { ok: true as const, workspaceId: member.workspaceId, connectionId, connectionVersion: connection.version,
     employees: employees.map((employee) => ({ id: employee.id, name: employee.config.name || employee.slug, version: employee.version })),
     actors: actors.results.map((actor) => ({ userId: actor.user_id, role: actor.role, version: actor.version })), grants: grants.results.map(grantDto) };
+}
+/** The viewing actor's own active grants for one employee, across shared accounts. Other actors' grants and the connection fingerprint never leave this function. */
+export async function workspaceEmployeeGrants(env: Env, member: WorkspaceNativeMember, employeeId: string) {
+  await ensureWorkspaceIntegrationSchema(env);
+  await assertWorkspaceMemberCurrent(env, member);
+  const denied = employeeAccessDenial(await resolveEmployeeAccess(env, member.workspaceId, employeeId, member.userId), "view");
+  if (denied) throw new WorkspaceIntegrationError("workspace_employee_not_found", denied.status);
+  const employee = await getCustomAgentById(env, `team:${member.workspaceId}`, employeeId, { includeArchived: true });
+  if (!employee) throw new WorkspaceIntegrationError("workspace_employee_not_found", 404);
+  const rows = await env.AGENT_AUDIT.prepare("SELECT * FROM workspace_app_grants WHERE workspace_id=? AND employee_id=? AND actor_id=? AND state='active' ORDER BY connection_id LIMIT 50")
+    .bind(member.workspaceId, employee.id, member.userId).all<WorkspaceGrantRow>();
+  const grants: WorkspaceEmployeeAppGrant[] = [];
+  for (const row of rows.results) {
+    const connection = await readWorkspaceConnection(env, member.workspaceId, row.connection_id);
+    if (!connection) continue;
+    let status: WorkspaceEmployeeAppGrantStatus;
+    if (connection.state !== "active" || !connection.provider_connection_id) status = "connection_unavailable";
+    else if (connection.version !== row.connection_version || connection.generation !== row.generation || connection.fingerprint !== row.fingerprint) status = "connection_replaced";
+    else if (employee.archivedAt || employee.version !== row.employee_version) status = "employee_changed";
+    else status = await currentWorkspaceGrant(env, row).then(() => "ready" as const, () => "authority_changed" as const);
+    grants.push({ id: row.id, version: row.version, connectionId: connection.id, connectionVersion: row.connection_version, providerKey: connection.provider_key,
+      identityLabel: connection.identity_label, employeeId: row.employee_id, employeeVersion: row.employee_version, actorId: row.actor_id,
+      actorMembershipVersion: row.actor_version, permissions: JSON.parse(row.permissions_json) as WorkspaceEmployeeAppGrant["permissions"], status });
+  }
+  await assertWorkspaceMemberCurrent(env, member);
+  return { ok: true as const, workspaceId: member.workspaceId, employeeId: employee.id, employeeVersion: employee.version, actorId: member.userId, grants };
 }
 export async function saveWorkspaceGrant(env: Env, member: WorkspaceNativeMember, connectionId: string, input: { employeeId: string; employeeVersion: number; actorId: string; actorMembershipVersion: number; expectedConnectionVersion: number; expectedGrantVersion: number | null; permissions: Array<"discover" | "execute"> }) {
   await assertWorkspaceMemberCurrent(env, member, true);

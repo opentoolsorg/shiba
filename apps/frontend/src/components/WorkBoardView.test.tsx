@@ -309,4 +309,35 @@ describe("normalizeBoardTask", () => {
       error: "Build failed",
     });
   });
+
+  it("refuses a drop on Done and omits Done from the status menu when the task cannot be completed", () => {
+    const onMove = vi.fn();
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "locked", title: "Locked task", status: "in-progress" },
+          { id: "free", title: "Free task", status: "in-progress" },
+          { id: "finished", title: "Finished locked", status: "done" },
+        ]}
+        onOpen={vi.fn()}
+        onMove={onMove}
+        canComplete={(id) => id === "free"}
+      />,
+    );
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      setData: (k: string, v: string) => store.set(k, v),
+      getData: (k: string) => store.get(k) ?? "",
+    };
+    fireEvent.dragStart(screen.getByTestId("board-card-locked"), { dataTransfer });
+    fireEvent.drop(screen.getByTestId("board-column-done"), { dataTransfer });
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.drop(screen.getByTestId("board-column-todo"), { dataTransfer });
+    expect(onMove).toHaveBeenCalledWith("locked", "todo");
+    const options = (name: string) =>
+      Array.from((screen.getByRole("combobox", { name }) as HTMLSelectElement).options).map((o) => o.value);
+    expect(options("Status of Locked task")).not.toContain("done");
+    expect(options("Status of Free task")).toContain("done");
+    expect(options("Status of Finished locked")).toContain("done");
+  });
 });

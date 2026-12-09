@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/react";
+import { toast } from "sonner";
+import { ConfirmHost } from "../ui/ConfirmDialog";
 import { NotesEditor } from "./NotesEditor";
 import { NEW_NOTE_INTENT_KEY } from "./new-note-intent";
 import type { UseWorkspaceEventsOptions } from "../../state/workspace-events";
@@ -15,7 +17,7 @@ vi.mock("@tiptap/react", async (original) => {
   } };
 });
 vi.mock("../../state/workspace-events", () => ({ useWorkspaceEvents: (options: UseWorkspaceEventsOptions) => { current.options = options; return false; } }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
 const note = { id: "note-1", title: "Plan", version: 1, updatedAt: 1 };
 const archivedNote = { ...note, id: "archived-note", title: "Old plan", archivedAt: 2 };
@@ -523,5 +525,61 @@ describe("NotesEditor", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(true), { timeout: 2000 });
     const call = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(JSON.parse(String(call?.[1]?.body)).markdown).toContain("## Next steps\n\n- ship it\n");
+  });
+
+  describe("copy to workspace", () => {
+    const personal = { ...note, scope: "personal" };
+    function stubNotesApi(copyResponse: () => Response = () => Response.json({ note: { ...note, id: "copy", scope: "workspace" }, jobId: "job" }, { status: 201 })) {
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url === "/api/notes/note-1/copy-to-workspace" && init?.method === "POST") return copyResponse();
+        if (url.startsWith("/api/notes?")) return Response.json({ notes: [personal] });
+        return defaultFetch(url, init);
+      });
+    }
+    const copyCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/copy-to-workspace"));
+
+    it("confirms from the note row menu, then posts the copy without removing the note", async () => {
+      stubNotesApi();
+      render(<><NotesEditor /><ConfirmHost /></>);
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for Plan" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(copyCalls()).toHaveLength(0);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy to workspace" }));
+      await waitFor(() => expect(copyCalls()).toHaveLength(1));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Copied Plan to the workspace."));
+      expect(screen.getByRole("button", { name: "Plan" })).toBeTruthy();
+    });
+
+    it("reports a refusal and leaves the list alone", async () => {
+      stubNotesApi(() => Response.json({ error: "Resource not found." }, { status: 404 }));
+      render(<><NotesEditor /><ConfirmHost /></>);
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for Plan" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Copy to workspace" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Resource not found."));
+      expect(screen.getByRole("button", { name: "Plan" })).toBeTruthy();
+    });
+
+    it("sends nothing when cancelled and offers no action on workspace notes", async () => {
+      stubNotesApi();
+      render(<><NotesEditor /><ConfirmHost /></>);
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for Plan" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Copy to workspace" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(copyCalls()).toHaveLength(0);
+      cleanup();
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => url.startsWith("/api/notes?") ? Response.json({ notes: [{ ...note, scope: "workspace" }] }) : defaultFetch(url, init));
+      render(<NotesEditor />);
+      await screen.findByRole("button", { name: "Plan" });
+      expect(screen.queryByRole("button", { name: "More actions for Plan" })).toBeNull();
+    });
+
+    it("keeps the row menu trigger a 44px touch target", async () => {
+      stubNotesApi();
+      render(<NotesEditor />);
+      expect((await screen.findByRole("button", { name: "More actions for Plan" })).className).toContain("size-11");
+    });
   });
 });

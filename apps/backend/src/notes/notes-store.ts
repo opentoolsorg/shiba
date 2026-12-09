@@ -1,5 +1,6 @@
 import type { IngestionState, KnowledgeNote, KnowledgeScope } from "@shiba/shared";
 import type { Env } from "../env.js";
+import { copyIdFor } from "../knowledge/knowledge-access.js";
 import { filesBucket } from "../knowledge/knowledge-ingestion.js";
 import { randomHex } from "../mailbox-store.js";
 
@@ -77,9 +78,9 @@ export async function getNote(env: Env, noteId: string): Promise<(KnowledgeNote 
 
 export async function createNote(
   env: Env,
-  input: { workspaceId: string; scope: KnowledgeScope; title: string; markdown: string; createdBy: string; projectId?: string | null },
+  input: { workspaceId: string; scope: KnowledgeScope; title: string; markdown: string; createdBy: string; projectId?: string | null; id?: string },
 ): Promise<KnowledgeNote & { r2Key: string }> {
-  const id = `note_${randomHex(12)}`;
+  const id = input.id ?? `note_${randomHex(12)}`;
   const now = Date.now();
   const title = input.title.trim() || "Untitled";
   const bytes = new TextEncoder().encode(input.markdown);
@@ -96,6 +97,32 @@ export async function createNote(
   const note = await getNote(env, id);
   if (!note) throw new NotesStoreError("Note missing after insert.", 500);
   return note;
+}
+
+export async function copyNoteToWorkspace(
+  env: Env,
+  source: KnowledgeNote & { r2Key: string },
+  copiedBy: string,
+): Promise<{ note: KnowledgeNote & { r2Key: string }; created: boolean }> {
+  const id = await copyIdFor("note", source.id, source.version);
+  const existing = await getNote(env, id);
+  if (existing) {
+    if (existing.archivedAt) throw new NotesStoreError("This version was already copied; restore the archived copy.", 409);
+    return { note: existing, created: false };
+  }
+  const object = await filesBucket(env).get(source.r2Key);
+  if (!object) throw new NotesStoreError("Note body missing.", 404);
+  const markdown = new TextDecoder().decode(await object.arrayBuffer());
+  try {
+    const note = await createNote(env, {
+      id, workspaceId: source.workspaceId, scope: "workspace", title: source.title, markdown, createdBy: copiedBy,
+    });
+    return { note, created: true };
+  } catch (error) {
+    const raced = await getNote(env, id);
+    if (raced && !raced.archivedAt) return { note: raced, created: false };
+    throw error;
+  }
 }
 
 export async function updateNoteMarkdown(

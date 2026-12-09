@@ -247,3 +247,8 @@
 
 # Optional web search provider API key.
 # WEB_SEARCH_API_KEY=
+
+# Pending-approvals candidate index: off (default) | shadow | on. shadow maintains the index and
+# logs how it compares with the full fan-out; "on" is treated like shadow. /api/approvals is
+# never served from the index.
+# SHIBA_APPROVAL_INDEX=off

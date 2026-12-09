@@ -67,6 +67,8 @@ import { isOrgApiPath } from "../src/public-routes.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { buildSessionAgentName } from "../src/web-sessions.js";
 import { decideChatEmployeeToolApproval } from "../src/chat-employee.js";
+import { resolveUserId } from "../src/request-auth.js";
+import { consumeEmployeeDelegationApproval, resolveEmployeeDelegationApproval } from "../src/employee-delegation-approval.js";
 
 function env(): Env {
   return { AGENT_AUDIT: customAgentD1().database, WorkOrchestrator: {}, DASHBOARD_APPROVERS: "owner@example.test" } as unknown as Env;
@@ -1000,5 +1002,93 @@ describe("employee tool level receipts", () => {
     expect(await restored!.json()).toMatchObject({ level: "ask", levels: expect.arrayContaining([expect.objectContaining({ tool: "run_status", level: "ask" })]) });
     expect((await undo(secondBody.receipt!.undoToken))?.status).toBe(404);
     expect((await undo(changedBody.receipt!.undoToken))?.status).toBe(404);
+  });
+
+  describe("asking other employees", () => {
+    const owner = { "CF-Access-Authenticated-User-Email": "owner@example.test" };
+    const asUser = async <T>(user: string, run: () => Promise<T>): Promise<T> => {
+      vi.mocked(resolveUserId).mockResolvedValue(user);
+      try { return await run(); } finally { vi.mocked(resolveUserId).mockResolvedValue("owner@example.test"); }
+    };
+    const capabilityId = "mcp:shiba:delegate_agent";
+    const levelRequest = (employeeId: string, level: string, headers: Record<string, string> = owner) =>
+      new Request(`https://x/api/employee-tools/${employeeId}/levels`, {
+        method: "PUT", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ capabilityId, level }),
+      });
+    const delegationRequest = (employeeId: string) => ({
+      orgId: "self-hosted", actorId: "owner@example.test", conversationId: "conversation-1",
+      asker: { employeeId, employeeVersion: 1 }, target: { employeeId: "emp-target", employeeVersion: 2, name: "Target" },
+      task: "Compare vendors.", context: null, permissions: ["mcp:shiba:run_status"],
+      resourceCeiling: { "mcp:shiba:run_status": ["run-1"] }, levelCeiling: { "mcp:shiba:run_status": "auto" },
+    });
+
+    it("reports Auto by default, keeps Auto/Ask/Off allowed, and records a receipt with undo", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const employee = await createCustomAgent(bindings, "self-hosted", "delegation-level", { name: "Asker", instructions: "Coordinate", harness: "opencode" });
+      const policy = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/policy`, { headers: owner }), bindings);
+      expect((await policy!.json() as { levels: Array<Record<string, unknown>> }).levels.find((item) => item.tool === "delegate_agent"))
+        .toMatchObject({ capabilityId, level: "auto", defaultLevel: "auto", allowedLevels: ["ask", "auto", "off"] });
+      const changed = await handleEmployeeTools(levelRequest(employee.id, "ask"), bindings);
+      expect(changed?.status).toBe(200);
+      const body = await changed!.json() as { receipt: { previousLevel: string; level: string; undoToken: string } };
+      expect(body.receipt).toMatchObject({ capabilityId, previousLevel: "auto", level: "ask" });
+      const undone = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/levels/undo`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ capabilityId, undoToken: body.receipt.undoToken }),
+      }), bindings);
+      expect(await undone!.json()).toMatchObject({ level: "auto" });
+      expect((await handleEmployeeTools(levelRequest(employee.id, "sometimes"), bindings))?.status).toBe(400);
+    });
+
+    it("lists a delegation approval only for the asking person and lets only them decide it", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const employee = await createCustomAgent(bindings, "self-hosted", "delegation-approval", { name: "Asker", instructions: "Coordinate", harness: "opencode" });
+      await handleEmployeeTools(levelRequest(employee.id, "ask"), bindings);
+      const approval = await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id));
+      expect(approval.state).toBe("pending");
+      const listFor = (user: string) => asUser(user, async () => (await (await handleEmployeeTools(new Request("https://x/api/employee-tools/approvals", { headers: owner }), bindings))!.json() as { approvals: Array<{ approvalId: string }> }).approvals);
+      expect(await listFor("owner@example.test")).toEqual([expect.objectContaining({ approvalId: approval.approvalId, action: "delegate_agent" })]);
+      expect(await listFor("other@example.test")).toEqual([]);
+      const decide = (user: string, approved: boolean) => asUser(user, () => handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approval.approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ employeeId: employee.id, approved }),
+      }), bindings));
+      expect((await decide("other@example.test", true))?.status).toBe(404);
+      const decided = await decide("owner@example.test", true);
+      expect(decided?.status).toBe(200);
+      expect(await decided!.json()).toMatchObject({ status: "approved" });
+      expect((await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id))).state).toBe("approved");
+      expect(await consumeEmployeeDelegationApproval(bindings, { orgId: "self-hosted", approvalId: approval.approvalId, delegationId: "del_1" })).toBe(true);
+      expect(await consumeEmployeeDelegationApproval(bindings, { orgId: "self-hosted", approvalId: approval.approvalId, delegationId: "del_2" })).toBe(false);
+    });
+
+    it("refuses Approve and always allow on a delegation approval and leaves it pending", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const employee = await createCustomAgent(bindings, "self-hosted", "delegation-always", { name: "Asker", instructions: "Coordinate", harness: "opencode" });
+      await handleEmployeeTools(levelRequest(employee.id, "ask"), bindings);
+      const approval = await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id));
+      const decided = await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approval.approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ employeeId: employee.id, approved: true, alwaysApprove: true }),
+      }), bindings);
+      expect(decided?.status).toBe(400);
+      expect(await decided!.json()).toMatchObject({ error: "employee_tool_level_not_allowed" });
+      expect((await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id))).state).toBe("pending");
+      const policy = await handleEmployeeTools(new Request(`https://x/api/employee-tools/${employee.id}/policy`, { headers: owner }), bindings);
+      expect((await policy!.json() as { levels: Array<{ tool: string; level: string }> }).levels.find((item) => item.tool === "delegate_agent")?.level).toBe("ask");
+    });
+
+    it("refuses to decide a delegation approval once the level is Off", async () => {
+      authState.dashboard = true;
+      const bindings = env();
+      const employee = await createCustomAgent(bindings, "self-hosted", "delegation-off", { name: "Asker", instructions: "Coordinate", harness: "opencode" });
+      await handleEmployeeTools(levelRequest(employee.id, "ask"), bindings);
+      const approval = await resolveEmployeeDelegationApproval(bindings, delegationRequest(employee.id));
+      await handleEmployeeTools(levelRequest(employee.id, "off"), bindings);
+      const decided = await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approval.approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ employeeId: employee.id, approved: true }),
+      }), bindings);
+      expect(decided?.status).toBe(409);
+    });
   });
 });

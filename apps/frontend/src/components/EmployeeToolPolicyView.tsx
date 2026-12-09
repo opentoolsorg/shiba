@@ -1,5 +1,5 @@
 import { shiba } from "../shiba-client.js";
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useSetupStatus } from "../live-status";
 import { ToolSetupList } from "./SetupCards";
 import { PageHeader, SkeletonLines, StatusNotice } from "./surface";
@@ -7,6 +7,8 @@ import type { AgentPrincipal } from "../types";
 import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
+import { useRouter } from "@tanstack/react-router";
+import { readEmployeeToolPolicyRequest, withToolPolicyEmployee } from "../employee-tool-policy-link";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
@@ -14,12 +16,20 @@ interface Employee { id: string; slug: string; version: number; config: { name: 
 interface Grant { subjectType: string; subjectId: string; capabilityId: string; resourceId: string; lifecycle: string }
 interface ExternalCapability { capabilityId: string; tool: string; label: string; schemaVersion: string; resourceArguments: string[]; effect: "read" | "approval_required" }
 type Level = "ask" | "auto" | "off";
-interface ToolLevel { capabilityId: string; tool: Capability; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
+type DelegationTool = "delegate_agent";
+interface ToolLevel { capabilityId: string; tool: Capability | DelegationTool; level: Level; allowedLevels: Level[]; defaultLevel: Level; recentApprovals: number; suggestStanding: boolean }
 interface LevelReceipt { id: string; capabilityId: string; level: Level; previousLevel: Level; createdAt: number; undoExpiresAt: number; undoToken: string }
 interface Policy { employeeVersion: number; toolScopes: string[]; grants: Grant[]; externalCapabilities?: ExternalCapability[]; externalResourceArguments?: Record<string, string>; levels?: ToolLevel[] }
 interface Approval { approvalId: string; employeeId: string; employeeVersion: number; actorId: string; executionContextId?: string; employeeContext?: { employeeId: string; employeeVersion: number; executionContextId: string; resourceIds: string[] }; action: string; resourceId?: string; payload: Record<string, unknown>; status: string; createdAt: number; expiresAt: number; decidedBy?: string; decidedAt?: number; levelAtDecision?: Level; levelAtExecution?: Level }
 const LEVEL_LABELS: Record<Level, string> = { ask: "Ask", auto: "Auto", off: "Off" };
 const LEVEL_HINTS: Record<Level, string> = { ask: "Every call waits for a person to approve the exact payload.", auto: "Runs without a per-call card. Approvals behind the tool itself still apply.", off: "Never runs and is hidden from the employee." };
+const DELEGATION_TOOL: DelegationTool = "delegate_agent";
+const DELEGATION_LABEL = "Ask other employees";
+const DELEGATION_HINTS: Record<Level, string> = {
+  ask: "Each request waits for you to approve the exact colleague, version, task and context.",
+  auto: "Colleagues are asked without a per-request card. They only get what this employee already has, never more.",
+  off: "This employee cannot ask other employees. Both delegation tools are removed from its turns.",
+};
 interface GmailCandidate { messageId: string; threadId: string; from: string; subject: string; date: string }
 interface EmployeeActor extends AgentPrincipal { source?: "web-session" }
 
@@ -50,11 +60,19 @@ async function readJson<T>(response: Response): Promise<T> {
   return body;
 }
 
-/** `initialEmployeeId` opens the policy for one bot, so a bot panel can hand off its Tools row. */
+/** `initialEmployeeId` opens the policy for one bot, so a bot panel can hand off its Tools row; a `?employee=` link carries the same request when no prop is given. */
 export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeId?: string | null } = {}): JSX.Element {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [principals, setPrincipals] = useState<EmployeeActor[]>([]);
   const [employeeId, setEmployeeId] = useState("");
+  const [requestUnavailable, setRequestUnavailable] = useState(false);
+  const router = useRouter({ warn: false });
+  const showInUrl = useCallback((id: string, mode: "push" | "replace") => {
+    const target = withToolPolicyEmployee(window.location, id);
+    if (target === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+    if (router) router.history[mode](target);
+    else window.history[mode === "push" ? "pushState" : "replaceState"](window.history.state, "", target);
+  }, [router]);
   const [actorId, setActorId] = useState("");
   const [role, setRole] = useState<Role>("member");
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -156,23 +174,41 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         }
         setEmployees(listed); setPrincipals(registered);
         // A named bot wins over the first row, but only when it is still in the directory.
-        const requested = initialEmployeeId && listed.some((item) => item.id === initialEmployeeId) ? initialEmployeeId : "";
+        const wanted = initialEmployeeId ?? readEmployeeToolPolicyRequest(window.location.search);
+        const requested = wanted && listed.some((item) => item.id === wanted) ? wanted : "";
+        setRequestUnavailable(Boolean(wanted) && !requested);
         const firstEmployee = requested || (listed[0]?.id ?? "");
         const firstActor = currentIdentity ?? registered.find((item) => item.live)?.principal ?? registered[0]?.principal ?? "";
         setEmployeeId(firstEmployee); setActorId(firstActor);
+        if (firstEmployee) showInUrl(firstEmployee, "replace");
         await Promise.all([firstEmployee ? refreshPolicy(firstEmployee, firstActor) : Promise.resolve(), refreshApprovals()]);
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
       } finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [initialEmployeeId, refreshApprovals, refreshPolicy]);
+  }, [initialEmployeeId, refreshApprovals, refreshPolicy, showInUrl]);
 
-  const chooseEmployee = async (id: string) => {
+  const selectEmployee = async (id: string, preferredActor: string) => {
     setEmployeeId(id); setPolicy(null); setError(null); setNotice(null); setUndoReceipt(null);
     if (!id) return;
-    try { await refreshPolicy(id, actorId); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    try { await refreshPolicy(id, preferredActor); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
+  const chooseEmployee = async (id: string) => {
+    if (id) showInUrl(id, "push");
+    await selectEmployee(id, actorId);
+  };
+  const shown = useRef({ employeeId, employees, actorId, selectEmployee });
+  shown.current = { employeeId, employees, actorId, selectEmployee };
+  useEffect(() => {
+    const follow = () => {
+      const current = shown.current;
+      const wanted = readEmployeeToolPolicyRequest(window.location.search);
+      if (wanted && wanted !== current.employeeId && current.employees.some((item) => item.id === wanted)) void current.selectEmployee(wanted, current.actorId);
+    };
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
 
   const chooseActor = async (id: string) => {
     setActorId(id); setError(null); setNotice(null);
@@ -235,7 +271,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     return { ...current, gmail_read: next.join("\n") };
   });
 
-  const changeLevel = async (capability: Capability, level: Level) => {
+  const changeLevel = async (capability: Capability | DelegationTool, level: Level) => {
     if (!employeeId || busy) return;
     setBusy(true); setError(null); setNotice(null);
     try {
@@ -245,7 +281,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
       }));
       setPolicy((current) => current ? { ...current, levels: body.levels ?? current.levels } : current);
       setUndoReceipt(body.receipt && Date.now() < body.receipt.undoExpiresAt ? body.receipt : null);
-      setNotice(`${CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
+      setNotice(`${capability === DELEGATION_TOOL ? DELEGATION_LABEL : CAPABILITIES.find((item) => item.id === capability)?.label ?? capability} is now ${LEVEL_LABELS[level]}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
@@ -298,6 +334,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       {error ? <StatusNotice tone="err">{error}</StatusNotice> : null}
       {notice ? <StatusNotice tone="ok"><span className="inline-flex flex-wrap items-center gap-2">{notice}{undoReceipt ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void undoLevelChange()}>Undo level change</button> : null}</span></StatusNotice> : null}
+      {requestUnavailable ? <StatusNotice tone="info">The employee in this link is not available to you. Confirm the employee selected below before granting anything.</StatusNotice> : null}
       {!employees.length ? <StatusNotice tone="info">Create an employee profile first. This page only configures tool access for existing profiles.</StatusNotice> : null}
       {!principals.some((principal) => principal.live) ? <StatusNotice tone="info">No active MCP principals are registered. Existing grants can still be revoked; granting requires an active principal.</StatusNotice> : null}
 
@@ -315,6 +352,19 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           </label>
         </div>
         {employeeId ? <EmployeeBrowserProfiles employeeId={employeeId} /> : null}
+        {(() => {
+          const level = policy?.levels?.find((item) => item.tool === DELEGATION_TOOL);
+          if (!employeeId || !level) return null;
+          return <section aria-label={DELEGATION_LABEL} className="border border-[var(--border-1)] p-3 space-y-2">
+            <div><h4 className="text-xs font-semibold text-[var(--fg)]">{DELEGATION_LABEL}</h4><p className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">Lets this employee hand one bounded question to a colleague you can see. The colleague answers in its own conversation; asking never grants access, memory, credentials or approvals.</p></div>
+            <RadioGroupRoot aria-label="Approval level for asking other employees" value={level.level} onValueChange={(next) => { if (next) void changeLevel(DELEGATION_TOOL, next as Level); }} className="items-center">
+              <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Approval</span>
+              {(["ask", "auto", "off"] as Level[]).map((value) => <RadioControl key={value} value={value} disabled={busy || !level.allowedLevels.includes(value)} title={DELEGATION_HINTS[value]}
+                className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-[var(--accent-border)] data-[checked]:text-[var(--text-link)]`}>{LEVEL_LABELS[value]}</RadioControl>)}
+              <span className="text-[12px] text-[var(--muted-foreground-2)]">{DELEGATION_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
+            </RadioGroupRoot>
+          </section>;
+        })()}
         <div className="space-y-5">{(["Discover", "Execute"] as const).map((group) => <section key={group} aria-label={group} className="space-y-3">
           <h4 className="border-b border-[var(--border-1)] pb-2 text-xs font-semibold text-[var(--muted-foreground-2)]">{group}</h4>
           {CAPABILITIES.filter((capability) => group === "Discover" ? capability.id === "integrations.search_actions" || capability.id === "gmail_read" || capability.id === "run_status" || capability.id === "knowledge_search" || capability.id === "knowledge_read" : capability.id !== "integrations.search_actions" && capability.id !== "gmail_read" && capability.id !== "run_status" && capability.id !== "knowledge_search" && capability.id !== "knowledge_read").map((capability) => <div key={capability.id} className="border border-[var(--border-1)] p-3">
@@ -383,7 +433,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
           <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-xs font-semibold text-[var(--fg)]">{approval.action} · {approval.actorId}</div><span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Expires {new Date(approval.expiresAt).toLocaleString()}</span></div>
           <div className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Employee {approval.employeeContext?.employeeId ?? approval.employeeId} v{approval.employeeContext?.employeeVersion ?? approval.employeeVersion} · resource {approval.employeeContext?.resourceIds.join(", ") ?? approval.resourceId ?? "—"}{approval.employeeContext?.executionContextId || approval.executionContextId ? ` · context ${approval.employeeContext?.executionContextId ?? approval.executionContextId}` : ""}</div>
           <pre className="max-h-48 overflow-auto border border-[var(--border-1)] bg-[var(--panel)] p-3 text-[12px] text-[var(--fg)]">{JSON.stringify(approval.payload, null, 2)}</pre>
-          <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true)}>Approve exact payload</button>{!approval.employeeContext && employeeId === approval.employeeId && policy?.levels?.some((level) => level.tool === approval.action && level.level === "ask" && level.allowedLevels.includes("auto")) ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true, true)}>Approve and always allow</button> : null}<button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, false)}>Deny</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true)}>Approve exact payload</button>{!approval.employeeContext && approval.action !== DELEGATION_TOOL && employeeId === approval.employeeId && policy?.levels?.some((level) => level.tool === approval.action && level.level === "ask" && level.allowedLevels.includes("auto")) ? <button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, true, true)}>Approve and always allow</button> : null}<button type="button" className={BUTTON} disabled={busy} onClick={() => void decide(approval, false)}>Deny</button></div>
         </article>)}
       </section>
 

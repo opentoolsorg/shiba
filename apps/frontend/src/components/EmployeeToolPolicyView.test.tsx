@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EmployeeToolPolicyView } from "./EmployeeToolPolicyView";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -89,6 +89,101 @@ describe("EmployeeToolPolicyView", () => {
     expect(screen.queryByText(/Frozen write/)).toBeNull();
   });
 
+  describe("employee intent link", () => {
+    const stubTwoEmployees = (calls: { method: string; url: string }[]) => vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "sales", version: 1, config: { name: "Sales" } }, { id: "employee-2", slug: "ops", version: 1, config: { name: "Ops" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy")) { calls.push({ method: init?.method ?? "GET", url }); return json(init?.method === "PUT" ? { ok: true } : { employeeVersion: 1, toolScopes: [], grants: [] }); }
+      return json({ error: "unexpected" }, 500);
+    }));
+    const selected = () => (screen.getByLabelText("Employee") as HTMLSelectElement).value;
+    const waitForSelected = (id: string) => waitFor(() => expect(selected()).toBe(id));
+    const goTo = async (search: string) => { window.history.replaceState(null, "", `/custom-agents/${search}`); await act(async () => { window.dispatchEvent(new PopStateEvent("popstate")); }); };
+    const saveTarget = async (calls: { method: string; url: string }[]) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Revoke all grants" }));
+      await screen.findByText(/All tool grants revoked/);
+      return calls.filter((call) => call.method === "PUT").map((call) => call.url);
+    };
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("preselects the employee named by ?employee=", async () => {
+      const calls: { method: string; url: string }[] = [];
+      stubTwoEmployees(calls);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");
+      render(<EmployeeToolPolicyView />);
+      await waitForSelected("employee-2");
+      expect(calls.map((call) => call.url)).toEqual(["/api/employee-tools/employee-2/policy"]);
+      expect(screen.queryByText(/not available to you/)).toBeNull();
+    });
+
+    it("keeps an unknown ?employee= from selecting that id, says so, and rewrites the address to the employee actually selected", async () => {
+      const calls: { method: string; url: string }[] = [];
+      stubTwoEmployees(calls);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=cag-other-workspace");
+      render(<EmployeeToolPolicyView />);
+      await screen.findByText(/not available to you/);
+      expect(calls.map((call) => call.url)).not.toContain("/api/employee-tools/cag-other-workspace/policy");
+      expect(selected()).toBe("employee-1");
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-1");
+    });
+
+    it("lets the in-app request win over the URL", async () => {
+      stubTwoEmployees([]);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");
+      render(<EmployeeToolPolicyView initialEmployeeId="employee-1" />);
+      await waitForSelected("employee-1");
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-1");
+    });
+
+    it("carries an in-app request into the address so a reload saves to the same employee", async () => {
+      const calls: { method: string; url: string }[] = [];
+      stubTwoEmployees(calls);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools");
+      const first = render(<EmployeeToolPolicyView initialEmployeeId="employee-2" />);
+      await waitForSelected("employee-2");
+      expect(window.location.pathname + window.location.search).toBe("/custom-agents/?tab=employee-tools&employee=employee-2");
+      first.unmount();
+      calls.length = 0;
+      render(<EmployeeToolPolicyView />);
+      await waitForSelected("employee-2");
+      expect(await saveTarget(calls)).toEqual(["/api/employee-tools/employee-2/policy"]);
+    });
+
+    it("writes the chosen employee to the address and follows Back and Forward, saving to the one shown", async () => {
+      const calls: { method: string; url: string }[] = [];
+      stubTwoEmployees(calls);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools");
+      render(<EmployeeToolPolicyView />);
+      await waitForSelected("employee-1");
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-1");
+      fireEvent.change(screen.getByLabelText("Employee"), { target: { value: "employee-2" } });
+      await waitFor(() => expect(calls.at(-1)?.url).toBe("/api/employee-tools/employee-2/policy"));
+      expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-2");
+      await goTo("?tab=employee-tools&employee=employee-1");
+      await waitForSelected("employee-1");
+      await waitFor(() => expect(calls.at(-1)?.url).toBe("/api/employee-tools/employee-1/policy"));
+      expect(await saveTarget(calls)).toEqual(["/api/employee-tools/employee-1/policy"]);
+      await goTo("?tab=employee-tools&employee=employee-2");
+      await waitForSelected("employee-2");
+      await waitFor(() => expect(calls.at(-1)?.url).toBe("/api/employee-tools/employee-2/policy"));
+      calls.length = 0;
+      expect(await saveTarget(calls)).toEqual(["/api/employee-tools/employee-2/policy"]);
+    });
+
+    it("ignores a history entry that names an employee outside the directory", async () => {
+      stubTwoEmployees([]);
+      window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");
+      render(<EmployeeToolPolicyView />);
+      await waitForSelected("employee-2");
+      await goTo("?tab=employee-tools&employee=cag-elsewhere");
+      expect(selected()).toBe("employee-2");
+    });
+  });
+
   it("sets per-tool levels, offers the standing-approval suggestion and Always allow, and lists approval history", async () => {
     const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
     const level = (tool: string, current: string, allowedLevels: string[], extra: Record<string, unknown> = {}) => ({ capabilityId: `mcp:shiba:${tool}`, tool, level: current, allowedLevels, defaultLevel: current, recentApprovals: 0, suggestStanding: false, ...extra });
@@ -133,6 +228,36 @@ describe("EmployeeToolPolicyView", () => {
     expect(writes[2]).toEqual({ url: "/api/employee-tools/approvals/eap-1", body: { employeeId: "employee-1", approved: true, alwaysApprove: true } });
     expect(screen.getByText("Approval history")).toBeTruthy();
     expect(screen.getByText("Ask → Auto")).toBeTruthy();
+  });
+
+  it("sets the level for asking other employees from its own row", async () => {
+    const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
+    let levels = [{ capabilityId: "mcp:shiba:delegate_agent", tool: "delegate_agent", level: "auto", allowedLevels: ["ask", "auto", "off"], defaultLevel: "auto", recentApprovals: 0, suggestStanding: false }];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input); const method = init?.method ?? "GET";
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "scout", version: 2, config: { name: "Scout" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [{ approvalId: "eap-delegation", employeeId: "employee-1", employeeVersion: 2, actorId: "owner@example.test", action: "delegate_agent", resourceId: "employee-2", payload: { kind: "employee_delegation" }, status: "pending", createdAt: 1, expiresAt: 99_999_999_999 }] });
+      if (url === "/api/employee-tools/approvals?view=history") return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy") && method === "GET") return json({ employeeVersion: 2, toolScopes: [], grants: [], levels });
+      if (url.endsWith("/levels") && method === "PUT") {
+        const body = JSON.parse(String(init?.body)); writes.push({ url, body });
+        levels = levels.map((item) => item.capabilityId === body.capabilityId ? { ...item, level: body.level } : item);
+        return json({ ok: true, levels });
+      }
+      return json({ error: `Unexpected ${method} ${url}` }, 500);
+    }));
+    render(<EmployeeToolPolicyView />);
+    const group = await screen.findByRole("radiogroup", { name: "Approval level for asking other employees" });
+    expect((group.querySelector("[aria-checked='true']") as HTMLButtonElement).textContent).toBe("Auto");
+    fireEvent.click([...group.querySelectorAll("button")].find((button) => button.textContent === "Ask")!);
+    await screen.findByText("Ask other employees is now Ask.");
+    expect(writes).toEqual([{ url: "/api/employee-tools/employee-1/levels", body: { capabilityId: "mcp:shiba:delegate_agent", level: "ask" } }]);
+    await screen.findByText("delegate_agent · owner@example.test");
+    expect(screen.getByRole("button", { name: "Approve exact payload" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve and always allow" })).toBeNull();
   });
 
   it("selects Gmail resources from owner-discovered metadata and submits only checked message IDs", async () => {

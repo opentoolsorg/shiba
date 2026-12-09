@@ -311,7 +311,7 @@ describe("EmployeeRuntime Durable Object", () => {
     const wrongActor = await runtime.onRequest(new Request(`https://do/internal/employee-runtime/execution-context?executionId=${inputJson.id}&actorId=other%40example.test`));
     expect(wrongActor.status).toBe(404);
     const factory = vi.mocked(createEmployeeRunTools);
-    (runtime as unknown as { runtimeTools(body: { profile: typeof profile; conversationId: string; message: string; mode: "chat"; toolActorId: string }, executionId: string): unknown }).runtimeTools(
+    await (runtime as unknown as { runtimeTools(body: { profile: typeof profile; conversationId: string; message: string; mode: "chat"; toolActorId: string }, executionId: string): Promise<unknown> }).runtimeTools(
       { profile, conversationId: "default", message: "use tools if available", mode: "chat", toolActorId: "owner@example.test" }, "run_test",
     );
     expect(factory).toHaveBeenCalled();
@@ -326,7 +326,7 @@ describe("EmployeeRuntime Durable Object", () => {
   it("inference-only turns expose no app or delegation tools and reject contradictory authority", async () => {
     const { runtime } = fixture();
     const body = { profile, conversationId: "default", message: "answer only", mode: "chat" as const, inferenceOnly: true, toolActorId: "owner@example.test" };
-    expect((runtime as unknown as { runtimeTools(value: typeof body, executionId: string): Record<string, unknown> }).runtimeTools(body, "run_test")).toEqual({});
+    expect(await (runtime as unknown as { runtimeTools(value: typeof body, executionId: string): Promise<Record<string, unknown>> }).runtimeTools(body, "run_test")).toEqual({});
     const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/chat", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ profile, conversationId: "default", message: "answer only", mode: "chat", inferenceOnly: true, toolActorId: "owner@example.test" }),

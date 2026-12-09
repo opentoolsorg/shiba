@@ -90,6 +90,12 @@ and blocked children return Status/Result/Evidence/Unblock lines. This slice
 does not start repositories, sandboxes, collaboration execution handoffs, or
 external effects; those remain under the existing approval and orchestration
 paths. The review-only `employee-coordination.ts` ledger is still not execution
+authority. Each employee has an Off / Ask / Auto level for asking other
+employees (`employee-tool-levels.ts`, capability `mcp:shiba:delegate_agent`,
+default Auto, set by a manager with receipt and undo). Off removes both tools
+from the turn; Ask holds admission behind an exact-payload approval
+(`employee-delegation-approval.ts`) so a rejection creates no child
+conversation. The level changes whether a person approves; it grants no
 authority.
 
 ## Layer breakdown

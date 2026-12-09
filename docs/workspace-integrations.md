@@ -75,6 +75,19 @@ body workspace overrides and guessed actor identities cannot select the scope.
 Mutations also require same-origin intent. Account setup, grants and decisions
 are manager-only; action requests and execution use the authenticated requester.
 
+`GET /api/workspace-integrations/employees/:employeeId/grants` lists the viewing
+member's own active grants for one employee across shared accounts. It is
+read-only, uses the same header and native-session checks, and answers 404 for a
+non-member, another workspace's employee, a missing employee, or an employee the
+member cannot view. Other members' grants are never returned, including to
+managers (they use the per-account grant editor). Each grant carries its identity
+(`id`, `version`, `connectionId`, `connectionVersion`, `actorMembershipVersion`,
+`employeeVersion`) so a later single-grant write can present it, plus a status:
+`ready`, `connection_unavailable`, `connection_replaced`, `employee_changed` or
+`authority_changed`. A `ready` grant is not permission to act; every execute still
+needs its exact-payload approval. The response carries no fingerprint, provider
+connection id or credential.
+
 The backend owns policy, provider calls and the `0010_workspace_integrations.sql`
 migration. D1 stores workspace connection receipts, explicit grant tuples and
 one-shot action approvals. OAuth credentials remain with the sibling. The shared
