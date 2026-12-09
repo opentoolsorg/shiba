@@ -620,4 +620,51 @@ describe("WorkView", () => {
       }
     });
   });
+
+  describe("marking a reviewed task done", () => {
+    const reviewedTask = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...sharedTask, id: "task_locked", title: "Locked copy", status: "in-progress", ownerId: "human:me", assigneeActorId: "human:me",
+      reviewerId: "human:you", ...over,
+    });
+    const mount = (task: TeamWorkItem, extra: Record<string, unknown> = {}) => {
+      const onUpdateTask = vi.fn();
+      window.history.replaceState(null, "", "/work");
+      render(<WorkView workspaceId="workspace-1" currentActorId="human:me" onScopeChange={vi.fn()} sharedTasks={[task]} onUpdateTask={onUpdateTask} {...extra} />);
+      return onUpdateTask;
+    };
+
+    it("blocks every control that would set it done for a member who is not the reviewer", () => {
+      const onUpdateTask = mount(reviewedTask());
+      const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
+      expect(toggle.disabled).toBe(true);
+      fireEvent.click(toggle);
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Work pages" })).getByRole("button", { name: "Board" }));
+      const menu = screen.getByRole("combobox", { name: "Status of Locked copy" }) as HTMLSelectElement;
+      expect(Array.from(menu.options).map((option) => option.value)).not.toContain("done");
+      const store = new Map<string, string>();
+      const dataTransfer = { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
+      fireEvent.dragStart(screen.getByTestId("board-card-task_locked"), { dataTransfer });
+      fireEvent.drop(screen.getByTestId("board-column-done"), { dataTransfer });
+      fireEvent.click(within(screen.getByTestId("board-card-task_locked")).getByRole("button", { name: "Locked copy" }));
+      const panelStatus = screen.getByLabelText("Status") as HTMLSelectElement;
+      expect(Array.from(panelStatus.options).map((option) => option.value)).not.toContain("done");
+      expect(onUpdateTask).not.toHaveBeenCalled();
+    });
+
+    it("keeps Done available to the reviewer, to an admin and on tasks without a reviewer", () => {
+      for (const [task, actor] of [
+        [reviewedTask({ reviewerId: "human:me" }), "human:me"],
+        [reviewedTask({ viewerIsAdmin: true }), "human:me"],
+        [reviewedTask({ reviewerId: undefined }), "human:me"],
+      ] as const) {
+        const onUpdateTask = mount(task);
+        const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
+        expect(toggle.disabled).toBe(false);
+        fireEvent.click(toggle);
+        expect(onUpdateTask).toHaveBeenCalledWith("task_locked", { status: "done" });
+        cleanup();
+        expect(actor).toBe("human:me");
+      }
+    });
+  });
 });

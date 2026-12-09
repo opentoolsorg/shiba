@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsYouReason } from "./team-work-items";
+import { selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsYouReason, teamWorkViewerMayComplete } from "./team-work-items";
 
 const ws = "ws_a";
 const item = (id: string, over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
@@ -71,4 +71,14 @@ it("names why a task needs the viewer", () => {
   expect(reason("blocked-reviewed")).toBe("review");
   expect(reason("review-theirs")).toBeNull();
   expect(teamWorkNeedsYouReason(rows[1]!, "human:me")).toBe("approval");
+});
+
+it("lets only a reviewer or workspace admin complete a reviewed task", () => {
+  const reviewed = item("r", { reviewerId: "human:you" });
+  expect(teamWorkViewerMayComplete(item("free"), "human:me")).toBe(true);
+  expect(teamWorkViewerMayComplete(reviewed, "human:me")).toBe(false);
+  expect(teamWorkViewerMayComplete(reviewed)).toBe(false);
+  expect(teamWorkViewerMayComplete(reviewed, "human:you")).toBe(true);
+  expect(teamWorkViewerMayComplete({ ...reviewed, viewerIsAdmin: true }, "human:me")).toBe(true);
+  expect(teamWorkViewerMayComplete({ ...reviewed, viewerIsAdmin: false }, "human:me")).toBe(false);
 });

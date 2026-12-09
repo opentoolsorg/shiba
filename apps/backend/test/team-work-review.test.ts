@@ -169,13 +169,14 @@ describe("closing a task from review", () => {
     expect((await f.send("GET")).body.tasks[0]?.reviewerId).toBe(humanActorId(REVIEWER));
   });
 
-  it("still lets any member edit other fields and move a reviewed task that is not in review", async () => {
+  it("still lets any member edit other fields and move a reviewed task between open statuses", async () => {
     const f = await fixture();
     const task = await f.inReview();
     f.as(MEMBER);
     expect((await f.send("PATCH", `/${task.id}`, { patch: { priority: "high", objective: "Clarify scope" } })).status).toBe(200);
-    expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "in-progress" } })).status).toBe(200);
-    expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(200);
+    for (const status of ["in-progress", "todo", "backlog", "in-review"]) {
+      expect((await f.send("PATCH", `/${task.id}`, { patch: { status } })).status).toBe(200);
+    }
     expect((await f.send("POST", `/${task.id}/comments`, { text: "Thanks" })).status).toBe(200);
   });
 
@@ -203,5 +204,87 @@ describe("closing a task from review", () => {
     expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(403);
     f.as(ADMIN);
     expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(200);
+  });
+});
+
+describe("every write path that can set a reviewed task to done", () => {
+  it("refuses a non-reviewer from every open status, including skipping review", async () => {
+    const f = await fixture();
+    const task = await f.inReview();
+    f.as(MEMBER);
+    for (const status of ["backlog", "todo", "in-progress", "in-review"]) {
+      expect((await f.send("PATCH", `/${task.id}`, { patch: { status } })).status).toBe(200);
+      const denied = await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } });
+      expect(denied.status).toBe(403);
+      expect(denied.body.error).toMatch(/reviewer or a workspace admin/);
+      expect((await f.send("GET")).body.tasks.find((item) => item.id === task.id)?.status).toBe(status);
+    }
+  });
+
+  it("refuses naming someone else reviewer and closing in one edit", async () => {
+    const f = await fixture();
+    f.as(MEMBER);
+    const task = (await f.send("POST", "", { title: "Unreviewed" })).body.task;
+    expect((await f.send("PATCH", `/${task.id}`, { patch: { reviewerId: humanActorId(REVIEWER), status: "done" } })).status).toBe(403);
+    expect((await f.send("PATCH", `/${task.id}`, { patch: { reviewerId: "agent:writer", status: "done" } })).status).toBe(403);
+    expect((await f.send("GET")).body.tasks[0]).toMatchObject({ status: "todo" });
+    expect((await f.send("GET")).body.tasks[0]?.reviewerId).toBeUndefined();
+  });
+
+  it("refuses creating a task that names another reviewer and starts done, and leaves no task behind", async () => {
+    const f = await fixture();
+    f.as(MEMBER);
+    const denied = await f.send("POST", "", { title: "Born done", status: "done", reviewerId: humanActorId(REVIEWER) });
+    expect(denied.status).toBe(403);
+    expect((await f.send("GET")).body.tasks).toEqual([]);
+    expect((await f.send("POST", "", { title: "Born reviewed", status: "in-review", reviewerId: humanActorId(REVIEWER) })).status).toBe(201);
+  });
+
+  it("refuses the decision route to a non-reviewer for approve", async () => {
+    const f = await fixture();
+    const task = await f.inReview();
+    f.as(MEMBER);
+    expect((await f.send("POST", `/${task.id}/decision`, { decision: "approve" })).status).toBe(403);
+  });
+
+  it("keeps the same write paths open to the reviewer, admins and the owner, from any status", async () => {
+    const f = await fixture();
+    const first = await f.inReview();
+    f.as(MEMBER);
+    await f.send("PATCH", `/${first.id}`, { patch: { status: "in-progress" } });
+    f.as(REVIEWER);
+    expect((await f.send("PATCH", `/${first.id}`, { patch: { status: "done" } })).status).toBe(200);
+    const second = await f.inReview();
+    f.as(MEMBER);
+    await f.send("PATCH", `/${second.id}`, { patch: { status: "todo" } });
+    f.as(ADMIN);
+    expect((await f.send("PATCH", `/${second.id}`, { patch: { status: "done" } })).status).toBe(200);
+    f.as(OWNER);
+    expect((await f.send("POST", "", { title: "Owner closes", status: "done", reviewerId: humanActorId(REVIEWER) })).status).toBe(201);
+  });
+
+  it("lets a member who names themselves reviewer close the task, and leaves unreviewed tasks and no-op saves alone", async () => {
+    const f = await fixture();
+    f.as(MEMBER);
+    const task = (await f.send("POST", "", { title: "Mine" })).body.task;
+    expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(200);
+    const other = (await f.send("POST", "", { title: "Self reviewed" })).body.task;
+    expect((await f.send("PATCH", `/${other.id}`, { patch: { reviewerId: humanActorId(MEMBER), status: "done" } })).status).toBe(200);
+    const reviewed = await f.inReview();
+    f.as(REVIEWER);
+    await f.send("POST", `/${reviewed.id}/decision`, { decision: "approve" });
+    f.as(MEMBER);
+    expect((await f.send("PATCH", `/${reviewed.id}`, { patch: { status: "done" } })).status).toBe(200);
+  });
+
+  it("tells each viewer whether they are a workspace admin so the UI can hide what the server refuses", async () => {
+    const f = await fixture();
+    await f.inReview();
+    for (const [user, admin] of [[MEMBER, false], [REVIEWER, false], [ADMIN, true], [OWNER, true]] as const) {
+      f.as(user);
+      expect((await f.send("GET")).body.tasks[0]?.viewerIsAdmin).toBe(admin);
+    }
+    f.as(ADMIN);
+    expect((await f.send("POST", "", { title: "x" })).body.task.viewerIsAdmin).toBe(true);
   });
 });

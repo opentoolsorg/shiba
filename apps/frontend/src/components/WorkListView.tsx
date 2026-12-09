@@ -169,6 +169,8 @@ export interface WorkListViewProps {
   selectedId?: string;
   onOpen: (id: string) => void;
   onToggleDone: (id: string) => void;
+  /** False when only a reviewer or admin may mark the task done; its done toggle is then disabled. */
+  canComplete?: (task: TeamWorkItem) => boolean;
   /** Renders the "Describe a new task" footer; omit when creating is unavailable. */
   onNewTask?: () => void;
   /** First load has not answered yet: show a placeholder, never the empty state. */
@@ -188,6 +190,7 @@ export function WorkListView({
   selectedId,
   onOpen,
   onToggleDone,
+  canComplete,
   onNewTask,
   loading = false,
   error,
@@ -318,8 +321,10 @@ export function WorkListView({
                           done ? `Mark ${task.title} not done` : `Mark ${task.title} done`
                         }
                         aria-pressed={done}
+                        disabled={!done && canComplete?.(task) === false}
+                        title={!done && canComplete?.(task) === false ? "Only the reviewer or a workspace admin can mark this done" : undefined}
                         onClick={() => onToggleDone(task.id)}
-                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-3)] hover:bg-[var(--panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:mt-0"
+                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-3)] hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:mt-0"
                       >
                         <WorkStatusIcon group={group.id} />
                       </button>

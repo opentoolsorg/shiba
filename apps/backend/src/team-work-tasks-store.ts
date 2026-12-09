@@ -122,23 +122,32 @@ async function current(env: StoreEnv, workspaceId: string, taskId: string): Prom
   return task;
 }
 
-const isReviewer = (task: TeamWorkTask, actorId: string, authority: TeamWorkReviewAuthority) =>
+const isReviewer = (task: Pick<TeamWorkTask, "reviewerId">, actorId: string, authority: TeamWorkReviewAuthority) =>
   authority.admin || task.reviewerId === actorId;
 
-/** Once a task has a reviewer, closing it from review and changing the reviewer belong to that reviewer or a workspace admin. */
-function assertReviewAuthority(task: TeamWorkTask, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority): void {
-  if (!task.reviewerId || isReviewer(task, actorId, authority)) return;
-  if (task.status === "in-review" && (patch.status === "done" || patch.status === "cancelled")) {
-    throw new TeamWorkTaskError("Only the reviewer or a workspace admin can close a task from review.", 403);
+/**
+ * Once a task has a reviewer, closing it, skipping its review and changing the reviewer belong to that reviewer
+ * or a workspace admin. A task that is given a reviewer in the same edit is held to that reviewer.
+ */
+export function teamWorkReviewAuthorityError(
+  task: Pick<TeamWorkTask, "status" | "reviewerId">, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority,
+): string | null {
+  if (authority.admin) return null;
+  if (task.reviewerId && task.reviewerId !== actorId) {
+    if (task.status === "in-review" && patch.status === "cancelled") return "Only the reviewer or a workspace admin can close a task from review.";
+    if (patch.reviewerId !== undefined && patch.reviewerId !== task.reviewerId) return "Only the reviewer or a workspace admin can change the reviewer.";
   }
-  if (patch.reviewerId !== undefined && patch.reviewerId !== task.reviewerId) {
-    throw new TeamWorkTaskError("Only the reviewer or a workspace admin can change the reviewer.", 403);
+  const reviewer = patch.reviewerId === undefined ? task.reviewerId : patch.reviewerId;
+  if (patch.status === "done" && task.status !== "done" && reviewer && reviewer !== actorId) {
+    return "Only the reviewer or a workspace admin can mark a reviewed task done.";
   }
+  return null;
 }
 
 export async function updateTeamWorkTask(env: StoreEnv, workspaceId: string, taskId: string, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority, now = Date.now()): Promise<TeamWorkTask> {
   const task = await current(env, workspaceId, taskId);
-  assertReviewAuthority(task, actorId, patch, authority);
+  const denied = teamWorkReviewAuthorityError(task, actorId, patch, authority);
+  if (denied) throw new TeamWorkTaskError(denied, 403);
   if (patch.parentId) await assertParent(env, workspaceId, taskId, patch.parentId);
   const start = patch.startDate === undefined ? task.startDate : patch.startDate;
   const end = patch.endDate === undefined ? task.endDate : patch.endDate;

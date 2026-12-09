@@ -43,6 +43,8 @@ export interface TeamWorkItem {
   doneWhen?: string[];
   activity?: TeamWorkActivity[];
   archived?: boolean;
+  /** Server projection: the viewer is a workspace owner or admin. */
+  viewerIsAdmin?: boolean;
 }
 
 export type TeamWorkPriority = "none" | "low" | "medium" | "high" | "urgent";
@@ -69,6 +71,11 @@ export function teamWorkNeedsViewer(task: TeamWorkItem): boolean {
     task.approvalRequired === true &&
     task.viewerCanApprove === true
   );
+}
+
+/** Mirrors the server rule: a reviewed task is marked done only by its reviewer or a workspace admin. */
+export function teamWorkViewerMayComplete(task: TeamWorkItem, currentActorId?: string): boolean {
+  return !task.reviewerId || task.viewerIsAdmin === true || task.reviewerId === currentActorId;
 }
 
 export type TeamWorkNeedsReason = "approval" | "review" | "blocked";
