@@ -699,6 +699,18 @@ ${input.prompt}`, mode: "chat" };
         description: "List visible employees in this workspace with server-derived live runtime status. Use this before delegation when the best specialist is uncertain. Results contain no private memory, instructions, credentials, or transcripts.",
         inputSchema: z.object({ query: z.string().trim().min(1).max(200).optional() }).strict(),
         execute: async ({ query }) => {
+          if (await this.delegationLevel(body) === "off") {
+            return {
+              ...this.delegationBlocked({
+                parentExecutionId: executionId,
+                result: "Asking other employees is turned off for this employee, so the roster is not available.",
+                evidence: `delegation level for employee ${body.profile.employeeId} is off`,
+                unblock: "A person with manage access can turn it on in Employee tool policy.",
+              }),
+              agents: [],
+              count: 0,
+            };
+          }
           const needle = query?.toLowerCase();
           const roster = (await this.delegationRoster(body))
             .filter((agent) => !needle || [agent.id, agent.slug, agent.config.name, agent.config.title ?? "", agent.config.department ?? ""].join("\n").toLowerCase().includes(needle))

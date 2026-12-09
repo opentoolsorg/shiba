@@ -552,6 +552,21 @@ describe("EmployeeRuntime agent delegation", () => {
       expect(call.tools).not.toHaveProperty("delegate_agent");
     });
 
+    it("Off refuses list_agents captured by an already-started turn, and an unreadable level does too", async () => {
+      const { env, parent, d1 } = fixture();
+      const tools = await turnAndTools(parent);
+      const listed = await requiredTool(tools, "list_agents").execute({} as never, options) as { agents: unknown[] };
+      expect(listed.agents).toHaveLength(1);
+      await setLevel(d1, "off");
+      const refused = await requiredTool(tools, "list_agents").execute({} as never, options) as { status: string; reply: string; agents: unknown[]; count: number };
+      expect(refused).toMatchObject({ status: "blocked", agents: [], count: 0 });
+      expect(refused.reply).toContain("turned off");
+      await setLevel(d1, "auto");
+      expect((await requiredTool(tools, "list_agents").execute({} as never, options) as { agents: unknown[] }).agents).toHaveLength(1);
+      (env as { AGENT_AUDIT?: unknown }).AGENT_AUDIT = { prepare: () => { throw new Error("D1 unavailable"); } };
+      expect(await requiredTool(tools, "list_agents").execute({} as never, options)).toMatchObject({ status: "blocked", agents: [] });
+    });
+
     it("Off set after the turn began blocks admission without creating a child conversation", async () => {
       const { parent, databases, d1 } = fixture();
       const tools = await turnAndTools(parent);
