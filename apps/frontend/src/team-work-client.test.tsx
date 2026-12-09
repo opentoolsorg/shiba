@@ -73,14 +73,16 @@ it("does not fetch private runs when no team workspace is selected", () => {
 });
 
 it("patches status and creation without HTTP, preserving loaded detail and removing archived tasks", async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ workspaceId: a, tasks: [{ ...task(a), objective: "Keep this detail" }] }));
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ workspaceId: a, viewerIsAdmin: true, tasks: [{ ...task(a), version: 1, objective: "Keep this detail" }] }));
   vi.stubGlobal("fetch", fetcher);
   const hook = renderHook(() => useTeamWorkItems("owner@example.com", a, true));
   await waitFor(() => expect(hook.result.current.tasks).toHaveLength(1));
   act(() => live.options?.onEvent(event(patch({ status: "done", updatedAt: 2 }))));
-  expect(hook.result.current.tasks[0]).toMatchObject({ status: "done", objective: "Keep this detail" });
+  expect(hook.result.current.tasks[0]).toMatchObject({ status: "done", version: 1, objective: "Keep this detail" });
   act(() => live.options?.onEvent(event(patch({ id: "created", updatedAt: 3 }), "task.created")));
   expect(hook.result.current.tasks.map(item => item.id)).toEqual(["created", "task"]);
+  expect(hook.result.current.tasks[0]?.viewerIsAdmin).toBe(true);
+  expect(hook.result.current.tasks[0]?.version).toBeUndefined();
   act(() => live.options?.onEvent(event(patch({ archived: true, updatedAt: 4, version: 3 }))));
   expect(hook.result.current.tasks.map(item => item.id)).toEqual(["created"]);
   expect(fetcher).toHaveBeenCalledTimes(1);

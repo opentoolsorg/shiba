@@ -18,13 +18,18 @@ const OWNER = "owner@example.test", ADMIN = "admin@example.test", MEMBER = "memb
 const databases: DatabaseSync[] = [];
 afterEach(() => { state.userId = MEMBER; for (const database of databases.splice(0)) database.close(); });
 
-async function fixture() {
+async function fixture(withEvents = false) {
   const { database, sqlite } = customAgentD1(); databases.push(sqlite);
   sqlite.exec(readFileSync(new URL("../migrations/0052_search_fts.sql", import.meta.url), "utf8"));
   const touched = new Set<string>();
   const env = new Proxy({ AGENT_AUDIT: database } as unknown as Env, {
     get(target, key) { if (typeof key === "string" && key !== "AGENT_AUDIT") touched.add(key); return Reflect.get(target, key); },
   });
+  const frames: unknown[] = [];
+  if (withEvents) env.WorkspaceEvents = { getByName: () => ({ fetch: async (request: Request) => {
+    frames.push(await request.json());
+    return Response.json({ ok: true });
+  } }) } as unknown as NonNullable<Env["WorkspaceEvents"]>;
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Product" }, 1);
   let at = 2;
   for (const [email, role] of [[ADMIN, "admin"], [MEMBER, "member"], [REVIEWER, "member"]] as const) {
@@ -37,7 +42,9 @@ async function fixture() {
       body: body === undefined ? undefined : JSON.stringify(body),
     }), env);
     if (!response) throw new Error("Expected the Work route to handle this request.");
-    return { status: response.status, body: await response.json() as { task: TeamWorkItemDto; tasks: TeamWorkItemDto[]; error?: string } };
+    return { status: response.status, body: await response.json() as {
+      task: TeamWorkItemDto; tasks: TeamWorkItemDto[]; reviewerCandidates: Array<{ id: string; name: string }>; viewerIsAdmin: boolean; error?: string;
+    } };
   };
   const as = (userId: string) => { state.userId = userId; };
   const inReview = async (reviewer: string | null = humanActorId(REVIEWER)) => {
@@ -46,7 +53,7 @@ async function fixture() {
     expect(created.status).toBe(201);
     return created.body.task;
   };
-  return { send, as, inReview, touched, workspaceId: workspace.workspaceId, sqlite };
+  return { send, as, inReview, touched, workspaceId: workspace.workspaceId, sqlite, env, database, frames };
 }
 
 describe("reviewer decisions on workspace tasks", () => {
@@ -78,7 +85,8 @@ describe("reviewer decisions on workspace tasks", () => {
     const task = await f.inReview();
     f.as(REVIEWER);
     for (const body of [{ decision: "send-back" }, { decision: "send-back", reason: "   " }, { decision: "send-back", reason: "x".repeat(2001) },
-      { decision: "approve", reason: "extra" }, { decision: "reject" }, {}]) {
+      { decision: "send-back", reason: "secret\u0000suffix" }, { decision: "send-back", reason: " \u001bUse a normal reason" },
+      { decision: "approve", expectedVersion: 0 }, { decision: "approve", reason: "extra" }, { decision: "reject" }, {}]) {
       expect((await f.send("POST", `/${task.id}/decision`, body)).status).toBe(400);
     }
     expect((await f.send("GET")).body.tasks[0]?.status).toBe("in-review");
@@ -111,9 +119,11 @@ describe("reviewer decisions on workspace tasks", () => {
   it("returns 404 to a member of another workspace on the decision route", async () => {
     const f = await fixture();
     const task = await f.inReview();
+    await createTeamWorkspace(f.env, OUTSIDER, { name: "Other project" }, 20);
     f.as(OUTSIDER);
     expect((await f.send("POST", `/${task.id}/decision`, { decision: "approve" })).status).toBe(404);
     expect((await f.send("POST", `/${task.id}/decision`, { decision: "send-back", reason: "No" })).status).toBe(404);
+    expect((await f.send("GET")).status).toBe(404);
     f.as(REVIEWER);
     expect((await f.send("GET")).body.tasks[0]?.status).toBe("in-review");
   });
@@ -132,6 +142,49 @@ describe("reviewer decisions on workspace tasks", () => {
     f.as(REVIEWER);
     await f.send("POST", `/${done.id}/decision`, { decision: "approve" });
     expect((await f.send("POST", `/${done.id}/decision`, { decision: "approve" })).status).toBe(409);
+  });
+
+  it("rejects a stale expected task version while accepting the current one", async () => {
+    const f = await fixture(true);
+    const task = await f.inReview();
+    f.as(MEMBER);
+    const edited = (await f.send("PATCH", `/${task.id}`, { patch: { title: "Changed during review" } })).body.task;
+    const before = f.frames.length;
+    f.as(REVIEWER);
+    const stale = await f.send("POST", `/${task.id}/decision`, { decision: "approve", expectedVersion: task.version });
+    expect(stale.status).toBe(409);
+    expect(f.frames).toHaveLength(before);
+    const approved = await f.send("POST", `/${task.id}/decision`, { decision: "approve", expectedVersion: edited.version });
+    expect(approved.status).toBe(200);
+    expect(approved.body.task.status).toBe("done");
+    expect(approved.body.task.version).toBeGreaterThan(task.version!);
+  });
+
+  it.each([
+    [REVIEWER, "removed", "member", "decision"],
+    [ADMIN, "active", "member", "decision"],
+    [ADMIN, "active", "member", "patch"],
+  ] as const)("fences %s when membership becomes %s/%s during a %s write", async (user, status, role, path) => {
+    const f = await fixture(true);
+    const task = await f.inReview();
+    const prepare = f.database.prepare;
+    const before = f.frames.length;
+    const spy = vi.spyOn(f.database, "prepare").mockImplementation((sql) => {
+      if (sql.startsWith("UPDATE team_work_tasks SET")) {
+        f.sqlite.prepare("UPDATE team_workspace_memberships SET status=?,role=?,version=version+1 WHERE workspace_id=? AND user_id=?")
+          .run(status, role, f.workspaceId, user);
+      }
+      return prepare(sql);
+    });
+    f.as(user);
+    const denied = path === "decision"
+      ? await f.send("POST", `/${task.id}/decision`, { decision: "approve", expectedVersion: task.version })
+      : await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } });
+    spy.mockRestore();
+    expect(denied.status).toBe(409);
+    expect(f.frames).toHaveLength(before);
+    f.as(OWNER);
+    expect((await f.send("GET")).body.tasks[0]).toMatchObject({ status: "in-review", version: task.version, activity: task.activity });
   });
 
   it("uses only the workspace task store: no run, publication, sandbox or other binding is touched", async () => {
@@ -263,13 +316,20 @@ describe("every write path that can set a reviewed task to done", () => {
     expect((await f.send("POST", "", { title: "Owner closes", status: "done", reviewerId: humanActorId(REVIEWER) })).status).toBe(201);
   });
 
-  it("lets a member who names themselves reviewer close the task, and leaves unreviewed tasks and no-op saves alone", async () => {
+  it("refuses assigning yourself and completing in one write but preserves unreviewed completion and no-op saves", async () => {
     const f = await fixture();
     f.as(MEMBER);
     const task = (await f.send("POST", "", { title: "Mine" })).body.task;
     expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(200);
     const other = (await f.send("POST", "", { title: "Self reviewed" })).body.task;
-    expect((await f.send("PATCH", `/${other.id}`, { patch: { reviewerId: humanActorId(MEMBER), status: "done" } })).status).toBe(200);
+    const denied = await f.send("PATCH", `/${other.id}`, { patch: { reviewerId: humanActorId(MEMBER), status: "done" } });
+    expect(denied.status).toBe(409);
+    expect(denied.body.error).toMatch(/assign a reviewer first/i);
+    expect((await f.send("POST", "", { title: "Self reviewed", reviewerId: humanActorId(MEMBER), status: "done" })).status).toBe(409);
+    expect((await f.send("POST", "", { title: "Self reviewed", reviewerId: humanActorId(MEMBER.toUpperCase()), status: "done" })).status).toBe(409);
+    expect((await f.send("GET")).body.tasks.find((item) => item.id === other.id)?.reviewerId).toBeUndefined();
+    expect((await f.send("PATCH", `/${other.id}`, { patch: { reviewerId: humanActorId(MEMBER), status: "in-review" } })).status).toBe(200);
+    expect((await f.send("POST", `/${other.id}/decision`, { decision: "approve" })).status).toBe(200);
     const reviewed = await f.inReview();
     f.as(REVIEWER);
     await f.send("POST", `/${reviewed.id}/decision`, { decision: "approve" });
@@ -282,9 +342,23 @@ describe("every write path that can set a reviewed task to done", () => {
     await f.inReview();
     for (const [user, admin] of [[MEMBER, false], [REVIEWER, false], [ADMIN, true], [OWNER, true]] as const) {
       f.as(user);
-      expect((await f.send("GET")).body.tasks[0]?.viewerIsAdmin).toBe(admin);
+      const { body } = await f.send("GET");
+      expect(body.viewerIsAdmin).toBe(admin);
+      expect(body.tasks[0]?.viewerIsAdmin).toBe(admin);
+      expect(body.reviewerCandidates.map(({ id }) => id).sort()).toEqual([ADMIN, MEMBER, OWNER, REVIEWER].map(humanActorId).sort());
     }
     f.as(ADMIN);
     expect((await f.send("POST", "", { title: "x" })).body.task.viewerIsAdmin).toBe(true);
+  });
+
+  it("clears an assigned human reviewer when an admin explicitly sends null", async () => {
+    const f = await fixture();
+    const task = await f.inReview();
+    f.as(ADMIN);
+    const cleared = await f.send("PATCH", `/${task.id}`, { patch: { reviewerId: null } });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.task.reviewerId).toBeUndefined();
+    f.as(MEMBER);
+    expect((await f.send("PATCH", `/${task.id}`, { patch: { status: "done" } })).status).toBe(200);
   });
 });

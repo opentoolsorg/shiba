@@ -23,6 +23,7 @@ export interface TeamWorkItem {
     | "cancelled"
     | "unknown";
   updatedAt: number;
+  version?: number;
   createdAt?: number;
   runId?: string;
   approvalRequired?: boolean;
@@ -48,6 +49,8 @@ export interface TeamWorkItem {
 }
 
 export type TeamWorkPriority = "none" | "low" | "medium" | "high" | "urgent";
+
+export interface TeamWorkReviewerCandidate { id: string; name: string }
 
 export interface TeamWorkActivity {
   id: string;
