@@ -61,17 +61,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes("node_modules")) {
-            if (id.includes("/components/DiffView") || id.includes("/components/founder-"))
-              return "founder-diff";
-            if (
-              id.includes("/components/HarnessSessionPanel") ||
-              id.includes("/components/RemoteAccessView")
-            )
-              return "remote-runtime";
-            return undefined;
-          }
-          if (id.includes("xterm")) return "xterm";
+          if (!id.includes("node_modules")) return undefined;
+          if (/\.(?:m?js|cjs)$/.test(id) && id.includes("/@xterm/")) return "xterm";
           if (id.includes("@git-diff-view") || id.includes("diff-match-patch"))
             return "diff-viewer";
           return undefined;
