@@ -113,6 +113,7 @@
     // Empty = PR screenshot capture disabled (capture fails safe, never fails the run).
     "WORKER_HOSTNAME": "app.tryshiba.dev",
     "BETTER_AUTH_URL": "https://app.tryshiba.dev",
+    "BETTER_AUTH_VERIFICATION_FROM": "no-reply@tryshiba.dev",
     // T56 role routing pin (agents/roles.ts, PLAN.md §19). One JSON object;
     // a run carrying `role` resolves harness + model from here before any
     // per-call or deployment default. Validated at intake through
