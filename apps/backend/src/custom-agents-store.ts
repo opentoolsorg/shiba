@@ -3,6 +3,17 @@ import { sanitizeCustomAgentSlug } from "@shiba/shared";
 import { randomHex } from "./mailbox-store.js";
 import type { AuditEnv } from "./audit.js";
 
+export interface CustomAgentWriteGuard {
+  where: string;
+  values: (string | number)[];
+}
+
+export class CustomAgentWriteConflict extends Error {
+  constructor() {
+    super("Version conflict — reload and retry.");
+  }
+}
+
 function rowToRecord(row: Record<string, unknown>): CustomAgentRecord | null {
   try {
     const config = JSON.parse(String(row.config_json)) as CustomAgentConfig;
@@ -99,6 +110,7 @@ export async function createCustomAgent(
   orgId: string,
   slug: string,
   config: CustomAgentConfig,
+  guard?: CustomAgentWriteGuard,
 ): Promise<CustomAgentRecord> {
   const cleanSlug = sanitizeCustomAgentSlug(slug);
   if (!cleanSlug) throw new Error("Invalid slug.");
@@ -107,16 +119,17 @@ export async function createCustomAgent(
   const now = Date.now();
   const id = `cag-${randomHex(12)}`;
   const configJson = JSON.stringify(config);
-  await env.AGENT_AUDIT.batch([env.AGENT_AUDIT.prepare(
+  const result = await env.AGENT_AUDIT.batch([env.AGENT_AUDIT.prepare(
     `INSERT INTO org_custom_agents (id, org_id, slug, version, config_json, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?)`,
+     ${guard ? `SELECT ?, ?, ?, 1, ?, ?, ? WHERE ${guard.where}` : "VALUES (?, ?, ?, 1, ?, ?, ?)"}`,
   )
-    .bind(id, orgId, cleanSlug, configJson, now, now),
+    .bind(id, orgId, cleanSlug, configJson, now, now, ...(guard?.values ?? [])),
   env.AGENT_AUDIT.prepare(
     `INSERT INTO org_custom_agent_versions (agent_id, org_id, version, config_json, saved_at)
-     VALUES (?, ?, 1, ?, ?)`,
+     SELECT ?, ?, 1, ?, ? WHERE changes() = 1`,
   )
     .bind(id, orgId, configJson, now)]);
+  if (result[0]?.meta.changes !== 1) throw new CustomAgentWriteConflict();
   return {
     id,
     orgId,
@@ -134,25 +147,27 @@ export async function updateCustomAgent(
   id: string,
   config: CustomAgentConfig,
   expectedVersion?: number,
+  guard?: CustomAgentWriteGuard,
 ): Promise<CustomAgentRecord> {
   const current = await getCustomAgentById(env, orgId, id);
   if (!current) throw new Error("Agent not found.");
   if (expectedVersion !== undefined && current.version !== expectedVersion) {
-    throw new Error("Version conflict — reload and retry.");
+    throw new CustomAgentWriteConflict();
   }
   const nextVersion = current.version + 1;
   const now = Date.now();
   const configJson = JSON.stringify(config);
   const result = await env.AGENT_AUDIT.batch([env.AGENT_AUDIT.prepare(
     `UPDATE org_custom_agents SET version = ?, config_json = ?, updated_at = ?
-     WHERE id = ? AND org_id = ? AND version = ? AND deleted_at IS NULL AND archived_at IS NULL`,
-  ).bind(nextVersion, configJson, now, id, orgId, current.version),
+     WHERE id = ? AND org_id = ? AND version = ? AND deleted_at IS NULL AND archived_at IS NULL
+     ${guard ? `AND (${guard.where})` : ""}`,
+  ).bind(nextVersion, configJson, now, id, orgId, current.version, ...(guard?.values ?? [])),
   env.AGENT_AUDIT.prepare(
     `INSERT INTO org_custom_agent_versions (agent_id, org_id, version, config_json, saved_at)
      SELECT id, org_id, version, config_json, updated_at FROM org_custom_agents
      WHERE id = ? AND org_id = ? AND version = ? AND changes() = 1`,
   ).bind(id, orgId, nextVersion)]);
-  if (result[0]?.meta.changes !== 1) throw new Error("Version conflict — reload and retry.");
+  if (result[0]?.meta.changes !== 1) throw new CustomAgentWriteConflict();
   return { ...current, version: nextVersion, config, updatedAt: now };
 }
 
