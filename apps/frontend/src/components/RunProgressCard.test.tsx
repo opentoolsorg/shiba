@@ -42,6 +42,13 @@ describe("RunProgressCard", () => {
     expect(screen.getByText(/Sandbox run in progress/i)).toBeTruthy();
   });
 
+  it("keeps terminal output out of the compact run progress card", () => {
+    render(<RunProgressCard run={baseRun({ status: "error", error: "Authentication required (-32000)" })} />);
+    expect(screen.queryByRole("region", { name: "Live run workspace" })).toBeNull();
+    expect(screen.queryByText("Live workspace")).toBeNull();
+    expect(screen.queryByRole("button", { name: /retained terminal archive/i })).toBeNull();
+  });
+
   it("only renders a Computer panel for records that opted in", () => {
     const { rerender } = render(<RunProgressCard run={baseRun({ status: "completed" })} />);
     expect(screen.queryByRole("region", { name: "Computer" })).toBeNull();
