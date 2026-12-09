@@ -296,6 +296,18 @@ interface PersonalWorkViewProps extends WorkViewProps {
   onPeekTabChange(tab: WorkPeekTab): void;
 }
 
+/** Shown in place of the list, board and timeline when runs failed to load and nothing is cached, so a failure never reads as "no tasks". */
+function TasksLoadFailed(): JSX.Element {
+  return (
+    <div role="alert" className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center">
+      <h3 className="text-sm font-bold text-[var(--fg)]">Tasks couldn't load</h3>
+      <p className="mt-1 max-w-sm break-words text-sm text-[var(--muted-foreground-1)]">
+        Reload the page to try again.
+      </p>
+    </div>
+  );
+}
+
 function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const {
     runs = [],
@@ -585,12 +597,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       {activeView === "list" ? (
         <section aria-label="List view" className="flex-1 overflow-y-auto px-4 pb-4 min-h-0 flex flex-col">
           {tasksLoadFailed ? (
-            <div role="alert" className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center">
-              <h3 className="text-sm font-bold text-[var(--fg)]">Tasks couldn't load</h3>
-              <p className="mt-1 max-w-sm break-words text-sm text-[var(--muted-foreground-1)]">
-                Reload the page to try again.
-              </p>
-            </div>
+            <TasksLoadFailed />
           ) : tasks.length === 0 ? (
             <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
               <ListChecks
@@ -636,24 +643,34 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
         </section>
       ) : activeView === "board" ? (
         <section aria-label="Board view" className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <WorkBoardView
-            execution
-            agents={props.agents}
-            tasks={boardTasks}
-            onOpen={handleOpenTask}
-            onReview={handleReviewTask}
-            className="h-full"
-          />
+          {tasksLoadFailed ? (
+            <TasksLoadFailed />
+          ) : (
+            <WorkBoardView
+              execution
+              agents={props.agents}
+              tasks={boardTasks}
+              onOpen={handleOpenTask}
+              onReview={handleReviewTask}
+              className="h-full"
+            />
+          )}
         </section>
       ) : activeView === "timeline" ? (
         <section aria-label="Timeline view" className="flex-1 flex flex-col min-h-0 overflow-y-auto px-4 pb-4">
-          <p className="py-2 text-xs text-[var(--muted-foreground-2)]">Recorded activity dates, from creation to last update. Bars do not indicate scheduled duration or progress.</p>
-          <WorkTimelineView
-            tasks={timelineTasks}
-            onOpen={handleOpenTask}
-            onReview={handleReviewTask}
-            className="h-full"
-          />
+          {tasksLoadFailed ? (
+            <TasksLoadFailed />
+          ) : (
+            <>
+              <p className="py-2 text-xs text-[var(--muted-foreground-2)]">Recorded activity dates, from creation to last update. Bars do not indicate scheduled duration or progress.</p>
+              <WorkTimelineView
+                tasks={timelineTasks}
+                onOpen={handleOpenTask}
+                onReview={handleReviewTask}
+                className="h-full"
+              />
+            </>
+          )}
         </section>
       ) : (
         <section aria-label="Organization view" className="flex-1 flex flex-col min-h-0 overflow-y-auto">
@@ -826,6 +843,9 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
               <WorkListView agents={agents} tasks={tasks} selectedId={selected?.id} onOpen={onTaskChange} onToggleDone={toggleDone} onNewTask={onCreateTask || onNewTask ? newTask : undefined}
                 loading={sharedTasksLoading} error={sharedTasksError} onRetry={onRetrySharedTasks} query={query} onClearQuery={() => setQuery("")} />
             </section>
+          ) : sharedTasksError && view !== "organization" ? (
+            // The error line above already reports the failure; an empty board or timeline would read as "no tasks".
+            null
           ) : view === "board" ? (
             <section aria-label="Board view" className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {onUpdateTask ? <p className="shrink-0 px-4 pt-2 text-xs text-[var(--muted-foreground-2)]">Moving a card changes planning status only; execution approval stays separate.</p> : null}
