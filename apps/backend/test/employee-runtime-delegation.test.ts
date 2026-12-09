@@ -615,6 +615,27 @@ describe("EmployeeRuntime agent delegation", () => {
       expect(childMessageCount(databases)).toMatchObject({ n: 0 });
     });
 
+    it("Ask: an approval does not expand to new inherited resources after decision", async () => {
+      const { parent, databases, d1 } = fixture();
+      await setLevel(d1, "ask");
+      const tools = await turnAndTools(parent);
+      const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { approvalId: string };
+      await decide(d1, first.approvalId, true);
+      resolveContext.mockImplementationOnce(async () => ({
+        employeeId: "emp-parent",
+        employeeVersion: 1,
+        actorId: "owner@example.test",
+        role: "owner",
+        principal: { kind: "agent", principal: "owner@example.test", orgId: "self-hosted", scopes: [], created: 0, revoked: false },
+        allowed: ["mcp:shiba:one", "mcp:shiba:two"],
+        resources: { "mcp:shiba:one": ["resource", "resource-b"], "mcp:shiba:two": ["resource"] },
+      }));
+      const expanded = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
+      expect(expanded.status).toBe("pending_approval");
+      expect(expanded.approvalId).not.toBe(first.approvalId);
+      expect(childMessageCount(databases)).toMatchObject({ n: 0 });
+    });
+
     it("Ask without a person on the turn blocks instead of admitting", async () => {
       const { parent, databases, d1 } = fixture();
       await setLevel(d1, "ask");

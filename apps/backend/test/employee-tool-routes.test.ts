@@ -1019,6 +1019,7 @@ describe("employee tool level receipts", () => {
       orgId: "self-hosted", actorId: "owner@example.test", conversationId: "conversation-1",
       asker: { employeeId, employeeVersion: 1 }, target: { employeeId: "emp-target", employeeVersion: 2, name: "Target" },
       task: "Compare vendors.", context: null, permissions: ["mcp:shiba:run_status"],
+      resourceCeiling: { "mcp:shiba:run_status": ["run-1"] }, levelCeiling: { "mcp:shiba:run_status": "ask" },
     });
 
     it("reports Auto by default, keeps Auto/Ask/Off allowed, and records a receipt with undo", async () => {

@@ -21,6 +21,8 @@ export interface EmployeeDelegationRequest {
   task: string;
   context: string | null;
   permissions: string[];
+  resourceCeiling: Record<string, string[]>;
+  levelCeiling: Record<string, string>;
 }
 
 export function delegationApprovalContext(conversationId: string): string {
@@ -31,6 +33,18 @@ export function isEmployeeDelegationApproval(record: Pick<EmployeeApprovalRecord
   return record.capability.id === EMPLOYEE_DELEGATION_CAPABILITY_ID && record.action === EMPLOYEE_DELEGATION_TOOL;
 }
 
+function sortedResourceCeiling(value: Record<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([capability, resources]) => [capability, [...resources].sort()]),
+  );
+}
+
+function sortedLevelCeiling(value: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)));
+}
+
 function approvalPayload(request: EmployeeDelegationRequest): Record<string, unknown> {
   return {
     kind: "employee_delegation",
@@ -39,6 +53,8 @@ function approvalPayload(request: EmployeeDelegationRequest): Record<string, unk
     task: request.task,
     context: request.context,
     permissions: [...request.permissions].sort(),
+    resourceCeiling: sortedResourceCeiling(request.resourceCeiling),
+    levelCeiling: sortedLevelCeiling(request.levelCeiling),
   };
 }
 
