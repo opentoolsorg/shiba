@@ -22,8 +22,8 @@ catalogs:
       specifier: ^19.3.1
       version: 19.3.1
     typescript:
-      specifier: 5.9.3
-      version: 5.9.3
+      specifier: 6.0.3
+      version: 6.0.3
     vite:
       specifier: 8.4.2
       version: 8.4.2
@@ -87,7 +87,7 @@ importers:
         version: 19.3.3
       alchemy:
         specifier: 2.0.0-beta.80
-        version: 2.0.0-beta.80(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(@types/react@19.3.3)(effect@4.1.5)(hono@4.13.19)(react-devtools-core@6.1.5)(typescript@5.9.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.1)
+        version: 2.0.0-beta.80(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(@types/react@19.3.3)(effect@4.1.5)(hono@4.13.19)(react-devtools-core@6.1.5)(typescript@6.0.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.1)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -108,10 +108,10 @@ importers:
         version: 2.11.14
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       typescript-eslint:
         specifier: ^8.75.0
-        version: 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+        version: 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       varlock:
         specifier: 1.26.0
         version: 1.26.0
@@ -139,7 +139,7 @@ importers:
         version: 0.25.12
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -270,7 +270,7 @@ importers:
         version: 1.65.2
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -406,7 +406,7 @@ importers:
         version: 4.3.5
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vite:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
@@ -421,7 +421,7 @@ importers:
         version: 24.13.6
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       wrangler:
         specifier: 'catalog:'
         version: 4.172.1(@types/node@24.13.6)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
@@ -439,7 +439,7 @@ importers:
         version: link:../../packages/shared
       expo:
         specifier: ~58.1.2
-        version: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+        version: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       expo-secure-store:
         specifier: ~58.0.4
         version: 58.0.4(expo@58.1.2)
@@ -464,7 +464,7 @@ importers:
         version: 7.29.16
       '@expo/metro-config':
         specifier: ~58.0.26
-        version: 58.0.26(expo@58.1.2)(typescript@5.9.3)
+        version: 58.0.26(expo@58.1.2)(typescript@6.0.3)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -476,7 +476,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -522,7 +522,7 @@ importers:
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.12
-        version: 0.9.12(prettier@3.9.9)(typescript@5.9.3)
+        version: 0.9.12(prettier@3.9.9)(typescript@6.0.3)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -543,7 +543,7 @@ importers:
         version: 4.3.4
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
 
   packages/app-core:
     dependencies:
@@ -565,7 +565,7 @@ importers:
         version: 21.0.4
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -617,10 +617,10 @@ importers:
         version: 24.13.6
       openapi-typescript:
         specifier: ^7.10.1
-        version: 7.13.0(typescript@5.9.3)
+        version: 7.13.0(typescript@6.0.3)
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -643,7 +643,7 @@ importers:
         version: 24.13.6
       typescript:
         specifier: 'catalog:'
-        version: 5.9.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -9138,6 +9138,11 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  typescript@6.0.3:
+    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
   ufo@1.6.4:
     resolution: {integrity: sha512-JFNbkD1Svwe0KvGi8GOeLcP4kAWQ609twvCdcHxq1oSL8svv39ZuSvajcD8B+5D0eL4+s1Is2D/O6KN3qcTeRA==}
 
@@ -9925,9 +9930,9 @@ ignoredOptionalDependencies:
 
 snapshots:
 
-  2g@1.0.1(typescript@5.9.3):
+  2g@1.0.1(typescript@6.0.3):
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
   '@adobe/css-tools@4.5.0': {}
 
@@ -9995,13 +10000,13 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@alchemy.run/cloudflare-runtime@2.0.0-beta.80(@distilled.cloud/cloudflare@1.0.0-rc.13(effect@4.1.5))(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(effect@4.1.5)(rolldown@1.2.5)(typescript@5.9.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.80(@distilled.cloud/cloudflare@1.0.0-rc.13(effect@4.1.5))(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(effect@4.1.5)(rolldown@1.2.5)(typescript@6.0.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.80
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20260918.1)
       '@distilled.cloud/cloudflare': 1.0.0-rc.13(effect@4.1.5)
       '@puppeteer/browsers': 3.2.2(yauzl@3.4.0)
-      capnp-es: 0.0.16(typescript@5.9.3)
+      capnp-es: 0.0.16(typescript@6.0.3)
       effect: 4.1.5
       magic-string: 0.30.21
       mime: 4.1.0
@@ -10044,12 +10049,12 @@ snapshots:
       '@emnapi/runtime': 1.11.3
       '@napi-rs/wasm-runtime': 1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
 
-  '@astrojs/check@0.9.12(prettier@3.9.9)(typescript@5.9.3)':
+  '@astrojs/check@0.9.12(prettier@3.9.9)(typescript@6.0.3)':
     dependencies:
-      '@astrojs/language-server': 2.17.3(prettier@3.9.9)(typescript@5.9.3)
+      '@astrojs/language-server': 2.17.3(prettier@3.9.9)(typescript@6.0.3)
       chokidar: 5.0.0
       kleur: 4.1.5
-      typescript: 5.9.3
+      typescript: 6.0.3
       yargs: 18.2.0
     transitivePeerDependencies:
       - prettier
@@ -10139,11 +10144,11 @@ snapshots:
       unified: 11.0.5
       yaml: 2.9.1
 
-  '@astrojs/language-server@2.17.3(prettier@3.9.9)(typescript@5.9.3)':
+  '@astrojs/language-server@2.17.3(prettier@3.9.9)(typescript@6.0.3)':
     dependencies:
       '@astrojs/astro2tsx': 0.1.4
       '@astrojs/yaml2ts': 0.2.4
-      '@volar/kit': 2.4.28(typescript@5.9.3)
+      '@volar/kit': 2.4.28(typescript@6.0.3)
       '@volar/language-core': 2.4.28
       '@volar/language-server': 2.4.28
       '@volar/language-service': 2.4.28
@@ -11770,32 +11775,32 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@expo/cli@58.1.24(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)':
+  '@expo/cli@58.1.24(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
-      2g: 1.0.1(typescript@5.9.3)
+      2g: 1.0.1(typescript@6.0.3)
       '@expo/code-signing-certificates': 0.0.7
-      '@expo/config': 58.0.13(typescript@5.9.3)
-      '@expo/config-plugins': 58.0.14(typescript@5.9.3)
+      '@expo/config': 58.0.13(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.14(typescript@6.0.3)
       '@expo/devcert': 1.2.2
       '@expo/env': 2.6.0
-      '@expo/image-utils': 0.12.7(typescript@5.9.3)
-      '@expo/inline-modules': 0.2.11(typescript@5.9.3)
+      '@expo/image-utils': 0.12.7(typescript@6.0.3)
+      '@expo/inline-modules': 0.2.11(typescript@6.0.3)
       '@expo/json-file': 11.2.1
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.0
-      '@expo/metro-config': 58.0.26(expo@58.1.2)(typescript@5.9.3)
-      '@expo/metro-file-map': 58.0.9(typescript@5.9.3)
+      '@expo/metro-config': 58.0.26(expo@58.1.2)(typescript@6.0.3)
+      '@expo/metro-file-map': 58.0.9(typescript@6.0.3)
       '@expo/osascript': 2.8.1
       '@expo/package-manager': 1.14.2
       '@expo/platforms': 58.0.1
       '@expo/plist': 0.10.2
-      '@expo/prebuild-config': 58.0.21(typescript@5.9.3)
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
-      '@expo/router-server': 58.0.26(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo-server@58.1.1)(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@expo/prebuild-config': 58.0.21(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/router-server': 58.0.26(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo-server@58.1.1)(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.1(typescript@5.9.3)(ws@8.23.1)
+      '@expo/ws-tunnel': 2.1.1(typescript@6.0.3)(ws@8.23.1)
       '@expo/xcpretty': 4.4.7
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2
@@ -11810,7 +11815,7 @@ snapshots:
       compression: 1.8.2
       connect: 3.7.0
       dnssd-advertise: 1.1.6
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       expo-server: 58.1.1
       fetch-nodeshim: 0.4.11
       lan-network: 0.2.1
@@ -11853,12 +11858,12 @@ snapshots:
     dependencies:
       node-forge: 1.4.4
 
-  '@expo/config-plugins@58.0.14(typescript@5.9.3)':
+  '@expo/config-plugins@58.0.14(typescript@6.0.3)':
     dependencies:
       '@expo/config-types': 58.0.3
       '@expo/json-file': 11.2.1
       '@expo/plist': 0.10.2
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
       '@expo/sdk-runtime-versions': 1.0.1
       chalk: 4.1.2
       debug: 4.4.3(supports-color@10.2.2)
@@ -11873,13 +11878,13 @@ snapshots:
 
   '@expo/config-types@58.0.3': {}
 
-  '@expo/config@58.0.13(typescript@5.9.3)':
+  '@expo/config@58.0.13(typescript@6.0.3)':
     dependencies:
-      '@expo/config-plugins': 58.0.14(typescript@5.9.3)
+      '@expo/config-plugins': 58.0.14(typescript@6.0.3)
       '@expo/config-types': 58.0.3
       '@expo/json-file': 11.2.1
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
       resolve-workspace-root: 2.0.1
       semver: 7.8.5
       slugify: 1.6.9
@@ -11898,13 +11903,13 @@ snapshots:
     dependencies:
       chalk: 4.1.2
     optionalDependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
 
   '@expo/dom-webview@58.0.2(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)':
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
 
@@ -11929,9 +11934,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@expo/image-utils@0.12.7(typescript@5.9.3)':
+  '@expo/image-utils@0.12.7(typescript@6.0.3)':
     dependencies:
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
       '@expo/spawn-async': 1.8.0
       chalk: 4.1.2
       jimp-compact: 0.16.1
@@ -11941,9 +11946,9 @@ snapshots:
       - supports-color
       - typescript
 
-  '@expo/inline-modules@0.2.11(typescript@5.9.3)':
+  '@expo/inline-modules@0.2.11(typescript@6.0.3)':
     dependencies:
-      '@expo/config-plugins': 58.0.14(typescript@5.9.3)
+      '@expo/config-plugins': 58.0.14(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -11953,9 +11958,9 @@ snapshots:
       '@babel/code-frame': 7.29.7
       json5: 2.2.3
 
-  '@expo/local-build-cache-provider@58.0.13(typescript@5.9.3)':
+  '@expo/local-build-cache-provider@58.0.13(typescript@6.0.3)':
     dependencies:
-      '@expo/config': 58.0.13(typescript@5.9.3)
+      '@expo/config': 58.0.13(typescript@6.0.3)
       chalk: 4.1.2
     transitivePeerDependencies:
       - supports-color
@@ -11972,20 +11977,20 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
       stacktrace-parser: 0.1.11
     optionalDependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
-  '@expo/metro-config@58.0.26(expo@58.1.2)(typescript@5.9.3)':
+  '@expo/metro-config@58.0.26(expo@58.1.2)(typescript@6.0.3)':
     dependencies:
-      2g: 1.0.1(typescript@5.9.3)
+      2g: 1.0.1(typescript@6.0.3)
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.29.16
       '@babel/generator': 7.29.16
-      '@expo/config': 58.0.13(typescript@5.9.3)
+      '@expo/config': 58.0.13(typescript@6.0.3)
       '@expo/env': 2.6.0
       '@expo/json-file': 11.2.1
       '@expo/metro': 58.1.0
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
       '@expo/spawn-async': 1.8.0
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/remapping': 2.3.5
@@ -12004,16 +12009,16 @@ snapshots:
       resolve-from: 5.0.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - typescript
       - utf-8-validate
 
-  '@expo/metro-file-map@58.0.9(typescript@5.9.3)':
+  '@expo/metro-file-map@58.0.9(typescript@6.0.3)':
     dependencies:
-      2g: 1.0.1(typescript@5.9.3)
+      2g: 1.0.1(typescript@6.0.3)
       debug: 4.4.3(supports-color@10.2.2)
       fb-watchman: 2.0.4
       invariant: 2.2.4
@@ -12075,37 +12080,37 @@ snapshots:
       '@xmldom/xmldom': 0.8.15
       xmlbuilder: 15.1.1
 
-  '@expo/prebuild-config@58.0.21(typescript@5.9.3)':
+  '@expo/prebuild-config@58.0.21(typescript@6.0.3)':
     dependencies:
-      '@expo/config': 58.0.13(typescript@5.9.3)
-      '@expo/config-plugins': 58.0.14(typescript@5.9.3)
+      '@expo/config': 58.0.13(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.14(typescript@6.0.3)
       '@expo/config-types': 58.0.3
-      '@expo/image-utils': 0.12.7(typescript@5.9.3)
+      '@expo/image-utils': 0.12.7(typescript@6.0.3)
       '@expo/json-file': 11.2.1
       '@react-native/normalize-colors': 0.88.1
       debug: 4.4.3(supports-color@10.2.2)
-      expo-modules-autolinking: 58.1.0(typescript@5.9.3)
+      expo-modules-autolinking: 58.1.0(typescript@6.0.3)
       resolve-from: 5.0.0
       semver: 7.8.5
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  '@expo/require-utils@58.0.6(typescript@5.9.3)':
+  '@expo/require-utils@58.0.6(typescript@6.0.3)':
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.29.16
       '@babel/plugin-transform-modules-commonjs': 7.29.16(@babel/core@7.29.16)
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@expo/router-server@58.0.26(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo-server@58.1.1)(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@expo/router-server@58.0.26(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo-server@58.1.1)(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
-      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3)
       expo-font: 58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       expo-server: 58.1.1
       react: 19.3.1
@@ -12124,9 +12129,9 @@ snapshots:
 
   '@expo/sudo-prompt@9.3.2': {}
 
-  '@expo/ws-tunnel@2.1.1(typescript@5.9.3)(ws@8.23.1)':
+  '@expo/ws-tunnel@2.1.1(typescript@6.0.3)(ws@8.23.1)':
     dependencies:
-      2g: 1.0.1(typescript@5.9.3)
+      2g: 1.0.1(typescript@6.0.3)
       fetch-nodeshim: 0.4.11
       ws: 8.23.1
     transitivePeerDependencies:
@@ -12879,7 +12884,7 @@ snapshots:
 
   '@prisma/debug@7.2.0': {}
 
-  '@prisma/dev@0.20.0(typescript@5.9.3)':
+  '@prisma/dev@0.20.0(typescript@6.0.3)':
     dependencies:
       '@electric-sql/pglite': 0.3.15
       '@electric-sql/pglite-socket': 0.0.20(@electric-sql/pglite@0.3.15)
@@ -12896,7 +12901,7 @@ snapshots:
       proper-lockfile: 4.1.2
       remeda: 2.33.4
       std-env: 3.10.0
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.5.0(typescript@6.0.3)
       zeptomatch: 2.1.0
     transitivePeerDependencies:
       - typescript
@@ -14172,42 +14177,42 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.3
 
-  '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.2
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/type-utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/type-utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.75.0
       eslint: 10.16.0(jiti@2.7.0)
       ignore: 7.0.10
       natural-compare: 1.4.0
-      ts-api-utils: 2.5.0(typescript@5.9.3)
-      typescript: 5.9.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.75.0
       '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
+      '@typescript-eslint/typescript-estree': 8.75.0(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3(supports-color@10.2.2)
       eslint: 10.16.0(jiti@2.7.0)
-      typescript: 5.9.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/project-service@8.75.0(typescript@5.9.3)':
+  '@typescript-eslint/project-service@8.75.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@5.9.3)
+      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.75.0
       debug: 4.4.3(supports-color@10.2.2)
-      typescript: 5.9.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
@@ -14216,48 +14221,48 @@ snapshots:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/visitor-keys': 8.75.0
 
-  '@typescript-eslint/tsconfig-utils@8.75.0(typescript@5.9.3)':
+  '@typescript-eslint/tsconfig-utils@8.75.0(typescript@6.0.3)':
     dependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
-  '@typescript-eslint/type-utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/type-utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/typescript-estree': 8.75.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       debug: 4.4.3(supports-color@10.2.2)
       eslint: 10.16.0(jiti@2.7.0)
-      ts-api-utils: 2.5.0(typescript@5.9.3)
-      typescript: 5.9.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
   '@typescript-eslint/types@8.75.0': {}
 
-  '@typescript-eslint/typescript-estree@8.75.0(typescript@5.9.3)':
+  '@typescript-eslint/typescript-estree@8.75.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.75.0(typescript@5.9.3)
-      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@5.9.3)
+      '@typescript-eslint/project-service': 8.75.0(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.75.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3(supports-color@10.2.2)
       minimatch: 11.0.12
       semver: 7.8.5
       tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(typescript@5.9.3)
-      typescript: 5.9.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/utils@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(jiti@2.7.0))
       '@typescript-eslint/scope-manager': 8.75.0
       '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
+      '@typescript-eslint/typescript-estree': 8.75.0(typescript@6.0.3)
       eslint: 10.16.0(jiti@2.7.0)
-      typescript: 5.9.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
@@ -14332,12 +14337,12 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@volar/kit@2.4.28(typescript@5.9.3)':
+  '@volar/kit@2.4.28(typescript@6.0.3)':
     dependencies:
       '@volar/language-service': 2.4.28
       '@volar/typescript': 2.4.28
       typesafe-path: 0.2.2
-      typescript: 5.9.3
+      typescript: 6.0.3
       vscode-languageserver-textdocument: 1.0.14
       vscode-uri: 3.2.0
 
@@ -14484,9 +14489,9 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  alchemy@2.0.0-beta.80(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(@types/react@19.3.3)(effect@4.1.5)(hono@4.13.19)(react-devtools-core@6.1.5)(typescript@5.9.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.1):
+  alchemy@2.0.0-beta.80(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(@types/react@19.3.3)(effect@4.1.5)(hono@4.13.19)(react-devtools-core@6.1.5)(typescript@6.0.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.1):
     dependencies:
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.80(@distilled.cloud/cloudflare@1.0.0-rc.13(effect@4.1.5))(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(effect@4.1.5)(rolldown@1.2.5)(typescript@5.9.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.80(@distilled.cloud/cloudflare@1.0.0-rc.13(effect@4.1.5))(@effect/platform-bun@4.0.0(effect@4.1.5))(@effect/platform-node@4.0.0(effect@4.1.5)(redis@6.2.1(@opentelemetry/api@1.9.1)))(@types/node@24.13.6)(effect@4.1.5)(rolldown@1.2.5)(typescript@6.0.3)(vite@8.4.2(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@alchemy.run/floci': 2.0.0-beta.80(effect@4.1.5)
       '@alchemy.run/node-utils': 2.0.0-beta.80
       '@alchemy.run/sigil': 0.1.0-alpha.1(@types/react@19.3.3)(react-devtools-core@6.1.5)
@@ -14512,7 +14517,7 @@ snapshots:
       '@neon/functions': 0.11.0(hono@4.13.19)
       '@octokit/rest': 22.0.1
       '@octokit/webhooks': 14.2.0
-      '@prisma/dev': 0.20.0(typescript@5.9.3)
+      '@prisma/dev': 0.20.0(typescript@6.0.3)
       '@types/aws-lambda': 8.10.163
       capnweb: 0.12.0
       effect: 4.1.5
@@ -14890,7 +14895,7 @@ snapshots:
       react-refresh: 0.14.2
     optionalDependencies:
       '@babel/runtime': 7.29.7
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@babel/core'
       - supports-color
@@ -15105,9 +15110,9 @@ snapshots:
 
   caniuse-lite@1.0.30001829: {}
 
-  capnp-es@0.0.16(typescript@5.9.3):
+  capnp-es@0.0.16(typescript@6.0.3):
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
   capnweb@0.12.0: {}
 
@@ -15837,22 +15842,22 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  expo-asset@58.0.21(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3):
+  expo-asset@58.0.21(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
     dependencies:
-      '@expo/image-utils': 0.12.7(typescript@5.9.3)
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
-      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3)
+      '@expo/image-utils': 0.12.7(typescript@6.0.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3)
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3):
+  expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3):
     dependencies:
       '@expo/env': 2.6.0
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
     transitivePeerDependencies:
       - supports-color
@@ -15860,24 +15865,24 @@ snapshots:
 
   expo-file-system@58.0.17(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)):
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
 
   expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1):
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
 
   expo-keep-awake@58.0.4(expo@58.1.2)(react@19.3.1):
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react: 19.3.1
 
-  expo-modules-autolinking@58.1.0(typescript@5.9.3):
+  expo-modules-autolinking@58.1.0(typescript@6.0.3):
     dependencies:
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@5.9.3)
+      '@expo/require-utils': 58.0.6(typescript@6.0.3)
       '@expo/spawn-async': 1.8.0
       chalk: 4.1.2
       commander: 7.2.0
@@ -15911,37 +15916,37 @@ snapshots:
 
   expo-secure-store@58.0.4(expo@58.1.2):
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
   expo-server@58.1.1: {}
 
   expo-status-bar@58.0.6(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1):
     dependencies:
-      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      expo: 58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       react: 19.3.1
       react-native: 0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1)
 
-  expo@58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3):
+  expo@58.1.2(@babel/core@7.29.16)(@expo/dom-webview@58.0.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
     dependencies:
       '@babel/runtime': 7.29.7
-      '@expo/cli': 58.1.24(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
-      '@expo/config': 58.0.13(typescript@5.9.3)
-      '@expo/config-plugins': 58.0.14(typescript@5.9.3)
+      '@expo/cli': 58.1.24(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3))(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo@58.1.2)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@expo/config': 58.0.13(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.14(typescript@6.0.3)
       '@expo/devtools': 58.0.2(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       '@expo/fingerprint': 0.22.0
-      '@expo/local-build-cache-provider': 58.0.13(typescript@5.9.3)
+      '@expo/local-build-cache-provider': 58.0.13(typescript@6.0.3)
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.0
-      '@expo/metro-config': 58.0.26(expo@58.1.2)(typescript@5.9.3)
+      '@expo/metro-config': 58.0.26(expo@58.1.2)(typescript@6.0.3)
       '@ungap/structured-clone': 1.4.0
       babel-preset-expo: 58.0.29(@babel/core@7.29.16)(@babel/runtime@7.29.7)(expo@58.1.2)(react-refresh@0.14.2)
-      expo-asset: 58.0.21(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
-      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@5.9.3)
+      expo-asset: 58.0.21(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      expo-constants: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(typescript@6.0.3)
       expo-file-system: 58.0.17(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))
       expo-font: 58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       expo-keep-awake: 58.0.4(expo@58.1.2)(react@19.3.1)
-      expo-modules-autolinking: 58.1.0(typescript@5.9.3)
+      expo-modules-autolinking: 58.1.0(typescript@6.0.3)
       expo-modules-cli: 0.5.0
       expo-modules-core: 58.2.1(react-native@0.88.2(@babel/core@7.29.16)(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       pretty-format: 29.7.0
@@ -17973,14 +17978,14 @@ snapshots:
       fast-xml-parser: 5.12.1
       json-pointer: 0.6.2
 
-  openapi-typescript@7.13.0(typescript@5.9.3):
+  openapi-typescript@7.13.0(typescript@6.0.3):
     dependencies:
       '@redocly/openapi-core': 1.34.21(supports-color@10.2.2)
       ansi-colors: 4.1.3
       change-case: 5.4.4
       parse-json: 8.3.0
       supports-color: 10.2.2
-      typescript: 5.9.3
+      typescript: 6.0.3
       yargs-parser: 21.1.1
 
   optionator@0.9.4:
@@ -19464,9 +19469,9 @@ snapshots:
     dependencies:
       utf8-byte-length: 1.0.5
 
-  ts-api-utils@2.5.0(typescript@5.9.3):
+  ts-api-utils@2.5.0(typescript@6.0.3):
     dependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
   tslib@2.8.1: {}
 
@@ -19523,19 +19528,21 @@ snapshots:
     dependencies:
       semver: 7.8.5
 
-  typescript-eslint@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
+  typescript-eslint@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
-      '@typescript-eslint/typescript-estree': 8.75.0(typescript@5.9.3)
-      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/eslint-plugin': 8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.75.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       eslint: 10.16.0(jiti@2.7.0)
-      typescript: 5.9.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
   typescript@5.9.3: {}
+
+  typescript@6.0.3: {}
 
   ufo@1.6.4: {}
 
@@ -19706,9 +19713,9 @@ snapshots:
 
   utils-merge@1.0.1: {}
 
-  valibot@1.5.0(typescript@5.9.3):
+  valibot@1.5.0(typescript@6.0.3):
     optionalDependencies:
-      typescript: 5.9.3
+      typescript: 6.0.3
 
   validate-npm-package-name@5.0.1: {}
 
