@@ -11,7 +11,8 @@ describe("TaskConversationCard", () => {
   it("shows the brief and the task it came from, and says nothing runs", () => {
     render(<TaskConversationCard context={context} onDismiss={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Task brief" }).textContent).toContain("Write the notes");
-    expect(screen.getByText(/starts no run and sends nothing/)).toBeDefined();
+    expect(screen.getByText(/does not start a run or send a message/)).toBeDefined();
+    expect(screen.queryByText(/opens a private chat/)).toBeNull();
   });
 
   it("copies the brief and dismisses", async () => {
@@ -32,6 +33,7 @@ describe("TaskConversationCard", () => {
     expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
     const onStartConversation = vi.fn(async () => {});
     rerender(<TaskConversationCard context={context} onDismiss={vi.fn()} onStartConversation={onStartConversation} />);
+    expect(screen.getByText(/opens a private chat/)).toBeDefined();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start conversation" })); });
     expect(writeText).toHaveBeenCalledWith(context.brief);
     expect(onStartConversation).toHaveBeenCalledOnce();
