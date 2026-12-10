@@ -13,6 +13,9 @@ export interface TeamWorkspaceMembership {
   version: number;
   joinedAt: number;
 }
+export interface TeamWorkspaceMember extends TeamWorkspaceMembership {
+  displayName?: string;
+}
 export interface TeamWorkspaceSummary {
   workspaceId: string;
   name: string;
@@ -31,7 +34,7 @@ export interface TeamWorkspaceInvitation {
   status: "pending" | "accepted" | "revoked" | "expired" | "invalidated";
 }
 export interface TeamWorkspaceDetail extends TeamWorkspaceSummary {
-  members: TeamWorkspaceMembership[];
+  members: TeamWorkspaceMember[];
   /** Present only for current owners and admins. Tokens are never returned here. */
   invitations?: TeamWorkspaceInvitation[];
 }

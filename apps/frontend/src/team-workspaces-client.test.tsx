@@ -7,6 +7,7 @@ import {
   teamWorkspaceInvitationUrl,
   teamWorkspaceRequest,
   useTeamWorkspaceDirectory,
+  useTeamWorkspaceMembers,
 } from "./team-workspaces-client";
 
 const id = `ws_${"a".repeat(24)}`;
@@ -24,6 +25,29 @@ afterEach(() => {
 });
 
 describe("team workspace client", () => {
+  it("does not carry display names across scope changes or accept mismatched detail responses", async () => {
+    const actor = "a@example.com";
+    const otherId = `ws_${"b".repeat(24)}`;
+    const oldWorkspace = workspace(actor);
+    const oldDetail = { workspace: { ...oldWorkspace, members: [{ ...oldWorkspace.membership, displayName: "Team A name" }] } };
+    let finishOld: (value: Response) => void = () => { throw new Error("Expected a pending directory response."); };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json(oldDetail))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { finishOld = resolve; }))
+      .mockResolvedValueOnce(Response.json(oldDetail));
+    vi.stubGlobal("fetch", fetcher);
+    const hook = renderHook(({ workspaceId, actorId }) => useTeamWorkspaceMembers(workspaceId, actorId, true),
+      { initialProps: { workspaceId: id, actorId: actor } });
+    await waitFor(() => expect(hook.result.current[0]?.displayName).toBe("Team A name"));
+    hook.rerender({ workspaceId: id, actorId: "different@example.com" });
+    expect(hook.result.current).toEqual([]);
+    hook.rerender({ workspaceId: otherId, actorId: actor });
+    expect(hook.result.current).toEqual([]);
+    await act(async () => { finishOld(Response.json(oldDetail)); });
+    expect(fetcher).toHaveBeenLastCalledWith(`/api/workspaces/${otherId}`, expect.objectContaining({ cache: "no-store" }));
+    expect(hook.result.current).toEqual([]);
+  });
+
   it("places the invitation secret only in the URL fragment", () => {
     const url = new URL(
       teamWorkspaceInvitationUrl("raw+token/with?query", "https://shiba.example"),

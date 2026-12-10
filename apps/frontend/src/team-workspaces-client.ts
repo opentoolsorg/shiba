@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
+import { isTeamWorkspaceId, type TeamWorkspaceDetail, type TeamWorkspaceMember, type TeamWorkspaceSummary } from "@shiba/shared";
 
 /** An explicit selector, never an authority claim. Every route rechecks membership. */
 export function teamWorkspaceHeaders(workspaceId?: string): Record<string, string> {
@@ -43,6 +43,35 @@ export function teamWorkspaceInvitationUrl(token: string, origin: string): strin
 }
 
 export const TEAM_WORKSPACE_REVOKED_ERROR = "Access to the selected workspace was removed. Choose another workspace or explicitly open your personal workspace.";
+const NO_WORKSPACE_MEMBERS: readonly TeamWorkspaceMember[] = [];
+
+export function useTeamWorkspaceMembers(workspaceId: string, actorId: string | null, enabled: boolean): readonly TeamWorkspaceMember[] {
+  const actor = actorId?.trim().toLowerCase();
+  const scope = enabled && workspaceId && actor ? `${workspaceId}|${actor}` : "";
+  const [current, setCurrent] = useState<{ scope: string; members: TeamWorkspaceMember[] } | null>(null);
+  useEffect(() => {
+    if (!scope) {
+      setCurrent(null);
+      return;
+    }
+    const controller = new AbortController();
+    void teamWorkspaceRequest<{ workspace: TeamWorkspaceDetail }>(
+      `/api/workspaces/${encodeURIComponent(workspaceId)}`,
+      { signal: controller.signal, headers: teamWorkspaceHeaders(workspaceId) },
+    ).then(({ workspace }) => {
+      if (controller.signal.aborted) return;
+      const valid = workspace?.workspaceId === workspaceId && workspace.membership?.userId === actor;
+      setCurrent({ scope, members: valid ? workspace.members.filter((member) => member.workspaceId === workspaceId) : [] });
+    }).catch(() => { if (!controller.signal.aborted) setCurrent({ scope, members: [] }); });
+    return () => controller.abort();
+  }, [actor, scope, workspaceId]);
+  return scope && current?.scope === scope ? current.members : NO_WORKSPACE_MEMBERS;
+}
+
+export function teamMemberDisplayName(members: readonly TeamWorkspaceMember[], userId: string): string | undefined {
+  return members.find((member) => member.userId === userId.trim().toLowerCase())?.displayName?.trim() || undefined;
+}
+
 const selectionKey = (actorId: string) => `shiba:team-workspace:${encodeURIComponent(actorId)}`;
 function remembered(actorId: string): string {
   try {

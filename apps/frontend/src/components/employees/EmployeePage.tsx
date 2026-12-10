@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import { ArrowLeft } from "lucide-react";
-import { departmentForRoleTemplate } from "@shiba/shared";
+import { departmentForRoleTemplate, type TeamWorkspaceMember } from "@shiba/shared";
 import { employeeLinkHref, EMPLOYEE_SECTIONS, type EmployeeSection } from "../../employee-links";
 import { isPlainClick } from "../../employee-tool-policy-link";
 import { employeeRole, employeeRoleLabel } from "../../employee-templates";
@@ -36,8 +36,11 @@ export interface EmployeePageProps {
   actorId?: string;
   /** Tool policy is personal-only, so a team workspace passes its id and the policy is never fetched. */
   workspaceId?: string;
+  workspaceName?: string;
+  workspaceMembers?: readonly TeamWorkspaceMember[];
   onBack: () => void;
   onSelectSection: (section: EmployeeSection) => void;
+  onOpenEmployee?: (employeeId: string) => void;
   /** Starts or resumes a conversation. Absent where the viewer cannot start one. */
   onChat?: (employee: CustomAgentWire) => Promise<unknown> | unknown;
   onEdit?: (employee: CustomAgentWire) => void;
@@ -75,7 +78,7 @@ export function EmployeePage(props: EmployeePageProps): JSX.Element {
 
 /** The one page for an employee. Sections are addressable URLs; nothing here grants access, credentials or approval. */
 function EmployeePageBody({
-  employee, employees, section = "profile", status, actorId, workspaceId, onBack, onSelectSection, onChat, onEdit, onRestored, onChanged,
+  employee, employees, section = "profile", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onEdit, onRestored, onChanged,
   onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
   sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs,
 }: EmployeePageProps): JSX.Element {
@@ -84,7 +87,7 @@ function EmployeePageBody({
   const role = employeeRole(employee.slug, config.roleTemplateId);
   const department = config.department ?? departmentForRoleTemplate(config.roleTemplateId);
   const policy = useEmployeeToolPolicy(employee.id, !workspaceId);
-  const [access, setAccessLevel] = useEmployeeAccessLevel(employee.id, workspaceId);
+  const [access, refreshAccess] = useEmployeeAccessLevel(employee.id, workspaceId, actorId);
   const level = access.status === "ready" ? access.level : null;
   const canManage = !workspaceId || level === "manage";
   const canChat = !workspaceId || level === "chat" || level === "manage";
@@ -150,7 +153,9 @@ function EmployeePageBody({
       })}
     </nav>
     <div aria-label={SECTION_LABEL[section]} role="region" className="min-w-0">
-      {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId} onOpenToolPolicy={onOpenToolPolicy}
+      {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId}
+        workspaceName={workspaceName} workspaceMembers={workspaceMembers} manageGrants={access.status === "ready" && access.level === "manage" ? access.grants : undefined}
+        onOpenEmployee={onOpenEmployee} onOpenToolPolicy={onOpenToolPolicy}
         onEditInstructions={onEdit && !archived && canManage ? () => onEdit(employee) : undefined} /> : null}
       {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} status={status} readOnly={archived || !canChat}
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
@@ -158,7 +163,7 @@ function EmployeePageBody({
         runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}
       {section === "goals" ? <EmployeeGoalsPanel employee={employee} workspaceId={workspaceId} /> : null}
       {section === "tools" ? <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} /> : null}
-      {section === "access" ? <EmployeeAccessSection employeeId={employee.id} actorId={actorId} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} onAccessChange={setAccessLevel} /> : null}
+      {section === "access" ? <EmployeeAccessSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} onAccessChange={refreshAccess} /> : null}
     </div>
     {avatarOpen && onChanged ? <EmployeeAvatarEditor employee={employee} workspaceId={workspaceId} onSaved={onChanged} onClose={() => setAvatarOpen(false)} /> : null}
   </section>;

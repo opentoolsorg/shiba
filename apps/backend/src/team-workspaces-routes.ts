@@ -67,7 +67,7 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
     if (!match) return json({ error: "Workspace route not found." }, 404);
     const workspaceId = match[1]!;
     // Uniform 404 before mutation prevents managers learning about another workspace's members/invites.
-    const workspace = await getTeamWorkspace(env, workspaceId, user);
+    const workspace = await getTeamWorkspace(env, workspaceId, user, undefined, { displayNames: request.method === "GET" && !match[2] });
     if (!workspace) return json({ error: "Workspace not found." }, 404);
     if (!match[2]) {
       if (request.method === "GET") return json({ workspace });
