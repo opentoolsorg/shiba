@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState, type JSX } from "react";
+import { ArrowLeft } from "lucide-react";
+import { departmentForRoleTemplate } from "@shiba/shared";
+import { employeeLinkHref, EMPLOYEE_SECTIONS, type EmployeeSection } from "../../employee-links";
+import { isPlainClick } from "../../employee-tool-policy-link";
+import { employeeRole, employeeRoleLabel } from "../../employee-templates";
+import type { WebThread } from "../../agent-threads";
+import type { TeamWorkItem } from "../../team-work-items";
+import { teamWorkspaceHeaders } from "../../team-workspaces-client";
+import type { RetainedRun } from "../../types";
+import type { WorkTaskPatch } from "../../work-mutations";
+import { AgentAvatar } from "../AgentAvatar";
+import type { CustomAgentWire } from "../CustomAgentsView";
+import { EmployeeGoalsPanel } from "../EmployeeGoalsPanel";
+import { StatusNotice } from "../surface";
+import { ACTION, MUTED, PRIMARY } from "./employee-styles";
+import { EmployeeAvatarEditor } from "./EmployeeAvatarEditor";
+import { EmployeeAccessSection } from "./EmployeeAccessSection";
+import { EmployeeProfileSection } from "./EmployeeProfileSection";
+import { EmployeeToolsSection } from "./EmployeeToolsSection";
+import { EmployeeWorkSection } from "./EmployeeWorkSection";
+import { useEmployeeAccessLevel } from "./useEmployeeAccessLevel";
+import { useEmployeeToolPolicy } from "./useEmployeeToolPolicy";
+
+const SECTION_LABEL: Record<EmployeeSection, string> = { profile: "Profile", work: "Work", goals: "Goals", tools: "Tools", access: "Access" };
+
+export interface EmployeePageProps {
+  employee: CustomAgentWire;
+  /** Active employees of the same scope: names the manager and fills reassign choices. */
+  employees?: readonly CustomAgentWire[];
+  section?: EmployeeSection;
+  actorId?: string;
+  /** Tool policy is personal-only, so a team workspace passes its id and the policy is never fetched. */
+  workspaceId?: string;
+  onBack: () => void;
+  onSelectSection: (section: EmployeeSection) => void;
+  /** Starts or resumes a conversation. Absent where the viewer cannot start one. */
+  onChat?: (employee: CustomAgentWire) => Promise<unknown> | unknown;
+  onEdit?: (employee: CustomAgentWire) => void;
+  onRestored?: (employee: CustomAgentWire) => void;
+  /** Receives the server's record after an avatar save, so the roster and this page show the same version. */
+  onChanged?: (employee: CustomAgentWire) => void;
+  /** Absent in team scope: the grant surface is not reachable there. */
+  onOpenToolPolicy?: (employeeId: string) => void;
+  onOpenOutputs?: (employeeId: string) => void;
+  onOpenMemory?: (employeeId: string) => void;
+  onInspectRun?: (runId: string) => void;
+  onOpenThread?: (threadId: string) => void;
+  threads?: readonly WebThread[];
+  threadsLoading?: boolean;
+  threadsUnavailable?: boolean;
+  sharedTasks?: readonly TeamWorkItem[];
+  sharedTasksLoading?: boolean;
+  onCreateSharedTask?: (title: string, patch: WorkTaskPatch) => Promise<unknown> | unknown;
+  onUpdateSharedTask?: (id: string, patch: WorkTaskPatch) => unknown;
+  onOpenSharedTask?: (task: TeamWorkItem) => void;
+  runs?: readonly RetainedRun[];
+}
+
+/** An opened employee belongs to the scope it was opened in. After a workspace switch it is never read or shown under the new scope, so no request pairs its id with another workspace. */
+export function EmployeePage(props: EmployeePageProps): JSX.Element {
+  const [openedIn] = useState(props.workspaceId ?? null);
+  if ((props.workspaceId ?? null) !== openedIn) {
+    return <div className="flex flex-col gap-3 p-4 lg:p-8">
+      <p role="status" className={`text-xs ${MUTED}`}>The workspace changed. Go back to employees and open this employee again.</p>
+      <div><button type="button" className={ACTION} onClick={props.onBack}>Back to employees</button></div>
+    </div>;
+  }
+  return <EmployeePageBody {...props} />;
+}
+
+/** The one page for an employee. Sections are addressable URLs; nothing here grants access, credentials or approval. */
+function EmployeePageBody({
+  employee, employees, section = "profile", actorId, workspaceId, onBack, onSelectSection, onChat, onEdit, onRestored, onChanged,
+  onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
+  sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs,
+}: EmployeePageProps): JSX.Element {
+  const { config } = employee;
+  const archived = employee.archivedAt !== undefined;
+  const role = employeeRole(employee.slug, config.roleTemplateId);
+  const department = config.department ?? departmentForRoleTemplate(config.roleTemplateId);
+  const policy = useEmployeeToolPolicy(employee.id, !workspaceId);
+  const [access, setAccessLevel] = useEmployeeAccessLevel(employee.id, workspaceId);
+  const level = access.status === "ready" ? access.level : null;
+  const canManage = !workspaceId || level === "manage";
+  const canChat = !workspaceId || level === "chat" || level === "manage";
+  const [busy, setBusy] = useState<"chat" | "restore" | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [employee.id]);
+
+  const chat = async () => {
+    if (!onChat || busy) return;
+    setBusy("chat");
+    setNotice(null);
+    try { await onChat(employee); } catch (error) { setNotice({ tone: "err", text: error instanceof Error ? error.message : "Could not start a conversation." }); } finally { setBusy(null); }
+  };
+  const restore = async () => {
+    if (!onRestored || busy || !canManage) return;
+    setBusy("restore");
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/custom-agents/${encodeURIComponent(employee.id)}/restore`, {
+        method: "POST", headers: { "content-type": "application/json", ...teamWorkspaceHeaders(workspaceId) }, body: JSON.stringify({}),
+      });
+      const body = await response.json().catch(() => ({})) as { error?: string; agent?: CustomAgentWire };
+      if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not restore employee (${response.status}).`);
+      onRestored(body.agent);
+    } catch (error) { setNotice({ tone: "err", text: error instanceof Error ? error.message : "Employee could not be restored." }); } finally { setBusy(null); }
+  };
+
+  return <section aria-label={`${config.name} employee page`} className="flex flex-col gap-5 p-4 lg:p-8">
+    <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-[var(--radius-button)] pr-2 text-[13px] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+      <ArrowLeft className="size-4" aria-hidden="true" />Back to employees
+    </button>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-4">
+        <AgentAvatar id={employee.slug} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
+        <div className="min-w-0">
+          <h1 ref={heading} tabIndex={-1} className="break-words font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--fg)] focus:outline-none">{config.name}</h1>
+          <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>
+          {department.toLowerCase() !== employeeRoleLabel(role).toLowerCase() ? <p className={`text-xs capitalize ${MUTED}`}>{department} department</p> : null}
+          <p className={`mt-1 text-xs ${MUTED}`}>v{employee.version}{archived ? " · Archived, read-only" : ""}</p>
+          {onChanged && !archived ? <button type="button" disabled={!canManage || busy !== null} onClick={() => setAvatarOpen(true)} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button> : null}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {onChat && !archived ? <button type="button" className={PRIMARY} disabled={!canChat || busy !== null} onClick={() => void chat()}>{busy === "chat" ? "Opening chat…" : "Chat"}<span className="sr-only"> with {config.name}</span></button> : null}
+        {onEdit && !archived ? <button type="button" className={ACTION} disabled={!canManage || busy !== null} onClick={() => onEdit(employee)}>Edit profile</button> : null}
+        {archived && onRestored ? <button type="button" className={PRIMARY} disabled={!canManage || busy !== null} onClick={() => void restore()}>{busy === "restore" ? "Restoring…" : "Restore employee"}</button> : null}
+      </div>
+    </header>
+    {notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null}
+    <nav aria-label={`${config.name} sections`} className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border-1)] px-1">
+      {EMPLOYEE_SECTIONS.map((id) => {
+        const current = id === section;
+        return <a
+          key={id}
+          href={employeeLinkHref({ employeeId: employee.id, workspaceId: workspaceId ?? null, section: id }) ?? undefined}
+          aria-current={current ? "page" : undefined}
+          onClick={(event) => { if (!isPlainClick(event)) return; event.preventDefault(); onSelectSection(id); }}
+          className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${current ? "border-[var(--primary)] text-[var(--fg)]" : `border-transparent ${MUTED} hover:text-[var(--fg)]`}`}
+        >{SECTION_LABEL[id]}</a>;
+      })}
+    </nav>
+    <div aria-label={SECTION_LABEL[section]} role="region" className="min-w-0">
+      {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId} onOpenToolPolicy={onOpenToolPolicy} /> : null}
+      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} readOnly={archived}
+        threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
+        sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}
+        runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}
+      {section === "goals" ? <EmployeeGoalsPanel employee={employee} workspaceId={workspaceId} /> : null}
+      {section === "tools" ? <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} /> : null}
+      {section === "access" ? <EmployeeAccessSection employeeId={employee.id} actorId={actorId} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} onAccessChange={setAccessLevel} /> : null}
+    </div>
+    {avatarOpen && onChanged ? <EmployeeAvatarEditor employee={employee} workspaceId={workspaceId} onSaved={onChanged} onClose={() => setAvatarOpen(false)} /> : null}
+  </section>;
+}

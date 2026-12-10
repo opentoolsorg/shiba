@@ -160,9 +160,6 @@ describe("role drafts in the Bots directory", () => {
     const custom = screen.getByText("Design bot").closest("li");
     expect(known?.querySelector('[data-employee-role="design"]')).toBeTruthy();
     expect(custom?.querySelector('[data-employee-role="custom"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "View profile Interface partner" }));
-    const profile = within(screen.getByRole("region", { name: "Interface partner overview" }));
-    expect(profile.getByText("Coding harness").nextElementSibling?.textContent).toBe("codex");
     expect(server.writes).toEqual([]);
 
   });
