@@ -99,17 +99,20 @@ const linkKey = (link: EmployeeLink) => `${link.employeeId}|${link.workspaceId ?
 
 const EDIT_ENTRY = "shibaEmployeeEdit";
 const currentAddress = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+/** Server rendering and minimal DOM fixtures have a window without history. */
+const browserHistory = () =>
+  typeof window === "undefined" ? null : (window as { history?: History }).history ?? null;
 const readEditEntry = () => {
-  const entry: unknown = typeof window === "undefined" ? null : window.history.state?.[EDIT_ENTRY];
+  const entry: unknown = browserHistory()?.state?.[EDIT_ENTRY];
   return typeof entry === "string" ? entry : null;
 };
 
 function writeLocation(path: string, mode: "push" | "replace") {
-  if (currentAddress() === path) return;
-  const state = { ...window.history.state };
+  const history = browserHistory();
+  if (!history || currentAddress() === path) return;
+  const state = { ...history.state };
   delete state[EDIT_ENTRY];
-  (mode === "push" ? window.history.pushState : window.history.replaceState)
-    .call(window.history, state, "", path);
+  (mode === "push" ? history.pushState : history.replaceState).call(history, state, "", path);
 }
 
 /** The selector belongs to the Employees view; any other route ignores it. */
