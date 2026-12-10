@@ -122,6 +122,11 @@ fall outside the list, and the handoffs left in the room task (the smaller of
 the shared root budget and the depth still allowed); every handoff is still
 sent by a person.
 
+The primary employee picker and room router share the active profile lookup.
+An archived or deleted profile falls back to the earliest active employee the
+caller can chat with. A retained room membership alone cannot route work or
+supply a routing candidate.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |

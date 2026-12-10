@@ -1152,10 +1152,10 @@ function ScopedCustomAgentsView({
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      {workspaceId && !showArchived && (workspaceRole === "owner" || workspaceRole === "admin") ? (
+                      {workspaceId && !showArchived && (agents !== null || !loadError) && (workspaceRole === "owner" || workspaceRole === "admin") ? (
                         <PrimaryBotPicker
                           workspaceId={workspaceId}
-                          agents={(agents ?? []).filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name }))}
+                          agents={agents?.filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name })) ?? null}
                         />
                       ) : null}
                       <div className="flex flex-wrap items-center gap-2">

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addCollaborationMember, COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID, collaborationEmployeeOrgId, createCollaborationRoom, ensureCollaborationSchema } from "../src/collaboration-store.js";
-import { createCustomAgent } from "../src/custom-agents-store.js";
+import { createCustomAgent, deleteCustomAgent, getCustomAgentBySlug, setCustomAgentArchived } from "../src/custom-agents-store.js";
 import { handlePrimaryBot } from "../src/collaboration-primary-bot-routes.js";
 import { routeUnaddressedMessage, setWorkspacePrimaryBot } from "../src/collaboration-router.js";
-import { primaryActorId } from "../src/collaboration-router-rank.js";
+import { resolvePrimary } from "../src/collaboration-router-rank.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -216,7 +216,7 @@ describe("collaboration router", () => {
       const { env, sqlite, workspace, bot, scope } = await workspaceWithBot();
       await setWorkspacePrimaryBot(env, scope, `agent:${bot.slug}`, 1);
       expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "saved" });
-      expect(await primaryActorId(env, scope)).toBe(`agent:${bot.id}`);
+      expect((await resolvePrimary(env, scope))?.actorId).toBe(`agent:${bot.id}`);
       const stored = sqlite.prepare("SELECT actor_id FROM workspace_primary_bot WHERE workspace_id=?").get(workspace.workspaceId) as { actor_id: string };
       expect(stored.actor_id).toBe(`agent:${bot.slug}`);
     });
@@ -224,6 +224,40 @@ describe("collaboration router", () => {
     it("answers with the same form the picker offers for the default primary", async () => {
       const { env, workspace, bot } = await workspaceWithBot();
       expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "default" });
+    });
+
+    it.each([
+      ["archived", "id"],
+      ["archived", "slug"],
+      ["deleted", "id"],
+      ["deleted", "slug"],
+    ] as const)("routes through the active default when the saved primary is %s (%s)", async (lifecycle, form) => {
+      const { env, sqlite, workspace, scope, bot } = await workspaceWithBot();
+      await ensureCollaborationSchema(env);
+      const orgId = collaborationEmployeeOrgId(scope);
+      const fallback = await getCustomAgentBySlug(env, orgId, "reviewer");
+      if (!fallback) throw new Error("Expected the fallback employee");
+      const room = await createCollaborationRoom(env, scope, { roomId: "room_fallback", title: "Fallback", visibility: "private", createdAt: 1 });
+      const saved = `agent:${form === "slug" ? bot.slug : bot.id}`;
+      const defaultId = `agent:${fallback.id}`;
+      for (const actorId of [saved, defaultId]) {
+        expect(await addCollaborationMember(env, scope, room.roomId, { userId: OWNER, displayName: actorId, actorId, kind: "agent", profileVersion: 1, createdAt: 2 })).toBe(true);
+      }
+      await setWorkspacePrimaryBot(env, scope, saved, 3);
+      if (lifecycle === "archived") await setCustomAgentArchived(env, orgId, bot.id, true);
+      else await deleteCustomAgent(env, orgId, bot.id);
+
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: defaultId, source: "default" });
+      const message = { roomId: room.roomId, messageId: "msg_fallback", body: "Hello", now: 10 };
+      expect(await routeUnaddressedMessage(env, scope, message)).toEqual({ action: "question", handoffs: [], startedRun: false });
+      expect(sqlite.prepare("SELECT actor_id FROM collaboration_reply_claims WHERE trigger_message_id=?").get(message.messageId)).toEqual({ actor_id: defaultId });
+      const question = sqlite.prepare("SELECT body FROM collaboration_messages WHERE message_kind='question_card'").get();
+      expect(question?.body).toBe("Who should take this?\nI'll handle it");
+      expect(sqlite.prepare("SELECT actor_id FROM workspace_primary_bot WHERE workspace_id=?").get(workspace.workspaceId)).toEqual({ actor_id: saved });
+
+      await setCustomAgentArchived(env, orgId, fallback.id, true);
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: null, source: "default" });
+      expect(await routeUnaddressedMessage(env, scope, { ...message, messageId: "msg_no_primary" })).toEqual({ action: "silent", handoffs: [], startedRun: false });
     });
 
     it.each([
