@@ -76,6 +76,7 @@ export const integrationProviderConnectionsResponseSchema = z.object({
   ok: z.literal(true),
   provider: integrationsProviderIdSchema,
   connections: z.array(integrationProviderConnectionSchema),
+  configured: z.boolean().optional(),
 });
 export type IntegrationProviderConnectionsResponse = z.infer<
   typeof integrationProviderConnectionsResponseSchema

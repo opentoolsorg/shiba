@@ -9,6 +9,7 @@ import { EmployeeImportDialog } from "./EmployeeImportDialog";
 import { ViewHeader } from "./ui/ViewChrome";
 import { pathForView } from "../app-navigation";
 import { LoadErrorState } from "./LoadErrorState";
+import { EmptyPersonalWorkspaceNotice } from "./employees/EmptyPersonalWorkspaceNotice";
 import { EmptyState, SkeletonLines, StatusNotice } from "./surface";
 import { agentThreads, type WebThread } from "../agent-threads";
 import { formatTimeAgo } from "../ui-helpers";
@@ -21,7 +22,7 @@ import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
-import { teamMemberDisplayName, teamWorkspaceHeaders } from "../team-workspaces-client";
+import { teamMemberIdentity, teamWorkspaceHeaders } from "../team-workspaces-client";
 import type { EmployeeStatus } from "../agent-status";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
@@ -302,7 +303,7 @@ function ScopedCustomAgentsView({
   if (savedManager && !managerOptions.has(savedManagerSelection)) {
     managerOptions.set(savedManagerSelection, {
       label: savedManager.kind === "user"
-        ? `Keep saved manager (${teamMemberDisplayName(workspaceMembers, savedManager.userId) ?? "a workspace member"})`
+        ? `Keep saved manager (${teamMemberIdentity(workspaceMembers, savedManager.userId) ?? "a workspace member"})`
         : "Keep saved manager (unavailable employee)",
       reportsTo: savedManager,
     });
@@ -1237,10 +1238,13 @@ function ScopedCustomAgentsView({
                         </div>
                       ) : null}
                       {agents && agents.length === 0 ? (
-                        <EmptyState
-                          title={showArchived ? "No archived employees" : "No employees"}
-                          detail={showArchived ? "Archived employees appear here and can be restored." : "Hire an employee, or start from one in Templates."}
-                        />
+                        <div className="flex flex-col gap-3">
+                          {!workspaceId && !showArchived ? <EmptyPersonalWorkspaceNotice /> : null}
+                          <EmptyState
+                            title={showArchived ? "No archived employees" : "No employees"}
+                            detail={showArchived ? "Archived employees appear here and can be restored." : "Hire an employee, or start from one in Templates."}
+                          />
+                        </div>
                       ) : null}
                       {agents && agents.length > 0 && visibleAgents?.length === 0 ? (
                         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-2)] p-5 text-sm text-[var(--muted-foreground-2)]">

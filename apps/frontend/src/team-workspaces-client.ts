@@ -68,8 +68,14 @@ export function useTeamWorkspaceMembers(workspaceId: string, actorId: string | n
   return scope && current?.scope === scope ? current.members : NO_WORKSPACE_MEMBERS;
 }
 
-export function teamMemberDisplayName(members: readonly TeamWorkspaceMember[], userId: string): string | undefined {
-  return members.find((member) => member.userId === userId.trim().toLowerCase())?.displayName?.trim() || undefined;
+export function memberIdentityLabel(displayName: string | undefined, userId: string): string {
+  const name = displayName?.trim();
+  return name && name.toLowerCase() !== userId.trim().toLowerCase() ? `${name} (${userId})` : userId;
+}
+
+export function teamMemberIdentity(members: readonly TeamWorkspaceMember[], userId: string): string | undefined {
+  const member = members.find((item) => item.userId === userId.trim().toLowerCase());
+  return member ? memberIdentityLabel(member.displayName, member.userId) : undefined;
 }
 
 const selectionKey = (actorId: string) => `shiba:team-workspace:${encodeURIComponent(actorId)}`;

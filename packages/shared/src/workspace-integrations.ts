@@ -10,6 +10,7 @@ export const workspaceIntegrationConnectionSchema = z.object({
 export type WorkspaceIntegrationConnection = z.infer<typeof workspaceIntegrationConnectionSchema>;
 export const workspaceIntegrationConnectionsResponseSchema = z.object({
   ok: z.literal(true), workspaceId: z.string(), canManage: z.boolean(), connections: z.array(workspaceIntegrationConnectionSchema),
+  configured: z.boolean().optional(),
 });
 export type WorkspaceIntegrationConnectionsResponse = z.infer<typeof workspaceIntegrationConnectionsResponseSchema>;
 export const workspaceIntegrationConnectionResponseSchema = z.object({ ok: z.literal(true), workspaceId: z.string(), connection: workspaceIntegrationConnectionSchema });

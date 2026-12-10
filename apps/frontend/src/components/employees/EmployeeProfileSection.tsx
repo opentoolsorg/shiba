@@ -4,7 +4,7 @@ import { departmentForRoleTemplate, type EmployeeAccessGrant, type TeamWorkspace
 import { employeeLinkHref } from "../../employee-links";
 import { isPlainClick } from "../../employee-tool-policy-link";
 import { EMPLOYEE_TEMPLATES, employeeRole } from "../../employee-templates";
-import { teamMemberDisplayName } from "../../team-workspaces-client";
+import { memberIdentityLabel, teamMemberIdentity } from "../../team-workspaces-client";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL, MUTED } from "./employee-styles";
 import { EmployeeInstructions } from "./EmployeeInstructions";
@@ -50,7 +50,7 @@ export function EmployeeProfileSection({
   const manager = reportingEdge?.kind === "agent" ? activePeers.find((item) => item.id === reportingEdge.agentId) : undefined;
   const humanManager = reportingEdge?.kind === "user"
     ? reportingEdge.userId === actorId?.trim().toLowerCase() ? "You"
-      : teamMemberDisplayName(workspaceMembers, reportingEdge.userId) ?? "A workspace member"
+      : teamMemberIdentity(workspaceMembers, reportingEdge.userId) ?? "A workspace member"
     : null;
   const reports = activePeers.filter(({ config }) => config.reportsTo?.kind === "agent" && config.reportsTo.agentId === employee.id)
     .sort((a, b) => a.config.name.localeCompare(b.config.name));
@@ -58,7 +58,7 @@ export function EmployeeProfileSection({
     if (grant.principalKind === "everyone") return ["Everyone in this workspace"];
     if (grant.principalKind === "group") return grant.name.trim() ? [grant.name] : [];
     const member = workspaceMembers.find((item) => item.userId === grant.principalId);
-    return member ? [member.displayName?.trim() || "A workspace member"] : [];
+    return member ? [memberIdentityLabel(member.displayName, member.userId)] : [];
   }))];
   const channels = Object.entries(config.channelIdentities ?? {}).filter(([, value]) => value);
   return <div className="flex flex-col gap-5 text-sm">
