@@ -228,17 +228,53 @@ describe("EmployeePage", () => {
     await waitFor(() => expect(onCreateSharedTask).toHaveBeenCalledWith("Draft launch notes", { ownerId: "agent:fin-1", status: "todo" }));
   });
 
-  it("lets an archived employee's queue move to active employees but queues nothing new", () => {
+  it("gives an archived employee's queue no controls, even to a manager, but still lists its work", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "manage", grants: [] })));
     const archived = { ...agent, archivedAt: 5 };
     const reviewer: CustomAgentWire = { id: "eng-2", slug: "reviewer", version: 1, config: { name: "Reviewer", instructions: "Review.", harness: "opencode" } };
     const task = { id: `task_${"e".repeat(24)}`, workspaceId: teamWorkspace, roomId: "", roomTitle: "", title: "Archived queue task", assigneeKind: "agent" as const, assigneeActorId: "agent:fin-1", status: "todo" as const, updatedAt: 100 };
-    const onUpdateSharedTask = vi.fn();
-    render(<Page section="work" employee={archived} employees={[reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={onUpdateSharedTask} />);
+    render(<Page section="work" employee={archived} employees={[reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} onRestored={vi.fn()} />);
+    await screen.findByRole("button", { name: "Restore employee" });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Restore employee" }) as HTMLButtonElement).disabled).toBe(false));
+    const queue = screen.getByRole("region", { name: "Ledger task queue" });
+    expect(within(queue).getByText("Archived queue task")).toBeTruthy();
+    expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
+    expect(within(queue).queryByLabelText("Reassign Archived queue task")).toBeNull();
+    expect(within(queue).queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it.each([["none", false], ["view", false], ["chat", true], ["manage", true]] as const)("shows queue create, reassign and cancel at %s access only when allowed", async (level, allowed) => {
+    const fetchMock = vi.fn(async () => Response.json({ level, grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const reviewer: CustomAgentWire = { id: "eng-2", slug: "reviewer", version: 1, config: { name: "Reviewer", instructions: "Review.", harness: "opencode" } };
+    const task = { id: `task_${"f".repeat(24)}`, workspaceId: teamWorkspace, roomId: "", roomTitle: "", title: "Gated task", assigneeKind: "agent" as const, assigneeActorId: "agent:fin-1", status: "todo" as const, updatedAt: 100 };
+    render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} />);
     const queue = screen.getByRole("region", { name: "Ledger task queue" });
     expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
-    fireEvent.change(within(queue).getByLabelText("Reassign Archived queue task"), { target: { value: "eng-2" } });
-    expect(onUpdateSharedTask).toHaveBeenCalledWith(task.id, { ownerId: "agent:eng-2" });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    expect(within(queue).getByText("Gated task")).toBeTruthy();
+    expect(Boolean(within(queue).queryByLabelText("Queue work for Ledger"))).toBe(allowed);
+    expect(Boolean(within(queue).queryByLabelText("Reassign Gated task"))).toBe(allowed);
+    expect(Boolean(within(queue).queryByRole("button", { name: "Cancel" }))).toBe(allowed);
+  });
+
+  it("ignores an access answer that arrives after the page moved to another employee", async () => {
+    const other: CustomAgentWire = { id: "eng-2", slug: "reviewer", version: 1, config: { name: "Reviewer", instructions: "Review.", harness: "opencode" } };
+    let answerFirst: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn((url: RequestInfo | URL) => String(url).includes(`/employees/${agent.id}/access`)
+      ? new Promise<Response>((resolve) => { answerFirst = resolve; })
+      : Promise.resolve(Response.json({ level: "view", grants: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = render(<Page employee={agent} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    view.rerender(<Page employee={other} workspaceId={teamWorkspace} onEdit={vi.fn()} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => { await Promise.resolve(); });
+    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { answerFirst(Response.json({ level: "manage", grants: [] })); await Promise.resolve(); });
+    expect(screen.getByRole("heading", { name: "Reviewer" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Edit profile" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("lists recent assigned work and runs on Work", () => {

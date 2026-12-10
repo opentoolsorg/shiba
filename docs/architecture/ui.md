@@ -106,8 +106,10 @@ grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
-manager); it is looked up only after the active roster misses, with the same
-workspace headers. The selector is read only on the Employees route. Opening
+manager; queue create, reassign and cancel are hidden); it is looked up only after
+the active roster misses, with the same workspace headers. If that lookup fails the
+link shows "Employees could not be loaded" with Try again, not "unavailable". Queue
+controls on the Work section need chat or manage access and an active employee. The selector is read only on the Employees route. Opening
 pushes history; moving between sections replaces the entry, so Back returns to the
 roster; a workspace the reader picks always wins and drops the employee (replace),
 and a link never switches into a workspace the reader may not use.

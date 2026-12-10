@@ -146,7 +146,7 @@ function EmployeePageBody({
     </nav>
     <div aria-label={SECTION_LABEL[section]} role="region" className="min-w-0">
       {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId} onOpenToolPolicy={onOpenToolPolicy} /> : null}
-      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} readOnly={archived}
+      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} readOnly={archived || !canChat}
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
         sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}
         runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}

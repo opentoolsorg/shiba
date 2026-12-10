@@ -13,7 +13,7 @@ export interface EmployeeWorkSectionProps {
   employee: CustomAgentWire;
   employees?: readonly CustomAgentWire[];
   workspaceId?: string;
-  /** Archived employees queue nothing new; their open work can still move to an active employee. */
+  /** Hides queue create, reassign and cancel: archived employees and viewers below chat access only read the queue. */
   readOnly?: boolean;
   threads?: readonly WebThread[];
   threadsLoading?: boolean;
@@ -58,7 +58,7 @@ export function EmployeeWorkSection({
         </li>)}</ul>}
     </div> : null}
     {workspaceId ? <EmployeeTaskQueue employee={employee} tasks={sharedTasks} loading={sharedTasksLoading} reassignTargets={employees}
-      onCreate={readOnly ? undefined : onCreateSharedTask} onUpdate={onUpdateSharedTask} onOpen={onOpenSharedTask} /> : null}
+      onCreate={readOnly ? undefined : onCreateSharedTask} onUpdate={readOnly ? undefined : onUpdateSharedTask} onOpen={onOpenSharedTask} /> : null}
     <div>
       <h3 className="text-xs font-medium">Recent work</h3>
       {recentWork.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p>

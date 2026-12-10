@@ -1794,7 +1794,7 @@ export function App(): React.JSX.Element {
     agents: {
       enabled: customAgentsEnabled,
       loading: customAgentsLoading || (archivedLookup && archivedAgents.loading),
-      error: customAgentsError,
+      error: customAgentsError ?? (archivedLookup ? archivedAgents.error : null),
       records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
@@ -7295,7 +7295,7 @@ export function App(): React.JSX.Element {
                     </button>
                     <EmployeeLinkStatus
                       state={employeeLinkTarget.kind}
-                      onRetry={refreshCustomAgents}
+                      onRetry={archivedLookup && archivedAgents.error ? archivedAgents.refresh : refreshCustomAgents}
                     />
                   </div>
                 ) : (
