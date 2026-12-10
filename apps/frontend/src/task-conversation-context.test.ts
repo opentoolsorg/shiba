@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contextForEmployee, taskBrief, taskConversationContext } from "./task-conversation-context";
+import { contextForEmployee, taskBrief, taskConversationContext, taskConversationStillShown } from "./task-conversation-context";
 import { teamWorkOwnerConversationEmployeeId, type TeamWorkItem } from "./team-work-items";
 
 const task = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
@@ -41,5 +41,15 @@ describe("owner conversation target", () => {
     expect(teamWorkOwnerConversationEmployeeId(task({ ownerId: "agent:cag-2", ownerConversation: link }))).toBeNull();
     expect(teamWorkOwnerConversationEmployeeId(task({ ownerId: undefined, ownerConversation: link }))).toBeNull();
     expect(teamWorkOwnerConversationEmployeeId(task({ ownerId: "agent:cag-1" }))).toBeNull();
+  });
+});
+
+describe("brief lifetime", () => {
+  it("is dropped when the employee link closes or the view changes", () => {
+    expect(taskConversationStillShown("custom-agents", "found")).toBe(true);
+    expect(taskConversationStillShown("custom-agents", "loading")).toBe(true);
+    expect(taskConversationStillShown("custom-agents", "none")).toBe(false);
+    expect(taskConversationStillShown("work", "found")).toBe(false);
+    expect(taskConversationStillShown("threads", "none")).toBe(false);
   });
 });

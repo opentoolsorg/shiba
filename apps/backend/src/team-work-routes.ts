@@ -183,7 +183,7 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean, employeeId: stri
 
 async function storedItems(env: Env, workspaceId: string, userId: string, tasks: readonly TeamWorkTask[], viewerIsAdmin: boolean): Promise<TeamWorkItemDto[]> {
   const owners = [...new Set(tasks.flatMap((task) => task.ownerId?.startsWith("agent:") ? [task.ownerId] : []))];
-  const resolved = new Map(await Promise.all(owners.map(async (owner) => [owner, await resolveChatEmployeeId(env, workspaceId, userId, owner)] as const)));
+  const resolved = new Map(await boundedMap(owners, TEAM_WORK_LIMITS.concurrentReads, async (owner) => [owner, await resolveChatEmployeeId(env, workspaceId, userId, owner)] as const));
   return tasks.map((task) => storedItem(task, viewerIsAdmin, task.ownerId ? resolved.get(task.ownerId) ?? null : null));
 }
 

@@ -92,9 +92,13 @@ without sending, posting, deploying or changing an external system.
   is chat or manage and the employee exists and is not archived. The link opens
   that employee's page (`?employee=<id>&workspace=<id>`) with a "Task brief"
   card: the title, objective, done-when, context and blockers as plain text the
-  member can copy. The brief lives in browser memory only. Opening it creates no
-  run, approval, sandbox, room or message, and it grants no access. A member
-  without chat access, a human owner, or a task whose owner changed sees no link.
+  member can copy. The brief lives in browser memory only and is dropped when the
+  employee page closes, the member goes back, or the view changes. Opening it
+  creates no run, approval, sandbox, room or message, and it grants no access.
+  In a team workspace the card also offers "Start conversation", an explicit
+  second click that copies the brief and opens the same private chat room as the
+  employee's Chat button; it sends no message. A member without chat access, a
+  human owner, or a task whose owner changed sees no link.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact

@@ -27,8 +27,9 @@ export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string,
   const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
   if (!membership) return "none";
   if (membership.role === "owner" || membership.role === "admin") return "manage";
-  const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL`)
-    .bind(`team:${workspaceId}`, employeeId, employeeId).first<{ id: string }>();
+  const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
+    ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
+    .bind(`team:${workspaceId}`, employeeId, employeeId, employeeId).first<{ id: string }>();
   employeeId = profile?.id ?? employeeId;
   const grants = await listEmployeeAccess(env, workspaceId, employeeId);
   const direct = grants.find((grant) => grant.principalKind === "user" && grant.principalId === membership.userId);
@@ -56,8 +57,9 @@ export async function filterEmployeesByAccess<T>(
     const ref = reference(item);
     if (ref === null) return true;
     const key = ref.startsWith("agent:") ? ref.slice(6) : ref;
-    const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL`)
-      .bind(`team:${scope.workspaceId}`, key, key).first<{ id: string }>();
+    const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
+      ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
+      .bind(`team:${scope.workspaceId}`, key, key, key).first<{ id: string }>();
     if (!profile) return false;
     return rank[await resolveEmployeeAccess(env, scope.workspaceId, profile.id, scope.userId)] >= rank[required];
   }));

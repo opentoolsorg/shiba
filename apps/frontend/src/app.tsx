@@ -119,7 +119,7 @@ import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
-import { contextForEmployee, taskConversationContext, type TaskConversationContext } from "./task-conversation-context";
+import { contextForEmployee, taskConversationContext, taskConversationStillShown, type TaskConversationContext } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -1775,6 +1775,9 @@ export function App(): React.JSX.Element {
       records: customAgentRecords,
     },
   });
+  useEffect(() => {
+    if (!taskConversationStillShown(mainView, employeeLinkTarget.kind)) setTaskConversation(null);
+  }, [mainView, employeeLinkTarget.kind]);
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -7226,7 +7229,15 @@ export function App(): React.JSX.Element {
                     <>
                     {(() => {
                       const brief = contextForEmployee(taskConversation, teamWorkspaceId, employeeLinkTarget.employee.id);
-                      return brief ? <TaskConversationCard context={brief} onDismiss={() => setTaskConversation(null)} /> : null;
+                      return brief ? (
+                        <TaskConversationCard
+                          context={brief}
+                          onDismiss={() => setTaskConversation(null)}
+                          onStartConversation={
+                            teamWorkspaceId ? () => handleStartAgentThread(employeeLinkTarget.employee).then(() => undefined) : undefined
+                          }
+                        />
+                      ) : null;
                     })()}
                     <EmployeeWorkspace
                       key={employeeLinkTarget.employee.id}

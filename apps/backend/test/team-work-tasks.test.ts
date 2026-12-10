@@ -172,6 +172,33 @@ describe("writable shared Work tasks", () => {
       expect(created.body.task.approvalRequired).toBeUndefined();
     });
 
+    it("projects the same field on every task write response", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const owner = `agent:${profile.id}`;
+      const expected = { ownerId: owner, employeeId: profile.id };
+      const task = (await f.send("POST", "", { title: "Draft", ownerId: owner })).body.task;
+      const patched = await f.send("PATCH", `/${task.id}`, { patch: { priority: "high" } });
+      expect(patched.body.task.ownerConversation).toEqual(expected);
+      const commented = await f.send("POST", `/${task.id}/comments`, { text: "hi" });
+      expect(commented.body.task.ownerConversation).toEqual(expected);
+      const review = (await f.send("POST", "", { title: "Review", ownerId: owner, reviewerId: humanActorId(MEMBER), status: "in-review" })).body.task;
+      const decided = await f.send("POST", `/${review.id}/decision`, { decision: "approve" });
+      expect(decided.body.task.ownerConversation).toEqual(expected);
+      const archived = await f.send("POST", `/${task.id}/archive`, {});
+      expect(archived.body.task.ownerConversation).toEqual(expected);
+    });
+
+    it("hides the field on write responses for a view-only member", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const owner = `agent:${profile.id}`;
+      await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "everyone", level: "view" });
+      const task = (await f.send("POST", "", { title: "Draft", ownerId: owner })).body.task;
+      expect(task.ownerConversation).toBeUndefined();
+      expect((await f.send("POST", `/${task.id}/comments`, { text: "hi" })).body.task.ownerConversation).toBeUndefined();
+    });
+
     it("resolves a slug owner to the employee id", async () => {
       const f = await fixture();
       const profile = await hire(f);

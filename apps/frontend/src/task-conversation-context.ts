@@ -37,3 +37,8 @@ export function contextForEmployee(
 ): TaskConversationContext | null {
   return context && context.workspaceId === workspaceId && context.employeeId === employeeId ? context : null;
 }
+
+/** The brief lives only while an employee page opened from a task is on screen: closing it, going back, or leaving the Employees view drops it. */
+export function taskConversationStillShown(view: string, employeeTargetKind: string): boolean {
+  return view === "custom-agents" && employeeTargetKind !== "none";
+}
