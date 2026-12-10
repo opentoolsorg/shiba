@@ -26,9 +26,9 @@ const TextAlignWithoutShortcuts = TextAlign.extend({
 
 export function noteEditorExtensions() {
   return [
-    StarterKit.configure({ code: false, link: false }),
+    StarterKit.configure({ code: false, link: false, trailingNode: false }),
     InlineCode,
-    Placeholder.configure({ placeholder: "Write something, or press '/' for commands…" }),
+    Placeholder.configure({ placeholder: "Write something, or press '/' for commands…", includeChildren: true }),
     TextAlignWithoutShortcuts.configure({ types: ["heading", "paragraph"] }),
     TaskList,
     TaskItem.configure({ nested: true }),
