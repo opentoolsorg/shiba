@@ -169,9 +169,14 @@ export interface CustomAgentsViewProps {
     employeeId: string;
     onCancel: () => void;
     onSave: (employee: CustomAgentWire) => void;
+    /** Leaves the editor and opens the hire form, after any unsaved draft is settled. */
+    onHire: () => void;
   };
   /** Increment to open the hire form from outside (the Agents panel's + button). */
   newAgentRequest?: number;
+  /** Opens the hire form on mount, for a hire that was waiting on the page editor closing. */
+  initialHire?: boolean;
+  onInitialHireApplied?: () => void;
   draftScope?: string;
   workspaceId?: string;
   workspaceRole?: TeamWorkspaceRole;
@@ -215,6 +220,8 @@ function ScopedCustomAgentsView({
   onInitialAgentApplied,
   pageEditor,
   newAgentRequest = 0,
+  initialHire = false,
+  onInitialHireApplied,
   draftScope,
   workspaceId,
   workspaceRole,
@@ -231,6 +238,9 @@ function ScopedCustomAgentsView({
     return () => { alive.current = false; };
   }, []);
   const [agents, setAgents] = useState<CustomAgentWire[] | null>(null);
+  /** What the form held when this editor opened; a different value means an unsaved draft. */
+  const openedForm = useRef<string | null>(null);
+  const draftIsUnsaved = () => openedForm.current !== null && JSON.stringify(form) !== openedForm.current;
   const [callerLevels, setCallerLevels] = useState<Record<string, EmployeeAccessLevel>>({});
   const canManage = (id: string) => !workspaceId || callerLevels[id] === "manage";
   useEffect(() => {
@@ -457,6 +467,7 @@ function ScopedCustomAgentsView({
     setExpectedVersion(undefined);
     setEditingConfig(null);
     setConflict(false);
+    openedForm.current = null;
   };
 
   const cancelForm = () => {
@@ -478,7 +489,7 @@ function ScopedCustomAgentsView({
     setExpectedVersion(agent.version);
     setEditingConfig(agent.config);
     setConflict(false);
-    setForm({
+    const nextForm = {
       slug: agent.slug,
       name: agent.config.name,
       emoji: agent.config.emoji ?? "",
@@ -501,7 +512,9 @@ function ScopedCustomAgentsView({
       slackIdentity: agent.config.channelIdentities?.slack ?? "",
       discordIdentity: agent.config.channelIdentities?.discord ?? "",
       emailIdentity: agent.config.channelIdentities?.email ?? "",
-    });
+    };
+    setForm(nextForm);
+    openedForm.current = JSON.stringify(nextForm);
   };
 
   /** Hire employee: the form opens on its own screen, at its top, with Name focused. */
@@ -538,16 +551,35 @@ function ScopedCustomAgentsView({
     if (!pageEditor) onInitialAgentApplied?.();
   }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId, pageEditor]);
 
+  const appliedInitialHire = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the request is read once on mount
+  useEffect(() => {
+    if (!initialHire || appliedInitialHire.current) return;
+    appliedInitialHire.current = true;
+    openHireForm();
+    onInitialHireApplied?.();
+  }, [initialHire]);
+
   const handledNewAgentRequest = useRef(newAgentRequest);
   // resetForm/focusName only set component state; the request counter is the sole trigger.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (newAgentRequest === handledNewAgentRequest.current) return;
     handledNewAgentRequest.current = newAgentRequest;
-    // The editor owns the screen: leave it first so the hire form cannot open on
-    // top of an edit whose save would then have no page to return to.
-    if (pageEditor) { pageEditor.onCancel(); return; }
-    openHireForm();
+    if (!pageEditor) { openHireForm(); return; }
+    // The editor owns the screen, so a hire request leaves it. An unsaved draft is
+    // the reader's to keep: ask before it goes, and only then open the hire form.
+    if (!draftIsUnsaved()) { pageEditor.onHire(); return; }
+    void (async () => {
+      const discard = await confirmAction({
+        title: "Discard unsaved changes?",
+        description: "The edits you made to this employee are not saved. Opening the hire form discards them.",
+        confirmLabel: "Discard and open hire form",
+        cancelLabel: "Keep editing",
+      });
+      if (!discard || !isActive()) return;
+      pageEditor.onHire();
+    })();
   }, [newAgentRequest]);
 
 

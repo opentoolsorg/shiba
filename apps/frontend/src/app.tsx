@@ -734,6 +734,8 @@ export function App(): React.JSX.Element {
   };
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
+  /** Set when the rail asked to hire from inside the page editor; the form opens once the editor is gone. */
+  const [hireAfterEdit, setHireAfterEdit] = useState(false);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
     employeeId: string;
@@ -5035,8 +5037,10 @@ export function App(): React.JSX.Element {
         onOpenRoster={() => openView("custom-agents")}
         rosterActive={mainView === "custom-agents"}
         onNewAgent={() => {
+          // The page editor owns the address while it is open: it has to settle any
+          // unsaved draft before the roster can show the hire form.
+          if (!pageEditorId) openView("custom-agents");
           setNewAgentRequest((request) => request + 1);
-          openView("custom-agents");
         }}
       />
     );
@@ -7371,7 +7375,15 @@ export function App(): React.JSX.Element {
                       onSave: (saved) => {
                         if (employeeRoute.finishEdit()) applyCustomAgentRecord(saved);
                       },
+                      onHire: () => {
+                        // Leave the page and its editor entry so the roster can show the
+                        // hire form; Back still returns to the employee page underneath.
+                        employeeRoute.close("replace");
+                        setHireAfterEdit(true);
+                      },
                     } : undefined}
+                    initialHire={hireAfterEdit}
+                    onInitialHireApplied={() => setHireAfterEdit(false)}
                     newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={

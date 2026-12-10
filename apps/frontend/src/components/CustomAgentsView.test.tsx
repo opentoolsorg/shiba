@@ -117,17 +117,59 @@ describe("CustomAgentsView", () => {
     expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("leaves the page editor before opening a hire requested from the rail", async () => {
+  const pageEditorFixture = () => {
     const employee: CustomAgentWire = { id: "page-1", slug: "page-editor", version: 1, config: { name: "Page editor", instructions: "Edit me.", harness: "opencode" } };
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [employee] })));
+    return employee;
+  };
+
+  it("hands a clean editor's hire request straight to the page", async () => {
+    const employee = pageEditorFixture();
     const onCancel = vi.fn();
-    const onSave = vi.fn();
-    const view = render(<CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave }} />);
+    const onHire = vi.fn();
+    const view = render(<><CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave: vi.fn(), onHire }} /><ConfirmHost /></>);
     await screen.findByRole("textbox", { name: "Name" });
-    view.rerender(<CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave }} newAgentRequest={1} />);
-    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
-    expect(onSave).not.toHaveBeenCalled();
+    view.rerender(<><CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave: vi.fn(), onHire }} newAgentRequest={1} /><ConfirmHost /></>);
+    await waitFor(() => expect(onHire).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("asks before discarding an unsaved draft and keeps editing when the reader declines", async () => {
+    const employee = pageEditorFixture();
+    const onHire = vi.fn();
+    const props = { employeeId: employee.id, onCancel: vi.fn(), onSave: vi.fn(), onHire };
+    const view = render(<><CustomAgentsView pageEditor={props} /><ConfirmHost /></>);
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Unsaved name" } });
+    view.rerender(<><CustomAgentsView pageEditor={props} newAgentRequest={1} /><ConfirmHost /></>);
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("Discard unsaved changes?")).toBeTruthy();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onHire).not.toHaveBeenCalled();
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Unsaved name");
+  });
+
+  it("opens the hire form once the reader confirms discarding the draft", async () => {
+    const employee = pageEditorFixture();
+    const onHire = vi.fn();
+    const props = { employeeId: employee.id, onCancel: vi.fn(), onSave: vi.fn(), onHire };
+    const view = render(<><CustomAgentsView pageEditor={props} /><ConfirmHost /></>);
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Unsaved name" } });
+    view.rerender(<><CustomAgentsView pageEditor={props} newAgentRequest={1} /><ConfirmHost /></>);
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Discard and open hire form" }));
+    await waitFor(() => expect(onHire).toHaveBeenCalledTimes(1));
+  });
+
+  it("opens the hire form on mount when the page hands it a pending hire", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
+    const onInitialHireApplied = vi.fn();
+    render(<CustomAgentsView initialHire onInitialHireApplied={onInitialHireApplied} />);
+    expect(await screen.findByRole("button", { name: "Create employee" })).toBeTruthy();
+    expect(onInitialHireApplied).toHaveBeenCalledTimes(1);
   });
 
   it("brings the name field into focus for Hire employee and look starters", async () => {
