@@ -17,6 +17,7 @@ import {
 import { MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
 import { useCollaborationRoomRealtime } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
+import { chainSummary, describeHandoffChain, handoffsLeftLabel } from "./collab/handoff-chain";
 import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
 import { MessageCards } from "./collab/MessageCards";
 import { MessageList } from "./collab/MessageList";
@@ -2403,11 +2404,14 @@ function ScopedCollaborationView({
                         >
                           <option value="">New task handoff</option>
                           {parentUnavailable && <option value={parentHandoffId} disabled>Selected handoff can no longer be continued</option>}
-                          {parentHandoffs.map((handoff) => (
-                            <option key={handoff.handoffId} value={handoff.handoffId}>
-                              Continue {handoff.handoffId.slice(-8)} · depth {handoff.depth}
-                            </option>
-                          ))}
+                          {parentHandoffs.map((handoff) => {
+                            const chain = describeHandoffChain(detail?.handoffs ?? [], handoff.handoffId, members);
+                            return (
+                              <option key={handoff.handoffId} value={handoff.handoffId}>
+                                Continue {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
+                              </option>
+                            );
+                          })}
                         </select>
                         <select
                           aria-label="Handoff recipient"
@@ -2447,13 +2451,13 @@ function ScopedCollaborationView({
                               <span>{handoff.status}</span>
                             </div>
                             <p className="mt-1 break-words text-[var(--ink-2)]">
-                              {members.find((member) => member.actorId === handoff.senderActorId)?.displayName ?? handoff.senderActorId}
-                              {" handed to @"}{members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? handoff.recipientActorId}
+                              {members.find((member) => member.actorId === handoff.senderActorId)?.displayName ?? "Former member"}
+                              {" handed to @"}{members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}
                             </p>
                             {handoff.humanRequest && (
                               <div className="my-2 border-t border-[var(--line)] pt-2">
                                 <p className="font-semibold">Human assignment</p>
-                                <p className="mt-1 break-words">Assigned to {members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? handoff.recipientActorId}</p>
+                                <p className="mt-1 break-words">Assigned to {members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}</p>
                                 <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap break-words">{handoff.humanRequest.instructions}</p></section>
                                 <p className="mt-1 break-words text-[var(--ink-2)]">Requested by {handoff.humanRequest.requestedByUserId} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
                                 {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap break-words">{handoff.humanRequest.task}</p></details>}
@@ -2461,9 +2465,21 @@ function ScopedCollaborationView({
                               </div>
                             )}
                             {handoff.execution?.unavailable && !handoff.approvalId && <p className="my-2 text-[var(--ink-2)]">Assignment context is unavailable. A source or membership changed.</p>}
-                            <p className="mt-1 text-[var(--ink-2)]">
-                              Depth {handoff.depth} · {handoff.currentRootBudget ?? 0} handoffs left in this chain
-                            </p>
+                            {(() => {
+                              const chain = describeHandoffChain(detail.handoffs, handoff.handoffId, members);
+                              return (
+                                <div className="mt-1 text-[var(--ink-2)]">
+                                  <ol aria-label="Handoff chain" className="flex flex-col gap-0.5">
+                                    {chain.hops.map((hop, index) => (
+                                      <li key={hop.handoffId} className="break-words">
+                                        {index + 1}. {hop.from.name} ({hop.from.kind}) → {hop.to.name} ({hop.to.kind}) · {hop.status}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  <p className="mt-0.5">{handoffsLeftLabel(chain.left)} in this chain · a person sends each handoff</p>
+                                </div>
+                              );
+                            })()}
                             {handoff.approvalId && (
                               <div className="mt-1 border-t border-[var(--line)] pt-1">
                                 <p>Approval: {handoff.execution?.approvalStatus ?? "unknown"}</p>
