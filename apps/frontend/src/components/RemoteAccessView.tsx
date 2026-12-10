@@ -335,7 +335,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
           </section>
 
           <section aria-labelledby="computers-heading" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between pb-1 border-b border-[var(--border-1)]">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-1 border-b border-[var(--border-1)]">
               <h3 id="computers-heading" className="text-sm font-semibold text-[var(--fg)]">Computers</h3>
               <span className="text-xs font-mono text-[var(--muted-foreground-1)]">
                 {computers.length + sharedItems.length + browserItems.length} listed · paired machines refresh every {POLL_MS / 1000}s
