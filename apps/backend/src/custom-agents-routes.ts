@@ -352,18 +352,19 @@ export async function handleCustomAgents(
         : await listCustomAgents(env, auth.orgId);
     const workspaceId =
       auth.workspace?.workspaceId ?? /^team:(ws_[a-f0-9]{24})$/.exec(auth.orgId)?.[1];
+    const callerId = auth.principal?.principal ?? auth.workspace?.userId;
     const visible = workspaceId
-      ? await visibleEmployees(
-          env,
-          workspaceId,
-          auth.principal?.principal ?? auth.workspace!.userId,
-          agents,
-        )
+      ? await visibleEmployees(env, workspaceId, callerId!, agents)
       : agents;
-    return Response.json(
-      { ok: true, agents: visible.map(publicAgent) },
-      { headers: { "cache-control": "no-store" } },
-    );
+    const listed = workspaceId
+      ? await Promise.all(
+          visible.map(async (agent) => ({
+            ...publicAgent(agent),
+            access: await resolveEmployeeAccess(env, workspaceId, agent.id, callerId!),
+          })),
+        )
+      : visible.map(publicAgent);
+    return Response.json({ ok: true, agents: listed }, { headers: { "cache-control": "no-store" } });
   }
 
   if (!agentId && request.method === "POST") {

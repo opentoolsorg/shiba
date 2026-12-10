@@ -185,6 +185,7 @@ interface EmployeeProfile {
   id: string;
   version: number;
   slug: string;
+  access?: "none" | "view" | "chat" | "manage";
   config: { name: string; emoji?: string; defaultRepoUrl?: string };
 }
 
@@ -1129,7 +1130,9 @@ function ScopedCollaborationView({
     (member) => member.role === "owner" && member.userId === detail?.currentUserId,
   );
 
-  const mutate = async (operation: () => Promise<unknown>) => {
+  const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
+
+  const mutate = async (operation: () => Promise<unknown>, refusal?: (cause: unknown) => string | null) => {
     const operationRoomId = activeRoomId;
     setBusy(true);
     setError("");
@@ -1138,7 +1141,11 @@ function ScopedCollaborationView({
       if (activeRoomRef.current === operationRoomId) await refresh(operationRoomId);
     } catch (cause) {
       if (activeRoomRef.current !== operationRoomId) return;
-      if (isMembershipLost(cause)) {
+      const refused = refusal?.(cause) ?? null;
+      if (refused) {
+        setError(refused);
+        setRetryableError(false);
+      } else if (isMembershipLost(cause)) {
         loseRoomAccess(operationRoomId);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -1218,12 +1225,18 @@ function ScopedCollaborationView({
     if (!activeRoomId || !selectedProfileId) return;
     const profile = profiles.find((item) => item.id === selectedProfileId);
     if (!profile) return;
-    void mutate(async () => {
-      await api(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
-        request("POST", { profileId: profile.id, profileVersion: profile.version }),
-      );
-    });
+    void mutate(
+      async () => {
+        await api(
+          `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
+          request("POST", { profileId: profile.id, profileVersion: profile.version }),
+        );
+      },
+      (cause) =>
+        cause instanceof CollaborationApiError && (cause.status === 403 || cause.status === 404)
+          ? "You can't add this employee."
+          : null,
+    );
   };
 
   const linkSlackSource = () => {
@@ -2006,7 +2019,7 @@ function ScopedCollaborationView({
                             className="min-h-11 min-w-0 flex-1 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
                           >
                             <option value="">Select employee</option>
-                            {profiles.map((profile) => (
+                            {addableProfiles.map((profile) => (
                               <option key={profile.id} value={profile.id}>
                                 {profile.config.emoji ? `${profile.config.emoji} ` : ""}
                                 {profile.config.name} · v{profile.version}
