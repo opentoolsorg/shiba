@@ -112,6 +112,29 @@ the author to approve it. Apply the same scrutiny to changing the
 serializer/projection, shrinking a fixture, or removing a row; each can make
 the gate easier to pass. The gate doesn't regenerate or waive budgets.
 
+### Employee notes and workspace task tools (2026-12-10)
+
+Measured base `da850f16` against the employee notes and task tools change
+`f12026b6` with the fixture serializer unchanged. The change adds seven tools
+to the built-in MCP surface (`notes_list`, `notes_read`, `notes_write`,
+`tasks_list`, `tasks_create`, `tasks_update`, `tasks_comment`) so a token
+principal with the matching scope can discover them the same way it discovers
+`knowledge_search`. The task patch schema dominates the delta: `tasks_update`
+measures 1594 bytes and `tasks_create` 1452, because both accept the full
+board field set as a strict object. Splitting or duplicating those schemas
+would make the two write tools disagree about the same task shape, and the
+requests carry their own `tasks:read` / `tasks:write` scopes, so the rows below
+grow instead.
+
+| Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
+| --- | ---: | ---: | --- |
+| `mcp-legacy-all` tools | 39994 / 42400 | 47626 / 50500 | seven employee notes and task schemas |
+| `mcp-modern-all` tools | 39994 / 42400 | 47626 / 50500 | same MCP discovery surface |
+
+The new ceiling keeps roughly 6% headroom over the measured fixture. Future
+work should prefer a shared compact task patch schema or lazy exposure after a
+board lookup over raising these rows again.
+
 ### Placement-aware computer tools and serialized run steps (2026-11-29)
 
 Measured integration base `c7ab571b` against the combined computer-use

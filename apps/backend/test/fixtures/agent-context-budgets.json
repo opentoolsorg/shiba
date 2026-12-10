@@ -60,13 +60,13 @@
     "carrier": 3320
   },
   "mcp-legacy-all": {
-    "tools": 42400
+    "tools": 50500
   },
   "mcp-legacy-read-runs": {
     "tools": 1040
   },
   "mcp-modern-all": {
-    "tools": 42400
+    "tools": 50500
   },
   "mcp-modern-read-runs": {
     "tools": 1040
