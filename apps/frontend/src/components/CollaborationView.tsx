@@ -20,8 +20,10 @@ import { NotificationsPanel } from "./notifications/NotificationsPanel";
 import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
 import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
 import { MessageCards } from "./collab/MessageCards";
+import { MessageBody } from "./collab/MessageBody";
 import { MessageList } from "./collab/MessageList";
 import { MessageRow } from "./collab/MessageRow";
+import { OwnMessageActions, useLongPress } from "./collab/OwnMessageActions";
 import { OwnerChip } from "./collab/OwnerChip";
 import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
 import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/PresenceStack";
@@ -29,6 +31,7 @@ import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplet
 import { RoomRail } from "./collab/RoomRail";
 import { ThreadPane } from "./collab/ThreadPane";
 import { ToolbarControlButton, ToolbarRoot } from "./ui/Controls";
+import { confirmAction } from "./ui/ConfirmDialog";
 import { EmptyState } from "./ui/EmptyState";
 import { primaryButtonClass } from "./ui/button-classes";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
@@ -91,6 +94,9 @@ interface Message {
   threadRootId?: string | null;
   messageKind?: string;
   payloadJson?: string | null;
+  editedAt?: number;
+  deletedAt?: number;
+  mirroredFrom?: "slack" | "teams";
   sourceRunId?: string;
   sourceHandoffId?: string;
   sourceArtifactRefs?: Array<{
@@ -226,11 +232,12 @@ async function collaborationApi<T>(path: string, init?: RequestInit): Promise<T>
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
-  const payload = (await response.json().catch(() => ({}))) as T & { error?: string };
+  const payload = (await response.json().catch(() => ({}))) as T & { error?: string; code?: string };
   if (!response.ok)
     throw new CollaborationApiError(
       response.status,
       payload.error ?? `Request failed (${response.status})`,
+      payload.code,
     );
   return payload;
 }
@@ -239,6 +246,7 @@ class CollaborationApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
     this.name = "CollaborationApiError";
@@ -558,6 +566,13 @@ function ScopedCollaborationView({
   const [presence, setPresence] = useState<Array<{ actorId: string; label: string; state: PresenceState }>>([]);
   const [roomOwner, setRoomOwner] = useState("");
   const [openThreadId, setOpenThreadId] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [actionsMenuId, setActionsMenuId] = useState<string | null>(null);
+  const editBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (editingMessageId) editBox.current?.focus();
+  }, [editingMessageId]);
   const [roomTitle, setRoomTitle] = useState("");
   const [roomVisibility, setRoomVisibility] = useState<"private" | "shared">("private");
   const [inviteUserId, setInviteUserId] = useState("");
@@ -1302,6 +1317,61 @@ function ScopedCollaborationView({
     });
   };
 
+  const messageChangeRefusal = (cause: unknown) =>
+    cause instanceof CollaborationApiError && cause.code && ["mirrored", "not-editable", "not-author", "deleted"].includes(cause.code)
+      ? cause.message
+      : null;
+
+  const startEditingMessage = (item: Message) => {
+    setActionsMenuId(null);
+    setEditingMessageId(item.messageId);
+    setEditDraft(item.body);
+  };
+
+  const stopEditingMessage = () => {
+    setEditingMessageId(null);
+    setEditDraft("");
+  };
+
+  const saveEditedMessage = (messageId: string) => {
+    if (!activeRoomId || !editDraft.trim()) return;
+    const body = editDraft;
+    void mutate(async () => {
+      await api(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ body }),
+      });
+      stopEditingMessage();
+    }, messageChangeRefusal);
+  };
+
+  const deleteOwnMessage = async (messageId: string) => {
+    setActionsMenuId(null);
+    if (!activeRoomId) return;
+    const confirmed = await confirmAction({
+      title: "Delete this message?",
+      description: "It stays in the conversation as a deleted message for everyone in the room. This can't be undone.",
+      confirmLabel: "Delete message",
+    });
+    if (!confirmed) return;
+    void mutate(async () => {
+      await api(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, { method: "DELETE" });
+      if (editingMessageId === messageId) stopEditingMessage();
+    }, messageChangeRefusal);
+  };
+
+  const canChangeMessage = (item: Message) =>
+    Boolean(detail) &&
+    item.senderKind === "human" &&
+    item.senderUserId === detail?.currentUserId &&
+    !item.deletedAt &&
+    !item.mirroredFrom &&
+    !item.sourceSlackEventId &&
+    !item.sourceRunId &&
+    !item.sourceHandoffId &&
+    (!item.messageKind || item.messageKind === "text") &&
+    !pendingMessages.some((pending) => pending.messageId === item.messageId);
+
   const followMessageThread = (messageId: string) => {
     if (!activeRoomId) return;
     void mutate(async () => {
@@ -1643,7 +1713,7 @@ function ScopedCollaborationView({
                     ) : null}
                     <MessageList>
                       {[...detail.messages, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !detail.messages.some((saved) => saved.messageId === item.messageId))].map((item) => (
-                        <MessageRow key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"}>
+                        <MessageRow key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"} onLongPress={canChangeMessage(item) ? () => setActionsMenuId(item.messageId) : undefined}>
                           {pendingMessages.some((pending) => pending.messageId === item.messageId) ? <span role="status" className="text-xs text-[var(--ink-2)]">Sending…</span> : null}
                           <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-[var(--ink-2)]">
                             <span className="font-semibold text-[var(--ink)]">
@@ -1672,7 +1742,46 @@ function ScopedCollaborationView({
                               {new Date(item.createdAt).toLocaleString()}
                             </time>
                           </div>
-                          <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
+                          {editingMessageId === item.messageId ? (
+                            <form
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                saveEditedMessage(item.messageId);
+                              }}
+                              className="space-y-2"
+                            >
+                              <textarea
+                                aria-label="Edit message text"
+                                ref={editBox}
+                                value={editDraft}
+                                maxLength={5000}
+                                rows={3}
+                                onChange={(event) => setEditDraft(event.target.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Escape") stopEditingMessage();
+                                }}
+                                className="w-full min-w-0 resize-y rounded-none border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="submit"
+                                  disabled={busy || !editDraft.trim() || editDraft.trim() === item.body}
+                                  className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)] disabled:opacity-50"
+                                >
+                                  Save edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={stopEditingMessage}
+                                  className="min-h-11 px-3 text-[12px] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+                                >
+                                  Cancel edit
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <MessageBody body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
+                          )}
                           {(item.attachments ?? []).length > 0 ? (
                             <ul aria-label="Attachments" className="mt-2 space-y-1 border border-[var(--line)] bg-[var(--panel-2)] p-2">
                               {(item.attachments ?? []).map((attachment) => (
@@ -1710,60 +1819,78 @@ function ScopedCollaborationView({
                               Open thread
                             </button>
                           ) : null}
-                          <ToolbarRoot
-                            aria-label="Message actions"
-                            className="mt-2 flex-wrap gap-1 border-t border-[var(--line)] pt-2"
-                          >
-                            <ToolbarControlButton
-                              disabled={busy}
-                              onClick={() => reactToMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
+                          {!item.deletedAt && (
+                            <>
+                            <ToolbarRoot
+                              aria-label="Message actions"
+                              className="mt-2 flex-wrap gap-1 border-t border-[var(--line)] pt-2"
                             >
-                              React
-                            </ToolbarControlButton>
-                            <ToolbarControlButton
-                              disabled={busy}
-                              onClick={() => pinMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
-                            >
-                              Pin
-                            </ToolbarControlButton>
-                            <ToolbarControlButton
-                              disabled={busy}
-                              onClick={() => saveMessage(item.messageId)}
-                              className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
-                            >
-                              Save
-                            </ToolbarControlButton>
-                            <ToolbarControlButton
-                              disabled={busy}
-                              onClick={() => followMessageThread(item.messageId)}
-                              className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
-                            >
-                              Follow thread
-                            </ToolbarControlButton>
-                          </ToolbarRoot>
-                          <label className="mt-2 flex min-h-11 items-center gap-2 text-[12px] text-[var(--ink-2)]">
-                            <input
-                              type="checkbox"
-                              aria-label={`Include message in next handoff: ${item.body.slice(0, 80)}`}
-                              checked={selectedMessageIds.includes(item.messageId)}
-                              disabled={
-                                busy ||
-                                (!selectedMessageIds.includes(item.messageId) &&
-                                  selectedMessageIds.length >= 12)
-                              }
-                              onChange={(event) => {
-                                setSelectedMessageIds((current) =>
-                                  event.target.checked
-                                    ? [...current, item.messageId]
-                                    : current.filter((id) => id !== item.messageId),
-                                );
-                                setHandoffRequestId("");
-                              }}
-                            />
-                            Include in next handoff
-                          </label>
+                              <ToolbarControlButton
+                                disabled={busy}
+                                onClick={() => reactToMessage(item.messageId)}
+                                className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
+                              >
+                                React
+                              </ToolbarControlButton>
+                              <ToolbarControlButton
+                                disabled={busy}
+                                onClick={() => pinMessage(item.messageId)}
+                                className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
+                              >
+                                Pin
+                              </ToolbarControlButton>
+                              <ToolbarControlButton
+                                disabled={busy}
+                                onClick={() => saveMessage(item.messageId)}
+                                className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
+                              >
+                                Save
+                              </ToolbarControlButton>
+                              <ToolbarControlButton
+                                disabled={busy}
+                                onClick={() => followMessageThread(item.messageId)}
+                                className="min-h-11 px-2 text-[12px] underline disabled:opacity-50"
+                              >
+                                Follow thread
+                              </ToolbarControlButton>
+                              {canChangeMessage(item) ? (
+                                <OwnMessageActions
+                                  open={actionsMenuId === item.messageId}
+                                  onOpenChange={(open) => setActionsMenuId(open ? item.messageId : null)}
+                                  disabled={busy}
+                                  onEdit={() => startEditingMessage(item)}
+                                  onDelete={() => void deleteOwnMessage(item.messageId)}
+                                />
+                              ) : null}
+                            </ToolbarRoot>
+                            <label className="mt-2 flex min-h-11 items-center gap-2 text-[12px] text-[var(--ink-2)]">
+                              <input
+                                type="checkbox"
+                                aria-label={`Include message in next handoff: ${item.body.slice(0, 80)}`}
+                                checked={selectedMessageIds.includes(item.messageId)}
+                                disabled={
+                                  busy ||
+                                  (!selectedMessageIds.includes(item.messageId) &&
+                                    selectedMessageIds.length >= 12)
+                                }
+                                onChange={(event) => {
+                                  setSelectedMessageIds((current) =>
+                                    event.target.checked
+                                      ? [...current, item.messageId]
+                                      : current.filter((id) => id !== item.messageId),
+                                  );
+                                  setHandoffRequestId("");
+                                }}
+                              />
+                              Include in next handoff
+                            </label>
+                            {item.mirroredFrom ? (
+                              <p className="mt-2 text-[12px] text-[var(--ink-2)]">
+                                Mirrored from {item.mirroredFrom === "teams" ? "Teams" : "Slack"}. Edit or delete it there; it can't be changed here.
+                              </p>
+                            ) : null}
+                            </>
+                          )}
                           {item.sourceRunId && (
                             <div className="mt-2 border-t border-[var(--line)] pt-2 text-[12px]">
                               <p>Completed run: {item.sourceRunId}</p>
@@ -1814,6 +1941,7 @@ function ScopedCollaborationView({
                           )}
                           {item.senderKind === "human" &&
                             item.senderUserId === detail.currentUserId &&
+                            !item.deletedAt &&
                             !item.sourceSlackEventId &&
                             !item.sourceRunId &&
                             (detail.slackLinks ?? [])
@@ -1845,7 +1973,7 @@ function ScopedCollaborationView({
                       <ThreadPane title="Thread">
                         <button type="button" className="min-h-11 self-start text-xs underline" onClick={() => setOpenThreadId("")}>Close thread</button>
                         {detail.messages.filter((item) => item.threadRootId === openThreadId).map((item) => (
-                          <p key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} className="text-sm">{item.body}</p>
+                          <MessageBody key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
                         ))}
                         {detail.messages.every((item) => item.threadRootId !== openThreadId) ? (
                           <p className="text-xs text-[var(--ink-2)]">No replies yet.</p>

@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- People can edit or delete their own plain-text room messages. Edited messages show an "edited" marker, deleted ones stay as a visible tombstone, and messages mirrored in from Slack or Teams say they can only be changed in the source app. `PATCH` and `DELETE /api/collaboration/rooms/:roomId/messages/:messageId` answer 403 to anyone but the author and re-check room and workspace membership inside the write. Desktop shows inline Edit and Delete; mobile uses an overflow menu or a long press. Needs migration 0092.
 - Employee profiles show reporting links and workspace ownership, and the roster can filter by department. A saved manager who is no longer visible is marked unavailable.
 - Managers can revoke one of their own shared-account grants from the employee page after confirming. The new `POST /api/workspace-integrations/grants/:grantId/revoke` checks the grant's id and version, so a grant that changed answers 409 and nothing is revoked. The MCP section also says whether a granted tool is Off, on an unhealthy server or unreviewed, and a paused run's Connect card links to the employee's app grants.
 - The employee page's Tools tab lists the reviewed MCP tools already granted to

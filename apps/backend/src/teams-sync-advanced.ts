@@ -1061,7 +1061,7 @@ export async function ingestTeamsDmMessage(env: Db, dmLinkId: string, externalMe
     const roomMessageId = String(mapped.message_id);
     if (mapped.deleted_at === null) {
       await env.AGENT_AUDIT.batch([
-        env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, tenantId, workspaceId, roomMessageId),
+        env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, now, tenantId, workspaceId, roomMessageId),
         env.AGENT_AUDIT.prepare("UPDATE sync_message_map SET deleted_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider='teams' AND external_channel_id=? AND external_message_id=?").bind(
           now,
           now,
@@ -1092,7 +1092,7 @@ export async function ingestTeamsDmMessage(env: Db, dmLinkId: string, externalMe
     const editedAt = externalMessage.lastEditedDateTime ? millis(externalMessage.lastEditedDateTime, now) : now;
     let changed = false;
     if (current && current.body !== body) {
-      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
         .bind(body, editedAt, tenantId, workspaceId, roomMessageId)
         .run();
       changed = true;
