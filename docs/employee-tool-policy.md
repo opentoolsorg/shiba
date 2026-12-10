@@ -8,6 +8,14 @@ Available actions are intentionally limited to:
 - `run_status`: read the status of a listed run ID.
 - `queue_run`: request a coding run for a listed repository URL; each exact argument payload requires approval.
 - `send_email`: request a send from a listed mailbox; each exact argument payload requires approval.
+- `notes_list`, `notes_read`: list and read notes the acting member can already read (`knowledge:read`). Personal notes stay creator-only, so a personal note of another member is never returned or readable, including when the employee acts in a shared room.
+- `notes_write`: replace one note's markdown with the `expectedVersion` the employee read (`knowledge:write`). Default level Ask; each exact payload requires approval.
+- `tasks_list`: list the team workspace's shared task board (`tasks:read`). Team workspaces only, and the acting member must hold an active membership.
+- `tasks_create`, `tasks_update`, `tasks_comment`: create, update and comment on a workspace task (`tasks:write`). Default level Ask; each exact payload requires approval. Assigning a task to `agent:<employeeId>` or a human member only records the owner string — it never starts a run, sandbox, approval-to-run or notification.
+
+Notes and task actions are workspace-scoped: the policy grants the acting workspace as the exact resource, and each call then re-checks the specific note (`canAccessKnowledgeResource`) or task board membership. A task write reuses the Work route's membership rule, including its reviewer-only closure and its membership-version fence on the store write.
+
+A stale `notes_write` version returns the notes store's own 409 (`note_version_conflict`) and writes nothing: no new error type, no partial write, and no silent retry with the current version. The employee must re-read the note and retry with the fresh `expectedVersion`, which becomes a new exact-payload approval.
 
 Grants are replaced as one version-checked set and are scoped to the selected employee profile, actor, role, capability and exact resource values. The actor selector includes the authenticated dashboard identity for normal employee chats and active MCP principals for token-authenticated calls. Normal chat execution binds to the user encoded in the verified web-session name and refuses a grant configured for a different actor. Clear all actions and save to revoke the current grants; an explicitly managed empty policy stays deny-all and does not restore broad legacy Code Mode. Profiles that have never had a managed policy retain their legacy workflow. A changed payload, employee version, resource grant, or connection generation does not reuse an earlier approval. The approval page displays the stored payload so the operator can inspect it before deciding.
 
