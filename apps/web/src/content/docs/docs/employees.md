@@ -27,7 +27,7 @@ Use an available [employee template](/docs/templates/) or write custom instructi
 ## Create your employee
 
 1. Open **Agents** and choose a role or start with your own instructions.
-2. Give it a name and unique slug, the short identifier used by Shiba.
+2. Give it a name and unique slug, the short identifier used by Shiba. A slug cannot look like an employee ID (`cag-` followed by 24 hexadecimal characters).
 3. Describe its responsibilities, source requirements, and what it should leave for your review.
 4. Choose an available **Model connection** and review the run settings. A default GitHub repository is optional.
 5. Check **Required deliverables**, the files you expect returned, then select **Create bot**.
