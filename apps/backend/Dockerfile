@@ -32,7 +32,7 @@ RUN set -eux; \
     useradd --system --no-create-home shiba-desktop; \
     command -v Xvfb xdpyinfo openbox xdotool scrot ffmpeg; \
     /opt/chrome-linux64/chrome --version
-COPY --from=docker.io/cloudflare/sandbox:1.0.1 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
+COPY --from=docker.io/cloudflare/sandbox:1.0.3 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 
 # Workspace analysis tools live in a dedicated Python environment. Agent Reach
 # source is pinned and verified. Installing its optional integrations is separate.

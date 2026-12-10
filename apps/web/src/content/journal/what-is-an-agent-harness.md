@@ -1,5 +1,5 @@
 ---
-title: What is an agent harness?
+title: "What is an agent harness? Parts, limits, and how to choose"
 description: An agent harness is the program that runs a model in a loop with tools. Here is what it does, what it does not do, and where Shiba draws the line.
 pubDate: 2026-11-28
 category: guide

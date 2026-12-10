@@ -85,6 +85,17 @@ describe("password reset", () => {
     expect(f.send).toHaveBeenCalledTimes(1);
   });
 
+  it("accepts the dashboard's relative reset target and refuses a loopback dev origin on a deployed site", async () => {
+    const f = fixture(); await bootstrap(f);
+    const loopback = await auth(f, "/api/auth/request-password-reset", { email: owner, redirectTo: "http://localhost:5173/auth/reset" });
+    expect(loopback.status).toBe(403);
+    expect(f.send).not.toHaveBeenCalled();
+    const relative = await auth(f, "/api/auth/request-password-reset", { email: owner, redirectTo: "/auth/reset" });
+    expect(relative.status).toBe(200);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expect(deliveredLink(f).pathname).toBe("/auth/reset");
+  });
+
   it("expired and invalid tokens cannot change the password", async () => {
     const f = fixture(); await bootstrap(f); await forgot(f);
     const token = deliveredLink(f).searchParams.get("token");

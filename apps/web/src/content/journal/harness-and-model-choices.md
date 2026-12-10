@@ -9,10 +9,11 @@ summary: The situation is a per-run choice, the complication is that nobody has 
 
 ![Two glass consoles branching to different holographic model nodes](/blog/harness-and-model-choices.png)
 
-This post is a situation, a complication, and a resolution. It is about how you
-pick a coding harness and model for a run in Shiba, and about why the
-accompanying documentation refuses to tell you which option is faster or
-cheaper.
+In Shiba you pick a coding harness and a model for each run, and a pairing the
+harness does not support is refused on the approval card, before anything
+executes. What the choice does not come with is a verdict: the documentation
+does not say which option is faster or cheaper, because nobody has measured it.
+This post covers the rules for a valid pairing and why the numbers are missing.
 
 Sources: `README.md`, `apps/web/src/content/docs/docs/claude-code.mdx`, and
 `apps/web/src/content/docs/docs/costs.md`. Shiba is a local prototype. No live
@@ -65,10 +66,9 @@ your own account.
 
 ## The complication: the numbers are missing on purpose
 
-Here is the part that is easy to misread. `README.md` says tokens dominate the
-Cloudflare bill, roughly 20 to 40 times the compute cost, so provider choice is
-the lever that matters. That sentence is a rough claim in a README, not a
-measurement.
+Here is the part that is easy to misread. An earlier `README.md` said tokens
+dominate the Cloudflare bill and put a rough multiple on it, so provider choice
+is the lever that matters. That was a rough claim, not a measurement.
 
 `costs.md` takes the number back out. It states that no prices or free-use
 guarantees are given, and that no measured price or end-to-end cloud usage is
@@ -125,3 +125,6 @@ you approve, and read your own account's pricing pages. The repository gives you
 the shape of the choice. It does not give you a winner.
 
 Read next: [what a failed run looks like](/blog/what-a-failed-run-looks-like/).
+For background, see [what an agent harness is](/blog/what-is-an-agent-harness/)
+and the ways of [paying for models](/blog/api-keys-vs-subscriptions/). The
+[Costs docs](/docs/costs/) hold the current limits.

@@ -42,7 +42,7 @@ const searchIcon = renderIconSvg(Search01Icon);
 const description = `Browse ${total} Shiba employee templates, skills, integrations, MCP presets and browser extensions, each with its real status and exact setup steps.`;
 ---
 <MarketingPage
-	title="Marketplace: employee templates, skills, integrations and MCP | Shiba"
+	title="Marketplace: AI employee templates, skills, integrations | Shiba"
 	description={description}
 	path="/marketplace/"
 	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Marketplace', path: '/marketplace/' }]}
@@ -52,7 +52,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 		name: 'Shiba marketplace',
 		url: 'https://tryshiba.dev/marketplace/',
 		description,
-		numberOfItems: total,
+		mainEntity: { '@type': 'ItemList', numberOfItems: total },
 	}}
 >
 	<div class="landing mp">
@@ -428,7 +428,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 		border-radius: 12px;
 		background: var(--surface-elevated);
 		color: var(--foreground);
-		font: 400 15px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		font: 400 16px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
 	}
 	.mp-search input::placeholder { color: var(--muted); }
 	.mp-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
@@ -464,6 +464,8 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 	}
 	.mp-tab[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
 	.mp-count { color: inherit; opacity: 0.6; font-size: 12px; font-weight: 500; }
+	/* Muted label at 60% falls under 4.5:1; the unpressed tab count keeps the full muted color. */
+	.mp-tab:not([aria-pressed='true']) .mp-count { opacity: 1; }
 
 	.mp-filter-rows { display: grid; gap: 12px; }
 	.mp-filter-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 8px; }
@@ -546,7 +548,8 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 		.mp-filter-row { grid-template-columns: 1fr; gap: 4px; }
 		.mp-filter-label { padding-top: 0; }
 		.mp-sort { flex: 1; justify-content: space-between; }
-		.mp-sort select { flex: 1; }
+		.mp-sort select { flex: 1; font-size: 16px; }
+		.mp-tabs { flex-wrap: wrap; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mp-tab, .mp-chip-btn, .mp-feature { transition: none; }

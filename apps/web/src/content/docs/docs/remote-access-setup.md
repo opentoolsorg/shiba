@@ -3,7 +3,7 @@ title: Remote access setup reference
 description: Operator configuration, command-line pairing, and local desktop troubleshooting.
 ---
 
-This page is for the person setting up Shiba or diagnosing a connected computer. To pair an already configured installation, use the [Remote access guide](/docs/remote-access/).
+This page is for the person setting up Shiba or diagnosing a connected computer. To pair an already configured installation, use the [Remote access guide](/docs/remote-access/). For the desktop app window, tray, and notifications, use [Desktop app](/docs/desktop/).
 
 ## Turn it on
 
@@ -123,58 +123,15 @@ Things revocation does not do:
 
 ## Desktop app
 
-Shiba Desktop (macOS only) wraps the same dashboard in an app and adds one-click pairing. It only makes outbound calls and adds no approval path: local runs still need the approval card in the dashboard.
+Shiba Desktop wraps the same dashboard in a desktop window and supervises a local daemon. It adds no approval path: every local run still needs the approval card in the dashboard. The operator facts to know are these:
 
-### Install
+- The app never mints a pairing token. Pair the machine in a browser with **Add computer**, then let the app's daemon take over.
+- If the command-line daemon from the pairing step is still running, the app reports **Another daemon is running** and stops restarting. Stop the CLI daemon, then choose **Retry**.
+- Under the hood the daemon uses `<userData>/logs/main.log` and `daemon.log`. On macOS `<userData>` is `~/Library/Application Support/Shiba`. Each file rotates at 5 MB and keeps one `.1` copy.
+- Other abnormal exits restart the daemon after 1s, 2s, 4s and so on, up to 60s. Five abnormal exits within 10 minutes stop the app restarting it.
+- The harness list can show `agy`. It is listed but cannot run local tasks.
 
-Shiba Desktop is a local macOS prototype. If your operator provides a build, follow their installation instructions. Public signed distribution is not established by these setup notes.
-
-If you build locally with `pnpm --filter @shiba/desktop dist`, the unsigned app is killed at launch on Apple silicon (`Code Signature Invalid`) because the fused binary keeps an invalid signature — re-sign it ad-hoc once:
-
-```sh
-pnpm --filter @shiba/desktop dist:local   # builds, then ad-hoc signs the .app
-```
-
-### First run
-
-The app asks for your Shiba URL, then loads the dashboard. Sign in as usual. Only that origin and your sign-in providers load inside the app; other links open in your browser. **Change Shiba URL…** in the tray menu reopens the prompt.
-
-### Connect this computer
-
-Open **Remote Access** and click **Connect this computer**. The app pairs this machine to the Shiba URL you configured and starts the daemon, so you don't copy a command or token. The machine then appears in the fleet list as **This computer**. **Disconnect this computer** in the tray menu unpairs it.
-
-### Tray states
-
-| State | Tray label | What it means |
-| --- | --- | --- |
-| Signed out | Sign in to Shiba | You aren't signed in to the dashboard. |
-| Disabled | Local runs disabled on this Shiba | The Worker has the local runtime off. |
-| Not connected | Not connected | This computer isn't paired. |
-| Paired elsewhere | Paired to another Shiba | This computer is paired to a different URL. Reconnecting asks you to confirm. |
-| Connected, idle | Connected · idle | The daemon is polling. |
-| Busy | Running · owner/repo | A local run is in progress. |
-| Offline | Offline · retrying | Heartbeats are failing. The daemon retries by itself. |
-| Revoked | Revoked · reconnect | The machine was revoked. The app doesn't restart the daemon; connect again. |
-| Conflict | Another daemon is running | A CLI or other daemon holds this machine's lock. The app doesn't restart it. |
-| Crashed | Daemon crashed · View logs | Five abnormal exits within 10 minutes. The app stops restarting it. |
-
-Other abnormal exits restart the daemon after 1s, 2s, 4s and so on, up to 60s. The harness list can show `agy`. It is listed but can't run local tasks.
-
-### Logs
-
-The app writes `<userData>/logs/main.log` and `daemon.log`. On macOS `<userData>` is `~/Library/Application Support/Shiba`. Each file rotates at 5 MB and keeps one `.1` copy. **View logs** in the tray menu opens the folder.
-
-### Notifications
-
-The app notifies you when an approval is waiting and when a run finishes. Clicking either opens the dashboard. Notifications show only the title and `owner/repo`, and you can never approve or reject from one. Toggle them with **Notifications** in the tray menu.
-
-### Start at login and quitting
-
-**Start at login** in the tray menu launches the app hidden at login. Closing the window hides the app to the tray. Quit from the tray menu or with Cmd+Q. If a local run is in progress, the app asks first. Quitting stops the run and reports it failed.
-
-### Uninstall
-
-Quit the app, delete Shiba from Applications, and remove `~/.shiba-local` to drop the pairing and machine id. Revoke the machine from the dashboard if you want its token invalidated on the Worker.
+For installation, sign-in, tray states, notifications, local runs, and uninstall steps, see [Desktop app](/docs/desktop/).
 
 ## Security model
 
@@ -199,7 +156,7 @@ Return to [Remote access](/docs/remote-access/).
 | --- | --- |
 | Tray stays on **Sign in to Shiba** after you signed in | The app URL must match `BETTER_AUTH_URL` (better-auth) or your Access session must cover the configured origin. Close and reopen the window, or use **Change Shiba URL…** if you pointed at the wrong deployment. |
 | **Local runs disabled on this Shiba** | Set `SHIBA_LOCAL_RUNTIME=1` and bind `LocalDispatch` on the Worker, then reload Remote Access. |
-| **Connect this computer** fails immediately | Mint a fresh pairing token (15-minute TTL, single use). Ensure `PAIRING_SECRET` or `LOCAL_ADAPTER_TOKEN` is set so pairing-token does not return 503. |
+| **Add computer** returns nothing usable | Mint a fresh pairing token (15-minute TTL, single use). Ensure `PAIRING_SECRET` or `LOCAL_ADAPTER_TOKEN` is set so pairing-token does not return 503. |
 | Pairing command or daemon logs show HTML | Add an Access **Bypass** (or equivalent) for `<your-host>/api/local/*` so the daemon reaches the Worker API, not the IdP login page. |
 | Fleet list empty but tray says connected | Wait for the next heartbeat (up to ~30s) and fleet poll (10s). Revoke stale rows if you reinstalled without revoking. |
 | Local run queued but never starts | Pair only one machine for testing; choose **Local (Paired computer)** and the correct hostname in the composer so `targetMachineId` matches. Approve on the dashboard card — notifications only open Approvals. |

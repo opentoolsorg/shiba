@@ -60,6 +60,8 @@ On the roster, use **All departments** alongside search and the role filter. In 
 
 An empty personal workspace says so: the roster and an employee link both carry a dismissible notice that the workspace has no employees yet, that you can hire one here, and that access to a shared workspace comes from the **Team** members view. Dismissing it hides it for the rest of the browser session.
 
+A shared task in a team workspace offers **Open employee page**, which opens the task's owner with a **Task brief** card so you can start a private conversation from it. See [Review and sign off work](/docs/work-review/).
+
 Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
 
 Next: [Give your first task](/docs/getting-started/) or [review threads and results](/docs/dashboard/).

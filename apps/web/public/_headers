@@ -1,2 +1,19 @@
 /mascot-preview/
   X-Robots-Tag: noindex
+
+# Astro fingerprints every file under /_astro/, so a changed file gets a new URL.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Font files keep their names between releases; rename the file when replacing a font.
+/fonts/geist-latin.woff2
+  Cache-Control: public, max-age=2592000
+/fonts/geist-mono-latin.woff2
+  Cache-Control: public, max-age=2592000
+
+# Images keep their names, so cache for a day and revalidate in the background.
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+# The theme script must match the HTML that loads it; keep the default revalidation.
+/assets/theme-bootstrap.js
+  ! Cache-Control

@@ -9,10 +9,12 @@ summary: A planned run reaches an irreversible step, a human holds it, and the g
 
 ![Isometric glass terminal console blocked by a holographic approval gate](/blog/approval-gate.png)
 
-The subject of this post is a pause. A coding agent has a plan, the plan needs
-shell access and a git push, and something in the middle says not yet. That
-something is the approval gate. This is a guide to why it sits where it sits
-and what it protects.
+Shiba holds every planned coding run at an approval gate: no sandbox container
+starts until a person approves the exact repository, task, and branch the agent
+proposed. The gate sits before the container because a check placed after
+execution can only document damage, and one placed before it can prevent it.
+This guide covers what the gate protects and what happens when a run is
+approved or rejected.
 
 Everything here traces to files in this repository: `spec/GOAL.md`,
 `apps/web/src/content/docs/docs/approval-gates.mdx`, and `CLAUDE.md`. Shiba is a
@@ -133,9 +135,10 @@ An agent that can run shell commands and push branches can do real damage before
 anyone notices. A gate placed after execution documents a failure. A gate placed
 before it prevents one.
 
-The rest of Shiba is built around that ordering: credentials stay outside the
-container, failures report real exit codes, and the dashboard shows no invented
-activity. The approval gate is the piece that makes those boundaries mean
+The rest of Shiba is built around that ordering: [credentials stay outside the
+container](/blog/credentials-that-never-enter-the-container/), [failures report
+real exit codes](/blog/what-a-failed-run-looks-like/), and the dashboard shows
+no invented activity. The approval gate is the piece that makes those boundaries mean
 something, because it is the last point where a person is still in control.
 
 ## Why this is the spine
@@ -144,4 +147,4 @@ The completion plan lists what to keep, what to cut, and what comes last. The ap
 
 That ordering is the argument. The gate is what makes it reasonable to hand an agent a repository at all. Everything else — four harnesses, Slack, automations, pull requests — is a way of reaching the gate more often. Remove the gate and none of it is a product; it is an unattended shell with a nice dashboard.
 
-Next: what actually crosses the boundary when the gate opens, and what deliberately does not.
+Read next: [credentials that never enter the container](/blog/credentials-that-never-enter-the-container/), on what crosses the boundary when the gate opens and what deliberately does not. To use the gate day to day, see the [approvals and control docs](/docs/approval-gates/) or [approving runs from Slack](/blog/approvals-in-slack-not-another-dashboard/).

@@ -38,7 +38,14 @@ export async function GET() {
 - Website: ${SITE}/
 - Docs: ${SITE}/docs/overview/
 - GitHub source (AGPL-3.0-only): https://github.com/opentoolsorg/shiba
-- Why I am building Shiba: ${SITE}/why-shiba/
+- Why self-host AI employees: ${SITE}/why-shiba/
+- Employee role templates: ${SITE}/employees/
+- Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/
+- Use cases by team type: ${SITE}/industries/
+- Research notes: ${SITE}/research/
+- Security overview: ${SITE}/security/
+- Licensing: ${SITE}/licensing/
+- About the project: ${SITE}/about/
 - Marketplace (employee templates, plugins, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/
 - Blog (product notes and practical guides): ${SITE}/blog/

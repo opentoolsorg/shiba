@@ -133,7 +133,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   async function signInSocial(provider: SocialProvider): Promise<void> {
     setError(null);
     setSocialPending(provider);
-    const next = signInReturnPath(window.location.search);
+    const next = signInReturnPath(window.location.search, window.location.origin);
     try {
       const result = await withAuthTimeout(authClient.signIn.social({
         provider,
@@ -156,11 +156,10 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
     setError(null);
     setPending(true);
     try {
-      const origin = window.location.origin;
       const response = await withAuthTimeout(fetch("/api/auth/request-password-reset", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), redirectTo: `${origin}/auth/reset` }),
+        body: JSON.stringify({ email: email.trim(), redirectTo: "/auth/reset" }),
       }), AUTH_CLIENT_TIMEOUT_MS);
       if (!response.ok) {
         setError("Could not send a reset email.");
@@ -274,7 +273,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         if (status.restricted && !status.emailVerified) { setVerificationPending(true); return; }
       }
       // Back to the OAuth consent screen that sent us here, if any.
-      const next = signInReturnPath(window.location.search);
+      const next = signInReturnPath(window.location.search, window.location.origin);
       if (next !== null) {
         window.location.assign(next);
         return;

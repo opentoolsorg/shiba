@@ -1,6 +1,6 @@
 ---
 title: Credentials that never enter the container
-description: A walk through what Shiba hands to the sandbox, what it holds back, and where each key is actually attached.
+description: What Shiba hands to the sandbox container, what it holds back, and where the model provider key and GitHub token are actually attached.
 pubDate: 2026-09-15
 category: guide
 pattern: choreography
@@ -9,9 +9,11 @@ summary: Actors, keys, and handoffs traced from your machine to the sandbox and 
 
 ![Sealed glass container with key glyphs orbiting outside its boundary](/blog/credentials-that-never-enter-the-container.png)
 
-This post is a choreography. It follows four actors across time and shows where
-each secret lives at every step. The cast is the sandbox container, the Sandbox
-Durable Object, the Worker, and Cloudflare AI Gateway.
+Shiba never passes a real model-provider key or GitHub token into the sandbox
+container. The container gets a dummy key, and the real credentials are
+attached outside it, at egress and in the Worker. This post follows four actors
+through a run and shows where each secret lives at every step: the sandbox
+container, the Sandbox Durable Object, the Worker, and Cloudflare AI Gateway.
 
 Every detail here comes from `README.md` and
 `apps/web/src/content/docs/docs/security.md`. Shiba is a local prototype with
@@ -132,4 +134,7 @@ end-to-end cloud usage to report, and there is no latency comparison between
 configurations. The costs document omits earlier cost-ratio language on purpose,
 because it is not evidenced.
 
-Read next: [harness and model choices](/blog/harness-and-model-choices/).
+Read next: [harness and model choices](/blog/harness-and-model-choices/). The
+[Security docs](/docs/security/) hold the current credential rules, and [least
+privilege for AI agents](/blog/least-privilege-for-ai-agents/) covers the
+permission layers around them.

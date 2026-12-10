@@ -18,7 +18,7 @@ const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: Connec
 	{item.robot ? (
 		<RobotAvatar character={item.robot} size="mark" />
 	) : logo ? (
-		<img src={logo.src} alt="" width="40" height="40" loading="lazy" decoding="async" />
+		<img src={logo.src} alt="" width="40" height="40" loading={size === 'lg' ? 'eager' : 'lazy'} decoding="async" />
 	) : (
 		<span class="mp-icon-svg" set:html={renderIconSvg(fallback)} />
 	)}

@@ -66,25 +66,74 @@ if (item.vendorDocs && !item.vendorDocs.startsWith('https://tryshiba.dev') && !i
 }
 details.push({ label: 'Source', value: item.source.path, href: item.source.url, mono: true, external: true });
 
-const title = `${item.name}: ${TYPE_LABEL[item.type].toLowerCase()} | Shiba marketplace`;
-const description = item.description.length > 158 ? `${item.description.slice(0, 155).trimEnd()}…` : item.description;
+const path = `/marketplace/${item.slug}/`;
+const categoryPath = `/marketplace/category/${primaryCategory}/`;
+const breadcrumbs = [
+	{ name: 'Home', path: '/' },
+	{ name: 'Marketplace', path: '/marketplace/' },
+	{ name: primaryLabel, path: categoryPath },
+	{ name: item.name, path },
+];
+
+// Title and description are built from the listing's own name, category, type and status so generated pages stay distinct.
+const typeNoun = TYPE_LABEL[item.type].toLowerCase().replace('mcp', 'MCP');
+const planned = item.status === 'Planned';
+// "Plugin packages plugin package" would repeat itself, so plugins skip the category.
+const qualifiedNoun = planned ? `planned ${typeNoun}` : item.type === 'plugin' ? typeNoun : `${primaryLabel} ${typeNoun}`;
+const titleOptions = [
+	`${item.name}: ${qualifiedNoun} | Shiba marketplace`,
+	`${item.name}: ${qualifiedNoun} | Shiba`,
+	`${item.name}: ${typeNoun} | Shiba marketplace`,
+	`${item.name}: ${typeNoun} | Shiba`,
+];
+const title = titleOptions.find((option) => option.length <= 60) ?? titleOptions.at(-1)!;
+
+const summary = /[.!?…]$/.test(item.description) ? item.description : `${item.description}.`;
+// Planned listings have no setup steps, so they get no suffix.
+const context = planned
+	? ''
+	: ` ${qualifiedNoun.charAt(0).toUpperCase()}${qualifiedNoun.slice(1)} for Shiba (${item.status}), with setup steps.`;
+const description =
+	summary.length + context.length <= 160
+		? `${summary}${context}`
+		: summary.length <= 160
+			? summary
+			: `${summary.slice(0, 157).replace(/\s+\S*$/, '')}…`;
+
+// Structured data repeats only what the page shows: the name, the description and where the listing sits.
+const schema = item.noindex
+	? undefined
+	: {
+			'@context': 'https://schema.org',
+			'@type': 'WebPage',
+			name: item.name,
+			description: item.description,
+			url: new URL(path, 'https://tryshiba.dev').href,
+			isPartOf: { '@type': 'CollectionPage', name: 'Shiba marketplace', url: 'https://tryshiba.dev/marketplace/' },
+		};
 const install = item.install;
 const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 ---
 <MarketingPage
 	title={title}
 	description={description}
-	path={`/marketplace/${item.slug}/`}
+	path={path}
 	noindex={item.noindex}
-	breadcrumbs={[
-		{ name: 'Home', path: '/' },
-		{ name: 'Marketplace', path: '/marketplace/' },
-		{ name: item.name, path: `/marketplace/${item.slug}/` },
-	]}
+	breadcrumbs={breadcrumbs}
+	schema={schema}
 >
 	<div class="landing mpd">
 		<div class="lp-shell">
-			<a class="mpd-back" href="/marketplace/"><span aria-hidden="true">←</span> All listings</a>
+			<nav class="mpd-crumbs" aria-label="Breadcrumb">
+				<ol>
+					{breadcrumbs.map((crumb, index) => (
+						<li>
+							{index > 0 && <span aria-hidden="true">/</span>}
+							{index === breadcrumbs.length - 1 ? <span aria-current="page">{crumb.name}</span> : <a href={crumb.path}>{crumb.name}</a>}
+						</li>
+					))}
+				</ol>
+			</nav>
 
 			<header class="mpd-head">
 				<MarketplaceIcon item={item} size="lg" />
@@ -92,7 +141,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 					<h1>{item.name}</h1>
 					<div class="mpd-badges">
 						<StatusBadge status={item.status} />
-						<a class="mpd-chip" href={`/marketplace/category/${primaryCategory}/`}>{primaryLabel}</a>
+						<a class="mpd-chip" href={categoryPath}>{primaryLabel}</a>
 					</div>
 					<p class="mpd-meta">
 						{metaLine.map((part, index) => (
@@ -226,7 +275,7 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 				<section class="mpd-related" aria-labelledby="related">
 					<div class="mpd-related-head">
 						<h2 id="related">More in {primaryLabel}</h2>
-						<a href={`/marketplace/category/${primaryCategory}/`}>View all {relatedTotal}<span class="sr-only"> {primaryLabel} listings</span> <span aria-hidden="true">→</span></a>
+						<a href={categoryPath}>View all {relatedTotal}<span class="sr-only"> {primaryLabel} listings</span> <span aria-hidden="true">→</span></a>
 					</div>
 					<ul class="mpd-grid">
 						{related.map((r) => <MarketplaceCard item={r} categoryLabel={categoryLabel(catalog, r.categories[0]!)} />)}
@@ -239,8 +288,11 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 
 <style>
 	.mpd { padding-top: 32px; }
-	.mpd-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
-	.mpd-back:hover { color: var(--foreground); }
+	.mpd-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+	.mpd-crumbs li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+	.mpd-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+	.mpd-crumbs a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+	.mpd-crumbs [aria-current] { color: var(--foreground); overflow-wrap: anywhere; }
 	.mpd-head { display: flex; align-items: center; gap: 24px; padding: 24px 0 40px; }
 	.mpd-head-copy { min-width: 0; }
 	.mpd-head h1 {

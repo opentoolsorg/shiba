@@ -72,20 +72,27 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
           remediation='Recreate or rotate the CLOUDFLARE_API_TOKEN Actions secret with account-level Containers Edit (API permission group Workers Containers Write) for this account; Containers Read cannot push. User Details Read is optional and only improves Wrangler diagnostics.'
-          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+          body="$RUNNER_TEMP/cf-preflight.json"
+          trap 'rm -f "$body"' EXIT
+          cf_errors() {
+            jq -r '(.errors // [])[] | "Cloudflare error \(.code): \(.message)"' "$body" 2>/dev/null || echo "Cloudflare returned a non-JSON error body"
+          }
+          status=$(curl -sS -o "$body" -w '%{http_code}' \
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "$api/containers/me" || true)
           if [ "$status" != "200" ]; then
+            cf_errors
             echo "::error::Cloudflare Containers preflight failed with HTTP $status before the image build. $remediation"
             exit 1
           fi
-          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+          status=$(curl -sS -o "$body" -w '%{http_code}' \
             -X POST \
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             -H 'Content-Type: application/json' \
             --data '{"expiration_minutes":1,"permissions":["push"]}' \
             "$api/containers/registries/registry.cloudflare.com/credentials" || true)
           if [ "$status" != "200" ]; then
+            cf_errors
             echo "::error::Cloudflare Containers push-credential preflight failed with HTTP $status before the image build. $remediation"
             exit 1
           fi

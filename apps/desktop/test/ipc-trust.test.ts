@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createDashboardTrust, createLocalBrowserTrust, createSetupTrust, type IpcSenderEvent } from "../src/ipc-trust.js";
+import {
+  createBundledPageTrust,
+  createDashboardTrust,
+  createLocalBrowserTrust,
+  createQuickPanelTrust,
+  createSetupTrust,
+  type IpcSenderEvent,
+} from "../src/ipc-trust.js";
 
 const ORIGIN = "https://shiba.example.com";
 const SETUP = "file:///Applications/Shiba.app/Contents/Resources/app/dist/setup.html";
@@ -78,6 +85,32 @@ describe("ipc trust", () => {
     current = otherWindow;
     expect(trust(eventFrom(`${ORIGIN}/app/`))).toBe(false);
     expect(trust(eventFrom(`${ORIGIN}/app/`, { window: otherWindow }))).toBe(true);
+  });
+
+  it("accepts panel calls only from the panel window's main frame on the panel path", () => {
+    const panelWindow: typeof ownWindow = { id: "panel" };
+    const panel = createQuickPanelTrust({
+      configuredOrigin: () => ORIGIN,
+      ownedContents: () => panelWindow,
+      panelPath: "/quick-panel/",
+    });
+    expect(panel(eventFrom(`${ORIGIN}/quick-panel/`, { window: panelWindow }))).toBe(true);
+    expect(panel(eventFrom(`${ORIGIN}/quick-panel/`, { window: panelWindow, mainFrame: false }))).toBe(false);
+    expect(panel(eventFrom(`${ORIGIN}/quick-panel/`))).toBe(false);
+    expect(panel(eventFrom(`${ORIGIN}/app/`, { window: panelWindow }))).toBe(false);
+    expect(panel(eventFrom("https://evil.example/quick-panel/", { window: panelWindow }))).toBe(false);
+    expect(dashboard(eventFrom(`${ORIGIN}/quick-panel/`, { window: panelWindow }))).toBe(false);
+  });
+
+  it("accepts a bundled page only from its own window and file", () => {
+    const capture = createBundledPageTrust({
+      pageFileUrl: "file:///Applications/Shiba.app/dist/capture.html",
+      ownedContents: () => ownWindow,
+    });
+    expect(capture(eventFrom("file:///Applications/Shiba.app/dist/capture.html"))).toBe(true);
+    expect(capture(eventFrom("file:///Applications/Shiba.app/dist/capture.html", { window: otherWindow }))).toBe(false);
+    expect(capture(eventFrom("file:///tmp/capture.html"))).toBe(false);
+    expect(capture(eventFrom(`${ORIGIN}/capture.html`))).toBe(false);
   });
 
   it("treats an unset origin as matching nothing", () => {

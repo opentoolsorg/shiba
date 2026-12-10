@@ -31,8 +31,8 @@ const custom = roles.find((r) => r.kind === 'Custom role');
 
     <div class="lp-cast-grid">
       {
-        core.map((e) => (
-          <article class="lp-agent-card" data-motion="reveal">
+        core.map((e, i) => (
+          <article class="lp-agent-card" data-motion="reveal" style={`--lp-i:${i}`}>
             <div class="lp-avatar">
               <RobotAvatar character={e.robot} size="card" />
             </div>
@@ -124,8 +124,9 @@ const custom = roles.find((r) => r.kind === 'Custom role');
 
   .lp-more-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
     margin-bottom: 18px;
   }
 
@@ -193,6 +194,8 @@ const custom = roles.find((r) => r.kind === 'Custom role');
   }
 
   .lp-text-link {
+    /* Keep the link, its hit area and its focus ring to the text, not the card width. */
+    align-self: flex-start;
     margin-top: auto;
     color: var(--lp-ink);
     font: 500 14px/1.4 var(--lp-font-sans);
@@ -212,8 +215,6 @@ const custom = roles.find((r) => r.kind === 'Custom role');
     border-radius: 20px;
   }
 
-
-
   .lp-avatar {
     width: 132px;
     max-width: 100%;
@@ -221,13 +222,6 @@ const custom = roles.find((r) => r.kind === 'Custom role');
     display: grid;
     place-items: center;
     margin: 0 auto 16px;
-  }
-
-  .lp-avatar img {
-    display: block;
-    width: 150px;
-    max-width: 100%;
-    height: auto;
   }
 
   .lp-role-name {
@@ -246,6 +240,7 @@ const custom = roles.find((r) => r.kind === 'Custom role');
     color: var(--lp-ink2);
     font-size: 12px;
     font-weight: 400;
+    white-space: nowrap;
   }
 
   .lp-agent-card h3 {
@@ -288,14 +283,6 @@ const custom = roles.find((r) => r.kind === 'Custom role');
     overflow-wrap: anywhere;
   }
 
-
-
-
-
-
-
-
-
   @media (max-width: 1100px) {
     .lp-cast-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -309,13 +296,12 @@ const custom = roles.find((r) => r.kind === 'Custom role');
   }
 
   @media (max-width: 560px) {
-
     .lp-cast-grid {
-      grid-template-columns: 1fr;
       gap: 20px;
     }
 
-    .lp-agent-card {
+    .lp-agent-card,
+    .lp-more-card {
       padding: 20px;
     }
 

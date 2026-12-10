@@ -108,7 +108,7 @@ test("configured origin gets the handshake bridge; a foreign origin gets none", 
             surface: bridge.surface,
             pairArity: (bridge.pair as (...args: unknown[]) => unknown).length,
             capabilities: bridge.capabilities,
-            methods: ["status", "pair", "unpair", "onStatus", "startClaudeLogin"].filter(
+            methods: ["status", "pair", "unpair", "onStatus", "startClaudeLogin", "captureScreen"].filter(
               (name) => typeof bridge[name] === "function",
             ),
             retired: ["showDiff", "openView", "openPullRequest"].filter((name) => name in bridge),
@@ -126,9 +126,9 @@ test("configured origin gets the handshake bridge; a foreign origin gets none", 
     expect(handshake?.pairArity).toBe(0);
     // Native pairing is deferred, so it is not advertised; the method stays for
     // an older page and answers with the browser direction.
-    expect(handshake?.capabilities).toEqual(["status", "unpair", "onStatus", "claudeLogin"]);
+    expect(handshake?.capabilities).toEqual(["status", "unpair", "onStatus", "claudeLogin", "captureScreen"]);
     // Every advertised capability maps to a real method, and nothing else exists.
-    expect(handshake?.methods).toEqual(["status", "pair", "unpair", "onStatus", "startClaudeLogin"]);
+    expect(handshake?.methods).toEqual(["status", "pair", "unpair", "onStatus", "startClaudeLogin", "captureScreen"]);
     expect(handshake?.retired).toEqual([]);
     // An older dashboard still finds the callback method: it refuses, no listener.
     expect(handshake?.compat).toBe("function");

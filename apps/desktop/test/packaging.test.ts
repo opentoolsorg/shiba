@@ -129,6 +129,16 @@ describe("macOS bundle", () => {
     expect(config).toMatch(/^ {2}hardenedRuntime: true$/m);
   });
 
+  it("declares microphone use honestly and keeps it working under the hardened runtime", () => {
+    expect(config).toMatch(/NSMicrophoneUsageDescription: .*only while you dictate or use voice input/);
+    expect(config).toMatch(/NSMicrophoneUsageDescription: .*Workers AI speech-to-text model/);
+    expect(config).toMatch(/^ {2}entitlements: build\/entitlements\.mac\.plist$/m);
+    expect(config).toMatch(/^ {2}entitlementsInherit: build\/entitlements\.mac\.plist$/m);
+    const entitlements = readFileSync(path.join(desktop, "build/entitlements.mac.plist"), "utf8");
+    expect(entitlements).toMatch(/<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
+    expect(entitlements).not.toContain("com.apple.security.device.camera");
+  });
+
   it("declares notarization without embedding credentials", () => {
     expect(config).toMatch(/^ {2}notarize: true$/m);
     expect(config).not.toMatch(/APPLE_(ID|API_KEY)\s*[:=]/);
@@ -139,6 +149,9 @@ describe("macOS bundle", () => {
     const unpacked = config.slice(config.indexOf("asarUnpack:"));
     expect(unpacked).toContain("dist/setup.html");
     expect(unpacked).toContain("dist/setup.js");
+    for (const asset of ["dist/capture.html", "dist/capture.css", "dist/capture-ui.js"]) {
+      expect(unpacked).toContain(asset);
+    }
     // The native diff window is gone; nothing may keep unpacking its assets.
     expect(unpacked).not.toContain("diff.html");
   });

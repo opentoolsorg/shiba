@@ -14,11 +14,33 @@ const milestones = [
   { phase: 'Next', title: 'Deeper daily workflows', copy: 'Richer chat surfaces, stronger review loops, broader integration acceptance, and more reliable recurring work.' },
   { phase: 'Later', title: 'A full AI workforce', copy: 'Teams of specialized employees with durable memory, delegation, private workspaces, and cross-channel operations.' },
 ];
+
+const title = 'About Shiba: who builds the open-source AI employee workspace';
+const description = 'Shiba is an open-source AI employee workspace started by Prince Pal and developed in the open. Read who builds it, the goal, and the product milestones.';
+const repoUrl = 'https://github.com/opentoolsorg/shiba';
+const founderUrl = 'https://github.com/princepal9120';
+// Describes only what this page shows: the project, its founder and its repository.
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: title,
+  description,
+  url: 'https://tryshiba.dev/about/',
+  mainEntity: {
+    '@type': 'Organization',
+    '@id': 'https://tryshiba.dev/#organization',
+    name: 'Shiba',
+    url: 'https://tryshiba.dev/',
+    founder: { '@type': 'Person', name: 'Prince Pal', sameAs: [founderUrl] },
+    sameAs: [repoUrl],
+  },
+};
 ---
 <MarketingPage
-  title="About Shiba AI employee workspace: Goal and milestones"
-  description="The goal and roadmap behind Shiba: owned AI employees, human approval before execution, and customizable robot teammates."
+  title={title}
+  description={description}
   path="/about/"
+  schema={schema}
   breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'About', path: '/about/' }]}
 >
   <div class="landing about-page">
@@ -30,6 +52,14 @@ const milestones = [
         <RobotAvatar character="engineering" size="mark" />
         <RobotAvatar character="marketing" size="mark" />
         <RobotAvatar character="research" size="mark" />
+      </div>
+    </section>
+
+    <section class="lp-shell about-section" data-motion="reveal" aria-labelledby="builder-title">
+      <h2 id="builder-title">Who builds Shiba.</h2>
+      <div class="about-prose">
+        <p>Shiba is an open-source workspace for AI employees, started by <a href={founderUrl} target="_blank" rel="noopener noreferrer">Prince Pal <span aria-hidden="true">↗</span></a>. The source is public in the <a href={repoUrl} target="_blank" rel="noopener noreferrer">Shiba repository on GitHub <span aria-hidden="true">↗</span></a> under the <a href="/licensing/">AGPL-3.0-only license</a>, so you can read it, run it, and change it.</p>
+        <p>It is free to self-host. Hosting and model usage are paid to the providers you configure. To take part, read the <a href="/docs/contributing/">contributing guide</a>, or see <a href="/why-shiba/">why teams self-host AI employees</a>.</p>
       </div>
     </section>
 
@@ -45,7 +75,7 @@ const milestones = [
         <div>
           <h2 id="milestones-title">Where Shiba is going.</h2>
         </div>
-        <p>These are product milestones, not dates or promises. Verify the current state in the open-source repository.</p>
+        <p>These are product milestones, not dates or promises. Check what works today on the <a href="/docs/product-status/">product status page</a>.</p>
       </div>
       <ol class="milestones">
         {milestones.map((milestone) => <li><span>{milestone.phase}</span><div><h3>{milestone.title}</h3><p>{milestone.copy}</p></div></li>)}
@@ -69,7 +99,7 @@ const milestones = [
   .about-hero h1 {
     margin: 22px auto 20px;
     max-width: 860px;
-    font-size: clamp(48px, 6vw, 72px);
+    font-size: clamp(40px, 6vw, 72px);
     line-height: .98;
     letter-spacing: -.055em;
     font-weight: 500;
@@ -85,6 +115,9 @@ const milestones = [
   .about-robots svg:first-child { margin-left: 0; }
   .about-section { padding-block: 72px; border-bottom: 1px solid var(--lp-line); }
   .about-section h2 { margin: 0 0 34px; max-width: 640px; font-size: clamp(36px, 4vw, 48px); line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
+  .about-prose p { max-width: 68ch; margin: 0 0 14px; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; text-wrap: pretty; }
+  .about-prose p:last-child { margin-bottom: 0; }
+  .about-prose a, .milestone-head > p a { color: var(--lp-accent); text-decoration: underline; text-underline-offset: 3px; }
   .goal-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
   .goal-grid article { padding: 24px; border: 1px solid var(--lp-line); border-radius: 20px; background: var(--lp-card); }
   .goal-grid h3 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }

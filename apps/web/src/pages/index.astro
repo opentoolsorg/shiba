@@ -6,32 +6,9 @@ import ThemedScreenshot from '../components/landing/ThemedScreenshot.astro';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const repoUrl = 'https://github.com/opentoolsorg/shiba';
-const title = 'Shiba: AI employees you own and approve';
+const title = 'Shiba: AI employees you own and approve | Open source';
 const description =
-  'Open-source AI employees for engineering, marketing, research and operations. Approve each plan before it runs, then review the pull request or files it returns. Runs on infrastructure you control.';
-
-const schema = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Shiba AI employee workspace',
-    url: 'https://tryshiba.dev/',
-    description,
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web, Cloudflare Workers',
-    license: 'https://spdx.org/licenses/AGPL-3.0-only.html',
-    sameAs: repoUrl,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    featureList: [
-      'AI employees for engineering, marketing, research and operations work',
-      'Approval before every proposed run',
-      'Receipts for every run',
-      'Self-hosted on your own servers',
-      'Repository tasks and configured private file workspaces',
-      'Open source under AGPL-3.0-only',
-    ],
-  },
-];
+  'Open-source, self-hosted AI employees for engineering, marketing, research and operations. Approve each plan before it runs, then review the work it returns.';
 
 const steps = [
   { t: 'Brief it', d: 'Say what you want back (a code change, a campaign draft, an account brief) and where the work happens: a GitHub repository or a private workspace.' },
@@ -59,6 +36,7 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
   {
     q: 'What is Shiba?',
     a: 'An open-source workspace for AI employees. You give an employee a task, check its plan, approve it, and review what it returns. It runs in infrastructure you control.',
+    link: { href: '/docs/overview/', label: 'AI employees at a glance' },
   },
   {
     q: 'How is it different from a chat assistant?',
@@ -82,6 +60,7 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
   {
     q: 'Where does my data live?',
     a: 'In your installation. Credentials, artifacts and workspace state stay in the deployment you run. Model requests go to the providers you configure.',
+    link: { href: '/security/', label: 'How Shiba handles security' },
   },
   {
     q: 'Do I need GitHub?',
@@ -91,6 +70,39 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
     q: 'What is not finished yet?',
     a: 'Engineering, marketing, research and operations are the core employees. Sales, product, design and QA templates exist, but their full journeys are still being verified. Managed hosting prices are not final.',
     link: { href: '/docs/product-status/', label: 'Current product status' },
+  },
+];
+
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Shiba',
+    url: 'https://tryshiba.dev/',
+    description,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web, Cloudflare Workers',
+    license: 'https://spdx.org/licenses/AGPL-3.0-only.html',
+    sameAs: repoUrl,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    featureList: [
+      'AI employees for engineering, marketing, research and operations work',
+      'Approval before every proposed run',
+      'A record of what each run changed',
+      'Self-hosted on your own servers',
+      'Repository tasks and configured private file workspaces',
+      'Open source under AGPL-3.0-only',
+    ],
+  },
+  // Built from the FAQ rendered below, so the markup and the visible answers cannot drift.
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
   },
 ];
 ---
@@ -104,7 +116,7 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
             <span class="hero-title-line hero-accent">Approve every move.</span>
           </h1>
           <p class="hero-lead">
-            Shiba gives your team AI employees for engineering, marketing, research and operations. Each one proposes a plan, you approve it, and the work comes back as a pull request or files you can review.
+            Shiba is an open-source workspace for AI employees in engineering, marketing, research and operations. Each one proposes a plan, you approve it, and the work comes back as a pull request or files you can review.
           </p>
           <div class="hero-actions">
             <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
@@ -112,16 +124,15 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
           </div>
           <div class="hero-connect" role="group" aria-label="Supported model providers">
             <span>Works with</span>
-            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />ChatGPT</span>
-            <span class="provider-chip"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" loading="lazy" decoding="async" />Claude</span>
-            <span>or any model through AI Gateway</span>
+            <span class="provider-chip"><img src="/assets/harnesses/openai.svg" alt="" width="14" height="14" decoding="async" />ChatGPT</span>
+            <span class="provider-chip"><img src="/assets/harnesses/claude.svg" alt="" width="14" height="14" decoding="async" />Claude</span>
           </div>
-          <p class="hero-note">Open source under AGPL-3.0 · <a href={repoUrl} target="_blank" rel="noopener noreferrer">Source on GitHub<span aria-hidden="true"> ↗</span></a></p>
+          <p class="hero-note">Open source under AGPL-3.0 · <a href={repoUrl} target="_blank" rel="noopener noreferrer">Source on GitHub<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></p>
         </div>
       </div>
     </section>
 
-    <section id="dashboard" class="dashboard" aria-label="Shiba dashboard">
+    <section id="dashboard" class="dashboard" aria-label="Example Shiba workspace preview">
       <div class="lp-shell dashboard-inner" data-motion="reveal">
         <ThemedScreenshot />
       </div>
@@ -199,7 +210,7 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
             </details>
           ))}
         </div>
-        <p class="faq-more">Still have a question? <a href={`${repoUrl}/issues`} target="_blank" rel="noopener noreferrer">Ask on GitHub<span aria-hidden="true"> ↗</span></a></p>
+        <p class="faq-more">Still have a question? <a href={`${repoUrl}/issues`} target="_blank" rel="noopener noreferrer">Ask on GitHub<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></p>
       </div>
     </section>
 
@@ -211,7 +222,7 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
         <p class="cta-lead">Free to self-host. Your servers, your repository, your approval.</p>
         <div class="cta-actions">
           <a class="lp-btn lp-btn-primary" href="https://app.tryshiba.dev/tasks/">Open app</a>
-          <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-hosting guide</a>
+          <a class="lp-btn lp-btn-secondary" href="/docs/self-hosting/">Self-host Shiba</a>
         </div>
         </div>
       </div>
@@ -427,6 +438,8 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
   .faq-item summary::-webkit-details-marker { display: none; }
   .faq-item summary::after {
     content: '+';
+    /* Empty alt text keeps the marker out of the summary's accessible name. */
+    content: '+' / '';
     flex: none;
     color: var(--lp-ink2);
     font: 400 20px/1 var(--lp-font-mono);
@@ -607,7 +620,9 @@ const faqs: Array<{ q: string; a: string; link?: { href: string; label: string }
     .hero-title { font-size: clamp(40px, 10.4vw, 48px); line-height: 1.03; }
     .hero-lead { font-size: 16px; }
     .hero-connect { gap: 6px; font-size: 12px; }
-    .provider-chip { min-height: 28px; padding-inline: 9px; font-size: 11px; }
+    .provider-chip { min-height: 28px; padding-inline: 9px; }
+    /* .hero-copy centers its children, so the row must stretch for the buttons to fill it. */
+    .hero-actions { align-self: stretch; }
     .hero-actions .lp-btn,
     .cta-actions .lp-btn { width: 100%; }
   }
