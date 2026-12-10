@@ -75,7 +75,7 @@ describe("AgentComposerShell", () => {
     fireEvent.click(mention);
     expect(textbox().value).toBe("Ask @");
     expect(mention.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("menu", { name: "Mention" })).toBeTruthy();
+    expect(screen.getByRole("menu", { name: "Mention an employee" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Agni"));
     await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: "ArrowDown" }); });
     expect(document.activeElement?.textContent).toBe("Ved");
