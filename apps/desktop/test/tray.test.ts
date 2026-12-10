@@ -16,6 +16,15 @@ it("idle offers Disconnect and shows agy as listed only", () => {
   expect(JSON.stringify(m)).toContain("agy (listed only)");
 });
 
+it("offers the quick panel, dictation and screenshots with their shortcuts", () => {
+  const m = buildTrayMenu({ state: "signed-out" }, t);
+  expect(m.filter((i) => i.type === "item" && i.accelerator)).toEqual([
+    { type: "item", id: "quick-panel", label: "Quick Panel", accelerator: "CommandOrControl+Shift+Space" },
+    { type: "item", id: "dictate", label: "Dictate", accelerator: "Alt+Shift+D" },
+    { type: "item", id: "screenshot", label: "Take Screenshot…", accelerator: "Alt+Shift+S" },
+  ]);
+});
+
 it("reflects toggles and ends with Quit", () => {
   const m = buildTrayMenu({ state: "idle" }, t);
   expect(m.find((i) => i.type === "item" && i.id === "start-at-login")).toMatchObject({ checked: false });

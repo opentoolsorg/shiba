@@ -11,6 +11,10 @@ vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat<
 vi.mock("./components/SlackRunCanvas", () => ({
   SlackRunCanvas: (props: { search: string }) => { canvas(props); return <main>Read-only Slack canvas</main>; },
 }));
+const quickPanel = vi.hoisted(() => vi.fn());
+vi.mock("./components/QuickPanel", () => ({
+  QuickPanel: () => { quickPanel(); return <main>Quick panel</main>; },
+}));
 vi.mock("./components/BootstrapVerificationPanel", () => ({
   BootstrapVerificationCallback: () => { verification(); return <main>Confirm account verification</main>; },
 }));
@@ -29,6 +33,16 @@ afterEach(() => {
   verification.mockClear();
   auth.mockClear();
   vi.restoreAllMocks();
+});
+
+describe("Quick panel route", () => {
+  it.each(["/quick-panel", "/quick-panel/"])("renders the desktop quick panel without the app chrome for %s", (pathname) => {
+    render(<DashboardContent pathname={pathname} search="" />);
+    expect(screen.getByText("Quick panel")).toBeTruthy();
+    expect(quickPanel).toHaveBeenCalledOnce();
+    expect(dashboard).not.toHaveBeenCalled();
+    quickPanel.mockClear();
+  });
 });
 
 describe("Slack canvas route", () => {

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
+  <title>Shiba Screenshot</title>
+  <link rel="stylesheet" href="capture.css" />
+</head>
+<body>
+  <img id="shot" alt="" draggable="false" />
+  <div id="surface" aria-hidden="true"><div id="selection" hidden></div></div>
+  <div id="toolbar" role="toolbar" aria-label="Screenshot">
+    <p id="hint">Drag to select an area. Only what you select is attached, and nothing is sent until you press Send.</p>
+    <div class="actions">
+      <button id="whole-screen" type="button">Whole screen</button>
+      <button id="pick-window" type="button" aria-expanded="false" aria-controls="windows">Window…</button>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+  </div>
+  <section id="windows" hidden aria-label="Choose a window">
+    <ul id="window-list"></ul>
+    <p id="no-windows" hidden>No other windows are available to capture.</p>
+  </section>
+  <script src="capture-ui.js"></script>
+</body>
+</html>

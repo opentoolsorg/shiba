@@ -23,6 +23,13 @@ describe("shouldAllowSessionPermission", () => {
     ).toBe(false);
   });
 
+  it("denies page-initiated screen capture; screenshots come only from the shell overlay", () => {
+    expect(shouldAllowSessionPermission("display-capture", TRUSTED, ORIGIN)).toBe(false);
+    expect(
+      shouldAllowSessionPermission("media", TRUSTED, ORIGIN, { mediaTypes: ["video"] }),
+    ).toBe(false);
+  });
+
   it("denies media from an untrusted origin", () => {
     expect(
       shouldAllowSessionPermission("media", "https://evil.example/app/", ORIGIN, {

@@ -3,11 +3,13 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import type { DesktopCaptureResult } from "@shiba/shared";
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions, Rectangle, Session, WebContents } from "electron";
 import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   Notification,
@@ -21,14 +23,23 @@ import {
 } from "electron";
 import type { ApprovalsPoller } from "./approvals-poller.js";
 import { createApprovalsPoller } from "./approvals-poller.js";
-import { BRIDGE_VERSION, encodeHandshake, parseHandshake } from "./bridge-contract.js";
+import type { BridgeSurface } from "./bridge-contract.js";
+import {
+  BRIDGE_VERSION,
+  DESKTOP_CHANNELS,
+  encodeHandshake,
+  PANEL_CHANNELS,
+  parseHandshake,
+  QUICK_PANEL_PATH,
+} from "./bridge-contract.js";
+import { createCaptureOverlay } from "./capture-overlay.js";
 import { startClaudeLogin } from "./claude-login.js";
 import type { Controller } from "./controller.js";
 import { createController } from "./controller.js";
 import { dashboardCspReportOnly } from "./csp.js";
 import { parseDeepLink } from "./deep-link.js";
 import { createIpcBounds } from "./ipc-guard.js";
-import { createDashboardTrust, createLocalBrowserTrust, createSetupTrust } from "./ipc-trust.js";
+import { createDashboardTrust, createLocalBrowserTrust, createQuickPanelTrust, createSetupTrust } from "./ipc-trust.js";
 import { LOCAL_BROWSER_CHANNELS } from "./local-browser-contract.js";
 import { hasAsciiControlCharacter, nativeWindowAvailability, parseLocalBrowserAddress } from "./local-browser-policy.js";
 import { createLocalControlBoundary } from "./local-control.js";
@@ -38,6 +49,7 @@ import type { Logger } from "./logs.js";
 import { createLogger } from "./logs.js";
 import { DEFAULT_AUTH_HOSTS, isSafeAppPath, parseDeploymentUrl } from "./navigation.js";
 import type { DesktopSupervisor } from "./pairing.js";
+import { createQuickPanel } from "./quick-panel.js";
 import { emitStatusChanged, registerDesktopIpc } from "./pairing.js";
 import { handleDaemonMessage } from "./run-notify.js";
 import type { Env } from "./shell-env.js";
@@ -51,6 +63,14 @@ import {
   shouldAllowSessionPermission,
 } from "./session-permissions.js";
 import { startUpdater } from "./updater.js";
+import type { UserAction } from "./user-actions.js";
+import {
+  GLOBAL_SHORTCUTS,
+  isUserAction,
+  registerGlobalShortcuts,
+  USER_ACTION_LABELS,
+  USER_ACTIONS,
+} from "./user-actions.js";
 
 interface DesktopConfig {
   deploymentUrl?: string;
@@ -85,6 +105,7 @@ const SETUP_FILE = path.join(SETUP_DIR, "setup.html");
 const SETUP_URL = pathToFileURL(SETUP_FILE).href;
 const LOCAL_BROWSER_FILE = path.join(SETUP_DIR, "local-browser.html");
 const LOCAL_BROWSER_URL = pathToFileURL(LOCAL_BROWSER_FILE).href;
+const CAPTURE_URL = pathToFileURL(path.join(SETUP_DIR, "capture.html")).href;
 
 let config: DesktopConfig = {};
 let sessionOrigin: string | undefined;
@@ -211,13 +232,13 @@ function attachLoadFailure(win: BrowserWindow): void {
  * deployment is configured gets no bridge at all, which is what the setup page
  * expects; anything the contract rejects fails closed the same way.
  */
-function bridgeArguments(): string[] {
+function bridgeArguments(surface: BridgeSurface = "dashboard"): string[] {
   const encoded = encodeHandshake({
     origin: configuredOrigin(),
     bridgeVersion: BRIDGE_VERSION,
     appVersion: app.getVersion(),
     platform: process.platform,
-    surface: "dashboard",
+    surface,
   });
   return parseHandshake([encoded]) ? [encoded] : [];
 }
@@ -537,7 +558,10 @@ function createWindow(): void {
     }
   });
   win.on("closed", () => {
-    if (mainWindow === win) mainWindow = null;
+    if (mainWindow !== win) return;
+    mainWindow = null;
+    // The hidden quick panel keeps a window alive, so window-all-closed never fires.
+    if (!isMac && !quitting) app.quit();
   });
   loadDashboard();
 }
@@ -571,8 +595,50 @@ function showWindow(): void {
 function recreateWindow(): void {
   const old = mainWindow;
   mainWindow = null;
+  quickPanel.destroy();
   createWindow();
   old?.destroy();
+}
+
+const quickPanel = createQuickPanel({
+  preloadPath: path.join(__dirname, "preload.js"),
+  configuredOrigin,
+  bridgeArguments: () => bridgeArguments("quick-panel"),
+  isMac,
+  quitting: () => quitting,
+});
+
+let captureOverlay: ReturnType<typeof createCaptureOverlay> | null = null;
+let panelHiddenForCapture = false;
+
+async function screenshotToPanel(): Promise<void> {
+  const result = await (captureOverlay?.capture() ?? Promise.resolve<DesktopCaptureResult>({ ok: false, code: "unavailable" }));
+  if (result.ok) {
+    quickPanel.dispatch({ kind: "attach", screenshot: result.screenshot });
+    return;
+  }
+  if (result.code === "unavailable") {
+    await dialog.showMessageBox({
+      type: "info",
+      message: "Shiba could not capture the screen.",
+      detail: "Screen capture is not available on this computer or display session.",
+      buttons: ["OK"],
+    });
+  }
+}
+
+/**
+ * The only way in for the quick panel, dictation, and screenshots: a global
+ * shortcut, the tray, or the app menu. Each is a person pressing something.
+ */
+function runUserAction(action: UserAction): void {
+  if (!configuredOrigin()) {
+    showWindow();
+    return;
+  }
+  if (action === "quick-panel") quickPanel.toggle();
+  else if (action === "dictate") quickPanel.dispatch({ kind: "dictate" });
+  else void screenshotToPanel();
 }
 
 function buildMenu(): void {
@@ -581,6 +647,13 @@ function buildMenu(): void {
     {
       label: "File",
       submenu: [
+        ...USER_ACTIONS.map((action): MenuItemConstructorOptions => ({
+          label: USER_ACTION_LABELS[action],
+          accelerator: GLOBAL_SHORTCUTS[action],
+          registerAccelerator: false,
+          click: () => runUserAction(action),
+        })),
+        { type: "separator" },
         {
           label: "Open Local Browser",
           id: "open-local-browser",
@@ -786,6 +859,10 @@ async function checkForUpdates(): Promise<unknown> {
 }
 
 function onTraySelect(id: string): void {
+  if (isUserAction(id)) {
+    runUserAction(id);
+    return;
+  }
   switch (id) {
     case "open":
       openPath("/app/");
@@ -872,6 +949,11 @@ function registerIpc(): void {
     setupFileUrl: SETUP_URL,
     ownedContents,
   });
+  const isQuickPanelEvent = createQuickPanelTrust({
+    configuredOrigin,
+    ownedContents: quickPanel.contents,
+    panelPath: QUICK_PANEL_PATH,
+  });
   const isLocalBrowserEvent = createLocalBrowserTrust({
     localBrowserFileUrl: LOCAL_BROWSER_URL,
     ownedContents: () => localBrowserWindow?.webContents ?? null,
@@ -904,6 +986,41 @@ function registerIpc(): void {
     isTrustedEvent,
     bounds,
     startClaudeLogin: () => startClaudeLogin({ env: shellEnv }),
+  });
+
+  captureOverlay = createCaptureOverlay({
+    ipcMain,
+    preloadPath: path.join(__dirname, "capture-preload.js"),
+    pageUrl: CAPTURE_URL,
+    platform: process.platform,
+    excludedSourceIds: () => [quickPanel.mediaSourceId()].filter((id): id is string => Boolean(id)),
+    beforeCapture: async () => {
+      panelHiddenForCapture = quickPanel.isVisible();
+      if (!panelHiddenForCapture) return;
+      quickPanel.hide();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    },
+    afterCapture: () => {
+      if (panelHiddenForCapture) quickPanel.show();
+      panelHiddenForCapture = false;
+    },
+    event: (fields) => logEvent(fields),
+  });
+  ipcMain.handle(DESKTOP_CHANNELS.captureScreen, (event): Promise<DesktopCaptureResult> | DesktopCaptureResult =>
+    (isTrustedEvent(event) || isQuickPanelEvent(event)) && captureOverlay
+      ? captureOverlay.capture()
+      : { ok: false, code: "untrusted_sender" },
+  );
+  ipcMain.handle(PANEL_CHANNELS.ready, (event) => {
+    if (isQuickPanelEvent(event)) quickPanel.ready();
+  });
+  ipcMain.handle(PANEL_CHANNELS.hide, (event) => {
+    if (isQuickPanelEvent(event)) quickPanel.hide();
+  });
+  ipcMain.handle(PANEL_CHANNELS.openApp, (event) => {
+    if (!isQuickPanelEvent(event)) return;
+    quickPanel.hide();
+    openPath("/app/");
   });
 
   const trustedLocalCall = (event: IpcMainInvokeEvent) => isLocalBrowserEvent(event);
@@ -977,6 +1094,9 @@ async function initIntegrations(): Promise<void> {
   const logsDir = path.join(app.getPath("userData"), "logs");
   mainLog = createLogger(logsDir, "main.log");
   daemonLog = createLogger(logsDir, "daemon.log");
+  for (const action of registerGlobalShortcuts(globalShortcut, runUserAction)) {
+    logEvent({ event: "shortcut", state: `unavailable-${action}` });
+  }
   shellEnv = await captureShellEnv();
   runRoot = shellEnv.SHIBA_LOCAL_RUN_ROOT || path.join(os.homedir(), ".shiba-local");
   initController();
@@ -1052,6 +1172,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("before-quit", onBeforeQuit);
   app.on("activate", showWindow);
+  app.on("will-quit", () => globalShortcut.unregisterAll());
   app.on("window-all-closed", () => {
     if (!isMac) app.quit();
   });
@@ -1066,7 +1187,7 @@ if (!app.requestSingleInstanceLock()) {
       onDecision: (decision) => {
         if (decision !== "allow") logEvent({ event: "navigation", action: decision });
       },
-    }, { allowFileUrls: [SETUP_URL, LOCAL_BROWSER_URL] });
+    }, { allowFileUrls: [SETUP_URL, LOCAL_BROWSER_URL, CAPTURE_URL] });
   });
   void app.whenReady().then(() => {
     setDockIcon();
