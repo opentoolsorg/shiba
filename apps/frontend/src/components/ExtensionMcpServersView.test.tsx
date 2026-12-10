@@ -52,7 +52,7 @@ describe("Extension MCP uses the canonical reviewed registry", () => {
     fireEvent.change(screen.getByLabelText("MCP server HTTPS endpoint"),{target:{value:"https://mcp.example.com/mcp"}});
     fireEvent.click(screen.getByRole("button",{name:"Save draft"}));
     await screen.findByText("Account MCP");
-    expect(writes).toEqual([{path:"/api/v1/mcp/servers",body:{name:"Account MCP",transport:"streamable_http",url:"https://mcp.example.com/mcp",credentialRef:null}}]);
+    expect(writes).toEqual([{path:"/api/v1/mcp/servers",body:{name:"Account MCP",transport:"streamable_http",url:"https://mcp.example.com/mcp",credentialRef:null,visibility:"workspace"}}]);
     expect(screen.getByRole("button",{name:"Discover / retry"})).toBeTruthy();
     expect(writes.some(item=>/enable|grant/.test(item.path))).toBe(false);
   });
