@@ -122,6 +122,10 @@ fall outside the list, and the handoffs left in the room task (the smaller of
 the shared root budget and the depth still allowed); every handoff is still
 sent by a person.
 
+Team employee access requires a verified workspace email. A non-email
+principal cannot match a workspace member and receives the same 404 as
+a caller with no employee access on routes that enforce this policy.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |

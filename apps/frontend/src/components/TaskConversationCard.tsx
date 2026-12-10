@@ -39,9 +39,8 @@ export function TaskConversationCard({ context, onDismiss, onStartConversation }
     <section aria-label="Task brief" className="mx-4 mt-3 rounded-lg border border-[var(--border-1)] bg-[var(--section)] p-3 text-[13px]">
       <h2 className="font-medium">Task brief</h2>
       <p className="mt-1 text-[var(--muted-foreground-2)]">
-        Opened from “{context.title}”. {onStartConversation
-          ? "Starting a conversation copies the brief so you can paste it. This page starts no run and sends nothing."
-          : "Copy the brief to share it with this employee. This page starts no run and sends nothing."}
+        Opened from “{context.title}”. Opening this page does not start a run or send a message.
+        {onStartConversation ? " Start conversation opens a private chat and copies the brief so you can paste it." : ""}
       </p>
       <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-sans">{context.brief}</pre>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">

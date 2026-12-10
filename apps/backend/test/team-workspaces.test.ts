@@ -36,6 +36,46 @@ function request(path = "", method = "GET", body?: unknown, headers: Record<stri
 beforeEach(() => { auth.userId = alice; auth.authorized = true; });
 
 describe("explicit team workspace grants", () => {
+  it("returns verified member display names only through the active workspace directory", async () => {
+    const f = await fixture();
+    await join(f.env, f.workspaceId);
+    const foreign = await createTeamWorkspace(f.env, eve, { name: "Other team" });
+    const account = (id: string, email: string, name: string, verified = 1) => {
+      f.sqlite.prepare(`INSERT INTO "user" (id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,?,1,1)`).run(id, name, email, verified);
+      f.sqlite.prepare(`INSERT INTO shiba_auth_account_policy (account_id,email,kind,invitation_id,workspace_id) VALUES (?,?,'invited',?,?)`).run(id, email.toLowerCase(), `invite-${id}`, foreign.workspaceId);
+    };
+    account("alice", alice, "Unverified name", 0);
+    account("bob", bob, "  Sam Chen  ");
+    account("eve", eve, "Other workspace name");
+    const get = () => handleTeamWorkspaces(request(`/${f.workspaceId}`), f.env);
+    const readDirectory = async () => {
+      const response = await get();
+      expect(response?.status).toBe(200);
+      return await response?.json() as { workspace: typeof f.workspace };
+    };
+    const { workspace } = await readDirectory();
+    expect(workspace.members).toMatchObject([{ userId: alice }, { userId: bob, displayName: "Sam Chen" }]);
+    expect(workspace.members[0]).not.toHaveProperty("displayName");
+    expect(JSON.stringify(workspace)).not.toContain("Other workspace name");
+    const collection = await handleTeamWorkspaces(request(), f.env);
+    expect(collection?.status).toBe(200);
+    expect(JSON.stringify(await collection?.json())).not.toContain("displayName");
+    auth.userId = bob;
+    const asMember = await readDirectory();
+    expect(asMember.workspace.members.find((member) => member.userId === bob)?.displayName).toBe("Sam Chen");
+    auth.userId = eve;
+    const denied = await get();
+    expect(denied?.status).toBe(404);
+    expect(await denied?.json()).toEqual({ error: "Workspace not found." });
+    auth.userId = alice;
+    account("duplicate", "Bob@example.test", "Conflicting name");
+    const ambiguous = await readDirectory();
+    expect(ambiguous.workspace.members[1]).not.toHaveProperty("displayName");
+    await changeTeamWorkspaceMember(f.env, f.workspaceId, alice, bob, { expectedVersion: 1, remove: true });
+    const removed = await readDirectory();
+    expect(removed.workspace.members.map((member) => member.userId)).toEqual([alice]);
+  });
+
   it("creates a separate owner scope without importing legacy rooms or private memory", async () => {
     const f = await fixture();
     expect(f.workspace).toMatchObject({ name: "Product", version: 1, members: [{ userId: alice, role: "owner", version: 1 }] });

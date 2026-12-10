@@ -8,7 +8,7 @@ import type { Env } from "./env.js";
 import { randomHex } from "./mailbox-store.js";
 
 type StoreEnv = Pick<Env, "AGENT_AUDIT">;
-interface MemberRow { workspace_id: string; user_id: string; role: TeamWorkspaceRole; version: number; joined_at: number }
+interface MemberRow { workspace_id: string; user_id: string; role: TeamWorkspaceRole; version: number; joined_at: number; display_name?: string | null }
 interface WorkspaceRow { workspace_id: string; name: string; version: number; created_at: number }
 interface InvitationRow {
   invitation_id: string; workspace_id: string; email: string; role: TeamWorkspaceRole;
@@ -85,7 +85,7 @@ export async function createTeamWorkspace(env: StoreEnv, userId: string, input: 
   if (!changed(results[1])) throw new TeamWorkspaceError("Workspace membership limit reached.", 409);
   return (await getTeamWorkspace(env, workspaceId, user, now))!;
 }
-export async function getTeamWorkspace(env: StoreEnv, workspaceId: string, userId: string, now = Date.now()): Promise<TeamWorkspaceDetail | null> {
+export async function getTeamWorkspace(env: StoreEnv, workspaceId: string, userId: string, now = Date.now(), { displayNames = false } = {}): Promise<TeamWorkspaceDetail | null> {
   await ensureTeamWorkspacesSchema(env);
   const workspace = id(workspaceId), user = human(userId);
   const membership = await getTeamWorkspaceMembership(env, workspace, user);
@@ -93,8 +93,16 @@ export async function getTeamWorkspace(env: StoreEnv, workspaceId: string, userI
   const access = `EXISTS(SELECT 1 FROM team_workspace_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.user_id=? AND reader.status='active')`;
   const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM team_workspaces WHERE tenant_id=? AND workspace_id=? AND ${access}`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).first<WorkspaceRow>();
   if (!row) return null;
-  const members = await env.AGENT_AUDIT.prepare(`SELECT workspace_id,user_id,role,version,joined_at FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND status='active' AND ${access} ORDER BY joined_at,user_id LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).all<MemberRow>();
-  const detail: TeamWorkspaceDetail = { workspaceId: workspace, name: row.name, version: row.version, createdAt: row.created_at, membership, members: members.results.map(memberDto) };
+  const displayNameColumn = displayNames ? `,(SELECT MIN(u.name) FROM shiba_auth_account_policy p JOIN "user" u ON u.id=p.account_id
+    WHERE p.email=m.user_id AND lower(u.email)=m.user_id AND u.emailVerified=1 HAVING COUNT(*)=1) AS display_name` : "";
+  const members = await env.AGENT_AUDIT.prepare(`SELECT m.workspace_id,m.user_id,m.role,m.version,m.joined_at${displayNameColumn}
+    FROM team_workspace_memberships m
+    WHERE m.tenant_id=? AND m.workspace_id=? AND m.status='active' AND ${access}
+    ORDER BY m.joined_at,m.user_id LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, user).all<MemberRow>();
+  const detail: TeamWorkspaceDetail = { workspaceId: workspace, name: row.name, version: row.version, createdAt: row.created_at, membership, members: members.results.map((member) => {
+    const displayName = member.display_name?.trim();
+    return { ...memberDto(member), ...(displayName ? { displayName } : {}) };
+  }) };
   if (membership.role !== "member") {
     const invites = await env.AGENT_AUDIT.prepare(`SELECT i.*,issuer.version AS issuer_current_version,issuer.role AS issuer_role,issuer.status AS issuer_status FROM team_workspace_invitations i LEFT JOIN team_workspace_memberships issuer ON issuer.tenant_id=i.tenant_id AND issuer.workspace_id=i.workspace_id AND issuer.user_id=i.issuer_user_id WHERE i.tenant_id=? AND i.workspace_id=? AND EXISTS(SELECT 1 FROM team_workspace_memberships manager WHERE manager.tenant_id=i.tenant_id AND manager.workspace_id=i.workspace_id AND manager.user_id=? AND manager.status='active' AND manager.role IN ('owner','admin')) ORDER BY i.created_at DESC LIMIT 100`).bind(COLLAB_TENANT_ID, workspace, user).all<InvitationRow>();
     detail.invitations = invites.results.map((r) => invitationDto(r, now));
