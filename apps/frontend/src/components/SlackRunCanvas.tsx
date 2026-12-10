@@ -134,25 +134,25 @@ export function SlackRunCanvas({ search }: { search: string }) {
   const pullUrl = safePullUrl(run?.pullUrl);
 
   return (
-    <main className="min-h-dvh min-w-0 bg-[var(--paper)] px-4 py-6 text-[var(--ink)] sm:px-6">
+    <main className="min-h-dvh min-w-0 bg-(--paper) px-4 py-6 text-(--ink) sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <header className="border border-[var(--line)] bg-[var(--card)] p-4">
+        <header className="border border-(--line) bg-(--card) p-4">
           <h1 className="font-display text-2xl">Slack run canvas</h1>
-          <p className="mt-1 text-xs text-[var(--ink-2)]">Read only. Approve actions in Slack.</p>
+          <p className="mt-1 text-xs text-(--ink-2)">Read only. Approve actions in Slack.</p>
         </header>
-        {!locator ? <p role="alert" className="text-sm text-[var(--danger-fg)]">This run link is invalid.</p> : null}
-        {locator && state.kind === "loading" ? <p role="status" className="text-sm text-[var(--ink-2)]">Checking access to this run…</p> : null}
+        {!locator ? <p role="alert" className="text-sm text-(--danger-fg)">This run link is invalid.</p> : null}
+        {locator && state.kind === "loading" ? <p role="status" className="text-sm text-(--ink-2)">Checking access to this run…</p> : null}
         {locator && state.kind === "error" ? <LoadErrorState message={state.message} onRetry={() => setRefresh((current) => current + 1)} /> : null}
         {target ? (
-          <section aria-label="Slack task" className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-4">
-            <h2 className="font-mono text-xs text-[var(--ink-2)]">Target workspace</h2>
-            <p className="mt-1 break-words text-sm">{target.workspaceLabel}</p>
-            <h2 className="mt-4 font-mono text-xs text-[var(--ink-2)]">Task</h2>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm">{target.task}</p>
-            {data?.state === "pending" ? <p role="status" className="mt-4 text-sm text-[var(--ink-2)]">Awaiting approval in Slack. Execution has not started.</p> : null}
+          <section aria-label="Slack task" className="min-w-0 border border-(--line) bg-(--card) p-4">
+            <h2 className="font-mono text-xs text-(--ink-2)">Target workspace</h2>
+            <p className="mt-1 wrap-break-word text-sm">{target.workspaceLabel}</p>
+            <h2 className="mt-4 font-mono text-xs text-(--ink-2)">Task</h2>
+            <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">{target.task}</p>
+            {data?.state === "pending" ? <p role="status" className="mt-4 text-sm text-(--ink-2)">Awaiting approval in Slack. Execution has not started.</p> : null}
             {run ? <p role="status" className="mt-4 font-mono text-xs">{run.status.replaceAll("_", " ")}</p> : null}
-            {run?.summary ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{run.summary}</p> : null}
-            {run?.error ? <p role="alert" className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--danger-fg)]">{run.error}</p> : null}
+            {run?.summary ? <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm">{run.summary}</p> : null}
+            {run?.error ? <p role="alert" className="mt-2 whitespace-pre-wrap wrap-break-word text-sm text-(--danger-fg)">{run.error}</p> : null}
             {pullUrl ? <a className="mt-3 inline-block text-sm underline" href={pullUrl} target="_blank" rel="noreferrer">View pull request</a> : null}
           </section>
         ) : null}

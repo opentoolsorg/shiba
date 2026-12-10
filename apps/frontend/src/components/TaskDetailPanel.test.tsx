@@ -108,6 +108,28 @@ describe("TaskDetailPanel", () => {
     ]);
   });
 
+  it("offers workspace humans and employees as owners and saves a human owner", () => {
+    const { onChange } = setup({ owners: [...agents, { id: "human:alex@example.test", name: "alex@example.test" }] });
+    const owner = screen.getByLabelText("Owner") as HTMLSelectElement;
+    expect(Array.from(owner.options).map((option) => option.textContent)).toEqual([
+      "Assign a person or employee",
+      "Agni",
+      "Ved",
+      "alex@example.test",
+    ]);
+    fireEvent.change(owner, { target: { value: "human:alex@example.test" } });
+    expect(onChange).toHaveBeenCalledWith({ ownerId: "human:alex@example.test" });
+  });
+
+  it("shows a human owner's name without an employee avatar", () => {
+    setup({
+      task: task({ ownerId: "human:alex@example.test" }),
+      owners: [{ id: "human:alex@example.test", name: "alex@example.test" }],
+    });
+    expect((screen.getByLabelText("Owner") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("alex@example.test");
+    expect(document.querySelector(".shiba-agent-mascot")).toBeNull();
+  });
+
   it("excludes the task itself from parent options and shows the owner avatar", () => {
     setup({
       task: task({ ownerId: "coding-coworker" }),
@@ -121,7 +143,7 @@ describe("TaskDetailPanel", () => {
     expect(document.querySelector('.shiba-agent-mascot[data-shape="pointed"][data-eyes="happy"]')).not.toBeNull();
   });
 
-  it("debounces title edits into a single patch and flushes on blur", () => {
+  it("debounces title edits into a single patch and flushes on blur-sm", () => {
     vi.useFakeTimers();
     const { onChange } = setup();
     const title = screen.getByLabelText("Task title");

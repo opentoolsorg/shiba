@@ -49,10 +49,10 @@ export function RunProgressCard({
     <section
       data-testid="run-progress"
       data-run-status={run.status}
-      className="border border-[var(--border-1)] rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3"
+      className="border border-(--border-1) rounded-lg bg-(--bg) p-4 flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Run progress</h3>
+        <h3 className="text-sm font-semibold text-(--fg)">Run progress</h3>
 <div className="flex items-center gap-2">
           <span
             className={`text-xs font-medium border px-2 py-0.5 rounded-button ${statusChipClass(run.status)}`}
@@ -64,7 +64,7 @@ export function RunProgressCard({
               type="button"
               onClick={() => onCancel(run.runId)}
               disabled={cancelling}
-              className="inline-flex items-center gap-1 border border-[var(--border-1)] px-2 py-1 text-[12px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--destructive)] hover:border-[var(--destructive)] disabled:opacity-60 disabled:cursor-wait"
+              className="inline-flex items-center gap-1 border border-(--border-1) px-2 py-1 text-[12px] font-medium text-(--muted-foreground-1) hover:text-(--destructive) hover:border-(--destructive) disabled:opacity-60 disabled:cursor-wait"
               aria-label={`Cancel run ${run.runId}`}
             >
               {cancelling ? <LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> : <X className="size-3" aria-hidden="true" />}
@@ -73,48 +73,48 @@ export function RunProgressCard({
           ) : null}
         </div>
       </div>
-      <p className="text-xs text-[var(--muted-foreground-2)] line-clamp-2">{run.task}</p>
+      <p className="text-xs text-(--muted-foreground-2) line-clamp-2">{run.task}</p>
       <RunStageRail stages={runStages({ approval: run.approval ? "approved" : undefined, runStatus: run.status })} />
-      {destination ? <p className="text-xs text-[var(--muted-foreground-2)] break-all" data-testid="run-destination">Destination: {destination}</p> : null}
-      {run.customAgentVersion !== undefined ? <p className="text-xs text-[var(--muted-foreground-2)]" data-testid="run-agent-version">Employee profile v{run.customAgentVersion}</p> : null}
+      {destination ? <p className="text-xs text-(--muted-foreground-2) break-all" data-testid="run-destination">Destination: {destination}</p> : null}
+      {run.customAgentVersion !== undefined ? <p className="text-xs text-(--muted-foreground-2)" data-testid="run-agent-version">Employee profile v{run.customAgentVersion}</p> : null}
       {run.computer === true ? <RunComputerPanel runId={run.runId} sessionId={sessionId} status={run.status} display={run.computerDisplay} /> : null}
       {inFlight ? (
-        <p className="text-xs text-[var(--fg)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
+        <p className="text-xs text-(--fg) flex items-center gap-2">
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-(--text-link)" aria-hidden="true" />
           {run.status === "pending"
             ? "Waiting for approval or dispatch. Refresh if you already approved."
             : "Sandbox run in progress. Status and deliverables update as work progresses."}
         </p>
       ) : null}
       {failed && run.error ? (
-        <p className="text-xs text-[var(--destructive)] break-words" role="alert">{run.error}</p>
+        <p className="text-xs text-(--destructive) wrap-break-word" role="alert">{run.error}</p>
       ) : null}
       {failed ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
       {run.pullUrl ? (
         <a
-          className="min-h-11 inline-flex items-center text-xs font-medium text-[var(--text-link)] underline underline-offset-4 break-all rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+          className="min-h-11 inline-flex items-center text-xs font-medium text-(--text-link) underline underline-offset-4 break-all rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
           href={run.pullUrl}
           data-testid="run-pull-link"
         >
           Open pull request
         </a>
       ) : publication ? (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground-2)]" data-testid="run-publication">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-(--muted-foreground-2)" data-testid="run-publication">
           <span>Publication: awaiting review</span>
           {onReviewPublication ? (
-            <button type="button" onClick={() => onReviewPublication(publication.approvalId)} className="min-h-11 font-medium text-[var(--text-link)] underline underline-offset-4">
+            <button type="button" onClick={() => onReviewPublication(publication.approvalId)} className="min-h-11 font-medium text-(--text-link) underline underline-offset-4">
               Review publication
             </button>
           ) : null}
         </div>
       ) : run.publishPullRequest && run.status === "completed" ? (
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           The changes are ready. Review the separate publication approval before publishing the pull request.
         </p>
       ) : null}
       {run.status === "completed" && bundle ? (
-        <div className="text-xs text-[var(--fg)]">
-          {bundleUrl ? <a href={bundleUrl} referrerPolicy="no-referrer" className="min-h-11 inline-flex items-center font-medium text-[var(--text-link)] underline underline-offset-4">Download artifacts ZIP</a>
+        <div className="text-xs text-(--fg)">
+          {bundleUrl ? <a href={bundleUrl} referrerPolicy="no-referrer" className="min-h-11 inline-flex items-center font-medium text-(--text-link) underline underline-offset-4">Download artifacts ZIP</a>
             : <p>The artifact download link has expired or is unavailable.</p>}
           <p>{bundle.fileCount} files. Links expire after seven days.</p>
         </div>

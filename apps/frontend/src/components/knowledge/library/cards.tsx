@@ -5,22 +5,22 @@ import { saveResource, useResourceUrl } from "../library-resource";
 import { badgeLabel, badgeTone, imagePreview, type BadgeTone, type LibraryView } from "./model";
 
 const TONE_CLASS: Record<BadgeTone, string> = {
-  accent: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-[var(--accent)]",
-  danger: "bg-[color-mix(in_srgb,var(--danger)_20%,transparent)] text-[var(--danger-fg)]",
-  success: "bg-[color-mix(in_srgb,var(--success)_18%,transparent)] text-[var(--success-fg)]",
-  spot: "bg-[color-mix(in_srgb,var(--spot)_18%,transparent)] text-[var(--spot)]",
-  neutral: "bg-[var(--surface-subtle)] text-[var(--muted-foreground-2)]",
+  accent: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-(--accent)",
+  danger: "bg-[color-mix(in_srgb,var(--danger)_20%,transparent)] text-(--danger-fg)",
+  success: "bg-[color-mix(in_srgb,var(--success)_18%,transparent)] text-(--success-fg)",
+  spot: "bg-[color-mix(in_srgb,var(--spot)_18%,transparent)] text-(--spot)",
+  neutral: "bg-(--surface-subtle) text-(--muted-foreground-2)",
 };
 
-const frameClass = "relative overflow-hidden rounded-lg border bg-[var(--card)]";
-const actionClass = "absolute inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] opacity-0 outline-none transition-opacity hover:text-[var(--fg)] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-[var(--ring)] group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 touch:size-11";
+const frameClass = "relative overflow-hidden rounded-lg border bg-(--card)";
+const actionClass = "absolute inline-flex size-8 items-center justify-center rounded-lg text-(--muted-foreground-2) opacity-0 outline-hidden transition-opacity hover:text-(--fg) focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-(--ring) group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 touch:size-11";
 
 type TileProps = { item: LibraryItem; workspaceId?: string | null; view: LibraryView; selectMode: boolean; selected: boolean; onToggle: () => void };
 
 function ItemAction({ item, workspaceId, position, onImage = false }: { item: LibraryItem; workspaceId?: string | null; position: string; onImage?: boolean }): JSX.Element | null {
   const [failed, setFailed] = useState(false);
   if (!item.downloadPath) return null;
-  const classes = `${actionClass} ${position} ${onImage ? "bg-[var(--overlay-media)] !text-[var(--overlay-fg)]" : ""}`;
+  const classes = `${actionClass} ${position} ${onImage ? "bg-(--overlay-media) text-(--overlay-fg)!" : ""}`;
   if (item.source.kind === "workspace-archive") {
     return <a href={item.downloadPath} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.title}`} title="Open" className={classes}><ExternalLink aria-hidden="true" size={15} /></a>;
   }
@@ -44,15 +44,15 @@ function Shell({ item, selectMode, selected, onToggle, className, children }: Pi
   return <div data-selected={selected || undefined} className={`group relative ${className}`}>
     {children}
     {selectMode ? <>
-      <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]" />
-      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]" : "border-[var(--border-3)] bg-[var(--overlay-media)]"}`}>{selected ? <Check size={12} /> : null}</span>
+      <button type="button" aria-pressed={selected} aria-label={`Select ${item.title}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-lg outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)" />
+      <span aria-hidden="true" className={`pointer-events-none absolute right-2 top-2 z-20 inline-flex size-5 items-center justify-center rounded-full border ${selected ? "border-(--accent) bg-(--accent) text-(--accent-contrast)" : "border-(--border-3) bg-(--overlay-media)"}`}>{selected ? <Check size={12} /> : null}</span>
     </> : null}
   </div>;
 }
 
 export function LibraryCard({ item, workspaceId, view, selectMode, selected, onToggle }: TileProps): JSX.Element {
   const preview = imagePreview(item);
-  const border = selected ? "border-[var(--accent)] outline outline-1 outline-[var(--accent)]" : "border-[var(--border-1)] hover:border-[var(--border-3)]";
+  const border = selected ? "border-(--accent) outline-solid outline-1 outline-(--accent)" : "border-(--border-1) hover:border-(--border-3)";
   const action = (position: string, onImage = false) => selectMode ? null : <ItemAction item={item} workspaceId={workspaceId} position={position} onImage={onImage} />;
   const shell = { item, selectMode, selected, onToggle };
 
@@ -62,16 +62,16 @@ export function LibraryCard({ item, workspaceId, view, selectMode, selected, onT
         {preview ? <Picture item={item} src={preview} workspaceId={workspaceId} className="size-full object-cover" /> : <Chip item={item} size="size-12 text-xs" />}
         {action("right-2 top-2", Boolean(preview))}
       </div>
-      <p className="mt-2 truncate text-[13px] font-medium text-[var(--fg)]" title={item.title}>{item.title}</p>
-      {item.description ? <p className="truncate text-xs text-[var(--muted-foreground-1)]" title={item.description}>{item.description}</p> : null}
+      <p className="mt-2 truncate text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
+      {item.description ? <p className="truncate text-xs text-(--muted-foreground-1)" title={item.description}>{item.description}</p> : null}
     </Shell>;
   }
 
   if (view === "list") {
     return <Shell {...shell} className={`${frameClass} flex min-h-12 items-center gap-3 px-3 py-1.5 ${border}`}>
       {preview ? <Picture item={item} src={preview} workspaceId={workspaceId} className="size-9 shrink-0 rounded-lg object-cover" /> : <Chip item={item} size="size-9 text-xs" />}
-      <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-[var(--fg)]" title={item.title}>{item.title}</p>
-      {item.description ? <p className="hidden min-w-0 flex-1 truncate pr-10 text-xs text-[var(--muted-foreground-1)] md:block" title={item.description}>{item.description}</p> : null}
+      <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
+      {item.description ? <p className="hidden min-w-0 flex-1 truncate pr-10 text-xs text-(--muted-foreground-1) md:block" title={item.description}>{item.description}</p> : null}
       {action("right-2 top-1/2 -translate-y-1/2")}
     </Shell>;
   }
@@ -85,15 +85,15 @@ export function LibraryCard({ item, workspaceId, view, selectMode, selected, onT
   return <Shell {...shell} className={`${frameClass} flex flex-col gap-2 p-3 ${border}`}>
     <div className="flex items-center gap-2">
       <Chip item={item} size="size-9 text-xs" />
-      <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-[var(--fg)]" title={item.title}>{item.title}</p>
+      <p className="min-w-0 flex-1 truncate pr-10 text-[13px] font-medium text-(--fg)" title={item.title}>{item.title}</p>
     </div>
-    {item.description ? <p className="truncate text-xs text-[var(--muted-foreground-1)]" title={item.description}>{item.description}</p> : null}
+    {item.description ? <p className="truncate text-xs text-(--muted-foreground-1)" title={item.description}>{item.description}</p> : null}
     {action("right-2 top-2")}
   </Shell>;
 }
 
 export function LibraryLoadingRows(): JSX.Element {
   return <div role="status" aria-busy="true" aria-label="Loading files" className="space-y-2">
-    {["a", "b", "c", "d", "e"].map((key) => <div key={key} className="h-12 rounded-lg bg-[var(--surface-muted)] motion-safe:animate-pulse" />)}
+    {["a", "b", "c", "d", "e"].map((key) => <div key={key} className="h-12 rounded-lg bg-(--surface-muted) motion-safe:animate-pulse" />)}
   </div>;
 }

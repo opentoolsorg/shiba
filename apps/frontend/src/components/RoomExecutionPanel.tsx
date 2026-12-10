@@ -186,21 +186,21 @@ export function RoomExecutionPanel({ workspaceId, roomId, handoffId, runId, onAc
     return () => { stopped = true; controller?.abort(); if (timer !== undefined) clearTimeout(timer); };
   }, [key, workspaceId, roomId, handoffId, runId]);
 
-  return <section aria-label="Shared execution" className="min-w-0 border border-[var(--line)] bg-[var(--card)]">
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
-      <span className="font-mono text-xs text-[var(--ink)]">Shared execution · Read only</span>
-      <span className="text-xs text-[var(--ink-2)]">{view.runtime === "local" ? "Paired local runtime" : view.runtime === "sandbox" ? "Cloud sandbox" : "Checking runtime"}</span>
+  return <section aria-label="Shared execution" className="min-w-0 border border-(--line) bg-(--card)">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
+      <span className="font-mono text-xs text-(--ink)">Shared execution · Read only</span>
+      <span className="text-xs text-(--ink-2)">{view.runtime === "local" ? "Paired local runtime" : view.runtime === "sandbox" ? "Cloud sandbox" : "Checking runtime"}</span>
     </header>
     <div className="min-w-0 space-y-3 p-3">
-      <p className="text-xs text-[var(--ink-2)]">Terminal and complete diff snapshots from this approved task. Computer and browser control are unavailable here.</p>
-      {view.error ? <p role="alert" className="text-xs text-[var(--ink-2)]">{view.error}</p> : null}
-      {view.gap || view.limited ? <p role="status" className="text-xs text-[var(--ink-2)]">Some output is unavailable. Showing retained output within the display limit.</p> : null}
-      {view.status ? <p role="status" className="text-xs text-[var(--ink-2)]">{view.status}</p> : null}
-      {Object.keys(view.children).length ? <ul aria-label="Task specialist status" className="flex flex-wrap gap-2 font-mono text-xs text-[var(--ink-2)]">
+      <p className="text-xs text-(--ink-2)">Terminal and complete diff snapshots from this approved task. Computer and browser control are unavailable here.</p>
+      {view.error ? <p role="alert" className="text-xs text-(--ink-2)">{view.error}</p> : null}
+      {view.gap || view.limited ? <p role="status" className="text-xs text-(--ink-2)">Some output is unavailable. Showing retained output within the display limit.</p> : null}
+      {view.status ? <p role="status" className="text-xs text-(--ink-2)">{view.status}</p> : null}
+      {Object.keys(view.children).length ? <ul aria-label="Task specialist status" className="flex flex-wrap gap-2 font-mono text-xs text-(--ink-2)">
         {Object.entries(view.children).map(([id, status]) => <li key={id}>{id}: {status.replaceAll("_", " ")}</li>)}
       </ul> : null}
       <TerminalView key={key} text={view.terminal} totalChars={view.terminalTotal} epoch={view.terminalEpoch} />
-      {view.diffNotice ? <p role="status" className="text-xs text-[var(--ink-2)]">{view.diffNotice}</p> : null}
+      {view.diffNotice ? <p role="status" className="text-xs text-(--ink-2)">{view.diffNotice}</p> : null}
       {view.diff ? <div className="min-w-0 overflow-auto"><DiffViewer diff={view.diff} runId={runId} /></div> : null}
     </div>
   </section>;

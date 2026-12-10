@@ -31,6 +31,8 @@ export interface TaskDetailAgent {
 export interface TaskDetailPanelProps {
   task: TeamWorkItem;
   agents: readonly TaskDetailAgent[];
+  /** Workspace people and employees the owner may be; defaults to the employees. */
+  owners?: readonly TeamWorkReviewerCandidate[];
   reviewers?: readonly TeamWorkReviewerCandidate[];
   notice?: ReactNode;
   /** Candidate parents for "Inside"; the task itself is excluded. */
@@ -70,21 +72,21 @@ function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskR
   const buttonClass = `${viewButtonClass} flex-1 disabled:opacity-50 sm:flex-none`;
   const approveClass = `${primaryButtonClass} flex-1 sm:flex-none`;
   return (
-    <section aria-labelledby={`${id}-review`} className="mt-6 rounded-lg border border-[var(--border-1)] bg-[var(--section)] p-3 text-[13px]">
+    <section aria-labelledby={`${id}-review`} className="mt-6 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
       <h3 id={`${id}-review`} className="font-medium">Waiting for your review</h3>
-      <p className="mt-1 text-[var(--muted-foreground-2)]">
+      <p className="mt-1 text-(--muted-foreground-2)">
         Approving marks the task done. Sending it back returns it to in progress. Neither starts a run or publishes anything.
       </p>
       {sendingBack ? (
         <div className="mt-2 flex flex-col gap-2">
-          <label htmlFor={`${id}-reason`} className="text-[var(--muted-foreground-2)]">What needs to change?</label>
+          <label htmlFor={`${id}-reason`} className="text-(--muted-foreground-2)">What needs to change?</label>
           <textarea
             id={`${id}-reason`}
             value={reason}
             rows={3}
             maxLength={2000}
             onChange={(event) => setReason(event.target.value)}
-            className="w-full min-w-0 resize-y rounded-md border border-[var(--border-1)] bg-transparent p-2 text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className="w-full min-w-0 resize-y rounded-md border border-(--border-1) bg-transparent p-2 text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           />
         </div>
       ) : null}
@@ -109,7 +111,7 @@ function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskR
           </>
         )}
       </div>
-      {error ? <p role="alert" className="mt-2 text-[var(--destructive-fg)]">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-(--destructive-fg)">{error}</p> : null}
     </section>
   );
 }
@@ -147,9 +149,9 @@ export function taskStatusOption(status: StatusValue): StatusValue {
 }
 
 const fieldClass =
-  "min-h-11 lg:min-h-8 w-full min-w-0 rounded-md bg-transparent px-2 text-[13px] text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] dark:[color-scheme:dark]";
+  "min-h-11 lg:min-h-8 w-full min-w-0 rounded-md bg-transparent px-2 text-[13px] text-(--fg) hover:bg-(--secondary,rgba(0,0,0,0.05)) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) dark:scheme-dark";
 const iconButtonClass =
-  "size-11 lg:size-7 rounded-md flex items-center justify-center text-[var(--icon-muted)] hover:text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]";
+  "size-11 lg:size-7 rounded-md flex items-center justify-center text-(--icon-muted) hover:text-(--fg) hover:bg-(--secondary,rgba(0,0,0,0.05)) transition-colors motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)";
 
 function PropertyRow({
   icon,
@@ -163,7 +165,7 @@ function PropertyRow({
   children: ReactNode;
 }) {
   const labelClass =
-    "flex w-28 shrink-0 items-center gap-2 text-[13px] text-[var(--muted-foreground-2)]";
+    "flex w-28 shrink-0 items-center gap-2 text-[13px] text-(--muted-foreground-2)";
   return (
     <div className="flex min-h-11 items-center gap-2 lg:min-h-9">
       {htmlFor ? (
@@ -185,6 +187,7 @@ function PropertyRow({
 export function TaskDetailPanel({
   task,
   agents,
+  owners = agents,
   reviewers = agents,
   notice,
   tasks = [],
@@ -244,7 +247,8 @@ export function TaskDetailPanel({
     };
   };
 
-  const owner = agents.find((agent) => agent.id === task.ownerId);
+  const owner = owners.find((candidate) => candidate.id === task.ownerId);
+  const ownerEmployee = agents.find((agent) => agent.id === task.ownerId);
   const reviewer = agents.find((agent) => agent.id === task.reviewerId);
   const parents = tasks.filter((candidate) => candidate.id !== task.id && !candidate.archived);
   const id = (field: string) => `task-${task.id}-${field}`;
@@ -253,7 +257,7 @@ export function TaskDetailPanel({
   return (
     <aside
       aria-label="Task details"
-      className="flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-1)] bg-[var(--bg)] text-[var(--fg)] lg:w-[510px]"
+      className="flex h-full w-full flex-col overflow-hidden border-l border-(--border-1) bg-(--bg) text-(--fg) lg:w-[510px]"
     >
       <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 px-4">
         <h2 className="text-[14px] font-medium">Task</h2>
@@ -297,7 +301,7 @@ export function TaskDetailPanel({
               event.currentTarget.blur();
             }
           }}
-          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight [field-sizing:content] placeholder:text-[var(--muted-foreground-3)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] rounded-md"
+          className="mb-4 mt-2 w-full resize-none overflow-hidden bg-transparent font-serif text-[26px] leading-tight field-sizing-content placeholder:text-(--muted-foreground-3) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) rounded-md"
         />
 
         <div className="flex flex-col gap-0.5">
@@ -325,8 +329,8 @@ export function TaskDetailPanel({
             label="Owner"
             htmlFor={id("owner")}
           >
-            {owner ? (
-              <AgentAvatar id={owner.id} name={owner.name} mascotPreset={owner.mascotPreset} look={owner.look} role={owner.role} size={20} decorative />
+            {ownerEmployee ? (
+              <AgentAvatar id={ownerEmployee.id} name={ownerEmployee.name} mascotPreset={ownerEmployee.mascotPreset} look={ownerEmployee.look} role={ownerEmployee.role} size={20} decorative />
             ) : null}
             <select
               id={id("owner")}
@@ -335,9 +339,12 @@ export function TaskDetailPanel({
               className={fieldClass}
             >
               <option value="">Assign a person or employee</option>
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
+              {task.ownerId && !owner ? (
+                <option value={task.ownerId}>Unavailable owner</option>
+              ) : null}
+              {owners.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
                 </option>
               ))}
             </select>
@@ -409,7 +416,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ startDate: event.target.value || undefined })}
               className={fieldClass}
             />
-            <span className="shrink-0 text-[13px] text-[var(--muted-foreground-2)]">
+            <span className="shrink-0 text-[13px] text-(--muted-foreground-2)">
               to
             </span>
             <input
@@ -454,19 +461,19 @@ export function TaskDetailPanel({
               id={id("blocked")}
               checked={task.blocked === true}
               onCheckedChange={(checked) => onChange({ blocked: checked })}
-              className="ml-2 h-5 w-9 motion-reduce:transition-none data-[checked]:bg-red-500 bg-[var(--border-3)]"
+              className="ml-2 h-5 w-9 motion-reduce:transition-none data-checked:bg-red-500 bg-(--border-3)"
             >
-              <SwitchControlThumb className="size-4 motion-reduce:transition-none data-[checked]:translate-x-[18px]" />
+              <SwitchControlThumb className="size-4 motion-reduce:transition-none data-checked:translate-x-[18px]" />
             </SwitchControl>
           </PropertyRow>
         </div>
 
         {task.status === "needs-approval" && task.approvalRequired ? (
-          <section aria-labelledby={id("decision")} className="mt-6 rounded-lg border border-[var(--border-1)] bg-[var(--section)] p-3 text-[13px]">
+          <section aria-labelledby={id("decision")} className="mt-6 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
             <h3 id={id("decision")} className="font-medium">
               {task.viewerCanApprove ? "Waiting for your decision" : "Waiting for approval"}
             </h3>
-            <p className="mt-1 text-[var(--muted-foreground-2)]">
+            <p className="mt-1 text-(--muted-foreground-2)">
               The proposed input is frozen for review and no sandbox has started. Changes to the request need a fresh approval.
             </p>
             {task.viewerCanApprove && onReviewDecision ? (

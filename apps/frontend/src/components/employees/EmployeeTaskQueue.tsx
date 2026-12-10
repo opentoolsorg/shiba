@@ -29,13 +29,13 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
     const created = await onCreate(value, { ownerId: `agent:${employee.id}`, status: "todo" });
     if (created) setTitle("");
   };
-  return <section aria-label={`${employee.config.name} task queue`} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] p-3">
+  return <section aria-label={`${employee.config.name} task queue`} className="rounded-(--radius-button) border border-(--border-1) bg-(--panel) p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h3 className="text-xs font-medium text-[var(--fg)]">Task queue</h3>
+        <h3 className="text-xs font-medium text-(--fg)">Task queue</h3>
         <p className={`mt-0.5 text-[12px] ${MUTED}`}>Oldest active work first. Approval-gated handoffs stay linked to their room.</p>
       </div>
-      <span className="border border-[var(--line)] px-1.5 font-mono text-[12px] text-[var(--ink-2)]">{queue.length} active</span>
+      <span className="border border-(--line) px-1.5 font-mono text-[12px] text-(--ink-2)">{queue.length} active</span>
     </div>
     {onCreate ? <form onSubmit={(event) => void submit(event)} className="mt-3 flex gap-2">
       <label className="sr-only" htmlFor="employee-queue-task">Queue work for {employee.config.name}</label>
@@ -43,18 +43,18 @@ export function EmployeeTaskQueue({ employee, tasks, loading = false, reassignTa
       <button type="submit" disabled={!title.trim()} className={PRIMARY}>Queue</button>
     </form> : null}
     {loading ? <p className={`mt-3 text-xs ${MUTED}`}>Loading queue…</p> : queue.length === 0 ? <p className={`mt-3 text-xs ${MUTED}`}>No active work is assigned to this employee.</p> : <ol className="mt-3 flex flex-col gap-2">
-      {queue.map((task, index) => <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-2 text-xs">
-        <span className="w-6 text-center font-mono text-[12px] text-[var(--muted-foreground-3)]">{index + 1}</span>
-        <button type="button" onClick={() => onOpen?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{task.title}</button>
+      {queue.map((task, index) => <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-(--radius-button) border border-(--border-1) bg-(--card) p-2 text-xs">
+        <span className="w-6 text-center font-mono text-[12px] text-(--muted-foreground-3)">{index + 1}</span>
+        <button type="button" onClick={() => onOpen?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{task.title}</button>
         <span className={`capitalize ${MUTED}`}>{task.status.replaceAll("-", " ")}</span>
-        <span className="text-[var(--muted-foreground-3)]">{task.roomTitle || "Board"}</span>
+        <span className="text-(--muted-foreground-3)">{task.roomTitle || "Board"}</span>
         {onUpdate && canCancelBoardTask(task) ? <>
           <label className="sr-only" htmlFor={`reassign-${task.id}`}>Reassign {task.title}</label>
-          <select id={`reassign-${task.id}`} value={targets.some((agent) => agent.id === employee.id) ? employee.id : ""} disabled={!targets.some((agent) => agent.id !== employee.id)} onChange={(event) => void onUpdate(task.id, { ownerId: `agent:${event.target.value}` })} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-2 text-[12px] text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+          <select id={`reassign-${task.id}`} value={targets.some((agent) => agent.id === employee.id) ? employee.id : ""} disabled={!targets.some((agent) => agent.id !== employee.id)} onChange={(event) => void onUpdate(task.id, { ownerId: `agent:${event.target.value}` })} className="min-h-11 rounded-(--radius-button) border border-(--border-1) bg-(--panel) px-2 text-[12px] text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
             {!targets.some((agent) => agent.id === employee.id) ? <option value="" disabled>Choose employee</option> : null}
             {targets.map((agent) => <option key={agent.id} value={agent.id}>{agent.config.name}</option>)}
           </select>
-          <button type="button" onClick={() => void onUpdate(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Cancel</button>
+          <button type="button" onClick={() => void onUpdate(task.id, { status: "cancelled" })} className="min-h-11 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-(--destructive) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Cancel</button>
         </> : null}
       </li>)}
     </ol>}

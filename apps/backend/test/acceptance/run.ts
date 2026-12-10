@@ -35,7 +35,7 @@ for (const [app, files] of Object.entries(filesByApp)) {
   const appRoot = path.join(repoRoot, "apps", app);
   const reportPath = path.join(outputDir, `${runId}-${app}.json`);
   const args = ["exec", "vitest", "run", "--maxWorkers=2", "--reporter=json", `--outputFile=${reportPath}`, ...files];
-  const result = spawnSync("corepack", ["pnpm@10.34.4", ...args], {
+  const result = spawnSync("corepack", ["pnpm@12.28.0", ...args], {
     cwd: appRoot,
     env: { ...process.env, CI: "true" },
     encoding: "utf8",

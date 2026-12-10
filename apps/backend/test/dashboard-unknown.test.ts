@@ -15,7 +15,7 @@ describe("dashboard unknown status", () => {
     expect(statusLabel("unknown")).toBe("Unknown");
     const chip = STATUS_CHIP_CLASSES["unknown"];
     expect(chip).toBeDefined();
-    expect(chip).toContain("text-[var(--warning-fg)]");
+    expect(chip).toContain("text-(--warning-fg)");
     expect(chip).toContain("border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)]");
     expect(chip).toContain("bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)]");
   });
@@ -32,7 +32,7 @@ describe("dashboard unknown status", () => {
     const error = statusDotClass({ ...base, status: "error" });
     const completed = statusDotClass({ ...base, status: "completed" });
     const pending = statusDotClass({ ...base, status: "pending" });
-    expect(unknown).toContain("var(--attention)");
+    expect(unknown).toContain("bg-(--attention)");
     expect(unknown).not.toBe(error);
     expect(unknown).not.toBe(completed);
     expect(unknown).not.toBe(pending);

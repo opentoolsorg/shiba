@@ -20,9 +20,9 @@ export interface WorkQuickAddProps {
   failureMessage?: string;
 }
 
-const detailLabel = "flex flex-col gap-1 text-xs text-[var(--muted-foreground-2)]";
+const detailLabel = "flex flex-col gap-1 text-xs text-(--muted-foreground-2)";
 const detailField =
-  "min-h-11 w-full min-w-0 rounded-md border border-[var(--border-1)] bg-transparent px-2 text-[13px] text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 lg:min-h-8 dark:[color-scheme:dark]";
+  "min-h-11 w-full min-w-0 rounded-md border border-(--border-1) bg-transparent px-2 text-[13px] text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 lg:min-h-8 dark:scheme-dark";
 
 export function WorkQuickAdd({
   onSubmit,
@@ -88,7 +88,7 @@ export function WorkQuickAdd({
   return (
     <form
       aria-busy={pending}
-      className={`rounded-2xl border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 shadow-card max-h-[45dvh] overflow-y-auto ${className}`.trim()}
+      className={`rounded-2xl border border-(--border-1) bg-(--card) px-3 py-2 shadow-card max-h-[45dvh] overflow-y-auto ${className}`.trim()}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -111,7 +111,7 @@ export function WorkQuickAdd({
             if (error) setError(null);
           }}
           onKeyDown={handleKeyDown}
-          className="min-h-12 w-full resize-none bg-transparent px-1 py-2 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none disabled:cursor-not-allowed read-only:text-[var(--muted-foreground-1)] focus:ring-1 focus:ring-[var(--ring)]"
+          className="min-h-12 w-full resize-none bg-transparent px-1 py-2 text-sm text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden disabled:cursor-not-allowed read-only:text-(--muted-foreground-1) focus:ring-1 focus:ring-(--ring)"
         />
       </label>
       <div className="flex min-h-11 items-center justify-between gap-2">
@@ -122,7 +122,7 @@ export function WorkQuickAdd({
               aria-expanded={open}
               aria-controls={open ? panelId : undefined}
               onClick={() => setOpen((value) => !value)}
-              className="min-h-11 rounded-md px-2 text-xs text-[var(--muted-foreground-2)] underline-offset-4 hover:text-[var(--fg)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--ring)] lg:min-h-8"
+              className="min-h-11 rounded-md px-2 text-xs text-(--muted-foreground-2) underline-offset-4 hover:text-(--fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring) lg:min-h-8"
             >
               {open ? "Hide details" : "Add details"}
             </button>
@@ -132,7 +132,7 @@ export function WorkQuickAdd({
           type="submit"
           disabled={disabled || pending || !text.trim()}
           aria-label="Add task"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-35"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-35"
         >
           <Icon
             className={`size-4 ${pending ? "motion-safe:animate-spin" : ""}`}
@@ -142,7 +142,7 @@ export function WorkQuickAdd({
         </button>
       </div>
       {fields && open ? (
-        <div id={panelId} className="grid gap-2 border-t border-[var(--border-1)] px-1 py-3 sm:grid-cols-2">
+        <div id={panelId} className="grid gap-2 border-t border-(--border-1) px-1 py-3 sm:grid-cols-2">
           <label className={detailLabel}>
             Assignee
             <select value={extra.owner} disabled={disabled} onChange={(e) => setExtra({ ...extra, owner: e.target.value })} className={detailField}>
@@ -175,7 +175,7 @@ export function WorkQuickAdd({
         </div>
       ) : null}
       {error ? (
-        <p id="work-quick-add-error" role="alert" className="mt-2 text-sm text-[var(--destructive-fg)]">
+        <p id="work-quick-add-error" role="alert" className="mt-2 text-sm text-(--destructive-fg)">
           {error}
         </p>
       ) : null}

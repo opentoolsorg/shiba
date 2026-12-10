@@ -36,7 +36,7 @@ function renderInline(text: string, allowMailto: boolean): ReactNode[] {
     const key = `${i}-${part}`;
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
       return (
-        <code key={key} className="rounded bg-[var(--panel)] px-1 text-[0.9em]">
+        <code key={key} className="rounded bg-(--panel) px-1 text-[0.9em]">
           {part.slice(1, -1)}
         </code>
       );
@@ -109,18 +109,18 @@ export function MarkdownPreview({ source, allowMailto = true }: { source: string
   }
   flushParagraph();
   flushList();
-  return <div className="flex flex-col gap-2 break-words">{blocks}</div>;
+  return <div className="flex flex-col gap-2 wrap-break-word">{blocks}</div>;
 }
 
-const LABEL = "text-[12px] font-semibold text-[var(--muted-foreground-1)]";
+const LABEL = "text-[12px] font-semibold text-(--muted-foreground-1)";
 const ADD_BUTTON =
-  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] transition-colors motion-reduce:transition-none";
+  "inline-flex items-center gap-1.5 min-h-11 sm:min-h-8 rounded-md px-2 text-sm text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) transition-colors motion-reduce:transition-none";
 const ICON_BUTTON =
-  "inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-md text-[var(--muted-foreground-3)] hover:bg-[var(--panel)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-md text-(--muted-foreground-3) hover:bg-(--panel) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)";
 const INPUT =
-  "min-h-11 sm:min-h-8 w-full rounded-md border border-[var(--border-1)] bg-transparent px-2 text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+  "min-h-11 sm:min-h-8 w-full rounded-md border border-(--border-1) bg-transparent px-2 text-sm text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)";
 const ROW =
-  "group flex items-center gap-2 rounded-md px-2 text-sm text-[var(--fg)] hover:bg-[var(--surface-subtle)]";
+  "group flex items-center gap-2 rounded-md px-2 text-sm text-(--fg) hover:bg-(--surface-subtle)";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   const id = useId();
@@ -130,7 +130,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
         <h3 id={id} className={LABEL}>
           {title}
         </h3>
-        {hint ? <span className="text-xs text-[var(--muted-foreground-3)]">{hint}</span> : null}
+        {hint ? <span className="text-xs text-(--muted-foreground-3)">{hint}</span> : null}
       </div>
       {children}
     </section>
@@ -192,7 +192,7 @@ function ObjectiveSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tas
           className={`${INPUT} min-h-24 resize-y py-2 leading-relaxed`}
         />
       ) : (
-        <div className="group relative rounded-md px-2 py-1 text-sm leading-relaxed text-[var(--fg)] hover:bg-[var(--surface-subtle)]">
+        <div className="group relative rounded-md px-2 py-1 text-sm leading-relaxed text-(--fg) hover:bg-(--surface-subtle)">
           <MarkdownPreview source={objective} />
           <button
             type="button"
@@ -261,7 +261,7 @@ function WaitingOnSection({ task, onChange, tasks = [] }: TaskDetailSectionsProp
             ))}
           </select>
         ) : (
-          <p className="px-2 text-sm text-[var(--muted-foreground-1)]">
+          <p className="px-2 text-sm text-(--muted-foreground-1)">
             No other open tasks to wait on.
           </p>
         )
@@ -310,13 +310,13 @@ function ContextSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tasks
             const Icon = meta.icon;
             return (
               <li key={`${index}-${raw}`} className={ROW}>
-                <Icon className="w-4 h-4 shrink-0 text-[var(--muted-foreground-3)]" aria-label={meta.label} />
+                <Icon className="w-4 h-4 shrink-0 text-(--muted-foreground-3)" aria-label={meta.label} />
                 {item.kind === "link" && SAFE_URL.test(item.value) ? (
                   <a
                     href={item.value}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 truncate underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                    className="flex-1 truncate underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) rounded"
                   >
                     {item.value}
                   </a>
@@ -355,7 +355,7 @@ function ContextSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tasks
                   setKind(option);
                   setError(null);
                 }}
-                className={`${ADD_BUTTON} ${kind === option ? "bg-[var(--panel)] text-[var(--fg)]" : ""}`}
+                className={`${ADD_BUTTON} ${kind === option ? "bg-(--panel) text-(--fg)" : ""}`}
               >
                 <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                 {label}
@@ -384,7 +384,7 @@ function ContextSection({ task, onChange }: Omit<TaskDetailSectionsProps, "tasks
             className={INPUT}
           />
           {error ? (
-            <p role="alert" className="text-sm text-[var(--destructive-fg)]">
+            <p role="alert" className="text-sm text-(--destructive-fg)">
               {error}
             </p>
           ) : null}
@@ -453,12 +453,12 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
                   />
                   <span
                     aria-hidden="true"
-                    className="flex items-center justify-center w-4 h-4 shrink-0 rounded border border-[var(--border-3)] peer-checked:bg-[var(--fg)] peer-checked:border-zinc-900 dark:peer-checked:border-zinc-100 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)] text-[var(--bg)]"
+                    className="flex items-center justify-center w-4 h-4 shrink-0 rounded border border-(--border-3) peer-checked:bg-(--fg) peer-checked:border-zinc-900 dark:peer-checked:border-zinc-100 peer-focus-visible:ring-2 peer-focus-visible:ring-(--ring) text-(--bg)"
                   >
                     {item.done ? <Check className="w-3 h-3" /> : null}
                   </span>
                   <span
-                    className={`truncate ${item.done ? "line-through text-[var(--muted-foreground-3)]" : ""}`}
+                    className={`truncate ${item.done ? "line-through text-(--muted-foreground-3)" : ""}`}
                   >
                     {item.text}
                   </span>
@@ -477,7 +477,7 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
         </ul>
       ) : null}
       <div className="flex items-center gap-2 px-2">
-        <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground-3)]" aria-hidden="true" />
+        <Plus className="w-3.5 h-3.5 shrink-0 text-(--muted-foreground-3)" aria-hidden="true" />
         <input
           aria-label="Add a condition"
           value={value}
@@ -485,7 +485,7 @@ function DoneWhenSection({ task, onChange }: Omit<TaskDetailSectionsProps, "task
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={add}
-          className="min-h-11 sm:min-h-8 w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+          className="min-h-11 sm:min-h-8 w-full bg-transparent text-sm text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) rounded"
         />
       </div>
     </Section>

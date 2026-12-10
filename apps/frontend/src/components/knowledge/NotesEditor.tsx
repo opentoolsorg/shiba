@@ -23,7 +23,7 @@ function editorMarkdown(editor: NonNullable<ReturnType<typeof useEditor>>): stri
 }
 
 function loadEditorBody(editor: NonNullable<ReturnType<typeof useEditor>>, markdown: string) {
-  editor.commands.setContent(parseNoteMarkdown(markdown), false);
+  editor.commands.setContent(parseNoteMarkdown(markdown), { emitUpdate: false });
   return { markdown, doc: editor.state.doc };
 }
 
@@ -542,50 +542,50 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
   }
 
   const activeNotesList = loading && !notes.length
-    ? <div role="status" aria-label="Loading notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div>
+    ? <div role="status" aria-label="Loading notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-(--surface-subtle) motion-safe:animate-pulse" />)}</div>
     : notes.length
-      ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-md transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]"}`} aria-busy={pendingIds.has(note.id)}>
+      ? <ul className="space-y-0.5">{notes.map((note) => <li key={note.id} className={`group flex items-center justify-between rounded-md transition-colors ${pendingIds.has(note.id) ? "opacity-60" : ""} ${activeId === note.id ? "bg-(--surface-subtle) text-(--fg)" : "text-(--knowledge-muted) hover:bg-(--surface-subtle) hover:text-(--fg)"}`} aria-busy={pendingIds.has(note.id)}>
         <button type="button" disabled={note.id.startsWith("pending:")} aria-current={activeId === note.id ? "page" : undefined} onClick={() => void openNote(note)} className="min-w-0 flex-1 truncate rounded-l-md px-2.5 py-1.5 text-left text-xs">{note.title || "Untitled"}</button>
         {note.scope === "personal" && !note.id.startsWith("pending:") ? <Menu>
-          <MenuTrigger aria-label={`More actions for ${note.title || "Untitled"}`} title="More actions" className="inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-opacity hover:bg-[var(--border-1)] focus-visible:opacity-100 [@media(hover:hover)]:size-7 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
+          <MenuTrigger aria-label={`More actions for ${note.title || "Untitled"}`} title="More actions" className="inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-opacity hover:bg-(--border-1) focus-visible:opacity-100 [@media(hover:hover)]:size-7 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
             <MoreHorizontal size={13} />
           </MenuTrigger>
           <MenuContent align="end" aria-label={`Actions for ${note.title || "Untitled"}`} className="w-52 text-xs">
             <MenuItem value="copy-to-workspace" onSelect={() => void copyNoteToWorkspace(note)}>Copy to workspace</MenuItem>
           </MenuContent>
         </Menu> : null}
-        {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-[var(--border-1)] focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
+        {canWriteNote(note) ? <button type="button" aria-label={`Delete ${note.title || "Untitled"}`} title="Delete note" disabled={note.id.startsWith("pending:")} onClick={(event) => { event.stopPropagation(); void deleteNote(note); }} className="mr-1 rounded-sm p-1 opacity-0 transition-opacity hover:bg-(--border-1) focus:opacity-100 group-hover:opacity-100 disabled:opacity-0"><Trash2 size={11} /></button> : null}
       </li>)}</ul>
-      : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No notes yet</p>;
+      : <p className="p-2 text-xs text-(--knowledge-muted)">No notes yet</p>;
 
   const archivedNotesList = archivedLoading && !archivedNotes.length
-    ? <div role="status" aria-label="Loading archived notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />)}</div>
+    ? <div role="status" aria-label="Loading archived notes" className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-6 rounded-md bg-(--surface-subtle) motion-safe:animate-pulse" />)}</div>
     : archivedNotes.length
       ? <ul className="space-y-0.5">{archivedNotes.map((note) => {
         const noteTitle = note.title || "Untitled";
-        return <li key={note.id} className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-[var(--knowledge-muted)]" aria-busy={restoringIds.has(note.id)}>
+        return <li key={note.id} className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-(--knowledge-muted)" aria-busy={restoringIds.has(note.id)}>
           <div className="min-w-0 flex-1">
             <p className="truncate">{noteTitle}</p>
             <p className="text-[12px]">Archived</p>
           </div>
-          {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-xl border border-[var(--border-1)] px-2 text-xs text-[var(--fg)] disabled:opacity-50">Restore</button> : null}
+          {canWriteNote(note) ? <button type="button" aria-label={`Restore ${noteTitle}`} disabled={restoringIds.has(note.id)} onClick={() => void restoreArchivedNote(note)} className="ml-2 min-h-11 shrink-0 rounded-xl border border-(--border-1) px-2 text-xs text-(--fg) disabled:opacity-50">Restore</button> : null}
         </li>;
       })}</ul>
-      : <p className="p-2 text-xs text-[var(--knowledge-muted)]">No archived notes</p>;
+      : <p className="p-2 text-xs text-(--knowledge-muted)">No archived notes</p>;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div data-testid="notes-workspace" className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--card)] text-[var(--fg)] md:flex-row">
-        <aside data-testid="secondary-panel" aria-label="Notes" className="flex w-full shrink-0 flex-col border-b border-[var(--border-1)] bg-[var(--sidebar-surface)] md:w-52 md:border-b-0 md:border-r">
-          <div className="flex min-h-16 items-center gap-2 border-b border-[var(--border-1)] px-3">
-            {showArchived ? <span className="flex-1 px-1 text-xs font-medium text-[var(--knowledge-muted)]">Archived notes</span> : <button type="button" disabled={creating} className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-left text-xs disabled:opacity-50" onClick={() => void newNote()}><Plus size={13} /> New note</button>}
+      <div data-testid="notes-workspace" className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--card) text-(--fg) md:flex-row">
+        <aside data-testid="secondary-panel" aria-label="Notes" className="flex w-full shrink-0 flex-col border-b border-(--border-1) bg-(--sidebar-surface) md:w-52 md:border-b-0 md:border-r">
+          <div className="flex min-h-16 items-center gap-2 border-b border-(--border-1) px-3">
+            {showArchived ? <span className="flex-1 px-1 text-xs font-medium text-(--knowledge-muted)">Archived notes</span> : <button type="button" disabled={creating} className="flex flex-1 items-center gap-2 rounded-xl border border-(--border-1) bg-(--card) px-3 py-2 text-left text-xs disabled:opacity-50" onClick={() => void newNote()}><Plus size={13} /> New note</button>}
           </div>
-          <div className="flex gap-1 border-b border-[var(--border-1)] px-3 py-2">
-            <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "text-[var(--knowledge-muted)]" : "bg-[var(--surface-subtle)] text-[var(--fg)]"}`}>Active</button>
-            <button type="button" aria-pressed={showArchived} onClick={() => void openArchivedView()} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--knowledge-muted)]"}`}>Archived</button>
+          <div className="flex gap-1 border-b border-(--border-1) px-3 py-2">
+            <button type="button" aria-pressed={!showArchived} onClick={() => setShowArchived(false)} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "text-(--knowledge-muted)" : "bg-(--surface-subtle) text-(--fg)"}`}>Active</button>
+            <button type="button" aria-pressed={showArchived} onClick={() => void openArchivedView()} className={`min-h-11 flex-1 rounded-xl px-2 text-xs ${showArchived ? "bg-(--surface-subtle) text-(--fg)" : "text-(--knowledge-muted)"}`}>Archived</button>
           </div>
-          <label className="px-3 py-2 text-xs text-[var(--knowledge-muted)]">Scope
-            <select aria-label="Scope" className="ml-2 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1" value={scope} onChange={(event) => {
+          <label className="px-3 py-2 text-xs text-(--knowledge-muted)">Scope
+            <select aria-label="Scope" className="ml-2 rounded-xl border border-(--border-1) bg-(--card) p-1" value={scope} onChange={(event) => {
               const next = event.target.value as KnowledgeScope;
               if (!dirty.current) setScope(next);
               else void saveDraft().then((clean) => { if (clean) setScope(next); });
@@ -595,7 +595,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
             {showArchived ? archivedNotesList : activeNotesList}
           </div>
         </aside>
-        <section data-testid="note-editor" aria-label="Note editor" className="relative flex min-h-[28rem] min-w-0 flex-1 flex-col">
+        <section data-testid="note-editor" aria-label="Note editor" className="relative flex min-h-112 min-w-0 flex-1 flex-col">
           {showArchived ? <div className="flex min-h-0 flex-1 flex-col">
             {error && <LoadErrorState message={error} onRetry={() => {
               setError(null);
@@ -603,10 +603,10 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
             }} />}
             <div className="flex flex-1 items-center justify-center px-6 py-16 text-center"><div>
               <h1 className="mb-2 text-3xl font-normal" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>archived notes</h1>
-              <p className="max-w-sm text-sm text-[var(--knowledge-muted)]">Archived notes are read-only here. Restore a note to edit it again.</p>
+              <p className="max-w-sm text-sm text-(--knowledge-muted)">Archived notes are read-only here. Restore a note to edit it again.</p>
             </div></div>
           </div> : <>
-          {saveStatus === "Version conflict" && <div className="border-b border-[var(--border-1)] px-5 py-2 text-sm">
+          {saveStatus === "Version conflict" && <div className="border-b border-(--border-1) px-5 py-2 text-sm">
             <p role="alert">This note changed elsewhere. Your draft is still here.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={recovering} className="min-h-11 px-2 underline disabled:opacity-50" onClick={() => void recoverConflict("copy")}>Save draft as a copy</button>
@@ -622,17 +622,17 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
             chatOpen={chatOpen} onToggleChat={() => setChatOpen((open) => !open)}
             onTitleChange={(value) => { setTitle(value); markDirty(); }} onSave={async () => { await saveDraft(); }} /> : <div className="flex flex-1 items-center justify-center px-6 py-16 text-center"><div>
               <h1 className="mb-2 text-3xl font-normal" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>notes</h1>
-              <p className="mb-4 text-sm text-[var(--knowledge-muted)]">Select a note or create a new one</p>
-              <button type="button" disabled={creating} onClick={() => void newNote()} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-1)] px-3 py-2 text-sm"><Plus size={14} /> New Note</button>
+              <p className="mb-4 text-sm text-(--knowledge-muted)">Select a note or create a new one</p>
+              <button type="button" disabled={creating} onClick={() => void newNote()} className="inline-flex items-center gap-2 rounded-xl border border-(--border-1) px-3 py-2 text-sm"><Plus size={14} /> New Note</button>
             </div></div>}
           {onNavigate && <p className="sr-only">
             Notes are not memory until you add them as a source.{" "}
-            <button type="button" disabled={openingMemory} className="min-h-11 font-medium text-[var(--fg)] underline underline-offset-2 disabled:opacity-50" onClick={() => void openMemory()}>Save reviewed text as a memory source</button>
+            <button type="button" disabled={openingMemory} className="min-h-11 font-medium text-(--fg) underline underline-offset-2 disabled:opacity-50" onClick={() => void openMemory()}>Save reviewed text as a memory source</button>
           </p>}
           </>}
         </section>
       </div>
-      {activeId ? <div hidden={!chatOpen || showArchived} className={chatOpen && !showArchived ? "border-t border-[var(--border-1)] p-3 lg:border-l lg:border-t-0" : "hidden"}>
+      {activeId ? <div hidden={!chatOpen || showArchived} className={chatOpen && !showArchived ? "border-t border-(--border-1) p-3 lg:border-l lg:border-t-0" : "hidden"}>
         <NoteChatPanel key={`${workspaceId}:${scope}:${activeId}`} noteId={activeId} notes={notes} scope={scope} workspaceId={workspaceId} disabled={bodyLoading || !editor || Boolean(activeId && notes.find((note) => note.id === activeId && !canWriteNote(note)))} getDraftBody={() => (editor ? editorMarkdown(editor).slice(0, 24000) : "")} onAdd={(text) => {
           if (!editor || !bodyReady.current) return;
           // Parsed, not inserted as plain text: the serializer escapes literal Markdown characters.

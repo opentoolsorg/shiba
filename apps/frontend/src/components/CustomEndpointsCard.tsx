@@ -3,12 +3,12 @@ import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { StatusNotice } from "./surface";
 
 const FOCUS =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const INPUT = `mt-1.5 block w-full rounded-md border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] disabled:opacity-60 sm:text-sm ${FOCUS}`;
-const LABEL = "block text-[13px] font-medium text-[var(--fg)]";
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const INPUT = `mt-1.5 block w-full rounded-md border border-(--border-2) bg-(--card) px-3 py-2 text-base text-(--fg) placeholder:text-(--muted-foreground-3) disabled:opacity-60 sm:text-sm ${FOCUS}`;
+const LABEL = "block text-[13px] font-medium text-(--fg)";
 const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
-const PRIMARY = `${BUTTON_BASE} bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110`;
-const SECONDARY = `${BUTTON_BASE} border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--secondary)]`;
+const PRIMARY = `${BUTTON_BASE} bg-(--primary) text-(--primary-text) hover:brightness-110`;
+const SECONDARY = `${BUTTON_BASE} border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--secondary)`;
 
 function isEndpoint(value: unknown): value is CustomEndpointConnection {
   if (!value || typeof value !== "object") return false;
@@ -128,8 +128,8 @@ export function CustomEndpointsCard(): JSX.Element {
   return (
     <section className="flex flex-col gap-3" data-testid="custom-endpoints-section">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Custom endpoints</h3>
-        <p className="mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+        <h3 className="text-sm font-semibold text-(--fg)">Custom endpoints</h3>
+        <p className="mt-0.5 text-[13px] leading-5 text-(--muted-foreground-2)">
           Connect any OpenAI-compatible API with your own key. The key is encrypted for your account.
         </p>
       </div>
@@ -142,10 +142,10 @@ export function CustomEndpointsCard(): JSX.Element {
             <li
               key={endpoint.id}
               data-testid={`custom-endpoint-${endpoint.id}`}
-              className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--card)]"
+              className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--card)"
             >
               <header className="flex items-center justify-between gap-3 px-4 py-3">
-                <h4 className="truncate text-[13px] font-semibold text-[var(--fg)]">
+                <h4 className="truncate text-[13px] font-semibold text-(--fg)">
                   {endpoint.label}
                 </h4>
                 <button
@@ -159,7 +159,7 @@ export function CustomEndpointsCard(): JSX.Element {
                 </button>
               </header>
               <div className="flex flex-1 flex-col px-4 pb-4">
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-[12px] text-[var(--muted-foreground-2)]">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 wrap-break-word text-[12px] text-(--muted-foreground-2)">
                   <dt>Base URL</dt>
                   <dd className="font-mono">{endpoint.baseURL}</dd>
                   {endpoint.defaultModel ? (
@@ -173,7 +173,7 @@ export function CustomEndpointsCard(): JSX.Element {
                     custom/{endpoint.id}/{endpoint.defaultModel ?? "<model-id>"}
                   </dd>
                 </dl>
-                <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+                <p className="mt-2 text-[12px] leading-relaxed text-(--muted-foreground-2)">
                   Use the model string as the task's coding model. The key is added outside the
                   sandbox, so the task never sees it.
                 </p>
@@ -182,13 +182,13 @@ export function CustomEndpointsCard(): JSX.Element {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           No custom endpoints yet. Connect one to run models your deployment does not ship.
         </p>
       )}
 
       <form
-        className="flex flex-col gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-4 py-4"
+        className="flex flex-col gap-3 rounded-lg border border-(--border-1) bg-(--card) px-4 py-4"
         data-testid="custom-endpoint-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -257,7 +257,7 @@ export function CustomEndpointsCard(): JSX.Element {
           >
             {busy ? "Working…" : "Connect endpoint"}
           </button>
-          <p className="text-[12px] text-[var(--muted-foreground-2)]">
+          <p className="text-[12px] text-(--muted-foreground-2)">
             Use an https address on a public host. The key is never shown again.
           </p>
         </div>

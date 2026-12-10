@@ -151,8 +151,8 @@ export function checkNodeVersion(version = process.version) {
 
 export function checkPnpmVersion(stdout) {
   const parsed = parseSemver(stdout.trim());
-  const min = parseSemver("10.0.0");
-  return { ok: semverGte(parsed, min), version: stdout.trim(), min: "10.0.0" };
+  const min = parseSemver("12.0.0");
+  return { ok: semverGte(parsed, min), version: stdout.trim(), min: "12.0.0" };
 }
 
 export function planDevSteps({

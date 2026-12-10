@@ -14,8 +14,8 @@ const placeholderKeys = (prefix: string, count: number): string[] => Array.from(
 /** Placeholder rows shaped like a `ListGroup` of `ListRow`s. */
 export function ListSkeleton({ rows = 4, label = "Loading list", media = true }: { rows?: number; label?: string; media?: boolean }): JSX.Element {
   return (
-    <div role="status" aria-busy="true" aria-label={label} className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)]">
-      <div aria-hidden="true" className="divide-y divide-[var(--border-1)]">
+    <div role="status" aria-busy="true" aria-label={label} className="overflow-hidden rounded-(--radius-card) border border-(--border-1) bg-(--card)">
+      <div aria-hidden="true" className="divide-y divide-(--border-1)">
         {placeholderKeys("row", rows).map((key, index) => (
           <div key={key} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
             {media ? <div className="skeleton size-8 shrink-0 rounded-md" /> : null}
@@ -53,7 +53,7 @@ export function PageSkeleton({ sections = 2, label = "Loading page" }: { section
 
 function ListSkeletonRows(): JSX.Element {
   return (
-    <div className="divide-y divide-[var(--border-1)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)]">
+    <div className="divide-y divide-(--border-1) overflow-hidden rounded-(--radius-card) border border-(--border-1) bg-(--card)">
       {TITLE_WIDTHS.slice(0, 3).map((width) => (
         <div key={width} className="flex min-h-11 items-center gap-3 px-4 py-2.5">
           <div className="skeleton size-8 shrink-0 rounded-md" />

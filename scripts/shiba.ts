@@ -226,7 +226,7 @@ function checkPrerequisites() {
 
   const pnpm = capture("pnpm", ["--version"], { cwd: REPO_ROOT });
   if (pnpm.status !== 0) {
-    fail("pnpm is required — install pnpm 10+ and re-run");
+    fail("pnpm is required — install pnpm 12+ and re-run");
   }
   const pnpmCheck = checkPnpmVersion(pnpm.stdout);
   if (!pnpmCheck.ok) {

@@ -33,7 +33,7 @@ export function ConversationRoomPresence({
     <div
       role="status"
       aria-live="polite"
-      className={`flex min-h-8 flex-wrap items-center gap-2 border-b border-[var(--border-1)] px-3 py-1.5 text-[12px] text-[var(--muted-foreground-1)] select-none bg-[var(--card)] ${className}`.trim()}
+      className={`flex min-h-8 flex-wrap items-center gap-2 border-b border-(--border-1) px-3 py-1.5 text-[12px] text-(--muted-foreground-1) select-none bg-(--card) ${className}`.trim()}
     >
       <span
         aria-hidden="true"
@@ -59,7 +59,7 @@ export function ConversationRoomPresence({
         </ul>
       ) : null}
       {otherTyping > 0 ? (
-        <span className="text-[var(--primary)] dark:text-blue-400 font-medium animate-pulse">
+        <span className="text-(--primary) dark:text-blue-400 font-medium animate-pulse">
           {otherTyping === 1
             ? "Another viewer is typing"
             : `${otherTyping} viewers are typing`}
@@ -80,12 +80,12 @@ export function RemoteAgentStream({
       aria-label="Live agent response from another viewer"
       aria-live="polite"
       role="status"
-      className="mb-4 rounded-xl border border-[color-mix(in_oklch,var(--primary)_35%,transparent)] bg-[var(--card)] px-4 py-3 shadow-card"
+      className="mb-4 rounded-xl border border-[color-mix(in_oklch,var(--primary)_35%,transparent)] bg-(--card) px-4 py-3 shadow-card"
     >
-      <p className="mb-1 text-[12px] font-semibold text-[var(--primary)] dark:text-blue-400">
+      <p className="mb-1 text-[12px] font-semibold text-(--primary) dark:text-blue-400">
         Shiba is replying · live
       </p>
-      <p className="whitespace-pre-wrap break-words text-sm text-[var(--fg)]">
+      <p className="whitespace-pre-wrap wrap-break-word text-sm text-(--fg)">
         {stream.text || "Thinking…"}
       </p>
     </section>

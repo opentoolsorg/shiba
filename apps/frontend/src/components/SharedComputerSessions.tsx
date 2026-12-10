@@ -11,9 +11,9 @@ import {
 } from "../shared-computer-client";
 
 const BUTTON =
-  "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] disabled:opacity-50";
+  "min-h-11 border border-(--line) bg-(--card) px-3 text-xs text-(--ink) disabled:opacity-50";
 const FIELD =
-  "mt-1 min-h-11 w-full min-w-0 border border-[var(--input-line)] bg-[var(--paper)] p-2 text-xs text-[var(--ink)]";
+  "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-xs text-(--ink)";
 type StopRef = Pick<SharedComputerSession, "id" | "roomId" | "version">;
 export function SharedComputerSessions(props: SharedComputerScope) {
   return <ComputerScope key={`${props.workspaceId}:${props.roomId}:${props.actorId}`} {...props} />;
@@ -337,7 +337,7 @@ function ComputerScope(scope: SharedComputerScope) {
   };
   return (
     <section
-      className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-3 text-[var(--ink)]"
+      className="min-w-0 border border-(--line) bg-(--card) p-3 text-(--ink)"
       aria-label="Offline shared computer"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -348,7 +348,7 @@ function ComputerScope(scope: SharedComputerScope) {
             coding agents or active CLI control. Workspace roles do not authorize deployment
             billing.
           </p>
-          <p className="mt-2 max-w-3xl text-xs text-[var(--ink-2)]">
+          <p className="mt-2 max-w-3xl text-xs text-(--ink-2)">
             Your Shiba sign-in authorizes only the selected session permissions, not a login to
             websites inside the desktop. Viewers can see displayed content; only an authorized
             controller with the current lease can send input. Do not enter account credentials
@@ -368,7 +368,7 @@ function ComputerScope(scope: SharedComputerScope) {
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 break-words text-xs">
+        <p role="alert" className="mt-3 wrap-break-word text-xs">
           {error}
         </p>
       )}
@@ -384,7 +384,7 @@ function ComputerScope(scope: SharedComputerScope) {
         </p>
       )}
       {state?.available && (
-        <details className="mt-3 min-w-0 border border-[var(--line)] p-3">
+        <details className="mt-3 min-w-0 border border-(--line) p-3">
           <summary className="min-h-11 cursor-pointer text-sm">
             Prepare a separate offline desktop
           </summary>
@@ -419,7 +419,7 @@ function ComputerScope(scope: SharedComputerScope) {
               <option value="600000">10 minutes from preparation</option>
             </select>
           </label>
-          <fieldset className="mt-3 min-w-0 border border-[var(--line)] p-2">
+          <fieldset className="mt-3 min-w-0 border border-(--line) p-2">
             <legend className="px-1 text-xs">
               Who can see the entire display? Select up to eight, including yourself.
             </legend>
@@ -441,7 +441,7 @@ function ComputerScope(scope: SharedComputerScope) {
               </label>
             ))}
           </fieldset>
-          <fieldset className="mt-3 min-w-0 border border-[var(--line)] p-2">
+          <fieldset className="mt-3 min-w-0 border border-(--line) p-2">
             <legend className="px-1 text-xs">
               Named humans allowed to claim exclusive control
             </legend>
@@ -503,7 +503,7 @@ function ComputerScope(scope: SharedComputerScope) {
         </label>
       )}
       {session && (
-        <article className="mt-3 min-w-0 border border-[var(--line)] p-3">
+        <article className="mt-3 min-w-0 border border-(--line) p-3">
           <h4 className="text-sm font-semibold">{session.state} · offline human desktop</h4>
           <dl className="mt-2 grid min-w-0 gap-2 text-xs">
             <div>
@@ -548,7 +548,7 @@ function ComputerScope(scope: SharedComputerScope) {
             <summary className="min-h-11 cursor-pointer">
               Review complete frozen resource and input policy
             </summary>
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words">
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap wrap-break-word">
               {JSON.stringify(session.contract, null, 2)}
             </pre>
           </details>
@@ -689,7 +689,7 @@ function ComputerScope(scope: SharedComputerScope) {
             <figure className="mt-3">
               <button
                 type="button"
-                className="block w-full border border-[var(--line)]"
+                className="block w-full border border-(--line)"
                 disabled={busy || !lease}
                 aria-label="Click shared desktop; keyboard activation clicks its center"
                 onClick={(event) => {
@@ -737,7 +737,7 @@ function ComputerScope(scope: SharedComputerScope) {
           )}
           {session.state === "running" && (
             <fieldset
-              className="mt-3 min-w-0 border border-[var(--line)] p-3"
+              className="mt-3 min-w-0 border border-(--line) p-3"
               disabled={busy || !lease}
             >
               <legend className="px-1 text-xs">Human input for my current exclusive lease</legend>

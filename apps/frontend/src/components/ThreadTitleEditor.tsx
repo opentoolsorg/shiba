@@ -81,7 +81,7 @@ export function ThreadTitleEditor({
         aria-label="Rename thread"
         aria-expanded={editing}
         onClick={() => { setDraft(name); setError(null); setEditing((open) => !open); }}
-        className="min-h-11 rounded-lg px-2 py-1 text-[12px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 touch:min-h-11"
+        className="min-h-11 rounded-lg px-2 py-1 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 touch:min-h-11"
       >
         Rename
       </button>
@@ -92,9 +92,9 @@ export function ThreadTitleEditor({
           onKeyDown={(event) => {
             if (event.key === "Escape" && !busy) { event.stopPropagation(); setEditing(false); }
           }}
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-button border border-[var(--border-2)] bg-[var(--panel)] p-3 shadow-overlay sm:left-auto sm:right-0"
+          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-button border border-(--border-2) bg-(--panel) p-3 shadow-overlay sm:left-auto sm:right-0"
         >
-          <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
+          <label className="flex flex-col gap-1 text-xs text-(--fg)">
             Thread name
             <input
               ref={inputRef}
@@ -104,13 +104,13 @@ export function ThreadTitleEditor({
               onChange={(event) => setDraft(event.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "thread-title-error" : undefined}
-              className="w-full rounded-button border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+              className="w-full rounded-button border border-(--border-1) bg-(--bg) px-2 py-1.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-(--primary)"
             />
           </label>
-          {error ? <p id="thread-title-error" role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p> : null}
+          {error ? <p id="thread-title-error" role="alert" className="mt-2 text-xs text-(--destructive)">{error}</p> : null}
           <div className="mt-3 flex justify-end gap-2 text-xs">
             <button type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
-            <button type="submit" disabled={busy || !draft.trim()} className="rounded-button bg-[var(--primary)] px-2 py-1 text-[var(--primary-text)] disabled:opacity-50">
+            <button type="submit" disabled={busy || !draft.trim()} className="rounded-button bg-(--primary) px-2 py-1 text-(--primary-text) disabled:opacity-50">
               {busy ? "Saving…" : "Save name"}
             </button>
           </div>

@@ -20,10 +20,10 @@ it("pairs the selected checkmark with the accent background and its contrasting 
   const card = (selected: boolean) => <LibraryCard item={item} view="grid" selectMode selected={selected} onToggle={() => {}} />;
   const { rerender } = render(card(true));
   const button = screen.getByRole("button", { name: "Select Quarterly brief.md", pressed: true });
-  expect(button.nextElementSibling?.classList.contains("bg-[var(--accent)]")).toBe(true);
-  expect(button.nextElementSibling?.classList.contains("text-[var(--accent-contrast)]")).toBe(true);
+  expect(button.nextElementSibling?.classList.contains("bg-(--accent)")).toBe(true);
+  expect(button.nextElementSibling?.classList.contains("text-(--accent-contrast)")).toBe(true);
 
   rerender(card(false));
   const deselected = screen.getByRole("button", { name: "Select Quarterly brief.md", pressed: false });
-  expect(deselected.nextElementSibling?.classList.contains("text-[var(--accent-contrast)]")).toBe(false);
+  expect(deselected.nextElementSibling?.classList.contains("text-(--accent-contrast)")).toBe(false);
 });

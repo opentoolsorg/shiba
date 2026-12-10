@@ -33,7 +33,7 @@ function PersonalUsage(): JSX.Element {
           <>
             <SettingsCard title={recent.length === 0 ? "Totals" : `Totals, last ${recent.length} ${recent.length === 1 ? "day" : "days"}`}>
               {recent.length === 0 ? (
-                <p className="px-4 py-4 text-xs text-[var(--muted-foreground-1)]">No runs have been recorded.</p>
+                <p className="px-4 py-4 text-xs text-(--muted-foreground-1)">No runs have been recorded.</p>
               ) : (
                 <SettingsFacts
                   facts={[
@@ -49,12 +49,12 @@ function PersonalUsage(): JSX.Element {
               <SettingsCard title="By day">
                 <ul className="m-0 flex list-none flex-col p-0">
                   {recent.map((day) => (
-                    <li key={day.date} className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-[var(--border-1)] px-4 py-3 text-xs last:border-b-0 sm:grid-cols-5">
-                      <span className="font-medium tabular-nums text-[var(--fg)]">{day.date}</span>
-                      <span className="tabular-nums text-[var(--muted-foreground-1)]">{day.runs.toLocaleString()} {day.runs === 1 ? "run" : "runs"}</span>
-                      <span className="tabular-nums text-[var(--muted-foreground-1)]">In {count(day.inputTokens)}</span>
-                      <span className="tabular-nums text-[var(--muted-foreground-1)]">Out {count(day.outputTokens)}</span>
-                      <span className="tabular-nums text-[var(--muted-foreground-1)]">{cost(day.costUsd)}</span>
+                    <li key={day.date} className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-(--border-1) px-4 py-3 text-xs last:border-b-0 sm:grid-cols-5">
+                      <span className="font-medium tabular-nums text-(--fg)">{day.date}</span>
+                      <span className="tabular-nums text-(--muted-foreground-1)">{day.runs.toLocaleString()} {day.runs === 1 ? "run" : "runs"}</span>
+                      <span className="tabular-nums text-(--muted-foreground-1)">In {count(day.inputTokens)}</span>
+                      <span className="tabular-nums text-(--muted-foreground-1)">Out {count(day.outputTokens)}</span>
+                      <span className="tabular-nums text-(--muted-foreground-1)">{cost(day.costUsd)}</span>
                     </li>
                   ))}
                 </ul>

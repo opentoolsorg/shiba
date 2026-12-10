@@ -123,7 +123,7 @@ Plan features such as starter credits, shared workspace plan credits, rollover r
 
 ## Local quickstart
 
-Requirements: Node.js **22.23.4+**, pnpm **10.0.0+**, and a running Docker engine for sandbox containers.
+Requirements: Node.js **22.23.4+**, pnpm **12+**, and a running Docker engine for sandbox containers.
 
 ```sh
 pnpm install
@@ -140,7 +140,7 @@ Runtime contract:
 
 - The deployment fallback harness is `AGENT_HARNESS`. The OpenCode default coding model is `google/gemini-3.5-flash-lite`.
 - Subscription lanes are explicit and opt-in. Anthropic consumer Free/Pro/Max credentials are not routed as a general hosted-agent credential.
-- The pinned run contract includes `opencode-ai@1.18.31`, `@cloudflare/sandbox@1.0.1`, and `wrangler@4.140.0`.
+- The pinned run contract includes `opencode-ai@1.18.31`, `@cloudflare/sandbox@1.0.1`, and `wrangler@4.172.1`.
 - The Cloudflare container ceiling is `standard-4`: 4 vCPU, 12 GiB memory, and 20 GB disk.
 - Signature-authenticated ingress includes `/api/slack/events`, `/api/slack/command`, and `/api/github/webhook`. Slack approval remains fail-closed through `SLACK_APPROVERS`.
 

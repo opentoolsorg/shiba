@@ -74,17 +74,17 @@ export function ApiKeysSettingsPanel(): JSX.Element {
   return (
     <div data-testid="api-keys-settings" className="space-y-4">
       {error ? (
-        <div className="rounded-button border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-4 py-3 text-xs text-[var(--destructive)] font-mono">
+        <div className="rounded-button border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-4 py-3 text-xs text-(--destructive) font-mono">
           {error}
         </div>
       ) : null}
       <Card>
         <div className="flex flex-col gap-3 px-4 py-3">
-          <label className="text-xs font-mono text-[var(--muted-foreground-2)]">
+          <label className="text-xs font-mono text-(--muted-foreground-2)">
             Label
             <input
               aria-label="API key label"
-              className="mt-1 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm text-[var(--fg)]"
+              className="mt-1 w-full border border-(--border-1) bg-(--bg) px-2 py-1.5 text-sm text-(--fg)"
               value={label}
               onChange={(event) => setLabel(event.target.value)}
             />
@@ -104,29 +104,29 @@ export function ApiKeysSettingsPanel(): JSX.Element {
             aria-label="Mint API key"
             disabled={busy || !label.trim()}
             onClick={() => void mint()}
-            className="self-start border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-mono hover:bg-[var(--bg)] disabled:opacity-50"
+            className="self-start border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-mono hover:bg-(--bg) disabled:opacity-50"
           >
             Create key
           </button>
         </div>
         {mintedToken ? (
-          <div className="border-t border-[var(--border-1)] px-4 py-3 text-xs font-mono text-[var(--text-link)] break-all">
+          <div className="border-t border-(--border-1) px-4 py-3 text-xs font-mono text-(--text-link) break-all">
             New key (copy now): {mintedToken}
           </div>
         ) : null}
       </Card>
       <Card>
         {keys.length === 0 ? (
-          <div className="px-4 py-6 text-xs font-mono text-[var(--muted-foreground-2)]">No API keys yet.</div>
+          <div className="px-4 py-6 text-xs font-mono text-(--muted-foreground-2)">No API keys yet.</div>
         ) : (
           keys.map((key) => (
             <div
               key={key.keyId}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-4 py-3 last:border-b-0"
             >
-              <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-                <div className="text-sm font-semibold text-[var(--fg)]">{key.label}</div>
-                <div className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
+              <div className="min-w-0 max-w-full wrap-anywhere">
+                <div className="text-sm font-semibold text-(--fg)">{key.label}</div>
+                <div className="text-[12px] font-mono text-(--muted-foreground-2)">
                   {key.tokenPrefix ?? key.keyId} · {key.scopes.join(", ")}
                   {key.lastUsedAt ? ` · last used ${new Date(key.lastUsedAt).toLocaleString()}` : ""}
                   {key.revoked ? " · revoked" : ""}
@@ -138,7 +138,7 @@ export function ApiKeysSettingsPanel(): JSX.Element {
                   aria-label={`Revoke ${key.label}`}
                   disabled={busy}
                   onClick={() => void revoke(key.keyId)}
-                  className="min-h-11 text-[12px] font-mono border border-[var(--border-1)] px-2 py-1 sm:min-h-0 touch:min-h-11"
+                  className="min-h-11 text-[12px] font-mono border border-(--border-1) px-2 py-1 sm:min-h-0 touch:min-h-11"
                 >
                   Revoke
                 </button>

@@ -41,19 +41,19 @@ export interface BotDetailsTabProps {
 }
 
 const STATE_TONE: Record<BotToolRow["state"], string> = {
-  on: "border-[var(--border-1)] bg-[var(--secondary)] text-[var(--fg)]",
-  off: "border-[var(--border-1)] text-[var(--fg)]",
-  ungranted: "border-[var(--border-1)] text-[var(--muted-foreground-2)]",
-  workspace: "border-[var(--border-1)] text-[var(--muted-foreground-2)]",
-  unavailable: "border-[var(--border-1)] text-[var(--muted-foreground-2)]",
-  unknown: "border-[var(--border-1)] text-[var(--muted-foreground-2)]",
+  on: "border-(--border-1) bg-(--secondary) text-(--fg)",
+  off: "border-(--border-1) text-(--fg)",
+  ungranted: "border-(--border-1) text-(--muted-foreground-2)",
+  workspace: "border-(--border-1) text-(--muted-foreground-2)",
+  unavailable: "border-(--border-1) text-(--muted-foreground-2)",
+  unknown: "border-(--border-1) text-(--muted-foreground-2)",
 };
 
 function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="shrink-0 text-[12px] text-[var(--muted-foreground-2)]">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-mono text-[12px] text-[var(--fg)]">{value}</dd>
+      <dt className="shrink-0 text-[12px] text-(--muted-foreground-2)">{label}</dt>
+      <dd className="min-w-0 wrap-break-word text-right font-mono text-[12px] text-(--fg)">{value}</dd>
     </div>
   );
 }
@@ -61,12 +61,12 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRow[]; onManageTools?: () => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <ul aria-label="Employee tools" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
+      <ul aria-label="Employee tools" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card)">
         {rows.map((row) => (
           <li key={row.id} className="flex items-start gap-2 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-[var(--fg)]">{row.label}</p>
-              <p className="mt-0.5 break-words text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{row.detail}</p>
+              <p className="text-xs font-medium text-(--fg)">{row.label}</p>
+              <p className="mt-0.5 wrap-break-word text-[12px] leading-relaxed text-(--muted-foreground-2)">{row.detail}</p>
             </div>
             <span className={`shrink-0 border px-1.5 py-0.5 font-mono text-[12px] ${STATE_TONE[row.state]}`}>
               {BOT_TOOL_STATE_LABEL[row.state]}
@@ -74,7 +74,7 @@ export function BotToolsList({ rows, onManageTools }: { rows: readonly BotToolRo
           </li>
         ))}
       </ul>
-      <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
         Switching an employee capability on or off is a grant change, and this panel cannot make one: a profile save refuses
         per-bot tool scopes. Employee tool policy is where a capability is bound to an exact app connection, mailbox or
         repository for this employee version.
@@ -224,60 +224,60 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
     await mutate("/memory/undo", { conversationId }, "Latest memory change undone.");
   };
 
-  if (loading && memories.length === 0) return <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Loading this employee's memory…</p>;
+  if (loading && memories.length === 0) return <p role="status" className="text-[12px] text-(--muted-foreground-2)">Loading this employee's memory…</p>;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
         Essential memories are included in employee runtime context. Thread memories stay in this conversation; employee memories are shared by the employee.
       </p>
-      {error ? <p role="alert" className="text-[12px] text-[var(--destructive)]">{error}</p> : null}
-      {notice ? <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">{notice}</p> : null}
+      {error ? <p role="alert" className="text-[12px] text-(--destructive)">{error}</p> : null}
+      {notice ? <p role="status" className="text-[12px] text-(--muted-foreground-2)">{notice}</p> : null}
       {memoryFiles.length ? (
-        <section aria-label="Inspectable memory files" className="rounded-md border border-[var(--border-1)] bg-[var(--card)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-3 py-2">
+        <section aria-label="Inspectable memory files" className="rounded-md border border-(--border-1) bg-(--card)">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-3 py-2">
             <div>
-              <h4 className="text-xs font-medium text-[var(--fg)]">Inspectable memory files</h4>
-              <p className="text-[12px] text-[var(--muted-foreground-2)]">SQLite owns the memory; these Markdown and JSONL views are read-only projections.</p>
+              <h4 className="text-xs font-medium text-(--fg)">Inspectable memory files</h4>
+              <p className="text-[12px] text-(--muted-foreground-2)">SQLite owns the memory; these Markdown and JSONL views are read-only projections.</p>
             </div>
             {canEdit ? <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px]`} onClick={() => void undoMemory()}>Undo latest change</button> : null}
           </div>
-          <div className="divide-y divide-[var(--border-1)]">
+          <div className="divide-y divide-(--border-1)">
             {memoryFiles.map((file) => (
               <details key={file.path} className="px-3 py-2">
-                <summary className="min-h-11 cursor-pointer text-xs font-medium text-[var(--fg)]">
-                  <span className="font-mono">{file.path}</span> <span className="text-[12px] text-[var(--muted-foreground-2)]">{file.bytes} bytes</span>
+                <summary className="min-h-11 cursor-pointer text-xs font-medium text-(--fg)">
+                  <span className="font-mono">{file.path}</span> <span className="text-[12px] text-(--muted-foreground-2)">{file.bytes} bytes</span>
                 </summary>
-                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--secondary)] p-2 font-mono text-[12px] leading-relaxed text-[var(--fg)]">{file.content}</pre>
+                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded bg-(--secondary) p-2 font-mono text-[12px] leading-relaxed text-(--fg)">{file.content}</pre>
               </details>
             ))}
           </div>
         </section>
       ) : null}
       {memories.length === 0 ? (
-        <p className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] text-[var(--muted-foreground-2)]">No runtime memories yet.</p>
+        <p className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No runtime memories yet.</p>
       ) : (
-        <ul aria-label="Employee runtime memories" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
+        <ul aria-label="Employee runtime memories" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card)">
           {memories.map((memory) => (
             <li key={memory.id} className="flex flex-col gap-2 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono text-[var(--muted-foreground-2)]">
-                <span>{memoryScope(memory)}</span><span>{memory.kind}</span>{memory.essential ? <span className="text-[var(--text-link)]">Essential</span> : null}
+              <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono text-(--muted-foreground-2)">
+                <span>{memoryScope(memory)}</span><span>{memory.kind}</span>{memory.essential ? <span className="text-(--text-link)">Essential</span> : null}
               </div>
               {editingId === memory.id ? (
                 <div className="flex flex-col gap-2">
                   <textarea aria-label="Edit memory" rows={3} value={editDraft} onChange={(event) => setEditDraft(event.target.value)} className={`${FIELD_CLASS} min-h-20 resize-y py-2`} />
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={busy || !editDraft.trim()} className={`${QUIET_BUTTON} border border-[var(--border-1)] text-xs`} onClick={() => void updateMemory(memory, { content: editDraft.trim() }, "Memory updated.").then((saved) => { if (saved) setEditingId(null); })}>Save changes</button>
+                    <button type="button" disabled={busy || !editDraft.trim()} className={`${QUIET_BUTTON} border border-(--border-1) text-xs`} onClick={() => void updateMemory(memory, { content: editDraft.trim() }, "Memory updated.").then((saved) => { if (saved) setEditingId(null); })}>Save changes</button>
                     <button type="button" disabled={busy} className={`${QUIET_BUTTON} text-xs`} onClick={() => setEditingId(null)}>Cancel</button>
                   </div>
                 </div>
               ) : (
-                <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--fg)]">{memory.content}</p>
+                <p className="whitespace-pre-wrap wrap-break-word text-xs leading-relaxed text-(--fg)">{memory.content}</p>
               )}
               {canEdit && editingId !== memory.id ? (
                 <div className="flex flex-wrap gap-1">
                   <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px]`} onClick={() => { setEditingId(memory.id); setEditDraft(memory.content); }}>Edit</button>
                   <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px]`} aria-pressed={memory.essential} onClick={() => void updateMemory(memory, { essential: !memory.essential }, memory.essential ? "Memory is no longer essential." : "Memory marked essential.")}>{memory.essential ? "Unset essential" : "Mark essential"}</button>
-                  <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px] text-[var(--destructive)]`} onClick={() => void deleteMemory(memory)}>Delete</button>
+                  <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px] text-(--destructive)`} onClick={() => void deleteMemory(memory)}>Delete</button>
                 </div>
               ) : null}
             </li>
@@ -290,27 +290,27 @@ function BotMemoryPanel({ agentId, workspaceId, conversationId, canEdit }: {
         </button>
       ) : null}
       {canEdit ? (
-        <div className="flex flex-col gap-2 rounded-md border border-[var(--border-1)] bg-[var(--card)] p-3">
-          <label className="text-[12px] text-[var(--muted-foreground-2)]">
+        <div className="flex flex-col gap-2 rounded-md border border-(--border-1) bg-(--card) p-3">
+          <label className="text-[12px] text-(--muted-foreground-2)">
             New memory
             <textarea value={draft} rows={3} onChange={(event) => setDraft(event.target.value)} placeholder="A fact, preference, or reusable lesson this employee should remember." className={`${FIELD_CLASS} mt-1 min-h-20 resize-y py-2`} />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[12px] text-[var(--muted-foreground-2)]">
+            <label className="text-[12px] text-(--muted-foreground-2)">
               Scope
               <select aria-label="Memory scope" value={scope} onChange={(event) => setScope(event.target.value === "thread" ? "thread" : "employee")} className={`${FIELD_CLASS} ml-2 inline-block w-auto`}>
                 <option value="employee">Employee</option>
                 <option value="thread">This thread</option>
               </select>
             </label>
-            <label className="inline-flex min-h-11 items-center gap-2 text-[12px] text-[var(--muted-foreground-2)]">
+            <label className="inline-flex min-h-11 items-center gap-2 text-[12px] text-(--muted-foreground-2)">
               <input type="checkbox" checked={essential} onChange={(event) => setEssential(event.target.checked)} />Essential
             </label>
-            <button type="button" disabled={busy || !draft.trim()} onClick={() => void createMemory()} className="min-h-11 rounded-md border border-[var(--border-1)] bg-[var(--inverse)] px-3 text-[12px] text-[var(--inverse-text)] disabled:opacity-50">Save memory</button>
+            <button type="button" disabled={busy || !draft.trim()} onClick={() => void createMemory()} className="min-h-11 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50">Save memory</button>
           </div>
         </div>
       ) : (
-        <p className="text-[12px] text-[var(--muted-foreground-2)]">You can inspect this memory, but only an editor can change it.</p>
+        <p className="text-[12px] text-(--muted-foreground-2)">You can inspect this memory, but only an editor can change it.</p>
       )}
     </div>
   );
@@ -403,29 +403,29 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
     await mutate("/routines/delete", { conversationId, routineId: routine.id }, "Routine cancelled.");
   };
 
-  if (loading && routines.length === 0) return <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Loading this employee's routines…</p>;
+  if (loading && routines.length === 0) return <p role="status" className="text-[12px] text-(--muted-foreground-2)">Loading this employee's routines…</p>;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
         Routines send recurring prompts to this employee's runtime conversation. They are inference-only: they do not create a sandbox, repository, or coding run.
       </p>
-      {error ? <p role="alert" className="text-[12px] text-[var(--destructive)]">{error}</p> : null}
-      {notice ? <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">{notice}</p> : null}
+      {error ? <p role="alert" className="text-[12px] text-(--destructive)">{error}</p> : null}
+      {notice ? <p role="status" className="text-[12px] text-(--muted-foreground-2)">{notice}</p> : null}
       {routines.length === 0 ? (
-        <p className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] text-[var(--muted-foreground-2)]">No routines scheduled.</p>
+        <p className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] text-(--muted-foreground-2)">No routines scheduled.</p>
       ) : (
-        <ul aria-label="Employee routines" className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)]">
+        <ul aria-label="Employee routines" className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card)">
           {routines.map((routine) => (
             <li key={routine.id} className="flex flex-col gap-2 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{routine.name}</p>
-                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">every {intervalLabel(routine.intervalSeconds)}</span>
+                <p className="min-w-0 flex-1 truncate text-xs font-medium text-(--fg)">{routine.name}</p>
+                <span className="font-mono text-[12px] text-(--muted-foreground-2)">every {intervalLabel(routine.intervalSeconds)}</span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--fg)]">{routine.prompt}</p>
+              <p className="whitespace-pre-wrap wrap-break-word text-xs leading-relaxed text-(--fg)">{routine.prompt}</p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Next run {new Date(routine.nextRunAt).toLocaleString()}</p>
+                <p className="text-[12px] font-mono text-(--muted-foreground-2)">Next run {new Date(routine.nextRunAt).toLocaleString()}</p>
                 {canEdit ? (
-                  <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px] text-[var(--destructive)]`} onClick={() => void deleteRoutine(routine)}>Cancel routine</button>
+                  <button type="button" disabled={busy} className={`${QUIET_BUTTON} px-2 text-[12px] text-(--destructive)`} onClick={() => void deleteRoutine(routine)}>Cancel routine</button>
                 ) : null}
               </div>
             </li>
@@ -433,17 +433,17 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
         </ul>
       )}
       {canEdit ? (
-        <div className="flex flex-col gap-2 rounded-md border border-[var(--border-1)] bg-[var(--card)] p-3">
-          <label className="text-[12px] text-[var(--muted-foreground-2)]">
+        <div className="flex flex-col gap-2 rounded-md border border-(--border-1) bg-(--card) p-3">
+          <label className="text-[12px] text-(--muted-foreground-2)">
             Routine name
             <input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} placeholder="Weekly account review" className={`${FIELD_CLASS} mt-1`} />
           </label>
-          <label className="text-[12px] text-[var(--muted-foreground-2)]">
+          <label className="text-[12px] text-(--muted-foreground-2)">
             Prompt
             <textarea value={prompt} rows={3} maxLength={4000} onChange={(event) => setPrompt(event.target.value)} placeholder="What should this employee do on each run?" className={`${FIELD_CLASS} mt-1 min-h-20 resize-y py-2`} />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[12px] text-[var(--muted-foreground-2)]">
+            <label className="text-[12px] text-(--muted-foreground-2)">
               Every
               <select aria-label="Routine interval" value={minutes} onChange={(event) => setMinutes(event.target.value)} className={`${FIELD_CLASS} ml-2 inline-block w-auto`}>
                 <option value="5">5 minutes</option>
@@ -455,11 +455,11 @@ function BotRoutinesPanel({ agentId, workspaceId, conversationId, canEdit }: {
                 <option value="10080">7 days</option>
               </select>
             </label>
-            <button type="button" disabled={busy || !name.trim() || !prompt.trim()} onClick={() => void createRoutine()} className="min-h-11 rounded-md border border-[var(--border-1)] bg-[var(--inverse)] px-3 text-[12px] text-[var(--inverse-text)] disabled:opacity-50">Schedule routine</button>
+            <button type="button" disabled={busy || !name.trim() || !prompt.trim()} onClick={() => void createRoutine()} className="min-h-11 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50">Schedule routine</button>
           </div>
         </div>
       ) : (
-        <p className="text-[12px] text-[var(--muted-foreground-2)]">You can inspect routines, but only a manager can change them.</p>
+        <p className="text-[12px] text-(--muted-foreground-2)">You can inspect routines, but only a manager can change them.</p>
       )}
     </div>
   );
@@ -487,7 +487,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
       >
         {modelEdit ? (
           <>
-            <label className="block text-[12px] text-[var(--muted-foreground-2)]">
+            <label className="block text-[12px] text-(--muted-foreground-2)">
               Coding model
               <select
                 aria-label="Coding model"
@@ -505,14 +505,14 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
                 ) : null}
               </select>
             </label>
-            <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+            <p className="mt-1 text-[12px] leading-relaxed text-(--muted-foreground-2)">
               {editing
                 ? "Saved on this employee and frozen into the next approval it queues."
                 : "You cannot edit this employee."}
             </p>
           </>
         ) : (
-          <p className="text-[12px] text-[var(--muted-foreground-2)]">The workspace's model default resolves per run.</p>
+          <p className="text-[12px] text-(--muted-foreground-2)">The workspace's model default resolves per run.</p>
         )}
       </Disclosure>
 
@@ -523,7 +523,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         open={openRow === "instructions"}
         onOpenChange={toggle("instructions")}
       >
-        <label className="block text-[12px] text-[var(--muted-foreground-2)]" htmlFor="bot-instructions-field">
+        <label className="block text-[12px] text-(--muted-foreground-2)" htmlFor="bot-instructions-field">
           What this employee should do, and when it should stop
         </label>
         <textarea
@@ -543,13 +543,13 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
             type="button"
             disabled={!editing || saveBusy || !dirty}
             onClick={onInstructionsSave}
-            className="min-h-9 rounded-md border border-[var(--border-1)] bg-[var(--inverse)] px-3 text-[12px] text-[var(--inverse-text)] disabled:opacity-50"
+            className="min-h-9 rounded-md border border-(--border-1) bg-(--inverse) px-3 text-[12px] text-(--inverse-text) disabled:opacity-50"
           >
             {saveBusy ? "Saving…" : "Save instructions"}
           </button>
-          {dirty && !saveBusy ? <span className="text-[12px] text-[var(--muted-foreground-2)]">Unsaved changes · ⌘↵ saves</span> : null}
+          {dirty && !saveBusy ? <span className="text-[12px] text-(--muted-foreground-2)">Unsaved changes · ⌘↵ saves</span> : null}
           {!dirty && instructions.trim() ? (
-            <span className="inline-flex items-center gap-1 text-[12px] text-[var(--muted-foreground-2)]"><Check aria-hidden="true" className="size-3" />Saved</span>
+            <span className="inline-flex items-center gap-1 text-[12px] text-(--muted-foreground-2)"><Check aria-hidden="true" className="size-3" />Saved</span>
           ) : null}
         </div>
       </Disclosure>
@@ -562,7 +562,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         onOpenChange={toggle("tools")}
       >
         {toolsLoading && toolsRows.length === 0 ? (
-          <p role="status" className="text-[12px] text-[var(--muted-foreground-2)]">Checking this employee's tool grants…</p>
+          <p role="status" className="text-[12px] text-(--muted-foreground-2)">Checking this employee's tool grants…</p>
         ) : (
           <BotToolsList rows={toolsRows} onManageTools={onManageTools} />
         )}
@@ -607,7 +607,7 @@ export function BotDetailsTab(props: BotDetailsTabProps) {
         open={openRow === "advanced"}
         onOpenChange={toggle("advanced")}
       >
-        <dl className="divide-y divide-[var(--border-1)] rounded-md border border-[var(--border-1)] bg-[var(--card)] px-3 py-1">
+        <dl className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card) px-3 py-1">
           {advanced.map((row) => <Fact key={row.label} label={row.label} value={row.value} />)}
         </dl>
       </Disclosure>

@@ -30,7 +30,7 @@ export type PackagingTools = {
   preparePackagingTools: typeof preparePackagingTools;
 };
 
-const BUILDER_VERSION = "26.18.0";
+const BUILDER_VERSION = "26.18.1";
 const RELEASES =
   "https://github.com/electron-userland/electron-builder-binaries/releases/download/";
 
@@ -68,7 +68,7 @@ function loadToolchain(): DownloadToolset {
     (libraryRequire("./package.json") as { version: string }).version !== BUILDER_VERSION
   ) {
     throw new Error(
-      "Packaging preflight metadata requires electron-builder/app-builder-lib 26.18.0; review pins before upgrading.",
+      "Packaging preflight metadata requires electron-builder/app-builder-lib 26.18.1; review pins before upgrading.",
     );
   }
   return (
