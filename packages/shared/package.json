@@ -12,7 +12,8 @@
     "./curated-mcp-vendors": "./src/curated-mcp-vendors.ts",
     "./integration-catalog": "./src/integration-catalog.ts",
     "./dashboard-routes": "./src/dashboard-routes.ts",
-    "./desktop-bridge": "./src/desktop-bridge.ts"
+    "./desktop-bridge": "./src/desktop-bridge.ts",
+    "./same-site-path": "./src/same-site-path.ts"
   },
   "dependencies": {
     "effect": "catalog:",

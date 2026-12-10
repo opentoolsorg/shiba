@@ -221,6 +221,20 @@ not a DNS-resolution or egress firewall control. Command and script watches are
 not implemented because arbitrary shell execution would need a separate
 approval and sandbox design.
 
+## Return targets
+
+A caller-supplied return target (a sign-in `next`, a Better Auth
+`callbackURL`, `errorCallbackURL`, `newUserCallbackURL` or `redirectTo`, a
+desktop app path) passes `sameSitePath` in `@shiba/shared`. It accepts a
+root-relative path or an absolute http(s) URL on the exact site origin, and
+refuses `//host`, backslash forms, encoded `/`, `\` or `%` in the path,
+control characters, credentials in the URL, and other schemes such as
+`javascript:`. Better Auth trusts the loopback dev origins on every
+deployment, so the Worker applies this check before Better Auth runs. Provider
+OAuth callbacks are built from the request origin, never from request input.
+Registered MCP client `redirect_uris` are cross-site by design and are matched
+exactly against the client registration instead.
+
 ## Practical test
 
 Before shipping a lane or integration, answer these questions in code or docs:
