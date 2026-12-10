@@ -22,7 +22,7 @@ import type { AppNavView } from "./AppNavRail";
 import { MainCard, type Scope } from "./ui/ContextPanel";
 
 const FIELD =
-  "bg-(--panel) border border-(--border-1) rounded-(--radius-button) text-(--fg) px-2.5 py-1.5 text-xs focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] transition-colors";
+  "bg-(--panel) border border-(--border-1) rounded-(--radius-button) text-(--fg) px-2.5 py-1.5 text-xs focus:outline-none focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-(--muted-foreground-3)/60 transition-colors";
 
 export function SkillsView({
   embedded = false,
@@ -65,8 +65,8 @@ function PersonalSkillsView({ embedded, scope, onNavigate }: { embedded: boolean
 }
 
 interface TeamSkillVersion { version: number; name: string; instructions: string }
-const TEAM_CONTROL = "min-h-11 border border-(--line) bg-(--card) px-3 text-xs text-(--ink) hover:bg-(--panel-2) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
-const TEAM_FIELD = "min-h-11 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-sm text-(--ink) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
+const TEAM_CONTROL = "min-h-11 border border-(--line) bg-(--card) px-3 text-xs text-(--ink) hover:bg-(--panel-2) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--navy)";
+const TEAM_FIELD = "min-h-11 w-full border border-(--input-line) bg-(--paper) px-3 py-2 text-sm text-(--ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--navy)";
 
 /** Team drafts never enter the legacy module-global personal skill cache. */
 function TeamSkillReview({ workspaceId, actorId, isCurrent, canManage }: { workspaceId: string; actorId?: string; isCurrent: () => boolean; canManage: boolean }): JSX.Element {
@@ -311,7 +311,7 @@ function RunAttachedSkillsView({ onOpenExtensions, scope, onNavigate }: { onOpen
         <div className="min-w-0 w-full max-w-3xl mx-auto flex flex-col gap-4">
           <SkillLibraryCards />
           <FounderSkillLibrary />
-          <div className="rounded-(--radius-button) border border-(--border-2) bg-(--card) p-4 flex flex-col gap-2.5 shadow-overlay">
+          <div className="rounded-(--radius-button) border border-(--border-2) bg-(--card) p-4 flex flex-col gap-2.5 shadow-(--sh-overlay)">
             <div className="text-xs font-semibold text-(--fg)">{editingId ? "Create a new draft version" : "Add a draft skill"}</div>
             <input type="text" value={name} onChange={(event) => { draftRevision.current += 1; setName(event.target.value); }} placeholder="Skill name" aria-label="Skill name" className={`${FIELD} w-full`} />
             <input type="url" value={sourceUrl} onChange={(event) => { draftRevision.current += 1; setSourceUrl(event.target.value); }} placeholder="Optional HTTPS source link (provenance only)" aria-label="Skill source URL" className={`${FIELD} w-full font-mono`} />
@@ -339,7 +339,7 @@ function RunAttachedSkillsView({ onOpenExtensions, scope, onNavigate }: { onOpen
           ) : (
             <ul className="flex flex-col gap-2">
               {skills.map((skill) => (
-                <li key={skill.id} className="rounded-(--radius-button) border border-(--border-2) bg-(--card) px-4 py-3 flex flex-col gap-3 shadow-card">
+                <li key={skill.id} className="rounded-(--radius-button) border border-(--border-2) bg-(--card) px-4 py-3 flex flex-col gap-3 shadow-(--sh-card)">
                   <div className="flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
