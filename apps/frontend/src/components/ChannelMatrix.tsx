@@ -177,7 +177,7 @@ function CapabilityCellView({ cell }: { cell: ChannelCapabilityCell }): JSX.Elem
   return (
     <div className="flex flex-col gap-1">
       <ToneChip tone={CAPABILITY_TONE[cell.state]} label={cell.label} />
-      <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{cell.detail}</span>
+      <span className="text-[12px] leading-snug text-(--muted-foreground-2)">{cell.detail}</span>
     </div>
   );
 }
@@ -192,25 +192,25 @@ export function ChannelMatrix({
     <section
       aria-labelledby="channel-matrix-heading"
       data-testid="channel-matrix"
-      className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card sm:p-5"
+      className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card sm:p-5"
     >
-      <h2 id="channel-matrix-heading" className="text-base font-semibold text-[var(--fg)]">
+      <h2 id="channel-matrix-heading" className="text-base font-semibold text-(--fg)">
         Channel capability matrix
       </h2>
-      <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-[var(--muted-foreground-2)]">
+      <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-(--muted-foreground-2)">
         What each omnichannel surface can actually do today. Every run stays approval-gated: a connected channel can queue work,
-        but nothing executes until a human approves it. A surface only shows <span className="font-medium text-[var(--fg)]">Live</span> when
+        but nothing executes until a human approves it. A surface only shows <span className="font-medium text-(--fg)">Live</span> when
         this deployment reported a real connection. “Configured locally” means settings or registry pieces exist; it does not prove Slack access or email delivery.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[720px] border-collapse text-left">
           <thead>
-            <tr className="border-b border-[var(--border-1)]">
+            <tr className="border-b border-(--border-1)">
               {["Surface", "Connection", "Approvals", "PR publication", "History", "Uploads", "Setup"].map((heading) => (
                 <th
                   key={heading}
                   scope="col"
-                  className="px-3 py-2 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]"
+                  className="px-3 py-2 text-[12px] font-mono font-semibold text-(--muted-foreground-2)"
                 >
                   {heading}
                 </th>
@@ -222,21 +222,21 @@ export function ChannelMatrix({
               const implementation = IMPLEMENTATION_CHIP[entry.implementation];
               const connection = entry.implementation === "planned" ? null : connectionChip(connections?.[entry.id]);
               return (
-                <tr key={entry.id} data-testid={`channel-matrix-row-${entry.id}`} className="border-b border-[var(--border-1)] align-top last:border-b-0">
+                <tr key={entry.id} data-testid={`channel-matrix-row-${entry.id}`} className="border-b border-(--border-1) align-top last:border-b-0">
                   <th scope="row" className="px-3 py-3 font-normal">
                     <div className="flex flex-col gap-1">
-                      <span className="text-[13px] font-semibold text-[var(--fg)]">{entry.name}</span>
+                      <span className="text-[13px] font-semibold text-(--fg)">{entry.name}</span>
                       <ToneChip tone={implementation.tone} label={implementation.label} />
-                      <span className="max-w-[220px] text-[12px] leading-snug text-[var(--muted-foreground-2)]">{entry.implementationNote}</span>
+                      <span className="max-w-[220px] text-[12px] leading-snug text-(--muted-foreground-2)">{entry.implementationNote}</span>
                     </div>
                   </th>
                   <td className="max-w-[190px] px-3 py-3">
                     {connection ? (
                       <div className="flex flex-col gap-1">
                         <ToneChip tone={connection.tone} label={connection.label} />
-                        <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{connection.detail}</span>
+                        <span className="text-[12px] leading-snug text-(--muted-foreground-2)">{connection.detail}</span>
                       </div>
-                    ) : <span className="text-[12px] text-[var(--muted-foreground-2)]">—</span>}
+                    ) : <span className="text-[12px] text-(--muted-foreground-2)">—</span>}
                   </td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.approvals} /></td>
                   <td className="max-w-[200px] px-3 py-3"><CapabilityCellView cell={entry.publication} /></td>
@@ -247,7 +247,7 @@ export function ChannelMatrix({
                       href={entry.setupHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
+                      className="inline-flex min-h-11 items-center rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:min-h-8"
                     >
                       {entry.setupLabel} ↗
                     </a>

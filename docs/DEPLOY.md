@@ -32,7 +32,7 @@ Every preview store, queue, workflow and container name ends in `-pr-<number>`. 
 
 ## Prerequisites
 
-- Node.js **22.23.4+**, **pnpm 10+**
+- Node.js **22.23.4+**, **pnpm 12+**
 - **Workers Paid** (Containers + Durable Objects)
 - **Docker** (or OrbStack) for Sandbox image build unless `SANDBOX_IMAGE` points at a pre-pushed `registry.cloudflare.com/...` ref
 - Cloudflare account with Workers, DO, Containers, Workers AI, KV, R2, D1, Vectorize enabled

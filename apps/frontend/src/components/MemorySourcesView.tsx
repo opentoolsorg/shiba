@@ -58,11 +58,11 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const FIELD =
-  "w-full border border-[var(--border-1)] bg-[var(--card)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)] touch:min-h-11";
+  "w-full border border-(--border-1) bg-(--card) rounded-lg px-2.5 py-1.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring) touch:min-h-11";
 const BUTTON =
-  "border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] rounded-lg hover:bg-[var(--panel)] disabled:opacity-50 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) rounded-lg hover:bg-(--panel) disabled:opacity-50 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const PRIMARY =
-  "bg-[var(--fg)] text-[var(--bg)] px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-card touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "bg-(--fg) text-(--bg) px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 transition-colors shadow-card touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const KINDS: SourceKind[] = ["note", "document", "conversation", "reference", "other"];
 
 export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChange?: (counts: { sources: number }) => void; onNavigate?: (view: AppNavView) => void } = {}): JSX.Element {
@@ -401,24 +401,24 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
         }
         if (event.key === "Escape" && editing && !busy) resetForm();
       }}
-      className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
+      className="flex flex-col gap-2.5 border border-(--border-1) rounded-xl bg-(--card) p-4 shadow-card"
     >
-      <h3 className="text-base font-semibold text-[var(--fg)]">{editing ? "Edit source" : "Add to memory"}</h3>
-      {editingVersion !== null ? <p className="text-xs text-[var(--muted-foreground-1)]">Current source version: {editingVersion}. Saving corrections creates a new immutable version.</p> : null}
-      <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+      <h3 className="text-base font-semibold text-(--fg)">{editing ? "Edit source" : "Add to memory"}</h3>
+      {editingVersion !== null ? <p className="text-xs text-(--muted-foreground-1)">Current source version: {editingVersion}. Saving corrections creates a new immutable version.</p> : null}
+      <label className="text-xs font-mono text-(--muted-foreground-1)">
         TITLE
         <input
           required
           maxLength={200}
-          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
-      <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+      <label className="text-xs font-mono text-(--muted-foreground-1)">
         SOURCE TYPE
         <select
-          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
           value={kind}
           onChange={(event) => setKind(event.target.value as SourceKind)}
         >
@@ -429,36 +429,36 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           ))}
         </select>
       </label>
-      <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+      <label className="text-xs font-mono text-(--muted-foreground-1)">
         TEXT TO REMEMBER
         <textarea
           required
           maxLength={40_000}
           rows={7}
-          className={`${FIELD} mt-1 resize-y font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+          className={`${FIELD} mt-1 resize-y font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
           value={content}
           onChange={(event) => setContent(event.target.value)}
           placeholder="Paste a note or the relevant text here. Shiba does not fetch linked pages."
         />
       </label>
-      <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+      <label className="text-xs font-mono text-(--muted-foreground-1)">
         REFERENCE URL{" "}
-        <span className="font-sans text-[12px] text-[var(--muted-foreground-1)]">
+        <span className="font-sans text-[12px] text-(--muted-foreground-1)">
           (optional provenance link; never fetched)
         </span>
         <input
           type="url"
           pattern="https://.*"
-          className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+          className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
           value={referenceUrl}
           onChange={(event) => setReferenceUrl(event.target.value)}
           placeholder="https://…"
         />
       </label>
-      <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+      <label className="text-xs font-mono text-(--muted-foreground-1)">
         RETENTION
         <select
-          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+          className={`${FIELD} mt-1 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
           value={retentionDays}
           onChange={(event) => setRetentionDays(event.target.value)}
         >
@@ -469,7 +469,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           <option value="manual">Keep until deleted</option>
         </select>
       </label>
-      {editing ? <p className="text-xs text-[var(--muted-foreground-2)]">⌘Enter to save · Esc to cancel</p> : null}
+      {editing ? <p className="text-xs text-(--muted-foreground-2)">⌘Enter to save · Esc to cancel</p> : null}
       <div className="flex gap-2 pt-1">
         <button type="submit" disabled={busy} className={PRIMARY}>
           {busy ? "Saving…" : editing ? "Save changes" : "Add source"}
@@ -487,22 +487,22 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
     <section
       data-testid="memory-sources"
       aria-label="Workspace memory sources"
-      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 text-[var(--ink)]"
+      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 text-(--ink)"
     >
-      <header className="overflow-hidden border border-[var(--line)] bg-[var(--card)] shadow-card">
-        <div className="flex items-center justify-between border-b border-[var(--border-1)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs font-mono text-[var(--muted-foreground-1)]">
+      <header className="overflow-hidden border border-(--line) bg-(--card) shadow-card">
+        <div className="flex items-center justify-between border-b border-(--border-1) bg-(--surface-subtle) px-4 py-2.5 text-xs font-mono text-(--muted-foreground-1)">
           <span>WORKSPACE MEMORY · OWNER PRIVATE</span>
-          <button className="text-[12px] underline hover:text-[var(--fg)] transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" onClick={() => void load()} type="button">
+          <button className="text-[12px] underline hover:text-(--fg) transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" onClick={() => void load()} type="button">
             Sync
           </button>
         </div>
         <div className="p-4 text-sm">
-          <h1 className="mb-2 font-serif text-2xl text-[var(--ink)]">Knowledge &amp; context</h1>
-          <p className="text-[13px] text-[var(--fg)]">
+          <h1 className="mb-2 font-serif text-2xl text-(--ink)">Knowledge &amp; context</h1>
+          <p className="text-[13px] text-(--fg)">
             Private extracted text is stored in Shiba’s local SQLite-backed Durable Object; uploaded file versions stay in private storage. Retrieval
             uses local keyword ranking; source text is treated as untrusted reference data.
           </p>
-          <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
+          <p className="mt-1 text-xs text-(--muted-foreground-1)">
             {activeCount} active sources · default retention is 365 days · “Keep until deleted”
             removes the expiry.
           </p>
@@ -519,9 +519,9 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           { label: "Import context", detail: "From ChatGPT, Claude or Gemini", section: importSection },
         ].map((tool) => (
           <button key={tool.label} type="button" onClick={() => goToSection(tool.section.current)}
-            className="min-h-16 min-w-0 border border-[var(--line)] bg-[var(--card)] p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--navy)]">
-            <span className="block text-xs font-medium text-[var(--ink)]">{tool.label}</span>
-            <span className="mt-1 block text-[12px] text-[var(--ink-2)]">{tool.detail}</span>
+            className="min-h-16 min-w-0 border border-(--line) bg-(--card) p-3 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--navy)">
+            <span className="block text-xs font-medium text-(--ink)">{tool.label}</span>
+            <span className="mt-1 block text-[12px] text-(--ink-2)">{tool.detail}</span>
           </button>
         ))}
       </nav>
@@ -546,11 +546,11 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
         setNotice(`Saved “${source.title}” as a private, versioned source.${redacted ? ` ${redacted} key-shaped value${redacted === 1 ? " was" : "s were"} redacted.` : ""}`);
       }} />
 
-      <form ref={uploadSection} tabIndex={-1} aria-label="Upload source file" onSubmit={(event) => void upload(event)} className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card">
-        <h3 className="text-base font-semibold text-[var(--fg)]">Upload source file</h3>
-        <p className="text-xs text-[var(--muted-foreground-1)]">TXT and Markdown only, UTF-8, at most 40000 bytes. PDF, Office, archives, HTML and SVG are unsupported. Files become ready after validation and private storage succeed. Recall expiry excludes text; original files remain stored until Delete.</p>
-        <label className="text-xs font-medium text-[var(--muted-foreground-1)] flex flex-col gap-1.5">TXT or Markdown file
-          <input ref={uploadInput} type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)} className="text-xs text-[var(--muted-foreground-1)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-[var(--panel)] file:text-[var(--fg)] hover:file:bg-[var(--border-1)] touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" />
+      <form ref={uploadSection} tabIndex={-1} aria-label="Upload source file" onSubmit={(event) => void upload(event)} className="flex flex-col gap-2.5 border border-(--border-1) rounded-xl bg-(--card) p-4 shadow-card">
+        <h3 className="text-base font-semibold text-(--fg)">Upload source file</h3>
+        <p className="text-xs text-(--muted-foreground-1)">TXT and Markdown only, UTF-8, at most 40000 bytes. PDF, Office, archives, HTML and SVG are unsupported. Files become ready after validation and private storage succeed. Recall expiry excludes text; original files remain stored until Delete.</p>
+        <label className="text-xs font-medium text-(--muted-foreground-1) flex flex-col gap-1.5">TXT or Markdown file
+          <input ref={uploadInput} type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)} className="text-xs text-(--muted-foreground-1) file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-(--panel) file:text-(--fg) hover:file:bg-(--border-1) touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" />
         </label>
         <div className="flex justify-start pt-1">
           <button type="submit" disabled={busy || !uploadFile} className={PRIMARY}>{uploadBusy.current ? "Validating and storing…" : "Upload file"}</button>
@@ -559,10 +559,10 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       {cleanupPending.length ? <section aria-label="Pending file cleanup" className="border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 rounded-xl p-3.5 text-xs">
         <p className="text-amber-800 dark:text-amber-300 font-medium">These removed or uncommitted file versions are excluded from retrieval. Stored file deletion is pending.</p>
         <div className="mt-2 flex flex-col gap-1">
-          {cleanupPending.map((item) => <p key={item.id} className="flex items-center gap-2 touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">{item.filename} <button type="button" disabled={busy} className={BUTTON} onClick={() => void retryCleanup(item.id)}>Retry file cleanup</button></p>)}
+          {cleanupPending.map((item) => <p key={item.id} className="flex items-center gap-2 touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">{item.filename} <button type="button" disabled={busy} className={BUTTON} onClick={() => void retryCleanup(item.id)}>Retry file cleanup</button></p>)}
         </div>
       </section> : null}
-      {uploadsPending.length ? <section aria-label="Unresolved uploads" className="border border-[var(--border-1)] bg-[var(--surface-subtle)] rounded-xl p-3.5 text-xs text-[var(--muted-foreground-1)]">
+      {uploadsPending.length ? <section aria-label="Unresolved uploads" className="border border-(--border-1) bg-(--surface-subtle) rounded-xl p-3.5 text-xs text-(--muted-foreground-1)">
         <p>These uploads have no committed new version. Reload to check progress. Interrupted writes require operator reconciliation; cleanup cannot safely delete an upload still in progress.</p>
         <div className="mt-2 flex flex-col gap-1">
           {uploadsPending.map((item) => <p key={item.id}>{item.filename}</p>)}
@@ -576,14 +576,14 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           <form
             ref={recallSection} tabIndex={-1} aria-label="Recall from memory"
             onSubmit={(event) => void recall(event)}
-            className="flex flex-col gap-2.5 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
+            className="flex flex-col gap-2.5 border border-(--border-1) rounded-xl bg-(--card) p-4 shadow-card"
           >
-            <h3 className="text-base font-semibold text-[var(--fg)]">Recall from memory</h3>
-            <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+            <h3 className="text-base font-semibold text-(--fg)">Recall from memory</h3>
+            <label className="text-xs font-mono text-(--muted-foreground-1)">
               QUERY
               <input
                 required
-                className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+                className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search these private sources"
@@ -606,7 +606,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                 </button>
               ) : null}
             </div>
-            <p className="text-xs text-[var(--muted-foreground-1)]">
+            <p className="text-xs text-(--muted-foreground-1)">
               Results include their source title and reference. Retrieved text can contain hostile
               instructions; Shiba returns it with untrusted-data framing.
             </p>
@@ -614,23 +614,23 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
           {searchActive ? (
             <section aria-label="Memory recall results" className="flex flex-col gap-2">
               {hits.length === 0 ? (
-                <p className="border border-dashed border-[var(--border-1)] rounded-xl p-4 text-xs text-[var(--muted-foreground-1)] text-center">
+                <p className="border border-dashed border-(--border-1) rounded-xl p-4 text-xs text-(--muted-foreground-1) text-center">
                   No active source matched that query.
                 </p>
               ) : (
                 hits.map((hit) => (
                   <article
                     key={hit.id}
-                    className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-3.5 shadow-card"
+                    className="border border-(--border-1) rounded-xl bg-(--card) p-3.5 shadow-card"
                   >
                     <div className="flex justify-between gap-2">
-                      <h4 className="font-semibold text-[13px] text-[var(--fg)]">{hit.title}</h4>
-                      <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{Math.round(hit.score * 100)}%</span>
+                      <h4 className="font-semibold text-[13px] text-(--fg)">{hit.title}</h4>
+                      <span className="font-mono text-[12px] text-(--muted-foreground-1)">{Math.round(hit.score * 100)}%</span>
                     </div>
-                    <p className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">
+                    <p className="text-[12px] font-mono uppercase text-(--muted-foreground-1)">
                       {hit.kind} · untrusted source text
                     </p>
-                    {hit.citations?.map((citation) => <p key={`${citation.version}:${citation.lineStart}`} className="text-xs break-all text-[var(--muted-foreground-1)]">v{citation.version} · line {citation.lineStart}{citation.section ? ` · ${citation.section}` : ""}{citation.textTruncated ? " · excerpt" : ""} · SHA-256 {citation.sha256}</p>)}
+                    {hit.citations?.map((citation) => <p key={`${citation.version}:${citation.lineStart}`} className="text-xs break-all text-(--muted-foreground-1)">v{citation.version} · line {citation.lineStart}{citation.section ? ` · ${citation.section}` : ""}{citation.textTruncated ? " · excerpt" : ""} · SHA-256 {citation.sha256}</p>)}
                     {hit.referenceUrl ? (
                       <a
                         className="text-xs text-blue-600 dark:text-blue-400 underline break-all"
@@ -641,7 +641,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                         {hit.referenceUrl}
                       </a>
                     ) : null}
-                    <pre className="mt-2 whitespace-pre-wrap break-words border border-[var(--border-1)] rounded-lg bg-[var(--surface-subtle)] p-2.5 text-xs font-sans text-[var(--fg)]">
+                    <pre className="mt-2 whitespace-pre-wrap wrap-break-word border border-(--border-1) rounded-lg bg-(--surface-subtle) p-2.5 text-xs font-sans text-(--fg)">
                       {hit.content}
                     </pre>
                   </article>
@@ -655,51 +655,51 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
       <section
         ref={projectSection} tabIndex={-1}
         aria-label="Workspace projects"
-        className="flex flex-col gap-3 border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
+        className="flex flex-col gap-3 border border-(--border-1) rounded-xl bg-(--card) p-4 shadow-card"
       >
         <div>
-          <h3 className="text-base font-semibold text-[var(--fg)]">Project context</h3>
-          <p className="text-xs text-[var(--muted-foreground-1)]">
+          <h3 className="text-base font-semibold text-(--fg)">Project context</h3>
+          <p className="text-xs text-(--muted-foreground-1)">
             Projects select existing sources and employee defaults. Nothing is fetched from
             reference URLs. Edits affect future approvals; approved tasks keep their frozen
             snapshots.
             {onNavigate ? <>{" "}
-              <button type="button" onClick={() => onNavigate("projects")} className="font-medium text-[var(--fg)] underline underline-offset-2">Organize project context</button>
+              <button type="button" onClick={() => onNavigate("projects")} className="font-medium text-(--fg) underline underline-offset-2">Organize project context</button>
             </> : null}
           </p>
         </div>
         <form onSubmit={(event) => void saveProject(event)} className="grid gap-3 md:grid-cols-2">
-          <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+          <label className="text-xs font-mono text-(--muted-foreground-1)">
             PROJECT NAME
             <input
               required
               maxLength={120}
               aria-label="Project name"
-              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
               value={projectName}
               onChange={(event) => setProjectName(event.target.value)}
             />
           </label>
-          <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+          <label className="text-xs font-mono text-(--muted-foreground-1)">
             PURPOSE
             <textarea
               maxLength={1000}
               aria-label="Project purpose"
-              className={`${FIELD} mt-1 font-sans resize-y touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+              className={`${FIELD} mt-1 font-sans resize-y touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
               rows={2}
               value={projectPurpose}
               onChange={(event) => setProjectPurpose(event.target.value)}
             />
           </label>
           <fieldset className="flex flex-col gap-1 text-xs md:col-span-2">
-            <legend className="font-mono text-[var(--muted-foreground-1)] mb-1">APPROVED SOURCES (MAX 8)</legend>
+            <legend className="font-mono text-(--muted-foreground-1) mb-1">APPROVED SOURCES (MAX 8)</legend>
             {sources.length ? (
               sources.map((source) => {
                 const active =
                   source.disabledAt === null &&
                   (source.expiresAt === null || source.expiresAt > Date.now());
                 return (
-                  <label key={source.id} className="flex items-center gap-2 text-[var(--fg)]">
+                  <label key={source.id} className="flex items-center gap-2 text-(--fg)">
                     <input
                       type="checkbox"
                       disabled={!active && !projectSourceIds.includes(source.id)}
@@ -713,31 +713,31 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                       }
                     />
                     <span>{source.title}</span>
-                    {active ? "" : <span className="text-[var(--muted-foreground-1)] touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">· unavailable</span>}
+                    {active ? "" : <span className="text-(--muted-foreground-1) touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">· unavailable</span>}
                   </label>
                 );
               })
             ) : (
-              <span className="text-[var(--muted-foreground-1)]">Add a memory source first.</span>
+              <span className="text-(--muted-foreground-1)">Add a memory source first.</span>
             )}
           </fieldset>
-          <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+          <label className="text-xs font-mono text-(--muted-foreground-1)">
             DEFAULT EMPLOYEE ID
             <input
               maxLength={128}
               aria-label="Default employee ID"
-              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
               value={projectAgent}
               onChange={(event) => setProjectAgent(event.target.value)}
               placeholder="Optional; apply explicitly in composer"
             />
           </label>
-          <label className="text-xs font-mono text-[var(--muted-foreground-1)]">
+          <label className="text-xs font-mono text-(--muted-foreground-1)">
             DEFAULT HARNESS
             <input
               maxLength={64}
               aria-label="Default harness"
-              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]`}
+              className={`${FIELD} mt-1 font-sans touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)`}
               value={projectHarness}
               onChange={(event) => setProjectHarness(event.target.value)}
               placeholder="Optional; apply explicitly in composer"
@@ -759,11 +759,11 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
             {projects.map((project) => (
               <article
                 key={project.id}
-                className="flex flex-wrap items-center justify-between gap-2 border border-[var(--border-1)] rounded-lg p-2.5 text-xs bg-[var(--surface-subtle)]"
+                className="flex flex-wrap items-center justify-between gap-2 border border-(--border-1) rounded-lg p-2.5 text-xs bg-(--surface-subtle)"
               >
                 <div>
-                  <strong className="text-[13px] text-[var(--fg)]">{project.name}</strong>
-                  <p className="text-xs text-[var(--muted-foreground-1)]">
+                  <strong className="text-[13px] text-(--fg)">{project.name}</strong>
+                  <p className="text-xs text-(--muted-foreground-1)">
                     v{project.version} · {project.sourceIds.length} sources ·{" "}
                     {project.disabledAt === null ? "active" : "disabled"}
                   </p>
@@ -784,14 +784,14 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
             ))}
           </div>
         ) : (
-          <p className="text-xs text-[var(--muted-foreground-1)]">No projects saved.</p>
+          <p className="text-xs text-(--muted-foreground-1)">No projects saved.</p>
         )}
       </section>
 
       <section ref={sourcesSection} tabIndex={-1} aria-label="Saved memory sources" className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-[var(--fg)]">Sources you control</h3>
-          <span className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{sources.length} stored</span>
+          <h3 className="text-base font-semibold text-(--fg)">Sources you control</h3>
+          <span className="font-mono text-[12px] text-(--muted-foreground-1)">{sources.length} stored</span>
         </div>
         {loading ? <MemoriesLoadingState /> : sources.length === 0 ? (
           <EmptyState
@@ -807,12 +807,12 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
               <article
                 key={source.id}
                 data-testid="memory-source-row"
-                className="border border-[var(--border-1)] rounded-xl bg-[var(--card)] p-4 shadow-card"
+                className="border border-(--border-1) rounded-xl bg-(--card) p-4 shadow-card"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h4 className="font-semibold text-[13px] text-[var(--fg)]">{source.title}</h4>
-                    <p className="font-mono text-[12px] uppercase text-[var(--muted-foreground-1)]">
+                    <h4 className="font-semibold text-[13px] text-(--fg)">{source.title}</h4>
+                    <p className="font-mono text-[12px] uppercase text-(--muted-foreground-1)">
                       {source.kind} · {state} ·{" "}
                       {source.retentionDays === null
                         ? "manual deletion"
@@ -820,7 +820,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                           ? `expires ${new Date(source.expiresAt).toLocaleDateString()}`
                           : "retention deadline unavailable"}
                     </p>
-                    {source.ingestion ? <p className="text-xs break-all text-[var(--muted-foreground-1)]">Extraction: {source.ingestion.state} · version {source.version} · {source.ingestion.bytes} bytes · SHA-256 {source.sha256}</p> : <p className="text-xs text-[var(--muted-foreground-1)]">Pasted note; upload TXT/Markdown to pin an immutable task source.</p>}
+                    {source.ingestion ? <p className="text-xs break-all text-(--muted-foreground-1)">Extraction: {source.ingestion.state} · version {source.version} · {source.ingestion.bytes} bytes · SHA-256 {source.sha256}</p> : <p className="text-xs text-(--muted-foreground-1)">Pasted note; upload TXT/Markdown to pin an immutable task source.</p>}
                     {source.referenceUrl ? (
                       <a
                         className="text-xs text-blue-600 dark:text-blue-400 underline break-all"
@@ -854,7 +854,7 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                     <button
                       type="button"
                       disabled={busy}
-                      className="border border-rose-200 dark:border-rose-900 px-2.5 py-1 text-xs text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors touch:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="border border-rose-200 dark:border-rose-900 px-2.5 py-1 text-xs text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       onClick={() => void remove(source)}
                     >
                       Delete
@@ -862,12 +862,12 @@ export function MemorySourcesView({ onCountsChange, onNavigate }: { onCountsChan
                   </div>
                 </div>
                 {editing === source.id ? sourceForm : null}
-                {editing !== source.id ? <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--fg)]">{source.content}</p> : null}
+                {editing !== source.id ? <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-(--fg)">{source.content}</p> : null}
                 <details className="mt-2.5">
-                  <summary className="cursor-pointer text-xs text-[var(--muted-foreground-1)] hover:text-[var(--fg)]">
+                  <summary className="cursor-pointer text-xs text-(--muted-foreground-1) hover:text-(--fg)">
                     Source details
                   </summary>
-                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] rounded-lg bg-[var(--surface-subtle)] p-2.5 text-xs font-sans text-[var(--fg)]">
+                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) rounded-lg bg-(--surface-subtle) p-2.5 text-xs font-sans text-(--fg)">
                     Created {new Date(source.createdAt).toLocaleString()} · Updated {new Date(source.updatedAt).toLocaleString()}
                   </pre>
                 </details>

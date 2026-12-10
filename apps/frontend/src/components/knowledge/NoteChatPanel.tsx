@@ -54,7 +54,7 @@ export function NoteChatPanel({ noteId, notes, scope, workspaceId, onAdd, getDra
   ].filter((item) => item.name.toLowerCase().includes((query?.[1] ?? "").toLowerCase()) && !mentions.some((picked) => picked.kind === item.kind && picked.id === item.id));
 
   return (
-    <aside aria-label="Note chat" className="min-w-0 rounded border border-[var(--border-1)] bg-[var(--card)] p-4 lg:w-80 lg:shrink-0">
+    <aside aria-label="Note chat" className="min-w-0 rounded border border-(--border-1) bg-(--card) p-4 lg:w-80 lg:shrink-0">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-medium">Ask about this note</h2>
         <button type="button" disabled={busy || !messages.length} onClick={() => void mutate("DELETE")} className="text-sm underline disabled:opacity-50">Clear chat</button>
@@ -63,7 +63,7 @@ export function NoteChatPanel({ noteId, notes, scope, workspaceId, onAdd, getDra
         {!busy && !messages.length ? <p className="text-sm">Ask a question or get help writing.</p> : null}
         {messages.map((item) => <div key={item.id} className="text-sm">
           <p className="font-medium">{item.role === "user" ? "You" : "Assistant"}</p>
-          <p className="whitespace-pre-wrap break-words">{item.content}</p>
+          <p className="whitespace-pre-wrap wrap-break-word">{item.content}</p>
           {item.role === "assistant" ? <button type="button" disabled={disabled} onClick={() => onAdd(item.content)} className="mt-1 underline disabled:opacity-50">Add to note</button> : null}
         </div>)}
       </div>
@@ -71,14 +71,14 @@ export function NoteChatPanel({ noteId, notes, scope, workspaceId, onAdd, getDra
       {error ? <p role="alert" className="my-2 text-sm">{error}</p> : null}
       <form className="mt-4 space-y-2" onSubmit={(event) => { event.preventDefault(); if (!busy && message.trim()) void mutate("POST"); }}>
         <label className="block text-sm" htmlFor="note-chat-message">Type @ to include another note or file</label>
-        <textarea id="note-chat-message" value={message} maxLength={4000} disabled={busy} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy && message.trim()) void mutate("POST"); } }} placeholder="Ask about this note" className="min-h-24 w-full rounded border border-[var(--border-1)] bg-transparent p-2 text-sm" />
-        <div className="flex flex-wrap gap-1">{mentions.map((item) => <button key={`${item.kind}:${item.id}`} type="button" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => setMentions((current) => current.filter((picked) => picked !== item))} className="rounded border border-[var(--border-1)] px-2 py-1 text-xs">{item.name} ×</button>)}</div>
-        {query && mentions.length < 8 ? <div role="group" aria-label="Include a note or file" className="max-h-48 overflow-y-auto rounded border border-[var(--border-1)] p-1">
+        <textarea id="note-chat-message" value={message} maxLength={4000} disabled={busy} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy && message.trim()) void mutate("POST"); } }} placeholder="Ask about this note" className="min-h-24 w-full rounded border border-(--border-1) bg-transparent p-2 text-sm" />
+        <div className="flex flex-wrap gap-1">{mentions.map((item) => <button key={`${item.kind}:${item.id}`} type="button" disabled={busy} aria-label={`Remove ${item.name}`} onClick={() => setMentions((current) => current.filter((picked) => picked !== item))} className="rounded border border-(--border-1) px-2 py-1 text-xs">{item.name} ×</button>)}</div>
+        {query && mentions.length < 8 ? <div role="group" aria-label="Include a note or file" className="max-h-48 overflow-y-auto rounded border border-(--border-1) p-1">
           {filesError ? <p className="text-xs">Files could not be loaded.</p> : null}
           {!candidates.length ? <p className="text-sm">No matching notes or files.</p> : null}
           {candidates.slice(0, 20).map((item) => <button type="button" key={`${item.kind}:${item.id}`} className="block w-full px-2 py-1 text-left text-sm" onClick={() => { setMentions((current) => [...current, item]); setMessage(message.slice(0, message.lastIndexOf("@"))); }}>{item.name} ({item.kind})</button>)}
         </div> : null}
-        <button type="submit" disabled={busy || !message.trim()} className="rounded border border-[var(--border-1)] px-3 py-1 text-sm disabled:opacity-50">Send</button>
+        <button type="submit" disabled={busy || !message.trim()} className="rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50">Send</button>
       </form>
     </aside>
   );

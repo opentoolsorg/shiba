@@ -63,17 +63,17 @@ export function EmployeeImportDialog({ open, onOpenChange, workspaceId, onImport
       </DialogHeader>
       <DialogBody className="overscroll-contain pt-1 [&>details:first-of-type]:mt-0 [&>details:first-of-type]:border-t-0">
         {/* Each option is its own disclosure; the first needs no divider under the header. */}
-        {message ? <p role="status" className="mt-3 text-xs text-[var(--muted-foreground-2)]">{message}</p> : null}
+        {message ? <p role="status" className="mt-3 text-xs text-(--muted-foreground-2)">{message}</p> : null}
         {bundleRecipe ? <EmployeeBundleReview key={`${workspaceId ?? "personal"}:${JSON.stringify(bundleRecipe)}`} workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={notice}
           onClose={() => { setBundleRecipe(null); setNotice(null); }}
           onImported={(result) => { setMessage(`${bundleRecipe.profile.name} imported as an archived employee with ${result.skillIds.length} draft skills. Restore it from Archived to use it; configure recommendations separately.`); setBundleRecipe(null); setNotice(null); setImportText(""); onImported(); }} /> : null}
         <AgentDefinitionImport workspaceId={workspaceId} onTranslated={(recipe, translation) => review(recipe, translation, "Review the parsed agent definition before importing. Every tool grant remains approval-required; nothing has been created or connected yet.")} />
         <AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, translation) => review(recipe, translation, "Review the translated bundle before importing. Nothing has been created or connected yet.")} />
-        <details className="mt-4 border-t border-[var(--border-1)] pt-3">
+        <details className="mt-4 border-t border-(--border-1) pt-3">
           <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">Paste import</summary>
-          <p className="my-2 text-xs text-[var(--muted-foreground-2)]">Paste a Shiba template pack or complete employee bundle. Complete bundles require an instruction and skill review before creating an archived employee. Legacy packs create employee configuration only; their skill and plugin names are recommendations.</p>
-          <textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON" />
-          <button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 border border-[var(--accent-border)] px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{busy ? "Importing…" : "Create employee from pack"}</button>
+          <p className="my-2 text-xs text-(--muted-foreground-2)">Paste a Shiba template pack or complete employee bundle. Complete bundles require an instruction and skill review before creating an archived employee. Legacy packs create employee configuration only; their skill and plugin names are recommendations.</p>
+          <textarea aria-label="Template pack JSON" value={importText} onChange={(event) => setImportText(event.target.value)} rows={5} className="w-full border border-(--border-1) bg-(--bg) p-2 font-mono text-xs" placeholder="Paste template pack or employee bundle JSON" />
+          <button type="button" disabled={busy || !importText.trim()} onClick={() => void importPack()} className="mt-2 min-h-11 border border-(--accent-border) px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">{busy ? "Importing…" : "Create employee from pack"}</button>
         </details>
       </DialogBody>
     </DialogContent>

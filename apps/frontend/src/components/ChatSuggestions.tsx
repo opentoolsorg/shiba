@@ -43,7 +43,7 @@ export function ChatSuggestions({ agentName, refreshKey, busy = false, hidden = 
           key={suggestion}
           type="button"
           onClick={() => onPick(suggestion)}
-          className="min-h-11 max-w-full rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-left text-[13px] leading-snug text-[var(--fg)] transition-colors [@media(hover:hover)]:hover:bg-[var(--secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-reduce:transition-none"
+          className="min-h-11 max-w-full rounded-lg border border-(--border-1) bg-(--card) px-3 py-2 text-left text-[13px] leading-snug text-(--fg) transition-colors [@media(hover:hover)]:hover:bg-(--secondary) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) motion-reduce:transition-none"
         >
           {suggestion}
         </button>

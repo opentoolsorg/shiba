@@ -4,7 +4,6 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "baseUrl": ".",
     "paths": {
       "@tanstack/react-router": ["../frontend/node_modules/@tanstack/react-router"],
       "@shiba/sdk": ["../../packages/sdk/src/index.ts"],

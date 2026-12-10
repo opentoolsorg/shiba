@@ -66,7 +66,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     case "completed":
       return (
         <CheckCircle2
-          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
+          className="h-4 w-4 shrink-0 text-(--muted-foreground-3)"
           aria-label="Completed"
         />
       );
@@ -99,7 +99,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     case "cancelled":
       return (
         <Ban
-          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
+          className="h-4 w-4 shrink-0 text-(--muted-foreground-3)"
           aria-label="Cancelled"
         />
       );
@@ -113,7 +113,7 @@ function TaskStatusIcon({ status }: { status: TaskHistoryStatus }) {
     default:
       return (
         <Circle
-          className="h-4 w-4 shrink-0 text-[var(--muted-foreground-3)]"
+          className="h-4 w-4 shrink-0 text-(--muted-foreground-3)"
           aria-label="Todo"
         />
       );
@@ -140,7 +140,7 @@ export function TaskHistory({
       {error ? (
         <div
           role="alert"
-          className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-[var(--destructive-fg)] dark:border-rose-900/50 dark:bg-rose-950/20"
+          className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-(--destructive-fg) dark:border-rose-900/50 dark:bg-rose-950/20"
         >
           {error}
         </div>
@@ -164,14 +164,14 @@ export function TaskHistory({
       {!loading && tasks.length === 0 ? (
         <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
           <ListChecks
-            className="mb-2 h-8 w-8 stroke-[1.5] text-[var(--muted-foreground-3)]"
+            className="mb-2 h-8 w-8 stroke-[1.5] text-(--muted-foreground-3)"
             aria-hidden="true"
           />
-          <h3 className="text-sm font-bold text-[var(--fg)]">
+          <h3 className="text-sm font-bold text-(--fg)">
             {emptyTitle}
           </h3>
           {emptyDescription ? (
-            <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
+            <p className="mt-1 text-sm text-(--muted-foreground-1)">
               {emptyDescription}
             </p>
           ) : null}
@@ -195,18 +195,18 @@ export function TaskHistory({
               <li
                 key={task.taskId}
                 data-testid={`task-history-${task.taskId}`}
-                className="group flex flex-col rounded-lg transition-colors hover:bg-[var(--panel)]"
+                className="group flex flex-col rounded-lg transition-colors hover:bg-(--panel)"
               >
                 <div className="flex min-h-[36px] items-center justify-between gap-3 px-2.5">
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <TaskStatusIcon status={latest.status} />
-                    <span className="truncate text-sm font-medium text-[var(--fg)]">
+                    <span className="truncate text-sm font-medium text-(--fg)">
                       {task.title || "Untitled task"}
                     </span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-xs tabular-nums text-[var(--muted-foreground-3)]">
+                    <span className="text-xs tabular-nums text-(--muted-foreground-3)">
                       {task.attempts.length}{" "}
                       {task.attempts.length === 1 ? "attempt" : "attempts"} · latest{" "}
                       {latest.status.replaceAll("_", " ")}
@@ -216,7 +216,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onSelectRun(latestRunId)}
-                        className="inline-flex items-center rounded px-2 py-0.5 text-xs text-[var(--muted-foreground-1)] hover:bg-[var(--border-1)] max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="inline-flex items-center rounded px-2 py-0.5 text-xs text-(--muted-foreground-1) hover:bg-(--border-1) max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         Open
                       </button>
@@ -226,7 +226,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onCancel(task.taskId, latest.attempt)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-[var(--destructive-fg)] hover:bg-rose-50 dark:hover:bg-rose-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-(--destructive-fg) hover:bg-rose-50 dark:hover:bg-rose-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         <Square size={12} aria-hidden="true" /> Cancel
                       </button>
@@ -236,7 +236,7 @@ export function TaskHistory({
                       <button
                         type="button"
                         onClick={() => onRetry(task.taskId)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30 max-lg:min-h-11 max-lg:min-w-11 max-lg:justify-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         <RotateCcw size={12} aria-hidden="true" /> Retry
                       </button>
@@ -245,14 +245,14 @@ export function TaskHistory({
                 </div>
 
                 {latest.status === "unknown" ? (
-                  <p className="flex items-center gap-1 px-2.5 pb-2 pt-0.5 text-xs text-[var(--warning-fg)]">
+                  <p className="flex items-center gap-1 px-2.5 pb-2 pt-0.5 text-xs text-(--warning-fg)">
                     <TriangleAlert size={12} aria-hidden="true" /> Outcome uncertain;
                     inspect before retrying.
                   </p>
                 ) : null}
 
                 {latest.error ? (
-                  <p className="line-clamp-2 px-2.5 pb-2 pt-0.5 text-xs text-[var(--destructive-fg)]">
+                  <p className="line-clamp-2 px-2.5 pb-2 pt-0.5 text-xs text-(--destructive-fg)">
                     {latest.error}
                   </p>
                 ) : null}
@@ -260,12 +260,12 @@ export function TaskHistory({
                 {task.attempts.length > 1 ? (
                   <ol
                     aria-label="Attempts"
-                    className="mx-2.5 mb-2 space-y-1 border-l border-[var(--border-1)] pl-3"
+                    className="mx-2.5 mb-2 space-y-1 border-l border-(--border-1) pl-3"
                   >
                     {task.attempts.map((attempt) => (
                       <li
                         key={`${task.taskId}:${attempt.attempt}`}
-                        className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted-foreground-3)]"
+                        className="flex items-center justify-between gap-3 text-[12px] text-(--muted-foreground-3)"
                       >
                         <span>Attempt {attempt.attempt}</span>
                         <span>

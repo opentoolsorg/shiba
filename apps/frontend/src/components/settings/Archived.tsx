@@ -41,7 +41,7 @@ export function ArchivedSettings({ workspaceId }: { workspaceId?: string }): JSX
 
   if (!workspaceId)
     return (
-      <p className="text-sm text-[var(--muted-foreground-2)]">
+      <p className="text-sm text-(--muted-foreground-2)">
         Select a team workspace to view archived resources.
       </p>
     );
@@ -50,13 +50,13 @@ export function ArchivedSettings({ workspaceId }: { workspaceId?: string }): JSX
 
   return (
     <Card>
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2 text-[12px] font-semibold text-[var(--muted-foreground-2)]">
+      <div className="flex items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2 text-[12px] font-semibold text-(--muted-foreground-2)">
         <span>Resource</span>
         <span>Action</span>
       </div>
-      <div className="divide-y divide-[var(--border-1)]">
+      <div className="divide-y divide-(--border-1)">
         {items.length === 0 ? (
-          <p className="p-4 text-sm text-[var(--muted-foreground-2)]">
+          <p className="p-4 text-sm text-(--muted-foreground-2)">
             Nothing archived yet. Archived workspace resources appear here with their type and a restore action.
           </p>
         ) : null}
@@ -86,7 +86,7 @@ function ArchivedRow({
     <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
       <div>
         <p className="font-medium">{item.title}</p>
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           {item.resourceKind} · {new Date(item.archivedAt).toLocaleString()}
         </p>
       </div>
@@ -116,7 +116,7 @@ function RestoreButton({
         : item.resourceKind === "custom_agent"
           ? `/api/custom-agents/${item.resourceId}/restore`
           : null;
-  if (!path) return <span className="text-xs text-[var(--muted-foreground-2)]">—</span>;
+  if (!path) return <span className="text-xs text-(--muted-foreground-2)">—</span>;
   const restore = () => {
     setBusy(true);
     setFailed(false);
@@ -133,15 +133,15 @@ function RestoreButton({
       <button
         type="button"
         disabled={busy}
-        className="min-h-11 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
+        className="min-h-11 text-xs font-semibold text-(--text-link) disabled:opacity-50"
         onClick={restore}
       >
         Restore
       </button>
       {failed ? (
-        <p role="alert" className="flex items-center gap-2 text-xs text-[var(--destructive)]">
+        <p role="alert" className="flex items-center gap-2 text-xs text-(--destructive)">
           Restore failed. {item.title} is still archived.
-          <button type="button" disabled={busy} onClick={restore} className="min-h-11 font-semibold text-[var(--text-link)] underline disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={restore} className="min-h-11 font-semibold text-(--text-link) underline disabled:opacity-50">
             Retry
           </button>
         </p>

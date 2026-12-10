@@ -52,17 +52,17 @@ function actionLabel(
 }
 
 const FOCUS =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const BUTTON_BASE = `inline-flex min-h-9 touch:min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
-const PRIMARY = `${BUTTON_BASE} bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110`;
-const SECONDARY = `${BUTTON_BASE} border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--secondary)]`;
-const ICON_BUTTON = `inline-flex size-9 touch:size-11 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] ${FOCUS}`;
-const CARD = "rounded-lg border border-[var(--border-1)] bg-[var(--card)]";
-const FIELD_LABEL = "block text-[13px] font-medium text-[var(--fg)]";
-const FIELD_HINT = "mt-1 text-[12px] leading-5 text-[var(--muted-foreground-2)]";
-const INPUT = `mt-1.5 block w-full rounded-md border border-[var(--border-2)] bg-[var(--card)] px-3 py-2 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] aria-[invalid=true]:border-[var(--destructive)] disabled:opacity-60 sm:text-sm ${FOCUS}`;
-const SECTION_TITLE = "text-sm font-semibold text-[var(--fg)]";
-const SECTION_DETAIL = "mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]";
+const PRIMARY = `${BUTTON_BASE} bg-(--primary) text-(--primary-text) hover:brightness-110`;
+const SECONDARY = `${BUTTON_BASE} border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--secondary)`;
+const ICON_BUTTON = `inline-flex size-9 touch:size-11 shrink-0 items-center justify-center rounded-md text-(--icon-muted) transition-colors hover:bg-(--secondary) hover:text-(--fg) ${FOCUS}`;
+const CARD = "rounded-lg border border-(--border-1) bg-(--card)";
+const FIELD_LABEL = "block text-[13px] font-medium text-(--fg)";
+const FIELD_HINT = "mt-1 text-[12px] leading-5 text-(--muted-foreground-2)";
+const INPUT = `mt-1.5 block w-full rounded-md border border-(--border-2) bg-(--card) px-3 py-2 text-base text-(--fg) placeholder:text-(--muted-foreground-3) aria-invalid:border-(--destructive) disabled:opacity-60 sm:text-sm ${FOCUS}`;
+const SECTION_TITLE = "text-sm font-semibold text-(--fg)";
+const SECTION_DETAIL = "mt-0.5 text-[13px] leading-5 text-(--muted-foreground-2)";
 /** A provider message past this length is clamped to three lines behind a "Show full message" toggle. */
 const LONG_MESSAGE_CHARS = 280;
 
@@ -115,7 +115,7 @@ function ProviderMark({ label }: { label: string }): JSX.Element {
   return (
     <span
       aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--secondary)] text-[13px] font-semibold text-[var(--fg)]"
+      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-(--border-1) bg-(--secondary) text-[13px] font-semibold text-(--fg)"
     >
       {label.trim().charAt(0).toUpperCase()}
     </span>
@@ -146,7 +146,7 @@ function OperatorSteps({
   return (
     <ol
       data-testid={`provider-steps-${id}`}
-      className="list-decimal space-y-1 pl-5 text-[13px] leading-5 text-[var(--fg)]"
+      className="list-decimal space-y-1 pl-5 text-[13px] leading-5 text-(--fg)"
     >
       {steps.map((step) => (
         <li key={step}>{step}</li>
@@ -280,8 +280,8 @@ function WaitingSignIn({
       <OperatorSteps id={card.id} steps={steps} />
       {device ? (
         <div>
-          <p className="text-[13px] text-[var(--muted-foreground-2)]">Your sign-in code</p>
-          <p className="mt-1 font-mono text-lg tracking-[0.18em] text-[var(--fg)] tabular-nums">
+          <p className="text-[13px] text-(--muted-foreground-2)">Your sign-in code</p>
+          <p className="mt-1 font-mono text-lg tracking-[0.18em] text-(--fg) tabular-nums">
             {card.connection.userCode}
           </p>
         </div>
@@ -289,7 +289,7 @@ function WaitingSignIn({
       {needsCallback || device ? (
         <div>
           <label htmlFor={`${fieldId}-callback`} className={FIELD_LABEL}>
-            Callback URL <span className="font-normal text-[var(--muted-foreground-2)]">(optional)</span>
+            Callback URL <span className="font-normal text-(--muted-foreground-2)">(optional)</span>
           </label>
           <textarea
             id={`${fieldId}-callback`}
@@ -340,14 +340,14 @@ function WaitingSignIn({
             <p
               id={`provider-token-message-${card.id}`}
               data-testid={`provider-signin-message-${card.id}`}
-              className="mt-1.5 text-[13px] leading-5 text-[var(--fg)]"
+              className="mt-1.5 text-[13px] leading-5 text-(--fg)"
               role="status"
             >
               {card.connection.message}
             </p>
           ) : null}
           {tokenMissing ? (
-            <p id={tokenErrorId} className="mt-1.5 text-[13px] text-[var(--destructive)]">
+            <p id={tokenErrorId} className="mt-1.5 text-[13px] text-(--destructive)">
               Paste the token first.
             </p>
           ) : null}
@@ -508,7 +508,7 @@ function DisconnectedActions({
           }}
         >
           {card.capabilities.oauth ? (
-            <p className="text-[13px] text-[var(--muted-foreground-2)]">Or use an API key instead.</p>
+            <p className="text-[13px] text-(--muted-foreground-2)">Or use an API key instead.</p>
           ) : null}
           <div>
             <label htmlFor={fieldId} className={FIELD_LABEL}>
@@ -531,7 +531,7 @@ function DisconnectedActions({
               aria-describedby={keyMissing ? `${keyErrorId} ${keyHintId}` : keyHintId}
             />
             {keyMissing ? (
-              <p id={keyErrorId} className="mt-1.5 text-[13px] text-[var(--destructive)]">
+              <p id={keyErrorId} className="mt-1.5 text-[13px] text-(--destructive)">
                 Paste your {pasteLabel} first.
               </p>
             ) : null}
@@ -542,7 +542,7 @@ function DisconnectedActions({
                   href={card.docsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`text-[var(--text-link)] underline underline-offset-2 ${FOCUS}`}
+                  className={`text-(--text-link) underline underline-offset-2 ${FOCUS}`}
                 >
                   <NewTabLabel>Get an API key</NewTabLabel>
                 </a>
@@ -578,7 +578,7 @@ function DisconnectedActions({
         </div>
       ) : null}
       {desktopError ? (
-        <p className="text-[13px] text-[var(--destructive)]" role="alert">
+        <p className="text-[13px] text-(--destructive)" role="alert">
           {desktopError}
         </p>
       ) : null}
@@ -589,34 +589,34 @@ function DisconnectedActions({
 function TechnicalDetails({ card }: { card: AcpProviderCard }): JSX.Element {
   const route = describeProviderRoute(card);
   return (
-    <details className="group text-[12px] text-[var(--muted-foreground-2)]">
+    <details className="group text-[12px] text-(--muted-foreground-2)">
       <summary
-        className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden ${FOCUS}`}
+        className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-(--muted-foreground-2) hover:text-(--fg) [&::-webkit-details-marker]:hidden ${FOCUS}`}
       >
         <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />
         Technical details
       </summary>
-      <div className="mt-2 flex flex-col gap-2 rounded-md bg-[var(--surface-subtle)] p-3">
+      <div className="mt-2 flex flex-col gap-2 rounded-md bg-(--surface-subtle) p-3">
         <p className="leading-5">{card.blurb}</p>
         <dl
           data-testid={`provider-route-${card.id}`}
-          className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words"
+          className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 wrap-break-word"
         >
           <dt>Task harness</dt>
-          <dd className="text-[var(--fg)]">{route.harness}</dd>
+          <dd className="text-(--fg)">{route.harness}</dd>
           <dt>Runtime</dt>
-          <dd className="text-[var(--fg)]">{route.runtime}</dd>
+          <dd className="text-(--fg)">{route.runtime}</dd>
           <dt>Account / billing</dt>
-          <dd className="text-[var(--fg)]">{route.account}</dd>
+          <dd className="text-(--fg)">{route.account}</dd>
         </dl>
         <p className="leading-5">{route.note}</p>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words font-mono">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 wrap-break-word font-mono">
           <dt>Registry protocol</dt>
-          <dd className="text-[var(--fg)]">{card.protocol.toUpperCase()}</dd>
+          <dd className="text-(--fg)">{card.protocol.toUpperCase()}</dd>
           <dt>Registry adapter</dt>
-          <dd className="text-[var(--fg)]">{card.harness}</dd>
+          <dd className="text-(--fg)">{card.harness}</dd>
           <dt>Adapter default model</dt>
-          <dd className="text-[var(--fg)]">{card.defaultModel}</dd>
+          <dd className="text-(--fg)">{card.defaultModel}</dd>
         </dl>
       </div>
     </details>
@@ -681,11 +681,11 @@ function ProviderRow({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <ProviderMark label={card.label} />
-        <div className="flex min-w-[8rem] flex-1 flex-col gap-1">
+        <div className="flex min-w-32 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h4 className="truncate text-sm font-medium text-[var(--fg)]">{card.label}</h4>
+            <h4 className="truncate text-sm font-medium text-(--fg)">{card.label}</h4>
             {card.isDefault ? (
-              <span className="shrink-0 rounded-md border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-link)]">
+              <span className="shrink-0 rounded-md border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-1.5 py-0.5 text-[12px] font-medium text-(--text-link)">
                 Default
               </span>
             ) : null}
@@ -783,14 +783,14 @@ function ProviderRow({
             <p
               id={`${panelId}-message`}
               data-testid={`provider-signin-message-${card.id}`}
-              className={`break-words text-[13px] leading-5 ${
+              className={`wrap-break-word text-[13px] leading-5 ${
                 longMessage && !messageExpanded ? "line-clamp-3" : ""
               } ${
                 failedCheck || card.connection.phase === "failed"
-                  ? "text-[var(--destructive)]"
+                  ? "text-(--destructive)"
                   : card.connection.phase === "disconnected"
-                    ? "text-[var(--muted-foreground-2)]"
-                    : "text-[var(--fg)]"
+                    ? "text-(--muted-foreground-2)"
+                    : "text-(--fg)"
               }`}
             >
               {card.connection.message}
@@ -801,7 +801,7 @@ function ProviderRow({
                 aria-expanded={messageExpanded}
                 aria-controls={`${panelId}-message`}
                 onClick={() => setMessageExpanded((value) => !value)}
-                className={`mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] ${FOCUS}`}
+                className={`mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-md text-[13px] text-(--muted-foreground-2) hover:text-(--fg) ${FOCUS}`}
               >
                 {messageExpanded ? "Show less" : "Show full message"}
               </button>
@@ -812,7 +812,7 @@ function ProviderRow({
           <p
             data-testid="providers-action-error"
             role="alert"
-            className="basis-full text-[13px] leading-5 text-[var(--destructive)] sm:pl-12"
+            className="basis-full text-[13px] leading-5 text-(--destructive) sm:pl-12"
           >
             {error}
           </p>
@@ -821,7 +821,7 @@ function ProviderRow({
       <div
         id={panelId}
         hidden={!expanded}
-        className={`${expanded ? "flex" : "hidden"} flex-col gap-4 border-t border-[var(--border-1)] px-4 py-4`}
+        className={`${expanded ? "flex" : "hidden"} flex-col gap-4 border-t border-(--border-1) px-4 py-4`}
       >
         {waiting ? (
           <WaitingSignIn
@@ -913,12 +913,12 @@ function ModelStatus({
       >
         <ProviderMark label={active.label} />
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <p className="text-[13px] text-[var(--muted-foreground-2)]">Your default model</p>
+          <p className="text-[13px] text-(--muted-foreground-2)">Your default model</p>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-[var(--fg)]">{active.label}</h2>
+            <h2 className="text-base font-semibold text-(--fg)">{active.label}</h2>
             <ToneChip tone={phase.tone} label={phase.label} />
           </div>
-          <p className="text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+          <p className="text-[13px] leading-5 text-(--muted-foreground-2)">
             {active.connection.testOk === false
               ? "The last check failed. Review the message on its row below, then check again."
               : active.connection.testOk === true
@@ -945,8 +945,8 @@ function ModelStatus({
         className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4`}
       >
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <h2 className="text-base font-semibold text-[var(--fg)]">Choose a default model</h2>
-          <p className="text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+          <h2 className="text-base font-semibold text-(--fg)">Choose a default model</h2>
+          <p className="text-[13px] leading-5 text-(--muted-foreground-2)">
             {connected.length === 1
               ? `${connected[0]!.label} is connected but can't be the default for cloud tasks.`
               : `${connected.length} models are connected. Pick one as your default from its ⋯ menu.`}
@@ -962,11 +962,11 @@ function ModelStatus({
     <section
       aria-label="Active model"
       data-testid="providers-active-model"
-      className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-[var(--border-2)] bg-[var(--card)] px-5 py-6"
+      className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-(--border-2) bg-(--card) px-5 py-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold text-[var(--fg)]">No model connected</h2>
-        <p className="max-w-xl text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+        <h2 className="text-base font-semibold text-(--fg)">No model connected</h2>
+        <p className="max-w-xl text-[13px] leading-5 text-(--muted-foreground-2)">
           Your AI employees need a model before they can chat or do work. Sign in with an account
           you already pay for, or paste an API key.
         </p>
@@ -991,7 +991,7 @@ function SectionHeading({
 }): JSX.Element {
   return (
     <div>
-      <h3 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${SECTION_TITLE} outline-none`}>
+      <h3 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${SECTION_TITLE} outline-hidden`}>
         {title}
       </h3>
       {detail ? <p className={SECTION_DETAIL}>{detail}</p> : null}
@@ -1137,7 +1137,7 @@ export function ProvidersBoard({
         />
       ) : null}
       {actionError && !snapshot?.providers.some((card) => card.id === actionError.id) ? (
-        <p data-testid="providers-action-error" role="alert" className="text-[13px] text-[var(--destructive)]">
+        <p data-testid="providers-action-error" role="alert" className="text-[13px] text-(--destructive)">
           {actionError.message}
         </p>
       ) : null}
@@ -1175,17 +1175,17 @@ export function ProvidersBoard({
               onDefault={onDefault}
             />
             {embedded ? (
-              <p className="text-[12px] leading-5 text-[var(--muted-foreground-2)]">
+              <p className="text-[12px] leading-5 text-(--muted-foreground-2)">
                 Configured means setup is recorded, not that it has been checked or approved for
-                work. Use <span className="font-medium text-[var(--fg)]">Check saved configuration</span>{" "}
+                work. Use <span className="font-medium text-(--fg)">Check saved configuration</span>{" "}
                 before making a provider your default. Every task still requires approval before a
                 sandbox starts.
               </p>
             ) : (
-              <section aria-label="Connection stages" className="text-[12px] text-[var(--muted-foreground-2)]">
+              <section aria-label="Connection stages" className="text-[12px] text-(--muted-foreground-2)">
                 <details className="group">
                   <summary
-                    className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] [&::-webkit-details-marker]:hidden ${FOCUS}`}
+                    className={`inline-flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] text-(--muted-foreground-2) hover:text-(--fg) [&::-webkit-details-marker]:hidden ${FOCUS}`}
                   >
                     <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />
                     How connecting works
@@ -1239,7 +1239,7 @@ export function ProvidersBoard({
   }
 
   return (
-    <MainCard className="bg-[var(--card)]">
+    <MainCard className="bg-(--card)">
       <div data-testid="providers-page" className="flex min-h-0 flex-1 flex-col">
         <ViewHeader
           workspace={scopeCrumb}
@@ -1250,7 +1250,7 @@ export function ProvidersBoard({
             defaultLabel ? (
               <span
                 data-testid="providers-org-default"
-                className="min-w-0 break-words text-[12px] text-[var(--muted-foreground-2)]"
+                className="min-w-0 wrap-break-word text-[12px] text-(--muted-foreground-2)"
               >
                 My default · {defaultLabel}
               </span>

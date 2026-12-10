@@ -4918,13 +4918,13 @@ export function App(): React.JSX.Element {
   if (identityIssue === "signin" || identityIssue === "unconfigured") {
     const accessUnconfigured = identityIssue === "unconfigured";
     return (
-      <div className="h-dvh bg-[var(--bg)] text-[var(--fg)] font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] max-w-sm w-full p-6 shadow-[var(--sh-overlay)] flex flex-col items-center text-center gap-3">
+      <div className="h-dvh bg-(--bg) text-(--fg) font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="bg-(--card) border border-(--border-1) rounded-(--radius-button) max-w-sm w-full p-6 shadow-overlay flex flex-col items-center text-center gap-3">
           <ShibaMark />
-          <h1 className="text-xl text-[var(--fg)]">
+          <h1 className="text-xl text-(--fg)">
             {accessUnconfigured ? "Dashboard access isn't configured" : "Sign in to continue"}
           </h1>
-          <p className="text-sm text-[var(--muted-foreground-2)] leading-relaxed">
+          <p className="text-sm text-(--muted-foreground-2) leading-relaxed">
             {accessUnconfigured
               ? "This deployment has no Cloudflare Access application, so the dashboard is locked. Set ACCESS_EMAILS and WORKERS_SUBDOMAIN and redeploy, or set ACCESS_AUD to an existing Access app's AUD tag."
               : "Your Cloudflare Access session has expired or you are not signed in yet."}
@@ -4932,7 +4932,7 @@ export function App(): React.JSX.Element {
           {accessUnconfigured ? (
             <a
               href="/docs/deployment/"
-              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-[var(--radius-button)] bg-[var(--primary)] hover:bg-[var(--primary-soft-hover)] text-[var(--primary-text)] text-sm font-semibold transition-colors shadow-[var(--sh-card)]"
+              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card"
             >
               Deployment documentation
             </a>
@@ -4940,7 +4940,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-1 w-full min-h-11 rounded-[var(--radius-button)] bg-[var(--primary)] hover:bg-[var(--primary-soft-hover)] text-[var(--primary-text)] text-sm font-semibold transition-colors shadow-[var(--sh-card)] active:scale-[0.98]"
+              className="mt-1 w-full min-h-11 rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card active:scale-[0.98]"
             >
               Sign in
             </button>
@@ -5300,10 +5300,10 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             aria-label="Close navigation"
-            className="absolute inset-0 bg-[var(--overlay)]"
+            className="absolute inset-0 bg-(--overlay)"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] animate-enter-x">
+          <div className="absolute inset-y-0 left-0 shadow-overlay animate-enter-x">
             <AppNavRail
               workspaceSwitcher={
                 <WorkspaceSwitcher
@@ -5396,14 +5396,14 @@ export function App(): React.JSX.Element {
 
       <div className="shiba-shell-main flex-1 flex flex-col min-w-0 min-h-0" data-frame={mainView === "work" ? "none" : "panel"}>
         {/* TOP BAR — mobile chrome; desktop surfaces own their screen header. */}
-        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-[var(--fg)] flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
+        <header className="shiba-app-topbar pt-[env(safe-area-inset-top)] shrink-0 text-(--fg) flex items-center gap-2.5 pl-2 pr-3 lg:hidden z-20">
           <button
             type="button"
             ref={mobileNavTriggerRef}
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation"
             aria-expanded={mobileNavOpen}
-            className="lg:hidden size-11 -my-1 shrink-0 rounded-[var(--radius-button)] flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] transition-colors"
+            className="lg:hidden size-11 -my-1 shrink-0 rounded-(--radius-button) flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors"
           >
             <svg
               aria-hidden="true"
@@ -5428,10 +5428,10 @@ export function App(): React.JSX.Element {
             >
               {teamWorkspaceId ? (teamWorkspace?.name ?? "Team workspace") : "Personal workspace"}
             </span>
-            <span className="hidden text-[var(--muted-foreground-3)] sm:inline" aria-hidden="true">
+            <span className="hidden text-(--muted-foreground-3) sm:inline" aria-hidden="true">
               /
             </span>
-            <span className="hidden truncate text-[var(--muted-foreground-2)] sm:inline">
+            <span className="hidden truncate text-(--muted-foreground-2) sm:inline">
               {navigationLabel(mainView)}
             </span>
           </div>
@@ -5441,7 +5441,7 @@ export function App(): React.JSX.Element {
                 type="button"
                 onClick={() => setCommandMenuOpen(true)}
                 aria-label="Open command menu"
-                className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] flex items-center gap-2 px-3 text-xs transition-colors"
+                className="shiba-command-trigger min-h-11 sm:min-h-9 touch:min-h-11 justify-center rounded-(--radius-button) border border-(--border-1) bg-(--card) text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) flex items-center gap-2 px-3 text-xs transition-colors"
               >
                 <svg
                   aria-hidden="true"
@@ -5458,7 +5458,7 @@ export function App(): React.JSX.Element {
                   />
                 </svg>
                 <span className="hidden sm:inline">Search and commands</span>
-                <kbd className="hidden rounded border border-[var(--border-1)] px-1 py-0.5 font-mono text-[12px] text-[var(--muted-foreground-2)] sm:inline">
+                <kbd className="hidden rounded border border-(--border-1) px-1 py-0.5 font-mono text-[12px] text-(--muted-foreground-2) sm:inline">
                   ⌘K
                 </kbd>
               </button>
@@ -5469,16 +5469,16 @@ export function App(): React.JSX.Element {
         {bannerMessage ? (
           <div
             role="alert"
-            className="shrink-0 flex items-center gap-3 px-4 py-2 bg-[var(--destructive-soft)] border-b border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] text-xs text-[var(--destructive-fg)]"
+            className="shrink-0 flex items-center gap-3 px-4 py-2 bg-(--destructive-soft) border-b border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] text-xs text-(--destructive-fg)"
           >
             <span
-              className="size-2 shrink-0 rounded-full bg-[var(--destructive)] animate-pulse"
+              className="size-2 shrink-0 rounded-full bg-(--destructive) animate-pulse"
               aria-hidden="true"
             />
-            <span className="flex-1 min-w-0 break-words">
+            <span className="flex-1 min-w-0 wrap-break-word">
               {bannerMessage}
               {online && identityIssue ? (
-                <span className="text-[var(--muted-foreground-2)]"> Retrying automatically.</span>
+                <span className="text-(--muted-foreground-2)"> Retrying automatically.</span>
               ) : null}
             </span>
             <button
@@ -5487,7 +5487,7 @@ export function App(): React.JSX.Element {
                 if (identityIssue) retryIdentity();
                 else if (privateDataEnabled) agent.reconnect();
               }}
-              className="shrink-0 touch:min-h-11 px-3 py-1 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-[var(--card)] text-[var(--destructive-fg)] font-medium hover:bg-[var(--destructive-soft)] transition-colors"
+              className="shrink-0 touch:min-h-11 px-3 py-1 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] bg-(--card) text-(--destructive-fg) font-medium hover:bg-(--destructive-soft) transition-colors"
             >
               Retry now
             </button>
@@ -5495,7 +5495,7 @@ export function App(): React.JSX.Element {
         ) : null}
 
         <div className="shiba-app-content flex-1 flex min-w-0 min-h-0">
-          <MainCard className="!rounded-none !border-0 !bg-transparent !shadow-none">
+          <MainCard className="rounded-none! border-0! bg-transparent! shadow-none!">
             {AREA_HEADER_VIEWS.includes(mainView) ? (
               <ViewHeader
                 workspace={teamWorkspace?.name ?? "Personal"}
@@ -5599,7 +5599,7 @@ export function App(): React.JSX.Element {
                 (teamIdentityAvailable && (!teamDirectory.verified || teamDirectory.error))) &&
               mainView !== "team" ? (
               <section
-                className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]"
+                className="m-4 min-w-0 p-6 text-sm text-(--fg)"
                 aria-label="Workspace verification"
               >
                 <h1 className="text-xl font-medium">
@@ -5609,13 +5609,13 @@ export function App(): React.JSX.Element {
                 </h1>
                 {teamDirectory.error || (!roomRoute.ready && !teamDirectory.loading) ? (
                   <>
-                    <p className="mt-3 text-[var(--muted-foreground-2)]">
+                    <p className="mt-3 text-(--muted-foreground-2)">
                       {teamDirectory.error ??
                         "This room link is invalid or its workspace is unavailable to your account. Links do not grant access."}
                     </p>
                     <button
                       type="button"
-                      className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
+                      className="mt-4 min-h-11 border border-(--border-1) px-4"
                       onClick={() => {
                         void teamDirectory.refresh();
                       }}
@@ -5624,7 +5624,7 @@ export function App(): React.JSX.Element {
                     </button>
                     <button
                       type="button"
-                      className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
+                      className="ml-3 min-h-11 border border-(--border-1) px-4"
                       onClick={() => {
                         roomRoute.clear();
                         employeeRoute.clearForWorkspaceSelection("");
@@ -5666,19 +5666,19 @@ export function App(): React.JSX.Element {
               />
             ) : personalOnlyNotice ? (
               <section
-                className="m-4 min-w-0 p-6 text-sm text-[var(--fg)]"
+                className="m-4 min-w-0 p-6 text-sm text-(--fg)"
                 aria-label="Personal workspace feature"
               >
                 <h1 className="text-xl font-medium">
                   Open this feature in your personal workspace
                 </h1>
-                <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
                   This view uses personal or deployment settings. Team messages, context and results
                   stay in the selected team’s shared chat and Work views.
                 </p>
                 <button
                   type="button"
-                  className="mt-4 min-h-11 border border-[var(--border-1)] px-4"
+                  className="mt-4 min-h-11 border border-(--border-1) px-4"
                   onClick={() => {
                     roomRoute.clear();
                     employeeRoute.clearForWorkspaceSelection("");
@@ -5689,7 +5689,7 @@ export function App(): React.JSX.Element {
                 </button>
                 <button
                   type="button"
-                  className="ml-3 min-h-11 border border-[var(--border-1)] px-4"
+                  className="ml-3 min-h-11 border border-(--border-1) px-4"
                   onClick={() => openView("threads")}
                 >
                   Open team chat
@@ -5720,7 +5720,7 @@ export function App(): React.JSX.Element {
               <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
                 <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                   {teamWorkspaceId ? (
-                    <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs">
+                    <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-(--line) bg-(--card) px-4 py-3 text-xs">
                       <p>
                         Plan your first team task with optional role and employee choices. Saved
                         drafts start no work.
@@ -5728,7 +5728,7 @@ export function App(): React.JSX.Element {
                       <button
                         type="button"
                         disabled={authMode !== "better-auth"}
-                        className="min-h-11 border border-[var(--line)] px-3 disabled:opacity-50"
+                        className="min-h-11 border border-(--line) px-3 disabled:opacity-50"
                         onClick={() => setShowFirstRun(true)}
                       >
                         {authMode === "better-auth"
@@ -6124,10 +6124,10 @@ export function App(): React.JSX.Element {
                     <button
                       type="button"
                       aria-label="Close sessions"
-                      className="absolute inset-0 bg-[var(--overlay)]"
+                      className="absolute inset-0 bg-(--overlay)"
                       onClick={() => setMobileSessionsOpen(false)}
                     />
-                    <div className="absolute inset-y-0 left-0 shadow-[var(--sh-overlay)] bg-[var(--bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
+                    <div className="absolute inset-y-0 left-0 shadow-overlay bg-(--bg) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-enter-x">
                       <SessionsSidebar
                         variant="sessions"
                         sessions={sessions}
@@ -6152,7 +6152,7 @@ export function App(): React.JSX.Element {
 
                 {/* CENTER: conversation timeline + composer */}
                 <main
-                  className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-[var(--bg)] xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
+                  className={`group/thread flex min-h-full min-w-0 shrink-0 flex-col bg-(--bg) xl:min-h-0 ${conversationMode === "chat" ? "flex-[1_0_auto] xl:flex-1 xl:overflow-y-auto" : "flex-1 overflow-hidden"}`}
                   aria-busy={busy}
                 >
                   {botPage !== "chat" ? (
@@ -6246,7 +6246,7 @@ export function App(): React.JSX.Element {
                               <button
                                 type="button"
                                 onClick={() => setConversationMode("chat")}
-                                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] touch:min-h-11"
+                                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-(--muted-foreground-1) transition-colors hover:bg-[color-mix(in_oklch,var(--fg)_6%,transparent)] hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:min-h-11"
                               >
                                 <ArrowLeft className="size-4" aria-hidden="true" />
                                 Back to chat
@@ -6277,21 +6277,21 @@ export function App(): React.JSX.Element {
                       ) : null}
                       {/* PENDING APPROVALS STRIP */}
                       {pendingApprovalCount > 0 || approvalAnnouncement ? (
-                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-1)] px-3 py-2 sm:px-5 xl:px-6">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-(--border-1) px-3 py-2 sm:px-5 xl:px-6">
                           <p
-                            className="text-sm font-medium text-[var(--fg)]"
+                            className="text-sm font-medium text-(--fg)"
                             role="status"
                             aria-live="polite"
                           >
                             {pendingApprovalCount > 0 ? (
-                              <span className="flex items-center gap-2 text-[var(--warning-fg)]">
-                                <span className="w-2.5 h-2.5 rounded-full bg-[var(--warning-fg)] animate-pulse" />
+                              <span className="flex items-center gap-2 text-(--warning-fg)">
+                                <span className="w-2.5 h-2.5 rounded-full bg-(--warning-fg) animate-pulse" />
                                 {hasSignInApproval && pendingApprovalCount === 1
                                   ? "Saved sign-in waiting for your approval."
                                   : `${pendingApprovalCount} ${hasSignInApproval ? "request" : "task"}${pendingApprovalCount === 1 ? "" : "s"} waiting for your approval.`}
                               </span>
                             ) : (
-                              <span className="text-[var(--success-fg)] flex items-center gap-2">
+                              <span className="text-(--success-fg) flex items-center gap-2">
                                 <svg
                                   aria-hidden="true"
                                   className="w-4 h-4"
@@ -6314,7 +6314,7 @@ export function App(): React.JSX.Element {
                             <button
                               type="button"
                               onClick={() => setMainView("approvals")}
-                              className="min-h-9 shrink-0 rounded-[var(--radius-button)] px-3 text-xs font-medium text-[var(--warning-fg)] transition-colors hover:bg-[var(--secondary)] touch:min-h-11"
+                              className="min-h-9 shrink-0 rounded-(--radius-button) px-3 text-xs font-medium text-(--warning-fg) transition-colors hover:bg-(--secondary) touch:min-h-11"
                             >
                               Review
                             </button>
@@ -6329,11 +6329,11 @@ export function App(): React.JSX.Element {
                             <div
                               role="status"
                               aria-live="polite"
-                              className="text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-[var(--radius-button)] border border-[var(--border-1)] flex items-start gap-2"
+                              className="text-xs text-(--muted-foreground-2) bg-(--card) p-3 rounded-(--radius-button) border border-(--border-1) flex items-start gap-2"
                             >
                               <svg
                                 aria-hidden="true"
-                                className="w-4 h-4 text-[var(--text-link)] shrink-0 mt-0.5"
+                                className="w-4 h-4 text-(--text-link) shrink-0 mt-0.5"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -6345,17 +6345,17 @@ export function App(): React.JSX.Element {
                                   d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                 />
                               </svg>
-                              <div className="break-words">{notice}</div>
+                              <div className="wrap-break-word">{notice}</div>
                             </div>
                           ) : null}
                           {chat.error ? (
                             <div
                               role="alert"
-                              className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2"
+                              className="text-xs text-(--destructive-fg) bg-(--destructive-soft) p-3 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2"
                             >
                               <svg
                                 aria-hidden="true"
-                                className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
+                                className="w-4 h-4 text-(--destructive) shrink-0 mt-0.5"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -6367,7 +6367,7 @@ export function App(): React.JSX.Element {
                                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                                 />
                               </svg>
-                              <div className="break-words">
+                              <div className="wrap-break-word">
                                 {isModelConnectionFailure(chat.error.message)
                                   ? MODEL_SEND_FAILED_MESSAGE
                                   : `Chat error: ${chat.error.message}`}
@@ -6375,10 +6375,10 @@ export function App(): React.JSX.Element {
                             </div>
                           ) : null}
                           {runsError ? (
-                            <div className="text-xs text-[var(--destructive-fg)] bg-[var(--destructive-soft)] p-3 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2">
+                            <div className="text-xs text-(--destructive-fg) bg-(--destructive-soft) p-3 rounded-(--radius-button) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] flex items-start gap-2">
                               <svg
                                 aria-hidden="true"
-                                className="w-4 h-4 text-[var(--destructive)] shrink-0 mt-0.5"
+                                className="w-4 h-4 text-(--destructive) shrink-0 mt-0.5"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -6390,7 +6390,7 @@ export function App(): React.JSX.Element {
                                   d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                 />
                               </svg>
-                              <div className="break-words">Runs registry: {runsError}</div>
+                              <div className="wrap-break-word">Runs registry: {runsError}</div>
                             </div>
                           ) : null}
                         </div>
@@ -6399,7 +6399,7 @@ export function App(): React.JSX.Element {
                       <details
                         className={`${runtimeMainEmployee || (taskHistoryItems.length === 0 && !taskHistoryLoading && !taskHistoryError) ? "hidden " : ""}shrink-0 px-3 pt-2 sm:px-5 xl:px-8`}
                       >
-                        <summary className="cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)]">
+                        <summary className="cursor-pointer select-none text-[12px] font-medium text-(--muted-foreground-2) transition-colors hover:text-(--fg)">
                           Task history · {taskHistoryItems.length}
                         </summary>
                         <div className="mt-3 max-h-[35vh] overflow-y-auto">
@@ -6549,14 +6549,14 @@ export function App(): React.JSX.Element {
                         {firstRunProgress?.draftTask?.preparedAt ? (
                           <section
                             aria-label="Saved first task draft"
-                            className="mx-3 mt-3 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"
+                            className="mx-3 mt-3 rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-3 text-xs text-(--fg)"
                           >
                             <strong>
                               {firstRunProgress.draftTask.preparedAt
                                 ? "First task draft saved"
                                 : "First task setup saved"}
                             </strong>
-                            <p className="mt-1 break-words">
+                            <p className="mt-1 wrap-break-word">
                               {firstRunProgress.draftTask.goal ||
                                 "Continue shaping your first outcome."}
                             </p>
@@ -6564,7 +6564,7 @@ export function App(): React.JSX.Element {
                               <button
                                 type="button"
                                 onClick={openFirstRun}
-                                className="text-[var(--text-link)]"
+                                className="text-(--text-link)"
                               >
                                 Review setup draft
                               </button>
@@ -6572,13 +6572,13 @@ export function App(): React.JSX.Element {
                                 <button
                                   type="button"
                                   onClick={() => applyOnboardingDraft(preparedOnboardingSelection)}
-                                  className="text-[var(--text-link)]"
+                                  className="text-(--text-link)"
                                 >
                                   Use first task draft
                                 </button>
                               ) : null}
                             </div>
-                            <p className="mt-2 text-[var(--muted-foreground-2)]">
+                            <p className="mt-2 text-(--muted-foreground-2)">
                               Saved brief only. Employee configuration and access are checked before
                               work starts.
                             </p>
@@ -6586,7 +6586,7 @@ export function App(): React.JSX.Element {
                             !firstRunProgress.draftTask.employeeId ? (
                               <button
                                 type="button"
-                                className="mt-2 text-[var(--text-link)]"
+                                className="mt-2 text-(--text-link)"
                                 onClick={() => {
                                   setInitialEmployeeTemplateId(
                                     firstRunProgress.draftTask?.employeeTemplateId ?? null,
@@ -6603,7 +6603,7 @@ export function App(): React.JSX.Element {
                           <div
                             role="group"
                             aria-label="Selected first-task goal"
-                            className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--fg)]"
+                            className="mx-3 mt-2 flex flex-wrap items-center gap-2 text-xs text-(--fg)"
                           >
                             <span>
                               First-task goal · v{selectedOnboardingDraftRef.version}
@@ -6612,7 +6612,7 @@ export function App(): React.JSX.Element {
                             <button
                               type="button"
                               onClick={() => setSelectedOnboardingDraftRef(null)}
-                              className="text-[var(--text-link)]"
+                              className="text-(--text-link)"
                             >
                               Remove first-task goal link
                             </button>
@@ -6623,7 +6623,7 @@ export function App(): React.JSX.Element {
                             role="alertdialog"
                             aria-modal="false"
                             aria-label="Replace unsent task"
-                            className="mx-3 mt-3 border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs text-[var(--fg)]"
+                            className="mx-3 mt-3 border border-(--border-1) bg-(--card) p-3 text-xs text-(--fg)"
                           >
                             <p>Replace the unsent task with your saved first task draft?</p>
                             <div className="mt-2 flex gap-3">
@@ -6645,7 +6645,7 @@ export function App(): React.JSX.Element {
                               type="button"
                               onClick={() => setShowClearModal(true)}
                               disabled={clearing || isSubmitting}
-                              className="text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] disabled:opacity-50"
+                              className="text-[12px] text-(--muted-foreground-2) hover:text-(--fg) disabled:opacity-50"
                             >
                               Clear conversation
                             </button>
@@ -6655,12 +6655,12 @@ export function App(): React.JSX.Element {
                           <div
                             className={
                               chat.messages.length === 0 && !reviewThreadId
-                                ? "flex min-h-0 flex-auto flex-col items-center [justify-content:safe_center] gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
+                                ? "flex min-h-0 flex-auto flex-col items-center justify-center-safe gap-5 px-3 sm:px-5 xl:flex-1 xl:overflow-y-auto xl:px-8 py-5"
                                 : "shrink-0 px-3 sm:px-5 xl:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
                             }
                           >
                             {chat.messages.length === 0 ? (
-                              <div className="contents group-has-[[data-browser-expanded]]/thread:hidden">
+                              <div className="contents group-has-data-browser-expanded/thread:hidden">
                                 <AgentChatEmptyState
                                   agent={chatAgent}
                                   onOpenToolPolicy={
@@ -7203,19 +7203,19 @@ export function App(): React.JSX.Element {
             ) : mainView === "providers" ? (
               restrictedTeamMember ? (
                 <section
-                  className="m-4 border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--fg)]"
+                  className="m-4 border border-(--border-1) bg-(--card) p-6 text-sm text-(--fg)"
                   aria-label="Personal provider setup unavailable"
                 >
                   <h1 className="text-xl font-medium">
                     Personal provider setup needs an explicit account grant
                   </h1>
-                  <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                  <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
                     Your invitation gives you team collaboration access. Connecting Claude or Codex
                     and launching employee execution are unavailable for invited accounts until an
                     owned provider and its billing permissions are verified. A deployment operator
                     can request approved work and share its results in your team room.
                   </p>
-                  <p className="mt-3 max-w-xl text-[var(--muted-foreground-2)]">
+                  <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
                     Your account will not fall back to a deployment credential. You can continue
                     using shared chat, selected context, workspace membership and permitted employee
                     recipes.
@@ -7246,12 +7246,12 @@ export function App(): React.JSX.Element {
                 {firstRunProgress?.draftTask ? (
                   <section
                     aria-label="Return to first task setup"
-                    className="flex flex-wrap items-center justify-between gap-x-3 border-b border-[var(--border-1)] bg-[var(--card)] px-4 py-1 text-xs text-[var(--fg)]"
+                    className="flex flex-wrap items-center justify-between gap-x-3 border-b border-(--border-1) bg-(--card) px-4 py-1 text-xs text-(--fg)"
                   >
                     <p>Save an employee here, then pick it for your first task.</p>
                     <button
                       type="button"
-                      className="min-h-9 text-[var(--text-link)] hover:underline touch:min-h-11"
+                      className="min-h-9 text-(--text-link) hover:underline touch:min-h-11"
                       onClick={() => {
                         void updateFirstRunProgress({
                           action: "save-draft",
@@ -7349,7 +7349,7 @@ export function App(): React.JSX.Element {
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <button
                       type="button"
-                      className="m-4 mb-0 min-h-11 self-start border border-[var(--border-1)] px-3 text-xs"
+                      className="m-4 mb-0 min-h-11 self-start border border-(--border-1) px-3 text-xs"
                       onClick={() => employeeRoute.close()}
                     >
                       Back to employees
@@ -7540,12 +7540,12 @@ export function App(): React.JSX.Element {
 
           {/* CLEAR HISTORY CONFIRMATION MODAL */}
           {showClearModal && privateDataEnabled ? (
-            <div className="fixed inset-0 bg-[var(--overlay)] z-50 flex items-center justify-center p-4">
-              <div className="bg-[var(--card)] border border-[var(--border-1)] rounded-[var(--radius-button)] max-w-md w-full p-6 shadow-[var(--sh-overlay)]">
-                <h3 className="text-lg font-bold text-[var(--fg)] mb-2">
+            <div className="fixed inset-0 bg-(--overlay) z-50 flex items-center justify-center p-4">
+              <div className="bg-(--card) border border-(--border-1) rounded-(--radius-button) max-w-md w-full p-6 shadow-overlay">
+                <h3 className="text-lg font-bold text-(--fg) mb-2">
                   Clear Conversation & Runs?
                 </h3>
-                <p className="text-sm text-[var(--muted-foreground-2)] mb-5 leading-relaxed">
+                <p className="text-sm text-(--muted-foreground-2) mb-5 leading-relaxed">
                   This will erase all active conversation history, including lightweight employee
                   runtime messages, and delete retained run registry records on the orchestrator.
                   Active sandboxes will not be destroyed automatically.
@@ -7553,14 +7553,14 @@ export function App(): React.JSX.Element {
                 <div className="flex items-center justify-end gap-3">
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] bg-[var(--card)] border border-[var(--border-1)] transition-colors"
+                    className="px-4 py-2 rounded-(--radius-button) text-sm font-medium text-(--muted-foreground-2) hover:text-(--fg) bg-(--card) border border-(--border-1) transition-colors"
                     onClick={() => setShowClearModal(false)}
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-[var(--radius-button)] text-sm font-semibold text-[var(--destructive-text)] bg-[var(--destructive)] hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-[var(--sh-card)]"
+                    className="px-4 py-2 rounded-(--radius-button) text-sm font-semibold text-(--destructive-text) bg-(--destructive) hover:bg-[color-mix(in_oklch,var(--destructive)_90%,transparent)] transition-colors shadow-card"
                     onClick={confirmClearAll}
                   >
                     Yes, Clear History

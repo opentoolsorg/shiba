@@ -39,16 +39,16 @@ export function ComposerModelNotice({ id, className = "" }: { id: string; classN
   return (
     <div
       data-testid="composer-model-notice"
-      className={blocked ? `${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-panel)] border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] px-3 py-2` : "contents"}
+      className={blocked ? `${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-(--radius-panel) border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) px-3 py-2` : "contents"}
     >
-      <p id={id} role="status" className={blocked ? "min-w-0 flex-1 text-[13px] leading-5 text-[var(--fg)]" : "sr-only"}>
+      <p id={id} role="status" className={blocked ? "min-w-0 flex-1 text-[13px] leading-5 text-(--fg)" : "sr-only"}>
         {blocked ? CONNECT_MODEL_NOTICE : ""}
       </p>
       {blocked && onConnect ? (
         <button
           type="button"
           onClick={onConnect}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-(--primary) px-4 text-[13px] font-medium text-(--primary-text) transition hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
         >
           Connect a model
         </button>

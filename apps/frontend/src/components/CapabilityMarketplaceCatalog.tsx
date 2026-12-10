@@ -92,11 +92,11 @@ export interface CapabilityMarketplaceCatalogProps {
 
 function LogoTile({ name, logo }: { name: string; logo: MarketplaceLogo }): JSX.Element {
   if (logo.kind === "node") {
-    return <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--card)]">{logo.node}</span>;
+    return <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--border-1) bg-(--card)">{logo.node}</span>;
   }
   const Icon = logo.icon;
   return (
-    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--panel)] text-[var(--fg)]">
+    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-(--panel) text-(--fg)">
       <Icon className="size-[18px]" strokeWidth={1.6} />
     </span>
   );
@@ -104,23 +104,23 @@ function LogoTile({ name, logo }: { name: string; logo: MarketplaceLogo }): JSX.
 
 function MarketplaceRow({ entry, onSelect }: { entry: MarketplaceEntry; onSelect: (entry: MarketplaceEntry) => void }): JSX.Element {
   return (
-    <div className="relative flex min-w-0 items-center rounded-xl transition-colors hover:bg-[var(--panel)]" data-testid={`marketplace-row-${entry.id}`}>
-      <button type="button" onClick={() => onSelect(entry)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-1.5 pr-14 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] md:pl-2.5">
+    <div className="relative flex min-w-0 items-center rounded-xl transition-colors hover:bg-(--panel)" data-testid={`marketplace-row-${entry.id}`}>
+      <button type="button" onClick={() => onSelect(entry)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-2.5 pl-1.5 pr-14 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) md:pl-2.5">
         <LogoTile name={entry.name} logo={entry.logo} />
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-sm font-medium leading-5 text-[var(--fg)]">{entry.name}</span>
-            {entry.status ? <span className="shrink-0 text-xs text-[var(--muted-foreground-2)]">{entry.status}</span> : null}
+            <span className="truncate text-sm font-medium leading-5 text-(--fg)">{entry.name}</span>
+            {entry.status ? <span className="shrink-0 text-xs text-(--muted-foreground-2)">{entry.status}</span> : null}
           </span>
-          <span className="truncate text-[13px] leading-[18px] text-[var(--muted-foreground-2)]">{entry.description}</span>
+          <span className="truncate text-[13px] leading-[18px] text-(--muted-foreground-2)">{entry.description}</span>
         </span>
       </button>
       {entry.onAdd && (!entry.added || entry.status === "Update") ? (
-        <button type="button" aria-label={entry.status === "Update" ? `Save update draft for ${entry.name}` : `Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-1 inline-flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+        <button type="button" aria-label={entry.status === "Update" ? `Save update draft for ${entry.name}` : `Add ${entry.name}`} disabled={entry.busy} onClick={entry.onAdd} className="absolute right-1 inline-flex size-11 items-center justify-center rounded-md text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
           {entry.busy ? <span className="size-3 animate-spin rounded-full border border-current border-t-transparent" aria-hidden="true" /> : <Plus className="size-[17px]" aria-hidden="true" />}
         </button>
       ) : (
-        <ChevronRight className="pointer-events-none absolute right-3 size-4 text-[var(--muted-foreground-3)]" aria-hidden="true" />
+        <ChevronRight className="pointer-events-none absolute right-3 size-4 text-(--muted-foreground-3)" aria-hidden="true" />
       )}
     </div>
   );
@@ -131,15 +131,15 @@ function MarketplaceGrid({ entries, onSelect }: { entries: MarketplaceEntry[]; o
 }
 
 function SectionView({ title, count, onOpen, children }: { title: string; count?: number; onOpen?: () => void; children: ReactNode }): JSX.Element {
-  const heading = <h2 className="text-base font-semibold text-[var(--fg)]">{title}</h2>;
+  const heading = <h2 className="text-base font-semibold text-(--fg)">{title}</h2>;
   return (
     <section className="pt-[22px]">
       {onOpen ? (
-        <button type="button" onClick={onOpen} className="mb-2 -ml-2 flex h-8 items-center gap-1 rounded-lg px-2 text-[var(--fg)] hover:bg-[var(--panel)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
-          {heading}<ChevronRight className="size-4 text-[var(--muted-foreground-2)]" aria-hidden="true" />
+        <button type="button" onClick={onOpen} className="mb-2 -ml-2 flex h-8 items-center gap-1 rounded-lg px-2 text-(--fg) hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
+          {heading}<ChevronRight className="size-4 text-(--muted-foreground-2)" aria-hidden="true" />
         </button>
       ) : (
-        <div className="mb-2 flex h-8 items-center gap-2">{heading}{count !== undefined ? <span className="text-[13px] text-[var(--muted-foreground-3)]">{count}</span> : null}</div>
+        <div className="mb-2 flex h-8 items-center gap-2">{heading}{count !== undefined ? <span className="text-[13px] text-(--muted-foreground-3)">{count}</span> : null}</div>
       )}
       {children}
     </section>
@@ -206,19 +206,19 @@ function MarketplaceDetail({ entry, onClose }: { entry: MarketplaceEntry; onClos
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
               <div><DialogTitle className="text-lg">{entry.name}</DialogTitle><DialogDescription className="mt-1 text-sm">{entry.description}</DialogDescription></div>
-              <DialogIconClose aria-label="Close capability details" className="rounded-lg hover:bg-[var(--panel)]" />
+              <DialogIconClose aria-label="Close capability details" className="rounded-lg hover:bg-(--panel)" />
             </div>
-            {entry.status ? <span className="mt-3 inline-flex rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--muted-foreground-2)]">{entry.status}</span> : null}
+            {entry.status ? <span className="mt-3 inline-flex rounded-full border border-(--border-1) px-2.5 py-1 text-xs text-(--muted-foreground-2)">{entry.status}</span> : null}
           </div>
         </div>
-        <div className="mt-5 rounded-xl border border-[var(--border-1)] bg-[var(--panel)] p-4">
+        <div className="mt-5 rounded-xl border border-(--border-1) bg-(--panel) p-4">
           <h3 className="text-sm font-semibold">{detail.title}</h3>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-[var(--muted-foreground-1)]">{detail.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-(--muted-foreground-1)">{detail.steps.map((step) => <li key={step}>{step}</li>)}</ol>
         </div>
-        <p className="mt-4 rounded-xl border border-[var(--border-1)] px-3 py-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{detail.caution}</p>
+        <p className="mt-4 rounded-xl border border-(--border-1) px-3 py-2 text-xs leading-relaxed text-(--muted-foreground-2)">{detail.caution}</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <DialogClose className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm font-medium hover:bg-[var(--panel)]">Close</DialogClose>
-          <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-text)] disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
+          <DialogClose className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm font-medium hover:bg-(--panel)">Close</DialogClose>
+          <button type="button" disabled={entry.busy} onClick={() => { primary(); onClose(); }} className="min-h-11 rounded-lg border border-(--accent-border) bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-50">{entry.busy ? "Working…" : detail.action}</button>
         </div>
       </DialogContent>
     </Dialog>
@@ -387,9 +387,9 @@ export function CapabilityMarketplaceCatalog({
       <SectionView title="Results" count={results.length}><MarketplaceGrid entries={results} onSelect={setSelected} /></SectionView>
     ) : (
       <div className="flex flex-col items-center px-4 py-[72px] text-center">
-        <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Search className="size-5" aria-hidden="true" /></span>
+        <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-(--panel) text-(--muted-foreground-2)"><Search className="size-5" aria-hidden="true" /></span>
         <h3 className="text-[15px] font-semibold">No capabilities match “{query.trim()}”</h3>
-        <p className="mt-1 max-w-[340px] text-[13px] leading-normal text-[var(--muted-foreground-2)]">Check the spelling, or import a static plugin package instead.</p>
+        <p className="mt-1 max-w-[340px] text-[13px] leading-normal text-(--muted-foreground-2)">Check the spelling, or import a static plugin package instead.</p>
       </div>
     );
   } else if (openSection) {
@@ -407,10 +407,10 @@ export function CapabilityMarketplaceCatalog({
       </SectionView>
     ) : (
       <div className="flex flex-col items-center px-4 py-[72px] text-center">
-        <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Sparkles className="size-5" aria-hidden="true" /></span>
+        <span className="mb-3.5 inline-flex size-11 items-center justify-center rounded-xl bg-(--panel) text-(--muted-foreground-2)"><Sparkles className="size-5" aria-hidden="true" /></span>
         <h3 className="text-[15px] font-semibold">No installed skills yet</h3>
-        <p className="mt-1 max-w-[380px] text-[13px] leading-normal text-[var(--muted-foreground-2)]">Installed skills appear here as drafts. Connected apps, MCP servers, memory and employees remain managed in their own explicit surfaces.</p>
-        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-lg border border-[var(--border-1)] px-3 text-[13px] font-medium hover:bg-[var(--panel)]">Browse capabilities</button>
+        <p className="mt-1 max-w-[380px] text-[13px] leading-normal text-(--muted-foreground-2)">Installed skills appear here as drafts. Connected apps, MCP servers, memory and employees remain managed in their own explicit surfaces.</p>
+        <button type="button" onClick={() => setTab("browse")} className="mt-4 min-h-9 rounded-lg border border-(--border-1) px-3 text-[13px] font-medium hover:bg-(--panel)">Browse capabilities</button>
       </div>
     );
   }
@@ -420,29 +420,29 @@ export function CapabilityMarketplaceCatalog({
       <div className="mb-[18px] flex flex-col items-start gap-3.5 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
         <div className="flex min-w-0 items-start gap-1.5">
           {inCategory ? (
-            <button type="button" aria-label="Back to marketplace" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]">
+            <button type="button" aria-label="Back to marketplace" onClick={() => setCategory(null)} className="-ml-2.5 inline-flex size-8 items-center justify-center rounded-md text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)">
               <ArrowLeft className="size-[18px]" aria-hidden="true" />
             </button>
           ) : null}
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold leading-8 text-[var(--fg)]">{inCategory ? openSection!.title : "Capability marketplace"}</h1>
-            <p className="mt-0.5 text-sm text-[var(--muted-foreground-2)]">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
+            <h1 className="text-[22px] font-semibold leading-8 text-(--fg)">{inCategory ? openSection!.title : "Capability marketplace"}</h1>
+            <p className="mt-0.5 text-sm text-(--muted-foreground-2)">{inCategory ? `${openSection!.entries.length} entries` : `${scopeLabel} discovery for employees, skills, MCP servers, connectors and memory.`}</p>
           </div>
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 pt-0.5 lg:w-auto">
           <div className="relative flex flex-1 items-center lg:w-60 lg:flex-none">
-            <Search className="pointer-events-none absolute left-[11px] size-[15px] text-[var(--muted-foreground-2)]" aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-lg border border-[var(--border-1)] bg-transparent pl-[33px] pr-[30px] text-[13px] text-[var(--fg)] outline-none focus:border-[var(--primary)]" />
-            {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-[var(--muted-foreground-2)] hover:bg-[var(--panel)]"><X className="size-3.5" aria-hidden="true" /></button> : null}
+            <Search className="pointer-events-none absolute left-[11px] size-[15px] text-(--muted-foreground-2)" aria-hidden="true" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search capabilities" aria-label="Search capabilities" className="h-9 w-full rounded-lg border border-(--border-1) bg-transparent pl-[33px] pr-[30px] text-[13px] text-(--fg) outline-hidden focus:border-(--primary)" />
+            {query ? <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-1.5 inline-flex size-6 items-center justify-center rounded-md text-(--muted-foreground-2) hover:bg-(--panel)"><X className="size-3.5" aria-hidden="true" /></button> : null}
           </div>
           <Menu>
-            <MenuTrigger className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--button)] px-0 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--button-hover)] md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
-              <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-[var(--muted-foreground-2)] md:inline" aria-hidden="true" />
+            <MenuTrigger className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-(--border-1) bg-(--button) px-0 text-[13px] font-medium text-(--fg) hover:bg-(--button-hover) md:w-auto md:px-3 md:justify-start" aria-label="Add capability">
+              <Plus className="size-[15px]" aria-hidden="true" /><span className="hidden md:inline">Add</span><ChevronDown className="-ml-px hidden size-[13px] text-(--muted-foreground-2) md:inline" aria-hidden="true" />
             </MenuTrigger>
             <MenuContent align="end" sideOffset={4} className="min-w-48">
               {addActions.map((action) => (
                 <MenuItem key={action.id} value={action.id} onSelect={action.run} className="gap-2 text-[13px]">
-                  <action.icon className="size-3.5 text-[var(--muted-foreground-2)]" aria-hidden="true" />{action.label}
+                  <action.icon className="size-3.5 text-(--muted-foreground-2)" aria-hidden="true" />{action.label}
                 </MenuItem>
               ))}
             </MenuContent>
@@ -453,14 +453,14 @@ export function CapabilityMarketplaceCatalog({
         <SegmentedControlRoot aria-label="Marketplace views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
           <SegmentedControlSelection />
           {(["browse", "added"] as const).map((id) => (
-            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-[13px] font-medium">
+            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-sm font-medium">
               {id === "browse" ? "Browse" : scopeLabel === "Workspace" ? "Workspace" : "Yours"}
             </SegmentedControlItem>
           ))}
         </SegmentedControlRoot>
       ) : null}
-      {notice ? <p role="status" className="mb-3 rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted-foreground-1)]">{notice}</p> : null}
-      {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading curated skills…</p> : null}
+      {notice ? <p role="status" className="mb-3 rounded-lg border border-(--border-1) bg-(--panel) px-3 py-2 text-xs text-(--muted-foreground-1)">{notice}</p> : null}
+      {skillsLoading && !q && !inCategory && tab === "browse" ? <p className="text-xs text-(--muted-foreground-2)">Loading curated skills…</p> : null}
       {body}
       {selected ? <MarketplaceDetail entry={selected} onClose={() => setSelected(null)} /> : null}
     </div>

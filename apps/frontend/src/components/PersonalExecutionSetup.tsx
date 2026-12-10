@@ -4,8 +4,8 @@ import { currentPersonalAccounts, PersonalExecutionClient, personalGrantAvailabl
 import { isDesktopShell } from "../desktop-status";
 import { PersonalExecutionControls } from "./PersonalExecutionControls";
 
-const FIELD = "mt-1 min-h-11 w-full min-w-0 border border-[var(--input-line)] bg-[var(--paper)] p-2 text-sm";
-const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
+const FIELD = "mt-1 min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) p-2 text-sm";
+const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 // The same shell-wide rule as Remote Access: a desktop window never mints or
 // shows a single-use code, whichever bridge version it runs.
 const SHELL_PAIRING_INSTRUCTION = "Open this Shiba in your browser to generate a personal pairing code. This window never creates or shows one.";
@@ -132,13 +132,13 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
     setNotice("Computer unpaired. Reloaded grants must be reviewed before another task."); await reload();
   });
 
-  return <section aria-label="Personal Claude or Codex execution" className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-3">
+  return <section aria-label="Personal Claude or Codex execution" className="min-w-0 border border-(--line) bg-(--card) p-3">
     <h4 className="font-medium">Use my own Claude or Codex</h4>
-    <p className="mt-2 text-xs text-[var(--ink-2)]">Only your paired computer and explicitly selected native subscription account can run this public repository task. There is no deployment account or cloud fallback.</p>
-    {error && <p role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">{error}</p>}
+    <p className="mt-2 text-xs text-(--ink-2)">Only your paired computer and explicitly selected native subscription account can run this public repository task. There is no deployment account or cloud fallback.</p>
+    {error && <p role="alert" className="mt-2 text-xs text-(--danger-fg)">{error}</p>}
     {notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
     <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => { void reload(); }}>Reload personal setup</button>
-    {!ready ? <p className="mt-2 text-xs text-[var(--ink-2)]">Setup requires an enabled deployment feature and your verified native account in this workspace.</p> : <>
+    {!ready ? <p className="mt-2 text-xs text-(--ink-2)">Setup requires an enabled deployment feature and your verified native account in this workspace.</p> : <>
       <label className="mt-3 block text-xs">Personal account grant for this room task
         <select className={FIELD} value={selected?.snapshot.grantId ?? ""} disabled={busy} onChange={(event) => {
           const grant = grants.find((item) => item.snapshot.grantId === event.target.value);
@@ -146,9 +146,9 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
         }}><option value="">Choose a personal grant. No account selected.</option>{grants.map((grant) => <option key={grant.snapshot.grantId} value={grant.snapshot.grantId}
           disabled={!personalGrantAvailable(grant, computers, workspaceId, actorId, now)}>{grant.snapshot.harness} · {grant.snapshot.codingModel} · {grant.snapshot.repoUrl}{personalGrantAvailable(grant, computers, workspaceId, actorId, now) ? "" : " · unavailable"}</option>)}</select>
       </label>
-      <p className="mt-2 text-xs text-[var(--ink-2)]">Local account observation is not proof of live entitlement, available quota or model support. Offline, stale and revoked grants cannot be selected.</p>
-      <details onToggle={(event) => { if (!event.currentTarget.open) setPairing(null); }} className="mt-3 border-t border-[var(--line)] pt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs">Pair a computer or create an explicit grant</summary>
-        <p className="text-xs text-[var(--ink-2)]">Inspect your chosen CLI account locally first. Enter only the printed account fingerprint, never an API key, login file or token. Claude currently requires file-backed native login on Linux; Codex supports file-backed ChatGPT login on supported non-Windows machines.</p>
+      <p className="mt-2 text-xs text-(--ink-2)">Local account observation is not proof of live entitlement, available quota or model support. Offline, stale and revoked grants cannot be selected.</p>
+      <details onToggle={(event) => { if (!event.currentTarget.open) setPairing(null); }} className="mt-3 border-t border-(--line) pt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs">Pair a computer or create an explicit grant</summary>
+        <p className="text-xs text-(--ink-2)">Inspect your chosen CLI account locally first. Enter only the printed account fingerprint, never an API key, login file or token. Claude currently requires file-backed native login on Linux; Codex supports file-backed ChatGPT login on supported non-Windows machines.</p>
         {inShell ? (
           <p className="mt-2 text-xs" role="note">{SHELL_PAIRING_INSTRUCTION}</p>
         ) : (
@@ -159,22 +159,22 @@ function ScopedPersonalExecutionSetup({ workspaceId, actorId, selected, onSelect
             <button type="button" className={`${BUTTON} mt-2`} disabled={busy || !pairHarness || !/^[a-f0-9]{64}$/.test(pairFingerprint.trim())} onClick={() => { void pair(); }}>Generate my personal pairing code</button>
           </>
         )}
-        {pairing && !inShell && <div className="mt-2 min-w-0 border border-[var(--line)] p-2"><p className="text-xs">Run this on your own computer. This single-use code expires in 15 minutes and stays only in this open setup.</p><pre className="mt-2 whitespace-pre-wrap break-all text-xs">{pairing.connectCommand}</pre><button type="button" className={`${BUTTON} mt-2`} onClick={() => setPairing(null)}>Hide pairing code</button></div>}
-        {computers.length > 0 && <ul aria-label="My personal computers" className="mt-3 space-y-2">{computers.map((computer) => <li key={computer.machineId} className="flex flex-wrap items-center justify-between gap-2 border border-[var(--line)] p-2 text-xs"><span className="min-w-0 break-all">{computer.hostname} · {computer.status} · {computer.machineId.slice(-8)}</span><button type="button" className={`${BUTTON} max-w-full break-all`} disabled={busy} onClick={() => { void unpair(computer); }}>Unpair computer {computer.hostname}</button></li>)}</ul>}
+        {pairing && !inShell && <div className="mt-2 min-w-0 border border-(--line) p-2"><p className="text-xs">Run this on your own computer. This single-use code expires in 15 minutes and stays only in this open setup.</p><pre className="mt-2 whitespace-pre-wrap break-all text-xs">{pairing.connectCommand}</pre><button type="button" className={`${BUTTON} mt-2`} onClick={() => setPairing(null)}>Hide pairing code</button></div>}
+        {computers.length > 0 && <ul aria-label="My personal computers" className="mt-3 space-y-2">{computers.map((computer) => <li key={computer.machineId} className="flex flex-wrap items-center justify-between gap-2 border border-(--line) p-2 text-xs"><span className="min-w-0 break-all">{computer.hostname} · {computer.status} · {computer.machineId.slice(-8)}</span><button type="button" className={`${BUTTON} max-w-full break-all`} disabled={busy} onClick={() => { void unpair(computer); }}>Unpair computer {computer.hostname}</button></li>)}</ul>}
         <form onSubmit={create} className="mt-3 flex min-w-0 flex-col gap-3">
           <label className="text-xs">Locally observed account<select className={FIELD} value={accountId} disabled={busy} onChange={(event) => { setAccountId(event.target.value); setModel(""); setConsent(false); setHostingConsent(false); }}><option value="">Choose your computer and observed account</option>{accounts.map(({ computer, account, id }) => <option key={id} value={id}>{computer.hostname} · {account.harness} · account {account.accountFingerprint.slice(0, 10)} · CLI {account.cliVersion}</option>)}</select></label>
-          {accounts.length === 0 && <p className="text-xs text-[var(--ink-2)]">No idle personal computer with fresh supported account proof is available. Pair your computer and use the daemon's personal account inspection, then reload.</p>}
+          {accounts.length === 0 && <p className="text-xs text-(--ink-2)">No idle personal computer with fresh supported account proof is available. Pair your computer and use the daemon's personal account inspection, then reload.</p>}
           <label className="text-xs">Exact model ID<input className={FIELD} value={model} disabled={busy || !chosen} maxLength={200} placeholder={chosen?.account.harness === "claude-code" ? "anthropic/<model-id>" : "openai/<model-id>"} onChange={(event) => setModel(event.target.value)} /></label>
           <label className="text-xs">Public GitHub repository<input className={FIELD} value={repo} disabled={busy} maxLength={512} placeholder="https://github.com/owner/repository" onChange={(event) => setRepo(event.target.value)} /></label>
           <label className="text-xs">Grant duration<select className={FIELD} value={duration} disabled={busy} onChange={(event) => setDuration(event.target.value)}><option value="15">15 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">24 hours</option></select></label>
           <label className="flex min-h-11 items-start gap-2 text-xs"><input type="checkbox" className="mt-1" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} /><span>I allow this selected account to run the public repository task and share its approved results with this room. Local execution runs as my operating system user and can access my host files. A fresh configuration home is not an OS sandbox.</span></label>
           <label className="flex min-h-11 items-start gap-2 text-xs"><input type="checkbox" className="mt-1" checked={hostingConsent} disabled={busy} onChange={(event) => setHostingConsent(event.target.checked)} /><span>I understand this deployment still hosts Worker and storage costs. This grant allows only my local repository task, with no operator-funded model, specialist, publication or app action.</span></label>
           <button type="submit" className={BUTTON} disabled={busy || !ready || !chosen || !modelValid || !repoValid || !consent || !hostingConsent}>Create personal execution grant</button>
-          <p className="text-xs text-[var(--ink-2)]">Pairing and grant creation never start work. The exact task, shared context, account, machine, model and expiry still need a separate human approval.</p>
+          <p className="text-xs text-(--ink-2)">Pairing and grant creation never start work. The exact task, shared context, account, machine, model and expiry still need a separate human approval.</p>
         </form>
       </details>
-      {grants.length > 0 && <ul className="mt-3 space-y-2">{grants.map((grant) => <li key={grant.snapshot.grantId} className="min-w-0 border-t border-[var(--line)] pt-2 text-xs"><span className="break-all">{grant.snapshot.repoUrl} · {grant.status} · v{grant.version}</span><p>Expires {new Date(grant.snapshot.expiresAt).toLocaleString()}</p>{grant.status === "active" && <button type="button" className={`${BUTTON} mt-1`} disabled={busy} onClick={() => { void revoke(grant); }}>Revoke grant {grant.snapshot.grantId.slice(-6)}</button>}</li>)}</ul>}
-      <p className="mt-2 text-xs text-[var(--ink-2)]">Revocation blocks new claims. Use the task cancellation controls for an already started local process.</p>
+      {grants.length > 0 && <ul className="mt-3 space-y-2">{grants.map((grant) => <li key={grant.snapshot.grantId} className="min-w-0 border-t border-(--line) pt-2 text-xs"><span className="break-all">{grant.snapshot.repoUrl} · {grant.status} · v{grant.version}</span><p>Expires {new Date(grant.snapshot.expiresAt).toLocaleString()}</p>{grant.status === "active" && <button type="button" className={`${BUTTON} mt-1`} disabled={busy} onClick={() => { void revoke(grant); }}>Revoke grant {grant.snapshot.grantId.slice(-6)}</button>}</li>)}</ul>}
+      <p className="mt-2 text-xs text-(--ink-2)">Revocation blocks new claims. Use the task cancellation controls for an already started local process.</p>
     </>}
     <PersonalExecutionControls workspaceId={workspaceId} actorId={actorId} />
   </section>;

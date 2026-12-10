@@ -29,7 +29,7 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
+      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-(--border-1) px-4 select-none">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
           <ol className="flex items-center gap-1.5 min-w-0">
             {crumbs.map((crumb, idx) => {
@@ -37,10 +37,10 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
               return (
                 <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                   {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   ) : null}
                   <span
-                    className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
+                    className={isLast ? "truncate text-[14px] font-medium text-(--fg)" : "truncate text-[14px] text-(--muted-foreground-1)"}
                     aria-current={isLast ? "page" : undefined}
                   >
                     {crumb}
@@ -55,7 +55,7 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
           <button
             type="button"
             onClick={handleAddServer}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <Plus className="size-3.5" /> Add Server
           </button>
@@ -64,19 +64,19 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-8">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-          <section className="rounded-xl border border-[var(--border-1)] bg-[var(--surface-subtle)] p-4 text-xs">
+          <section className="rounded-xl border border-(--border-1) bg-(--surface-subtle) p-4 text-xs">
             <div className="flex items-start gap-3">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 text-[var(--fg)] dark:bg-zinc-800">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 text-(--fg) dark:bg-zinc-800">
                 <Server className="size-4" />
               </div>
               <div>
-                <h1 className="text-sm font-semibold text-[var(--fg)]" aria-label="Custom MCP servers">
+                <h1 className="text-sm font-semibold text-(--fg)" aria-label="Custom MCP servers">
                   MCP Servers
                 </h1>
-                <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
+                <p className="mt-1 text-xs text-(--muted-foreground-1)">
                   Connect an account, discover its tools, review each effect, then enable and grant the exact capabilities you need. Saved credentials and workspace visibility do not grant employee access.
                 </p>
-                <p className="mt-1 text-[12px] text-[var(--muted-foreground-1)]">
+                <p className="mt-1 text-[12px] text-(--muted-foreground-1)">
                   Only public HTTPS Streamable HTTP is supported. SSE-only servers, stdio commands, custom authentication headers and automatic tool approval are unavailable.
                 </p>
               </div>

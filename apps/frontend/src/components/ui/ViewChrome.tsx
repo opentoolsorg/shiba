@@ -14,7 +14,7 @@ export function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onT
         onClick={onToggle}
         aria-label={label}
         aria-expanded={!collapsed}
-        className="hidden size-7 touch:size-11 shrink-0 items-center justify-center rounded-md text-[var(--icon-muted)] transition-colors hover:bg-[var(--secondary,rgba(0,0,0,0.05))] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] lg:flex"
+        className="hidden size-7 touch:size-11 shrink-0 items-center justify-center rounded-md text-(--icon-muted) transition-colors hover:bg-(--secondary,rgba(0,0,0,0.05)) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) lg:flex"
       >
         <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
@@ -39,9 +39,9 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
           const itemClass = isLast ? "flex min-w-0" : idx < parentIdx ? "sr-only shrink-0 sm:not-sr-only sm:flex" : "flex shrink-0";
           return (
             <li key={`${crumb}-${idx}`} className={`${itemClass} items-center gap-1.5`}>
-              {idx > 0 ? <ChevronRight className={`size-3.5 shrink-0 text-[var(--muted-foreground-3)] ${idx === parentIdx ? "hidden sm:block" : ""}`.trim()} strokeWidth={1.5} aria-hidden="true" /> : null}
+              {idx > 0 ? <ChevronRight className={`size-3.5 shrink-0 text-(--muted-foreground-3) ${idx === parentIdx ? "hidden sm:block" : ""}`.trim()} strokeWidth={1.5} aria-hidden="true" /> : null}
               <Crumb
-                className={isLast ? "min-w-0 max-w-[12rem] truncate text-[14px] font-medium text-[var(--fg)] sm:max-w-[20rem]" : "max-w-[8rem] truncate whitespace-nowrap text-[14px] text-[var(--muted-foreground-2)] sm:max-w-[12rem]"}
+                className={isLast ? "min-w-0 max-w-48 truncate text-[14px] font-medium text-(--fg) sm:max-w-[20rem]" : "max-w-32 truncate whitespace-nowrap text-[14px] text-(--muted-foreground-2) sm:max-w-48"}
                 title={crumb}
                 aria-current={isLast ? "page" : undefined}
               >
@@ -51,7 +51,7 @@ export function Breadcrumbs({ crumbs, count, heading = false }: { crumbs: readon
           );
         })}
       </ol>
-      {count ? <span className="ml-1 shrink-0 text-[12px] font-normal tabular-nums text-[var(--muted-foreground-3)]">{count}</span> : null}
+      {count ? <span className="ml-1 shrink-0 text-[12px] font-normal tabular-nums text-(--muted-foreground-3)">{count}</span> : null}
     </nav>
   );
 }
@@ -90,15 +90,15 @@ export function ViewHeader({ workspace = "Personal", section, view, crumbs: crum
   );
   if (!description && !tabs) {
     return (
-      <header className="flex min-h-12 shrink-0 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-1)] bg-[var(--chrome)] px-4 py-1">
+      <header className="flex min-h-12 shrink-0 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-(--border-1) bg-(--chrome) px-4 py-1">
         {row}
       </header>
     );
   }
   return (
-    <header className="flex shrink-0 flex-col border-b border-[var(--border-1)] bg-[var(--chrome)]">
+    <header className="flex shrink-0 flex-col border-b border-(--border-1) bg-(--chrome)">
       <div className="flex min-h-12 select-none flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1">{row}</div>
-      {description ? <p className="max-w-2xl px-4 pb-3 text-[13px] leading-5 text-[var(--muted-foreground-2)]">{description}</p> : null}
+      {description ? <p className="max-w-2xl px-4 pb-3 text-[13px] leading-5 text-(--muted-foreground-2)">{description}</p> : null}
       {tabs ? <div className="min-w-0 px-4">{tabs}</div> : null}
     </header>
   );
@@ -107,11 +107,11 @@ export function ViewHeader({ workspace = "Personal", section, view, crumbs: crum
 export function ViewGroup({ title, count, children, dotClass, icon }: { title: string; count?: number; children: ReactNode; dotClass?: string; icon?: ReactNode }) {
   return (
     <details open className="group">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
-        <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 text-[var(--icon-muted)] group-open:rotate-0" />
-        {icon ?? <span aria-hidden="true" className={`size-2 rounded-full border border-[var(--border-3)] ${dotClass ?? ""}`} />}
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) [&::-webkit-details-marker]:hidden">
+        <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90 text-(--icon-muted) group-open:rotate-0" />
+        {icon ?? <span aria-hidden="true" className={`size-2 rounded-full border border-(--border-3) ${dotClass ?? ""}`} />}
         {title}
-        {count !== undefined ? <span className="font-normal tabular-nums text-[var(--muted-foreground-2)]">{count}<span className="sr-only"> {count === 1 ? "item" : "items"}</span></span> : null}
+        {count !== undefined ? <span className="font-normal tabular-nums text-(--muted-foreground-2)">{count}<span className="sr-only"> {count === 1 ? "item" : "items"}</span></span> : null}
       </summary>
       {children}
     </details>
