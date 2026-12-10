@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUPPORTED_FEATURES, runIdForApproval, pickVerifyApproval, pollCodingRunComplete, pollReviewRoundTerminal, approveMockPublication } from "./journey-lib.ts";
-import { openAppView, selectRepositoryTask } from "./composer-target.ts";
+import { openAppView, openEmployeeThread, selectRepositoryTask } from "./composer-target.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const verifyDir = process.env.VERIFY_DIR || join(root, ".verify");
@@ -71,6 +71,7 @@ try {
   await skip.or(work).first().waitFor({ timeout: 30000 });
   if (await skip.isVisible()) await skip.click();
   await openAppView(page, "Chats");
+  await openEmployeeThread(page, "Shiba", "Default Session");
   await selectRepositoryTask(page);
   await shot("01-app");
   await page.getByLabel("Task description").fill("verify-shiba: describe the README in one sentence");
