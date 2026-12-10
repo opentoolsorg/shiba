@@ -48,7 +48,7 @@
 import { existsSync } from "node:fs";
 import { Effect, Redacted } from "effect";
 import * as Alchemy from "alchemy";
-import * as Cloudflare from "alchemy/Cloudflare";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import { deploymentConfig } from "./deploy-config.js";
 import type { WorkOrchestrator } from "./apps/backend/src/agents/orchestrator.js";
 import type { OpenCodeAgent } from "./apps/backend/src/agents/opencode-agent.js";

@@ -1,0 +1,49 @@
+diff --git a/dist/index.js b/dist/index.js
+index 4521fba..75e7413 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -6144,12 +6144,24 @@ var DefaultStreamTextResult = class {
+ 				} });
+ 				self.addStream(toolExecutionStepStream);
+ 				try {
+-					for (const toolApproval of [...localDeniedToolApprovals, ...deniedProviderExecutedToolApprovals]) toolExecutionStepStreamController?.enqueue({
++					const enqueueResolvedApprovalLifecycle = (toolApproval) => {
++						for (const part of [
++							toolApproval.toolCall,
++							{ ...toolApproval.approvalRequest, toolCall: toolApproval.toolCall },
++							{ ...toolApproval.approvalResponse, toolCall: toolApproval.toolCall }
++						]) if (part != null) toolExecutionStepStreamController?.enqueue({ ...part });
++					};
++					for (const toolApproval of [...localDeniedToolApprovals, ...deniedProviderExecutedToolApprovals]) {
++						enqueueResolvedApprovalLifecycle(toolApproval);
++						toolExecutionStepStreamController?.enqueue({
+ 						type: "tool-output-denied",
+ 						toolCallId: toolApproval.toolCall.toolCallId,
+ 						toolName: toolApproval.toolCall.toolName
+-					});
+-					for (const toolApproval of invalidToolApprovals) toolExecutionStepStreamController?.enqueue({
++						});
++					}
++					for (const toolApproval of invalidToolApprovals) {
++						enqueueResolvedApprovalLifecycle(toolApproval);
++						toolExecutionStepStreamController?.enqueue({
+ 						type: "tool-error",
+ 						toolCallId: toolApproval.toolCall.toolCallId,
+ 						toolName: toolApproval.toolCall.toolName,
+@@ -6158,13 +6170,15 @@ var DefaultStreamTextResult = class {
+ 						title: toolApproval.toolCall.title,
+ 						...toolApproval.toolCall.dynamic === true ? { dynamic: true } : {},
+ 						...toolApproval.toolCall.toolMetadata != null ? { toolMetadata: toolApproval.toolCall.toolMetadata } : {}
+-					});
++						});
++					}
+ 					const toolOutputs = [];
+ 					await mapWithConcurrency({
+ 						items: localApprovedToolApprovals,
+ 						concurrency: toolCallConcurrency,
+ 						abortSignal,
+ 						execute: async (toolApproval) => {
++							enqueueResolvedApprovalLifecycle(toolApproval);
+ 							const result = await executeToolCall({
+ 								toolCall: toolApproval.toolCall,
+ 								tools,

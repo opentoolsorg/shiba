@@ -13,7 +13,7 @@ Run `scripts/launch.sh`. It installs, builds, writes an invocation-scoped `.veri
 
 Ready means `/api/setup/status` returns JSON (not SPA HTML) **and** `/app/` returns HTML.
 
-`--persist-to` is passed to both `d1 migrations apply` and `wrangler dev`. If the pinned wrangler (see root `package.json`, currently 4.140.0) rejects it, the script falls back to `.wrangler/state` and records that in `.verify/persist-mode`.
+`--persist-to` is passed to both `d1 migrations apply` and `wrangler dev`. If the pinned wrangler (see root `package.json`, currently 4.172.1) rejects it, the script falls back to `.wrangler/state` and records that in `.verify/persist-mode`.
 
 When a compatible Chromium is already installed, set `VERIFY_BROWSER_EXECUTABLE_PATH` to its executable path. The launcher validates that path and skips the browser download; the driver uses the same executable. Omit it to use Playwright's downloaded Chromium.
 

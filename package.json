@@ -73,19 +73,20 @@
     "theme:check": "node scripts/generate-theme-tokens.ts --check"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.14",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^24.13.6",
     "@types/react": "catalog:",
-    "alchemy": "2.0.0-beta.80",
+    "alchemy": "2.0.0-beta.88",
     "effect": "catalog:",
     "eslint": "^9.39.5",
     "jiti": "2.7.0",
-    "knip": "6.37.0",
+    "knip": "6.54.0",
     "sherif": "1.13.0",
-    "turbo": "2.10.13",
+    "turbo": "2.11.14",
     "typescript": "catalog:",
-    "typescript-eslint": "^8.73.0",
-    "varlock": "1.20.0",
+    "typescript-eslint": "^8.75.0",
+    "varlock": "1.26.0",
     "vite": "catalog:",
     "wrangler": "catalog:",
     "yaml": "catalog:"
@@ -106,8 +107,8 @@
       "chat": "4.40.0",
       "@cloudflare/puppeteer>@puppeteer/browsers": "3.2.2",
       "http-cache-semantics": "4.3.0",
-      "@modelcontextprotocol/server": "2.3.1",
-      "@modelcontextprotocol/client": "2.3.1",
+      "@modelcontextprotocol/server": "2.5.0",
+      "@modelcontextprotocol/client": "2.5.0",
       "@modelcontextprotocol/sdk": "1.32.2",
       "hono": "^4.13.16",
       "@hono/node-server@1": "^1.19.18",
@@ -116,7 +117,10 @@
       "valibot": "^1.4.2",
       "miniflare>undici": "7.30.2",
       "miniflare>sharp": "0.35.5",
-      "@cloudflare/sandbox>zod": "4.6.6"
+      "@cloudflare/sandbox>zod": "4.6.6",
+      "cross-spawn@7": "^7.1.1",
+      "ws@8": "^8.23.0",
+      "minimatch@11": "^11.0.10"
     }
   }
 }
