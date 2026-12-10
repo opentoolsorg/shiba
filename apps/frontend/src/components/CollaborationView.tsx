@@ -1161,7 +1161,7 @@ function ScopedCollaborationView({
 
   const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
 
-  const mutate = async (operation: () => Promise<unknown>, onFailure?: (cause: unknown) => boolean) => {
+  const mutate = async (operation: () => Promise<unknown>, onFailure?: (cause: unknown) => boolean | string | null) => {
     const operationRoomId = activeRoomId;
     setBusy(true);
     setError("");
@@ -1169,8 +1169,13 @@ function ScopedCollaborationView({
       await operation();
       if (activeRoomRef.current === operationRoomId) await refresh(operationRoomId);
     } catch (cause) {
-      if (activeRoomRef.current !== operationRoomId || onFailure?.(cause)) return;
-      if (isMembershipLost(cause)) {
+      if (activeRoomRef.current !== operationRoomId) return;
+      const failure = onFailure?.(cause);
+      if (failure === true) return;
+      if (typeof failure === "string") {
+        setError(failure);
+        setRetryableError(false);
+      } else if (isMembershipLost(cause)) {
         loseRoomAccess(operationRoomId);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));

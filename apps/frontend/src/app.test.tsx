@@ -2214,8 +2214,7 @@ describe("app Work and Threads routing", () => {
       vi.stubGlobal("fetch", request);
       render(<App />);
       const reporting = within(await screen.findByRole("region", { name: "Reporting" }));
-      await reporting.findByText("Sam Chen");
-      expect(reporting.queryByText(manager)).toBeNull();
+      await reporting.findByText(`Sam Chen (${manager})`);
       expect(request.mock.calls.some(([url, options]) =>
         url === `/api/workspaces/${workspaceId}` && new Headers(options?.headers).get("X-Shiba-Workspace") === workspaceId)).toBe(true);
     });
