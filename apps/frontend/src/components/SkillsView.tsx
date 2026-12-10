@@ -22,7 +22,7 @@ import type { AppNavView } from "./AppNavRail";
 import { MainCard, type Scope } from "./ui/ContextPanel";
 
 const FIELD =
-  "bg-(--panel) border border-(--border-1) rounded-(--radius-button) text-(--fg) px-2.5 py-1.5 text-xs focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-(--muted-foreground-3)/60 transition-colors";
+  "bg-(--panel) border border-(--border-1) rounded-(--radius-button) text-(--fg) px-2.5 py-1.5 text-xs focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] transition-colors";
 
 export function SkillsView({
   embedded = false,

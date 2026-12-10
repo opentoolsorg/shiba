@@ -1275,7 +1275,7 @@ function RepositoriesSection({
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
             placeholder="owner/repo or full GitHub URL"
             aria-label="New repository URL"
-            className="min-h-11 min-w-0 flex-1 bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-(--muted-foreground-3)/60 transition-colors sm:min-h-0 touch:min-h-11"
+            className="min-h-11 min-w-0 flex-1 bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] transition-colors sm:min-h-0 touch:min-h-11"
           />
           <button
             type="button"

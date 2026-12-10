@@ -119,7 +119,7 @@ export function PurposeRoutingCard(): JSX.Element {
               }}
               placeholder="@cf/… (deployment default)"
               aria-label={`${purpose.label} model`}
-              className="w-56 font-mono text-[12px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-(--muted-foreground-3)/60"
+              className="w-56 font-mono text-[12px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)]"
             />
           </div>
         ))}
@@ -475,7 +475,7 @@ export function ConnectionsCard(): JSX.Element {
           onChange={(event) => setDisplayName(event.target.value)}
           placeholder="Display name (e.g. Team Anthropic)"
           aria-label="Connection display name"
-          className="flex-1 min-w-[140px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border) placeholder-(--muted-foreground-3)/60"
+          className="flex-1 min-w-[140px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border)"
         />
         <input
           type="text"
@@ -483,7 +483,7 @@ export function ConnectionsCard(): JSX.Element {
           onChange={(event) => setCredentialRef(event.target.value)}
           placeholder="Credential alias (never a key)"
           aria-label="Credential reference"
-          className="flex-1 min-w-[140px] font-mono placeholder:font-sans bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border) placeholder-(--muted-foreground-3)/60"
+          className="flex-1 min-w-[140px] font-mono placeholder:font-sans bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border)"
         />
         <button
           type="button"

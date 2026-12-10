@@ -552,7 +552,7 @@ export function TasksHomeView({
                   value={selectedAgentId}
                   onChange={(event) => onAgentChange(event.target.value)}
                   disabled={agentsLoading}
-                  className="min-h-9 max-w-36 appearance-none bg-transparent py-1 pl-1 pr-6 text-xs text-(--fg) outline-hidden focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:min-h-11"
+                  className="min-h-9 max-w-36 appearance-none bg-transparent py-1 pl-1 pr-6 text-xs text-(--fg) outline-hidden focus-visible:rounded-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:min-h-11"
                 >
                   <option value="">Shiba</option>
                   {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.emoji ? `${agent.emoji} ` : ""}{agent.name}</option>)}

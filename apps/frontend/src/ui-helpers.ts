@@ -152,7 +152,7 @@ export const ERROR_FAMILY_STATUSES: ReadonlySet<string> = new Set([
 export const STATUS_CHIP_CLASSES: Record<string, string> = {
   completed: "text-(--success-fg) border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
   ready: "text-(--muted-foreground-2) border-(--border-1) bg-(--card)",
-  running: "text-(--text-link) border-(--accent-border)/30 bg-(--primary-soft)",
+  running: "text-(--text-link) bg-(--primary-soft)",
   pending: "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle)",
   "waiting-approval": "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle)",
   error: "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)",

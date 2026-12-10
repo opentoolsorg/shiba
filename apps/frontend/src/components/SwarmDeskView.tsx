@@ -115,7 +115,7 @@ export function SwarmDeskView({
             onChange={(e) => setIntakeText(e.target.value)}
             placeholder="Paste a Linear issue URL, Sentry issue link, or plain task description..."
             rows={3}
-            className="w-full resize-y bg-(--panel) border border-(--border-1) rounded-button p-2.5 text-xs font-mono text-(--fg) placeholder-(--muted-foreground-3)/70 focus:outline-hidden focus:border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] focus:ring-1 focus:ring-(--ring) transition-colors motion-reduce:transition-none"
+            className="w-full resize-y bg-(--panel) border border-(--border-1) rounded-button p-2.5 text-xs font-mono text-(--fg) focus:outline-hidden focus:border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] focus:ring-1 focus:ring-(--ring) transition-colors motion-reduce:transition-none"
           />
           <div className="flex items-center justify-end">
             <button
