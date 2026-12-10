@@ -117,6 +117,19 @@ describe("CustomAgentsView", () => {
     expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("leaves the page editor before opening a hire requested from the rail", async () => {
+    const employee: CustomAgentWire = { id: "page-1", slug: "page-editor", version: 1, config: { name: "Page editor", instructions: "Edit me.", harness: "opencode" } };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [employee] })));
+    const onCancel = vi.fn();
+    const onSave = vi.fn();
+    const view = render(<CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave }} />);
+    await screen.findByRole("textbox", { name: "Name" });
+    view.rerender(<CustomAgentsView pageEditor={{ employeeId: employee.id, onCancel, onSave }} newAgentRequest={1} />);
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: "Create employee" })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("brings the name field into focus for Hire employee and look starters", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     render(<CustomAgentsView />);
