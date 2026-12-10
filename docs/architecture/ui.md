@@ -250,3 +250,21 @@ fetches, mutates, routes, formats, and renders five objects is not.
 
 Do not redesign visual styling at the same time as this structural migration.
 First make the product objects legible. Then polish the interface.
+
+## 11. Accessibility and touch on the employee surfaces
+
+The Employees roster, the employee page and its sections are usable by keyboard
+and by touch alone.
+
+- Every pointer target is at least 24×24 CSS px, and controls reach 44 px under
+  `(pointer: coarse)`; the `touch:` Tailwind variant carries the larger size.
+- No control exists only to be focused: a visually hidden duplicate of a visible
+  control is a defect, not a fallback.
+- Section and tab lists use the `ui-sdk` tab pattern, so arrow keys, Home and End
+  move the selection and `aria-selected` follows it.
+- A focusable control always shows its 2 px outline; the page heading takes focus
+  on open so the reader lands at the top of the page.
+- Status changes surface through `role="status"`/`role="alert"` notices rather
+  than through live region on every card, so a refresh does not announce the
+  whole grid.
+- Motion stays under 150 ms and stops under `prefers-reduced-motion: reduce`.
