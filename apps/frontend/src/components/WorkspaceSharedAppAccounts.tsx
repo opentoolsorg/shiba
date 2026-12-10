@@ -7,14 +7,22 @@ import { IntegrationsBrowseCatalogDialog } from "./IntegrationsBrowseCatalogDial
 import { WorkspaceAppGrantEditor } from "./WorkspaceAppGrantEditor";
 import { WorkspaceAppActions } from "./WorkspaceAppActions";
 
+function checkedAge(at: number, now = Date.now()): string {
+  const minutes = Math.floor(Math.max(0, now - at) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
+}
+
 function SharedAccountHealth({ connection }: { connection: WorkspaceIntegrationConnection }): JSX.Element {
-  if (connection.health === "unknown" || !connection.healthCheckedAt) {
-    return <>{connection.health === "error" ? "Sharing paused or an action result is unknown" : "Not checked yet"}</>;
-  }
+  const at = connection.healthCheckedAt;
+  if (!at) return <>{connection.health === "error" ? "Sharing paused or an action result is unknown" : "Not checked yet"}</>;
+  const age = <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString()}>checked {checkedAge(at)}</time>;
+  if (connection.health === "unknown") return <>Last pass is over a day old ({age}). Check again.</>;
   return <>
     <span className="font-semibold">{connection.health === "healthy" ? "Connection works" : "Check failed"}</span>
-    {" · "}
-    <time dateTime={new Date(connection.healthCheckedAt).toISOString()}>{new Date(connection.healthCheckedAt).toLocaleString()}</time>
+    {" · "}{age}
     {connection.healthDetail ? <span className="block break-words text-[var(--ink-2)]">{connection.healthDetail}</span> : null}
   </>;
 }

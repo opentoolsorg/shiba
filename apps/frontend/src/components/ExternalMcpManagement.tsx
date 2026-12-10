@@ -18,7 +18,7 @@ interface ExternalServer {
   generation: number;
   name: string;
   transport: "streamable_http";
-  endpoint: string;
+  endpoint?: string;
   credentialRef: string | null;
   status: string;
   health: string;
@@ -377,9 +377,11 @@ export function ExternalMcpManagement(): JSX.Element {
                   {server.authMode ?? "bearer_ref"}
                 </p>
               ) : null}
-              <code className="break-all text-[12px] text-[var(--muted-foreground-2)]">
-                {server.endpoint}
-              </code>
+              {server.endpoint ? (
+                <code className="break-all text-[12px] text-[var(--muted-foreground-2)]">
+                  {server.endpoint}
+                </code>
+              ) : null}
               <p className="mt-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
                 {server.transport} · {server.status} · health {server.health}
                 {server.healthStale ? " (stale)" : ""}

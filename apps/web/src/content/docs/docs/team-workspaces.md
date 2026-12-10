@@ -38,13 +38,19 @@ A workspace app account has its own owner/admin setup and consent. It does not r
 
 Grant access to the specific member, employee, and resources needed for the job. A connection, a grant, and an action approval each serve a different purpose. See [Connections and tools](/docs/connections/).
 
-An owner or admin can choose **Check connection** on a shared account. Shiba asks the connector service whether the account is still active and authorized. It runs no action in the app and changes nothing there. The card then shows **Connection works** or **Check failed**, with the time and reason. The result stays on the card until the account is reconnected or disconnected. If the manager who shared the account is no longer an owner or admin, the check reports that sharing is paused instead of passing. Checks are rate limited for each account and across the workspace. A check over the limit returns 429 and changes nothing. Members cannot run the check.
+An owner or admin can choose **Check connection** on a shared account. Shiba asks the connector service whether the account is still active and authorized. It runs no action in the app and changes nothing there. The card then shows **Connection works** or **Check failed**, how long ago the check ran, and the reason. Shiba probes the account as the manager who shared it, so any owner or admin gets the same answer. A pass holds for a day: after that the card asks you to check again. A pass also stops counting as soon as the integration service no longer reports the account as ready, and the card then shows a failed check. Reconnecting or disconnecting clears the result. If the manager who shared the account is no longer an owner or admin, the check reports that sharing is paused instead of passing. Checks are rate limited for each account and across the workspace. A check over the limit returns 429 and changes nothing. Members cannot run the check.
 
 ### Decide who can share
 
-In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. When it is off, only owners and admins can share these items with the workspace: a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403. Members see the setting but cannot change it. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. Members see the setting but cannot change it. When it is off, only owners and admins can share these items with the workspace:
 
-Today an invited member cannot write instruction skills, register MCP servers, or consent to a workspace app account in a team workspace, so those actions need an owner or admin whether this setting is on or off.
+- **Skills:** a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403.
+- **MCP servers:** a member's new server is private by default. A member's request to create a workspace-visible server, or to change an existing server to workspace visibility, returns 403 `workspace_sharing_restricted`. A member can still make their own server private.
+- **Connectors:** a member's request to share an app account with the workspace returns 403 `workspace_sharing_restricted`.
+
+Owners and admins are unaffected, and their new MCP servers stay workspace-visible by default. Turning the setting off does not unshare anything: items already shared with the workspace stay shared until their owner changes them. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+
+Today a member signed in to a team workspace cannot write instruction skills, register MCP servers, or consent to a workspace app account, so those actions need an owner or admin whether this setting is on or off. For MCP servers, the setting also applies to a team workspace API key without admin scope.
 
 ## Review work together
 

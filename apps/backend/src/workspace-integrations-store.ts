@@ -279,13 +279,20 @@ export async function connectionDto(env: Env, row: WorkspaceConnectionRow, upstr
   return { id: row.id, scope: "workspace", workspaceId: row.workspace_id, providerKey: row.provider_key, version: row.version, generation: row.generation,
     state: !issuerCurrent && row.state === "active" ? "error" : row.state, identityLabel: issuerCurrent ? row.identity_label : null,
     authorizationFingerprint: row.fingerprint, upstreamReady: issuerCurrent && !uncertain && row.state === "active" && upstreamReady,
-    ...await healthFields(env, row, issuerCurrent && !uncertain), grantCount };
+    ...await healthFields(env, row, issuerCurrent && !uncertain, issuerCurrent && !uncertain && row.state === "active" && upstreamReady), grantCount };
 }
-async function healthFields(env: Env, row: WorkspaceConnectionRow, trusted: boolean): Promise<Pick<WorkspaceIntegrationConnection, "health" | "healthCheckedAt" | "healthDetail">> {
+/** A stored pass is evidence from one moment: it goes stale after a day and never outlives the live readiness signal. */
+export const WORKSPACE_CHECK_FRESH_MS = 24 * 60 * 60 * 1000;
+const NOT_READY = "The integration service does not currently report this account as ready, so the earlier check no longer holds. Check again.";
+async function healthFields(env: Env, row: WorkspaceConnectionRow, trusted: boolean, upstreamReady: boolean, now = Date.now()): Promise<Pick<WorkspaceIntegrationConnection, "health" | "healthCheckedAt" | "healthDetail">> {
   if (!trusted) return { health: "error", healthCheckedAt: null, healthDetail: null };
   const check = await env.AGENT_AUDIT.prepare("SELECT status, checked_at, detail FROM workspace_app_connection_checks WHERE connection_id=? AND workspace_id=? AND connection_version=?")
     .bind(row.id, row.workspace_id, row.version).first<{ status: "healthy" | "error"; checked_at: number; detail: string }>();
-  return check ? { health: check.status, healthCheckedAt: check.checked_at, healthDetail: check.detail } : { health: "unknown", healthCheckedAt: null, healthDetail: null };
+  if (!check) return { health: "unknown", healthCheckedAt: null, healthDetail: null };
+  if (check.status === "error") return { health: "error", healthCheckedAt: check.checked_at, healthDetail: check.detail };
+  if (!upstreamReady) return { health: "error", healthCheckedAt: check.checked_at, healthDetail: NOT_READY };
+  if (now - check.checked_at > WORKSPACE_CHECK_FRESH_MS) return { health: "unknown", healthCheckedAt: check.checked_at, healthDetail: check.detail };
+  return { health: "healthy", healthCheckedAt: check.checked_at, healthDetail: check.detail };
 }
 const ISSUER_PAUSED = "The manager who shared this account is no longer a current owner or admin here, so sharing is paused. Another manager must disconnect it and share it again with fresh consent.";
 /** Manager-triggered, rate-limited live check of one shared account. Reads the connector service only; never runs an app action. */
@@ -295,13 +302,13 @@ export async function testWorkspaceConnection(env: Env, member: WorkspaceNativeM
   await assertWorkspaceMemberCurrent(env, member, true);
   const row = await requireWorkspaceConnection(env, member.workspaceId, connectionId);
   const refusal = await admitConnectionTest(env, [`workspace-app:${member.workspaceId}`, `workspace-app:${member.workspaceId}:${row.id}`]);
-  if (refusal) return { result: refusal, connection: await connectionDto(env, row) };
+  if (refusal) return { result: refusal, connection: null };
   let issuerCurrent = true;
   try { await assertConnectionIssuerCurrent(env, row); } catch { issuerCurrent = false; }
   const result = !issuerCurrent ? failed("expired_or_revoked", ISSUER_PAUSED)
     : row.state !== "active" || !row.provider_connection_id ? failed("not_connected", `This shared ${row.provider_key} account is not active. Share it again to check it.`)
     : await testConnectorAccount(getIntegrationProvider(env), { providerKey: row.provider_key, connectionId: row.provider_connection_id,
-      userId: member.userId, workspaceId: member.workspaceId, ...(row.fingerprint ? { authorizationFingerprint: row.fingerprint } : {}) });
+      userId: row.issuer_id, workspaceId: member.workspaceId, ...(row.fingerprint ? { authorizationFingerprint: row.fingerprint } : {}) });
   const guard = membershipSql(member, true);
   requireChanged(await env.AGENT_AUDIT.prepare(`INSERT INTO workspace_app_connection_checks (connection_id,workspace_id,connection_version,status,checked_at,detail,checked_by)
     SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM workspace_app_connections WHERE id=? AND workspace_id=? AND version=?) AND ${guard.sql}
