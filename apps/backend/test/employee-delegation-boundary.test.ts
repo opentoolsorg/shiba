@@ -65,6 +65,7 @@ import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import type { Env } from "../src/env.js";
 import { decideEmployeeActionApproval, listEmployeeActionApprovals } from "../src/employee-tool-store.js";
 import { EMPLOYEE_DELEGATION_CAPABILITY_ID, setEmployeeToolLevel, type EmployeeToolLevel } from "../src/employee-tool-levels.js";
+import { EMPLOYEE_DELEGATION_REJECTION_COOLDOWN_MS } from "../src/employee-delegation-approval.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 function ctxFor(db: DatabaseSync): DurableObjectState {
@@ -200,14 +201,38 @@ describe("employee delegation boundary", () => {
     const f = fixture();
     await setLevel(f, "ask");
     const tools = await turnAndTools(f.parent);
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const asked = await tools.delegate(request);
-      expect(asked).toMatchObject({ status: "pending_approval" });
-      await decide(f, asked.approvalId ?? "", false);
+    const asked = await tools.delegate(request);
+    expect(asked).toMatchObject({ status: "pending_approval" });
+    await decide(f, asked.approvalId ?? "", false);
+    for (let retry = 0; retry < 5; retry += 1) {
+      expect(await tools.delegate(request)).toMatchObject({ status: "denied", approvalId: asked.approvalId });
       expect(childRows(f)).toBe(0);
       expect(delegationRows(f)).toBe(0);
     }
+    expect(await listEmployeeActionApprovals(bindings(f), { orgId: "self-hosted", status: "pending", limit: 20 })).toEqual([]);
     expect(f.tripped).toEqual([]);
+  });
+
+  it("a rejected request is not re-asked during the cooldown, but a changed or later request is", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const f = fixture();
+      await setLevel(f, "ask");
+      const tools = await turnAndTools(f.parent);
+      const first = await tools.delegate(request);
+      await decide(f, first.approvalId ?? "", false);
+      expect(await tools.delegate(request)).toMatchObject({ status: "denied", approvalId: first.approvalId });
+      const changed = await tools.delegate({ ...request, task: "Compare three vendors instead." });
+      expect(changed).toMatchObject({ status: "pending_approval" });
+      expect(changed.approvalId).not.toBe(first.approvalId);
+      vi.setSystemTime(Date.now() + EMPLOYEE_DELEGATION_REJECTION_COOLDOWN_MS + 1000);
+      const later = await tools.delegate(request);
+      expect(later).toMatchObject({ status: "pending_approval" });
+      expect(later.approvalId).not.toBe(first.approvalId);
+      expect(childRows(f)).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Off refuses list_agents and delegate_agent on every call, including calls that carry an old approval", async () => {
@@ -232,7 +257,9 @@ describe("employee delegation boundary", () => {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ profile: parentProfile, conversationId: "default", message: "next turn", mode: "chat", toolActorId: "owner@example.test" }),
     }));
-    const nextTools = (vi.mocked(generateText).mock.calls.at(next)?.[0] as { tools?: Record<string, unknown> }).tools ?? {};
+    const nextCall = vi.mocked(generateText).mock.calls.at(next)?.[0] as { tools?: Record<string, unknown> } | undefined;
+    const nextTools = nextCall?.tools ?? {};
+    expect(nextCall).toBeDefined();
     expect(nextTools).not.toHaveProperty("list_agents");
     expect(nextTools).not.toHaveProperty("delegate_agent");
   });

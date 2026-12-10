@@ -645,15 +645,15 @@ describe("EmployeeRuntime agent delegation", () => {
       expect(repeat.approvalId).not.toBe(first.approvalId);
     });
 
-    it("Ask: a rejection creates no child conversation and a retry raises a fresh approval", async () => {
+    it("Ask: a rejection creates no child conversation and the same request is not asked again", async () => {
       const { parent, databases, d1 } = fixture();
       await setLevel(d1, "ask");
       const tools = await turnAndTools(parent);
       const first = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { approvalId: string };
       await decide(d1, first.approvalId, false);
       const denied = await requiredTool(tools, "delegate_agent").execute(delegation, options) as { status: string; approvalId: string };
-      expect(denied.status).toBe("pending_approval");
-      expect(denied.approvalId).not.toBe(first.approvalId);
+      expect(denied.status).toBe("denied");
+      expect(denied.approvalId).toBe(first.approvalId);
       expect(childMessageCount(databases)).toMatchObject({ n: 0 });
       expect(requiredDb(databases, "emp-parent").prepare("SELECT COUNT(*) AS n FROM employee_runtime_delegations").get()).toMatchObject({ n: 0 });
     });

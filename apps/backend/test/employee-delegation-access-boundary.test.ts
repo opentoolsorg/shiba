@@ -80,7 +80,7 @@ async function fixture() {
   };
   const env = { AGENT_AUDIT: db, SHIBA_SANDBOX_PROVIDER: "cloudflare", EmployeeRuntime: namespace } as unknown as Env;
 
-  const as = (userId: string, workspace: string | null) => {
+  const as = (userId: string, workspace: string | null): Record<string, string> => {
     authState.userId = userId;
     return workspace ? { "X-Shiba-Workspace": workspace } : {};
   };
