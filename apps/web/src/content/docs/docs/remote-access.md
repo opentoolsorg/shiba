@@ -48,7 +48,7 @@ The Remote Access page lists everything an employee or room can use as a compute
 - **Shared computers**: offline desktops funded in a team room, shown inside a team workspace. **Stop** appears only for the owner or funder.
 - **Browser profiles**: the exact origins an employee holds saved cookie state for. **Revoke** removes that origin. Cookies are never shown.
 
-The page only reads and ends these items. It never starts a computer, funds one, grants a lease or sends input, and it does not change who may do any of that. A failed lookup shows its own message and a retry without hiding the other items.
+The page only reads and ends these items. It never starts a computer, funds one, grants a lease or sends input, and it does not change who may do any of that. A failed lookup shows its own message and a retry without hiding the other items, and a refresh that fails keeps the items already listed. The page reads at most 25 rooms and 50 employees; when a workspace has more, a notice says how many are not listed. Switching workspace clears the list before the new one loads.
 
 ## Outbound Agent Host status
 

@@ -726,7 +726,7 @@ export function SettingsPage({
             <p className="mt-2">Connecting providers is unavailable for invited accounts until an owned provider and its billing permissions are verified.</p>
           </section>
         ) : activeSection === "remote" ? (
-          <RemoteAccessView />
+          <RemoteAccessView workspaceId={workspaceId} actorId={workspaceId ? actorId?.trim().toLowerCase() : undefined} />
         ) : activeSection === "groups" ? (
           <div className="max-w-4xl mx-auto p-6 lg:p-8"><GroupsSettings workspaceId={workspaceId} /></div>
         ) : activeSection === "sharing" ? (

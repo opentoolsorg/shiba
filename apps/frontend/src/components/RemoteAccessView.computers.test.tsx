@@ -23,7 +23,7 @@ function stub(
     agents: () => Response;
     profiles: () => Response;
     rooms: () => Response;
-    state: () => Response;
+    state: (url: string) => Response;
   }> = {},
 ) {
   const calls: Call[] = [];
@@ -45,7 +45,7 @@ function stub(
         );
       }
       if (url === "/api/collaboration/rooms") return routes.rooms?.() ?? Response.json({ rooms: [{ roomId: COMPUTER_FIXTURE_SCOPE.roomId, title: "Ops room" }] });
-      if (url.includes("/api/shared-computers/state")) return routes.state?.() ?? Response.json(shared.state);
+      if (url.includes("/api/shared-computers/state")) return routes.state?.(url) ?? Response.json(shared.state);
       if (url.endsWith("/stop")) return Response.json({ ok: true, stopped: true });
       return new Response(null, { status: 404 });
     }),
@@ -181,6 +181,115 @@ describe("Computers list", () => {
     stub({ computers: () => new Response(null, { status: 500 }), agents: () => Response.json({ agents: [] }) });
     render(<RemoteAccessView />);
     await screen.findByText(/GET \/api\/computers failed with 500/);
+    expect(screen.queryByText(/No computers paired/i)).toBeNull();
+  });
+
+  it("keeps the other rooms and says how many lookups failed when one room is rejected", async () => {
+    const roomB = `room_${"b".repeat(24)}`;
+    stub({
+      computers: () => Response.json({ computers: [] }),
+      agents: () => Response.json({ agents: [] }),
+      rooms: () =>
+        Response.json({
+          rooms: [
+            { roomId: COMPUTER_FIXTURE_SCOPE.roomId, title: "Ops room" },
+            { roomId: roomB, title: "Broken room" },
+          ],
+        }),
+    });
+    const base = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes(`roomId=${roomB}`)) return new Response(null, { status: 500 });
+        return base(input, init);
+      }),
+    );
+    render(<RemoteAccessView {...scoped} />);
+    await screen.findByLabelText("Shared computer in Ops room");
+    expect(await screen.findByText(/1 lookup failed, so some items may be missing/)).toBeTruthy();
+    expect(screen.queryByText(/No computers paired/i)).toBeNull();
+  });
+
+  it("lists at most 25 rooms and 50 employees and says what it left out", async () => {
+    const calls = stub({
+      computers: () => Response.json({ computers: [] }),
+      rooms: () =>
+        Response.json({
+          rooms: Array.from({ length: 30 }, (_, i) => ({ roomId: `room_${String(i).padStart(24, "0")}`, title: `Room ${i}` })),
+        }),
+      agents: () => Response.json({ agents: Array.from({ length: 55 }, (_, i) => ({ id: `agent_${i}`, name: `Emp ${i}` })) }),
+      state: (url) => {
+        const roomId = new URL(url, "http://local").searchParams.get("roomId")!;
+        const base = sharedComputerFixture();
+        base.state.roomId = roomId;
+        base.state.sessions = [{ ...base.session, roomId, contract: { ...base.session.contract, roomId } }];
+        return Response.json(base.state);
+      },
+    });
+    render(<RemoteAccessView {...scoped} />);
+    expect(await screen.findByText("Showing the first 25 of 30 rooms; the rest are not listed here.")).toBeTruthy();
+    expect(await screen.findByText("Showing the first 50 of 55 employees; the rest are not listed here.")).toBeTruthy();
+    expect(calls.filter((c) => c.url.includes("/api/shared-computers/state"))).toHaveLength(25);
+    expect(calls.filter((c) => c.url.endsWith("/browser-profiles") && c.init?.method !== "DELETE")).toHaveLength(50);
+  });
+
+  it("drops the previous workspace's rows and actions when the scope changes", async () => {
+    const calls = stub({ computers: () => Response.json({ computers: [] }) });
+    const view = render(<RemoteAccessView {...scoped} />);
+    await screen.findByLabelText("Shared computer in Ops room");
+    const otherWorkspace = `ws_${"1".repeat(24)}`;
+    const before = calls.length;
+    view.rerender(<RemoteAccessView workspaceId={otherWorkspace} actorId={scoped.actorId} />);
+    expect(screen.queryByLabelText("Shared computer in Ops room")).toBeNull();
+    expect(screen.queryByLabelText("Browser profile https://portal.example.com for Ada")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    const reads = calls.slice(before).filter((c) => /^\/api\/(collaboration|custom-agents|shared-computers)/.test(c.url));
+    expect(reads.length).toBeGreaterThan(0);
+    for (const read of reads) expect((read.init?.headers as Record<string, string>)["X-Shiba-Workspace"]).toBe(otherWorkspace);
+  });
+
+  it("does not reload under a new scope when a stop finishes after the switch", async () => {
+    const calls = stub({ computers: () => Response.json({ computers: [] }), agents: () => Response.json({ agents: [] }) });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const base = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith("/stop")) await gate;
+        return base(input, init);
+      }),
+    );
+    const view = render(<RemoteAccessView {...scoped} />);
+    const row = await screen.findByLabelText("Shared computer in Ops room");
+    fireEvent.click(within(row).getByRole("button", { name: "Stop" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm stop" }));
+    const otherWorkspace = `ws_${"2".repeat(24)}`;
+    view.rerender(<RemoteAccessView workspaceId={otherWorkspace} actorId={scoped.actorId} />);
+    await waitFor(() => expect(calls.some((c) => (c.init?.headers as Record<string, string> | undefined)?.["X-Shiba-Workspace"] === otherWorkspace)).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const settled = calls.length;
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.slice(settled).filter((c) => !c.url.endsWith("/stop"))).toEqual([]);
+  });
+
+  it("keeps the rows and shows an error banner when a same-scope reload fails after ready", async () => {
+    let failing = false;
+    stub({
+      computers: () => Response.json({ computers: [] }),
+      agents: () => (failing ? new Response(null, { status: 500 }) : Response.json({ agents: [{ id: "agent_1", name: "Ada" }] })),
+    });
+    render(<RemoteAccessView workspaceId={scoped.workspaceId} />);
+    await screen.findByLabelText("Browser profile https://portal.example.com for Ada");
+    failing = true;
+    const row = screen.getByLabelText("Browser profile https://portal.example.com for Ada");
+    fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm revoke" }));
+    await screen.findByText(/Browser profiles: GET \/api\/custom-agents failed with 500/);
+    expect(screen.getByLabelText("Browser profile https://portal.example.com for Ada")).toBeTruthy();
     expect(screen.queryByText(/No computers paired/i)).toBeNull();
   });
 });

@@ -17,11 +17,20 @@ export type BrowserProfileItem = {
   updatedAt: number;
 };
 
-export type SourceState<T> =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "ready"; items: T[]; skipped: number }
-  | { kind: "error"; message: string };
+export type SourceState<T> = {
+  kind: "idle" | "loading" | "ready" | "error";
+  items: T[];
+  skipped: number;
+  notice: string | null;
+  message: string;
+};
+
+export function sourceState<T>(
+  kind: SourceState<T>["kind"],
+  patch: Partial<Omit<SourceState<T>, "kind">> = {},
+): SourceState<T> {
+  return { kind, items: [], skipped: 0, notice: null, message: "", ...patch };
+}
 
 export function ago(ms: number): string {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -50,14 +59,18 @@ async function inBatches<I, O>(inputs: I[], run: (input: I) => Promise<O>): Prom
   return settled;
 }
 
-function collect<T>(settled: PromiseSettledResult<T[]>[], signal: AbortSignal) {
+function collect<T>(settled: PromiseSettledResult<T[]>[], signal: AbortSignal, notice: string | null): SourceState<T> {
   signal.throwIfAborted();
   const items = settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
   const skipped = settled.filter((result) => result.status === "rejected").length;
   if (items.length === 0 && skipped > 0 && skipped === settled.length) {
     throw new Error("None of the lookups succeeded.");
   }
-  return { kind: "ready" as const, items, skipped };
+  return sourceState("ready", { items, skipped, notice });
+}
+
+function capNotice(total: number, cap: number, noun: string): string | null {
+  return total > cap ? `Showing the first ${cap} of ${total} ${noun}; the rest are not listed here.` : null;
 }
 
 export async function loadSharedComputers(
@@ -69,7 +82,8 @@ export async function loadSharedComputers(
     scope,
     signal,
   );
-  const rooms = (listed.rooms ?? []).slice(0, MAX_ROOMS);
+  const allRooms = listed.rooms ?? [];
+  const rooms = allRooms.slice(0, MAX_ROOMS);
   const settled = await inBatches(rooms, async (room) => {
     const client = new SharedComputerClient({ workspaceId: scope.workspaceId, roomId: room.roomId, actorId: scope.actorId });
     const state = await client.state(signal);
@@ -77,7 +91,9 @@ export async function loadSharedComputers(
       .filter((session) => session.state !== "stopped")
       .map((session) => ({ session, roomId: room.roomId, roomTitle: room.title ?? room.roomId }));
   });
-  return rooms.length === 0 ? { kind: "ready", items: [], skipped: 0 } : collect(settled, signal);
+  return rooms.length === 0
+    ? sourceState("ready")
+    : collect(settled, signal, capNotice(allRooms.length, MAX_ROOMS, "rooms"));
 }
 
 export async function stopSharedComputer(
@@ -98,7 +114,8 @@ export async function loadBrowserProfiles(
     scope,
     signal,
   );
-  const employees = (listed.agents ?? []).filter((agent) => agent.archivedAt === undefined).slice(0, MAX_EMPLOYEES);
+  const active = (listed.agents ?? []).filter((agent) => agent.archivedAt === undefined);
+  const employees = active.slice(0, MAX_EMPLOYEES);
   const settled = await inBatches(employees, async (employee) => {
     const body = await getJson<{ profiles?: Array<{ origin: string; revision: number; updatedAt: number }> }>(
       `/api/custom-agents/${encodeURIComponent(employee.id)}/browser-profiles`,
@@ -113,7 +130,9 @@ export async function loadBrowserProfiles(
       updatedAt: profile.updatedAt,
     }));
   });
-  return employees.length === 0 ? { kind: "ready", items: [], skipped: 0 } : collect(settled, signal);
+  return employees.length === 0
+    ? sourceState("ready")
+    : collect(settled, signal, capNotice(active.length, MAX_EMPLOYEES, "employees"));
 }
 
 export async function revokeBrowserProfile(scope: InventoryScope, item: BrowserProfileItem): Promise<void> {

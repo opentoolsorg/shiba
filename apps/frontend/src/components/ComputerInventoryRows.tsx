@@ -10,6 +10,7 @@ import {
   type SharedComputerItem,
   type SourceState,
   ago,
+  sourceState,
 } from "../computers-inventory";
 
 export type Inventory = {
@@ -20,48 +21,67 @@ export type Inventory = {
   revokeProfile: (item: BrowserProfileItem) => Promise<void>;
 };
 
+type Slot<T> = { scope: string; state: SourceState<T> };
+
 export function useComputerInventory({ workspaceId, actorId }: InventoryScope): Inventory {
-  const [shared, setShared] = useState<SourceState<SharedComputerItem>>({ kind: "idle" });
-  const [browser, setBrowser] = useState<SourceState<BrowserProfileItem>>({ kind: "loading" });
-  const abort = useRef<AbortController | null>(null);
+  const scope = `${workspaceId ?? ""}|${actorId ?? ""}`;
   const sharedScope = workspaceId && actorId ? { workspaceId, actorId } : null;
+  const [shared, setShared] = useState<Slot<SharedComputerItem>>({ scope, state: sourceState("idle") });
+  const [browser, setBrowser] = useState<Slot<BrowserProfileItem>>({ scope, state: sourceState("loading") });
+  const abort = useRef<AbortController | null>(null);
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
 
   const reload = useCallback(() => {
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
-    const settle = async <T,>(set: (next: SourceState<T> | ((prev: SourceState<T>) => SourceState<T>)) => void, run: () => Promise<SourceState<T>>) => {
-      set((prev) => (prev.kind === "ready" ? prev : { kind: "loading" }));
+    const settle = async <T,>(
+      set: (update: (prev: Slot<T>) => Slot<T>) => void,
+      run: () => Promise<SourceState<T>>,
+    ) => {
+      set((prev) => {
+        if (prev.scope !== scope) return { scope, state: sourceState("loading") };
+        return { scope, state: prev.state.kind === "ready" ? prev.state : { ...prev.state, kind: "loading", message: "" } };
+      });
       try {
         const next = await run();
-        if (!controller.signal.aborted) set(next);
+        if (!controller.signal.aborted) set(() => ({ scope, state: next }));
       } catch (cause) {
         if (controller.signal.aborted) return;
-        set({ kind: "error", message: cause instanceof Error ? cause.message : "The lookup failed." });
+        const message = cause instanceof Error ? cause.message : "The lookup failed.";
+        set((prev) => ({
+          scope,
+          state: sourceState("error", { message, items: prev.scope === scope ? prev.state.items : [] }),
+        }));
       }
     };
     if (sharedScope) void settle(setShared, () => loadSharedComputers(sharedScope, controller.signal));
-    else setShared({ kind: "idle" });
+    else setShared({ scope, state: sourceState("idle") });
     void settle(setBrowser, () => loadBrowserProfiles({ workspaceId }, controller.signal));
-  }, [workspaceId, actorId]);
+  }, [scope]);
 
   useEffect(() => {
     reload();
     return () => abort.current?.abort();
   }, [reload]);
 
+  const inScope = <T,>(slot: Slot<T>, fallback: SourceState<T>) => (slot.scope === scope ? slot.state : fallback);
+
   return {
-    shared,
-    browser,
+    shared: inScope(shared, sourceState(sharedScope ? "loading" : "idle")),
+    browser: inScope(browser, sourceState("loading")),
     reload,
     stopShared: async (item) => {
       if (!sharedScope) return;
+      const started = scope;
       await stopSharedComputer(sharedScope, item, new AbortController().signal);
-      reload();
+      if (currentScope.current === started) reload();
     },
     revokeProfile: async (item) => {
+      const started = scope;
       await revokeBrowserProfile({ workspaceId }, item);
-      reload();
+      if (currentScope.current === started) reload();
     },
   };
 }
@@ -114,7 +134,7 @@ function ConfirmedAction({
     <div className="flex justify-end gap-2 pt-1 border-t border-[var(--border-1)] mt-1">
       {confirming ? (
         <>
-          <span className="text-[12px] text-red-500 self-center">{question}</span>
+          <span role="status" aria-live="polite" className="text-[12px] text-red-500 self-center">{question}</span>
           <button type="button" className={CANCEL} disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
           <button type="button" className={CONFIRM} disabled={busy} onClick={() => void run()}>{confirmLabel}</button>
         </>

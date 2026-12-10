@@ -205,12 +205,11 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
 
   const computers = fleet.kind === "ready" ? fleet.computers : [];
   const online = computers.filter((c) => c.status !== "offline").length;
-  const sharedItems = inventory.shared.kind === "ready" ? inventory.shared.items : [];
-  const browserItems = inventory.browser.kind === "ready" ? inventory.browser.items : [];
+  const sharedItems = inventory.shared.items;
+  const browserItems = inventory.browser.items;
   const hasExtraItems = sharedItems.length + browserItems.length > 0;
-  const skipped =
-    (inventory.shared.kind === "ready" ? inventory.shared.skipped : 0) +
-    (inventory.browser.kind === "ready" ? inventory.browser.skipped : 0);
+  const skipped = inventory.shared.skipped + inventory.browser.skipped;
+  const notices = [inventory.shared.notice, inventory.browser.notice].filter((n): n is string => n !== null);
   const inventoryLoading = inventory.shared.kind === "loading" || inventory.browser.kind === "loading";
   const pairedSettled = fleet.kind === "ready" || fleet.kind === "disabled";
   const showEmpty = pairedSettled && !inventoryLoading && computers.length === 0 && !hasExtraItems;
@@ -352,6 +351,9 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
             {inventory.browser.kind === "error" ? (
               <LoadErrorState message={`Browser profiles: ${inventory.browser.message}`} onRetry={inventory.reload} />
             ) : null}
+            {notices.map((notice) => (
+              <p key={notice} role="status" className="text-xs text-[var(--muted-foreground-1)]">{notice}</p>
+            ))}
             {skipped > 0 ? (
               <p role="status" className="text-xs text-[var(--muted-foreground-1)]">
                 {skipped} lookup{skipped === 1 ? "" : "s"} failed, so some items may be missing.{" "}
@@ -447,10 +449,10 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
                   </li>
                 ))}
                 {sharedItems.map((item) => (
-                  <SharedComputerRow key={item.session.id} item={item} onStop={onStop} />
+                  <SharedComputerRow key={`${item.session.id}:${item.session.version}`} item={item} onStop={onStop} />
                 ))}
                 {browserItems.map((item) => (
-                  <BrowserProfileRow key={`${item.employeeId}:${item.origin}`} item={item} onRevoke={onRevoke} />
+                  <BrowserProfileRow key={`${item.employeeId}:${item.origin}:${item.revision}`} item={item} onRevoke={onRevoke} />
                 ))}
               </ul>
             ) : null}
