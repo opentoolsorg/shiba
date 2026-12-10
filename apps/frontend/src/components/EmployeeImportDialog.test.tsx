@@ -79,7 +79,7 @@ describe("EmployeeImportDialog", () => {
     vi.stubGlobal("fetch", request);
     const onImported = vi.fn();
     const { rerender } = render(<Catalog onImported={onImported} open={false} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Template category" }), { target: { value: "my" } });
+    fireEvent.click(screen.getByRole("button", { name: "My templates" }));
     await screen.findByRole("heading", { name: /People partner/ });
     fireEvent.click(screen.getByRole("button", { name: "Copy pack" }));
     await waitFor(() => expect(copied).toContain('"roleTemplateId": "hr"'));
