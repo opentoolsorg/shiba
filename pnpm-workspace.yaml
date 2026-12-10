@@ -59,7 +59,7 @@ packages:
 # Shared dependency versions. Reference them as "catalog:" in package.json so
 # every workspace resolves the same copy and an upgrade is a one-line change.
 catalog:
-  typescript: 5.9.3
+  typescript: 6.0.3
   vitest: 5.1.2
   zod: 4.6.7
   react: "^19.3.1"
