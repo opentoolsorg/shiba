@@ -35,6 +35,7 @@ function fakeWorkBackend() {
       return Response.json({
         workspaceId: WS,
         tasks: [...store.values()].filter((t) => !t.archived),
+        reviewerCandidates: [{ id: "human:reviewer@example.test", name: "reviewer@example.test" }],
         truncated: false,
       });
     if (path === base && method === "POST") {
@@ -47,6 +48,7 @@ function fakeWorkBackend() {
         assigneeKind: "human",
         status: "todo",
         priority: "medium",
+        reviewerId: body.reviewerId,
         updatedAt: ++clock,
         activity: [{ id: `a-${seq}`, at: Date.now(), kind: "created", text: "created this task" }],
       };
@@ -83,6 +85,9 @@ function WorkHarness() {
       sharedTasks={work.tasks}
       sharedTasksLoading={work.loading}
       sharedTasksError={work.error ?? undefined}
+      sharedTaskMutationError={work.mutationError ?? undefined}
+      onDismissTaskMutationError={work.dismissError}
+      workspaceHumanReviewers={work.reviewerCandidates}
       view={view}
       onViewChange={setView}
       onScopeChange={vi.fn()}
@@ -199,6 +204,58 @@ describe("Work flow", () => {
     expect(
       within(screen.getByTestId("board-column-in_review")).getByText("Write launch notes"),
     ).toBeTruthy();
+  });
+
+  it("offers human and employee reviewers in quick-add and sends null when clearing", async () => {
+    const { store, fetcher } = fakeWorkBackend();
+    render(<WorkHarness />);
+    await screen.findByText("No tasks yet");
+    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    const quickReviewer = screen.getByLabelText("Reviewer");
+    expect(within(quickReviewer).getByRole("option", { name: "Coder" })).toBeTruthy();
+    fireEvent.change(quickReviewer, { target: { value: "human:reviewer@example.test" } });
+    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    fireEvent.change(input, { target: { value: "Launch notes" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(store.get(TASK)?.reviewerId).toBe("human:reviewer@example.test"));
+    store.set(TASK, { ...store.get(TASK)!, viewerIsAdmin: true });
+    cleanup();
+    render(<WorkHarness />);
+    const list = await screen.findByRole("list", { name: "Todo" });
+    fireEvent.click(within(list).getByRole("button", { name: /^Launch notes/ }));
+    const reviewer = detail().getByLabelText("Reviewer") as HTMLSelectElement;
+    expect(reviewer.selectedOptions[0]?.textContent).toBe("reviewer@example.test");
+    fireEvent.change(reviewer, { target: { value: "" } });
+    await waitFor(() => expect(fetcher.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]?.body).toBe('{"patch":{"reviewerId":null}}'));
+    expect(reviewer.value).toBe("");
+  });
+
+  it("rolls back a stale-permission 403 without blanking Work or closing the selected task", async () => {
+    const { store, fetcher } = fakeWorkBackend();
+    const task: TeamWorkItem = {
+      id: TASK, workspaceId: WS, roomId: "", roomTitle: "", title: "Review launch notes",
+      status: "in-review", reviewerId: "human:me", assigneeKind: "human", updatedAt: 10,
+    };
+    store.set(TASK, task);
+    store.set("other", { ...task, id: "other", title: "Unrelated task", reviewerId: undefined });
+    render(<WorkHarness />);
+    const list = await screen.findByRole("list", { name: "In review" });
+    fireEvent.click(within(list).getByRole("button", { name: /^Review launch notes/ }));
+    store.set(TASK, { ...task, reviewerId: "human:other" });
+    const refusal = "Only the reviewer or a workspace admin can mark a reviewed task done.";
+    fetcher.mockResolvedValueOnce(Response.json({ error: refusal }, { status: 403 }));
+    const status = detail().getByLabelText("Status") as HTMLSelectElement;
+    expect(within(status).getByRole("option", { name: "Done" })).toBeTruthy();
+    fireEvent.change(status, { target: { value: "done" } });
+    expect((await detail().findByRole("alert")).textContent).toBe(refusal);
+    expect(status.value).toBe("in-review");
+    expect(store.get(TASK)?.status).toBe("in-review");
+    expect(store.get(TASK)?.activity).toBeUndefined();
+    fireEvent.click(detail().getByRole("button", { name: "Dismiss task error" }));
+    expect(detail().queryByRole("alert")).toBeNull();
+    fireEvent.click(detail().getByRole("button", { name: "Close task" }));
+    expect(within(screen.getByRole("list", { name: "In review" })).getByText("Unrelated task")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "In review" })).getByText("Review launch notes")).toBeTruthy();
   });
 
   it("archiving removes the task from the list, sidebar and board", async () => {

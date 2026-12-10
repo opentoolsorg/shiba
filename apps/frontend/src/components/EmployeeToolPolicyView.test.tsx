@@ -136,6 +136,18 @@ describe("EmployeeToolPolicyView", () => {
       expect(new URLSearchParams(window.location.search).get("employee")).toBe("employee-2");
     });
 
+    it.each([["?tab=employee-tools&employee=employee-1&employee=employee-2"], ["?tab=employee-tools&employee="]])("an ambiguous or empty employee request %s selects no one and keeps Save disabled", async (search) => {
+      const calls: { method: string; url: string }[] = [];
+      stubTwoEmployees(calls);
+      window.history.replaceState(null, "", `/custom-agents/${search}`);
+      render(<EmployeeToolPolicyView />);
+      await screen.findByText(/not available to you/);
+      expect(calls).toEqual([]);
+      expect(selected()).toBe("");
+      expect(window.location.search).toBe(search);
+      expect((screen.getByRole("button", { name: "Revoke all grants" }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
     it("lets the in-app request win over the URL", async () => {
       stubTwoEmployees([]);
       window.history.replaceState(null, "", "/custom-agents/?tab=employee-tools&employee=employee-2");

@@ -4,6 +4,7 @@ import {
   workspaceIntegrationConnectionResponseSchema,
   workspaceIntegrationGrantsResponseSchema,
   workspaceEmployeeAppGrantsResponseSchema,
+  workspaceGrantRevokeResponseSchema,
   workspaceIntegrationActionsResponseSchema,
   workspaceIntegrationApprovalsResponseSchema,
   type WorkspaceIntegrationConnection,
@@ -116,5 +117,12 @@ export async function executeWorkspaceAppAction(workspaceId: string, approvalId:
 export async function workspaceEmployeeAppGrants(workspaceId: string, employeeId: string, signal?: AbortSignal) {
   const body = await request(workspaceId, `/employees/${encodeURIComponent(employeeId)}/grants`, workspaceEmployeeAppGrantsResponseSchema, signal);
   if (body.employeeId !== employeeId) throw new Error("The grants belong to another employee. Refresh before continuing.");
+  return body;
+}
+
+/** Revokes one grant by the identity the list returned. A changed grant answers 409 and nothing is revoked. */
+export async function revokeWorkspaceAppGrant(workspaceId: string, grant: { id: string; version: number }, signal?: AbortSignal) {
+  const body = await request(workspaceId, `/grants/${encodeURIComponent(grant.id)}/revoke`, workspaceGrantRevokeResponseSchema, signal, "POST", { expectedGrantVersion: grant.version });
+  if (body.grantId !== grant.id || body.version !== grant.version + 1) throw new Error("The revoke receipt could not be verified. Refresh before continuing.");
   return body;
 }

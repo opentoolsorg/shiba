@@ -32,7 +32,7 @@ function answerText(block: UiBlock, answer: UiAnswer): string {
 function KnownUiBlockCard(props: UiBlockCardProps & { block: UiBlock }) {
   // A connect card owns its own connect and resume controls; it never executes an action.
   if (props.block.type === "connect_app") {
-    return <ConnectAppCard runId={props.runId} sessionId={props.sessionId} blockId={props.block.id} providerKey={props.block.providerKey}
+    return <ConnectAppCard runId={props.runId} sessionId={props.sessionId} blockId={props.block.id} employeeId={props.block.employeeId} providerKey={props.block.providerKey}
       prompt={props.block.prompt} actionLabel={props.block.actionLabel} connectLabel={props.block.connectLabel}
       resumeLabel={props.block.resumeLabel} cancelled={props.status === "cancelled"} />;
   }

@@ -75,7 +75,7 @@ body workspace overrides and guessed actor identities cannot select the scope.
 Mutations also require same-origin intent. Account setup, grants and decisions
 are manager-only; action requests and execution use the authenticated requester.
 
-`GET /api/workspace-integrations/employees/:employeeId/grants` lists the viewing
+`GET /api/workspace-integrations/employees/:employeeId/grants` also returns `canRevoke` (true for an owner or admin). It lists the viewing
 member's own active grants for one employee across shared accounts. It is
 read-only, uses the same header and native-session checks, and answers 404 for a
 non-member, another workspace's employee, a missing employee, or an employee the
@@ -91,6 +91,8 @@ omitted, and `truncated` is true when more than 50 grants exist. Before returnin
 the route re-checks the member, the employee view access and each grant's live
 state, and drops any grant revoked during the read. The response carries no
 connection id, account label, fingerprint, provider connection id or credential.
+
+`POST /api/workspace-integrations/grants/:grantId/revoke` with `{ "expectedGrantVersion": n }` revokes one grant by identity. It needs the same current owner or admin membership as the per-account grant editor and the same-origin and native-session checks; a member gets 403, a grant of another workspace 404, and a stale version or an already revoked grant 409. It adds no permission, needs no live connection and starts nothing. The next discovery or action request for that grant is refused.
 
 The backend owns policy, provider calls and the `0010_workspace_integrations.sql`
 migration. D1 stores workspace connection receipts, explicit grant tuples and

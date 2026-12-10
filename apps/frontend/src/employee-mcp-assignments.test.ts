@@ -29,6 +29,12 @@ describe("employeeMcpAssignments", () => {
     ]);
   });
 
+  it("names why a granted tool is not offered", () => {
+    const state = (gap?: string) => employeeMcpAssignments({ toolScopes: [], grants: [grant(ready, "a")], externalCapabilities: [], externalGaps: gap ? { [ready]: gap } : {} }).assignments[0]?.state;
+    expect([state("server_unhealthy"), state("tool_unreviewed"), state("server_off"), state("tool_off"), state("no_resource_field"), state()])
+      .toEqual(["server_unhealthy", "tool_unreviewed", "off", "off", "unavailable", "unavailable"]);
+  });
+
   it("marks a grant outside the profile's saved scopes inactive", () => {
     const { assignments } = employeeMcpAssignments({ ...policy, toolScopes: [] });
     expect(assignments.find((item) => item.capabilityId === ready)?.state).toBe("inactive");
@@ -43,12 +49,12 @@ describe("Tool policy intent link", () => {
   it("round-trips one employee id", () => {
     const href = employeeToolPolicyHref("cag-abc/1");
     expect(href).toBe("/custom-agents/?tab=employee-tools&employee=cag-abc%2F1");
-    expect(readEmployeeToolPolicyRequest(href.slice(href.indexOf("?")))).toBe("cag-abc/1");
+    expect(readEmployeeToolPolicyRequest(href.slice(href.indexOf("?")))).toEqual({ kind: "employee", id: "cag-abc/1" });
   });
 
   it("refuses an absent, empty or repeated request", () => {
-    expect(readEmployeeToolPolicyRequest("?tab=employee-tools")).toBeNull();
-    expect(readEmployeeToolPolicyRequest("?employee=")).toBeNull();
-    expect(readEmployeeToolPolicyRequest("?employee=a&employee=b")).toBeNull();
+    expect(readEmployeeToolPolicyRequest("?tab=employee-tools")).toEqual({ kind: "none" });
+    expect(readEmployeeToolPolicyRequest("?employee=")).toEqual({ kind: "invalid" });
+    expect(readEmployeeToolPolicyRequest("?employee=a&employee=b")).toEqual({ kind: "invalid" });
   });
 });

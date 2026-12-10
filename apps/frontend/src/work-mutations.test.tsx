@@ -54,7 +54,10 @@ it("rolls back and surfaces the error when update fails", async () => {
   });
   expect(out).toBeNull();
   expect(result.current.tasks[0]?.status).toBe("queued");
-  expect(result.current.error).toBe("nope");
+  expect(result.current.error).toBeNull();
+  expect(result.current.mutationError).toBe("nope");
+  await act(async () => { await result.current.reload(); });
+  expect(result.current.mutationError).toBeNull();
 });
 
 it("creates a task and swaps the placeholder for the server row", async () => {
@@ -130,7 +133,8 @@ it("appends a comment optimistically and removes it if posting fails", async () 
     await pending;
   });
   expect(result.current.tasks[0]?.activity).toBeUndefined();
-  expect(result.current.error).toBe("Comment rejected.");
-  act(() => result.current.dismissError());
   expect(result.current.error).toBeNull();
+  expect(result.current.mutationError).toBe("Comment rejected.");
+  act(() => result.current.dismissError());
+  expect(result.current.mutationError).toBeNull();
 });

@@ -177,6 +177,15 @@ describe("connect app card", () => {
     expect(fetcher.mock.calls.every((call) => !String(call[0]).includes("/answer"))).toBe(true);
   });
 
+  it("links to the paused employee's app grants without leaving the paused run", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, provider: "openconnector", configured: true, connections: [] })));
+    render(<UiBlockCard {...props} block={connectApp} />);
+    const link = await screen.findByRole("link", { name: /Review this employee's app grants in Tool policy/ });
+    expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools&employee=employee-one");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
   it("resumes the paused call and reports the approval it now needs", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "openconnector", configured: true,

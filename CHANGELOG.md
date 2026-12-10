@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Managers can revoke one of their own shared-account grants from the employee page after confirming. The new `POST /api/workspace-integrations/grants/:grantId/revoke` checks the grant's id and version, so a grant that changed answers 409 and nothing is revoked. The MCP section also says whether a granted tool is Off, on an unhealthy server or unreviewed, and a paused run's Connect card links to the employee's app grants.
 - The employee page's Tools tab lists the reviewed MCP tools already granted to
   that employee with server, tool, resource field, exact resources, level and
   state (ready, not in profile, needs review, unavailable). "Assign MCP tools"

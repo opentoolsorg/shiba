@@ -74,12 +74,13 @@ without sending, posting, deploying or changing an external system.
 - An employee's open question on a run appears in Needs you and on that run in
   Work ("Question for you"). The owner answers it from the Work task panel;
   answering never approves execution or publication.
-- A workspace task can name a reviewer. Once it has one, only that reviewer or
-  a workspace owner or admin can mark it done (from any status, by edit, board
-  move or create), cancel it from review, or change the reviewer; other members
-  get a 403, the Done choice is not offered to them, and they can still edit
-  every other field. On an in-review
-  task the named reviewer sees Approve (task becomes done) and Send back (a
+- A workspace task can name a workspace member or an employee as its reviewer.
+  With a reviewer assigned, only that reviewer or a workspace owner or admin
+  can mark the task done, cancel it from review, or change or clear the
+  reviewer. Marking a task without a reviewer done still works as before.
+  Assigning yourself as reviewer and marking the task done in one write returns
+  409; assign the reviewer first. On an in-review task the named human reviewer
+  sees Approve (task becomes done) and Send back (a
   reason is required; task returns to in progress). Each decision writes one
   activity entry naming who decided. A decision moves the task only: it starts
   no run and grants no publication, access or sandbox. Needs you in the Work
