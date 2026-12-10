@@ -8,8 +8,8 @@
   "scripts": {
     "build": "pnpm run clean && tsc -p tsconfig.json --noEmit && pnpm run bundle:shell && pnpm run bundle:pages && node scripts/copy-static.cts",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "bundle:shell": "esbuild src/main.ts src/preload.ts src/local-browser-preload.ts --bundle --platform=node --format=cjs --target=node22 --outdir=dist --external:electron --external:electron-updater",
-    "bundle:pages": "esbuild src/setup.ts src/local-browser-ui.ts --bundle --format=iife --target=es2022 --outdir=dist",
+    "bundle:shell": "esbuild src/main.ts src/preload.ts src/local-browser-preload.ts src/capture-preload.ts --bundle --platform=node --format=cjs --target=node22 --outdir=dist --external:electron --external:electron-updater",
+    "bundle:pages": "esbuild src/setup.ts src/local-browser-ui.ts src/capture-ui.ts --bundle --format=iife --target=es2022 --outdir=dist",
     "start": "pnpm build && electron .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint src",
