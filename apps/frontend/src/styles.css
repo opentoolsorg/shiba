@@ -350,6 +350,10 @@ select:focus-visible,
 .agent-template-card > div:last-child { padding-top: 14px; border-top: 1px solid var(--border-1); margin-top: 18px; gap: 6px; }
 .agent-template-card button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: var(--radius-md); font-size: 12px; padding-inline: 10px; }
 .agent-template-card button:nth-child(3) { border: 0; padding-inline: 0; min-height: 32px; color: var(--muted-foreground-1); text-decoration: underline; text-underline-offset: 4px; }
+@media (pointer: coarse) {
+  /* Quiet actions still need a full touch target. */
+  .agent-template-card button:nth-child(3) { min-height: 44px; }
+}
 .agent-panel-empty { padding: 32px 12px; text-align: center; }
 .agent-panel-empty .agent-avatar { display: flex; margin: 0 auto 16px; }
 .agent-panel-empty h3 { font-size: 14px; font-weight: 600; }
