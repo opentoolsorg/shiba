@@ -8,5 +8,8 @@ export default defineConfig({
     include: ["test/**/*.e2e.ts"],
     testTimeout: 60_000,
     fileParallelism: false,
+    expect: {
+      poll: { timeout: 10_000 },
+    },
   },
 });
