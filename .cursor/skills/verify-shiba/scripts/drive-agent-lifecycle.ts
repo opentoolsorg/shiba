@@ -66,9 +66,10 @@ async function cardAction(action) {
   await page.getByRole("button", { name: `More actions for ${name}`, exact: true }).click();
   await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
-/** An employee's threads are listed on its profile. */
+/** An employee's threads are listed in the Work section of its page. */
 async function profileThreads() {
-  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
+  await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
+  await page.getByRole("link", { name: "Work", exact: true }).click();
   return page.getByRole("list", { name: `${name} threads`, exact: true });
 }
 async function directory(archived = false) {

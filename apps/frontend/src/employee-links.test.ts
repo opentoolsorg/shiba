@@ -77,6 +77,16 @@ describe("employee link selector", () => {
     expect(employeeLinkHref({ employeeId, workspaceId: "personal" })).toBeNull();
   });
 
+  it("reads an optional section and ignores one it does not know", () => {
+    expect(readEmployeeLink(`?employee=${employeeId}&section=work`)).toEqual({ employeeId, workspaceId: null, section: "work" });
+    expect(readEmployeeLink(`?employee=${employeeId}&workspace=${workspaceId}&section=access`)).toEqual({ employeeId, workspaceId, section: "access" });
+    for (const search of [`?employee=${employeeId}&section=memory`, `?employee=${employeeId}&section=`, `?employee=${employeeId}&section=work&section=tools`]) {
+      expect(readEmployeeLink(search)).toEqual({ employeeId, workspaceId: null });
+    }
+    expect(employeeLinkHref({ employeeId, workspaceId, section: "tools" })).toBe(`/custom-agents/?employee=${employeeId}&workspace=${workspaceId}&section=tools`);
+    expect(employeeLinkHref({ employeeId, workspaceId: null, section: "profile" })).toBe(`/custom-agents/?employee=${employeeId}`);
+  });
+
   it("is not mistaken for a malformed room link", () => {
     expect(readRoomLink(`?employee=${employeeId}&workspace=${workspaceId}`)).toBeNull();
     expect(readRoomLink(`?workspace=${workspaceId}`)).toBe("invalid");
@@ -165,6 +175,22 @@ describe("employee link route", () => {
     });
     expect(result.current.link).toBeNull();
     expect(value.selectWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("changes section in place: the entry is replaced, so Back still returns to the roster", () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const value = directory(workspaceId);
+    const { result } = renderHook(() => useEmployeeLinkRoute(actor, value));
+    act(() => result.current.open(employeeId));
+    const before = window.history.length;
+    act(() => result.current.selectSection("work"));
+    expect(window.location.pathname + window.location.search).toBe(`/custom-agents/?employee=${employeeId}&workspace=${workspaceId}&section=work`);
+    expect(window.history.length).toBe(before);
+    expect(result.current.link).toEqual({ employeeId, workspaceId, section: "work" });
+    expect(value.selectWorkspace).not.toHaveBeenCalled();
+    act(() => result.current.close());
+    expect(window.location.search).toBe("");
+    expect(result.current.link).toBeNull();
   });
 
   it("does not open an id the server never mints", () => {

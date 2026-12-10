@@ -101,8 +101,9 @@ try {
 
   await page.reload();
   await openAppView(page, "Roster");
-  // An employee's threads are listed on its profile.
-  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
+  // An employee's threads are listed in the Work section of its page.
+  await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
+  await page.getByRole("link", { name: "Work", exact: true }).click();
   await page.getByRole("list", { name: `${name} threads`, exact: true }).getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);
   await page.getByRole("button", { name: "Rename thread", exact: true }).waitFor();
@@ -136,7 +137,8 @@ try {
   passed("Switching to the protected default session clears the bot; returning restores it");
 
   await openAgentsDirectory();
-  await page.getByRole("button", { name: `View profile ${name}`, exact: true }).click();
+  await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
+  await page.getByRole("link", { name: "Work", exact: true }).click();
   const botThreads = page.getByRole("list", { name: `${name} threads`, exact: true });
   await botThreads.getByRole("button").filter({ hasText: renamed }).click();
   await assertThreadProfile(name);

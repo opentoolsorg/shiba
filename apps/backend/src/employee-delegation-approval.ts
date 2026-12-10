@@ -8,6 +8,7 @@ import {
 } from "./employee-tool-store.js";
 
 export const EMPLOYEE_DELEGATION_APPROVAL_TTL_MS = 15 * 60_000;
+export const EMPLOYEE_DELEGATION_REJECTION_COOLDOWN_MS = 10 * 60_000;
 const DELEGATION_CONNECTION_ID = "employee-delegation";
 const DELEGATION_POLICY_VERSION = "delegation:1";
 
@@ -57,7 +58,8 @@ export interface EmployeeDelegationApprovalState {
 
 /**
  * Looks up the approval for one exact request and opens a pending one when none is live.
- * A denied or expired record is never reused: asking again raises a fresh approval.
+ * An expired record is never reused. A rejected request is not asked again for the cooldown, so a model
+ * cannot make a person reject the same request repeatedly; a changed request is a different request.
  */
 export async function resolveEmployeeDelegationApproval(env: AuditEnv, request: EmployeeDelegationRequest, now = Date.now()): Promise<EmployeeDelegationApprovalState> {
   const payload = approvalPayload(request);
@@ -70,6 +72,7 @@ export async function resolveEmployeeDelegationApproval(env: AuditEnv, request: 
   });
   if (saved?.status === "approved" && saved.decidedBy === request.actorId) return { state: "approved", approvalId: saved.approvalId };
   if (saved?.status === "pending") return { state: "pending", approvalId: saved.approvalId };
+  if (saved?.status === "denied" && saved.decidedAt !== undefined && now - saved.decidedAt < EMPLOYEE_DELEGATION_REJECTION_COOLDOWN_MS) return { state: "denied", approvalId: saved.approvalId };
   const opened = await requestEmployeeActionApproval(env, {
     orgId: request.orgId, employeeId: request.asker.employeeId, employeeVersion: request.asker.employeeVersion, actorId: request.actorId,
     executionContextId, connectionId: DELEGATION_CONNECTION_ID, connectionGeneration: 0,

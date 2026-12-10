@@ -139,8 +139,8 @@ await context.route("**/*", async (route) => {
   else if (/\/runs$/.test(url.pathname)) body = { runs };
   else if (/\/runs\/ux-/.test(url.pathname)) body = { run: runs.find((run) => url.pathname.endsWith(run.runId)) };
   else if (url.pathname === "/api/custom-agents") body = { agents: [
-    { id: "ux-employee", slug: "ux-employee", version: 1, config: { name: "Fixture employee", instructions: "Fixture instructions only", harness: "opencode" } },
-    { id: "ux-long-employee", slug: "ux-long-employee", version: 1, config: { name: longEmployee, instructions: "Fixture instructions only", harness: "opencode" } },
+    { id: "cag-aaaaaaaaaaaaaaaaaaaaaaaa", slug: "ux-employee", version: 1, config: { name: "Fixture employee", instructions: "Fixture instructions only", harness: "opencode" } },
+    { id: "cag-bbbbbbbbbbbbbbbbbbbbbbbb", slug: "ux-long-employee", version: 1, config: { name: longEmployee, instructions: "Fixture instructions only", harness: "opencode" } },
   ] };
   else if (url.pathname === "/api/automations") body = { automations: [{ id: automationId, name: "Release readiness review", prompt: "Review the fixture.", enabled: true, repoUrl: "https://github.com/fixture/example-release-readiness", runCount: 1, triggers: [{ kind: "manual" }, { kind: "schedule", cron: "0 9 * * 1-5", timezone: "UTC" }, { kind: "github" }] }] };
   else if (url.pathname === "/api/outputs") body = { items: artifacts };
@@ -359,21 +359,24 @@ try {
     await runDrawer.getByRole("link", { name: "Download deliverables/brief.md", exact: true }).waitFor();
     await page.screenshot({ path: path.join(output, "chat-approval-to-run-output-fixture.png") });
   });
-  await check("saved employee search and profile preserve read-only focus flow", async () => {
+  await check("saved employee search and employee page keep a real address and read-only focus flow", async () => {
     await open("/custom-agents/");
     const search = page.getByRole("searchbox", { name: "Search employees", exact: true });
-    const profile = page.getByRole("button", { name: "View profile Fixture employee", exact: true });
+    const profile = page.getByRole("link", { name: "Fixture employee", exact: true });
     await profile.waitFor();
     await search.fill("does-not-match-ux-fixture");
     assert.equal(await profile.count(), 0);
     await search.fill("Fixture");
     await profile.click();
-    const overview = page.getByRole("region", { name: "Fixture employee overview", exact: true });
-    await overview.waitFor();
-    assert(await overview.evaluate((node) => node === document.activeElement));
+    const heading = page.getByRole("heading", { level: 1, name: "Fixture employee", exact: true });
+    await heading.waitFor();
+    assert(await heading.evaluate((node) => node === document.activeElement));
+    assert.match(page.url(), /\?employee=cag-a{24}$/);
     await page.screenshot({ path: path.join(output, "employee-profile-desktop.png") });
-    await page.getByRole("button", { name: "Close profile", exact: true }).click();
-    assert(await profile.evaluate((node) => node === document.activeElement));
+    await page.getByRole("link", { name: "Work", exact: true }).click();
+    assert.match(page.url(), /section=work$/);
+    await page.getByRole("button", { name: "Back to employees", exact: true }).click();
+    await profile.waitFor();
   });
   await check("Knowledge shortcuts retain unsaved source text and keyboard focus", async () => {
     await open("/memory/");
@@ -513,7 +516,7 @@ try {
   });
   await check("responsive Employees profile stays inside its card and scroll region at 320px", async () => {
     await open("/custom-agents/");
-    const profile = page.getByRole("button", { name: `View profile ${longEmployee}`, exact: true });
+    const profile = page.getByRole("link", { name: longEmployee, exact: true });
     await horizontallyFits(profile);
     await profile.click();
     assert(await page.evaluate(() => window.scrollY === 0 && document.documentElement.scrollHeight <= innerHeight));

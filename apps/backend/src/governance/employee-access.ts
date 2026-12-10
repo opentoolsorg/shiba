@@ -2,7 +2,7 @@ import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAcces
 import type { Env } from "../env.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { getTeamWorkspaceMembership, TeamWorkspaceError } from "../team-workspaces-store.js";
-import { getCustomAgentById } from "../custom-agents-store.js";
+import { getCustomAgentById, getCustomAgentBySlug } from "../custom-agents-store.js";
 import { randomHex } from "../mailbox-store.js";
 import { GovernanceError, hashOpaqueToken, listActiveGroupIdsForUser } from "./governance-store.js";
 
@@ -30,8 +30,9 @@ export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string,
   });
   if (!membership) return "none";
   if (membership.role === "owner" || membership.role === "admin") return "manage";
-  const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL`)
-    .bind(`team:${workspaceId}`, employeeId, employeeId).first<{ id: string }>();
+  const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
+    ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
+    .bind(`team:${workspaceId}`, employeeId, employeeId, employeeId).first<{ id: string }>();
   employeeId = profile?.id ?? employeeId;
   const grants = await listEmployeeAccess(env, workspaceId, employeeId);
   const direct = grants.find((grant) => grant.principalKind === "user" && grant.principalId === membership.userId);
@@ -59,8 +60,9 @@ export async function filterEmployeesByAccess<T>(
     const ref = reference(item);
     if (ref === null) return true;
     const key = ref.startsWith("agent:") ? ref.slice(6) : ref;
-    const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL`)
-      .bind(`team:${scope.workspaceId}`, key, key).first<{ id: string }>();
+    const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL
+      ORDER BY (id=?) DESC, (archived_at IS NULL) DESC, id LIMIT 1`)
+      .bind(`team:${scope.workspaceId}`, key, key, key).first<{ id: string }>();
     if (!profile) return false;
     return rank[await resolveEmployeeAccess(env, scope.workspaceId, profile.id, scope.userId)] >= rank[required];
   }));
@@ -107,4 +109,14 @@ export async function setEmployeeAccess(env: AccessEnv, workspaceId: string, emp
     env.AGENT_AUDIT.prepare(`INSERT INTO audit_log (id,ts,principal,tool,args_hash,outcome,detail) VALUES (?,?,?,?,?,?,?)`)
       .bind(`aud-${randomHex(16)}`, Date.now(), actorId, "employee.access.changed", await hashOpaqueToken(detail), "ok", detail),
   ]);
+}
+
+/** The employee id behind `agent:<id or slug>` when the member may chat with it; null for any other owner, a missing or archived employee, or lower access. */
+export async function resolveChatEmployeeId(env: AccessEnv, workspaceId: string, userId: string, ownerRef: string | null | undefined): Promise<string | null> {
+  if (!ownerRef?.startsWith("agent:") || !env.AGENT_AUDIT) return null;
+  const key = ownerRef.slice("agent:".length);
+  const orgId = `team:${workspaceId}`;
+  const employee = await getCustomAgentById({ AGENT_AUDIT: env.AGENT_AUDIT }, orgId, key) ?? await getCustomAgentBySlug({ AGENT_AUDIT: env.AGENT_AUDIT }, orgId, key);
+  if (!employee) return null;
+  return rank[await resolveEmployeeAccess(env, workspaceId, employee.id, userId)] >= rank.chat ? employee.id : null;
 }

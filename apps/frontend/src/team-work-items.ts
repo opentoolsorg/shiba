@@ -46,6 +46,8 @@ export interface TeamWorkItem {
   archived?: boolean;
   /** Server projection: the viewer is a workspace owner or admin. */
   viewerIsAdmin?: boolean;
+  /** Server projection: the owner is an employee this viewer may chat with. Never inferred client-side. */
+  ownerConversation?: { ownerId: string; employeeId: string };
 }
 
 export type TeamWorkPriority = "none" | "low" | "medium" | "high" | "urgent";
@@ -79,6 +81,12 @@ export function teamWorkNeedsViewer(task: TeamWorkItem): boolean {
 /** Mirrors the server rule: a reviewed task is marked done only by its reviewer or a workspace admin. */
 export function teamWorkViewerMayComplete(task: TeamWorkItem, currentActorId?: string): boolean {
   return !task.reviewerId || task.viewerIsAdmin === true || task.reviewerId === currentActorId;
+}
+
+/** The employee to open, only while the owner still matches what the server authorized. */
+export function teamWorkOwnerConversationEmployeeId(task: TeamWorkItem): string | null {
+  const link = task.ownerConversation;
+  return link && task.ownerId === link.ownerId ? link.employeeId : null;
 }
 
 export type TeamWorkNeedsReason = "approval" | "review" | "blocked";

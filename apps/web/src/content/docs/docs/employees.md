@@ -27,7 +27,7 @@ Use an available [employee template](/docs/templates/) or write custom instructi
 ## Create your employee
 
 1. Open **Agents** and choose a role or start with your own instructions.
-2. Give it a name and unique slug, the short identifier used by Shiba.
+2. Give it a name and unique slug, the short identifier used by Shiba. A slug cannot look like an employee ID (`cag-` followed by 24 hexadecimal characters).
 3. Describe its responsibilities, source requirements, and what it should leave for your review.
 4. Choose an available **Model connection** and review the run settings. A default GitHub repository is optional.
 5. Check **Required deliverables**, the files you expect returned, then select **Create bot**.
@@ -54,7 +54,7 @@ Connect only what the job needs, check the account and resources being shared, a
 
 Return to an employee's card and open a conversation under **Threads started with this bot**. Continue there for revisions, or launch a new thread for unrelated work.
 
-Each employee's page has its own address. Select **Open** on the card, then copy the link from your browser to return to that employee later or share it with a teammate. The link opens only for people who can already see that employee in the same workspace; anyone else sees that the employee is unavailable. A link never grants access.
+Each employee has one page with its own address. Select the employee's name or **Open** on its card, then copy the link from your browser to return later or share it with a teammate. The page has five sections, each with its own address: **Profile** (role, instructions, model, repository), **Work** (threads, queued team work, recent runs), **Goals**, **Tools** and **Access**. **Chat**, **Edit profile** and **Edit avatar** sit at the top of the page. The link opens only for people who can already see that employee in the same workspace; anyone else sees that the employee is unavailable. An archived employee opens read-only, and a manager can restore it from the page. Each card and the page header show a status: **Working**, **Needs you** (a conversation or shared task waiting for approval), or **No active work** with when the employee was last active. In your personal workspace the status comes from the employee's conversations; in a team workspace it comes from the workspace's shared tasks. It says what is in progress, not whether the employee is available, and shows **Status unavailable** when the source cannot be read. **Profile** shows the full instructions with the version and when it was last updated; people who can edit the employee get an **Edit instructions** button. A link never grants access.
 
 Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
 

@@ -207,8 +207,10 @@ export function botLibraryFileIds(config: Pick<CustomAgentConfig, "libraryFileId
   return [...new Set(ids)].slice(0, MAX_BOT_LIBRARY_FILES);
 }
 
+const CUSTOM_AGENT_ID_SHAPE = /^cag-[0-9a-f]{24}$/;
+
 export function sanitizeCustomAgentSlug(raw: string): string | null {
   const slug = raw.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-  if (!slug || slug.length > 48) return null;
+  if (!slug || slug.length > 48 || CUSTOM_AGENT_ID_SHAPE.test(slug)) return null;
   return slug;
 }

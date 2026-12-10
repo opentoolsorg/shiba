@@ -110,6 +110,18 @@ access to both the asker and the target employee. Every refusal (other
 member, other workspace, lost access, missing or malformed id) is the same 404
 body. The child runtime object serves only `delegation:` conversations.
 
+In the employee chat (`BotRuntimeChat`, `DelegationExchangeCard`) each
+delegation reads "A asked B" with its task, status, hop, and the inherited
+permission list; "Open exchange" reads the route above on demand, so it works
+after a reload and shows nothing to anyone who is refused. The read is
+dropped if the card closes or the employee, conversation or workspace changes
+first, and the server's asker and target names win over current names. In a
+room, a handoff's chain (`collab/handoff-chain.ts`) lists each hop as a person
+or employee in the order sent, with its status, a marker when earlier handoffs
+fall outside the list, and the handoffs left in the room task (the smaller of
+the shared root budget and the depth still allowed); every handoff is still
+sent by a person.
+
 Team employee access requires a verified workspace email. A non-email
 principal cannot match a workspace member and receives the same 404 as
 a caller with no employee access on routes that enforce this policy.
@@ -124,7 +136,7 @@ a caller with no employee access on routes that enforce this policy.
 | **Goal planning ledger** | `apps/backend/src/employee-goals-store.ts`, `employee-goals-routes.ts`, `role-journey-contracts.ts`, `apps/frontend/src/components/EmployeeGoalsPanel.tsx` | Workspace-scoped employee goals, immutable plan versions, links to execution/lineage, honest readiness explanation, and a narrow personal artifact-workspace execution request path. That path only mints the ordinary frozen approval and records lineage; it performs no execution, publication, or permission grants itself. |
 | **Work orchestration** | `apps/backend/src/agents/orchestrator.ts` | Shared-room conversation, goal/plan/task interpretation, approval queue, delegation, and run lineage. Current implementation `WorkOrchestrator`. |
 | **Run execution control** | `apps/backend/src/agents/opencode-agent.ts`, sandbox/run modules | Structured execution envelope, progress/events, result envelopes. Conceptual Run Execution Agent; current implementation `OpenCodeAgent`. |
-| **Authority and policy** | approvals, workspace/employee access, tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. |
+| **Authority and policy** | approvals, workspace/employee access (`governance/employee-route-auth.ts`), tool policy, funding/receipt modules | Decide whether a run/action is executable, what exact resources it may use, and whether a result may be published. Per-employee access (none, view, chat, manage) is enforced once, before route dispatch, from a path table: every method other than GET on `/api/custom-agents/:id` and its `archive` and `restore` suffixes needs manage, and so does the same path under the `/api/v1/org-agents` and `/api/v1/employees` aliases, because an alias is rewritten after that check. A new alias for an employee route needs its own entry. |
 | **Execution lanes** | sandbox harnesses, artifact workspace, integrations, local daemon, browser/computer sessions | Perform approved work. Lanes share lineage and evidence contracts but have lane-specific runtimes. |
 | **Coordination state** | Durable Object bindings in `apps/backend/wrangler.jsonc` | Serialized live state for conversations, employee runtimes, runs, mailboxes, per-employee email routing, realtime sessions, dispatch, provider auth, and computer/browser sessions. |
 | **Shared domain state** | D1 migrations and query modules | Durable workspace/domain records and relational queries. |

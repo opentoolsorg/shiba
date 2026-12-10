@@ -208,6 +208,25 @@ describe("TaskDetailPanel", () => {
     expect(screen.queryByRole("button", { name: "Open linked conversation" })).toBeNull();
   });
 
+  describe("owner conversation", () => {
+    it("opens the owner's conversation, full width on mobile, without changing the task", () => {
+      const onOpenOwnerConversation = vi.fn();
+      const { onChange } = setup({ onOpenOwnerConversation });
+      const button = screen.getByRole("button", { name: "Open conversation" });
+      expect(button.className).toContain("w-full");
+      expect(button.className).toContain("sm:w-fit");
+      fireEvent.click(button);
+      expect(onOpenOwnerConversation).toHaveBeenCalledOnce();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("renders no link when the caller does not authorize one, and keeps the room link separate", () => {
+      setup({ onOpenConversation: vi.fn(), task: task({ roomId: "room-1" }) });
+      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Open linked conversation" })).toBeDefined();
+    });
+  });
+
   describe("reviewer decision", () => {
     const reviewing = (onDecideReview = vi.fn(async () => {})) => {
       setup({ task: task({ status: "in-review", reviewerId: "human:me" }), onDecideReview });

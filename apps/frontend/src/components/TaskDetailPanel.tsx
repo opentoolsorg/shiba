@@ -43,6 +43,8 @@ export interface TaskDetailPanelProps {
   onReviewDecision?(): void;
   /** Opens the room conversation that owns this task. */
   onOpenConversation?(): void;
+  /** Given only when the owner is an employee the viewer may chat with. Opens that employee with this task's brief; it starts no run. */
+  onOpenOwnerConversation?(): void;
   /** Given only to the named reviewer of an in-review task; rejects when the server refuses the decision. */
   onDecideReview?(decision: TaskReviewDecision): Promise<void>;
   /** False when only the reviewer or an admin may mark this task done; the Done option is then not offered. */
@@ -192,6 +194,7 @@ export function TaskDetailPanel({
   onClose,
   onReviewDecision,
   onOpenConversation,
+  onOpenOwnerConversation,
   onDecideReview,
   canComplete = true,
 }: TaskDetailPanelProps): JSX.Element {
@@ -485,6 +488,11 @@ export function TaskDetailPanel({
             onComment={(text) => onComment?.(text)}
             actorNames={Object.fromEntries(agents.map((agent) => [agent.id, agent.name]))}
           />
+          {onOpenOwnerConversation ? (
+            <button type="button" onClick={onOpenOwnerConversation} className={`${viewButtonClass} w-full sm:w-fit`}>
+              Open conversation
+            </button>
+          ) : null}
           {task.roomId && onOpenConversation ? (
             <button type="button" onClick={onOpenConversation} className={`${viewButtonClass} w-fit`}>
               Open linked conversation
