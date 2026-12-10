@@ -6,7 +6,10 @@
   "main": "dist/main.js",
   "desktopName": "dev.tryshiba.shiba",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-static.cts",
+    "build": "pnpm run clean && tsc -p tsconfig.json --noEmit && pnpm run bundle:shell && pnpm run bundle:pages && node scripts/copy-static.cts",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "bundle:shell": "esbuild src/main.ts src/preload.ts src/local-browser-preload.ts --bundle --platform=node --format=cjs --target=node22 --outdir=dist --external:electron --external:electron-updater",
+    "bundle:pages": "esbuild src/setup.ts src/local-browser-ui.ts --bundle --format=iife --target=es2022 --outdir=dist",
     "start": "pnpm build && electron .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint src",
@@ -16,13 +19,14 @@
     "dist:local": "pnpm dist && ./scripts/adhoc-sign.sh release/mac-arm64/Shiba.app"
   },
   "dependencies": {
-    "@shiba/shared": "workspace:*",
     "electron-updater": "6.8.11"
   },
   "devDependencies": {
+    "@shiba/shared": "workspace:*",
     "@types/node": "^24.13.6",
     "electron": "45.6.2",
     "electron-builder": "26.18.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "playwright-core": "1.65.2",
     "typescript": "catalog:",

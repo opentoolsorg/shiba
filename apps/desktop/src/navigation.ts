@@ -1,4 +1,5 @@
-import { CANONICAL_DASHBOARD_VIEWS, DESKTOP_VIEW_NAMES } from "@shiba/shared";
+import { CANONICAL_DASHBOARD_VIEWS } from "@shiba/shared/dashboard-routes";
+import { DESKTOP_VIEW_NAMES } from "@shiba/shared/desktop-bridge";
 import { hasControlChars } from "./safe-text.js";
 
 export type NavigationDecision = "allow" | "external" | "deny";

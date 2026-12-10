@@ -1,4 +1,5 @@
-import { DESKTOP_VIEW_NAMES, legacyDashboardTarget, type DesktopViewName } from "@shiba/shared";
+import { legacyDashboardTarget } from "@shiba/shared/dashboard-routes";
+import { DESKTOP_VIEW_NAMES, type DesktopViewName } from "@shiba/shared/desktop-bridge";
 
 /** Hosted product the packaged app signs in to when no self-hosted URL is saved. */
 export const HOSTED_ORIGIN = "https://app.tryshiba.dev";

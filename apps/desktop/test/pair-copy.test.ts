@@ -1,6 +1,5 @@
-// The shell cannot import @shiba/shared at runtime (Electron loads plain CJS
-// and shared publishes TypeScript source), so it carries its own copy of the
-// refusal sentences. This test is what keeps the two tables identical.
+// The shell answers only the codes it can emit, so it carries its own subset of
+// the refusal sentences. This test is what keeps the wording identical.
 import { PAIR_FAILURE_MESSAGES } from "@shiba/shared";
 import { describe, expect, it } from "vitest";
 import { PAIR_FAILURE_COPY_TABLE, shellFailure } from "../src/pair-copy.js";

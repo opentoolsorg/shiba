@@ -1,8 +1,8 @@
 /**
- * The shell's own copy for the failures its IPC answers can produce. It cannot
- * import the shared table (Electron's main process loads plain CJS, and
- * @shiba/shared publishes TypeScript source), so test/pair-copy.test.ts locks
- * these strings to PAIR_FAILURE_MESSAGES in one pass.
+ * The shell's own copy for the failures its IPC answers can produce. The subset
+ * is deliberately narrower than the shared table (the shell emits only these
+ * codes), so test/pair-copy.test.ts locks the wording to PAIR_FAILURE_MESSAGES
+ * in one pass.
  */
 import type { PairFailureCode, PairResult } from "@shiba/shared";
 
