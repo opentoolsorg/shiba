@@ -39,7 +39,7 @@ async function fixture(withEvents = false) {
       body: body === undefined ? undefined : JSON.stringify(body),
     }), env);
     if (!response) throw new Error("Expected the Work route to handle this request.");
-    return { status: response.status, body: await response.json() as { task: TeamWorkItemDto; tasks: TeamWorkItemDto[]; error?: string } };
+    return { status: response.status, body: await response.json() as { task: TeamWorkItemDto; tasks: TeamWorkItemDto[]; reviewerCandidates: Array<{ id: string; name: string }>; error?: string } };
   };
   const create = async (title = "Draft launch notes") => {
     const created = await send("POST", "", { title });
@@ -66,6 +66,23 @@ describe("writable shared Work tasks", () => {
     }
     await f.send("POST", `/${task.id}/archive`, {});
     expect(f.frames.at(-1)?.payload.task).toMatchObject({ id: task.id, archived: true, version: 3 });
+  });
+
+  it("assigns a workspace human as owner from the same candidate list reviewers use", async () => {
+    const f = await fixture();
+    const task = await f.create();
+    const listed = await f.send("GET");
+    expect(listed.body.reviewerCandidates).toContainEqual({ id: humanActorId(MEMBER), name: MEMBER });
+    expect(listed.body.reviewerCandidates).toContainEqual({ id: humanActorId(OWNER), name: OWNER });
+
+    const assigned = await f.send("PATCH", `/${task.id}`, { patch: { ownerId: humanActorId(OWNER) } });
+    expect(assigned.status).toBe(200);
+    expect(assigned.body.task).toMatchObject({ ownerId: humanActorId(OWNER), assigneeActorId: humanActorId(OWNER), assigneeUserId: OWNER, assigneeKind: "human", status: "todo" });
+    expect(assigned.body.task.runId).toBeUndefined();
+    expect(assigned.body.task.approvalRequired).not.toBe(true);
+
+    const stored = (await f.send("GET")).body.tasks.find((item) => item.id === task.id);
+    expect(stored?.ownerId).toBe(humanActorId(OWNER));
   });
 
   it("keeps committed writes successful when realtime publication fails", async () => {

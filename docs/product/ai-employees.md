@@ -74,6 +74,10 @@ without sending, posting, deploying or changing an external system.
 - An employee's open question on a run appears in Needs you and on that run in
   Work ("Question for you"). The owner answers it from the Work task panel;
   answering never approves execution or publication.
+- A workspace task can name a workspace member or an employee as its owner.
+  Choosing an owner records who intends to do the work; it starts no run,
+  approval, sandbox or notification, and a person outside the workspace is
+  refused.
 - A workspace task can name a workspace member or an employee as its reviewer.
   With a reviewer assigned, only that reviewer or a workspace owner or admin
   can mark the task done, cancel it from review, or change or clear the

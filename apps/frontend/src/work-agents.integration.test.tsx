@@ -48,6 +48,7 @@ function fakeWorkBackend() {
         assigneeKind: "human",
         status: "todo",
         priority: "medium",
+        ownerId: body.ownerId,
         reviewerId: body.reviewerId,
         updatedAt: ++clock,
         activity: [{ id: `a-${seq}`, at: Date.now(), kind: "created", text: "created this task" }],
@@ -228,6 +229,28 @@ describe("Work flow", () => {
     fireEvent.change(reviewer, { target: { value: "" } });
     await waitFor(() => expect(fetcher.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]?.body).toBe('{"patch":{"reviewerId":null}}'));
     expect(reviewer.value).toBe("");
+  });
+
+  it("offers workspace humans as owners in quick-add and the detail panel", async () => {
+    const { store } = fakeWorkBackend();
+    render(<WorkHarness />);
+    await screen.findByText("No tasks yet");
+    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    const quickOwner = screen.getByLabelText("Assignee");
+    expect(within(quickOwner).getByRole("option", { name: "Coder" })).toBeTruthy();
+    expect(within(quickOwner).getByRole("option", { name: "reviewer@example.test" })).toBeTruthy();
+    fireEvent.change(quickOwner, { target: { value: "human:reviewer@example.test" } });
+    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    fireEvent.change(input, { target: { value: "Launch owner" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(store.get(TASK)?.ownerId).toBe("human:reviewer@example.test"));
+    const list = await screen.findByRole("list", { name: "Todo" });
+    fireEvent.click(within(list).getByRole("button", { name: /^Launch owner/ }));
+    const owner = detail().getByLabelText("Owner") as HTMLSelectElement;
+    expect(owner.selectedOptions[0]?.textContent).toBe("reviewer@example.test");
+    expect(within(owner).getByRole("option", { name: "reviewer@example.test" })).toBeTruthy();
+    fireEvent.change(owner, { target: { value: "agent-1" } });
+    await waitFor(() => expect(store.get(TASK)?.ownerId).toBe("agent-1"));
   });
 
   it("rolls back a stale-permission 403 without blanking Work or closing the selected task", async () => {

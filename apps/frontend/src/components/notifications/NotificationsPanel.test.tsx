@@ -55,4 +55,30 @@ describe("NotificationsPanel", () => {
       );
     });
   });
+
+  it("closes on outside pointer activation", async () => {
+    render(<NotificationsPanel workspaceId="ws_test" />);
+
+    fireEvent.click(await screen.findByLabelText(/Notifications/));
+    await screen.findByRole("dialog", { name: "Workspace notifications" });
+
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Workspace notifications" })).toBeNull());
+  });
+
+  it("does not show successful empty copy when notifications fail to load", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "backend down" }, { status: 500 })),
+    );
+    render(<NotificationsPanel workspaceId="ws_test" />);
+
+    fireEvent.click(screen.getByLabelText("Notifications"));
+
+    await screen.findByRole("alert");
+    expect(screen.getByText("backend down")).toBeTruthy();
+    expect(screen.queryByText("No notifications yet.")).toBeNull();
+  });
 });
