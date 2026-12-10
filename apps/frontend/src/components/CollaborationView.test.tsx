@@ -1393,7 +1393,7 @@ it("shows reloaded human instructions and frozen context, then removes them when
   render(<CollaborationView />);
   fireEvent.click(await screen.findByRole("tab", { name: "Work" }));
   expect(screen.getByLabelText("Assignment instructions").textContent).toBe("Prepare the checklist by Friday.");
-  expect(screen.getByText("Assigned to Member")).toBeTruthy();
+  expect(screen.getByText("Assigned to Member (member@example.test)")).toBeTruthy();
   expect(screen.getByText(/Requested by owner@example.test · 0 messages · 1 notes/)).toBeTruthy();
   expect(screen.getByText(/Frozen note from human:owner@example.test/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
@@ -1797,12 +1797,27 @@ it("starts a live DM from a member profile and opens the DM list", async () => {
   });
   vi.stubGlobal("fetch", fetcher);
   render(<CollaborationView initialRoomId="room-1" />);
-  await screen.findByRole("button", { name: "Message Peer" });
-  fireEvent.click(screen.getByRole("button", { name: "Message Peer" }));
+  await screen.findByRole("button", { name: "Message Peer (peer@example.test)" });
+  fireEvent.click(screen.getByRole("button", { name: "Message Peer (peer@example.test)" }));
   await screen.findByRole("heading", { name: "Peer DM" });
   expect(screen.getByRole("radio", { name: /DMs/ }).getAttribute("aria-checked")).toBe("true");
   const call = fetcher.mock.calls.find(([path, init]) => path === "/api/collaboration/dms" && init?.method === "POST");
   expect(JSON.parse(String(call?.[1]?.body))).toEqual({ userId: peer.userId });
+});
+
+it("shows each human member's verified account id beside a self-chosen display name", async () => {
+  const lookalike = { actorId: "human:impostor@example.test", userId: "impostor@example.test", displayName: "Member", actorKind: "human", role: "member", status: "active" };
+  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path.startsWith("/api/collaboration/rooms?") || path === "/api/collaboration/rooms") return Response.json({ rooms: [roomDetail.room] });
+    if (path === "/api/collaboration/rooms/room-1") return Response.json({ ...roomDetail, members: [...roomDetail.members, lookalike] });
+    return Response.json({ agents: [], computers: [] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<CollaborationView initialRoomId="room-1" />);
+  await screen.findByRole("button", { name: "Message Member (impostor@example.test)" });
+  expect(screen.getByText("impostor@example.test")).toBeTruthy();
+  expect(screen.getByText("member@example.test")).toBeTruthy();
 });
 
 it("attributes a handoff and takes it back through the existing cancellation action", async () => {
@@ -1821,7 +1836,7 @@ it("attributes a handoff and takes it back through the existing cancellation act
   render(<CollaborationView initialRoomId="room-1" />);
   await screen.findByRole("heading", { name: "Shared room" });
   fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-  expect(screen.getByText("Member handed to @Writer")).toBeTruthy();
+  expect(screen.getByText("Member (member@example.test) handed to @Writer")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Take it back" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Take it back" })).toBeNull());
   expect(cancelled).toBe(true);

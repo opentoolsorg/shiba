@@ -53,7 +53,7 @@ describe("EmployeePage", () => {
     expect(screen.getByRole("complementary", { name: "Boundaries" })).toBeTruthy();
   });
 
-  it("shows a human manager's directory name, never their account id", () => {
+  it("shows a human manager's directory name beside their verified account id", () => {
     const managerId = "private-account@example.test";
     render(<Page
       employee={{ ...agent, config: { ...agent.config, reportsTo: { kind: "user", userId: managerId } } }}
@@ -61,8 +61,7 @@ describe("EmployeePage", () => {
       workspaceName="Finance team"
       workspaceMembers={[{ workspaceId: teamWorkspace, userId: managerId, role: "member", version: 1, joinedAt: 1, displayName: "Sam Chen" }]}
     />);
-    expect(within(screen.getByRole("region", { name: "Reporting" })).getByText("Sam Chen")).toBeTruthy();
-    expect(screen.queryByText(managerId)).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Reporting" })).getByText(`Sam Chen (${managerId})`)).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Ownership" })).getByText("Finance team")).toBeTruthy();
   });
 
