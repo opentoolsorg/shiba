@@ -190,9 +190,12 @@ export function Tooltip({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // An open tooltip is the topmost layer; consume the first Escape before
-      // dialog bubble handlers close the surface underneath it.
-      e.preventDefault();
-      e.stopPropagation();
+      // dialog bubble handlers close the surface underneath it. When the
+      // trigger already controls an expanded popup, that popup owns Escape.
+      if (triggerRef.current?.getAttribute("aria-expanded") !== "true") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       hide();
     };
 
