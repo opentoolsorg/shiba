@@ -73,11 +73,10 @@
     "theme:check": "node scripts/generate-theme-tokens.ts --check"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@biomejs/biome": "^2.6.10",
     "@types/node": "^24.13.6",
     "@types/react": "catalog:",
-    "alchemy": "2.0.0-beta.88",
+    "alchemy": "2.0.0-beta.80",
     "effect": "catalog:",
     "eslint": "^9.39.5",
     "jiti": "2.7.0",
