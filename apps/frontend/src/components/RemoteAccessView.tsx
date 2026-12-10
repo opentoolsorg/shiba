@@ -20,7 +20,8 @@ const POLL_MS = 10_000;
 type FleetState =
   | { kind: "loading" }
   | { kind: "disabled" }
-  | { kind: "error"; message: string }
+  | { kind: "restricted" }
+  | { kind: "error"; message: string; computers: ConnectedComputer[] }
   | { kind: "ready"; computers: ConnectedComputer[] };
 
 type Identity = { kind: "checking" } | { kind: "ok"; agent: string } | { kind: "down"; message: string };
@@ -106,17 +107,24 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
 
   const load = useCallback(async () => {
     const seq = loads.next();
-    const apply = (next: FleetState) => {
+    const apply = (next: FleetState | ((prev: FleetState) => FleetState)) => {
       if (mounted.current && loads.isLatest(seq)) setFleet(next);
     };
+    const failed = (message: string) =>
+      apply((prev) => ({
+        kind: "error",
+        message,
+        computers: prev.kind === "ready" || prev.kind === "error" ? prev.computers : [],
+      }));
     try {
       const res = await fetch("/api/computers", { cache: "no-store" });
       if (res.status === 404) return apply({ kind: "disabled" });
-      if (!res.ok) return apply({ kind: "error", message: `GET /api/computers failed with ${res.status}.` });
+      if (res.status === 403) return apply({ kind: "restricted" });
+      if (!res.ok) return failed(`GET /api/computers failed with ${res.status}.`);
       const body = (await res.json()) as { computers?: ConnectedComputer[] };
       apply({ kind: "ready", computers: body.computers ?? [] });
     } catch {
-      apply({ kind: "error", message: "Network error reaching /api/computers." });
+      failed("Network error reaching /api/computers.");
     }
   }, [loads]);
 
@@ -192,6 +200,11 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
       });
       if (!res.ok) throw new Error(`Revoke failed with ${res.status}.`);
       toast(`Revoked ${machine.hostname}`);
+      setFleet((prev) =>
+        prev.kind === "ready" || prev.kind === "error"
+          ? { ...prev, computers: prev.computers.filter((c) => c.machineId !== machine.machineId) }
+          : prev,
+      );
       void load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Revoke failed.");
@@ -203,7 +216,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
     void load();
   }, [load]);
 
-  const computers = fleet.kind === "ready" ? fleet.computers : [];
+  const computers = fleet.kind === "ready" || fleet.kind === "error" ? fleet.computers : [];
   const online = computers.filter((c) => c.status !== "offline").length;
   const sharedItems = inventory.shared.items;
   const browserItems = inventory.browser.items;
@@ -211,7 +224,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
   const skipped = inventory.shared.skipped + inventory.browser.skipped;
   const notices = [inventory.shared.notice, inventory.browser.notice].filter((n): n is string => n !== null);
   const inventoryLoading = inventory.shared.kind === "loading" || inventory.browser.kind === "loading";
-  const pairedSettled = fleet.kind === "ready" || fleet.kind === "disabled";
+  const pairedSettled = fleet.kind === "ready" || fleet.kind === "disabled" || fleet.kind === "restricted";
   const showEmpty = pairedSettled && !inventoryLoading && computers.length === 0 && !hasExtraItems;
   const showList = computers.length > 0 || hasExtraItems;
   const onStop = async (item: Parameters<typeof inventory.stopShared>[0]) => {
@@ -257,7 +270,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
               {pairingBusy ? "Connecting…" : "Connect this computer"}
             </button>
           ) : null}
-          {showConnectCommand ? (
+          {showConnectCommand && fleet.kind !== "restricted" ? (
             <button
               type="button"
               onClick={() => void addComputer()}
@@ -344,6 +357,11 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
             {fleet.kind === "loading" && !hasExtraItems ? (
               <p className="text-xs text-[var(--muted-foreground-1)] py-6 text-center">Loading fleet…</p>
             ) : null}
+            {fleet.kind === "restricted" ? (
+              <p role="note" className="text-xs text-[var(--muted-foreground-1)]">
+                Paired computers are managed by deployment operators and are not listed for your account.
+              </p>
+            ) : null}
             {fleet.kind === "error" ? <LoadErrorState message={fleet.message} onRetry={() => void load()} /> : null}
             {inventory.shared.kind === "error" ? (
               <LoadErrorState message={`Shared computers: ${inventory.shared.message}`} onRetry={inventory.reload} />
@@ -361,17 +379,22 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
               </p>
             ) : null}
             {showEmpty ? (
-
               <div className="flex flex-col items-center justify-center py-10 border border-dashed border-[var(--border-1)] rounded-xl bg-[var(--card)] text-center p-6">
                 <Laptop className="size-8 text-[var(--muted-foreground-1)] mb-2" strokeWidth={1.5} />
                 <h4 className="text-sm font-semibold text-[var(--fg)]">
-                  {fleet.kind === "disabled" ? "Remote access is off on this deployment" : "No computers paired"}
+                  {fleet.kind === "disabled"
+                    ? "Remote access is off on this deployment"
+                    : fleet.kind === "restricted"
+                      ? "No shared computers or browser profiles"
+                      : "No computers paired"}
                 </h4>
                 <p className="text-xs text-[var(--muted-foreground-1)] max-w-sm mt-0.5">
                   {fleet.kind === "disabled" ? (
                     <>
                       Set <code className="font-mono">SHIBA_LOCAL_RUNTIME=1</code> on the Worker to pair local daemons.
                     </>
+                  ) : fleet.kind === "restricted" ? (
+                    "Shared computers and employee browser profiles for the selected workspace appear here."
                   ) : showConnectCommand ? (
                     "Use Add computer to generate a one-time connect command."
                   ) : (

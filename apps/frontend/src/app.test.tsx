@@ -2188,6 +2188,33 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
   });
 
+  it("opens the Computers page inside a team workspace with workspace-scoped reads and an operator-only fleet note", async () => {
+    const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+    window.history.replaceState(null, "", "/remote/");
+    const originalFetch = fetch;
+    const reads: Array<{ path: string; workspace: string | null }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const requested = String(url);
+      const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
+      if (requested === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (requested === "/api/computers") return Response.json({ error: "Deployment operator required." }, { status: 403 });
+      if (requested === "/api/custom-agents" || requested === "/api/collaboration/rooms") {
+        reads.push({ path: requested, workspace: headers.get("X-Shiba-Workspace") });
+        return Response.json(requested === "/api/custom-agents" ? { agents: [] } : { rooms: [] });
+      }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    expect(await screen.findByText(/Paired computers are managed by deployment operators/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add computer" })).toBeNull();
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.filter((read) => read.path === "/api/custom-agents" && read.workspace === id).length).toBeGreaterThan(0);
+  });
+
   it("loads the Library inside a team workspace with the workspace selector", async () => {
     const id = `ws_${"b".repeat(24)}`, actor = "member@example.com";
     window.history.replaceState(null, "", "/memory/?tab=library");

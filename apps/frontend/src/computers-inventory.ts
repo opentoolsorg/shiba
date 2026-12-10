@@ -109,7 +109,7 @@ export async function loadBrowserProfiles(
   scope: InventoryScope,
   signal: AbortSignal,
 ): Promise<SourceState<BrowserProfileItem>> {
-  const listed = await getJson<{ agents?: Array<{ id: string; name?: string; archivedAt?: number }> }>(
+  const listed = await getJson<{ agents?: Array<{ id: string; slug?: string; config?: { name?: string }; archivedAt?: number }> }>(
     "/api/custom-agents",
     scope,
     signal,
@@ -124,7 +124,7 @@ export async function loadBrowserProfiles(
     );
     return (body.profiles ?? []).map((profile) => ({
       employeeId: employee.id,
-      employeeName: employee.name ?? employee.id,
+      employeeName: employee.config?.name ?? employee.slug ?? employee.id,
       origin: profile.origin,
       revision: profile.revision,
       updatedAt: profile.updatedAt,

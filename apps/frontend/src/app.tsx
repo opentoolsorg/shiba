@@ -517,6 +517,7 @@ const AREA_HEADER_VIEWS: readonly MainView[] = [
 /** Views that work inside a team workspace; every other view is personal-only. */
 const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "home",
+  "remote",
   "dashboard",
   "team",
   "work",

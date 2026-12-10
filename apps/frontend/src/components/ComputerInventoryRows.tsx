@@ -76,12 +76,19 @@ export function useComputerInventory({ workspaceId, actorId }: InventoryScope): 
       if (!sharedScope) return;
       const started = scope;
       await stopSharedComputer(sharedScope, item, new AbortController().signal);
-      if (currentScope.current === started) reload();
+      if (currentScope.current !== started) return;
+      setShared((prev) => ({ ...prev, state: { ...prev.state, items: prev.state.items.filter((it) => it.session.id !== item.session.id) } }));
+      reload();
     },
     revokeProfile: async (item) => {
       const started = scope;
       await revokeBrowserProfile({ workspaceId }, item);
-      if (currentScope.current === started) reload();
+      if (currentScope.current !== started) return;
+      setBrowser((prev) => ({
+        ...prev,
+        state: { ...prev.state, items: prev.state.items.filter((it) => it.employeeId !== item.employeeId || it.origin !== item.origin) },
+      }));
+      reload();
     },
   };
 }

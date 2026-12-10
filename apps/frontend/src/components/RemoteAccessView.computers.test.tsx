@@ -36,7 +36,7 @@ function stub(
       if (url.startsWith("/api/whoami")) return Response.json({ agent: "owner" });
       if (url === "/api/computers/revoke") return Response.json({ ok: true });
       if (url.startsWith("/api/computers")) return routes.computers?.() ?? Response.json({ computers: [paired] });
-      if (url === "/api/custom-agents") return routes.agents?.() ?? Response.json({ agents: [{ id: "agent_1", name: "Ada" }] });
+      if (url === "/api/custom-agents") return routes.agents?.() ?? Response.json({ agents: [{ id: "agent_1", slug: "ada", config: { name: "Ada" } }] });
       if (url.includes("/browser-profiles")) {
         if (init?.method === "DELETE") return Response.json({ ok: true, revoked: 1 });
         return (
@@ -218,7 +218,7 @@ describe("Computers list", () => {
         Response.json({
           rooms: Array.from({ length: 30 }, (_, i) => ({ roomId: `room_${String(i).padStart(24, "0")}`, title: `Room ${i}` })),
         }),
-      agents: () => Response.json({ agents: Array.from({ length: 55 }, (_, i) => ({ id: `agent_${i}`, name: `Emp ${i}` })) }),
+      agents: () => Response.json({ agents: Array.from({ length: 55 }, (_, i) => ({ id: `agent_${i}`, slug: `emp-${i}`, config: { name: `Emp ${i}` } })) }),
       state: (url) => {
         const roomId = new URL(url, "http://local").searchParams.get("roomId")!;
         const base = sharedComputerFixture();
@@ -276,20 +276,103 @@ describe("Computers list", () => {
     expect(calls.slice(settled).filter((c) => !c.url.endsWith("/stop"))).toEqual([]);
   });
 
-  it("keeps the rows and shows an error banner when a same-scope reload fails after ready", async () => {
+  it("drops a revoked profile from the list even when the follow-up reload fails", async () => {
     let failing = false;
     stub({
       computers: () => Response.json({ computers: [] }),
-      agents: () => (failing ? new Response(null, { status: 500 }) : Response.json({ agents: [{ id: "agent_1", name: "Ada" }] })),
+      agents: () => (failing ? new Response(null, { status: 500 }) : Response.json({ agents: [{ id: "agent_1", slug: "ada", config: { name: "Ada" } }] })),
     });
     render(<RemoteAccessView workspaceId={scoped.workspaceId} />);
-    await screen.findByLabelText("Browser profile https://portal.example.com for Ada");
+    const row = await screen.findByLabelText("Browser profile https://portal.example.com for Ada");
     failing = true;
-    const row = screen.getByLabelText("Browser profile https://portal.example.com for Ada");
     fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
     fireEvent.click(within(row).getByRole("button", { name: "Confirm revoke" }));
     await screen.findByText(/Browser profiles: GET \/api\/custom-agents failed with 500/);
-    expect(screen.getByLabelText("Browser profile https://portal.example.com for Ada")).toBeTruthy();
+    expect(screen.queryByLabelText("Browser profile https://portal.example.com for Ada")).toBeNull();
+  });
+
+  it("keeps the remaining rows under an error banner when a same-scope reload fails after ready", async () => {
+    let failing = false;
+    stub({
+      computers: () => Response.json({ computers: [] }),
+      agents: () => (failing ? new Response(null, { status: 500 }) : Response.json({ agents: [{ id: "agent_1", slug: "ada", config: { name: "Ada" } }] })),
+      profiles: () =>
+        Response.json({
+          ok: true,
+          profiles: [
+            { origin: "https://portal.example.com", revision: 2, updatedAt: Date.now() },
+            { origin: "https://other.example.com", revision: 1, updatedAt: Date.now() },
+          ],
+        }),
+    });
+    render(<RemoteAccessView workspaceId={scoped.workspaceId} />);
+    const row = await screen.findByLabelText("Browser profile https://portal.example.com for Ada");
+    failing = true;
+    fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm revoke" }));
+    await screen.findByText(/Browser profiles: GET \/api\/custom-agents failed with 500/);
+    expect(screen.getByLabelText("Browser profile https://other.example.com for Ada")).toBeTruthy();
     expect(screen.queryByText(/No computers paired/i)).toBeNull();
+  });
+
+  it("shows a restricted note, not an error, when the deployment fleet is operator-only, and still lists workspace items", async () => {
+    const calls = stub({ computers: () => new Response(JSON.stringify({ error: "Deployment operator required." }), { status: 403 }) });
+    render(<RemoteAccessView {...scoped} />);
+    await screen.findByLabelText("Shared computer in Ops room");
+    expect(screen.getByLabelText("Browser profile https://portal.example.com for Ada")).toBeTruthy();
+    expect(screen.getByText(/Paired computers are managed by deployment operators/)).toBeTruthy();
+    expect(screen.queryByText(/GET \/api\/computers failed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add computer" })).toBeNull();
+    expect(calls.some((c) => c.url === "/api/computers/pairing-token")).toBe(false);
+  });
+
+  it("shows a restricted empty state when nothing is listed for an operator-only member", async () => {
+    stub({
+      computers: () => new Response(null, { status: 403 }),
+      agents: () => Response.json({ agents: [] }),
+      rooms: () => Response.json({ rooms: [] }),
+    });
+    render(<RemoteAccessView {...scoped} />);
+    await screen.findByText("No shared computers or browser profiles");
+    expect(screen.queryByText(/No computers paired/i)).toBeNull();
+  });
+
+  it("keeps the paired machines under the banner when a later fleet poll fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let failing = false;
+      stub({ computers: () => (failing ? new Response(null, { status: 500 }) : Response.json({ computers: [paired] })), agents: () => Response.json({ agents: [] }) });
+      render(<RemoteAccessView />);
+      await screen.findByLabelText("Paired computer studio-mac");
+      failing = true;
+      await vi.advanceTimersByTimeAsync(10_500);
+      await screen.findByText(/GET \/api\/computers failed with 500/);
+      expect(screen.getByLabelText("Paired computer studio-mac")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("removes a revoked paired machine locally even when the follow-up reload fails", async () => {
+    let failing = false;
+    stub({ computers: () => (failing ? new Response(null, { status: 500 }) : Response.json({ computers: [paired] })), agents: () => Response.json({ agents: [] }) });
+    render(<RemoteAccessView />);
+    const row = await screen.findByLabelText("Paired computer studio-mac");
+    failing = true;
+    fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm revoke" }));
+    await screen.findByText(/GET \/api\/computers failed with 500/);
+    expect(screen.queryByLabelText("Paired computer studio-mac")).toBeNull();
+  });
+
+  it("names browser-profile rows from the real response shape (config.name), falling back to the slug", async () => {
+    stub({
+      computers: () => Response.json({ computers: [] }),
+      agents: () => Response.json({ agents: [{ id: "cag_1", slug: "ada-slug", config: { name: "Ada Lovelace" } }, { id: "cag_2", slug: "grace-slug" }] }),
+      profiles: () => Response.json({ ok: true, profiles: [{ origin: "https://a.example.com", revision: 1, updatedAt: Date.now() }] }),
+    });
+    render(<RemoteAccessView workspaceId={scoped.workspaceId} />);
+    expect(await screen.findByLabelText("Browser profile https://a.example.com for Ada Lovelace")).toBeTruthy();
+    expect(screen.getByLabelText("Browser profile https://a.example.com for grace-slug")).toBeTruthy();
   });
 });
