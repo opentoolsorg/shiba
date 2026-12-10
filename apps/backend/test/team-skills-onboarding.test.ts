@@ -328,6 +328,33 @@ describe("member private run-attached drafts", () => {
     expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM extension_skills").get()).toEqual({ count: 0 });
   });
 
+  it("keeps the active version pinned when a demoted member edits a skill they activated as an admin", async () => {
+    const f = await fixture();
+    actor.email = "admin@example.test";
+    const created = await handleSkills(f.request("/api/skills", "POST", { name: "Live checklist", instructions: "Live body" }), f.env);
+    const { id } = (await created!.json() as { skill: { id: string } }).skill;
+    const review = { version: 1, reviewedInstructions: "Live body" };
+    expect((await handleSkills(f.request(`/api/skills/${id}/review`, "POST", review), f.env))?.status).toBe(200);
+    expect((await handleSkills(f.request(`/api/skills/${id}/activate`, "POST", review), f.env))?.status).toBe(200);
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET role='member',version=version+1 WHERE workspace_id=? AND user_id=?").run(f.workspaceId, actor.email);
+
+    const edited = await handleSkills(f.request(`/api/skills/${id}`, "PATCH", { name: "Live checklist", instructions: "Unreviewed body", expectedVersion: 1 }), f.env);
+    expect(edited?.status).toBe(200);
+    expect(await edited!.json()).toMatchObject({ skill: { version: 2, status: "active", activeVersion: 1, instructions: "Unreviewed body" } });
+    expect(f.sqlite.prepare("SELECT version, status, active_version FROM skills WHERE id=?").get(id)).toEqual({ version: 2, status: "active", active_version: 1 });
+    expect(f.sqlite.prepare("SELECT version, instructions FROM skill_versions WHERE skill_id=? ORDER BY version").all(id)).toEqual([{ version: 1, instructions: "Live body" }, { version: 2, instructions: "Unreviewed body" }]);
+    const reviewNew = { version: 2, reviewedInstructions: "Unreviewed body" };
+    expect((await handleSkills(f.request(`/api/skills/${id}/review`, "POST", reviewNew), f.env))?.status).toBe(403);
+    expect((await handleSkills(f.request(`/api/skills/${id}/activate`, "POST", reviewNew), f.env))?.status).toBe(403);
+
+    actor.email = "member@example.test";
+    const listed = await (await handleSkills(f.request("/api/skills"), f.env))!.json() as { skills: Array<Record<string, unknown>> };
+    expect(listed.skills).toEqual([expect.objectContaining({ id, owned: false, status: "active", activeVersion: 1, instructions: "Live body" })]);
+    expect(await (await handleSkills(f.request(`/api/skills/${id}`), f.env))!.json()).toMatchObject({ skill: { activeVersion: 1, instructions: "Live body" } });
+    expect(await (await handleSkills(f.request(`/api/skills/${id}/versions`), f.env))!.json()).toEqual({ ok: true, versions: [expect.objectContaining({ version: 1, instructions: "Live body" })] });
+    expect(JSON.stringify(listed)).not.toContain("Unreviewed body");
+  });
+
   it.each(["create", "edit"])("refuses a member %s when the membership is removed at the exact database write", async (kind) => {
     const f = await fixture();
     const skill = await memberDraft(f);

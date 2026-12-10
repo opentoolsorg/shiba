@@ -128,6 +128,32 @@ describe("authenticated versioned skills", () => {
     expect((await handleSkills(request(`/${created.id}`, "DELETE"), bindings))?.status).toBe(404);
   });
 
+  it("refuses every skill route to an API-key principal in a team org without a session workspace", async () => {
+    const db = customAgentD1();
+    const bindings = env(db.database);
+    const teamOrg = `team:ws_${"a".repeat(24)}`;
+    db.sqlite.prepare("INSERT INTO skills (id, org_id, owner_id, version, status, active_version, created_at, updated_at) VALUES ('skill-team', ?, 'key-member', 1, 'active', 1, 1, 1)").run(teamOrg);
+    db.sqlite.prepare("INSERT INTO skill_versions (skill_id, org_id, owner_id, version, name, instructions, created_at) VALUES ('skill-team', ?, 'key-member', 1, 'Team skill', 'Team body', 1)").run(teamOrg);
+    const snapshot = () => [db.sqlite.prepare("SELECT * FROM skills").all(), db.sqlite.prepare("SELECT * FROM skill_versions").all()];
+    const before = snapshot();
+    authState.dashboard = false;
+    authState.principal = { principal: "key-member", orgId: teamOrg, scopes: ["api:read", "api:write"] };
+    const review = { version: 1, reviewedInstructions: "Team body" };
+    for (const [path, method, body] of [
+      ["", "GET", undefined], ["/skill-team", "GET", undefined], ["/skill-team/versions", "GET", undefined],
+      ["", "POST", content("Key draft", "Body")], ["/skill-team", "PATCH", { ...content("Key edit", "Body"), expectedVersion: 1 }],
+      ["/skill-team/review", "POST", review], ["/skill-team/activate", "POST", review],
+      ["/skill-team/disable", "POST", undefined], ["/skill-team", "DELETE", undefined], ["/skill-team/publish-extension", "POST", undefined],
+    ] as const) {
+      const response = await handleSkills(request(path, method, body), bindings);
+      expect(response?.status).toBe(403);
+      expect(await response!.json()).toEqual({ error: "Team skills require an authenticated workspace membership." });
+    }
+    const selected = new Request("https://shiba.test/api/skills", { headers: { ...headers(), "X-Shiba-Workspace": `ws_${"a".repeat(24)}` } });
+    expect((await handleSkills(selected, bindings))?.status).toBe(403);
+    expect(snapshot()).toEqual(before);
+  });
+
   it("disables a skill so discovery and future pin resolution cannot select it", async () => {
     const bindings = env();
     const createdResponse = await handleSkills(request("", "POST", content("Revocable", "Only while active.")), bindings);
