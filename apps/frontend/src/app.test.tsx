@@ -298,6 +298,34 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
   });
 
+  it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/");
+    const originalFetch = fetch;
+    const threads = [
+      { id: "thread-new", name: "Weekly plan", agentName: "web:test-operator:thread-new", updatedAt: 200 },
+    ];
+    let finishResume!: () => void;
+    const resume = new Promise<Response>((resolve) => {
+      finishResume = () => resolve(Response.json({}));
+    });
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+      if (path === "/api/sessions" && options?.method !== "POST") return Response.json({ sessions: threads });
+      if (path === "/api/sessions/thread-new/resume") return resume;
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-new/resume", { method: "POST" }));
+    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    await act(async () => finishResume());
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/custom-agents/");
+  });
+
   it("shows the same workspace, area and item breadcrumb above a view that has no header of its own", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/remote/");

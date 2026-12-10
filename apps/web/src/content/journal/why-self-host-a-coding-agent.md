@@ -1,5 +1,5 @@
 ---
-title: Why self-host a coding agent at all
+title: "Why self-host a coding agent: harness, model, and account"
 description: Self-hosting a coding agent only matters if the harness, the model, and the account are all yours, because that combination is what the seat fee never buys.
 pubDate: 2026-09-19
 category: note
@@ -9,9 +9,11 @@ summary: What self-hosted usually means, what it could mean, and the three belon
 
 ![Three glass pillars holding up a floating terminal platform](/blog/why-self-host-a-coding-agent.png)
 
-This is a note about a phrase. Self-hosted gets attached to a lot of software
-that hands you the container and keeps the leverage. Shiba is built around a
-stricter reading, and it is worth writing down what that reading is.
+Self-hosting a coding agent is worth the setup only when three things are
+yours: the harness that does the work, the model it calls, and the cloud
+account it runs in. Software that hands you the container and keeps the rest
+saves a seat fee and little else. Shiba is built around that stricter reading,
+and this note writes down what it is.
 
 Sources: `README.md`, `docs/plans/plan.md`, `spec/GOAL.md`, and `design.md`. Shiba
 is a local prototype, so this note describes an architecture and a position,
@@ -141,4 +143,7 @@ Self-hosting does not make failures rarer. It makes them legible, and that
 legibility is the point of owning the infrastructure in the first place.
 
 Read next: [harness and model
-choices](/blog/harness-and-model-choices/).
+choices](/blog/harness-and-model-choices/). To run your own installation, start
+with the [self-hosting guide](/docs/self-hosting/) and [what AI agents cost to
+run](/blog/ai-agent-costs/). The [self-hosted control](/features/self-hosted-control/)
+page summarises what stays in your account.

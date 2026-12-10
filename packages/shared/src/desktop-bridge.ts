@@ -120,12 +120,58 @@ export type DesktopClaudeLoginResult = { ok: true } | DesktopFailure;
  * probing for truthiness, so a capability the shell does not ship (native
  * ChatGPT sign-in, for one) never renders a control that cannot work.
  */
-export const DESKTOP_CAPABILITIES = ["status", "unpair", "onStatus", "claudeLogin"] as const;
+export const DESKTOP_CAPABILITIES = ["status", "unpair", "onStatus", "claudeLogin", "captureScreen"] as const;
 
 export type DesktopCapability = (typeof DESKTOP_CAPABILITIES)[number];
 
 /** Which bundled page the bridge is running in. */
-export type DesktopBridgeSurface = "dashboard" | "setup";
+export type DesktopBridgeSurface = "dashboard" | "setup" | "quick-panel";
+
+/** A screenshot the user selected in the shell's capture overlay, ready to upload as a file. */
+export interface DesktopScreenshot {
+  name: string;
+  type: "image/png" | "image/jpeg";
+  bytes: Uint8Array;
+}
+
+export type DesktopCaptureFailureCode =
+  | "cancelled"
+  | "needs_user_action"
+  | "permission_denied"
+  | "busy"
+  | "rate_limited"
+  | "untrusted_sender"
+  | "unavailable";
+
+export type DesktopCaptureResult =
+  | { ok: true; screenshot: DesktopScreenshot }
+  | { ok: false; code: DesktopCaptureFailureCode };
+
+export const DESKTOP_CAPTURE_FAILURE_MESSAGES: Record<DesktopCaptureFailureCode, string> = {
+  cancelled: "Screenshot cancelled.",
+  needs_user_action: "Click Screenshot to take a screenshot.",
+  permission_denied:
+    "Shiba Desktop needs screen recording permission. Allow it in your system settings, then try again.",
+  busy: "A screenshot is already in progress.",
+  rate_limited: "Wait a few seconds before taking another screenshot.",
+  untrusted_sender: "Shiba Desktop refused a request that did not come from its own window.",
+  unavailable: "Shiba Desktop could not capture the screen on this computer.",
+};
+
+/** What the shell hands the quick panel after a user action outside the page. */
+export type QuickPanelIntent = { kind: "dictate" } | { kind: "attach"; screenshot: DesktopScreenshot };
+
+/** The quick panel window's bridge, exposed only on the panel route of the configured origin. */
+export interface ShibaQuickPanelBridge {
+  surface: "quick-panel";
+  appVersion: string;
+  platform: string;
+  captureScreen(): Promise<DesktopCaptureResult>;
+  /** Subscribing tells the shell the panel is ready; queued intents arrive right after. */
+  onIntent(listener: (intent: QuickPanelIntent) => void): () => void;
+  hide(): Promise<void>;
+  openApp(): Promise<void>;
+}
 
 /** Handshake every desktop page receives; `origin` is the only origin it may run on. */
 export interface DesktopBridgeHandshake {
@@ -148,6 +194,8 @@ export interface ShibaDesktopBridge extends DesktopBridgeHandshake {
   onStatus(listener: (status: DesktopStatus) => void): () => void;
   /** Spawns `claude auth login` on this machine. Stdout is discarded; credentials stay in the user's Claude home. */
   startClaudeLogin(): Promise<DesktopClaudeLoginResult>;
+  /** Opens the shell's capture overlay; resolves only after the user selects a region or window. */
+  captureScreen?(): Promise<DesktopCaptureResult>;
 }
 
 /** The bundled setup page's bridge; it can only change the deployment URL. */

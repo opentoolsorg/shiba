@@ -1,4 +1,4 @@
-import type { DesktopCapability, ShibaDesktopBridge } from "@shiba/shared";
+import type { DesktopCapability, DesktopScreenshot, ShibaDesktopBridge } from "@shiba/shared";
 
 /**
  * The shell advertises the capabilities it implements (`capabilities` in the
@@ -18,4 +18,9 @@ export function desktopCanSignInClaude(
   providerId: string,
 ): boolean {
   return providerId === "claude" && desktopHasCapability(bridge, "claudeLogin");
+}
+
+/** A screenshot from the desktop capture overlay, as the File an upload input would give. */
+export function screenshotFile(screenshot: DesktopScreenshot): File {
+  return new File([new Uint8Array(screenshot.bytes)], screenshot.name, { type: screenshot.type });
 }

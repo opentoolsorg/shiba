@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUPPORTED_FEATURES, runIdForApproval, pickVerifyApproval, pollCodingRunComplete, pollReviewRoundTerminal, approveMockPublication } from "./journey-lib.ts";
-import { openAppView, selectRepositoryTask } from "./composer-target.ts";
+import { openAppView, openEmployeeThread, selectRepositoryTask } from "./composer-target.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const verifyDir = process.env.VERIFY_DIR || join(root, ".verify");
@@ -71,6 +71,7 @@ try {
   await skip.or(work).first().waitFor({ timeout: 30000 });
   if (await skip.isVisible()) await skip.click();
   await openAppView(page, "Chats");
+  await openEmployeeThread(page, "Shiba", "Default Session");
   await selectRepositoryTask(page);
   await shot("01-app");
   await page.getByLabel("Task description").fill("verify-shiba: describe the README in one sentence");
@@ -101,7 +102,9 @@ try {
     process.env.VERIFY_ENABLE_CONTAINERS === "0";
   if (useRunsApi) {
     const commandId = crypto.randomUUID();
-    const queueRes = await page.request.post(`http://127.0.0.1:${port}/api/runs`, {
+    // API-queued fixture runs intentionally stay in the default thread even when
+    // composing required opening a fresh employee thread first.
+    const queueRes = await page.request.post(`http://127.0.0.1:${port}/api/runs?session=default`, {
       data: {
         repoUrl: "https://github.com/cloudflare/ai-chat",
         task: "verify-shiba: describe the README in one sentence",
@@ -199,7 +202,9 @@ try {
           result.reviewRound = { roundId: round.roundId, status: round.status, error: round.error ?? null };
           if (round.status !== "posted") throw new Error(`review round ${round.status}: ${round.error ?? "no detail"}`);
           // A legacy ?run= deep link forces Dashboard even with ?tab=diff.
-          await page.goto(new URL("/diff/", url).href, { waitUntil: "domcontentloaded" });
+          const diffTarget = new URL("/diff/", url);
+          if (useRunsApi) diffTarget.searchParams.set("session", "default");
+          await page.goto(diffTarget.href, { waitUntil: "domcontentloaded" });
           await page.getByLabel("Select run for diff inspection").selectOption(result.codingRunId);
           const findings = page.getByTestId("review-findings");
           await findings.waitFor({ timeout: 120_000 });

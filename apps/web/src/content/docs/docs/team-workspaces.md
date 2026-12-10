@@ -59,3 +59,19 @@ Keep the brief, result, and follow-up decisions in the right thread or room. An 
 Start with one employee and one reviewable task before expanding the workflow. Multiple profiles do not establish an unattended team or automatic handoffs between employees. Named employee-to-employee coordination is review-only and cannot currently be enabled for execution. Optional funded text sessions, personal execution, and shared computers are separate paths with their own limits; see [Product status](/docs/product-status/).
 
 Next: [Set up an AI employee](/docs/employees/), [reuse skills](/docs/skills/), or [understand approvals](/docs/approval-gates/).
+
+## Send to a team chat from Shiba Desktop
+
+Shiba Desktop can send a message to a team workspace's group chat without opening the main window.
+
+1. Press **Ctrl+Shift+Space** (**⌘⇧Space** on macOS), or select **Quick Panel** in the tray or the **File** menu.
+2. Choose the team workspace and the group chat.
+3. Type your message, then press **Enter** or select **Send**.
+
+To dictate, press **Alt+Shift+D** (**⌥⇧D** on macOS) or select **Dictate**. The quick panel opens and records until you press the shortcut again or select **Stop**. Shiba then sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model, and puts the transcript in the message box. Edit the transcript before you send it.
+
+To add a screenshot, press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take Screenshot…**, or select **Screenshot** in the quick panel or in a group chat's message box. Then drag to select an area, select **Window…** to choose a window, or select **Whole screen**. Press **Esc** to cancel. The screenshot is attached to your message, and nothing is sent until you select **Send**.
+
+Shiba records audio and captures the screen only when you use one of these controls. On macOS, the system asks once for microphone access and once for Screen Recording access. If you turned Screen Recording off, turn Shiba back on in **System Settings > Privacy & Security > Screen & System Audio Recording**, then quit and reopen Shiba.
+
+If another app already uses one of these shortcuts, the shortcut does not work in Shiba, but the tray and menu items still do.

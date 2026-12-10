@@ -1,5 +1,5 @@
 ---
-title: Approvals in Slack, not another dashboard
+title: Approving AI agent runs in Slack, not another dashboard
 description: A mention in a Slack thread becomes a pending approval card, and a click from a named approver on that card is what allows a run to start.
 pubDate: 2026-09-18
 category: guide
@@ -9,9 +9,10 @@ summary: A Slack mention, a signed card, a named approver, and the run that only
 
 ![Chat bubble holograms converging into a single approval card](/blog/approvals-in-slack-not-another-dashboard.png)
 
-This is a guide to the second front door. The dashboard is one way to approve a
-coding run. Slack is the other one, and it exists so the person holding the
-gate does not have to open a new tab to hold it.
+You can approve a Shiba coding run from Slack instead of the dashboard. A
+mention or a slash command queues a pending approval and posts a card in the
+thread, and the run starts only when a person on the approver list clicks it.
+This guide follows that path from the message to the click.
 
 Sources: `README.md`, `spec/GOAL.md`, and
 `apps/web/src/content/docs/docs/mcp.md`. Shiba is a local prototype. The
@@ -129,4 +130,6 @@ So even the automated path funnels back to the same decision record. A Slack
 message can cause a run to be proposed; it cannot cause a run to be trusted.
 
 Read next: [why the approval gate comes before the
-container](/blog/approval-gate/).
+container](/blog/approval-gate/). To set this up, follow the [Slack setup
+guide](/docs/slack-setup/); for commands and task review, see [Shiba in
+Slack](/docs/slack/).

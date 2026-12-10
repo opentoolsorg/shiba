@@ -148,4 +148,5 @@ carefully in your own setup.
 Take one process your team runs from memory, give the notes to an operations
 employee, and ask for a runbook with read and write steps labelled, in [the
 app](https://app.tryshiba.dev/tasks/) or on an instance you run from the
-[self-hosting guide](/docs/self-hosting/).
+[self-hosting guide](/docs/self-hosting/). The [AI employees for operations
+teams](/industries/operations-teams/) page lists example operations workflows.

@@ -30,6 +30,7 @@ import {
   BubbleChatIcon,
   Building02Icon,
   Calendar03Icon,
+  Camera01Icon,
   Cancel01Icon,
   ChartNoAxesColumnIcon,
   CheckListIcon,
@@ -190,6 +191,7 @@ export const Bold = defineIcon("Bold", TextBoldIcon);
 export const BookOpen = defineIcon("BookOpen", BookOpen01Icon);
 export const Brain = defineIcon("Brain", Brain01Icon);
 export const Building2 = defineIcon("Building2", Building02Icon);
+export const Camera = defineIcon("Camera", Camera01Icon);
 export const Check = defineIcon("Check", Tick02Icon);
 export const CheckCheck = defineIcon("CheckCheck", TickDouble02Icon);
 export const CheckSquare = defineIcon("CheckSquare", CheckmarkSquare01Icon);

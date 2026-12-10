@@ -1,0 +1,97 @@
+@font-face { font-family: Geist; src: url("fonts/geist-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  font-family: Geist, system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; user-select: none; }
+
+#shot { position: absolute; pointer-events: none; }
+
+#surface { position: absolute; inset: 0; cursor: crosshair; background: rgba(0, 0, 0, .35); }
+#surface.selecting { background: transparent; }
+
+#selection {
+  position: absolute;
+  outline: 1px solid #fff;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45);
+}
+
+#toolbar {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 48px);
+  padding: 10px 12px 10px 16px;
+  color: #f9fafb;
+  background: #111827;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+}
+
+#hint { margin: 0; font-size: 13px; line-height: 1.4; color: #e5e7eb; }
+
+#requester { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; color: #c4a574; flex: none; }
+
+.actions { display: flex; gap: 8px; flex: none; }
+
+button {
+  min-height: 32px;
+  padding: 0 12px;
+  color: #f9fafb;
+  background: #1f2937;
+  border: 1px solid #4b5563;
+  border-radius: 5px;
+  font: 500 13px Geist, system-ui, sans-serif;
+  cursor: pointer;
+}
+button:hover { background: #374151; }
+button:focus-visible { outline: 2px solid #c4a574; outline-offset: 2px; }
+
+#windows {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(960px, calc(100% - 48px));
+  max-height: calc(100% - 140px);
+  overflow: auto;
+  padding: 12px;
+  background: #111827;
+  border: 1px solid #374151;
+  border-radius: 8px;
+}
+
+#window-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#window-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  text-align: left;
+}
+
+#window-list img { width: 100%; height: 120px; object-fit: contain; background: #000; }
+
+#window-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+#no-windows { margin: 0; font-size: 13px; color: #cbd5e1; }

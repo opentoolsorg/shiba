@@ -33,9 +33,9 @@ const termsSchema = {
       Shiba is AGPL-3.0-only open-source software maintained by one person. There is no company, no subscription, and no contract to negotiate. These terms cover this website and the project as published on GitHub.
     </p>
     <div class="truth-box">
-      <div class="text-[var(--navy)] text-xl font-bold">✦</div>
+      <div class="text-[var(--navy)] text-xl font-bold" aria-hidden="true">✦</div>
       <div>
-        <h4 class="text-[var(--ink)] font-bold text-sm mb-1">The short version</h4>
+        <h2 class="text-[var(--ink)] font-bold text-sm mb-1">The short version</h2>
         <p class="text-[var(--ink-2)] text-xs leading-relaxed">
           The license is the deal: use, study, modify, and share under AGPL-3.0-only. The software ships as-is with no warranty. When you self-host it, the infrastructure, the model bills, and the generated code are yours.
         </p>
@@ -123,6 +123,13 @@ const termsSchema = {
     border-radius: var(--r-md);
     box-shadow: var(--shadow-soft);
     max-width: 620px;
+  }
+  /* Second-level heading that keeps the compact size of the note it titles. */
+  .truth-box h2 {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
   }
   .micro {
     display: inline-block;

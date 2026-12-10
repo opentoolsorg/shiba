@@ -1,7 +1,7 @@
 ---
 import SalesPage from '../../components/marketing/SalesPage.astro';
 
-const description = 'An honest comparison of Shiba AI employee workspace and Viktor across hosting, keys, auditability, licensing, and control.';
+const description = 'Compare Shiba, the open-source self-hosted AI employee workspace, with Viktor by operating model: hosting, credentials, approval, audit, licence and upkeep.';
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
@@ -21,40 +21,41 @@ const schema = {
 >
   <section aria-labelledby="table-title">
     <h2 id="table-title">Operating model comparison</h2>
-    <div class="sales-table-wrap">
+    <p class="table-hint" id="table-hint">Scroll sideways to see every column.</p>
+    <div class="sales-table-wrap" role="region" aria-labelledby="table-title" aria-describedby="table-hint" tabindex="0">
       <table>
         <thead>
-          <tr><th>Area</th><th>Viktor</th><th>Shiba AI employee workspace</th></tr>
+          <tr><th scope="col">Area</th><th scope="col">Viktor</th><th scope="col">Shiba AI employee workspace</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td>Hosting</td>
-            <td>Hosted product operated by the vendor. Confirm current deployment options in Viktor's own documentation.</td>
+            <th scope="row">Hosting</th>
+            <td>Treated on this page as a vendor-hosted product. Confirm current deployment options in Viktor's own documentation.</td>
             <td>Open-source self-hosting today. A managed Cloud Team plan is planned but not yet live.</td>
           </tr>
           <tr>
-            <td>Keys and credentials</td>
-            <td>Credential handling depends on the vendor platform and plan.</td>
+            <th scope="row">Keys and credentials</th>
+            <td>Credential handling follows the vendor's platform. Check Viktor's documentation and terms.</td>
             <td>Provider keys stay in configured operator lanes. Repository containers do not receive general provider or GitHub credentials.</td>
           </tr>
           <tr>
-            <td>Approval model</td>
+            <th scope="row">Approval model</th>
             <td>Review Viktor's product documentation for its exact approval and autonomy controls.</td>
             <td>No sandbox or employee task starts before a human approves the exact frozen input.</td>
           </tr>
           <tr>
-            <td>Audit and evidence</td>
+            <th scope="row">Audit and evidence</th>
             <td>Audit access depends on what the hosted product exposes.</td>
             <td>Source is inspectable, and runs are designed to leave receipts for authority, execution, output, and verification.</td>
           </tr>
           <tr>
-            <td>Licence</td>
+            <th scope="row">Licence</th>
             <td>Vendor terms apply.</td>
-            <td>AGPL-3.0-only for open source. Commercial licensing is planned separately with pricing still marked TODO(price).</td>
+            <td>AGPL-3.0-only for open source. A commercial licence is planned separately, and its price is not set yet.</td>
           </tr>
           <tr>
-            <td>Operational burden</td>
-            <td>The vendor carries more of the service operation.</td>
+            <th scope="row">Operational burden</th>
+            <td>With a vendor-hosted service, the vendor carries more of the service operation.</td>
             <td>You carry deployment, access, provider, cost, and incident responsibility when self-hosting.</td>
           </tr>
         </tbody>
@@ -80,12 +81,25 @@ const schema = {
           <li>You need approval before execution.</li>
           <li>You want source you can inspect and fork.</li>
           <li>You want credentials, infrastructure, and evidence under your control.</li>
+          <li>You can take on deployment, access, provider cost, and incident response yourself.</li>
         </ul>
       </article>
     </div>
     <div class="sales-actions">
       <a href="/security/">Review Shiba security</a>
       <a href="/docs/costs/">See what Shiba costs to run</a>
+      <a href="/docs/self-hosting/">Read the self-hosting guide</a>
+      <a href="/licensing/">Read Shiba licensing terms</a>
     </div>
   </section>
 </SalesPage>
+
+<style>
+  /* The table keeps a 680px minimum so its columns stay readable; below that
+     width it scrolls inside its wrapper, so say so and let keyboards reach it. */
+  .table-hint { display: none; margin: 0 0 10px; font-size: .875rem; }
+  @media (max-width: 760px) { .table-hint { display: block; } }
+  .sales-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  tbody th { color: var(--ink); font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  tbody tr:last-child th { border-bottom: 0; }
+</style>

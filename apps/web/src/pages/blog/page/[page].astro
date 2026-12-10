@@ -3,7 +3,7 @@ import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../layouts/MarketingPage.astro';
 import PostFilters from '../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../components/blog/BlogListing.astro';
-import { BLOG_DESCRIPTION, pageCount, pageHref } from '../../../lib/blog-listing';
+import { pageCount, pageHref } from '../../../lib/blog-listing';
 import { getPublishedPosts } from '../../../lib/journal';
 
 // Page 1 is /blog/; pages 2 and up are generated here.
@@ -30,7 +30,7 @@ const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
 
 <MarketingPage
 	title={`Blog, page ${page} | Shiba Blog`}
-	description={BLOG_DESCRIPTION}
+	description={`Page ${page} of ${totalPages} of the Shiba blog: guides, engineering notes and perspectives on approval gates, credential boundaries and reviewable AI work.`}
 	path={pageHref('/blog', page)}
 	prev={pageHref('/blog', page - 1)}
 	next={page < totalPages ? pageHref('/blog', page + 1) : undefined}

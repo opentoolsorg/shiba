@@ -262,14 +262,10 @@ export async function handleIntegrationProviderRoutes(request: Request, env: Env
     if (!providerKey) return json({ ok: false, error: "providerKey is required." }, 400);
     const setupRequired = connectorProviderGate(provider);
     if (setupRequired) return setupRequired;
-    const origin =
-      typeof body?.callbackOrigin === "string" && body.callbackOrigin.trim()
-        ? body.callbackOrigin.trim()
-        : url.origin;
     const result: IntegrationProviderBeginConnectResponse = await provider.beginConnect({
       userId: owner,
       providerKey,
-      callbackOrigin: origin,
+      callbackOrigin: url.origin,
       ...(body?.replaceUnavailable === true ? { replaceUnavailable: true } : {}),
     });
     if (!result.ok && isConnectorSetupError(new ConnectorProviderError(result.error ?? ""))) {

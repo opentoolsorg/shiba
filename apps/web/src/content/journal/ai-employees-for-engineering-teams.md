@@ -1,5 +1,5 @@
 ---
-title: "AI employees for engineering teams: use cases and a safe rollout"
+title: "AI employees for engineering teams: a safe, staged rollout"
 description: Where AI employees help an engineering team, where they do not, and a staged rollout that keeps every change reviewable.
 pubDate: 2026-11-17
 category: guide
@@ -159,4 +159,5 @@ like](/blog/what-a-failed-run-looks-like/) shows the format.
 Pick a bug you have already diagnosed and give it to an engineering employee
 with pull requests off, in [the app](https://app.tryshiba.dev/tasks/) or on an
 instance from the [self-hosting guide](/docs/self-hosting/). Read the diff as
-you would a colleague's.
+you would a colleague's. The [AI employees for engineering
+teams](/industries/engineering-teams/) page lists example repository tasks.

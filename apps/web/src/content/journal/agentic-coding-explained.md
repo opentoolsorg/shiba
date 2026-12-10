@@ -1,6 +1,6 @@
 ---
 title: Agentic coding, explained for the people who review it
-description: What actually happens when an AI agent writes code, and a reviewer's checklist for the pull requests it produces.
+description: What actually happens when an AI agent writes code, where runs go wrong, and a reviewer's checklist for the pull requests it produces.
 pubDate: 2026-11-29
 category: guide
 summary: How an agentic coding run works from brief to pull request, where it goes wrong, and what a reviewer should check.
@@ -8,9 +8,9 @@ summary: How an agentic coding run works from brief to pull request, where it go
 
 ![Holographic code diff gliding from a glass terminal to a review console's magnifier](/blog/agentic-coding-explained.png)
 
-This guide is for the person who reviews the pull request, not the person who started the agent. It explains what happens during an agentic coding run, where such runs typically go wrong, and gives you a checklist for reviewing the result. You do not need to have used a coding agent to follow it.
+In agentic coding, a model does not just suggest a line of code. It reads the repository, edits files, runs commands such as tests, looks at the results, and repeats until it decides it is done. The output is a set of changed files, which then become a pull request for a human to review.
 
-The core idea is simple. In agentic coding, a model does not just suggest a line of code. It reads the repository, edits files, runs commands such as tests, looks at the results, and repeats until it decides it is done. The output is a set of changed files, which then become a pull request for a human to review.
+This guide is for the person who reviews that pull request, not the person who started the agent. It explains what happens during an agentic coding run, where such runs typically go wrong, and gives you a checklist for reviewing the result. You do not need to have used a coding agent to follow it.
 
 ## What happens during a run
 

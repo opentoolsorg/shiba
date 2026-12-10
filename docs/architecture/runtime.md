@@ -247,6 +247,7 @@ not a workspace admin.
 | API, Durable Objects, runtimes, integrations, execution control | `apps/backend` |
 | Dashboard client | `apps/frontend` |
 | Public docs/marketing | `apps/web` |
+| Desktop shell (Electron main, preload, setup page) | `apps/desktop` |
 | Shared wire contracts | `packages/shared` |
 | Generated visual tokens | `packages/theme` (generated from `design.md`; do not hand-edit) |
 | Local daemon | `apps/local-daemon` and related scripts |
@@ -255,6 +256,15 @@ not a workspace admin.
 Boundary types that cross Worker, dashboard, sandbox, MCP, or daemon belong in
 `packages/shared`. Keep that package free of Worker bindings, provider clients,
 DOM dependencies, and credentials.
+
+The desktop shell is the one consumer that cannot load `packages/shared` as
+source: Electron's main process runs plain CommonJS, while the package publishes
+TypeScript. Its build therefore bundles each entry with esbuild and imports only
+the dependency-free subpaths (`@shiba/shared/dashboard-routes`,
+`@shiba/shared/desktop-bridge`) rather than the barrel. Keep the package a
+build-time dependency of `apps/desktop`, and never make a bundled entry require
+source from it at runtime; `apps/desktop/scripts/packaged-smoke.cts` launches
+the packaged app under xvfb on the desktop lane and fails when no window opens.
 
 ## 12. Current structural risks
 

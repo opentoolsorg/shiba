@@ -49,7 +49,7 @@ describe("AuthScreen", () => {
     expect(await screen.findByText("If the address exists, a reset link is on its way.")).toBeTruthy();
     expect(fetcher).toHaveBeenCalledWith("/api/auth/request-password-reset", expect.objectContaining({
       method: "POST",
-      body: JSON.stringify({ email: "unknown@example.test", redirectTo: `${window.location.origin}/auth/reset` }),
+      body: JSON.stringify({ email: "unknown@example.test", redirectTo: "/auth/reset" }),
     }));
   });
 

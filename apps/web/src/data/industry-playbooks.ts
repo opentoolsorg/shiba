@@ -57,7 +57,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       ),
       card(
         'Prepare one bounded repository change',
-        'Convert a narrow product issue into an approved branch, inspectable diff, and check summary while merge and release decisions stay outside the run.',
+        'Convert a narrow product issue into a proposed branch, inspectable diff, and check summary while merge and release decisions stay outside the run.',
         'project', 'Engineering employee · reviewable patch',
         trio(['/integration-logos/github-icon.svg', 'GitHub'], ['/integration-logos/sentry-icon.svg', 'Sentry'], ['/integration-logos/linear-icon.svg', 'Linear']),
       ),
@@ -84,7 +84,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
   agencies: {
     eyebrow: 'Client delivery system',
     title: 'The repeatable client workflows agencies usually hold in their heads.',
-    lead: 'Standardize research, reporting, campaign drafts, delivery plans, and invoice preparation across client accounts while keeping client credentials, publishing, sending, and payment decisions outside the template.',
+    lead: 'Standardize research, reporting, campaign drafts, delivery plans, and invoice preparation across client accounts. Client credentials, publishing, sending, and payment stay human decisions.',
     painPoints: [
       { title: 'Every client report is rebuilt', description: 'Account teams repeatedly collect metrics, delivery notes, blockers, and proof before they can write the client-facing summary.' },
       { title: 'Delivery context lives in too many tools', description: 'Scope, deadlines, campaign decisions, files, and handoff status fragment across client channels and project systems.' },
@@ -123,7 +123,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       ),
       card(
         'Package the client handoff cleanly',
-        'Create a final handoff checklist with source links, open risks, credentials inventory, and the decisions the client or account owner still owns.',
+        'Create a final handoff checklist with source links, open risks, the accounts to transfer (names only, no secrets), and the decisions the client or account owner still owns.',
         'records', 'Operations employee · handoff packet',
         trio(['/integration-logos/notion-icon.svg', 'Notion'], ['/integration-logos/confluence.svg', 'Confluence'], ['/integration-logos/googledocs.svg', 'Google Docs']),
       ),
@@ -148,13 +148,13 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'Prepare the investor update evidence',
         'Assemble metrics, shipped work, customer proof, and open risks into a draft update the founder can correct before anything is sent.',
-        'finance', 'Operations employee · evidence packet',
+        'finance', 'Operations employee · investor update draft',
         trio(['/integration-logos/googlesheets.svg', 'Google Sheets'], ['/integration-logos/baremetrics.svg', 'Baremetrics'], ['/integration-logos/notion-icon.svg', 'Notion']),
       ),
       card(
         'Turn launch notes into a checklist',
         'Prepare release copy, channel drafts, owners, verification steps, and rollback questions from one launch brief without publishing or deploying.',
-        'growth', 'Growth employee · launch draft',
+        'growth', 'Growth employee · launch checklist',
         trio(['/integration-logos/github-icon.svg', 'GitHub'], ['/integration-logos/vercel.svg', 'Vercel'], ['/integration-logos/linkedin-icon.svg', 'LinkedIn']),
       ),
       card(
@@ -172,7 +172,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'Close the week with an operating review',
         'Prepare a short review of shipped work, blocked work, user evidence, cash or cost notes, and the one decision the team should make next.',
-        'briefing', 'Operations employee · weekly review',
+        'briefing', 'Operations employee · operating review',
         trio(['/integration-logos/linear-icon.svg', 'Linear'], ['/integration-logos/slack-icon.svg', 'Slack'], ['/integration-logos/googlesheets.svg', 'Google Sheets']),
       ),
     ],
@@ -250,7 +250,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'Assemble vendor and invoice evidence',
         'Collect supplied contracts, receipts, invoice state, and account notes into a reconciliation packet; payment and vendor communication remain separate.',
-        'invoice', 'Finance employee · evidence packet',
+        'invoice', 'Finance employee · vendor evidence packet',
         trio(['/integration-logos/google-drive.svg', 'Google Drive'], ['/integration-logos/quickbooks.svg', 'QuickBooks'], ['/integration-logos/xero.svg', 'Xero']),
       ),
       card(
@@ -268,7 +268,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'Close the loop with a metrics review',
         'Prepare a weekly operations review that connects recurring work, exceptions, service metrics, and the next decision instead of hiding accountability.',
-        'finance', 'Operations employee · weekly review',
+        'finance', 'Operations employee · metrics review',
         trio(['/integration-logos/googlesheets.svg', 'Google Sheets'], ['/integration-logos/airtable.svg', 'Airtable'], ['/integration-logos/posthog-icon.svg', 'PostHog']),
       ),
     ],
@@ -286,7 +286,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'See the company in one morning brief',
         'Prepare a short brief from supplied inbox, calendar, product, and customer notes with what needs you now and what can safely wait.',
-        'briefing', 'Operations employee · founder brief',
+        'briefing', 'Operations employee · morning brief',
         trio(['/integration-logos/google-gmail.svg', 'Gmail'], ['/integration-logos/google-calendar.svg', 'Google Calendar'], ['/integration-logos/slack-icon.svg', 'Slack']),
       ),
       card(
@@ -310,7 +310,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
       card(
         'Keep finance evidence organized',
         'Assemble invoices, receipts, revenue notes, and tax evidence into a reviewable packet for your books or accountant; filing and payment stay human.',
-        'finance', 'Finance employee · evidence packet',
+        'finance', 'Finance employee · records packet',
         trio(['/integration-logos/stripe.svg', 'Stripe'], ['/integration-logos/quickbooks.svg', 'QuickBooks'], ['/integration-logos/google-drive.svg', 'Google Drive']),
       ),
       card(
@@ -327,14 +327,14 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
     lead: 'Start with small employee systems that prepare the work around client delivery: pipeline, planning, invoicing, follow-up, and tax evidence. Shiba prepares the artifact; the final send, publish, payment, and filing decisions stay human.',
     painPoints: [
       { title: 'Sales pause when client work gets busy', description: 'Prospecting and follow-up are easiest to delay during delivery, which leaves the pipeline empty when the project ends.' },
-      { title: 'Invoice follow-up is emotionally easy to postpone', description: 'Payment reminders, reconciliation, and escalation decisions keep slipping even when the evidence is already available.' },
-      { title: 'The inbox masquerades as urgent work', description: 'Only a few messages truly need the owner, but finding them still requires reading through everything else.' },
+      { title: 'Invoice follow-up is easy to postpone', description: 'Payment reminders, reconciliation, and escalation decisions keep slipping even when the evidence is already available.' },
+      { title: 'Every inbox message looks urgent', description: 'Only a few messages truly need the owner, but finding them still requires reading through everything else.' },
     ],
     cards: [
       card(
-        'Start with a leadership briefing',
-        'Turn inbox, calendar, and client notes into a two-minute morning brief with what needs you, what can wait, and what requires approval.',
-        'briefing', 'Operations employee · connected context',
+        'Start the day with a client brief',
+        'Turn supplied inbox, calendar, and client notes into a two-minute morning brief with what needs you, what can wait, and what requires approval.',
+        'briefing', 'Operations employee · daily brief',
         trio(['/integration-logos/google-gmail.svg', 'Gmail'], ['/integration-logos/google-calendar.svg', 'Google Calendar'], ['/integration-logos/slack-icon.svg', 'Slack']),
       ),
       card(
@@ -350,21 +350,21 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
         trio(['/integration-logos/slack-icon.svg', 'Slack'], ['/integration-logos/discord-icon.svg', 'Discord'], ['/integration-logos/linear-icon.svg', 'Linear']),
       ),
       card(
-        'Prepare invoices with payment links',
-        'Turn approved billable hours, orders, and quotes into invoice drafts and reconciliation notes. Sending and payment collection stay separate.',
+        'Draft invoices from approved work',
+        'Turn approved billable hours, orders, and quotes into invoice drafts and reconciliation notes. Sending and payment collection stay with you.',
         'invoice', 'Finance employee · drafted not sent',
         trio(['/integration-logos/stripe.svg', 'Stripe'], ['/integration-logos/quickbooks.svg', 'QuickBooks'], ['/integration-logos/googlesheets.svg', 'Google Sheets']),
       ),
       card(
         'Build the receivables follow-up queue',
-        'See what is late, prepare a polite reminder for each invoice, and keep the decision to send or escalate with the owner.',
+        'List what is late from a supplied invoice export, prepare a polite reminder for each invoice, and keep the decision to send or escalate with the owner.',
         'finance', 'Finance employee · human approval queue',
         trio(['/integration-logos/google-gmail.svg', 'Gmail'], ['/integration-logos/stripe.svg', 'Stripe'], ['/integration-logos/quickbooks.svg', 'QuickBooks']),
       ),
       card(
         'Assemble tax evidence, not tax advice',
         'Collect supplied books, receipts, and deductible-expense notes into a reviewable evidence packet for your accountant or tax workflow.',
-        'records', 'Finance employee · evidence packet',
+        'records', 'Finance employee · tax evidence packet',
         trio(['/integration-logos/google-drive.svg', 'Google Drive'], ['/integration-logos/quickbooks.svg', 'QuickBooks'], ['/integration-logos/googlesheets.svg', 'Google Sheets']),
       ),
     ],
@@ -404,9 +404,9 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
         trio(['/integration-logos/googlesheets.svg', 'Google Sheets'], ['/integration-logos/shopify.svg', 'Shopify'], ['/integration-logos/notion-icon.svg', 'Notion']),
       ),
       card(
-        'Brief a seasonal campaign from the calendar',
+        'Brief a seasonal campaign from your offer and dates',
         'Prepare a campaign brief from the offer, audience, product list, and dates you supply, plus a channel checklist that a marketer approves before anything goes live.',
-        'growth', 'Marketing employee · campaign brief',
+        'growth', 'Marketing employee · seasonal brief',
         trio(['/integration-logos/klaviyo.png', 'Klaviyo'], ['/integration-logos/instagram-icon.svg', 'Instagram'], ['/integration-logos/meta.svg', 'Meta']),
       ),
       card(
@@ -804,7 +804,7 @@ export const INDUSTRY_PLAYBOOKS: Record<string, IndustryPlaybook> = {
   hospitality: {
     eyebrow: 'Guest and events',
     title: 'The guest, event, and supplier messages hospitality teams answer all day.',
-    lead: 'Draft guest reply options, event briefs, and supplier checklists for staff to approve. Bookings, payments, refunds, and every message guests see stay outside the template and under staff review.',
+    lead: 'Draft guest reply options, event briefs, and supplier checklists for staff to review and approve. Bookings, payments, refunds, and every message guests see stay with your staff.',
     painPoints: [
       { title: 'Inquiries pile up across channels', description: 'Questions about rooms, tables, and events arrive by email, web forms, and messages, and the same answers get written again.' },
       { title: 'Event briefs are incomplete', description: 'Group and wedding details arrive in pieces, so the events team chases the same facts before planning starts.' },

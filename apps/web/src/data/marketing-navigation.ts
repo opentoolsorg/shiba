@@ -159,10 +159,12 @@ export const MARKETING_NAV: MarketingNavEntry[] = [
 		kind: 'menu',
 		id: 'resources',
 		label: 'Resources',
-		activePrefixes: ['/docs/', '/blog/'],
+		activePrefixes: ['/docs/', '/blog/', '/research/', '/security/'],
 		items: [
 			{ title: 'Docs', description: 'Setup and self-hosting', href: '/docs/overview/', icon: BookOpen01Icon },
 			{ title: 'Blog', description: 'Guides and engineering notes', href: '/blog/', icon: News01Icon },
+			{ title: 'Research', description: 'Notes on approval-first AI work', href: '/research/', icon: Search01Icon },
+			{ title: 'Security', description: 'Controls and approval boundaries', href: '/security/', icon: ShieldUserIcon },
 		],
 		all: { label: 'Self-hosting guide', href: '/docs/self-hosting/' },
 	},
