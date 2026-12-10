@@ -100,7 +100,7 @@ const linkKey = (link: EmployeeLink) => `${link.employeeId}|${link.workspaceId ?
 const EDIT_ENTRY = "shibaEmployeeEdit";
 const currentAddress = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 const readEditEntry = () => {
-  const entry: unknown = typeof window === "undefined" ? null : window.history.state?.[EDIT_ENTRY];
+  const entry: unknown = typeof window === "undefined" ? null : window.history?.state?.[EDIT_ENTRY];
   return typeof entry === "string" ? entry : null;
 };
 
