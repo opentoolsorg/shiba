@@ -463,7 +463,7 @@ export async function createExternalMcpServer(env: Env, input: {
   return getExternalMcpServer(env, input.orgId, input.ownerId, id);
 }
 
-export async function updateExternalMcpServer(env: Env, input: { orgId: string; ownerId: string; id: string; name?: string; endpoint?: string; credentialRef?: string | null }) {
+export async function updateExternalMcpServer(env: Env, input: { orgId: string; ownerId: string; id: string; name?: string; endpoint?: string; credentialRef?: string | null; visibility?: ExternalMcpVisibility }) {
   const current = await getExternalMcpServer(env, input.orgId, input.ownerId, input.id);
   if (!current) return null;
   const name = input.name === undefined ? current.name : input.name.trim();
@@ -475,12 +475,13 @@ export async function updateExternalMcpServer(env: Env, input: { orgId: string; 
   const vendor = current.catalogId ? curatedMcpVendorByCatalogId(current.catalogId) : undefined;
   if (vendor && new URL(endpoint).href !== new URL(vendor.endpoint).href) throw new Error("invalid_endpoint");
   if (vendor && credentialRef && !vendor.connectionMethods.includes("bearer")) throw new Error("unsupported_auth_method");
+  const visibility = input.visibility ?? current.visibility;
   const now = Date.now();
-  const update = env.AGENT_AUDIT.prepare(`UPDATE external_mcp_servers SET name = ?, endpoint = ?, credential_ref = ?,
+  const update = env.AGENT_AUDIT.prepare(`UPDATE external_mcp_servers SET name = ?, endpoint = ?, credential_ref = ?, visibility = ?, scope = ?,
     status = ?, generation = generation + ?, schema_version = ?, health = 'unknown', last_checked_at = NULL,
     last_error_code = NULL, updated_at = ? WHERE id = ? AND org_id = ? AND owner_id = ?`)
-    .bind(name, endpoint, credentialRef, changed ? "draft" : current.status, changed ? 1 : 0, changed ? null : current.schemaVersion,
-      now, input.id, input.orgId, input.ownerId);
+    .bind(name, endpoint, credentialRef, visibility, visibility === "workspace" ? "workspace" : "personal", changed ? "draft" : current.status, changed ? 1 : 0,
+      changed ? null : current.schemaVersion, now, input.id, input.orgId, input.ownerId);
   if (changed) {
     await ensureExternalMcpOAuthSchema(env);
     await env.AGENT_AUDIT.batch([

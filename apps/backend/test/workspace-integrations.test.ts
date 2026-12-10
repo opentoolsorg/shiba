@@ -11,6 +11,7 @@ import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } fro
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { CREDENTIAL_INPUT_UNAVAILABLE } from "../src/integrations/action-input-policy.js";
 import { resetConnectionTestCooldownForTests } from "../src/connection-test.js";
+import { updateWorkspaceSharingPolicy } from "../src/governance/governance-store.js";
 
 const actor = vi.hoisted(() => ({ email: "owner@example.test", native: true, accounts: {} as Record<string, string>, nativeReads: 0, afterNativeRead: undefined as (() => void) | undefined }));
 vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
@@ -741,5 +742,31 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
     expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
     const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
     expect(disconnected.body.connection).toMatchObject({ health: "unknown", healthCheckedAt: null });
+describe("connector sharing follows the workspace policy", { timeout: 20_000 }, () => {
+  const consent = { providerKey: "github", audienceConsent: "workspace-members" };
+  it("refuses a member's workspace connection with workspace_sharing_restricted while off, before any provider call", async () => {
+    const f = await fixture();
+    await updateWorkspaceSharingPolicy(f.env, f.workspace.workspaceId, OWNER, { membersCanShare: false, expectedVersion: 0 });
+    const calls = f.transport.mock.calls.length;
+    actor.email = MEMBER;
+    const refused = await f.call("/connect", "POST", consent);
+    expect(refused.response.status).toBe(403);
+    expect(refused.body).toMatchObject({ error: "workspace_sharing_restricted" });
+    expect(f.transport.mock.calls.length).toBe(calls);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_app_connections").get()).toEqual({ n: 0 });
+  });
+  it("still requires manager consent for a member while on", async () => {
+    const f = await fixture();
+    actor.email = MEMBER;
+    const refused = await f.call("/connect", "POST", consent);
+    expect(refused.response.status).toBe(403);
+    expect(refused.body).not.toMatchObject({ error: "workspace_sharing_restricted" });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_app_connections").get()).toEqual({ n: 0 });
+  });
+  it("leaves an owner's connection unaffected while off", async () => {
+    const f = await fixture();
+    await updateWorkspaceSharingPolicy(f.env, f.workspace.workspaceId, OWNER, { membersCanShare: false, expectedVersion: 0 });
+    const { connection } = await f.connect();
+    expect(connection.id).toMatch(/^wci_/);
   });
 });
