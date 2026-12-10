@@ -13,7 +13,7 @@ export async function selectRepositoryTask(page) {
   await taskComposer.or(draft).first().waitFor({ state: "visible" });
   if (!(await taskComposer.isVisible())) {
     if (!(await draft.first().inputValue()).trim()) await draft.first().fill("Prepare a repository task");
-    await page.getByRole("button", { name: "Turn into task", exact: true }).click();
+    await page.getByRole("button", { name: "Turn into task", exact: true }).filter({ visible: true }).first().click();
   }
   const skip = page.getByRole("button", { name: "Skip for now", exact: true });
   if (await skip.isVisible()) await skip.click();
