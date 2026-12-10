@@ -49,6 +49,13 @@ describe("testConnectorAccount", () => {
     expect(result.detail).toContain("revoked");
   });
 
+  it("reports a shared account whose authorization fingerprint changed instead of passing it", async () => {
+    const fake = composio({ items: [account] });
+    const [row] = await fake.provider.listConnections({ userId: args.userId });
+    expect(await testConnectorAccount(fake.provider, { ...args, authorizationFingerprint: row!.authorizationFingerprint! })).toMatchObject({ ok: true });
+    expect(await testConnectorAccount(fake.provider, { ...args, authorizationFingerprint: "f".repeat(64) })).toMatchObject({ ok: false, code: "account_changed" });
+  });
+
   it("reports a missing account as not connected", async () => {
     expect(await testConnectorAccount(composio({ items: [] }).provider, args)).toMatchObject({ ok: false, code: "not_connected" });
   });

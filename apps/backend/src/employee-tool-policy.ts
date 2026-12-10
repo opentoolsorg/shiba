@@ -258,5 +258,12 @@ export const AGENT_MEDIA_TOOL_DEFAULTS: Record<string, { risk: AgentMediaToolRis
   generate_video: { risk: "approval_required", description: "Generate a paid MP4 after human confirmation" },
   generate_image: { risk: "mutate", description: "Generate PNG with Workers AI" },
   knowledge_search: { risk: "read", description: "Workspace knowledge search (WS07)" },
+  notes_list: { risk: "read", description: "List notes the acting member can read" },
+  notes_read: { risk: "read", description: "Read one note the acting member can read" },
+  notes_write: { risk: "approval_required", description: "Replace a note's markdown with the version it read" },
+  tasks_list: { risk: "read", description: "List this team workspace's task board" },
+  tasks_create: { risk: "approval_required", description: "Create a workspace task; assigning an owner starts nothing" },
+  tasks_update: { risk: "approval_required", description: "Update a workspace task" },
+  tasks_comment: { risk: "approval_required", description: "Comment on a workspace task" },
   ask_user: { risk: "mutate", description: "Ask the user a question (WS08)" },
 };

@@ -7,6 +7,7 @@ import {
   workspaceGrantRevokeResponseSchema,
   workspaceIntegrationActionsResponseSchema,
   workspaceIntegrationApprovalsResponseSchema,
+  workspaceIntegrationTestResponseSchema,
   type WorkspaceIntegrationConnection,
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
@@ -18,6 +19,7 @@ export class WorkspaceIntegrationRequestError extends Error {
       : [401, 403, 404].includes(status)
       ? "Workspace access or permission changed. Refresh before continuing."
       : status === 409 ? "This account or grant changed. Refresh and review its current version."
+      : status === 429 ? "This account was checked moments ago. Wait a minute and try again."
       : status === 503 ? "Workspace apps are unavailable. Ask the operator to check the integration service."
       : "The workspace app request could not be verified.");
   }
@@ -62,6 +64,13 @@ export async function reconcileWorkspaceAppConsent(workspaceId: string, connecti
   const body = await request(workspaceId, `/connections/${encodeURIComponent(connection.id)}/reconcile`, workspaceIntegrationConnectionResponseSchema, signal, "POST", { expectedVersion: connection.version, pendingId, authorizationFingerprint });
   connectionScope(body.connection, workspaceId);
   if (body.connection.id !== connection.id || body.connection.providerKey !== connection.providerKey || body.connection.generation !== connection.generation || body.connection.version < connection.version || body.connection.authorizationFingerprint !== authorizationFingerprint) throw new Error("The returned account does not match this consent request.");
+  return body;
+}
+/** Manager-only live check. The Worker reads the account state; it never runs an app action. */
+export async function testWorkspaceApp(workspaceId: string, connection: WorkspaceIntegrationConnection, signal?: AbortSignal) {
+  const body = await request(workspaceId, `/connections/${encodeURIComponent(connection.id)}/test`, workspaceIntegrationTestResponseSchema, signal, "POST", {});
+  connectionScope(body.connection, workspaceId);
+  if (body.connection.id !== connection.id) throw new Error("The checked account could not be verified.");
   return body;
 }
 export async function disconnectWorkspaceApp(workspaceId: string, connection: WorkspaceIntegrationConnection, signal?: AbortSignal) {
