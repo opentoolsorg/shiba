@@ -90,7 +90,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen} modal={false} closeOnOutsidePress={false}>
+    <Dialog open={open} onOpenChange={setOpen} modal={false} closeOnOutsidePress>
     <div className={`relative ${className}`.trim()}>
       <DialogTrigger
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
@@ -141,7 +141,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           <ul className="max-h-80 overflow-y-auto">
             {loading && items.length === 0 ? (
               <li className="px-3 py-4 text-xs text-(--ink-2)">Loading…</li>
-            ) : items.filter((item) => !needsYouOnly || item.kind === "needs_you" || item.kind === "approval" || item.kind === "ask_user").length === 0 ? (
+            ) : error && items.length === 0 ? null : items.filter((item) => !needsYouOnly || item.kind === "needs_you" || item.kind === "approval" || item.kind === "ask_user").length === 0 ? (
               <li className="px-3 py-4 text-xs text-(--ink-2)">No notifications yet.</li>
             ) : (
               items.filter((item) => !needsYouOnly || item.kind === "needs_you" || item.kind === "approval" || item.kind === "ask_user").map((item) => (

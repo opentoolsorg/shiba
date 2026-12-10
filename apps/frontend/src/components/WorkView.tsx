@@ -827,7 +827,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const tasks = all.filter((task) => !q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q));
   const open = all.filter((task) => workListGroup(task.status) !== "done");
   const selected = taskId ? all.find((task) => task.id === taskId) : undefined;
-  const reviewers = [...workspaceHumanReviewers, ...agents];
+  const assignable = [...workspaceHumanReviewers, ...agents];
   const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
     <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-(--border-1) px-3 text-sm text-(--destructive-fg)">
       <p role="alert" className="min-w-0 wrap-break-word py-2">{sharedTaskMutationError}</p>
@@ -939,7 +939,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             <div ref={quickAddRef} className="shrink-0 px-4 pb-2 pt-2 sm:pb-4">
               <WorkQuickAdd
                 onSubmit={async (title, patch) => (onCreateTask ? (await (patch ? onCreateTask(title, patch) : onCreateTask(title))) !== null : false)}
-                fields={{ owners: agents, reviewers, tasks: all.filter((task) => !task.archived) }}
+                fields={{ owners: assignable, reviewers: assignable, tasks: all.filter((task) => !task.archived) }}
                 disabled={!onCreateTask}
                       failureMessage="Could not create the task. Your draft has been kept. Try again."
               />
@@ -959,7 +959,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
           <TaskDetailPanel
             task={selected}
             agents={agents}
-            reviewers={reviewers}
+            owners={assignable}
+            reviewers={assignable}
             notice={mutationNotice}
             tasks={all}
             onChange={(patch) => onUpdateTask?.(selected.id, patch)}

@@ -31,6 +31,8 @@ export interface TaskDetailAgent {
 export interface TaskDetailPanelProps {
   task: TeamWorkItem;
   agents: readonly TaskDetailAgent[];
+  /** Workspace people and employees the owner may be; defaults to the employees. */
+  owners?: readonly TeamWorkReviewerCandidate[];
   reviewers?: readonly TeamWorkReviewerCandidate[];
   notice?: ReactNode;
   /** Candidate parents for "Inside"; the task itself is excluded. */
@@ -185,6 +187,7 @@ function PropertyRow({
 export function TaskDetailPanel({
   task,
   agents,
+  owners = agents,
   reviewers = agents,
   notice,
   tasks = [],
@@ -244,7 +247,8 @@ export function TaskDetailPanel({
     };
   };
 
-  const owner = agents.find((agent) => agent.id === task.ownerId);
+  const owner = owners.find((candidate) => candidate.id === task.ownerId);
+  const ownerEmployee = agents.find((agent) => agent.id === task.ownerId);
   const reviewer = agents.find((agent) => agent.id === task.reviewerId);
   const parents = tasks.filter((candidate) => candidate.id !== task.id && !candidate.archived);
   const id = (field: string) => `task-${task.id}-${field}`;
@@ -325,8 +329,8 @@ export function TaskDetailPanel({
             label="Owner"
             htmlFor={id("owner")}
           >
-            {owner ? (
-              <AgentAvatar id={owner.id} name={owner.name} mascotPreset={owner.mascotPreset} look={owner.look} role={owner.role} size={20} decorative />
+            {ownerEmployee ? (
+              <AgentAvatar id={ownerEmployee.id} name={ownerEmployee.name} mascotPreset={ownerEmployee.mascotPreset} look={ownerEmployee.look} role={ownerEmployee.role} size={20} decorative />
             ) : null}
             <select
               id={id("owner")}
@@ -335,9 +339,12 @@ export function TaskDetailPanel({
               className={fieldClass}
             >
               <option value="">Assign a person or employee</option>
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
+              {task.ownerId && !owner ? (
+                <option value={task.ownerId}>Unavailable owner</option>
+              ) : null}
+              {owners.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
                 </option>
               ))}
             </select>
