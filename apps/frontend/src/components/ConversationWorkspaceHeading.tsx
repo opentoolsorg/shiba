@@ -72,7 +72,7 @@ export function ConversationWorkspaceHeading({
   const targetStatusNode =
     mode === "chat" ? null : appToolsWork ? (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
+        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-(--muted-foreground-2)"
         role="status"
         aria-label="Next task target: Connected app tools"
       >
@@ -82,7 +82,7 @@ export function ConversationWorkspaceHeading({
       </div>
     ) : (
       <div
-        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]"
+        className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-(--muted-foreground-2)"
         role="status"
         aria-label={`Next task target: ${execution}, ${targetKind}, ${target}`}
       >
@@ -102,7 +102,7 @@ export function ConversationWorkspaceHeading({
   if (crumbs && crumbs.length > 0) {
     return (
       <header
-        className={`h-12 min-h-[48px] w-full px-4 flex items-center justify-between select-none shrink-0 border-b border-[var(--border-1)] bg-[var(--card)] ${className}`.trim()}
+        className={`h-12 min-h-[48px] w-full px-4 flex items-center justify-between select-none shrink-0 border-b border-(--border-1) bg-(--card) ${className}`.trim()}
       >
         {/* Left: sidebar toggle + breadcrumbs */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -117,7 +117,7 @@ export function ConversationWorkspaceHeading({
                 onClick={onToggleSidebar}
                 aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 aria-expanded={!sidebarCollapsed}
-                className="size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                className="size-7 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--secondary) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
               >
                 <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -132,7 +132,7 @@ export function ConversationWorkspaceHeading({
                   <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                     {idx > 0 ? (
                       <ChevronRight
-                        className="size-3.5 text-[var(--muted-foreground-3)] shrink-0"
+                        className="size-3.5 text-(--muted-foreground-3) shrink-0"
                         strokeWidth={1.5}
                         aria-hidden="true"
                       />
@@ -140,8 +140,8 @@ export function ConversationWorkspaceHeading({
                     <span
                       className={
                         isLast
-                          ? "text-[14px] font-semibold text-[var(--fg)] truncate"
-                          : "text-[14px] text-[var(--muted-foreground-1)] truncate"
+                          ? "text-[14px] font-semibold text-(--fg) truncate"
+                          : "text-[14px] text-(--muted-foreground-1) truncate"
                       }
                       aria-current={isLast ? "page" : undefined}
                     >
@@ -153,7 +153,7 @@ export function ConversationWorkspaceHeading({
             </ol>
           </nav>
 
-          <span className="text-[var(--border-strong)] select-none">|</span>
+          <span className="text-(--border-strong) select-none">|</span>
           <div className="hidden sm:flex min-w-0">{targetStatusNode}</div>
         </div>
 
@@ -169,7 +169,7 @@ export function ConversationWorkspaceHeading({
   // Compact heading mode (default)
   return (
     <div className={`min-w-0 flex flex-col gap-0.5 select-none ${className}`.trim()}>
-      <h1 className="text-base font-semibold text-[var(--fg)] truncate">
+      <h1 className="text-base font-semibold text-(--fg) truncate">
         {title}
       </h1>
       {targetStatusNode}

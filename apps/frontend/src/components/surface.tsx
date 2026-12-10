@@ -12,11 +12,11 @@ export function PageHeader({
   children?: ReactNode;
 }): JSX.Element {
   return (
-    <div className="border-b border-[var(--border-1)] bg-[var(--panel)] px-4 lg:px-8 py-4 shrink-0 flex flex-wrap items-end justify-between gap-3">
+    <div className="border-b border-(--border-1) bg-(--panel) px-4 lg:px-8 py-4 shrink-0 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[22px] leading-none text-[var(--fg)]">{title}</h2>
+        <h2 className="text-[22px] leading-none text-(--fg)">{title}</h2>
         {detail ? (
-          <p className="mt-1.5 max-w-2xl text-[13px] leading-5 text-[var(--muted-foreground-2)]">{detail}</p>
+          <p className="mt-1.5 max-w-2xl text-[13px] leading-5 text-(--muted-foreground-2)">{detail}</p>
         ) : null}
       </div>
       {children ? <div className="flex items-center gap-2">{children}</div> : null}
@@ -38,10 +38,10 @@ export function StatusNotice({
 }): JSX.Element {
   const toneClass =
     tone === "err"
-      ? "text-[var(--destructive)] bg-[var(--destructive-soft)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)]"
+      ? "text-(--destructive) bg-(--destructive-soft) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)]"
       : tone === "ok"
-        ? "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)]"
-        : "text-[var(--muted-foreground-1)] bg-[var(--card)] border-[var(--border-1)]";
+        ? "text-(--success-fg) bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)]"
+        : "text-(--muted-foreground-1) bg-(--card) border-(--border-1)";
   return (
     <div role={tone === "err" ? "alert" : "status"} className={`border px-3 py-2 text-xs ${toneClass}`}>
       {children}

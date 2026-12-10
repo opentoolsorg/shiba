@@ -44,8 +44,8 @@ function SectionShell({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">{title}</h3>
-        <p className="mt-0.5 text-xs text-[var(--muted-foreground-2)]">{description}</p>
+        <h3 className="text-sm font-semibold text-(--fg)">{title}</h3>
+        <p className="mt-0.5 text-xs text-(--muted-foreground-2)">{description}</p>
       </div>
       {children}
     </section>
@@ -67,7 +67,7 @@ function ViewLink({
     <button
       type="button"
       onClick={() => onNavigate(view)}
-      className="self-start text-xs font-semibold text-[var(--text-link)] transition-colors hover:text-[var(--text-link)]"
+      className="self-start text-xs font-semibold text-(--text-link) transition-colors hover:text-(--text-link)"
     >
       {label} →
     </button>
@@ -77,7 +77,7 @@ function ViewLink({
 /** Jump to another settings section. */
 function SectionLink({ label, onClick }: { label: string; onClick: () => void }): JSX.Element {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 self-start text-xs font-semibold text-[var(--text-link)]">
+    <button type="button" onClick={onClick} className="min-h-11 self-start text-xs font-semibold text-(--text-link)">
       {label} →
     </button>
   );
@@ -91,11 +91,11 @@ function LinkRow({ children }: { children: ReactNode }): JSX.Element {
 function GroupCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }): JSX.Element {
   return (
     <Card>
-      <h4 className="border-b border-[var(--border-1)] px-4 py-2.5 font-mono text-[12px] font-semibold text-[var(--muted-foreground-2)]">
+      <h4 className="border-b border-(--border-1) px-4 py-2.5 font-mono text-[12px] font-semibold text-(--muted-foreground-2)">
         {title}
       </h4>
       {children}
-      {footer ? <div className="px-4 py-2 text-xs text-[var(--muted-foreground-2)]">{footer}</div> : null}
+      {footer ? <div className="px-4 py-2 text-xs text-(--muted-foreground-2)">{footer}</div> : null}
     </Card>
   );
 }
@@ -115,24 +115,24 @@ function ChecklistRow({
 }): JSX.Element {
   const status = statusLabel ?? (ok === true ? "Set up" : ok === null ? "Unknown" : "Not set up");
   return (
-    <div className="flex items-start gap-2.5 border-b border-[var(--border-1)] px-4 py-2.5 last:border-b-0">
+    <div className="flex items-start gap-2.5 border-b border-(--border-1) px-4 py-2.5 last:border-b-0">
       <span
         aria-hidden="true"
         className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-button border text-[12px] font-bold ${
           ok === true
-            ? "border-[color-mix(in_oklch,var(--success)_40%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-[var(--success-fg)]"
+            ? "border-[color-mix(in_oklch,var(--success)_40%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] text-(--success-fg)"
             : ok === false
-              ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]"
-              : "border-[var(--border-2)] bg-[var(--secondary)] text-[var(--muted-foreground-2)]"
+              ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] bg-(--warning-subtle) text-(--warning-fg)"
+              : "border-(--border-2) bg-(--secondary) text-(--muted-foreground-2)"
         }`}
       >
         {ok === true ? "✓" : ok === null ? "?" : "·"}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-medium text-[var(--fg)]">{label}</div>
-        <div className="mt-0.5 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{detail}</div>
+        <div className="text-xs font-medium text-(--fg)">{label}</div>
+        <div className="mt-0.5 text-[12px] leading-relaxed text-(--muted-foreground-2)">{detail}</div>
       </div>
-      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium ${ok === true ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-[var(--warning-fg)]" : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"}`}>
+      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium ${ok === true ? "border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-(--success-fg)" : ok === false ? "border-[color-mix(in_oklch,var(--warning)_45%,transparent)] text-(--warning-fg)" : "border-(--border-1) text-(--muted-foreground-2)"}`}>
         {status}
       </span>
     </div>
@@ -141,15 +141,15 @@ function ChecklistRow({
 
 function TechnicalDetails({ items }: { items: readonly (readonly [string, string])[] }): JSX.Element {
   return (
-    <details className="border-t border-[var(--border-1)] px-4 py-2.5 text-xs text-[var(--muted-foreground-2)]">
-      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">
+    <details className="border-t border-(--border-1) px-4 py-2.5 text-xs text-(--muted-foreground-2)">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-(--text-link)">
         Technical details for operators
       </summary>
-      <dl className="grid gap-2 border-l-2 border-[var(--border-1)] py-1 pl-3">
+      <dl className="grid gap-2 border-l-2 border-(--border-1) py-1 pl-3">
         {items.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-[12px] font-medium text-[var(--fg)]">{label}</dt>
-            <dd><code className="font-mono text-[12px] text-[var(--muted-foreground-1)]">{value}</code></dd>
+            <dt className="text-[12px] font-medium text-(--fg)">{label}</dt>
+            <dd><code className="font-mono text-[12px] text-(--muted-foreground-1)">{value}</code></dd>
           </div>
         ))}
       </dl>
@@ -202,7 +202,7 @@ function EmailDeliveryStatusPanel(): JSX.Element | null {
   if (hidden) return null;
   if (!health) {
     return (
-      <div className="px-4 py-3 text-xs text-[var(--muted-foreground-2)]" role="status">
+      <div className="px-4 py-3 text-xs text-(--muted-foreground-2)" role="status">
         Reading email delivery status…
       </div>
     );
@@ -232,9 +232,9 @@ const ROLE_SOURCE_LABEL: Record<RoleModelWire["source"], string> = {
 function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
   const roleVar = `ROLE_MODEL__${row.role.toUpperCase()}`;
   return (
-    <div className="border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
+    <div className="border-b border-(--border-1) px-4 py-3 last:border-b-0">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-[13px] font-semibold text-[var(--fg)]">{row.role}</div>
+        <div className="text-[13px] font-semibold text-(--fg)">{row.role}</div>
         <ToneChip
           tone={row.error ? "danger" : row.source === "default" ? "neutral" : "navy"}
           label={
@@ -247,19 +247,19 @@ function RoleModelRow({ row }: { row: RoleModelWire }): JSX.Element {
         />
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[12px] text-[var(--muted-foreground-2)]">Harness</div>
-          <div className="font-mono text-xs text-[var(--fg)]">{row.harness || "Not resolved"}</div>
+        <div className="border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
+          <div className="text-[12px] text-(--muted-foreground-2)">Harness</div>
+          <div className="font-mono text-xs text-(--fg)">{row.harness || "Not resolved"}</div>
         </div>
-        <div className="border border-[var(--border-1)] bg-[var(--panel)] px-2.5 py-1.5">
-          <div className="text-[12px] text-[var(--muted-foreground-2)]">Model</div>
-          <div className="break-all font-mono text-xs text-[var(--fg)]">{row.model || "Default"}</div>
+        <div className="border border-(--border-1) bg-(--panel) px-2.5 py-1.5">
+          <div className="text-[12px] text-(--muted-foreground-2)">Model</div>
+          <div className="break-all font-mono text-xs text-(--fg)">{row.model || "Default"}</div>
         </div>
       </div>
-      {row.error ? <div className="mt-1.5 text-[12px] text-[var(--destructive)]">{row.error}</div> : null}
-      <details className="mt-1.5 text-[12px] text-[var(--muted-foreground-2)]">
-        <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
-        <code className="mt-1 block font-mono text-[12px] text-[var(--muted-foreground-1)]">
+      {row.error ? <div className="mt-1.5 text-[12px] text-(--destructive)">{row.error}</div> : null}
+      <details className="mt-1.5 text-[12px] text-(--muted-foreground-2)">
+        <summary className="cursor-pointer font-medium text-(--text-link)">Technical details for operators</summary>
+        <code className="mt-1 block font-mono text-[12px] text-(--muted-foreground-1)">
           ROLE_MODEL_MAP["{row.role}"] or {roleVar}
         </code>
       </details>
@@ -271,7 +271,7 @@ function ModelsSection({ status }: { status: SetupStatus | undefined }): JSX.Ele
   if (!status) {
     return (
       <Card>
-        <div role="status" className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div role="status" className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           Reading /api/setup/status…
         </div>
       </Card>
@@ -282,11 +282,11 @@ function ModelsSection({ status }: { status: SetupStatus | undefined }): JSX.Ele
     <>
       <RolePinsCard />
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+        <div className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
           Deploy-time pins (wrangler vars — overridden by dashboard pins above)
         </div>
         {rows.length === 0 ? (
-          <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+          <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
             This deployment doesn't report per-role routing — update the backend.
           </div>
         ) : (
@@ -304,9 +304,9 @@ function HostedModelsStoppedNotice(): JSX.Element | null {
   const setup = useSetupStatus();
   if (setup.state.kind !== "data" || !setup.state.data.gateway?.hostedAccessStopped) return null;
   return (
-    <div role="status" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] px-4 py-3">
-      <div className="text-sm font-medium text-[var(--warning-fg)]">Hosted models are paused</div>
-      <p className="mt-1 text-xs leading-relaxed text-[var(--fg)]">
+    <div role="status" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3">
+      <div className="text-sm font-medium text-(--warning-fg)">Hosted models are paused</div>
+      <p className="mt-1 text-xs leading-relaxed text-(--fg)">
         An admin turned on the emergency stop, so tasks that use this deployment&apos;s AI Gateway won&apos;t start. Connect your own provider
         or plan below to keep working.
       </p>
@@ -475,7 +475,7 @@ function MailboxRows({ status }: { status: SetupStatus }): JSX.Element {
         ok={emailChannel ? (emailChannel.registeredMailboxes === null ? null : emailChannel.registeredTaskMailbox) : null}
         detail={registeredDetail}
       />
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+      <div className="border-t border-(--border-1) px-4 py-2.5 text-[12px] leading-relaxed text-(--muted-foreground-2)">
         Cloudflare Email Routing is external to this status. Local mailbox registration and bindings do not prove inbound or outbound live delivery.
       </div>
     </>
@@ -501,7 +501,7 @@ function EnvironmentsSection({
   if (!status) {
     return (
       <Card>
-        <div role="status" className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div role="status" className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           Reading /api/setup/status…
         </div>
       </Card>
@@ -527,7 +527,7 @@ function EnvironmentsSection({
         <MailboxRows status={status} />
         <TechnicalDetails items={MAILBOX_TECHNICAL_DETAILS} />
       </GroupCard>
-      <p className="text-xs text-[var(--muted-foreground-2)]">
+      <p className="text-xs text-(--muted-foreground-2)">
         Read-only status surface. Secrets and bindings are managed in the deployment, never in this dashboard.
       </p>
     </>
@@ -555,7 +555,7 @@ function SlackSection({
         <GatewayAccessRows status={status} />
         <TechnicalDetails items={[...SLACK_TECHNICAL_DETAILS, ...GATEWAY_TECHNICAL_DETAILS]} />
       </GroupCard>
-      <div role="note" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--fg)]">
+      <div role="note" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
         Only configured Slack approvers may approve a request. An empty approver list means nobody can approve from Slack.
       </div>
       <LinkRow>
@@ -622,7 +622,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
   if (!identity) {
     return (
       <Card>
-        <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">Reading /api/whoami…</div>
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Reading /api/whoami…</div>
       </Card>
     );
   }
@@ -632,13 +632,13 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
         <div className="flex items-center gap-3 px-4 py-3.5">
           <span
             aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-button border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] text-sm font-bold uppercase text-[var(--text-link)]"
+            className="flex size-10 shrink-0 items-center justify-center rounded-button border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) text-sm font-bold uppercase text-(--text-link)"
           >
             {identity.agent.slice(0, 2)}
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold text-[var(--fg)]">{identity.agent}</div>
-            <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+            <div className="truncate text-[13px] font-semibold text-(--fg)">{identity.agent}</div>
+            <div className="font-mono text-[12px] text-(--muted-foreground-2)">
               {AUTH_LANE_LABEL[identity.auth ?? ""] ?? identity.auth ?? "Unknown lane"}
             </div>
           </div>
@@ -678,27 +678,27 @@ function AppearanceSection(): JSX.Element {
               key={option.id}
               data-active={active || undefined}
               className={
-                "flex cursor-pointer flex-col items-start gap-1 rounded-button border px-3 py-3 text-left transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-[var(--ring)] " +
+                "flex cursor-pointer flex-col items-start gap-1 rounded-button border px-3 py-3 text-left transition-colors focus-within:outline-solid focus-within:outline-2 focus-within:outline-(--ring) " +
                 (active
-                  ? "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-[var(--primary-soft)] shadow-card"
-                  : "border-[var(--border-1)] bg-[var(--bg)] hover:border-[var(--border-2)] hover:bg-[var(--panel)]")
+                  ? "border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] bg-(--primary-soft) shadow-card"
+                  : "border-(--border-1) bg-(--bg) hover:border-(--border-2) hover:bg-(--panel)")
               }
             >
               <span className="flex w-full items-center justify-between">
-                <span aria-hidden="true" className="text-base text-[var(--fg)]">
+                <span aria-hidden="true" className="text-base text-(--fg)">
                   {option.glyph}
                 </span>
-                <RadioControl value={option.id} aria-label={option.label} className="size-5 min-h-5 min-w-5 rounded-full border border-[var(--border-1)] bg-[var(--card)]">
+                <RadioControl value={option.id} aria-label={option.label} className="size-5 min-h-5 min-w-5 rounded-full border border-(--border-1) bg-(--card)">
                   <RadioDot />
                 </RadioControl>
               </span>
-              <span className="text-xs font-semibold text-[var(--fg)]">{option.label}</span>
-              <span className="text-[12px] leading-snug text-[var(--muted-foreground-2)]">{option.hint}</span>
+              <span className="text-xs font-semibold text-(--fg)">{option.label}</span>
+              <span className="text-[12px] leading-snug text-(--muted-foreground-2)">{option.hint}</span>
             </label>
           );
         })}
       </RadioGroupRoot>
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 font-mono text-[12px] text-[var(--muted-foreground-2)]">
+      <div className="border-t border-(--border-1) px-4 py-2.5 font-mono text-[12px] text-(--muted-foreground-2)">
         Active: {theme ?? "system"}
         {theme === "system" && resolvedTheme ? ` (resolved: ${resolvedTheme})` : ""} — keyboard:
         press D anywhere
@@ -807,9 +807,9 @@ function SandboxOrgSettingsSection({
       title="Sandbox provider"
       description="Org-default sandbox backend. Capability matrix is computed from each registered provider — including ComputeSDK and custom adapters."
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-button border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs">
-        <span className="font-semibold text-[var(--fg)]">Selection order</span>
-        <span className="font-mono text-[var(--muted-foreground-1)]">Task → Agent → Organization → Deployment</span>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-button border border-(--border-1) bg-(--panel) px-3 py-2 text-xs">
+        <span className="font-semibold text-(--fg)">Selection order</span>
+        <span className="font-mono text-(--muted-foreground-1)">Task → Agent → Organization → Deployment</span>
       </div>
       {loading ? (
         <div role="status" aria-busy="true" aria-label="Loading sandbox settings">
@@ -820,20 +820,20 @@ function SandboxOrgSettingsSection({
       ) : (
         <>
           {effectiveSource ? (
-            <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
+            <p className="text-[12px] font-mono text-(--muted-foreground-2)">
               Effective selection source: {effectiveSource}
             </p>
           ) : null}
           <Card>
-            <div className="px-4 py-3 flex flex-col gap-2 border-b border-[var(--border-1)]">
-              <label className="text-xs text-[var(--muted-foreground-1)]" htmlFor="org-sandbox-provider">
+            <div className="px-4 py-3 flex flex-col gap-2 border-b border-(--border-1)">
+              <label className="text-xs text-(--muted-foreground-1)" htmlFor="org-sandbox-provider">
                 Org provider
               </label>
               <select
                 id="org-sandbox-provider"
                 value={providerId}
                 onChange={(e) => setProviderId(e.target.value)}
-                className="bg-[var(--input)] border border-[var(--border-1)] rounded-button text-xs px-2 py-1.5"
+                className="bg-(--input) border border-(--border-1) rounded-button text-xs px-2 py-1.5"
               >
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -849,14 +849,14 @@ function SandboxOrgSettingsSection({
                   onChange={(e) => setComputesdkBackend(e.target.value)}
                   placeholder="ComputeSDK backend — e2b, modal, daytona…"
                   aria-label="ComputeSDK backend"
-                  className="bg-[var(--input)] border border-[var(--border-1)] rounded-button text-xs px-2 py-1.5 font-mono"
+                  className="bg-(--input) border border-(--border-1) rounded-button text-xs px-2 py-1.5 font-mono"
                 />
               ) : null}
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void save()}
-                className="self-start text-[12px] font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-button"
+                className="self-start text-[12px] font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] px-2.5 py-1 rounded-button"
               >
                 {saving ? "Saving…" : "Save org default"}
               </button>
@@ -864,7 +864,7 @@ function SandboxOrgSettingsSection({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12px] font-mono">
-                <thead className="bg-[var(--bg)] text-[12px] uppercase text-[var(--muted-foreground-2)]">
+                <thead className="bg-(--bg) text-[12px] uppercase text-(--muted-foreground-2)">
                   <tr>
                     <th className="p-2">Provider</th>
                     {matrixKeys.map(([, label]) => (
@@ -872,10 +872,10 @@ function SandboxOrgSettingsSection({
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-1)]">
+                <tbody className="divide-y divide-(--border-1)">
                   {providers.map((row) => (
                     <tr key={row.id} className={row.id === providerId ? "bg-[color-mix(in_oklch,var(--primary-soft)_40%,transparent)]" : ""}>
-                      <td className="p-2 font-semibold text-[var(--fg)]">{row.label}</td>
+                      <td className="p-2 font-semibold text-(--fg)">{row.label}</td>
                       {matrixKeys.map(([key, label]) => (
                         <td key={key} className="p-2 text-center">
                           <span className="sr-only">{row.matrix[key] ? `${label} yes` : `${label} no`}</span>
@@ -891,7 +891,7 @@ function SandboxOrgSettingsSection({
           <ViewLink view="custom-agents" label="Manage employee-specific defaults" onNavigate={onNavigate} />
         </>
       )}
-      <p role="note" className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+      <p role="note" className="text-xs leading-relaxed text-(--muted-foreground-2)">
         A configured provider is not permission to execute. The exact task input must still pass the human approval gate before a sandbox starts.
       </p>
     </SectionShell>
@@ -931,7 +931,7 @@ function LiveSettingsSectionBody({
       )
     ) : (
       <Card>
-        <div role="status" className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div role="status" className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           Reading /api/setup/status…
         </div>
       </Card>
@@ -1124,50 +1124,50 @@ export function SettingsSectionBody({
       description="What this dashboard is served by — the Worker serving this page is the deployment."
     >
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-2.5">
-          <div className="text-xs font-medium text-[var(--fg)]">Serving host</div>
-          <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{hostname || "unknown"}</div>
+        <div className="border-b border-(--border-1) px-4 py-2.5">
+          <div className="text-xs font-medium text-(--fg)">Serving host</div>
+          <div className="font-mono text-[12px] text-(--muted-foreground-2)">{hostname || "unknown"}</div>
         </div>
-        <div className="border-b border-[var(--border-1)] px-4 py-2.5">
-          <div className="text-xs font-medium text-[var(--fg)]">Dashboard package</div>
-          <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+        <div className="border-b border-(--border-1) px-4 py-2.5">
+          <div className="text-xs font-medium text-(--fg)">Dashboard package</div>
+          <div className="font-mono text-[12px] text-(--muted-foreground-2)">
             @shiba/frontend@{dashboardVersion}
           </div>
         </div>
       </Card>
       <section aria-labelledby="deployment-experimental" className="flex flex-col gap-4">
         <div>
-          <h4 id="deployment-experimental" className="text-sm font-semibold text-[var(--fg)]">Experimental features</h4>
-          <p className="mt-0.5 text-xs text-[var(--muted-foreground-2)]">Deployment options and kill switches for this Shiba installation.</p>
+          <h4 id="deployment-experimental" className="text-sm font-semibold text-(--fg)">Experimental features</h4>
+          <p className="mt-0.5 text-xs text-(--muted-foreground-2)">Deployment options and kill switches for this Shiba installation.</p>
         </div>
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           Connect ChatGPT, Claude, Google and Cursor in Settings → Providers. These sign-in lanes are on when storage is ready unless an admin sets their subscription kill switch to 0.
         </p>
         {onSelectSection ? <SectionLink label="Manage in Providers" onClick={() => onSelectSection("providers")} /> : null}
         <Card>
-          <div className="border-b border-[var(--border-1)] px-4 py-3">
-            <div className="text-sm font-medium text-[var(--fg)]">How to use this page</div>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+          <div className="border-b border-(--border-1) px-4 py-3">
+            <div className="text-sm font-medium text-(--fg)">How to use this page</div>
+            <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">
               These options are managed by the person who runs Shiba. This page is a guide: it cannot
               change deployment settings or check which options are currently turned on.
             </p>
           </div>
           {EXPERIMENTAL_FLAGS.map((flag) => (
-            <div key={flag.flag} className="border-b border-[var(--border-1)] px-4 py-4 last:border-b-0">
+            <div key={flag.flag} className="border-b border-(--border-1) px-4 py-4 last:border-b-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="text-sm font-medium text-[var(--fg)]">{flag.title}</div>
-                <span className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                <div className="text-sm font-medium text-(--fg)">{flag.title}</div>
+                <span className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)">
                   Admin setup
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--fg)]">{flag.summary}</p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{flag.setup}</p>
-              <details className="mt-2 text-xs text-[var(--muted-foreground-2)]">
-                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--text-link)]">
+              <p className="mt-1 text-xs leading-relaxed text-(--fg)">{flag.summary}</p>
+              <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">{flag.setup}</p>
+              <details className="mt-2 text-xs text-(--muted-foreground-2)">
+                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-(--text-link)">
                   Setup details for admins
                 </summary>
-                <div className="space-y-1 border-l-2 border-[var(--border-1)] py-1 pl-3">
-                  <code className="block font-mono text-[12px] text-[var(--fg)]">{flag.flag}</code>
+                <div className="space-y-1 border-l-2 border-(--border-1) py-1 pl-3">
+                  <code className="block font-mono text-[12px] text-(--fg)">{flag.flag}</code>
                   <span className="block">{flag.related}</span>
                 </div>
               </details>
@@ -1176,19 +1176,19 @@ export function SettingsSectionBody({
           ))}
         </Card>
         <Card>
-          <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+          <div className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
             Kill switches
           </div>
           {KILL_SWITCHES.map((flag) => (
-            <div key={flag.flag} className="border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
-              <div className="text-sm font-medium text-[var(--fg)]">{flag.title}</div>
-              <div className="mt-1 text-xs leading-relaxed text-[var(--fg)]">{flag.summary}</div>
-              <div className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{flag.effect}</div>
-              <details className="mt-2 text-xs text-[var(--muted-foreground-2)]">
-                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-[var(--text-link)]">
+            <div key={flag.flag} className="border-b border-(--border-1) px-4 py-3 last:border-b-0">
+              <div className="text-sm font-medium text-(--fg)">{flag.title}</div>
+              <div className="mt-1 text-xs leading-relaxed text-(--fg)">{flag.summary}</div>
+              <div className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">{flag.effect}</div>
+              <details className="mt-2 text-xs text-(--muted-foreground-2)">
+                <summary className="min-h-11 flex cursor-pointer items-center font-medium text-(--text-link)">
                   Setup details for admins
                 </summary>
-                <code className="block border-l-2 border-[var(--border-1)] py-1 pl-3 font-mono text-[12px] text-[var(--fg)]">
+                <code className="block border-l-2 border-(--border-1) py-1 pl-3 font-mono text-[12px] text-(--fg)">
                   {flag.flag}
                 </code>
               </details>
@@ -1214,7 +1214,7 @@ function GitHubReadinessCard(): JSX.Element | null {
   if (setup.state.kind !== "data") {
     return (
       <Card>
-        <div role="status" className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div role="status" className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           Reading /api/setup/status…
         </div>
       </Card>
@@ -1265,7 +1265,7 @@ function RepositoriesSection({
   return (
     <>
     <Card>
-      <div className="px-4 py-3 border-b border-[var(--border-1)] flex flex-col gap-2">
+      <div className="px-4 py-3 border-b border-(--border-1) flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -1275,37 +1275,37 @@ function RepositoriesSection({
             onChange={(event) => { setDraft(event.target.value); setError(null); }}
             placeholder="owner/repo or full GitHub URL"
             aria-label="New repository URL"
-            className="min-h-11 min-w-0 flex-1 bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors sm:min-h-0 touch:min-h-11"
+            className="min-h-11 min-w-0 flex-1 bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2.5 py-1.5 text-xs font-mono focus:outline-hidden focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] transition-colors sm:min-h-0 touch:min-h-11"
           />
           <button
             type="button"
             onClick={add}
-            className="min-h-11 text-[12px] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-[var(--text-link)] font-medium py-1.5 px-3 rounded-button transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
+            className="min-h-11 text-[12px] bg-(--primary-soft) hover:bg-(--primary-soft) border border-[color-mix(in_oklch,var(--accent-border)_15%,transparent)] text-(--text-link) font-medium py-1.5 px-3 rounded-button transition-colors shrink-0 sm:min-h-0 touch:min-h-11"
           >
             Save repo
           </button>
         </div>
-        {error ? <span id="settings-repo-error" role="alert" className="text-[12px] text-[var(--destructive)]">{error}</span> : null}
-        <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+        {error ? <span id="settings-repo-error" role="alert" className="text-[12px] text-(--destructive)">{error}</span> : null}
+        <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
           Never paste tokens, credentials, or secret URL parameters. A saved local repository draft does not connect GitHub, start a run, or grant access.
         </p>
       </div>
       {repos.length === 0 ? (
-        <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           None saved yet — repos you run tasks against are saved automatically too.
         </div>
       ) : (
         repos.map((repo) => (
           <div
             key={repo}
-            className="border-b border-[var(--border-1)] px-4 py-3 last:border-b-0 flex items-center justify-between gap-3"
+            className="border-b border-(--border-1) px-4 py-3 last:border-b-0 flex items-center justify-between gap-3"
           >
-            <span className="font-mono text-xs text-[var(--fg)] truncate">{repo}</span>
+            <span className="font-mono text-xs text-(--fg) truncate">{repo}</span>
             <button
               type="button"
               onClick={() => removeRepo(repo)}
               aria-label={`Remove ${repo}`}
-              className="shrink-0 text-[12px] bg-transparent hover:bg-[var(--destructive-soft)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] font-medium py-1 px-2.5 rounded-button transition-colors"
+              className="shrink-0 text-[12px] bg-transparent hover:bg-(--destructive-soft) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] text-(--muted-foreground-2) hover:text-(--destructive) font-medium py-1 px-2.5 rounded-button transition-colors"
             >
               Remove
             </button>

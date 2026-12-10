@@ -7,7 +7,7 @@ export function MessageRow({ id, agent, onLongPress, children }: { id?: string; 
     <article
       id={id}
       tabIndex={id ? -1 : undefined}
-      className={`min-w-0 border-l-2 p-3 ${agent ? "border-[var(--navy)] bg-[var(--panel-2)]" : "border-[var(--line)]"}`}
+      className={`min-w-0 border-l-2 p-3 ${agent ? "border-(--navy) bg-(--panel-2)" : "border-(--line)"}`}
       {...longPress}
     >
       {children}

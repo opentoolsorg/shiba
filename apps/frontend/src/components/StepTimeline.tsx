@@ -99,26 +99,26 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
     : null;
   const entries = scalarPayloadEntries(payload);
   return (
-    <div className={`rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] ${compact ? "p-2" : "p-3"}`}>
+    <div className={`rounded-(--radius-control) border border-(--border-1) bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] ${compact ? "p-2" : "p-3"}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5">
-        <span className="font-medium text-[var(--fg)]">{kind}</span>
-        {status ? <span className="rounded-full bg-[var(--secondary)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--muted-foreground-2)]">{status}</span> : null}
+        <span className="font-medium text-(--fg)">{kind}</span>
+        {status ? <span className="rounded-full bg-(--secondary) px-1.5 py-0.5 text-[12px] font-medium text-(--muted-foreground-2)">{status}</span> : null}
       </div>
       {entries.length > 0 ? (
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-[12px] leading-4 sm:grid-cols-2">
           {entries.map(([key, value]) => (
             <div key={key} className="min-w-0">
-              <dt className="inline text-[var(--muted-foreground-3)]">{key}: </dt>
-              <dd className="inline break-words text-[var(--muted-foreground-1)]">{value}</dd>
+              <dt className="inline text-(--muted-foreground-3)">{key}: </dt>
+              <dd className="inline wrap-break-word text-(--muted-foreground-1)">{value}</dd>
             </div>
           ))}
         </dl>
       ) : null}
       <details className="mt-2">
-        <summary className="min-h-11 cursor-pointer select-none text-[12px] font-medium text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-8">
+        <summary className="min-h-11 cursor-pointer select-none text-[12px] font-medium text-(--muted-foreground-2) transition-colors hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-8">
           Full payload
         </summary>
-        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--border-1)] bg-[var(--card)] p-2 font-mono text-[12px] leading-4 text-[var(--muted-foreground-1)]">
+        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap wrap-break-word rounded-(--radius-control) border border-(--border-1) bg-(--card) p-2 font-mono text-[12px] leading-4 text-(--muted-foreground-1)">
           {JSON.stringify(payload, null, 2)}
         </pre>
       </details>
@@ -150,7 +150,7 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
           window.setTimeout(() => setCopied(false), 1200);
         }).catch(() => undefined);
       }}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
     >
       {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
     </button>
@@ -158,9 +158,9 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
 }
 
 function statusChipClass(rejected: boolean, waiting: boolean): string {
-  if (rejected) return "text-[var(--destructive)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)]";
-  if (waiting) return "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)]";
-  return "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--panel)]";
+  if (rejected) return "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)";
+  if (waiting) return "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)]";
+  return "text-(--muted-foreground-2) border-(--border-1) bg-(--panel)";
 }
 
 type TimelineEntry =
@@ -320,10 +320,10 @@ function RunGroup({
       <li className="flex flex-col items-start" data-run-summary={runKey}>
         <div className="relative w-full pl-9">
           <span
-            className={`absolute left-0 top-2.5 flex sm:top-[7px] h-6 w-6 items-center justify-center rounded-button border bg-[var(--panel)] ${
+            className={`absolute left-0 top-2.5 flex sm:top-[7px] h-6 w-6 items-center justify-center rounded-button border bg-(--panel) ${
               problems
-                ? "border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-[var(--destructive)]"
-                : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"
+                ? "border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] text-(--destructive)"
+                : "border-(--border-1) text-(--muted-foreground-2)"
             }`}
           >
             <RailIcon kind="tool" />
@@ -333,17 +333,17 @@ function RunGroup({
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((current) => !current)}
-            className="flex min-h-11 w-full max-w-full items-center gap-2 rounded-button border border-[var(--border-1)] bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] px-3 py-2 text-left text-sm text-[var(--muted-foreground-1)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9 md:max-w-[85%] hover:bg-[var(--secondary)] hover:text-[var(--fg)]"
+            className="flex min-h-11 w-full max-w-full items-center gap-2 rounded-button border border-(--border-1) bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] px-3 py-2 text-left text-sm text-(--muted-foreground-1) transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9 md:max-w-[85%] hover:bg-(--secondary) hover:text-(--fg)"
           >
             <ChevronRight
               className={`size-4 shrink-0 motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
               strokeWidth={2}
               aria-hidden="true"
             />
-            <span className="min-w-0 flex-1 break-words">
+            <span className="min-w-0 flex-1 wrap-break-word">
               <span className="font-medium">{label}</span>
               {problems ? (
-                <span className="font-medium text-[var(--destructive)]">{" · "}{problems}</span>
+                <span className="font-medium text-(--destructive)">{" · "}{problems}</span>
               ) : null}
             </span>
           </button>
@@ -393,12 +393,12 @@ export function StepTimeline({
   const durations = useRunDurations(lastEntry?.key ?? null, isStreaming);
   if (messages.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 border border-dashed border-[var(--border-1)] rounded-button bg-[color-mix(in_oklch,var(--panel)_40%,transparent)] px-6 text-center animate-enter">
+      <div className="flex flex-col items-center justify-center py-16 border border-dashed border-(--border-1) rounded-button bg-[color-mix(in_oklch,var(--panel)_40%,transparent)] px-6 text-center animate-enter">
         <ShibaMark className="mb-3 size-28" decorative />
-        <h2 className="font-sans text-3xl text-[var(--fg)] mb-1">
+        <h2 className="font-sans text-3xl text-(--fg) mb-1">
           Delegate the next task.
         </h2>
-        <p className="text-[var(--muted-foreground-2)] text-sm mb-2 font-medium">
+        <p className="text-(--muted-foreground-2) text-sm mb-2 font-medium">
           No messages yet. Submit a task to start.
         </p>
         {starters && starters.length > 0 ? (
@@ -409,7 +409,7 @@ export function StepTimeline({
                   type="button"
                   onClick={() => onStarter?.(starter.task)}
                   style={{ "--enter-delay": `${150 + starterIndex * 60}ms` } as CSSProperties}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--fg)] bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border-1)] rounded-button px-3 py-1.5 touch:min-h-11 transition-colors active:scale-95 animate-enter"
+                  className="inline-flex items-center gap-1.5 text-xs text-(--fg) bg-(--card) hover:bg-(--secondary) border border-(--border-1) rounded-button px-3 py-1.5 touch:min-h-11 transition-colors active:scale-95 animate-enter"
                 >
                   <span aria-hidden="true"><starter.icon className="w-3.5 h-3.5" strokeWidth={2} /></span>
                   {starter.label}
@@ -450,12 +450,12 @@ export function StepTimeline({
       {isStreaming ? (
         <li className="flex flex-col items-start">
           <div className="relative pl-9">
-            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-button bg-[var(--panel)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] flex items-center justify-center">
+            <span className="absolute left-0 top-0.5 w-6 h-6 rounded-button bg-(--panel) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] flex items-center justify-center">
               <ShibaMark className="size-4" decorative />
             </span>
-            <div className="bg-[var(--panel)] border border-[var(--border-1)] rounded-button p-4 text-xs text-[var(--muted-foreground-2)] flex items-center gap-2 w-fit">
-              <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
-              <span className="text-[var(--text-link)] font-semibold">Shiba is reasoning…</span>
+            <div className="bg-(--panel) border border-(--border-1) rounded-button p-4 text-xs text-(--muted-foreground-2) flex items-center gap-2 w-fit">
+              <LoaderCircle className="w-3.5 h-3.5 animate-spin text-(--text-link)" aria-hidden="true" />
+              <span className="text-(--text-link) font-semibold">Shiba is reasoning…</span>
             </div>
           </div>
         </li>
@@ -477,19 +477,19 @@ const UserMessageRow = memo(function UserMessageRow({
     (message.metadata as Record<string, unknown>).shibaPeerChat === true;
   return (
     <li className="flex flex-col items-end">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted-foreground-2)] mb-1 px-1">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-(--muted-foreground-2) mb-1 px-1">
         <span>{peerChat ? "Peer chat" : "You"}</span>
-        <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+        <span className="w-1.5 h-1.5 rounded-full bg-(--primary)" />
       </div>
       <div className="group flex max-w-[92%] items-end gap-1 md:max-w-[85%]">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl rounded-tr-md bg-[var(--surface-subtle)] p-4 font-medium text-[var(--fg)]">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl rounded-tr-md bg-(--surface-subtle) p-4 font-medium text-(--fg)">
           {message.parts.map((part, index) => {
             const text = partText(part);
             if (text === null) return null;
             return (
               <pre
                 key={index}
-                className="whitespace-pre-wrap font-sans text-sm break-words leading-relaxed"
+                className="whitespace-pre-wrap font-sans text-sm wrap-break-word leading-relaxed"
               >
                 {text}
               </pre>
@@ -528,7 +528,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   if (!hasShownPart) return null;
   return (
     <li className="flex flex-col items-start">
-      <div className="relative pl-9 flex flex-col gap-3 w-full before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-[var(--secondary)]">
+      <div className="relative pl-9 flex flex-col gap-3 w-full before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-(--secondary)">
         {message.parts.map((part, index) => {
           if (!shown(part, index)) return null;
           const text = partText(part);
@@ -536,13 +536,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
             const untrustedChildRun = splitUntrustedChildRunData(text);
             return (
               <div key={message.id + ":text:" + index} className="relative">
-                <span className="absolute -left-9 top-0.5 w-6 h-6 rounded-button bg-[var(--panel)] border border-[var(--border-1)] flex items-center justify-center text-[var(--muted-foreground-2)]">
+                <span className="absolute -left-9 top-0.5 w-6 h-6 rounded-button bg-(--panel) border border-(--border-1) flex items-center justify-center text-(--muted-foreground-2)">
                   <RailIcon kind="text" />
                 </span>
                 <div className="group flex max-w-[92%] items-start gap-1 md:max-w-[85%]">
                   {untrustedChildRun ? (
                     <details className="min-w-0 flex-1 py-1" aria-label="Untrusted child run data">
-                      <summary className="cursor-pointer select-none text-xs leading-5 text-[var(--muted-foreground-2)] transition-colors hover:text-[var(--fg)]">
+                      <summary className="cursor-pointer select-none text-xs leading-5 text-(--muted-foreground-2) transition-colors hover:text-(--fg)">
                         {untrustedChildRun.warning}
                       </summary>
                       {untrustedChildRun.body ? (
@@ -551,7 +551,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                           return payload ? (
                             <div className="mt-2"><StructuredPayload payload={payload} compact /></div>
                           ) : (
-                            <p className="mt-2 rounded-[var(--radius-control)] bg-[var(--surface-muted)] p-2 text-[12px] leading-5 text-[var(--muted-foreground-2)]">
+                            <p className="mt-2 rounded-(--radius-control) bg-(--surface-muted) p-2 text-[12px] leading-5 text-(--muted-foreground-2)">
                               Child run observation payload unavailable or malformed.
                             </p>
                           );
@@ -559,11 +559,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                       ) : null}
                     </details>
                   ) : (
-                    <div className="min-w-0 flex-1 py-1 text-[var(--fg)]">
+                    <div className="min-w-0 flex-1 py-1 text-(--fg)">
                       {(() => {
                         const payload = parseStructuredPayload(text);
                         return payload ? <StructuredPayload payload={payload} /> : (
-                          <pre className="whitespace-pre-wrap font-sans text-sm break-words leading-relaxed">
+                          <pre className="whitespace-pre-wrap font-sans text-sm wrap-break-word leading-relaxed">
                             {text}
                           </pre>
                         );
@@ -610,16 +610,16 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
             return (
               <div key={callId ?? (message.id + ":tool:" + index)} className="relative flex flex-col gap-3">
                 <span
-                  className={`absolute -left-9 top-0.5 w-6 h-6 rounded-button bg-[var(--panel)] border flex items-center justify-center ${
+                  className={`absolute -left-9 top-0.5 w-6 h-6 rounded-button bg-(--panel) border flex items-center justify-center ${
                     waiting
-                      ? "border-[color-mix(in_oklch,var(--warning-fg)_60%,transparent)] text-[var(--warning-fg)]"
-                      : "border-[var(--border-1)] text-[var(--muted-foreground-2)]"
+                      ? "border-[color-mix(in_oklch,var(--warning-fg)_60%,transparent)] text-(--warning-fg)"
+                      : "border-(--border-1) text-(--muted-foreground-2)"
                   }`}
                 >
                   <RailIcon kind={waiting ? "approval" : "tool"} />
                 </span>
-                <div className="flex flex-wrap items-center gap-2 bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] p-2.5 rounded-button border border-[var(--border-1)] font-mono text-xs w-fit max-w-full">
-                  <span className="min-w-0 break-all text-[var(--text-link)] font-semibold bg-[var(--card)] px-2 py-0.5 rounded-button">
+                <div className="flex flex-wrap items-center gap-2 bg-[color-mix(in_oklch,var(--panel)_70%,transparent)] p-2.5 rounded-button border border-(--border-1) font-mono text-xs w-fit max-w-full">
+                  <span className="min-w-0 break-all text-(--text-link) font-semibold bg-(--card) px-2 py-0.5 rounded-button">
                     Ran {tool}
                   </span>
                   <span
@@ -633,13 +633,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                 </div>
                 {documentKind ? <GeneratedDocumentCard kind={documentKind} output={getToolOutput(part)} /> : generatedImage ? <GeneratedImageCard output={getToolOutput(part)} prompt={(getToolInput(part) as { prompt?: unknown } | undefined)?.prompt} /> : videoSource ? <VideoArtifactPlayer src={videoSource} /> : retainedDraft ? <RetainedDraftCard output={retainedDraft} /> : lookupOutput ? <SearchSourcesCard tool={tool} output={lookupOutput} /> : output !== null && output !== "" ? (
                   <details className="max-w-[92%] md:max-w-[85%] group">
-                    <summary className="cursor-pointer text-[12px] font-mono text-[var(--muted-foreground-2)] hover:text-[var(--fg)] transition-colors select-none">
+                    <summary className="cursor-pointer text-[12px] font-mono text-(--muted-foreground-2) hover:text-(--fg) transition-colors select-none">
                       Output
                     </summary>
                     {(() => {
                       const payload = parseStructuredPayload(output);
                       return payload ? <div className="mt-1"><StructuredPayload payload={payload} compact /></div> : (
-                        <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-button border border-[var(--border-1)] max-h-56 overflow-auto">
+                        <pre className="mt-1 whitespace-pre-wrap font-mono text-xs text-(--muted-foreground-2) bg-(--card) p-3 rounded-button border border-(--border-1) max-h-56 overflow-auto">
                           {output}
                         </pre>
                       );

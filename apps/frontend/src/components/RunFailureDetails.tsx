@@ -22,13 +22,13 @@ export function RunFailureDetails({
   return (
     <details
       data-testid="run-failure-details"
-      className={`text-[12px] text-[var(--muted-foreground-2)] ${className}`}
+      className={`text-[12px] text-(--muted-foreground-2) ${className}`}
     >
-      <summary className="min-h-11 cursor-pointer py-3 font-medium text-[var(--text-link)]">
+      <summary className="min-h-11 cursor-pointer py-3 font-medium text-(--text-link)">
         Show technical details
       </summary>
       <section aria-label="Technical failure details">
-        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] p-2 font-mono text-[12px] text-[var(--muted-foreground-1)]">
+        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-2 font-mono text-[12px] text-(--muted-foreground-1)">
           {text}
         </pre>
       </section>

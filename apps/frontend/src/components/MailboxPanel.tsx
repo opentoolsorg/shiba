@@ -88,7 +88,7 @@ export function MailboxPanel({
       className={`ml-auto font-mono text-[12px] px-1.5 py-0.5 rounded-md ${
         highlight && val > 0
           ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold"
-          : "text-[var(--muted-foreground-1)]"
+          : "text-(--muted-foreground-1)"
       }`}
     >
       {val}
@@ -170,7 +170,7 @@ export function MailboxPanel({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[12px] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
+              className="text-[12px] text-(--muted-foreground-1) hover:text-(--fg)"
               aria-label="Manage mailboxes"
             >
               Configure
@@ -190,7 +190,7 @@ export function MailboxPanel({
               trailing={
                 mb.agent ? (
                   <span
-                    className="font-mono text-[12px] text-[var(--muted-foreground-1)] truncate max-w-[80px]"
+                    className="font-mono text-[12px] text-(--muted-foreground-1) truncate max-w-[80px]"
                     title={`Agent: ${mb.agent}`}
                   >
                     @{mb.agent}

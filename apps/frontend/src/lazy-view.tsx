@@ -14,7 +14,7 @@ export function lazyView<T extends ComponentType<any>>(
     return (
       <Suspense
         fallback={
-          <div className="p-6 text-sm text-[var(--muted-foreground-2)]" role="status">
+          <div className="p-6 text-sm text-(--muted-foreground-2)" role="status">
             Loading…
           </div>
         }

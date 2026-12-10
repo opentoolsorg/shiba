@@ -118,9 +118,9 @@ function DraftReview({ id, metadataUrl, downloadUrl, reviewUrl }: NonNullable<Re
 
   const file = draft?.deliverable;
   return (
-    <section aria-label="Retained internal draft" className="bg-[var(--panel)] border border-[var(--border-1)] rounded-button p-4 flex flex-col gap-2 text-sm min-w-0">
+    <section aria-label="Retained internal draft" className="bg-(--panel) border border-(--border-1) rounded-button p-4 flex flex-col gap-2 text-sm min-w-0">
       <h3 className="font-semibold">Internal draft</h3>
-      <p className="text-xs text-[var(--muted-foreground-2)]">Review content before use. Saving a review does not send email.</p>
+      <p className="text-xs text-(--muted-foreground-2)">Review content before use. Saving a review does not send email.</p>
       {!file || !draft ? <p role="status">{error ? "Draft unavailable." : "Loading saved draft…"}</p> : <>
         <code className="break-all">{file.path}</code>
         <p>Version {file.version} · {file.bytes} bytes · {file.mediaType}</p>
@@ -137,16 +137,16 @@ function DraftReview({ id, metadataUrl, downloadUrl, reviewUrl }: NonNullable<Re
         <a href={downloadUrl} download={file.path.split("/").pop()} className="underline">Download {file.path}</a>
         <p role="status">Saved review: {labels[file.review.status]} · revision {file.review.revision}{file.review.note ? ` · ${file.review.note}` : ""}</p>
         <label className="flex flex-col gap-1">Review decision
-          <select value={decision} onChange={(event) => setDecision(event.target.value as Review["status"])} disabled={saving} className="bg-[var(--card)] border border-[var(--border-1)] rounded p-2">
+          <select value={decision} onChange={(event) => setDecision(event.target.value as Review["status"])} disabled={saving} className="bg-(--card) border border-(--border-1) rounded p-2">
             <option value="pending_review">Pending review</option>
             <option value="approved">Approve</option>
             <option value="changes_requested">Request changes</option>
           </select>
         </label>
         <label className="flex flex-col gap-1">Review note
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} disabled={saving} maxLength={500} className="bg-[var(--card)] border border-[var(--border-1)] rounded p-2" />
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} disabled={saving} maxLength={500} className="bg-(--card) border border-(--border-1) rounded p-2" />
         </label>
-        <button type="button" onClick={() => void saveReview()} disabled={saving} className="self-start border border-[var(--border-1)] rounded px-3 py-2">{saving ? "Saving review…" : "Save review"}</button>
+        <button type="button" onClick={() => void saveReview()} disabled={saving} className="self-start border border-(--border-1) rounded px-3 py-2">{saving ? "Saving review…" : "Save review"}</button>
       </>}
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert">{error}</p> : null}

@@ -17,7 +17,7 @@ interface RoomApprovalCard {
   handoffId: string;
 }
 const BUTTON =
-  "min-h-11 border border-[var(--line)] bg-[var(--card)] px-4 text-xs text-[var(--ink)] hover:bg-[var(--panel-2)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
+  "min-h-11 border border-(--line) bg-(--card) px-4 text-xs text-(--ink) hover:bg-(--panel-2) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 function approvalExpiry(approval: Omit<PendingApproval, "envSealed">): number {
   return Math.min(approval.createdAt + APPROVAL_TTL_MS, approval.personalExecution?.expiresAt ?? Infinity);
 }
@@ -238,25 +238,25 @@ function ScopedRoomApproval({
   return (
     <section
       aria-label="Review shared run approval"
-      className="min-w-0 border border-[var(--line)] bg-[var(--card)] p-4 text-[var(--ink)]"
+      className="min-w-0 border border-(--line) bg-(--card) p-4 text-(--ink)"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="font-mono text-[12px] text-[var(--ink-2)]">
+          <p className="font-mono text-[12px] text-(--ink-2)">
             Human approval · exact frozen input
           </p>
           <h3 className="mt-1 text-lg">Review this shared run</h3>
         </div>
-        <span className="font-mono text-xs text-[var(--ink-2)]">
+        <span className="font-mono text-xs text-(--ink-2)">
           {workspaceName ?? workspaceId}
         </span>
       </div>
-      <p className="mt-2 text-xs text-[var(--ink-2)]">
+      <p className="mt-2 text-xs text-(--ink-2)">
         Only the authenticated requester can decide this approval. Team membership and employee
         roles do not confer approval authority.
       </p>
       {error && (
-        <p role="alert" className="mt-3 break-words text-sm text-[var(--danger-fg)]">
+        <p role="alert" className="mt-3 wrap-break-word text-sm text-(--danger-fg)">
           {error}
         </p>
       )}
@@ -296,7 +296,7 @@ function ScopedRoomApproval({
               {presentation.fields.map((field) => (
                 <div key={field.id} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
                   <dt className="font-semibold">{field.label}</dt>
-                  <dd className="break-words text-[var(--ink-2)]">{field.value}</dd>
+                  <dd className="wrap-break-word text-(--ink-2)">{field.value}</dd>
                 </div>
               ))}
             </dl>
@@ -329,8 +329,8 @@ function ScopedRoomApproval({
               <div><dt className="font-semibold">Frozen personal account</dt><dd className="mt-1 break-all">Fingerprint {personal.accountFingerprint.slice(0, 12)} · billing {personal.billingMode}. Locally observed login; live entitlement is not verified.</dd></div>
               <div><dt className="font-semibold">Frozen personal machine</dt><dd className="mt-1 break-all">{personal.machineId} · revision {personal.machineRevision}</dd></div>
               <div><dt className="font-semibold">Frozen personal grant</dt><dd className="mt-1 break-all">{personal.grantId} · v{personal.grantVersion} · expires {new Date(personal.expiresAt).toLocaleString()}</dd></div>
-              <div><dt className="font-semibold">Personal execution scope</dt><dd className="mt-1 break-words">Public repository {personal.repoUrl} · exact model {personal.codingModel}. Local repository task only. No deployment account, cloud model, specialist, publication or app fallback.</dd></div>
-              <div className="sm:col-span-2"><dt className="font-semibold">Local host access</dt><dd className="mt-1 break-words">The CLI runs as your operating system user and can access host files. A fresh configuration home is not an OS sandbox. This deployment still hosts Worker and storage costs.</dd></div>
+              <div><dt className="font-semibold">Personal execution scope</dt><dd className="mt-1 wrap-break-word">Public repository {personal.repoUrl} · exact model {personal.codingModel}. Local repository task only. No deployment account, cloud model, specialist, publication or app fallback.</dd></div>
+              <div className="sm:col-span-2"><dt className="font-semibold">Local host access</dt><dd className="mt-1 wrap-break-word">The CLI runs as your operating system user and can access host files. A fresh configuration home is not an OS sandbox. This deployment still hosts Worker and storage costs.</dd></div>
             </>}
             <div>
               <dt className="font-semibold">Reviewed skill pins</dt>
@@ -364,11 +364,11 @@ function ScopedRoomApproval({
               </dd>
             </div>
           </dl>
-          <details className="mt-4 border-y border-[var(--line)] py-3">
+          <details className="mt-4 border-y border-(--line) py-3">
             <summary className="min-h-11 cursor-pointer py-3 text-xs">
               Complete frozen approval scope
             </summary>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words text-[12px] text-[var(--ink-2)]">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word text-[12px] text-(--ink-2)">
               {JSON.stringify(approval, null, 2)}
             </pre>
           </details>

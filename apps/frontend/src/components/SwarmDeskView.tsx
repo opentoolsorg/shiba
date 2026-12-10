@@ -92,21 +92,21 @@ export function SwarmDeskView({
   };
 
   return (
-    <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-[var(--bg)] text-[var(--fg)]">
+    <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-(--bg) text-(--fg)">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         {/* Header row */}
         <div>
-          <h2 className="text-lg font-semibold font-sans text-[var(--fg)]">
+          <h2 className="text-lg font-semibold font-sans text-(--fg)">
             Swarm desk
           </h2>
-          <p className="text-xs text-[var(--muted-foreground-2)] mt-0.5">
+          <p className="text-xs text-(--muted-foreground-2) mt-0.5">
             Backlog, in progress, needs review, archived. Threads queue here. Concurrent sandboxes stay capped by wrangler max_instances. Marking a task resolved does not approve publication.
           </p>
         </div>
 
         {/* Intake composer */}
-        <section className="bg-[var(--card)] border border-[var(--border-2)] rounded-button p-4 shadow-card flex flex-col gap-3">
-          <label htmlFor="swarm-intake-textarea" className="text-xs font-semibold text-[var(--fg)]">
+        <section className="bg-(--card) border border-(--border-2) rounded-button p-4 shadow-card flex flex-col gap-3">
+          <label htmlFor="swarm-intake-textarea" className="text-xs font-semibold text-(--fg)">
             Linear link, Sentry link, or a plain task
           </label>
           <textarea
@@ -115,14 +115,14 @@ export function SwarmDeskView({
             onChange={(e) => setIntakeText(e.target.value)}
             placeholder="Paste a Linear issue URL, Sentry issue link, or plain task description..."
             rows={3}
-            className="w-full resize-y bg-[var(--panel)] border border-[var(--border-1)] rounded-button p-2.5 text-xs font-mono text-[var(--fg)] placeholder-[var(--muted-foreground-3)]/70 focus:outline-none focus:border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] focus:ring-1 focus:ring-[var(--ring)] transition-colors motion-reduce:transition-none"
+            className="w-full resize-y bg-(--panel) border border-(--border-1) rounded-button p-2.5 text-xs font-mono text-(--fg) focus:outline-hidden focus:border-[color-mix(in_oklch,var(--accent-border)_50%,transparent)] focus:ring-1 focus:ring-(--ring) transition-colors motion-reduce:transition-none"
           />
           <div className="flex items-center justify-end">
             <button
               type="button"
               onClick={handleApply}
               disabled={isApplyDisabled}
-              className="bg-[var(--primary)] text-[var(--primary-text)] hover:bg-[color-mix(in_oklch,var(--primary)_88%,black)] min-h-9 rounded-button text-xs font-semibold px-4 py-1.5 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none"
+              className="bg-(--primary) text-(--primary-text) hover:bg-[color-mix(in_oklch,var(--primary)_88%,black)] min-h-9 rounded-button text-xs font-semibold px-4 py-1.5 flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors motion-reduce:transition-none"
             >
               Use as task
             </button>
@@ -136,9 +136,9 @@ export function SwarmDeskView({
           placeholder="Search threads…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-full min-h-11 bg-[var(--card)] border border-[var(--border-2)] rounded-button px-3 text-sm text-[var(--fg)] placeholder-[var(--muted-foreground-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+          className="w-full min-h-11 bg-(--card) border border-(--border-2) rounded-button px-3 text-sm text-(--fg) placeholder-(--muted-foreground-3) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
         />
-        {selectedCard ? <section aria-label="Selected run summary" className="border border-[var(--border-2)] bg-[var(--card)] p-4"><h3 className="text-sm font-semibold">{selectedCard.title}</h3><p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{selectedCard.repoUrl} · {selectedCard.baseBranch} · {selectedCard.status}</p><p className="mt-2 text-xs">{selectedCard.task}</p>{selectedCard.pullUrl ? <a className="mt-2 inline-block text-xs underline" href={selectedCard.pullUrl}>Pull request</a> : null}</section> : null}
+        {selectedCard ? <section aria-label="Selected run summary" className="border border-(--border-2) bg-(--card) p-4"><h3 className="text-sm font-semibold">{selectedCard.title}</h3><p className="mt-1 text-xs text-(--muted-foreground-2)">{selectedCard.repoUrl} · {selectedCard.baseBranch} · {selectedCard.status}</p><p className="mt-2 text-xs">{selectedCard.task}</p>{selectedCard.pullUrl ? <a className="mt-2 inline-block text-xs underline" href={selectedCard.pullUrl}>Pull request</a> : null}</section> : null}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
           {SWARM_LANES.map((lane) => {
             const cards: SwarmCard[] = desk[lane].filter((card) =>
@@ -161,9 +161,9 @@ export function SwarmDeskView({
                   </span>
                 </header>
 
-                <div className="p-3 bg-[var(--card)] flex flex-col gap-3 min-h-[140px]">
+                <div className="p-3 bg-(--card) flex flex-col gap-3 min-h-[140px]">
                   {cards.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-[var(--muted-foreground-2)]">
+                    <div className="py-8 text-center text-xs text-(--muted-foreground-2)">
                       Nothing in this lane.
                     </div>
                   ) : (
@@ -177,31 +177,31 @@ export function SwarmDeskView({
                       return (
                         <article
                           key={card.runId}
-                          className="bg-[var(--card)] border border-[var(--border-2)] rounded-button p-3 shadow-card flex flex-col gap-2.5 transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] motion-reduce:transition-none"
+                          className="bg-(--card) border border-(--border-2) rounded-button p-3 shadow-card flex flex-col gap-2.5 transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] motion-reduce:transition-none"
                         >
                           {/* Title */}
-                          <h4 className="text-[13px] font-medium text-[var(--fg)] leading-snug break-words">
+                          <h4 className="text-[13px] font-medium text-(--fg) leading-snug wrap-break-word">
                             {card.title}
                           </h4>
-                          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted-foreground-2)]">
-                            {card.issueRef ? <span className="font-mono border border-[var(--border-2)] px-1.5 py-0.5">{card.issueRef}</span> : null}
+                          <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--muted-foreground-2)">
+                            {card.issueRef ? <span className="font-mono border border-(--border-2) px-1.5 py-0.5">{card.issueRef}</span> : null}
                             <span>{formatRunAge(card.updatedAt, Date.now())}</span>
                             {card.costUsd != null ? <span>${card.costUsd.toFixed(2)}</span> : null}
                           </div>
 
                           {/* Mode chip and Repo */}
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[12px] font-bold border rounded-button px-2 py-0.5 text-[var(--text-link)] border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)]">
+                            <span className="text-[12px] font-bold border rounded-button px-2 py-0.5 text-(--text-link) border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft)">
                               {modeLabel}
                             </span>
-                            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate">
+                            <span className="text-[12px] font-mono text-(--muted-foreground-2) truncate">
                               {repoName}
                             </span>
                           </div>
 
                           {/* Screenshot preview if present */}
                           {typeof card.screenshotUrl === "string" && card.screenshotUrl.trim().length > 0 ? (
-                            <div className="border border-[var(--border-1)] overflow-hidden bg-[var(--bg)]">
+                            <div className="border border-(--border-1) overflow-hidden bg-(--bg)">
                               <img
                                 src={card.screenshotUrl}
                                 alt="Run preview"
@@ -215,36 +215,36 @@ export function SwarmDeskView({
                             {onOpenRun ? <button type="button" className="min-h-11 text-xs underline" onClick={() => { setSelectedRunId(card.runId); onOpenRun(card.runId); }}>{card.status === "completed" ? "Review result" : "Open run"}</button> : null}
                           </div>
                           {/* Share button & results */}
-                          <div className="pt-1 border-t border-[var(--border-1)] flex flex-col gap-1.5">
+                          <div className="pt-1 border-t border-(--border-1) flex flex-col gap-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleShare(card.runId)}
                                 disabled={isSharing}
-                                className="text-[12px] font-mono font-medium text-[var(--text-link)] hover:text-[var(--text-link)] border border-[var(--border-1)] hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--card)] px-2.5 py-1 rounded-button transition-colors disabled:opacity-50 motion-reduce:transition-none"
+                                className="text-[12px] font-mono font-medium text-(--text-link) hover:text-(--text-link) border border-(--border-1) hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--card) px-2.5 py-1 rounded-button transition-colors disabled:opacity-50 motion-reduce:transition-none"
                               >
                                 {isSharing ? "Sharing..." : "Share"}
                               </button>
                               {lane === "needs_review" && onResolve ? (
                                 <button type="button" onClick={() => handleResolve(card.runId)} disabled={Boolean(resolving[card.runId])}
-                                  className="min-h-11 text-[12px] font-mono text-[var(--text-link)] border border-[var(--border-2)] px-2 rounded-button disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                                  className="min-h-11 text-[12px] font-mono text-(--text-link) border border-(--border-2) px-2 rounded-button disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
                                   {resolving[card.runId] ? "Resolving..." : "Mark resolved"}
                                 </button>
                               ) : null}
                             </div>
 
                             {shareUrl ? (
-                              <div className="text-[12px] font-mono text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-button break-all select-all">
+                              <div className="text-[12px] font-mono text-(--success-fg) bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border border-[color-mix(in_oklch,var(--success)_30%,transparent)] px-2 py-1 rounded-button break-all select-all">
                                 {shareUrl}
                               </div>
                             ) : null}
 
                             {shareError ? (
-                              <div className="text-[12px] font-mono text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 rounded-button break-all">
+                              <div className="text-[12px] font-mono text-(--destructive) bg-(--destructive-soft) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 rounded-button break-all">
                                 {shareError}
                               </div>
                             ) : null}
-                            {resolveErrors[card.runId] ? <div role="alert" className="text-[12px] font-mono text-[var(--destructive)] border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
+                            {resolveErrors[card.runId] ? <div role="alert" className="text-[12px] font-mono text-(--destructive) border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] px-2 py-1 break-all">{resolveErrors[card.runId]}</div> : null}
                           </div>
                         </article>
                       );

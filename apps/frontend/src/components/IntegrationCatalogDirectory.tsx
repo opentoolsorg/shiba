@@ -193,11 +193,11 @@ const READINESS_TABS: ReadonlyArray<readonly [ReadinessFilter, string]> = [
 const VISIBLE_DOMAIN_CHIPS = 4;
 const HOME_CATEGORY_PREVIEW = 3;
 const ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--text-link)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--text-link) transition-colors hover:bg-(--card-hover) disabled:opacity-50";
 const PRIMARY_ACTION =
-  "inline-flex min-h-11 shrink-0 items-center rounded-button bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50";
+  "inline-flex min-h-11 shrink-0 items-center rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) transition-opacity hover:opacity-90 disabled:opacity-50";
 const TOOLBAR_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) disabled:opacity-50";
 
 function rowDomain(row: DisplayRow): IntegrationDomain | undefined {
   return row.providerItem?.domain ?? row.entry?.domain;
@@ -245,8 +245,8 @@ function RowStatus({ row }: { row: DisplayRow }): JSX.Element {
     <div className="flex flex-wrap items-center gap-1.5">
       {row.providerItem && row.phase === "configured" && <ToneChip tone={phaseChip.tone} label={phaseChip.label} />}
       <ToneChip tone={row.providerItem ? row.providerItem.isConnected ? "ok" : "neutral" : phaseChip.tone} label={row.providerItem ? catalogReadinessLabel(row.providerItem) : phaseChip.label} />
-      {domain ? <span className="rounded-full border border-[var(--border-1)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)]">{DOMAIN_LABELS[domain]}</span> : null}
-      {(row.providerItem?.priority ?? entry?.priority) === "P0" ? <span className="text-[12px] font-medium text-[var(--text-link)]">Recommended</span> : null}
+      {domain ? <span className="rounded-full border border-(--border-1) px-2 py-0.5 text-[12px] text-(--muted-foreground-1)">{DOMAIN_LABELS[domain]}</span> : null}
+      {(row.providerItem?.priority ?? entry?.priority) === "P0" ? <span className="text-[12px] font-medium text-(--text-link)">Recommended</span> : null}
     </div>
   );
 }
@@ -257,7 +257,7 @@ function RowActions({ row, onOpenDocs, onConnect, onManage, connectingKey, docsL
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {item && !item.connectable && !item.isConnected ? (
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-(--muted-foreground-2)">
           {item.setupState === "needs_configuration" ? "OAuth app setup required" : item.setupState === "unverified" ? "Sign-in readiness unverified" : "Operator credential setup required"}
         </span>
       ) : null}
@@ -286,18 +286,18 @@ type CardProps = CardActions & { row: DisplayRow; titleAs?: "h4" | "h5" };
 /** Compact catalog card: identity, two-line summary, status, then actions on one footer line. */
 function IntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps): JSX.Element {
   return (
-    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
+    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-3 rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
       <div className="flex min-w-0 items-start gap-3">
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
-          <Title className="break-words text-sm font-semibold leading-5 text-[var(--fg)]">{row.name}</Title>
-          <p className="truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
+          <Title className="wrap-break-word text-sm font-semibold leading-5 text-(--fg)">{row.name}</Title>
+          <p className="truncate font-mono text-[12px] text-(--muted-foreground-2)">{rowOwner(row)}</p>
         </div>
       </div>
-      <p className="line-clamp-2 break-words text-xs leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
+      <p className="line-clamp-2 wrap-break-word text-xs leading-relaxed text-(--muted-foreground-2)">{row.description}</p>
       <RowStatus row={row} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] pt-3">
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-(--border-1) pt-3">
+        <span className="text-[12px] text-(--muted-foreground-2)">{rowPathLabel(row)}</span>
         <RowActions row={row} {...actions} />
       </div>
     </article>
@@ -308,23 +308,23 @@ function IntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps):
 function FeaturedIntegrationCard({ row, titleAs: Title = "h4", ...actions }: CardProps): JSX.Element {
   const authTypes = row.providerItem?.authTypes?.filter(Boolean) ?? [];
   return (
-    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-4 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-card">
+    <article data-testid={row.testId} className="flex min-w-0 flex-col gap-4 rounded-card border border-(--border-1) bg-(--card) p-5 shadow-card">
       <div className="flex min-w-0 items-start gap-3">
         <IntegrationLogo providerKey={row.providerItem?.providerKey ?? row.entry?.id ?? row.name} logoUrl={row.logoUrl} />
         <div className="min-w-0 flex-1">
-          <Title className="break-words text-base font-semibold leading-6 text-[var(--fg)]">{row.name}</Title>
-          <p className="truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{rowOwner(row)}</p>
+          <Title className="wrap-break-word text-base font-semibold leading-6 text-(--fg)">{row.name}</Title>
+          <p className="truncate font-mono text-[12px] text-(--muted-foreground-2)">{rowOwner(row)}</p>
         </div>
       </div>
-      <p className="line-clamp-3 break-words text-sm leading-relaxed text-[var(--muted-foreground-2)]">{row.description}</p>
+      <p className="line-clamp-3 wrap-break-word text-sm leading-relaxed text-(--muted-foreground-2)">{row.description}</p>
       <RowStatus row={row} />
       {authTypes.length > 0 ? (
-        <p className="rounded-button border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
-          <span className="font-medium text-[var(--fg)]">Data access:</span> signs in with {authTypes.join(", ")}. Employees get no access until you grant it.
+        <p className="rounded-button border border-(--border-1) bg-(--panel) px-3 py-2 text-[12px] leading-relaxed text-(--muted-foreground-1)">
+          <span className="font-medium text-(--fg)">Data access:</span> signs in with {authTypes.join(", ")}. Employees get no access until you grant it.
         </p>
       ) : null}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] pt-3">
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">{rowPathLabel(row)}</span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-(--border-1) pt-3">
+        <span className="text-[12px] text-(--muted-foreground-2)">{rowPathLabel(row)}</span>
         <RowActions row={row} {...actions} docsLabel="Details ↗" />
       </div>
     </article>
@@ -337,10 +337,10 @@ function SectionHeading({ id, title, count, hint, level = "h3", action }: { id: 
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div className="min-w-0">
         <div className="flex items-baseline gap-2">
-          <Heading id={id} className={`${level === "h3" ? "text-base" : "text-sm"} font-semibold text-[var(--fg)]`}>{title}</Heading>
-          <span className="text-xs tabular-nums text-[var(--muted-foreground-2)]">{count}</span>
+          <Heading id={id} className={`${level === "h3" ? "text-base" : "text-sm"} font-semibold text-(--fg)`}>{title}</Heading>
+          <span className="text-xs tabular-nums text-(--muted-foreground-2)">{count}</span>
         </div>
-        {hint ? <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">{hint}</p> : null}
+        {hint ? <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-(--muted-foreground-2)">{hint}</p> : null}
       </div>
       {action}
     </div>
@@ -376,7 +376,7 @@ function IntegrationSection({
       <SectionHeading id={id} title={title} count={rows.length} hint={hint} />
       <div className={featured ? "grid gap-3 md:grid-cols-2" : CARD_GRID}>
         {visible.length === 0 ? (
-          <p className="col-span-full rounded-card border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{emptyLabel}</p>
+          <p className="col-span-full rounded-card border border-dashed border-(--border-1) px-4 py-6 text-center text-sm text-(--muted-foreground-2)">{emptyLabel}</p>
         ) : (
           visible.map((row) => <Card key={row.key} row={row} {...actions} />)
         )}
@@ -616,10 +616,10 @@ function ScopedIntegrationCatalogDirectory({
   let results: JSX.Element;
   if (!isHome && !catalogLoading && allRows.length === 0) {
     results = (
-      <section aria-labelledby="integration-empty-title" className="flex flex-col items-center rounded-card border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-14 text-center">
-        <span className="mb-3 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--panel)] text-[var(--muted-foreground-2)]"><Search className="size-5" aria-hidden="true" /></span>
-        <h3 id="integration-empty-title" className="text-sm font-semibold text-[var(--fg)]">{trimmedSearch ? `No integrations match “${trimmedSearch}”` : "No integrations match these filters"}</h3>
-        <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--muted-foreground-2)]">Check the spelling, pick another category, or open the provider catalog for every available service.</p>
+      <section aria-labelledby="integration-empty-title" className="flex flex-col items-center rounded-card border border-dashed border-(--border-1) bg-(--card) px-6 py-14 text-center">
+        <span className="mb-3 inline-flex size-11 items-center justify-center rounded-xl bg-(--panel) text-(--muted-foreground-2)"><Search className="size-5" aria-hidden="true" /></span>
+        <h3 id="integration-empty-title" className="text-sm font-semibold text-(--fg)">{trimmedSearch ? `No integrations match “${trimmedSearch}”` : "No integrations match these filters"}</h3>
+        <p className="mt-1 max-w-sm text-xs leading-relaxed text-(--muted-foreground-2)">Check the spelling, pick another category, or open the provider catalog for every available service.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={clearFilters} className={TOOLBAR_BUTTON}>Reset search and filters</button>
           <button type="button" onClick={() => setBrowseOpen(true)} className={TOOLBAR_BUTTON}>Open provider catalog</button>
@@ -633,7 +633,7 @@ function ScopedIntegrationCatalogDirectory({
         <section aria-labelledby="integration-section-discover" className="flex flex-col gap-6">
           <SectionHeading id="integration-section-discover" title="Discover and set up" count={supportedRows.length} hint={discoverHint} />
           {homeCategories.length === 0 ? (
-            <p className="rounded-card border border-dashed border-[var(--border-1)] px-4 py-6 text-center text-sm text-[var(--muted-foreground-2)]">{catalogLoading ? "Checking additional provider entries…" : "No supported integrations yet. Review the reference catalog below."}</p>
+            <p className="rounded-card border border-dashed border-(--border-1) px-4 py-6 text-center text-sm text-(--muted-foreground-2)">{catalogLoading ? "Checking additional provider entries…" : "No supported integrations yet. Review the reference catalog below."}</p>
           ) : homeCategories.map(({ key, rows }) => {
             const label = key === "other" ? "More apps" : DOMAIN_LABELS[key];
             const limit = key === "other" ? availableVisible : HOME_CATEGORY_PREVIEW;
@@ -645,7 +645,7 @@ function ScopedIntegrationCatalogDirectory({
                   title={label}
                   count={rows.length}
                   action={key !== "other" && rows.length > HOME_CATEGORY_PREVIEW ? (
-                    <button type="button" onClick={() => setDomain(key)} aria-label={`View all ${label}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-[var(--text-link)] hover:underline">View all</button>
+                    <button type="button" onClick={() => setDomain(key)} aria-label={`View all ${label}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-(--text-link) hover:underline">View all</button>
                   ) : undefined}
                 />
                 <div className={CARD_GRID}>
@@ -684,18 +684,18 @@ function ScopedIntegrationCatalogDirectory({
 
   return (
     <Tabs value={readiness} onValueChange={(next) => { if (next) setReadiness(next as ReadinessFilter); }} className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-[var(--border-1)] bg-[var(--panel)] px-4 pt-5 lg:px-8">
+      <div className="border-b border-(--border-1) bg-(--panel) px-4 pt-5 lg:px-8">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <label className="relative block min-w-0 flex-1">
               <span className="sr-only">Search integrations</span>
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--muted-foreground-2)]" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-(--muted-foreground-2)" aria-hidden="true" />
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search HubSpot, Slack, Stripe…"
-                className="h-12 w-full rounded-button border border-[var(--border-1)] bg-[var(--card)] pl-10 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent-border)]"
+                className="h-12 w-full rounded-button border border-(--border-1) bg-(--card) pl-10 pr-3 text-sm text-(--fg) outline-hidden focus:border-(--accent-border)"
                 aria-label="Search integrations"
               />
             </label>
@@ -704,21 +704,21 @@ function ScopedIntegrationCatalogDirectory({
               <button type="button" onClick={() => void refreshProvider()} className={TOOLBAR_BUTTON}>Refresh connections</button>
             </div>
           </div>
-          <p className="font-mono text-[12px] tabular-nums text-[var(--muted-foreground-2)]">
+          <p className="font-mono text-[12px] tabular-nums text-(--muted-foreground-2)">
             {mergedRows.length} apps · {connectedTotal} connected · {readyTotal} ready to connect
           </p>
           {providerHealth ? (
-            <p className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
+            <p className="rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs text-(--muted-foreground-2)">
               {providerHealth.message ??
                 (providerHealth.status === "healthy" ? "Service reports healthy. App accounts, live actions and employee grants require separate verification." : "The connector provider is not ready. Ask the operator to verify provider credentials and OAuth app setup.")}
             </p>
           ) : null}
           {catalogError || providerError || oauth.error ? (
-            <p className="text-xs text-[var(--warning-fg)]" role="status">
+            <p className="text-xs text-(--warning-fg)" role="status">
               {catalogError ?? providerError ?? oauth.error}
             </p>
           ) : null}
-          {oauth.notice && <p role="status" className="text-xs text-[var(--muted-foreground-2)]">{oauth.notice}</p>}
+          {oauth.notice && <p role="status" className="text-xs text-(--muted-foreground-2)">{oauth.notice}</p>}
           <TabsList aria-label="Filter integration setup" className="-mx-1 overflow-x-auto border-b-0">
             {READINESS_TABS.map(([value, label]) => (
               <TabsTab key={value} value={value} className="min-h-11 shrink-0 px-3 text-xs font-medium">{label}</TabsTab>
@@ -730,16 +730,16 @@ function ScopedIntegrationCatalogDirectory({
         <div className="mx-auto flex max-w-6xl flex-col gap-8">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <p className="text-xs text-[var(--muted-foreground-2)]" aria-live="polite">
-                <span className="font-medium tabular-nums text-[var(--fg)]">{allRows.length}</span> {allRows.length === 1 ? "integration" : "integrations"}
+              <p className="text-xs text-(--muted-foreground-2)" aria-live="polite">
+                <span className="font-medium tabular-nums text-(--fg)">{allRows.length}</span> {allRows.length === 1 ? "integration" : "integrations"}
                 {domain !== "all" ? ` in ${DOMAIN_LABELS[domain]}` : ""}
                 {trimmedSearch ? ` matching “${trimmedSearch}”` : ""}
               </p>
               <div className="flex flex-wrap items-end gap-2">
                 <RoleCapabilityFilter value={role} onChange={setRole} />
-                <label className="flex min-w-0 flex-col gap-1 text-xs text-[var(--muted-foreground-2)]">
+                <label className="flex min-w-0 flex-col gap-1 text-xs text-(--muted-foreground-2)">
                   Sort by
-                  <select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)]">
+                  <select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className="min-h-11 border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg)">
                     <option value="recommended">Recommended</option>
                     <option value="name">Name (A–Z)</option>
                     <option value="status">Setup status</option>
@@ -749,7 +749,7 @@ function ScopedIntegrationCatalogDirectory({
                   type="button"
                   aria-pressed={recommendedOnly}
                   onClick={() => setRecommendedOnly((value) => !value)}
-                  className={`${TOOLBAR_BUTTON} ${recommendedOnly ? "border-[var(--accent-border)] bg-[var(--primary-soft)] text-[var(--text-link)]" : ""}`}
+                  className={`${TOOLBAR_BUTTON} ${recommendedOnly ? "border-(--accent-border) bg-(--primary-soft) text-(--text-link)" : ""}`}
                 >
                   Recommended (P0)
                 </button>
@@ -763,23 +763,23 @@ function ScopedIntegrationCatalogDirectory({
                 deselectable={false}
                 onValueChange={(next: string[]) => setDomain((next[0] ?? "all") as IntegrationDomain | "all")}
               >
-                <ToggleChip value="all">All <span className="tabular-nums text-[var(--muted-foreground-2)]">{baseRows.length}</span></ToggleChip>
+                <ToggleChip value="all">All <span className="tabular-nums text-(--muted-foreground-2)">{baseRows.length}</span></ToggleChip>
                 {visibleDomainChips.map((chip) => (
                   <ToggleChip key={chip.value} value={chip.value}>
-                    {DOMAIN_LABELS[chip.value]} <span className="tabular-nums text-[var(--muted-foreground-2)]">{chip.count}</span>
+                    {DOMAIN_LABELS[chip.value]} <span className="tabular-nums text-(--muted-foreground-2)">{chip.count}</span>
                   </ToggleChip>
                 ))}
               </ToggleGroupRoot>
               {hiddenDomainCount > 0 ? (
-                <button type="button" aria-expanded={showAllDomains} onClick={() => setShowAllDomains((value) => !value)} className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-[var(--text-link)] hover:underline">
+                <button type="button" aria-expanded={showAllDomains} onClick={() => setShowAllDomains((value) => !value)} className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-(--text-link) hover:underline">
                   {showAllDomains ? "Show fewer" : `Show ${hiddenDomainCount} more`}
                 </button>
               ) : null}
             </div>
-            {catalogLoading && <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Searching the provider catalog…</p>}
+            {catalogLoading && <p role="status" className="text-xs text-(--muted-foreground-2)">Searching the provider catalog…</p>}
           </div>
           {results}
-          <div className="flex flex-col gap-3 border-t border-[var(--border-1)] pt-4">
+          <div className="flex flex-col gap-3 border-t border-(--border-1) pt-4">
             {catalogHasMore ? (
               <button
                 type="button"
@@ -790,7 +790,7 @@ function ScopedIntegrationCatalogDirectory({
                 {catalogLoading ? "Loading…" : "Load more integrations"}
               </button>
             ) : null}
-            <p className="text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+            <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
               {connectedRows.length} matching configured or linked · {availableRows.length} matching entries need setup · {INTEGRATION_CATALOG.length} reference catalog entries ({INTEGRATION_CATALOG.filter((entry) => entry.status === "live").length} implemented product paths). {providerItems.length} provider listings loaded; {providerItems.filter((item) => item.connectable).length} report verified OAuth app setup.
               {" "}Recommendations do not install apps or grant employee access. Configuration, authentication, health and employee grants are separate steps.
             </p>

@@ -25,5 +25,11 @@ so no credential reaches this bundle.
 - Visual polish goes through `.agents/skills/shiba-ui-polish/` guidance:
   smallest useful change, keep identity tokens, label icon-only controls,
   ≥44px targets.
+- Tailwind CSS 4 via `@tailwindcss/vite`. The theme extension lives in
+  `tailwind.config.ts`, loaded with `@config` in `src/styles.css`: the canonical
+  tokens already own names such as `--radius-md`, so a CSS `@theme` block would
+  reference itself. Element-level defaults in `styles.css` (body, headings, the
+  global focus ring) belong in `@layer base`; unlayered rules beat every
+  utility, so a utility such as `focus-visible:outline-hidden` would lose.
 - Shared types come from `@shiba/shared` (`workspace:*`); do not import
   `apps/backend` source.

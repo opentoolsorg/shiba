@@ -64,21 +64,21 @@ function IntegrationRow({
   return (
     <div
       data-testid={dataTestId}
-      className={`flex flex-col gap-2 border-b border-[var(--border-1)] px-4 py-3.5 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${muted ? "opacity-60" : ""}`}
+      className={`flex flex-col gap-2 border-b border-(--border-1) px-4 py-3.5 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${muted ? "opacity-60" : ""}`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-semibold text-[var(--fg)]">{name}</span>
+          <span className="text-[13px] font-semibold text-(--fg)">{name}</span>
           {status}
         </div>
-        <div className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{children}</div>
+        <div className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">{children}</div>
       </div>
       {action?.href ? (
         <a
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </a>
@@ -86,7 +86,7 @@ function IntegrationRow({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 self-start rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
+          className="shrink-0 self-start rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] sm:self-center"
         >
           {action.label}
         </button>
@@ -106,11 +106,11 @@ function IntegrationGroup({
 }): JSX.Element {
   return (
     <section>
-      <p className="mb-1 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <p className="mb-1 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
         {title}
       </p>
-      <p className="mb-2 text-xs text-[var(--muted-foreground-2)]">{hint}</p>
-      <div className="rounded-button border border-[var(--border-1)] bg-[var(--card)] shadow-card">
+      <p className="mb-2 text-xs text-(--muted-foreground-2)">{hint}</p>
+      <div className="rounded-button border border-(--border-1) bg-(--card) shadow-card">
         {children}
       </div>
     </section>
@@ -192,7 +192,7 @@ function localChannelConnectionState(
 }
 
 export function IntegrationsView(props: IntegrationsViewProps): JSX.Element {
-  if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-[var(--ink)]"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-[var(--line)] px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
+  if (!props.workspaceId && props.allowPersonalScope === false) return <section aria-label="Workspace app setup unavailable" className="p-4 text-(--ink)"><h2 className="text-xl">Select a workspace for app setup</h2><p className="mt-2 text-sm">Personal integration setup is unavailable for this session. Choose an active team workspace to view explicitly shared accounts.</p>{props.onChooseWorkspace && <button type="button" className="mt-4 min-h-11 border border-(--line) px-3 text-xs" onClick={props.onChooseWorkspace}>Choose a workspace</button>}</section>;
   if (props.workspaceId) return <WorkspaceIntegrationSettings key={`${props.actorId}:${props.workspaceId}:${props.workspaceRole}`} {...props} workspaceId={props.workspaceId} />;
   return <PersonalIntegrationsView {...props} />;
 }
@@ -217,15 +217,15 @@ function WorkspaceCapabilityMarketplace({ workspaceId, onNavigate }: { workspace
       onImportPlugin={() => { setShowPluginImport(true); window.requestAnimationFrame(() => document.getElementById("workspace-plugin-import")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
     />
     {showPluginImport ? <div id="workspace-plugin-import" className="mx-auto max-w-[920px] px-3.5 pb-8 md:px-6 lg:px-10">
-      <div className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
+      <div className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">Import a static agent package</h3>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Paste declarative manifest metadata only. Package code, hooks, scripts, installers, secrets, and stdio servers never run.</p>
+            <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">Paste declarative manifest metadata only. Package code, hooks, scripts, installers, secrets, and stdio servers never run.</p>
           </div>
-          <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-[var(--border-1)] px-2.5 text-xs">Close</button>
+          <button type="button" onClick={() => setShowPluginImport(false)} className="min-h-9 border border-(--border-1) px-2.5 text-xs">Close</button>
         </div>
-        {message ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{message}</p> : null}
+        {message ? <p role="status" className="mt-3 border border-(--border-1) bg-(--panel) p-2 text-xs">{message}</p> : null}
         {bundleRecipe ? <EmployeeBundleReview workspaceId={workspaceId} recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
         <div className="mt-3"><AgentPackageManifestImport workspaceId={workspaceId} onTranslated={(recipe, notice) => { setMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} /></div>
       </div>
@@ -257,7 +257,7 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
   return <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-4">
     <WorkspaceCapabilityMarketplace workspaceId={props.workspaceId} onNavigate={props.onNavigate} />
     <section className="space-y-3 px-4 pt-4">
-      <button type="button" aria-expanded={showBrowserLogins} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" onClick={() => setShowBrowserLogins((shown) => !shown)}>
+      <button type="button" aria-expanded={showBrowserLogins} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => setShowBrowserLogins((shown) => !shown)}>
         {showBrowserLogins ? "Close browser logins" : "Browser logins"}
       </button>
       {showBrowserLogins ? <BrowserLoginVault workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole} /> : null}
@@ -272,7 +272,7 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
       allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
     </section>
     {props.workspaceRole === "owner" && props.actorId && <section ref={slackSetup} id="slack-installations" className="p-4">
-      <button type="button" aria-expanded={showSlack} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowSlack((shown) => !shown)}>
+      <button type="button" aria-expanded={showSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowSlack((shown) => !shown)}>
         {showSlack ? "Close Slack installation setup" : "Manage Slack installations"}
       </button>
       {showSlack && <>
@@ -283,41 +283,41 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
       </>}
     </section>}
     {props.nativeSession && props.workspaceRole === "owner" && props.actorId && <section className="space-y-3 p-4">
-      <button type="button" aria-expanded={showTeams} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowTeams((shown) => !shown)}>
+      <button type="button" aria-expanded={showTeams} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowTeams((shown) => !shown)}>
         Manage Microsoft Teams connection
       </button>
       {showTeams && <TeamsConnectionPanel workspaceId={props.workspaceId} />}
     </section>}
     {props.actorId && props.onAdoptSlackTask && <section className="p-4">
-      <button type="button" aria-expanded={showCoworker} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowCoworker((shown) => !shown)}>{showCoworker ? "Close Slack coworker" : "Review my Slack task drafts"}</button>
+      <button type="button" aria-expanded={showCoworker} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowCoworker((shown) => !shown)}>{showCoworker ? "Close Slack coworker" : "Review my Slack task drafts"}</button>
       {showCoworker && <SlackCoworkerPanel workspaceId={props.workspaceId} actorId={props.actorId} onAdoptTask={props.onAdoptSlackTask} onOpenHandoff={props.onOpenSlackHandoff} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showStripe} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowStripe((shown) => !shown)}>{showStripe ? "Close Stripe read setup" : "Review private Stripe reads"}</button>
+      <button type="button" aria-expanded={showStripe} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowStripe((shown) => !shown)}>{showStripe ? "Close Stripe read setup" : "Review private Stripe reads"}</button>
       {showStripe && <FounderStripeReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowStripe(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showMeta} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowMeta((shown) => !shown)}>{showMeta ? "Close Meta read setup" : "Review private Meta Ads reads"}</button>
+      <button type="button" aria-expanded={showMeta} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowMeta((shown) => !shown)}>{showMeta ? "Close Meta read setup" : "Review private Meta Ads reads"}</button>
       {showMeta && <FounderMetaReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowMeta(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showHubSpot} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowHubSpot((shown) => !shown)}>{showHubSpot ? "Close HubSpot read setup" : "Review private HubSpot reads"}</button>
+      <button type="button" aria-expanded={showHubSpot} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowHubSpot((shown) => !shown)}>{showHubSpot ? "Close HubSpot read setup" : "Review private HubSpot reads"}</button>
       {showHubSpot && <FounderHubSpotReads workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowHubSpot(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showReconciliation} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowReconciliation((shown) => !shown)}>{showReconciliation ? "Close invoice comparison" : "Compare private HubSpot and Stripe captures"}</button>
+      <button type="button" aria-expanded={showReconciliation} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowReconciliation((shown) => !shown)}>{showReconciliation ? "Close invoice comparison" : "Compare private HubSpot and Stripe captures"}</button>
       {showReconciliation && <FounderReconciliation workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowReconciliation(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showFutureComparisons} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowFutureComparisons((shown) => !shown)}>{showFutureComparisons ? "Close future private comparisons" : "Review automatic private comparisons"}</button>
+      <button type="button" aria-expanded={showFutureComparisons} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowFutureComparisons((shown) => !shown)}>{showFutureComparisons ? "Close future private comparisons" : "Review automatic private comparisons"}</button>
       {showFutureComparisons && <FounderReconciliationSchedules workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowFutureComparisons(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showCombinedSlack} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowCombinedSlack((shown) => !shown)}>{showCombinedSlack ? "Close combined-report sharing" : "Review combined-report Slack sharing"}</button>
+      <button type="button" aria-expanded={showCombinedSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowCombinedSlack((shown) => !shown)}>{showCombinedSlack ? "Close combined-report sharing" : "Review combined-report Slack sharing"}</button>
       {showCombinedSlack && <FounderReconciliationAutomaticSlack workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowCombinedSlack(false)} />}
     </section>}
     {props.actorId && <section className="p-4">
-      <button type="button" aria-expanded={showStripeSlack} className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs" onClick={() => setShowStripeSlack((shown) => !shown)}>{showStripeSlack ? "Close Stripe digest sharing" : "Review Stripe Slack digests"}</button>
+      <button type="button" aria-expanded={showStripeSlack} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs" onClick={() => setShowStripeSlack((shown) => !shown)}>{showStripeSlack ? "Close Stripe digest sharing" : "Review Stripe Slack digests"}</button>
       {showStripeSlack && <FounderStripeAutomaticSlack workspaceId={props.workspaceId} actorId={props.actorId} onClose={() => setShowStripeSlack(false)} />}
     </section>}</div>;
 }
@@ -741,7 +741,7 @@ function PersonalIntegrationsView({
   const sectionCrumb = tabMeta[activeTab].crumb;
 
   return (
-    <MainCard className="bg-[var(--card)]">
+    <MainCard className="bg-(--card)">
       <ViewHeader workspace={scopeCrumb} section="Extensions" view={sectionCrumb} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
           {activeTab === "connectors" ? (
             <button
@@ -753,21 +753,21 @@ function PersonalIntegrationsView({
                   input.scrollIntoView({ behavior: "smooth", block: "center" });
                 }
               }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-card hover:opacity-90"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-button bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:opacity-90"
             >
               <Search className="size-3.5" aria-hidden="true" /> Search connectors
             </button>
           ) : null}
       </ViewHeader>
 
-      <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
-        {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-[var(--border-1)] bg-[var(--panel)] px-4 pb-5 pt-7 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:items-end lg:gap-6">
+      <div ref={bodyRef} className="min-h-0 min-w-0 w-full flex-1 flex flex-col h-full overflow-hidden bg-(--bg) text-(--fg)">
+        {activeTab !== "marketplace" ? <div className="min-w-0 border-b border-(--border-1) bg-(--panel) px-4 pb-5 pt-7 shrink-0 flex flex-col items-start justify-between gap-4 lg:px-8 lg:flex-row lg:items-end lg:gap-6">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-[var(--muted-foreground-1)]">{scopeCrumb} · Extensions</p>
-            <h1 className="mt-1 text-2xl font-semibold text-[var(--fg)] text-balance">
+            <p className="text-xs font-medium text-(--muted-foreground-1)">{scopeCrumb} · Extensions</p>
+            <h1 className="mt-1 text-2xl font-semibold text-(--fg) text-balance">
               {tabMeta[activeTab].title}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--muted-foreground-2)] text-pretty">
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-(--muted-foreground-2) text-pretty">
               {tabMeta[activeTab].copy}
             </p>
           </div>
@@ -780,7 +780,7 @@ function PersonalIntegrationsView({
                   mailboxes.reload();
                   setCatalogRefresh((value) => value + 1);
                 }}
-                className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover)"
                 aria-label="Refresh integration status"
               >
                 Refresh status
@@ -790,7 +790,7 @@ function PersonalIntegrationsView({
               <button
                 type="button"
                 onClick={() => setShowSetupDetails((shown) => !shown)}
-                className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+                className="min-h-11 max-w-full whitespace-normal rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover)"
                 aria-pressed={showSetupDetails}
               >
                 {showSetupDetails ? "Hide setup details" : "Show setup details"}
@@ -802,7 +802,7 @@ function PersonalIntegrationsView({
                 setShowCapabilityCatalog((shown) => !shown);
                 if (!showCapabilityCatalog) setShowSetupDetails(false);
               }}
-              className="min-h-11 max-w-full whitespace-normal rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)]"
+              className="min-h-11 max-w-full whitespace-normal rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover)"
               aria-pressed={showCapabilityCatalog}
             >
               {showCapabilityCatalog ? "Back to integration catalog" : "Browse capability catalog"}
@@ -823,22 +823,22 @@ function PersonalIntegrationsView({
           </div>
         ) : null}
         {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
-          <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-[var(--panel)] px-4 lg:px-8">
+          <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-(--panel) px-4 lg:px-8">
             {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
-              <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-[selected]:text-[var(--text-link)]">
+              <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-selected:text-(--text-link)">
                 {label}
               </TabsTab>
             ))}
           </TabsList>
           <TabsPanel key={activeTab} value={activeTab} className="flex min-h-0 flex-1 flex-col">
         {activeTab === "connectors" && !showCapabilityCatalog && showSetupDetails ? (
-          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card lg:mx-8">
-            <h3 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h3>
-            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
+          <section aria-labelledby="connection-management-heading" className="mx-4 mt-4 shrink-0 rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card lg:mx-8">
+            <h3 id="connection-management-heading" className="text-sm font-semibold text-(--fg)">Connection management</h3>
+            <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-(--muted-foreground-2)">Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.</p>
             {onOpenSettings && onNavigate ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review app setup</button>
-                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--button-hover)]">Review employee permissions</button>
+                <button type="button" onClick={() => onOpenSettings("connected-apps")} className="min-h-11 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review app setup</button>
+                <button type="button" onClick={() => onNavigate("employee-tools")} className="min-h-11 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-medium text-(--fg) hover:bg-(--button-hover)">Review employee permissions</button>
               </div>
             ) : null}
           </section>
@@ -846,16 +846,16 @@ function PersonalIntegrationsView({
         {activeTab === "templates" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <div className="mx-auto max-w-6xl">
-              <div className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
+              <div className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
                 <h3 className="text-sm font-semibold">Hire from reviewed role briefs</h3>
-                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">These are the same templates available in the Employees directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-(--muted-foreground-2)">These are the same templates available in the Employees directory. Hiring creates configuration only; model access, tools, repositories, schedules, and execution still require explicit setup and approval.</p>
                 <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {AGENT_TEMPLATES.map((template) => (
-                    <article key={template.id} className="flex min-h-44 flex-col rounded-card border border-[var(--border-1)] bg-[var(--panel)] p-4">
-                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">{template.categories[0]}</span></div>
-                      <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{template.description}</p>
-                      <p className="mt-3 font-mono text-[12px] text-[var(--muted-foreground-2)]">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
-                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-[var(--primary)] px-3 pt-0 text-xs font-semibold text-[var(--primary)] disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
+                    <article key={template.id} className="flex min-h-44 flex-col rounded-card border border-(--border-1) bg-(--panel) p-4">
+                      <div className="flex items-start justify-between gap-3"><h4 className="text-sm font-semibold">{template.name}</h4><span className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] uppercase text-(--muted-foreground-2)">{template.categories[0]}</span></div>
+                      <p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{template.description}</p>
+                      <p className="mt-3 font-mono text-[12px] text-(--muted-foreground-2)">{template.skills.slice(0, 3).join(" · ") || "Role instructions"}</p>
+                      <button type="button" onClick={() => onNavigate?.("custom-agents")} className="mt-auto inline-flex min-h-11 items-center justify-center border border-(--primary) px-3 pt-0 text-xs font-semibold text-(--primary) disabled:opacity-50" disabled={!onNavigate}>Open in Agents</button>
                     </article>
                   ))}
                 </div>
@@ -864,10 +864,10 @@ function PersonalIntegrationsView({
           </div>
         ) : activeTab === "plugins" ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
-            <div className="mx-auto max-w-4xl rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card">
+            <div className="mx-auto max-w-4xl rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card">
               <h3 className="text-sm font-semibold">Import a static agent package</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
-              {marketplaceMessage ? <p role="status" className="mt-3 border border-[var(--border-1)] bg-[var(--panel)] p-2 text-xs">{marketplaceMessage}</p> : null}
+              <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">Works the same in a local self-hosted Worker and a cloud deployment because translation uses the same authenticated `/api/employee-bundles/manifest-preview` route. Remote MCP entries are requirements only until you connect and grant them separately.</p>
+              {marketplaceMessage ? <p role="status" className="mt-3 border border-(--border-1) bg-(--panel) p-2 text-xs">{marketplaceMessage}</p> : null}
               {bundleRecipe ? <EmployeeBundleReview recipe={bundleRecipe} translationNotice={manifestNotice} onClose={() => { setBundleRecipe(null); setManifestNotice(null); }} onImported={(result) => { setMarketplaceMessage(`Imported archived employee with ${result.skillIds.length} draft skills. Review it in Agents before use; nothing was connected or executed.`); setBundleRecipe(null); setManifestNotice(null); }} /> : null}
               <AgentPackageManifestImport onTranslated={(recipe, notice) => { setMarketplaceMessage("Review the translated bundle before importing. Nothing has been created, connected, or executed yet."); setBundleRecipe(recipe); setManifestNotice(notice); }} />
             </div>
@@ -879,10 +879,10 @@ function PersonalIntegrationsView({
                 ["Banked facts", "Add manual facts, edit them, search recall, and forget them when they should no longer shape employee work."],
                 ["Private sources", "Connect files, notes, and source material through the existing knowledge surfaces instead of installing memory code."],
                 ["Employee working memory", "Runtime memory stays inspectable through Shiba and is not copied silently by a template or plugin bundle."],
-              ].map(([title, copy]) => <article key={title} className="rounded-card border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{copy}</p></article>)}
-              <div className="md:col-span-3 rounded-card border border-[var(--border-1)] bg-[var(--panel)] p-4">
-                <p className="text-xs text-[var(--muted-foreground-2)]">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
-                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary)] disabled:opacity-50">Open Memory</button>
+              ].map(([title, copy]) => <article key={title} className="rounded-card border border-(--border-1) bg-(--card) p-4 shadow-card"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-2 text-xs leading-relaxed text-(--muted-foreground-2)">{copy}</p></article>)}
+              <div className="md:col-span-3 rounded-card border border-(--border-1) bg-(--panel) p-4">
+                <p className="text-xs text-(--muted-foreground-2)">Memory is built in and user-controlled. It is available in local and cloud deployments through the same Worker memory APIs; there is no third-party memory plugin runtime yet.</p>
+                <button type="button" onClick={() => onNavigate?.("memory")} disabled={!onNavigate} className="mt-3 min-h-11 border border-(--primary) px-3 text-xs font-semibold text-(--primary) disabled:opacity-50">Open Memory</button>
               </div>
             </div>
           </div>
@@ -892,8 +892,8 @@ function PersonalIntegrationsView({
           </div>
         ) : activeTab === "skills" ? <SkillsView embedded scope={scope} /> : activeTab === "mcp" ? <ExtensionMcpServersView scope={scope} /> : showCapabilityCatalog ? (
         <div className="min-h-0 flex-1">
-          {providersError ? <p className="border-b border-[var(--border-1)] px-4 py-2 text-xs text-[var(--warning-fg)]" role="status">{providersError} Provider state may be stale. Retry refresh before relying on the last displayed state.</p> : null}
-          {toolDirectoryError ? <p className="border-b border-[var(--border-1)] px-4 py-2 text-xs text-[var(--warning-fg)]" role="status">{toolDirectoryError} MCP schemas are withheld from the dashboard directory.</p> : null}
+          {providersError ? <p className="border-b border-(--border-1) px-4 py-2 text-xs text-(--warning-fg)" role="status">{providersError} Provider state may be stale. Retry refresh before relying on the last displayed state.</p> : null}
+          {toolDirectoryError ? <p className="border-b border-(--border-1) px-4 py-2 text-xs text-(--warning-fg)" role="status">{toolDirectoryError} MCP schemas are withheld from the dashboard directory.</p> : null}
           <CapabilityCatalog items={catalogItems} invocations={invocations} invocationHistoryError={invocationHistoryError} onConfigure={(item) => onNavigate?.(item.kind === "skill" ? "skills" : item.kind === "mcp" ? "providers" : "settings")} onReconnect={(item) => onNavigate?.(item.kind === "mcp" ? "providers" : "settings")} onConnectMcp={() => onNavigate?.("agents")} onViewToolHistory={() => onNavigate?.("approvals")} />
         </div>
       ) : showSetupDetails ? (
@@ -904,7 +904,7 @@ function PersonalIntegrationsView({
           <McpCoworkerPanel onOpenAgents={() => onNavigate?.("agents")} />
 
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+            <span className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
               Search integrations
             </span>
             <input
@@ -912,7 +912,7 @@ function PersonalIntegrationsView({
               value={setupSearch}
               onChange={(event) => setSetupSearch(event.target.value)}
               placeholder="Filter by name (GitHub, Slack, …)"
-              className="w-full max-w-md rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--fg)]"
+              className="w-full max-w-md rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-xs text-(--fg)"
               aria-label="Search integrations"
             />
           </label>
@@ -942,7 +942,7 @@ function PersonalIntegrationsView({
                   <ConnectionTestButton
                     endpoint="/api/integrations/github/test"
                     name="GitHub"
-                    className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] disabled:opacity-50"
+                    className="min-h-11 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) disabled:opacity-50"
                   />
                 </div>
               ) : null}
@@ -954,8 +954,8 @@ function PersonalIntegrationsView({
                     : "Connect GitHub in your deployment settings, then add webhook verification for repository events."}
                   {status.github.app ? " GitHub App access detected." : null}
                 </p>
-                <details className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">
-                  <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+                <details className="mt-1 text-[12px] text-(--muted-foreground-2)">
+                  <summary className="cursor-pointer font-medium text-(--text-link)">Technical details for operators</summary>
                   <code className="mt-1 block font-mono">GITHUB_TOKEN or GitHub App credentials; GITHUB_WEBHOOK_SECRET</code>
                 </details>
                 </>
@@ -977,8 +977,8 @@ function PersonalIntegrationsView({
               <p className="mt-0.5 text-[12px]">
                 Needs a Linear webhook, an API token, and a default repository. Live workspace access is not verified here.
               </p>
-              <details className="mt-1 text-[12px] text-[var(--muted-foreground-2)]">
-                <summary className="cursor-pointer font-medium text-[var(--text-link)]">Technical details for operators</summary>
+              <details className="mt-1 text-[12px] text-(--muted-foreground-2)">
+                <summary className="cursor-pointer font-medium text-(--text-link)">Technical details for operators</summary>
                 <code className="mt-1 block font-mono">LINEAR_WEBHOOK_SECRET / LINEAR_DEFAULT_REPO_URL</code>
               </details>
               </>
@@ -1099,16 +1099,16 @@ function PersonalIntegrationsView({
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
               <IntegrationsSetupCard />
               {failed ? <LoadErrorState message={failed.message} onRetry={reloadAll} /> : null}
-              <section aria-labelledby="connection-management-heading" className="flex flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3 md:flex-row md:items-center md:justify-between">
+              <section aria-labelledby="connection-management-heading" className="flex flex-col gap-3 rounded-card border border-(--border-1) bg-(--panel) px-4 py-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
-                  <h2 id="connection-management-heading" className="text-sm font-semibold text-[var(--fg)]">Connection management</h2>
-                  <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+                  <h2 id="connection-management-heading" className="text-sm font-semibold text-(--fg)">Connection management</h2>
+                  <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-(--muted-foreground-2)">
                     Connection status, account scope, and employee permissions are separate. Connecting an app does not grant any employee access.
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review app setup</button>
-                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)]">Review employee permissions</button>
+                  <button type="button" onClick={() => setShowSetupDetails(true)} className="min-h-11 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review app setup</button>
+                  <button type="button" onClick={() => onNavigate?.("employee-tools")} className="min-h-11 rounded-button border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover)">Review employee permissions</button>
                 </div>
               </section>
               <WorkspaceConnectorsPanel bindingInputs={bindingInputs} actorId={actorId} onManagePermissions={() => onNavigate?.("employee-tools")} onChooseWorkspace={onChooseWorkspace} onChanged={() => setCatalogRefresh((value) => value + 1)} />

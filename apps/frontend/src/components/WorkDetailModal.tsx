@@ -29,7 +29,7 @@ export function WorkDetailModal({
           // Keep app-level navigation shortcuts inert behind the modal.
           event.stopPropagation();
         }}
-        className={`fixed inset-y-0 right-0 z-50 h-dvh max-h-none w-full rounded-none border-y-0 border-r-0 p-0 shadow-none ${compact ? "max-w-[510px]" : "max-w-[48rem]"}`}
+        className={`fixed inset-y-0 right-0 z-50 h-dvh max-h-none w-full rounded-none border-y-0 border-r-0 p-0 shadow-none ${compact ? "max-w-[510px]" : "max-w-3xl"}`}
       >
         <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
           {children}
