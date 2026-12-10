@@ -23,6 +23,7 @@ import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCa
 import { MessageCards } from "./collab/MessageCards";
 import { MessageBody } from "./collab/MessageBody";
 import { MessageList } from "./collab/MessageList";
+import { foldRoomHistory } from "./collab/room-history";
 import { MessageRow } from "./collab/MessageRow";
 import { OwnMessageActions, useLongPress } from "./collab/OwnMessageActions";
 import { OwnerChip } from "./collab/OwnerChip";
@@ -218,6 +219,7 @@ interface RoomDetail {
   currentUserId: string;
   members: Member[];
   messages: Message[];
+  olderCursor?: string | null;
   handoffs: Handoff[];
   slackLinks?: SlackLink[];
   slackSources?: SlackSource[];
@@ -232,6 +234,9 @@ interface PairedComputer {
   hostname: string;
   status: string;
 }
+
+const OLDER_MESSAGES_PAGE = 50;
+const OLDER_MESSAGES_SCROLL_EDGE = 80;
 
 async function collaborationApi<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -554,6 +559,13 @@ function ScopedCollaborationView({
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [messageSource, setMessageSource] = useState<{ roomId: string; messageId: string } | null>(null);
   const [pendingMessages, setPendingMessages] = useState<Array<Message & { roomId: string }>>([]);
+  const [olderHistory, setOlderHistory] = useState<{ roomId: string; messages: Message[]; cursor: string | null } | null>(null);
+  const [olderLoad, setOlderLoad] = useState<"idle" | "loading" | "failed">("idle");
+  const olderLoading = useRef(false);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const messageListScrollTop = useRef(0);
+  const olderScrollAnchor = useRef<number | null>(null);
+  const positionedRoomId = useRef("");
   const roomPatches = useRef(new Map<string, Room>());
   const messagePatches = useRef(new Map<string, Map<string, Message>>());
   const mergeRoomList = useCallback((loaded: Room[], current: Room[]) => {
@@ -719,6 +731,7 @@ function ScopedCollaborationView({
       roomPatches.current.delete(roomId);
       messagePatches.current.delete(roomId);
       setPendingMessages((current) => current.filter((message) => message.roomId !== roomId));
+      setOlderHistory(null);
       activeRoomRef.current = "";
       clearRoomDrafts();
       setMessageSource(null);
@@ -1074,8 +1087,72 @@ function ScopedCollaborationView({
     target.scrollIntoView?.({ block: "nearest" });
   }, [initialRoomId, initialHandoffId, activeRoomId, detail, detailTab, workspaceId]);
 
+  const roomHistory = detail && olderHistory?.roomId === detail.room.roomId ? olderHistory : null;
+  const conversation = useMemo(
+    () => detail ? (roomHistory ? foldRoomHistory(roomHistory.messages, detail.messages) : detail.messages) : [],
+    [detail, roomHistory],
+  );
+  const olderCursor = roomHistory ? roomHistory.cursor : detail?.olderCursor ?? null;
+  useEffect(() => {
+    setOlderHistory(null);
+    setOlderLoad("idle");
+    messageListScrollTop.current = 0;
+  }, [activeRoomId]);
+  useEffect(() => {
+    if (!detail) return;
+    setOlderHistory((current) => current?.roomId === detail.room.roomId
+      ? { ...current, messages: foldRoomHistory(current.messages, detail.messages) }
+      : current);
+  }, [detail]);
+  useLayoutEffect(() => {
+    const list = messageListRef.current;
+    if (!list || !detail || positionedRoomId.current === detail.room.roomId) return;
+    positionedRoomId.current = detail.room.roomId;
+    if (messageSource?.roomId === detail.room.roomId) return;
+    list.scrollTop = list.scrollHeight;
+    messageListScrollTop.current = list.scrollTop;
+  }, [detail, messageSource]);
+  useLayoutEffect(() => {
+    const list = messageListRef.current;
+    if (!list || olderScrollAnchor.current === null) return;
+    list.scrollTop = list.scrollHeight - olderScrollAnchor.current;
+    messageListScrollTop.current = list.scrollTop;
+    olderScrollAnchor.current = null;
+  }, [olderHistory]);
+  const loadOlderMessages = async () => {
+    if (!detail || !olderCursor || olderLoading.current) return;
+    const roomId = detail.room.roomId;
+    const latest = detail.messages;
+    olderLoading.current = true;
+    setOlderLoad("loading");
+    try {
+      const page = await api<{ messages: Message[]; olderCursor: string | null }>(
+        `/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages?before=${encodeURIComponent(olderCursor)}&limit=${OLDER_MESSAGES_PAGE}`,
+      );
+      if (activeRoomRef.current !== roomId) return;
+      const list = messageListRef.current;
+      if (list) olderScrollAnchor.current = list.scrollHeight - list.scrollTop;
+      setOlderHistory((current) => ({
+        roomId,
+        cursor: page.olderCursor,
+        messages: foldRoomHistory([...page.messages, ...(current?.roomId === roomId ? current.messages : [])], latest),
+      }));
+      setOlderLoad("idle");
+    } catch (cause) {
+      if (activeRoomRef.current !== roomId) return;
+      if (isMembershipLost(cause)) loseRoomAccess(roomId);
+      else setOlderLoad("failed");
+    } finally {
+      olderLoading.current = false;
+    }
+  };
+  const patchOlderMessage = (messageId: string, patch: Partial<Message>) =>
+    setOlderHistory((current) => current && current.roomId === activeRoomId
+      ? { ...current, messages: current.messages.map((item) => item.messageId === messageId ? { ...item, ...patch } : item) }
+      : current);
+
   const linkedMessage = messageSource && detail?.room.roomId === messageSource.roomId
-    ? detail.messages.find((item) => item.messageId === messageSource.messageId)
+    ? conversation.find((item) => item.messageId === messageSource.messageId)
     : undefined;
   useEffect(() => {
     if (!messageSource || !linkedMessage || activeRoomId !== messageSource.roomId ||
@@ -1353,10 +1430,11 @@ function ScopedCollaborationView({
     if (!activeRoomId || !editDraft.trim()) return;
     const body = editDraft;
     void mutate(async () => {
-      await api(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, {
+      const saved = await api<{ message?: { body: string; editedAt: number | null } }>(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, {
         method: "PATCH",
         body: JSON.stringify({ body }),
       });
+      if (saved.message) patchOlderMessage(messageId, { body: saved.message.body, ...(saved.message.editedAt ? { editedAt: saved.message.editedAt } : {}) });
       stopEditingMessage();
     }, messageChangeRefusal);
   };
@@ -1372,6 +1450,7 @@ function ScopedCollaborationView({
     if (!confirmed) return;
     void mutate(async () => {
       await api(`/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/messages/${encodeURIComponent(messageId)}`, { method: "DELETE" });
+      patchOlderMessage(messageId, { body: "", deletedAt: Date.now(), attachments: [] });
       if (editingMessageId === messageId) stopEditingMessage();
     }, messageChangeRefusal);
   };
@@ -1734,8 +1813,37 @@ function ScopedCollaborationView({
                     {messageSource?.roomId === detail.room.roomId && !linkedMessage ? (
                       <p role="status" className="px-3 py-2 text-sm text-(--ink-2)">This message isn't in the available conversation history.</p>
                     ) : null}
-                    <MessageList>
-                      {[...detail.messages, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !detail.messages.some((saved) => saved.messageId === item.messageId))].map((item) => (
+                    <MessageList
+                      ref={messageListRef}
+                      busy={olderLoad === "loading"}
+                      onScroll={(event) => {
+                        const top = event.currentTarget.scrollTop;
+                        const movedUp = top < messageListScrollTop.current;
+                        messageListScrollTop.current = top;
+                        if (movedUp && top <= OLDER_MESSAGES_SCROLL_EDGE && olderLoad !== "failed") void loadOlderMessages();
+                      }}
+                      onWheel={(event) => {
+                        if (event.deltaY < 0 && event.currentTarget.scrollTop <= 0 && olderLoad !== "failed") void loadOlderMessages();
+                      }}
+                    >
+                      {conversation.length > 0 && (olderCursor ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <button
+                            type="button"
+                            className="min-h-11 px-3 text-xs text-(--ink-2) underline disabled:no-underline"
+                            disabled={olderLoad === "loading"}
+                            onClick={() => void loadOlderMessages()}
+                          >
+                            {olderLoad === "loading" ? "Loading earlier messages…" : olderLoad === "failed" ? "Try loading earlier messages again" : "Load earlier messages"}
+                          </button>
+                          {olderLoad === "failed" ? <p role="alert" className="text-xs text-(--danger-fg)">Earlier messages couldn't be loaded.</p> : null}
+                        </div>
+                      ) : (
+                        <p data-testid="conversation-start" className="flex items-center gap-3 text-xs text-(--ink-2) before:h-px before:flex-1 before:bg-(--line) after:h-px after:flex-1 after:bg-(--line)">
+                          Beginning of conversation
+                        </p>
+                      ))}
+                      {[...conversation, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !conversation.some((saved) => saved.messageId === item.messageId))].map((item) => (
                         <MessageRow key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"} onLongPress={canChangeMessage(item) ? () => setActionsMenuId(item.messageId) : undefined}>
                           {pendingMessages.some((pending) => pending.messageId === item.messageId) ? <span role="status" className="text-xs text-(--ink-2)">Sending…</span> : null}
                           <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-(--ink-2)">
@@ -1986,7 +2094,7 @@ function ScopedCollaborationView({
                               ))}
                         </MessageRow>
                       ))}
-                      {detail.messages.length === 0 && (
+                      {conversation.length === 0 && (
                         <p className="m-auto text-sm text-(--ink-2)">
                           No messages yet. Share an update to bring the team together.
                         </p>
@@ -1995,10 +2103,10 @@ function ScopedCollaborationView({
                     {openThreadId ? (
                       <ThreadPane title="Thread">
                         <button type="button" className="min-h-11 self-start text-xs underline" onClick={() => setOpenThreadId("")}>Close thread</button>
-                        {detail.messages.filter((item) => item.threadRootId === openThreadId).map((item) => (
+                        {conversation.filter((item) => item.threadRootId === openThreadId).map((item) => (
                           <MessageBody key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
                         ))}
-                        {detail.messages.every((item) => item.threadRootId !== openThreadId) ? (
+                        {conversation.every((item) => item.threadRootId !== openThreadId) ? (
                           <p className="text-xs text-(--ink-2)">No replies yet.</p>
                         ) : null}
                       </ThreadPane>
