@@ -33,20 +33,20 @@ const stateLabel: Record<ThreadRunState, string> = {
 };
 const stateText: Record<ThreadRunState, string> = {
   idle: "",
-  working: "text-[var(--success-fg)]",
-  waiting: "text-[var(--warning-fg)]",
+  working: "text-(--success-fg)",
+  waiting: "text-(--warning-fg)",
 };
 
 /** Status glyph: spinner while running, alert when waiting on you, check once completed. */
 function ThreadGlyph({ state, done }: { state: ThreadRunState; done: boolean }): JSX.Element {
   const base = "size-3.5 shrink-0";
   if (state === "working") {
-    return <Loader2 className={`${base} text-[var(--success-fg)] motion-safe:animate-spin`} strokeWidth={2} aria-hidden="true" />;
+    return <Loader2 className={`${base} text-(--success-fg) motion-safe:animate-spin`} strokeWidth={2} aria-hidden="true" />;
   }
   if (state === "waiting") {
-    return <AlertCircle className={`${base} text-[var(--warning-fg)]`} strokeWidth={2} aria-hidden="true" />;
+    return <AlertCircle className={`${base} text-(--warning-fg)`} strokeWidth={2} aria-hidden="true" />;
   }
-  if (done) return <Check className={`${base} text-[var(--success-fg)]`} strokeWidth={2} aria-hidden="true" />;
+  if (done) return <Check className={`${base} text-(--success-fg)`} strokeWidth={2} aria-hidden="true" />;
   return <MessageSquare className={`${base} opacity-70`} strokeWidth={1.75} aria-hidden="true" />;
 }
 
@@ -68,12 +68,12 @@ export function AgentThreadList({
   return (
     <div
       id={id}
-      className="relative ml-5 mt-0.5 flex flex-col border-l border-[var(--border-1)] pl-2.5"
+      className="relative ml-5 mt-0.5 flex flex-col border-l border-(--border-1) pl-2.5"
       role="group"
       aria-label={`${agentName} threads`}
     >
       {threads.length === 0 ? (
-        <span className="py-1 text-[12px] text-[var(--muted-foreground-2)]">No threads yet</span>
+        <span className="py-1 text-[12px] text-(--muted-foreground-2)">No threads yet</span>
       ) : (
         threads.map((thread) => {
           const isActive = activeId === thread.id;
@@ -84,14 +84,14 @@ export function AgentThreadList({
               type="button"
               aria-current={isActive ? "page" : undefined}
               onClick={() => onSelect(thread.id)}
-              className={`relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
+              className={`relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) ${
                 isActive
-                  ? "bg-[var(--surface-subtle)] font-medium text-[var(--fg)]"
-                  : "text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
+                  ? "bg-(--surface-subtle) font-medium text-(--fg)"
+                  : "text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"
               }`}
             >
               <span
-                className="absolute -left-2.5 top-1/2 h-px w-2 bg-[var(--border-1)]"
+                className="absolute -left-2.5 top-1/2 h-px w-2 bg-(--border-1)"
                 aria-hidden="true"
               />
               <ThreadGlyph state={state} done={thread.metadata?.status === "completed"} />

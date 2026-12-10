@@ -47,7 +47,7 @@ describe("MemoryTab helpers", () => {
     expect(emailClass).toContain("bg-amber-50");
 
     const otherClass = sourceChipClass("manual");
-    expect(otherClass).toContain("text-[var(--muted-foreground-1)]");
+    expect(otherClass).toContain("text-(--muted-foreground-1)");
   });
 
   it("formatRecallScore formats floating-point similarity scores", () => {

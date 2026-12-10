@@ -79,7 +79,7 @@ export function AgentComposerShell({ agentName, agents, onVideoHandoff, ...compo
               <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} avatar={agent.avatar} role={agent.role} size={20} decorative />
               <span className="truncate">{agent.name}</span>
             </MenuItem>
-          )) : <p className="px-2.5 py-2 text-[var(--muted-foreground-2)]">No employees to mention</p>}
+          )) : <p className="px-2.5 py-2 text-(--muted-foreground-2)">No employees to mention</p>}
         </MenuContent>
       </Menu>
     </ChatMessageComposer>

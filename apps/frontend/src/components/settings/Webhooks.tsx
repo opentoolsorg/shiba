@@ -86,17 +86,17 @@ export function WebhooksSettingsPanel(): JSX.Element {
   return (
     <div data-testid="webhooks-settings" className="space-y-4">
       {error ? (
-        <div className="rounded-button border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] px-4 py-3 text-xs text-[var(--destructive)] font-mono">
+        <div className="rounded-button border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft) px-4 py-3 text-xs text-(--destructive) font-mono">
           {error}
         </div>
       ) : null}
       <Card>
         <div className="space-y-3 px-4 py-3">
-          <label className="block text-xs font-mono text-[var(--muted-foreground-2)]">
+          <label className="block text-xs font-mono text-(--muted-foreground-2)">
             HTTPS endpoint
             <input
               aria-label="Webhook URL"
-              className="mt-1 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1.5 text-sm text-[var(--fg)]"
+              className="mt-1 w-full border border-(--border-1) bg-(--bg) px-2 py-1.5 text-sm text-(--fg)"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://example.com/hooks/shiba"
@@ -107,28 +107,28 @@ export function WebhooksSettingsPanel(): JSX.Element {
             aria-label="Add webhook"
             disabled={busy || !url.trim()}
             onClick={() => void create()}
-            className="border border-[var(--border-1)] px-3 py-2 text-xs font-mono"
+            className="border border-(--border-1) px-3 py-2 text-xs font-mono"
           >
             Add subscription
           </button>
           {secret ? (
-            <p className="text-xs font-mono text-[var(--text-link)] break-all">Signing secret (copy now): {secret}</p>
+            <p className="text-xs font-mono text-(--text-link) break-all">Signing secret (copy now): {secret}</p>
           ) : null}
         </div>
       </Card>
       <Card>
         {subs.length === 0 ? (
-          <div className="px-4 py-6 text-xs font-mono text-[var(--muted-foreground-2)]">No webhook subscriptions.</div>
+          <div className="px-4 py-6 text-xs font-mono text-(--muted-foreground-2)">No webhook subscriptions.</div>
         ) : (
           subs.map((sub) => (
-            <div key={sub.id} className="border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
-              <div className="text-sm font-semibold text-[var(--fg)] break-all">{sub.url}</div>
-              <div className="text-[12px] font-mono text-[var(--muted-foreground-2)]">{sub.events.join(", ")}</div>
+            <div key={sub.id} className="border-b border-(--border-1) px-4 py-3 last:border-b-0">
+              <div className="text-sm font-semibold text-(--fg) break-all">{sub.url}</div>
+              <div className="text-[12px] font-mono text-(--muted-foreground-2)">{sub.events.join(", ")}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="text-[12px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void testSend(sub.id)}>
+                <button type="button" className="text-[12px] font-mono border border-(--border-1) px-2 py-1" onClick={() => void testSend(sub.id)}>
                   Test send
                 </button>
-                <button type="button" className="text-[12px] font-mono border border-[var(--border-1)] px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
+                <button type="button" className="text-[12px] font-mono border border-(--border-1) px-2 py-1" onClick={() => void loadDeliveries(sub.id)}>
                   Deliveries
                 </button>
               </div>
@@ -138,9 +138,9 @@ export function WebhooksSettingsPanel(): JSX.Element {
       </Card>
       {selected ? (
         <Card>
-          <div className="px-4 py-3 text-xs font-mono text-[var(--muted-foreground-2)]">Deliveries for {selected}</div>
+          <div className="px-4 py-3 text-xs font-mono text-(--muted-foreground-2)">Deliveries for {selected}</div>
           {deliveries.map((d) => (
-            <div key={d.id} className="border-t border-[var(--border-1)] px-4 py-2 text-[12px] font-mono">
+            <div key={d.id} className="border-t border-(--border-1) px-4 py-2 text-[12px] font-mono">
               {d.event} · {d.status} · attempt {d.attempt}
               {d.responseCode !== null ? ` · HTTP ${d.responseCode}` : ""}
             </div>

@@ -31,36 +31,36 @@ export function NoteDocument({ editor, notes, title, loading, saveStatus, readOn
     { label: "Align right", icon: AlignRight, active: editor.isActive({ textAlign: "right" }), run: () => editor.chain().focus().setTextAlign("right").run() },
   ];
   return <>
-    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-5">
+    <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-5">
       <span className="truncate text-sm">{title || "Untitled"}</span>
       <span className="flex items-center gap-2">
-        <span role="status" className="text-xs text-[var(--knowledge-muted)]">{saveStatus}</span>
-        {onToggleChat ? <button type="button" aria-label="Toggle note chat" aria-pressed={chatOpen} title="Toggle note chat" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]" onClick={onToggleChat}><MessageSquare size={14} /></button> : null}
+        <span role="status" className="text-xs text-(--knowledge-muted)">{saveStatus}</span>
+        {onToggleChat ? <button type="button" aria-label="Toggle note chat" aria-pressed={chatOpen} title="Toggle note chat" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)" onClick={onToggleChat}><MessageSquare size={14} /></button> : null}
       </span>
     </header>
-    <div className="absolute bottom-5 right-5 z-30 flex max-w-[calc(100%-2.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-1.5 shadow-overlay">
-      <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--fg)]" onClick={() => setFormatOpen((open) => !open)}>
+    <div className="absolute bottom-5 right-5 z-30 flex max-w-[calc(100%-2.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-(--border-1) bg-(--card) p-1.5 shadow-overlay">
+      <button type="button" aria-label={formatOpen ? "Close formatting toolbar" : "Open formatting toolbar"} aria-expanded={formatOpen} title={formatOpen ? "Close formatting toolbar" : "Formatting"} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) transition-colors hover:bg-(--surface-subtle) hover:text-(--fg)" onClick={() => setFormatOpen((open) => !open)}>
         {formatOpen ? <ChevronRight size={16} /> : <Pencil size={16} />}
       </button>
       {formatOpen ? <ToolbarRoot aria-label="Note formatting" className="gap-0.5">
         {actions.map(({ label, icon: Icon, active, run }) => <ToolbarControlButton key={label} title={label} aria-label={label} aria-pressed={active} disabled={loading || readOnly}
-          className={`grid size-8 min-h-8 min-w-8 place-items-center rounded-md hover:bg-[var(--surface-subtle)] disabled:opacity-40 ${active ? "bg-[var(--surface-subtle)]" : ""}`}
+          className={`grid size-8 min-h-8 min-w-8 place-items-center rounded-md hover:bg-(--surface-subtle) disabled:opacity-40 ${active ? "bg-(--surface-subtle)" : ""}`}
           onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={15} /></ToolbarControlButton>)}
       </ToolbarRoot> : null}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-      {loading ? <div role="status" aria-label="Loading note" className="mx-auto max-w-[708px] space-y-4 motion-safe:animate-pulse"><div className="h-10 w-2/3 rounded-xl bg-[var(--surface-subtle)]" /><div className="h-4 rounded-xl bg-[var(--surface-subtle)]" /><div className="h-4 w-4/5 rounded-xl bg-[var(--surface-subtle)]" /></div> : <div className="note-page" data-layout={chatOpen ? "panel" : undefined}>
+      {loading ? <div role="status" aria-label="Loading note" className="mx-auto max-w-[708px] space-y-4 motion-safe:animate-pulse"><div className="h-10 w-2/3 rounded-xl bg-(--surface-subtle)" /><div className="h-4 rounded-xl bg-(--surface-subtle)" /><div className="h-4 w-4/5 rounded-xl bg-(--surface-subtle)" /></div> : <div className="note-page" data-layout={chatOpen ? "panel" : undefined}>
         <textarea ref={titleRef} rows={1} aria-label="Note title" placeholder="Untitled" value={title} spellCheck={false}
           readOnly={readOnly}
-          className="mb-1.5 block min-h-12 w-full resize-none overflow-hidden rounded-xl border-0 bg-transparent p-0 text-[30px] font-bold leading-[1.18] tracking-[-0.02em] outline-none placeholder:text-[var(--muted-light)] read-only:cursor-default sm:text-[38px]"
+          className="mb-1.5 block min-h-12 w-full resize-none overflow-hidden rounded-xl border-0 bg-transparent p-0 text-[30px] font-bold leading-[1.18] tracking-[-0.02em] outline-hidden placeholder:text-(--muted-light) read-only:cursor-default sm:text-[38px]"
           onChange={(event) => onTitleChange(event.target.value.replace(/\n/g, " "))} onBlur={() => void onSave()}
           onKeyDown={(event) => {
             if ((event.key === "Enter" || event.key === "Tab" || (event.key === "ArrowDown" && event.currentTarget.selectionStart === title.length)) && !event.shiftKey) {
               event.preventDefault(); void onSave().then(() => editor.commands.focus());
             }
           }} />
-        <p className="mb-7 text-[12.5px] text-[var(--muted-light)]">{editor.getText().trim().split(/\s+/).filter(Boolean).length} words</p>
-        <EditorContent editor={editor} data-testid="composer" className="note-writing-surface [&_.ProseMirror]:min-h-[18rem] [&_.ProseMirror]:outline-none" />
+        <p className="mb-7 text-[12.5px] text-(--muted-light)">{editor.getText().trim().split(/\s+/).filter(Boolean).length} words</p>
+        <EditorContent editor={editor} data-testid="composer" className="note-writing-surface [&_.ProseMirror]:min-h-72 [&_.ProseMirror]:outline-hidden" />
       </div>}
     </div>
     {!loading && <NoteSuggestions editor={editor} notes={notes} />}

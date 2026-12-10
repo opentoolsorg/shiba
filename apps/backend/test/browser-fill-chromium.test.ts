@@ -1,7 +1,10 @@
-import { existsSync } from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import puppeteer from "@cloudflare/puppeteer/internal/puppeteer-core.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import puppeteer from "@cloudflare/puppeteer";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   type BrowserSecretFillTarget,
@@ -18,6 +21,8 @@ const chromiumTest = chrome ? test : test.skip;
 
 let server: Server | undefined;
 let origin = "";
+let chromeProcess: ChildProcess | undefined;
+let profileDir: string | undefined;
 let closeBrowser: (() => Promise<void>) | undefined;
 let newPage: (() => Promise<import("@cloudflare/puppeteer").Page>) | undefined;
 
@@ -32,13 +37,38 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${(server?.address() as AddressInfo).port}`;
-  const browser = await puppeteer.launch({
-    executablePath: chrome,
-    headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  profileDir = mkdtempSync(join(tmpdir(), "shiba-chromium-"));
+  chromeProcess = spawn(
+    chrome,
+    [
+      "--headless",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "ignore", "pipe"] },
+  );
+  const endpoint = await new Promise<string>((resolve, reject) => {
+    let stderr = "";
+    chromeProcess?.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+      const match = /DevTools listening on (ws:\/\/\S+)/.exec(stderr);
+      if (match?.[1]) resolve(match[1]);
+    });
+    chromeProcess?.once("error", reject);
+    chromeProcess?.once("exit", () => reject(new Error(`Chromium exited early: ${stderr}`)));
   });
-  closeBrowser = () => browser.close();
-  newPage = () => browser.newPage() as unknown as Promise<import("@cloudflare/puppeteer").Page>;
+  const browser = await puppeteer.connect({ browserWSEndpoint: endpoint });
+  closeBrowser = async () => {
+    await browser.close().catch(() => undefined);
+    const exited = new Promise<void>((resolve) => chromeProcess?.once("exit", () => resolve()));
+    chromeProcess?.kill();
+    await exited;
+    if (profileDir) rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
+  };
+  newPage = () => browser.newPage();
 }, 60_000);
 
 afterAll(async () => {

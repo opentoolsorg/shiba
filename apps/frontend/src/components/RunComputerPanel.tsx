@@ -13,7 +13,7 @@ type Input =
 type Command = { action: Input | { type: "shot" } } | { control: "take" | "release" | "done"; reason?: ScreenTakeoverReason };
 
 const POLL_MS = 2_000;
-const BUTTON = "min-h-11 border border-[var(--border-1)] bg-[var(--secondary)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--secondary-hover)] disabled:opacity-50";
+const BUTTON = "min-h-11 border border-(--border-1) bg-(--secondary) px-3 text-xs font-medium text-(--fg) hover:bg-(--secondary-hover) disabled:opacity-50";
 const CLOSED = "This cloud computer is closed.";
 const CONTROL_LABEL: Record<Control, string> = {
   agent: "Agent has control",
@@ -54,14 +54,14 @@ export function RunComputerPanel({ runId, sessionId, status, display }: { runId:
   const query = sessionId !== undefined ? `?${new URLSearchParams({ session: sessionId })}` : "";
   const url = `/api/runs/${encodeURIComponent(runId)}/screen${query}`;
   return (
-    <section aria-labelledby={titleId} className="min-w-0 border border-[var(--border-1)] bg-[var(--card)]">
-      <h3 id={titleId} className="flex items-center gap-2 border-b border-[var(--border-1)] px-3 py-2.5 text-sm font-semibold text-[var(--fg)]">
+    <section aria-labelledby={titleId} className="min-w-0 border border-(--border-1) bg-(--card)">
+      <h3 id={titleId} className="flex items-center gap-2 border-b border-(--border-1) px-3 py-2.5 text-sm font-semibold text-(--fg)">
         <Monitor size={16} aria-hidden="true" />
         Computer
       </h3>
       {status === "running"
         ? <LiveComputer key={url} url={url} display={display} />
-        : <p className="p-3 text-xs text-[var(--muted-foreground-2)]">{status === "pending" ? "The screen opens when the approved run starts." : CLOSED}</p>}
+        : <p className="p-3 text-xs text-(--muted-foreground-2)">{status === "pending" ? "The screen opens when the approved run starts." : CLOSED}</p>}
     </section>
   );
 }
@@ -303,15 +303,15 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p role="status" className="text-xs text-[var(--muted-foreground-2)]">
+        <p role="status" className="text-xs text-(--muted-foreground-2)">
           {message || (control ? CONTROL_LABEL[control] : "Waiting for the live screen…")}
         </p>
         {frame && control ? (
-          <label className="flex items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
+          <label className="flex items-center gap-1 text-xs text-(--muted-foreground-2)">
             Manual step
             <select
               aria-label="Manual step reason"
-              className="min-h-11 border border-[var(--input-line)] bg-[var(--paper)] px-2 text-xs text-[var(--fg)]"
+              className="min-h-11 border border-(--input-line) bg-(--paper) px-2 text-xs text-(--fg)"
               value={reason}
               disabled={control === "other" || changingControl}
               onChange={(event) => setReason(event.target.value as ScreenTakeoverReason)}
@@ -353,7 +353,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
         />
       ) : null}
       {frame ? (
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           {canInput ? "Focus the screen to send clicks, keys, or scroll. Press Done when finished; control also returns after about 60 seconds without input. Authorized run viewers can see the screen; don’t enter passwords, card codes or other secrets." : "This desktop belongs to this run and closes when it ends."}
         </p>
       ) : null}
@@ -366,7 +366,7 @@ function LiveComputer({ url, display }: { url: string; display?: string }) {
           setSendingText(false);
           textField.current?.focus();
         }}>
-          <input ref={textField} aria-label="Text to send to the cloud computer" autoComplete="off" maxLength={4000} className="min-h-11 min-w-36 flex-1 border border-[var(--input-line)] bg-[var(--paper)] px-3 text-xs" placeholder="Send text to the desktop" value={text} onChange={(event) => setText(event.target.value)} />
+          <input ref={textField} aria-label="Text to send to the cloud computer" autoComplete="off" maxLength={4000} className="min-h-11 min-w-36 flex-1 border border-(--input-line) bg-(--paper) px-3 text-xs" placeholder="Send text to the desktop" value={text} onChange={(event) => setText(event.target.value)} />
           <button className={BUTTON} type="submit" disabled={sendingText || !text}>Send text</button>
           <button className={BUTTON} type="button" onClick={() => { void post({ action: { type: "key", keys: "Tab" } }); }}>Send Tab</button>
         </form>
@@ -397,7 +397,7 @@ function ScreenViewer({ frame, canInput, screen, viewport, clickScreen, postKey,
     <>
       {usePart(canvas, "root", {}, {
         "aria-label": "Cloud computer screen viewer",
-        className: "w-full border border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]",
+        className: "w-full border border-(--border-1) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)",
         style: { aspectRatio: `${dimensions.width} / ${dimensions.height}` },
         onWheel: zoomScreen,
         children: (

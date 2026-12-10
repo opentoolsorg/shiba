@@ -69,7 +69,7 @@ export function OwnMessageActions({
           <MenuTrigger
             aria-label="More actions for your message"
             disabled={disabled}
-            className="inline-flex size-11 items-center justify-center text-[var(--ink-2)] disabled:opacity-50"
+            className="inline-flex size-11 items-center justify-center text-(--ink-2) disabled:opacity-50"
           >
             <MoreHorizontal aria-hidden="true" size={16} />
           </MenuTrigger>

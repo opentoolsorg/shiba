@@ -43,8 +43,8 @@ export function MessageCards({
   }
   if (message.messageKind === "question_card") {
     return (
-      <div role="status" aria-label="Question" className="mt-2 border border-[var(--line)] p-3 text-sm">
-        <p className="font-mono text-[12px] text-[var(--ink-2)]">Question</p>
+      <div role="status" aria-label="Question" className="mt-2 border border-(--line) p-3 text-sm">
+        <p className="font-mono text-[12px] text-(--ink-2)">Question</p>
         <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
       </div>
     );

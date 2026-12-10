@@ -31,11 +31,11 @@ function classifyLine(line: string): LineKind {
 }
 
 const LINE_CLASSES: Record<LineKind, string> = {
-  file: "font-bold text-[var(--fg)] bg-[var(--primary-soft)] border-y border-[color-mix(in_oklch,var(--accent-border)_10%,transparent)] py-1 px-2 rounded-button block font-mono text-[12px]",
-  hunk: "text-[var(--text-link)] font-mono text-[12px] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] py-0.5 px-2 block my-0.5 rounded-button",
-  add: "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] block w-full px-2 -mx-2 border-l-2 border-[var(--success)]",
-  del: "text-[var(--destructive)] bg-[var(--destructive-soft)] block w-full px-2 -mx-2 border-l-2 border-[var(--destructive)]",
-  context: "text-[var(--muted-foreground-2)] block px-2",
+  file: "font-bold text-(--fg) bg-(--primary-soft) border-y border-[color-mix(in_oklch,var(--accent-border)_10%,transparent)] py-1 px-2 rounded-button block font-mono text-[12px]",
+  hunk: "text-(--text-link) font-mono text-[12px] bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] py-0.5 px-2 block my-0.5 rounded-button",
+  add: "text-(--success-fg) bg-[color-mix(in_oklch,var(--success)_12%,transparent)] block w-full px-2 -mx-2 border-l-2 border-(--success)",
+  del: "text-(--destructive) bg-(--destructive-soft) block w-full px-2 -mx-2 border-l-2 border-(--destructive)",
+  context: "text-(--muted-foreground-2) block px-2",
 };
 
 export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
@@ -56,7 +56,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
   }, [diff]);
 
   if (!diff) {
-    return <p className="text-xs text-[var(--muted-foreground-2)] italic">No file changes produced</p>;
+    return <p className="text-xs text-(--muted-foreground-2) italic">No file changes produced</p>;
   }
 
   const lines = diff.split("\n");
@@ -87,32 +87,32 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
   return (
     <div className="flex flex-col gap-2 w-full mt-2">
       {/* Diff Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border border-[var(--border-1)] rounded-button shadow-card text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-(--card) border border-(--border-1) rounded-button shadow-card text-xs">
         <div className="flex items-center gap-2 font-mono">
-          <span className="text-[var(--muted-foreground-2)] font-medium">Unified Diff</span>
+          <span className="text-(--muted-foreground-2) font-medium">Unified Diff</span>
           {stats.files > 0 ? (
-            <span className="bg-[var(--bg)] text-[var(--fg)] border border-[var(--border-1)] rounded-button px-1.5 py-0.5 text-[12px]">
+            <span className="bg-(--bg) text-(--fg) border border-(--border-1) rounded-button px-1.5 py-0.5 text-[12px]">
               {stats.files} file{stats.files === 1 ? "" : "s"}
             </span>
           ) : null}
-          <span className="text-[var(--success-fg)] font-semibold">+{stats.additions}</span>
-          <span className="text-[var(--destructive)] font-semibold">-{stats.deletions}</span>
+          <span className="text-(--success-fg) font-semibold">+{stats.additions}</span>
+          <span className="text-(--destructive) font-semibold">-{stats.deletions}</span>
         </div>
         <div className="flex items-center gap-2">
           <Tooltip content={copied ? "Diff copied to clipboard!" : "Copy unified diff to clipboard"} side="top">
             <button
               type="button"
               onClick={copyDiff}
-              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] bg-[var(--bg)] hover:bg-[var(--secondary)] text-[var(--fg)] border border-[var(--border-1)] transition-colors flex items-center gap-1.5"
+              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1.5"
             >
               {copied ? (
                 <>
-                  <Check aria-hidden="true" className="w-3.5 h-3.5 text-[var(--success-fg)]" strokeWidth={2} />
-                  <span className="text-[var(--success-fg)] font-medium">Copied</span>
+                  <Check aria-hidden="true" className="w-3.5 h-3.5 text-(--success-fg)" strokeWidth={2} />
+                  <span className="text-(--success-fg) font-medium">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy aria-hidden="true" className="w-3.5 h-3.5 text-[var(--muted-foreground-2)]" strokeWidth={2} />
+                  <Copy aria-hidden="true" className="w-3.5 h-3.5 text-(--muted-foreground-2)" strokeWidth={2} />
                   <span>Copy diff</span>
                 </>
               )}
@@ -123,7 +123,7 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
             <button
               type="button"
               onClick={downloadPatch}
-              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] bg-[var(--bg)] hover:bg-[var(--secondary)] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] border border-[var(--border-1)] transition-colors flex items-center gap-1"
+              className="min-h-11 min-w-11 text-xs font-sans px-3 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) bg-(--bg) hover:bg-(--secondary) text-(--muted-foreground-2) hover:text-(--fg) border border-(--border-1) transition-colors flex items-center gap-1"
             >
               <Download aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
               <span>.diff</span>
@@ -133,10 +133,10 @@ export function DiffViewer({ diff, runId }: DiffViewerProps): JSX.Element {
       </div>
 
       {/* Matches the markers git (and the backend diff endpoints) emit for binary content. */}
-      {/^(Binary files .* differ|GIT binary patch)$/m.test(diff) ? <p role="status" className="border border-[var(--border-1)] bg-[var(--secondary)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">Binary files differ; text preview is unavailable.</p> : null}
+      {/^(Binary files .* differ|GIT binary patch)$/m.test(diff) ? <p role="status" className="border border-(--border-1) bg-(--secondary) px-3 py-2 text-xs text-(--muted-foreground-2)">Binary files differ; text preview is unavailable.</p> : null}
       {/* Code Block */}
       <pre
-        className="font-mono text-xs leading-[1.45] bg-[var(--bg)] border border-t-0 border-[var(--border-1)] rounded-button p-3.5 -mt-2 max-h-96 overflow-auto whitespace-pre block w-full"
+        className="font-mono text-xs leading-[1.45] bg-(--bg) border border-t-0 border-(--border-1) rounded-button p-3.5 -mt-2 max-h-96 overflow-auto whitespace-pre block w-full"
         role="region"
         aria-label={runId ? `Diff for ${runId}` : "Unified diff"}
       >

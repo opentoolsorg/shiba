@@ -10,7 +10,7 @@ import { OperatorEnrollmentReviews } from "./OperatorEnrollmentReviews";
 import { WorkspaceSharedAppAccounts } from "./WorkspaceSharedAppAccounts";
 
 const BUTTON =
-  "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--ink)] hover:bg-[var(--panel-2)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
+  "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs text-(--ink) hover:bg-(--panel-2) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 export interface WorkspaceConnectorsPanelProps {
   bindingInputs: IntegrationBindingInputs;
   actorId?: string | null;
@@ -48,7 +48,7 @@ export function WorkspaceConnectorsPanel(props: WorkspaceConnectorsPanelProps): 
     };
   }, [props.workspaceId]);
   return <div className="flex h-full min-h-0 flex-1 flex-col">
-    {(props.workspaceId || props.onChooseWorkspace) && <fieldset className="border-b border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs lg:px-8"><legend className="sr-only">App account ownership</legend><label className="flex flex-wrap items-center gap-3">Account ownership<select aria-label="App account ownership" value={props.workspaceId ? "workspace" : "personal"} className="min-h-11 min-w-0 max-w-full border border-[var(--input-line)] bg-[var(--paper)] px-3" onChange={(event) => { if (event.target.value === "personal") props.onPersonalScope?.(); else props.onChooseWorkspace?.(); }}><option value="personal" disabled={props.workspaceId ? !props.allowPersonalScope || !props.onPersonalScope : false}>Personal, only you</option><option value="workspace">Workspace-shared{props.workspaceName ? `, ${props.workspaceName}` : ", select a team"}</option></select></label><p className="mt-2 text-[var(--ink-2)]">{props.workspaceId ? props.allowPersonalScope ? "Personal account management opens your personal workspace. Accounts are never transferred by changing this selector." : "This invited session can use explicitly granted workspace accounts. Personal integration setup is unavailable here." : "Personal accounts stay private. Select a team workspace before starting a separate shared consent."}</p></fieldset>}
+    {(props.workspaceId || props.onChooseWorkspace) && <fieldset className="border-b border-(--line) bg-(--card) px-4 py-3 text-xs lg:px-8"><legend className="sr-only">App account ownership</legend><label className="flex flex-wrap items-center gap-3">Account ownership<select aria-label="App account ownership" value={props.workspaceId ? "workspace" : "personal"} className="min-h-11 min-w-0 max-w-full border border-(--input-line) bg-(--paper) px-3" onChange={(event) => { if (event.target.value === "personal") props.onPersonalScope?.(); else props.onChooseWorkspace?.(); }}><option value="personal" disabled={props.workspaceId ? !props.allowPersonalScope || !props.onPersonalScope : false}>Personal, only you</option><option value="workspace">Workspace-shared{props.workspaceName ? `, ${props.workspaceName}` : ", select a team"}</option></select></label><p className="mt-2 text-(--ink-2)">{props.workspaceId ? props.allowPersonalScope ? "Personal account management opens your personal workspace. Accounts are never transferred by changing this selector." : "This invited session can use explicitly granted workspace accounts. Personal integration setup is unavailable here." : "Personal accounts stay private. Select a team workspace before starting a separate shared consent."}</p></fieldset>}
     {!props.workspaceId && operatorReviewEnabled === true ? <OperatorEnrollmentReviews actorId={props.actorId} /> : null}
     {props.workspaceId ? <WorkspaceSharedAppAccounts key={scope} workspaceId={props.workspaceId} workspaceName={props.workspaceName} actorId={props.actorId} role={props.workspaceRole} isCurrent={() => current.current === scope} onChanged={props.onChanged} /> : <OwnedAppAccounts
       key={scope}
@@ -190,16 +190,16 @@ function OwnedAppAccounts({
     setManageProvider(null);
   }, [manageProvider, loading]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-[var(--ink)]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto text-(--ink)">
       <section
         aria-label="Your app accounts"
-        className="border-b border-[var(--line)] bg-[var(--card)] px-4 py-4 lg:px-8"
+        className="border-b border-(--line) bg-(--card) px-4 py-4 lg:px-8"
       >
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-wrap justify-between gap-3">
             <div>
               <h3 className="text-lg">Your app accounts</h3>
-              <p className="mt-1 max-w-3xl text-xs text-[var(--ink-2)]">
+              <p className="mt-1 max-w-3xl text-xs text-(--ink-2)">
                 These are the current authenticated owner's connected app accounts. Linking an
                 account does not share its credentials, grant employee access, or prove a successful
                 live action.
@@ -232,15 +232,15 @@ function OwnedAppAccounts({
             </div>
           </div>
           {connections.length > 0 && <div className="mt-4 flex flex-wrap gap-2">
-            <input aria-label="Search app accounts" value={search} onChange={(event) => setSearch(event.target.value)} className="min-h-11 min-w-0 flex-1 border border-[var(--input-line)] bg-[var(--paper)] px-3 text-sm" placeholder="Search your app accounts…" />
+            <input aria-label="Search app accounts" value={search} onChange={(event) => setSearch(event.target.value)} className="min-h-11 min-w-0 flex-1 border border-(--input-line) bg-(--paper) px-3 text-sm" placeholder="Search your app accounts…" />
           </div>}
           {(error || oauth.error) && (
-            <p role="alert" className="mt-3 text-xs text-[var(--danger-fg)]">
+            <p role="alert" className="mt-3 text-xs text-(--danger-fg)">
               {error ?? oauth.error}
             </p>
           )}
           {(notice || oauth.notice) && (
-            <p role="status" className="mt-3 text-xs text-[var(--ink-2)]">
+            <p role="status" className="mt-3 text-xs text-(--ink-2)">
               {notice ?? oauth.notice}
             </p>
           )}
@@ -249,7 +249,7 @@ function OwnedAppAccounts({
               Checking current owned accounts…
             </p>
           ) : error ? null : shown.length === 0 ? (
-            <p className="mt-3 text-xs text-[var(--ink-2)]">
+            <p className="mt-3 text-xs text-(--ink-2)">
               {actorId === null
                 ? "Sign in before connecting an app."
                 : query
@@ -263,14 +263,14 @@ function OwnedAppAccounts({
                   key={connection.id}
                   id={`app-account-${connection.providerKey}`}
                   tabIndex={-1}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-card border border-[var(--line)] p-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-card border border-(--line) p-4 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><IntegrationLogo providerKey={connection.providerKey} /><h4 className="break-words text-sm font-semibold">{connection.providerKey}</h4></div>
-                    <p className="mt-1 break-words text-xs text-[var(--ink-2)]">
+                    <div className="flex items-center gap-2"><IntegrationLogo providerKey={connection.providerKey} /><h4 className="wrap-break-word text-sm font-semibold">{connection.providerKey}</h4></div>
+                    <p className="mt-1 wrap-break-word text-xs text-(--ink-2)">
                       {connection.identityLabel || "Owned app account"} · {connection.connectionState === "reauth_required" ? "Sign-in expired" : connection.connectionState === "unavailable" ? "Authorization unavailable" : "Account configured"} · Live action unverified
                     </p>
-                    {connection.unavailableReason && <p className="mt-1 text-xs text-[var(--ink-2)]">{connection.unavailableReason}</p>}
+                    {connection.unavailableReason && <p className="mt-1 text-xs text-(--ink-2)">{connection.unavailableReason}</p>}
                   </div>
                   <div className="flex flex-wrap items-start gap-2">
                     <ConnectionTestButton
@@ -314,13 +314,13 @@ function OwnedAppAccounts({
         <div className="flex flex-col gap-6 p-4 lg:p-8">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Discover</p>
+              <p className="text-xs font-medium text-(--muted-foreground-1)">Discover</p>
               <h3 className="mt-1 text-xl font-semibold">Integration catalog</h3>
-              <p className="mt-1 text-sm text-[var(--ink-2)]">Browse reference integrations below, or open the provider catalog for all available services.</p>
+              <p className="mt-1 text-sm text-(--ink-2)">Browse reference integrations below, or open the provider catalog for all available services.</p>
             </div>
             <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>
           </div>
-          {manageNotice && <p role="status" className="mx-auto w-full max-w-6xl text-sm text-[var(--ink-2)]">{manageNotice}</p>}
+          {manageNotice && <p role="status" className="mx-auto w-full max-w-6xl text-sm text-(--ink-2)">{manageNotice}</p>}
           <IntegrationCatalogDirectory
             bindingInputs={bindingInputs}
             actorId={actorId}

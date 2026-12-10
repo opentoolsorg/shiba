@@ -28,7 +28,7 @@ const REVEAL_ON_HOVER = "transition-opacity [@media(hover:hover)]:opacity-0 [@me
  * instead of reserving width, so file names use the whole row until the row is hovered
  * or focused. Touch devices keep the details in the flow, always visible.
  */
-const ROW_DETAILS_OVERLAY = "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-y-0 [@media(hover:hover)]:right-0 [@media(hover:hover)]:rounded-r-md [@media(hover:hover)]:bg-[var(--panel)] [@media(hover:hover)]:px-3";
+const ROW_DETAILS_OVERLAY = "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-y-0 [@media(hover:hover)]:right-0 [@media(hover:hover)]:rounded-r-md [@media(hover:hover)]:bg-(--panel) [@media(hover:hover)]:px-3";
 
 type FileViewerKind =
   | "markdown"
@@ -131,7 +131,7 @@ function CsvPreview({ source }: { source: string }) {
   const rows = parseCsvPreview(source);
   const width = Math.max(1, ...rows.map((row) => row.length));
   return (
-    <div className="overflow-auto rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+    <div className="overflow-auto rounded-lg border border-(--border-1) bg-(--card)">
       <table className="w-full border-collapse text-left text-xs">
         <tbody>
           {rows.map((row, rowIndex) => (
@@ -139,14 +139,14 @@ function CsvPreview({ source }: { source: string }) {
               key={rowIndex}
               className={
                 rowIndex === 0
-                  ? "bg-[var(--panel)] font-medium"
-                  : "border-t border-[var(--border-1)]"
+                  ? "bg-(--panel) font-medium"
+                  : "border-t border-(--border-1)"
               }
             >
               {Array.from({ length: width }, (_, cellIndex) => (
                 <td
                   key={cellIndex}
-                  className="max-w-72 truncate border-r border-[var(--border-1)] px-3 py-2 last:border-r-0"
+                  className="max-w-72 truncate border-r border-(--border-1) px-3 py-2 last:border-r-0"
                 >
                   {row[cellIndex] ?? ""}
                 </td>
@@ -723,7 +723,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
       return <button type="button" aria-label={`Restore ${file.name}`} title="Restore file" disabled={busy} onClick={(event) => {
         event.stopPropagation();
         void restoreFileEntry(file);
-      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] px-2 text-[12px] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+      }} className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-(--border-1) px-2 text-[12px] text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
         Restore
       </button>;
     }
@@ -781,7 +781,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
 
   function moveControls(file: KnowledgeFile) {
     return <Menu>
-      <MenuTrigger aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+      <MenuTrigger aria-label={`Move ${file.name}`} title="Move file" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
         <FolderInput size={13} />
       </MenuTrigger>
       <MenuContent align="end" onClick={(event) => event.stopPropagation()} aria-label={`Move ${file.name} to folder`} className="w-44 text-xs">
@@ -793,7 +793,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
 
   function moreControls(file: KnowledgeFile) {
     return <Menu>
-      <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+      <MenuTrigger aria-label={`More actions for ${file.name}`} title="More actions" disabled={busy} onClick={(event) => event.stopPropagation()} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
         <MoreHorizontal size={13} />
       </MenuTrigger>
       <MenuContent align="end" aria-label={`Actions for ${file.name}`} className="w-52 text-xs">
@@ -810,7 +810,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
         description: "This moves the file to Archived, where you can restore it.",
         confirmLabel: "Delete",
       })) await mutateFile(file, "DELETE");
-    }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] hover:text-[var(--danger-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 sm:size-7">
+    }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-[color-mix(in_oklch,var(--danger)_10%,transparent)] hover:text-(--danger-fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 sm:size-7">
       <Trash2 size={13} />
     </button>;
   }
@@ -823,7 +823,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return <Code size={size} className="shrink-0 text-cyan-700 dark:text-cyan-300" />;
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return <FileSpreadsheet size={size} className="shrink-0 text-emerald-700 dark:text-emerald-300" />;
     if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return <FileText size={size} className="shrink-0 text-indigo-700 dark:text-indigo-300" />;
-    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return <FileText size={size} className="shrink-0 text-[var(--muted-foreground-1)]" />;
+    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return <FileText size={size} className="shrink-0 text-(--muted-foreground-1)" />;
     return <FileArchive size={size} className="shrink-0 text-neutral-500 dark:text-neutral-300" />;
   };
 
@@ -835,7 +835,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
     if (["htm", "html", "js", "jsx", "ts", "tsx", "css", "xml", "yaml", "yml", "toml", "py", "sh"].includes(extension) || mime.includes("html")) return "bg-cyan-100 dark:bg-cyan-950/45";
     if (mime === "text/csv" || extension === "csv" || mime.includes("spreadsheet")) return "bg-emerald-100 dark:bg-emerald-950/45";
     if (mime.includes("markdown") || ["md", "markdown"].includes(extension)) return "bg-indigo-100 dark:bg-indigo-950/45";
-    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return "bg-[var(--panel)]";
+    if (mime.startsWith("text/") || ["txt", "log"].includes(extension)) return "bg-(--panel)";
     return "bg-neutral-100 dark:bg-neutral-900/60";
   };
 
@@ -861,7 +861,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
           <button
             type="button"
             onClick={closeFile}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"
           >
             <ArrowLeft size={14} /> All files
           </button>
@@ -884,7 +884,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                 if (name && name !== file.name) void mutateFile(file, "PATCH", { name });
                 else event.currentTarget.value = file.name;
               }}
-              className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm font-medium outline-none transition-colors hover:border-[var(--border-1)] focus:border-[var(--border-3)] focus:bg-[var(--card)]"
+              className="h-8 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-sm font-medium outline-hidden transition-colors hover:border-(--border-1) focus:border-(--border-3) focus:bg-(--card)"
             />
           </div>
           {editable && rendersFirst ? (
@@ -892,7 +892,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               type="button"
               disabled={!ready || contentSaving}
               onClick={() => setSourceOpenFor(editing ? null : file.id)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50"
             >
               {editing ? <Eye size={13} /> : <Pencil size={13} />}
               {editing ? "Preview" : "Edit"}
@@ -904,7 +904,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                 type="button"
                 disabled={contentSaving}
                 onClick={() => void saveFileContent(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg) transition-colors hover:bg-(--card-hover) disabled:opacity-50"
               >
                 <Check size={13} /> {contentSaving ? "Saving…" : "Save"}
               </button>
@@ -912,7 +912,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                 type="button"
                 disabled={contentSaving}
                 onClick={() => discardFileContentDraft(file)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50"
               >
                 <X size={13} /> Discard
               </button>
@@ -921,17 +921,17 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
           <a
             href={downloadUrl}
             download={file.name}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"
           >
             <Download size={13} /> Download
           </a>
           {deleteControl(file)}
         </div>
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--muted-light)]">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-(--muted-light)">
           <span>{file.mime ?? "file"}</span>
           <span>{file.size.toLocaleString()} bytes</span>
           <span>Updated {new Date(file.updatedAt).toLocaleString()}</span>
-          <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5">
+          <span className="rounded-full bg-(--surface-subtle) px-2 py-0.5">
             {file.ingestion.state}
           </span>
           {ready && !ready.textSafe && isEditableKnowledgeTextFile(file) ? (
@@ -940,18 +940,18 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
           {contentError && !editing ? <span role="alert" className="text-red-600">{contentError}</span> : null}
         </div>
         {viewer.status === "loading" ? (
-          <div className="flex min-h-64 items-center justify-center text-xs text-[var(--muted-light)]">
+          <div className="flex min-h-64 items-center justify-center text-xs text-(--muted-light)">
             Loading preview…
           </div>
         ) : null}
         {viewer.status === "error" ? (
-          <div className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6 text-center">
+          <div className="rounded-lg border border-(--border-1) bg-(--card) p-6 text-center">
             <p className="text-sm font-medium">Preview unavailable</p>
-            <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">{viewer.error}</p>
+            <p className="mt-2 text-xs text-(--muted-foreground-2)">{viewer.error}</p>
             <a
               href={downloadUrl}
               download={file.name}
-              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] px-3 text-xs"
+              className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs"
             >
               Download file
             </a>
@@ -960,7 +960,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
         {ready ? (
           <div className="min-h-0 flex-1">
             {editing ? (
-              <div className="flex min-h-[calc(100dvh-15rem)] flex-col rounded-lg border border-[var(--border-1)] bg-[var(--card)]">
+              <div className="flex min-h-[calc(100dvh-15rem)] flex-col rounded-lg border border-(--border-1) bg-(--card)">
                 <textarea
                   aria-label="File contents"
                   value={content}
@@ -984,22 +984,22 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                     setContentError(null);
                   }}
                   placeholder="Start typing…"
-                  className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--muted-light)] disabled:opacity-70"
+                  className="min-h-[calc(100dvh-17rem)] w-full flex-1 resize-none rounded-t-lg bg-transparent px-4 py-4 font-mono text-sm leading-6 text-(--fg) outline-hidden placeholder:text-(--muted-light) disabled:opacity-70"
                 />
-                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-1)] px-3 py-2 text-[12px] text-[var(--muted-light)]">
+                <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-t border-(--border-1) px-3 py-2 text-[12px] text-(--muted-light)">
                   <span>{dirty ? "Unsaved changes" : "Text editing"}</span>
                   {contentError ? <span role="alert" className="text-red-600">{contentError}</span> : null}
                 </div>
               </div>
             ) : null}
             {!editing && kind === "markdown" ? (
-              <article className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-6 py-5 text-sm leading-6">
+              <article className="rounded-lg border border-(--border-1) bg-(--card) px-6 py-5 text-sm leading-6">
                 <MarkdownPreview source={ready.text} allowMailto={false} />
               </article>
             ) : null}
             {kind === "csv" ? <CsvPreview source={ready.text} /> : null}
             {!editing && kind === "text" ? (
-              <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+              <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) bg-(--card) p-4 font-mono text-xs leading-5">
                 {ready.text}
               </pre>
             ) : null}
@@ -1009,10 +1009,10 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                   title={`${file.name} preview`}
                   src={previewUrl}
                   sandbox=""
-                  className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+                  className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-(--border-1) bg-white"
                 />
               ) : (
-                <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4 font-mono text-xs leading-5">
+                <pre className="max-h-[calc(100dvh-15rem)] overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-(--border-1) bg-(--card) p-4 font-mono text-xs leading-5">
                   {ready.text}
                 </pre>
               )
@@ -1021,11 +1021,11 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               <iframe
                 title={`${file.name} preview`}
                 src={ready.url}
-                className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-[var(--border-1)] bg-white"
+                className="h-[calc(100dvh-15rem)] min-h-96 w-full rounded-lg border border-(--border-1) bg-white"
               />
             ) : null}
             {kind === "image" ? (
-              <div className="flex min-h-96 items-center justify-center rounded-lg border border-[var(--border-1)] bg-[var(--panel)] p-4">
+              <div className="flex min-h-96 items-center justify-center rounded-lg border border-(--border-1) bg-(--panel) p-4">
                 <img
                   src={ready.url}
                   alt={file.name}
@@ -1034,7 +1034,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               </div>
             ) : null}
             {kind === "audio" ? (
-              <div className="rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6">
+              <div className="rounded-lg border border-(--border-1) bg-(--card) p-6">
                 <audio controls src={ready.url} className="w-full">
                   <track kind="captions" />
                   Audio preview unavailable.
@@ -1042,7 +1042,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               </div>
             ) : null}
             {kind === "video" ? (
-              <div className="rounded-lg border border-[var(--border-1)] bg-black p-2">
+              <div className="rounded-lg border border-(--border-1) bg-black p-2">
                 <video controls src={ready.url} className="max-h-[calc(100dvh-17rem)] w-full">
                   <track kind="captions" />
                   Video preview unavailable.
@@ -1050,16 +1050,16 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               </div>
             ) : null}
             {kind === "other" ? (
-              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-6 text-center">
+              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-(--border-1) bg-(--card) p-6 text-center">
                 {iconFor(file, 36)}
                 <p className="mt-3 text-sm font-medium">No inline preview for this file type</p>
-                <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+                <p className="mt-1 text-xs text-(--muted-foreground-2)">
                   Download it to open it with an application.
                 </p>
                 <a
                   href={downloadUrl}
                   download={file.name}
-                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] px-3 text-xs"
+                  className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) px-3 text-xs"
                 >
                   <Download size={13} /> Download
                 </a>
@@ -1072,29 +1072,29 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--bg)] text-[var(--fg)]">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--bg) text-(--fg)">
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-6 py-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="shrink-0 text-sm font-normal">All</h1>
-          {listError || listLoading ? null : <span className="whitespace-nowrap text-xs leading-5 text-[var(--muted-light)]">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>}
-          <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
-          <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
+          {listError || listLoading ? null : <span className="whitespace-nowrap text-xs leading-5 text-(--muted-light)">{files.length + childFolders.length} {files.length + childFolders.length === 1 ? "item" : "items"}</span>}
+          <span className="text-xs leading-5 text-(--muted-light)">/</span>
+          <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Scope</span>
-            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Scope" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={scope} disabled={busy} onChange={(e) => { setScope(e.target.value as KnowledgeScope); setFolderId(""); setFolders([]); exitSelectMode(); closeFile(); }}>
               <option value="personal">Personal</option>
               <option value="workspace">Workspace</option>
             </select>
           </label>
-          <span className="text-xs leading-5 text-[var(--muted-light)]">/</span>
-          <label className="flex items-center text-xs leading-5 text-[var(--muted-light)]">
+          <span className="text-xs leading-5 text-(--muted-light)">/</span>
+          <label className="flex items-center text-xs leading-5 text-(--muted-light)">
             <span className="sr-only">Folder</span>
-            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-[var(--muted-foreground-2)] outline-none transition-colors hover:text-[var(--fg)]" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); closeFile(); }}>
+            <select aria-label="Folder" className="max-w-24 bg-transparent text-xs text-(--muted-foreground-2) outline-hidden transition-colors hover:text-(--fg)" value={folderId} disabled={busy} onChange={(e) => { setFolderId(e.target.value); exitSelectMode(); closeFile(); }}>
               <option value="">All files</option>
               {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPathLabel(folder, folders)}</option>)}
             </select>
           </label>
           {onNavigate ? (
-            <button type="button" className="whitespace-nowrap text-xs leading-5 text-[var(--muted-foreground-2)] underline-offset-2 transition-colors hover:text-[var(--fg)] hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
+            <button type="button" className="whitespace-nowrap text-xs leading-5 text-(--muted-foreground-2) underline-offset-2 transition-colors hover:text-(--fg) hover:underline" onClick={() => onNavigate("memory")}>Review memory sources</button>
           ) : null}
         </div>
 
@@ -1103,31 +1103,31 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
             e.preventDefault();
             void runSearch().catch((err: unknown) => setError(err instanceof Error ? err.message : "Search failed."));
           }}>
-            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground-2)]" />
-            <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-[var(--border-1)] bg-[var(--card)] pl-8 pr-3 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-(--muted-foreground-2)" />
+            <input ref={searchInputRef} type="search" aria-label="Search files and notes" className="h-8 w-full rounded-md border border-(--border-1) bg-(--card) pl-8 pr-3 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") closeSearch(); }} placeholder="Search files…" />
           </form> : null}
           <button type="button" aria-pressed={showArchived} onClick={() => {
             setShowArchived((current) => !current);
             exitSelectMode();
             closeFile();
-          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${showArchived ? "border-[var(--border-3)] bg-[var(--panel-2)] text-[var(--fg)]" : "border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"}`}>
+          }} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors ${showArchived ? "border-(--border-3) bg-(--panel-2) text-(--fg)" : "border-(--border-1) bg-(--card) text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg)"}`}>
             <FileArchive size={13} />Archived
           </button>
-          <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">
+          <button type="button" title={searchOpen ? "Close search files" : "Search files"} aria-label={searchOpen ? "Close search files" : "Search files"} aria-pressed={searchOpen} onClick={() => { searchOpen ? closeSearch() : setSearchOpen(true); }} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)">
             <Search size={15} />
           </button>
-          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+          {!selectMode ? <button type="button" title="Select items" aria-label="Select items" onClick={() => setSelectMode(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
             <SquareMousePointer size={15} />
           </button> : <>
-            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]"><X size={13} />Cancel</button>
-            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs leading-none text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
+            <button type="button" onClick={exitSelectMode} className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg)"><X size={13} />Cancel</button>
+            {showArchived ? <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void restoreSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs leading-none text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw size={13} />Restore ({selectedIds.size})</button> : <button type="button" disabled={busy || selectedIds.size === 0} onClick={() => void deleteSelectedFiles()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 text-xs leading-none text-red-600 transition-colors hover:bg-red-500/15 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={13} />Delete ({selectedIds.size})</button>}
           </>}
-          <div className="flex h-8 items-center rounded-md border border-[var(--border-1)] bg-[var(--panel)] p-0.5">
-            <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-[var(--card)] text-[var(--fg)] shadow-card" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><List size={14} /></button>
-            <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-[var(--card)] text-[var(--fg)] shadow-card" : "text-[var(--muted-light)] hover:text-[var(--fg)]"}`}><LayoutGrid size={14} /></button>
+          <div className="flex h-8 items-center rounded-md border border-(--border-1) bg-(--panel) p-0.5">
+            <button type="button" title="List" aria-label="List layout" aria-pressed={layout === "list"} onClick={() => setLayout("list")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "list" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><List size={14} /></button>
+            <button type="button" title="Cards" aria-label="Cards layout" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")} className={`inline-flex h-7 items-center rounded px-2 transition-colors ${layout === "cards" ? "bg-(--card) text-(--fg) shadow-card" : "text-(--muted-light) hover:text-(--fg)"}`}><LayoutGrid size={14} /></button>
           </div>
           <Menu>
-            <MenuTrigger ref={setCreateAnchor} title="Create" aria-label="Create folder" disabled={showArchived} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50">
+            <MenuTrigger ref={setCreateAnchor} title="Create" aria-label="Create folder" disabled={showArchived} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50">
               <Plus size={15} />
             </MenuTrigger>
             <MenuContent align="end" finalFocus={() => fileFormOpen || folderFormOpen ? null : createAnchor} className="w-40 text-xs">
@@ -1146,22 +1146,22 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
             </MenuContent>
           </Menu>
           <Popover open={fileFormOpen || folderFormOpen} onOpenChange={(open) => { if (!open) { setFileFormOpen(false); setFolderFormOpen(false); } }}>
-            <PopoverContent anchor={createAnchor} align="end" sideOffset={8} initialFocus="[data-autofocus]" className="z-50 w-52 rounded-xl border border-[var(--border-1)] bg-[var(--popover)] p-2 text-xs text-[var(--fg)] shadow-overlay">
+            <PopoverContent anchor={createAnchor} align="end" sideOffset={8} initialFocus="[data-autofocus]" className="z-50 w-52 rounded-xl border border-(--border-1) bg-(--popover) p-2 text-xs text-(--fg) shadow-overlay">
               <PopoverTitle className="sr-only">{fileFormOpen ? "New file" : "New folder"}</PopoverTitle>
               {fileFormOpen ? <form className="flex items-center gap-1" onSubmit={(e) => {
                 e.preventDefault();
                 void createTextFile();
               }}>
-                <input data-autofocus aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="filename.md" />
-                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
+                <input data-autofocus aria-label="New file name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="filename.md" />
+                <button type="submit" aria-label="Create named file" title="Create file" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" disabled={busy}>
                   <FileText size={13} />
                 </button>
               </form> : <form className="flex items-center gap-1" onSubmit={(e) => {
                 e.preventDefault();
                 void createFolder();
               }}>
-                <input data-autofocus aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 text-xs outline-none placeholder:text-[var(--muted-light)] focus:border-[var(--border-3)]" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Folder name" />
-                <button type="submit" aria-label="Create named folder" title="Create folder" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" disabled={busy}>
+                <input data-autofocus aria-label="New folder name" className="h-7 min-w-0 flex-1 rounded-md border border-(--border-1) bg-(--panel) px-2 text-xs outline-hidden placeholder:text-(--muted-light) focus:border-(--border-3)" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Folder name" />
+                <button type="submit" aria-label="Create named folder" title="Create folder" className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" disabled={busy}>
                   <FolderPlus size={13} />
                 </button>
               </form>}
@@ -1176,7 +1176,7 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
             e.currentTarget.value = "";
           }} />
           <Menu>
-            <MenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--card)] text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)] disabled:opacity-50" aria-label="Upload" title="Upload" disabled={busy || showArchived}>
+            <MenuTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border-1) bg-(--card) text-(--muted-foreground-2) transition-colors hover:bg-(--card-hover) hover:text-(--fg) disabled:opacity-50" aria-label="Upload" title="Upload" disabled={busy || showArchived}>
               <Upload size={15} />
             </MenuTrigger>
             <MenuContent align="end" className="w-44 text-xs">
@@ -1194,28 +1194,28 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <div className={`mx-auto w-full ${layout === "cards" ? "max-w-[1440px]" : "max-w-3xl"}`}>
           {searchOpen && searchHits ? (
-            <section aria-label="Knowledge search results" aria-live="polite" className="mb-4 overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card">
-              <header className="flex items-center justify-between border-b border-[var(--border-1)] px-3 py-2 text-xs text-[var(--muted-foreground-2)]">
-                <span>Matches for <span className="font-medium text-[var(--fg)]">{query.trim()}</span></span>
+            <section aria-label="Knowledge search results" aria-live="polite" className="mb-4 overflow-hidden rounded-xl border border-(--border-1) bg-(--card) shadow-card">
+              <header className="flex items-center justify-between border-b border-(--border-1) px-3 py-2 text-xs text-(--muted-foreground-2)">
+                <span>Matches for <span className="font-medium text-(--fg)">{query.trim()}</span></span>
                 <span className="tabular-nums">{searchHits.length} {searchHits.length === 1 ? "passage" : "passages"}</span>
               </header>
               {searchHits.length ? (
-                <ol className="divide-y divide-[var(--border-1)] text-sm">
+                <ol className="divide-y divide-(--border-1) text-sm">
                   {searchHits.map((hit) => (
                     <li key={hit.chunkId} className="group px-3 py-2.5">
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-xs font-medium">{hit.sourceName || (hit.sourceKind === "note" ? "Untitled note" : "Untitled file")}</span>
-                        <span className={`shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-2)] ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
+                        <span className={`shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[12px] text-(--muted-foreground-2) ${REVEAL_ON_HOVER}`}>{hit.sourceKind === "note" ? "Note" : "File"}{hit.scope ? ` · ${hit.scope === "workspace" ? "Workspace" : "Personal"}` : ""}</span>
                         {retrievalLabel(hit) ? <span
-                          className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-2)]"
+                          className="shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[12px] text-(--muted-foreground-2)"
                           title={hit.vectorScore === undefined ? "Retrieval channel reported by the search backend." : `Retrieval channel reported by the search backend. Raw vector similarity: ${hit.vectorScore.toFixed(3)}.`}
                         >{retrievalLabel(hit)}</span> : null}
                       </div>
-                      <p className="mt-1 line-clamp-3 text-xs leading-5 text-[var(--muted-foreground-1)]"><MarkedSnippet text={hit.text.slice(0, 600)} query={query} /></p>
+                      <p className="mt-1 line-clamp-3 text-xs leading-5 text-(--muted-foreground-1)"><MarkedSnippet text={hit.text.slice(0, 600)} query={query} /></p>
                     </li>
                   ))}
                 </ol>
-              ) : <p className="px-3 py-3 text-xs text-[var(--muted-foreground-2)]">No passages match. Files appear here once their ingestion state is done.</p>}
+              ) : <p className="px-3 py-3 text-xs text-(--muted-foreground-2)">No passages match. Files appear here once their ingestion state is done.</p>}
             </section>
           ) : null}
 
@@ -1234,51 +1234,51 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
             if (!showArchived) void uploadFiles(e.dataTransfer.files);
           }}>
             <p className="sr-only">Drop files here to upload{folderId ? " into the selected folder" : ""}.</p>
-            <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[var(--muted-foreground-2)]">
+            <nav aria-label="Folder breadcrumb" className="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-xs text-(--muted-foreground-2)">
               {folderTrail.length ? <>
-                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">All files</button>
+                <button type="button" onClick={() => openFolder("")} className="rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg)">All files</button>
                 {folderTrail.map((folder, index) => {
                   const current = index === folderTrail.length - 1;
                   return <span key={folder.id} className="flex min-w-0 items-center gap-1">
-                    <span aria-hidden="true" className="text-[var(--muted-light)]">/</span>
-                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-[var(--fg)]">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-[var(--card-hover)] hover:text-[var(--fg)]">{folder.name}</button>}
+                    <span aria-hidden="true" className="text-(--muted-light)">/</span>
+                    {current ? <span aria-current="page" className="truncate px-1 py-0.5 font-medium text-(--fg)">{folder.name}</span> : <button type="button" onClick={() => openFolder(folder.id)} className="max-w-40 truncate rounded px-1 py-0.5 transition-colors hover:bg-(--card-hover) hover:text-(--fg)">{folder.name}</button>}
                   </span>;
                 })}
-              </> : <span aria-current="page" className="px-1 py-0.5 font-medium text-[var(--fg)]">All files</span>}
+              </> : <span aria-current="page" className="px-1 py-0.5 font-medium text-(--fg)">All files</span>}
             </nav>
-            {uploads.length ? <ul aria-live="polite" className="pb-3 text-xs text-[var(--muted-foreground-2)]">
+            {uploads.length ? <ul aria-live="polite" className="pb-3 text-xs text-(--muted-foreground-2)">
               {uploads.map((upload) => <li key={upload.id}>
                 {upload.name}: {upload.state} · {upload.done} / {upload.total} parts
                 {upload.error ? <span role="alert"> — {upload.error}</span> : null}
               </li>)}
             </ul> : null}
             {listLoading ? (
-              <div role="status" className="flex min-h-36 items-center justify-center text-xs text-[var(--muted-light)]">Loading files…</div>
+              <div role="status" className="flex min-h-36 items-center justify-center text-xs text-(--muted-light)">Loading files…</div>
             ) : layout === "list" ? (
               <ul className="space-y-0.5 text-sm">
-                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]">
+                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)">
                   <Folder size={15} className="shrink-0 text-amber-700 dark:text-amber-300" />
                   <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed">
                     <span className="block truncate">{folder.name}</span>
                   </button>
-                  <span className="shrink-0 text-xs text-[var(--muted-light)]">Folder</span>
+                  <span className="shrink-0 text-xs text-(--muted-light)">Folder</span>
                 </li>)}
                 {shownFiles.map((file) => {
                   const canPreview = appPreviewOwner && scope === "personal" && file.scope === "personal" &&
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
-                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]" : "group relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-[var(--border-1)] hover:bg-[var(--panel)]"}>
-                    {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-[var(--accent)]" /> : iconFor(file)}
+                  return <li key={file.id} className={canPreview ? "group rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)" : "group relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:border-(--border-1) hover:bg-(--panel)"}>
+                    {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="size-4 shrink-0 accent-(--accent)" /> : iconFor(file)}
                     <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="min-w-0 flex-1 truncate text-left font-normal leading-relaxed disabled:cursor-not-allowed disabled:opacity-60">
                       <span className="block truncate">{file.name}</span>
                     </button>
                     <div className={`flex shrink-0 items-center gap-3 ${REVEAL_ON_HOVER} ${canPreview ? "" : ROW_DETAILS_OVERLAY}`}>
                       {!selectMode ? <div className="flex shrink-0 items-center gap-0.5">{fileActions(file)}</div> : null}
-                      <span className="hidden shrink-0 text-xs text-[var(--muted-light)] lg:inline">{file.mime ?? "file"}</span>
-                      <span className="hidden shrink-0 text-xs text-[var(--muted-light)] sm:inline">{new Date(file.updatedAt).toLocaleDateString()}</span>
-                      <span className="hidden shrink-0 text-xs tabular-nums text-[var(--muted-light)] sm:inline">{file.size.toLocaleString()} bytes</span>
-                      <span className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] leading-4 text-[var(--muted-foreground-2)]">{file.ingestion.state}</span>
+                      <span className="hidden shrink-0 text-xs text-(--muted-light) lg:inline">{file.mime ?? "file"}</span>
+                      <span className="hidden shrink-0 text-xs text-(--muted-light) sm:inline">{new Date(file.updatedAt).toLocaleDateString()}</span>
+                      <span className="hidden shrink-0 text-xs tabular-nums text-(--muted-light) sm:inline">{file.size.toLocaleString()} bytes</span>
+                      <span className="shrink-0 rounded-full bg-(--surface-subtle) px-2 py-0.5 text-[12px] leading-4 text-(--muted-foreground-2)">{file.ingestion.state}</span>
                     </div>
                     {canPreview && <div className="basis-full sm:basis-auto"><FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} /></div>}
                   </li>;
@@ -1286,14 +1286,14 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
               </ul>
             ) : (
               <ul className="columns-1 gap-4 gap-x-4 sm:columns-2 lg:columns-3 xl:columns-4">
-                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card transition-shadow hover:shadow-overlay">
+                {shownFolders.map((folder) => <li key={`folder-${folder.id}`} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-(--border-1) bg-(--card) shadow-card transition-shadow hover:shadow-overlay">
                   <button type="button" aria-label={`Open folder ${folder.name}`} onClick={() => openFolder(folder.id)} className="block w-full text-left">
-                    <span className="flex h-28 items-center justify-center bg-[var(--panel)]">
+                    <span className="flex h-28 items-center justify-center bg-(--panel)">
                       <span className="inline-flex size-16 items-center justify-center rounded-lg bg-amber-100 shadow-card dark:bg-amber-950/45"><Folder size={36} className="text-amber-700 dark:text-amber-300" /></span>
                     </span>
                     <span className="block px-3 py-2">
                       <span className="line-clamp-2 text-xs font-medium">{folder.name}</span>
-                      <span className="mt-1 block text-[12px] text-[var(--muted-foreground-2)]">Folder</span>
+                      <span className="mt-1 block text-[12px] text-(--muted-foreground-2)">Folder</span>
                     </span>
                   </button>
                 </li>)}
@@ -1302,25 +1302,25 @@ export function FilesView({ onNavigate, appPreviewOwner, workspaceId, authMode, 
                     file.createdBy?.trim().toLowerCase() === appPreviewOwner &&
                     file.workspaceId === "self-hosted" && file.archivedAt === null && file.mime === "application/json" &&
                     /^file_[a-f0-9]{24}$/.test(file.id) && file.name.endsWith(".app-preview.json");
-                  return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-[var(--border-1)] bg-[var(--card)] shadow-card transition-shadow hover:shadow-overlay">
-                    <div className="relative flex h-28 items-center justify-center bg-[var(--panel)]">
-                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-[var(--accent)]" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[color-mix(in_oklch,var(--card)_90%,transparent)] p-0.5 shadow-card ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
+                  return <li key={file.id} className="group mb-4 break-inside-avoid overflow-hidden rounded-xl border border-(--border-1) bg-(--card) shadow-card transition-shadow hover:shadow-overlay">
+                    <div className="relative flex h-28 items-center justify-center bg-(--panel)">
+                      {selectMode ? <input type="checkbox" aria-label={`Select ${file.name}`} checked={selectedIds.has(file.id)} onChange={() => toggleFileSelected(file.id)} className="absolute left-2.5 top-2.5 z-10 size-4 accent-(--accent)" /> : <div className={`absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md bg-[color-mix(in_oklch,var(--card)_90%,transparent)] p-0.5 shadow-card ${REVEAL_ON_HOVER}`}>{fileActions(file)}</div>}
                       <span className={`inline-flex size-16 items-center justify-center rounded-lg shadow-card ${iconFrameFor(file)}`}>{iconFor(file, 36)}</span>
                     </div>
                     <div className="px-3 py-2">
                       <button type="button" aria-label={showArchived ? `Archived ${file.name}` : `Open ${file.name}`} disabled={showArchived} onClick={() => openFile(file)} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
                         <span className="line-clamp-2 text-xs font-medium">{file.name}</span>
                       </button>
-                      <p className="mt-1 line-clamp-2 text-[12px] text-[var(--muted-foreground-2)]">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
-                      <p className="mt-1 text-[12px] text-[var(--muted-light)]">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
+                      <p className="mt-1 line-clamp-2 text-[12px] text-(--muted-foreground-2)">{file.folderId ? folders.find((folder) => folder.id === file.folderId)?.name ?? "Folder" : "All files"}</p>
+                      <p className="mt-1 text-[12px] text-(--muted-light)">{new Date(file.updatedAt).toLocaleDateString("en-US")}</p>
                       {canPreview && <FileAppPreview key={appPreviewOwner} fileId={file.id} fileName={file.name} />}
                     </div>
                   </li>;
                 })}
               </ul>
             )}
-            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--muted-light)]"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-xs text-[var(--fg)] transition-colors hover:bg-[var(--card-hover)]">Clear search</button> : null}</div> : null}
-            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-[var(--border-1)] px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
+            {!listLoading && (showArchived ? !shownFiles.length : !shownFiles.length && !shownFolders.length) ? <div role="status" className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-(--muted-light)"><FileText size={22} /><span>{nameNeedle ? `No files match “${query.trim()}”` : showArchived ? "No archived files" : folderId ? "This folder is empty" : "No files yet"}</span>{nameNeedle ? <button type="button" onClick={() => setQuery("")} className="rounded-md border border-(--border-1) bg-(--card) px-2.5 py-1 text-xs text-(--fg) transition-colors hover:bg-(--card-hover)">Clear search</button> : null}</div> : null}
+            {filePage.hasMore && filePage.nextCursor ? <div className="flex justify-center py-3"><button type="button" className="min-h-11 rounded-lg border border-(--border-1) px-4 text-sm" disabled={loadingMoreFiles} onClick={() => void loadMoreFiles()}>{loadingMoreFiles ? "Loading…" : "Load more files"}</button></div> : null}
           </section> : null}
         </div>
       </div>

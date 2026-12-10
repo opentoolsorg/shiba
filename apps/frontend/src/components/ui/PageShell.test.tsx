@@ -53,7 +53,7 @@ test("Section is a region named by its heading at the requested level", () => {
   expect(within(section).getByRole("button", { name: "Connect" })).toBeTruthy();
 });
 
-test("Card renders header, body and footer slots without a shadow", () => {
+test("Card renders header, body and footer slots without a shadow-sm", () => {
   const { container } = render(<Card header={<span>Usage</span>} footer={<button type="button">View all</button>}>42 runs</Card>);
   const card = container.firstElementChild as HTMLElement;
   expect(card.className).not.toMatch(/shadow/);

@@ -28,7 +28,7 @@ const LIMITS = [
   "Disconnect removes local access and asks Google to revoke",
 ];
 const BUTTON =
-  "rounded-button border border-[var(--border-1)] bg-[var(--card)] px-2.5 py-1 text-[12px] font-mono font-medium text-[var(--text-link)] transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-button border border-(--border-1) bg-(--card) px-2.5 py-1 text-[12px] font-mono font-medium text-(--text-link) transition-colors hover:border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] hover:bg-[color-mix(in_oklch,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 class ApiError extends Error {
   readonly status: number;
@@ -257,26 +257,26 @@ export function GmailConnection(): JSX.Element {
         : "danger";
 
   return (
-    <section aria-label="Gmail connection" aria-busy={busy !== null} className="border-b border-[var(--border-1)] px-4 py-3.5">
+    <section aria-label="Gmail connection" aria-busy={busy !== null} className="border-b border-(--border-1) px-4 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-[13px] font-semibold text-[var(--fg)]">Gmail</h3>
+          <h3 className="text-[13px] font-semibold text-(--fg)">Gmail</h3>
           <ToneChip tone={tone} label={label} />
         </div>
         <button type="button" onClick={refresh} disabled={busy !== null} className={BUTTON}>
           {busy === "refresh" ? "Refreshing…" : "Refresh status"}
         </button>
       </div>
-      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-(--muted-foreground-2)">
         {LIMITS.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
       {signIn ? (
-        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Sign in to manage the Gmail connection ({signIn})</p>
+        <p className="mt-2 text-xs text-(--muted-foreground-2)">Sign in to manage the Gmail connection ({signIn})</p>
       ) : null}
       {status && !status.configured && !signIn ? (
-        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">
+        <p className="mt-2 text-xs text-(--muted-foreground-2)">
           Not configured. An operator sets GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REDIRECT_URI, and GMAIL_TOKEN_KEY.
         </p>
       ) : null}
@@ -286,7 +286,7 @@ export function GmailConnection(): JSX.Element {
         </button>
       ) : null}
       {pending ? (
-        <div className="mt-3 space-y-2 text-xs text-[var(--muted-foreground-2)]">
+        <div className="mt-3 space-y-2 text-xs text-(--muted-foreground-2)">
           <p>Finish Google consent in the other tab, then come back; this status updates on its own.</p>
           <div className="flex flex-wrap items-center gap-2">
             {authUrl ? (
@@ -301,16 +301,16 @@ export function GmailConnection(): JSX.Element {
         </div>
       ) : null}
       {connected ? (
-        <div className="mt-3 space-y-3 text-xs text-[var(--muted-foreground-2)]">
+        <div className="mt-3 space-y-3 text-xs text-(--muted-foreground-2)">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="break-all font-mono text-[var(--fg)]">{connected.email}</p>
+            <p className="break-all font-mono text-(--fg)">{connected.email}</p>
             <button type="button" onClick={() => disconnect("disconnect")} disabled={busy !== null} className={BUTTON}>
               {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
             </button>
           </div>
           <ConnectionTestButton endpoint={`${API}/test`} name="Gmail" className={`min-h-11 ${BUTTON}`} />
           <div>
-            <h4 className="mb-1 font-semibold text-[var(--fg)]">Active agent grants</h4>
+            <h4 className="mb-1 font-semibold text-(--fg)">Active agent grants</h4>
             {grants.length > 0 ? (
               <ul className="space-y-1">
                 {grants.map((grant) => (
@@ -333,7 +333,7 @@ export function GmailConnection(): JSX.Element {
             )}
           </div>
           <form
-            className="space-y-2 border-t border-[var(--border-1)] pt-3"
+            className="space-y-2 border-t border-(--border-1) pt-3"
             onSubmit={(event) => {
               event.preventDefault();
               const submitted = token.trim();
@@ -351,10 +351,10 @@ export function GmailConnection(): JSX.Element {
               });
             }}
           >
-            <label htmlFor="gmail-agent-token" className="block text-xs font-semibold text-[var(--fg)]">
+            <label htmlFor="gmail-agent-token" className="block text-xs font-semibold text-(--fg)">
               Agent token (gmail:read)
             </label>
-            <p id="gmail-token-hint" className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">
+            <p id="gmail-token-hint" className="text-xs leading-relaxed text-(--muted-foreground-2)">
               Mint one for a dedicated agent name (lowercase letters, digits, - or _):{" "}
               <code className="font-mono">node scripts/mint-token.ts --agent &lt;name&gt; --scopes gmail:read --write</code>.
               The token is verified and not stored.
@@ -371,7 +371,7 @@ export function GmailConnection(): JSX.Element {
                 spellCheck={false}
                 data-1p-ignore=""
                 data-lpignore="true"
-                className="min-w-0 flex-1 rounded-button border border-[var(--border-1)] bg-[var(--secondary)] px-2.5 py-1.5 font-mono text-xs text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                className="min-w-0 flex-1 rounded-button border border-(--border-1) bg-(--secondary) px-2.5 py-1.5 font-mono text-xs text-(--fg) focus:outline-hidden focus:ring-1 focus:ring-(--primary)"
               />
               <button type="submit" disabled={busy !== null || token.trim() === ""} className={BUTTON}>
                 {busy === "grant" ? "Authorizing…" : "Authorize"}
@@ -381,10 +381,10 @@ export function GmailConnection(): JSX.Element {
         </div>
       ) : null}
       {/* Live regions stay mounted so screen readers announce changes reliably. */}
-      <p role="alert" className={error ? "mt-3 text-xs text-[var(--destructive)]" : "sr-only"}>
+      <p role="alert" className={error ? "mt-3 text-xs text-(--destructive)" : "sr-only"}>
         {error ?? ""}
       </p>
-      <p role="status" className={notice ? "mt-3 text-xs leading-relaxed text-[var(--text-link)]" : "sr-only"}>
+      <p role="status" className={notice ? "mt-3 text-xs leading-relaxed text-(--text-link)" : "sr-only"}>
         {notice ?? ""}
       </p>
     </section>

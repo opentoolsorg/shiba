@@ -41,10 +41,10 @@ export function WorkspaceSwitcher({
   const knownSelection = pending ?? selectedWorkspaceId;
   const changed = pending !== null && pending !== selectedWorkspaceId;
   return (
-    <div className="min-w-0 border-b border-[var(--line)] p-3 text-[var(--ink)]">
+    <div className="min-w-0 border-b border-(--line) p-3 text-(--ink)">
       <label
         htmlFor={selectorId}
-        className="mb-1 block font-mono text-[12px] text-[var(--ink-2)]"
+        className="mb-1 block font-mono text-[12px] text-(--ink-2)"
       >
         Switch workspace
       </label>
@@ -55,7 +55,7 @@ export function WorkspaceSwitcher({
           disabled={loading}
           onChange={(event) => setStaged({ from: selectedWorkspaceId, to: event.target.value })}
           aria-busy={loading}
-          className="min-h-11 min-w-0 flex-1 border border-[var(--line)] bg-[var(--card)] px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+          className="min-h-11 min-w-0 flex-1 border border-(--line) bg-(--card) px-2 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
         >
           <option value="">{workspaceChoiceLabel("Personal", false)}</option>
           {unknownSelection ? <option value={selectedWorkspaceId}>{loading ? "Checking selected workspace…" : "Workspace unavailable"}</option> : null}
@@ -73,7 +73,7 @@ export function WorkspaceSwitcher({
               setStaged(null);
               if (pending !== null) onSelect(pending);
             }}
-            className="min-h-11 border border-[var(--line)] bg-[var(--fg)] px-2 text-xs text-[var(--bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+            className="min-h-11 border border-(--line) bg-(--fg) px-2 text-xs text-(--bg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
           >
             Switch
           </button>
@@ -81,18 +81,18 @@ export function WorkspaceSwitcher({
         <button
           type="button"
           onClick={onManage}
-          className="min-h-11 border border-[var(--line)] px-2 text-xs hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+          className="min-h-11 border border-(--line) px-2 text-xs hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
           aria-label="Manage team workspaces"
         >
           Team
         </button>
       </div>
       {loading && (
-        <p role="status" className="mt-1 text-xs text-[var(--ink-2)]">
+        <p role="status" className="mt-1 text-xs text-(--ink-2)">
           Checking memberships…
         </p>
       )}
-      <p className="mt-1 text-[12px] leading-4 text-[var(--ink-2)]">Changes apply across the app.</p>
+      <p className="mt-1 text-[12px] leading-4 text-(--ink-2)">Changes apply across the app.</p>
     </div>
   );
 }
@@ -117,7 +117,7 @@ export function WorkspaceHeaderSwitcher({
   const label = (
     <>
       <span
-        className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--secondary)] text-[12px] font-semibold text-[var(--muted-foreground-1)]"
+        className="grid size-6 shrink-0 place-items-center rounded-md bg-(--secondary) text-[12px] font-semibold text-(--muted-foreground-1)"
         aria-hidden="true"
       >
         {name.slice(0, 1).toUpperCase()}
@@ -132,11 +132,11 @@ export function WorkspaceHeaderSwitcher({
           <MenuTrigger
             aria-haspopup="menu"
             aria-label={`Switch workspace, current: ${name}`}
-            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-1 text-[var(--fg)] hover:bg-[var(--shiba-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:min-h-9 touch:min-h-11"
+            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-1 text-(--fg) hover:bg-(--shiba-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:min-h-9 touch:min-h-11"
           >
             {label}
             <ChevronDown
-              className="size-3.5 shrink-0 text-[var(--muted-foreground-2)]"
+              className="size-3.5 shrink-0 text-(--muted-foreground-2)"
               aria-hidden="true"
             />
           </MenuTrigger>
@@ -169,8 +169,8 @@ export function WorkspaceMenuList({
   onCreate: () => void;
 }): JSX.Element {
   return (
-    <MenuGroup className="border-b border-[var(--border-1)] p-1.5">
-      <MenuGroupLabel className="text-[12px] font-semibold text-[var(--muted-foreground-3)]">Workspaces</MenuGroupLabel>
+    <MenuGroup className="border-b border-(--border-1) p-1.5">
+      <MenuGroupLabel className="text-[12px] font-semibold text-(--muted-foreground-3)">Workspaces</MenuGroupLabel>
       <MenuRadioGroup value={selectedWorkspaceId} onValueChange={(workspaceId) => onSelect(workspaceId)}>
         <MenuRadioItem value="" closeOnSelect className="text-[13px]">
           <span className="flex-1 truncate">Personal workspace</span>

@@ -45,12 +45,12 @@ export function EmptyState({
   const primary = action ?? (variant === "filtered" && onClearFilters ? (
     <button type="button" onClick={onClearFilters} className={viewButtonClass}>{clearFiltersLabel}</button>
   ) : null);
-  const frame = framed ? "rounded-[var(--radius-card)] border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-10" : "px-4 py-8";
+  const frame = framed ? "rounded-(--radius-card) border border-dashed border-(--border-1) bg-(--card) px-6 py-10" : "px-4 py-8";
   return (
     <div data-variant={variant} className={`flex min-h-32 flex-col items-center justify-center gap-1.5 text-center ${frame} ${className}`.trim()}>
-      {Icon ? <Icon className="mb-1.5 size-6 text-[var(--icon-muted)]" strokeWidth={1.5} aria-hidden="true" /> : null}
-      {title ? <Heading className="text-sm font-semibold text-[var(--fg)]">{title}</Heading> : null}
-      {description ? <p className="max-w-sm text-balance text-[13px] leading-6 text-[var(--muted-foreground-2)]">{description}</p> : null}
+      {Icon ? <Icon className="mb-1.5 size-6 text-(--icon-muted)" strokeWidth={1.5} aria-hidden="true" /> : null}
+      {title ? <Heading className="text-sm font-semibold text-(--fg)">{title}</Heading> : null}
+      {description ? <p className="max-w-sm text-balance text-[13px] leading-6 text-(--muted-foreground-2)">{description}</p> : null}
       {primary || secondaryAction ? (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           {primary}

@@ -79,17 +79,17 @@ export function WebPushCard(): JSX.Element {
     <Card>
       <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-[var(--fg)]">{copy[0]}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{copy[1]}</p>
-          {error ? <p role="alert" className="mt-2 text-xs text-[var(--destructive)]">{error}</p> : null}
+          <p className="text-sm font-medium text-(--fg)">{copy[0]}</p>
+          <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-2)">{copy[1]}</p>
+          {error ? <p role="alert" className="mt-2 text-xs text-(--destructive)">{error}</p> : null}
         </div>
         {status === "off" || status === "error" ? (
-          <button type="button" disabled={busy} onClick={() => void subscribe()} className="min-h-11 shrink-0 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-text)] disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => void subscribe()} className="min-h-11 shrink-0 rounded-lg bg-(--primary) px-4 text-sm font-semibold text-(--primary-text) disabled:opacity-60">
             {busy ? "Enabling…" : "Enable browser push"}
           </button>
         ) : null}
         {status === "on" ? (
-          <button type="button" disabled={busy} onClick={() => void unsubscribe()} className="min-h-11 shrink-0 rounded-lg border border-[var(--border-1)] px-4 text-sm font-semibold text-[var(--fg)] disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => void unsubscribe()} className="min-h-11 shrink-0 rounded-lg border border-(--border-1) px-4 text-sm font-semibold text-(--fg) disabled:opacity-60">
             {busy ? "Turning off…" : "Turn off"}
           </button>
         ) : null}

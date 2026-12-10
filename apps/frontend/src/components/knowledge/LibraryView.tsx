@@ -20,7 +20,7 @@ function emptyTitle(section: Section, searching: boolean): string {
   return "No files here";
 }
 
-const notice = "mb-4 flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--muted-foreground-2)]";
+const notice = "mb-4 flex items-center gap-2 rounded-lg bg-(--surface-muted) px-3 py-2 text-sm text-(--muted-foreground-2)";
 
 const GRID_CLASS: Record<ViewMode, string> = {
   masonry: "columns-[220px] gap-2",
@@ -100,31 +100,31 @@ export function LibraryView({ workspaceId, agents, onNewThread, newThreadDisable
 
   const showTabs = data !== null && !error && (visible.length > 0 || typeFilter !== "all");
 
-  return <div className="flex min-h-0 flex-1 overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
+  return <div className="flex min-h-0 flex-1 overflow-hidden bg-(--bg) text-(--fg)">
     <LibrarySidebar data={data} section={section} onSection={setSection} query={query} onQuery={setQuery} agentLooks={agentLooks} pinned={pinned} onTogglePin={togglePin} onNewThread={onNewThread} newThreadDisabledReason={newThreadDisabledReason} />
     <div className="flex min-w-0 flex-1 flex-col">
     <LibraryTopBar title={sectionTitle(section, data)} canBack={history.index > 0} canForward={history.index < history.stack.length - 1} onBack={() => setHistory((h) => ({ ...h, index: h.index - 1 }))} onForward={() => setHistory((h) => ({ ...h, index: h.index + 1 }))} view={view} onView={setView} selectMode={selectMode} onSelectMode={() => { setSelectMode((on) => !on); setSelected(new Set()); setSaveError(false); }} />
     <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-4">
-      {selectMode ? <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted-foreground-2)]">
+      {selectMode ? <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-(--muted-foreground-2)">
         <span>{selected.size} selected</span>
-        <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-lg bg-[var(--surface-subtle)] px-3 text-[13px] font-medium text-[var(--fg)] outline-none hover:bg-[var(--surface-muted)] focus-visible:ring-1 focus-visible:ring-[var(--border-3)] disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
+        <button type="button" disabled={downloadable.length === 0} onClick={() => void downloadSelected()} className="inline-flex h-8 items-center rounded-lg bg-(--surface-subtle) px-3 text-[13px] font-medium text-(--fg) outline-hidden hover:bg-(--surface-muted) focus-visible:ring-1 focus-visible:ring-(--border-3) disabled:opacity-40 touch:h-11">Download {downloadable.length}</button>
         {downloadable.length < selected.size ? <span>Archives and files without stored bytes are skipped.</span> : null}
-        {saveError ? <span role="alert" className="text-[var(--danger-fg)]">Some downloads failed.</span> : null}
+        {saveError ? <span role="alert" className="text-(--danger-fg)">Some downloads failed.</span> : null}
       </div> : null}
       <div className="mb-3 space-y-2 md:hidden">
         <SectionSelect data={data} section={section} onSection={setSection} />
         <SearchInput query={query} onQuery={setQuery} />
       </div>
-      {showTabs ? <nav aria-label="File types" className="mb-3 flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TYPE_TABS.map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--border-3)] touch:h-11 touch:px-3 ${typeFilter === type ? "bg-[var(--surface-subtle)] text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--surface-muted)] hover:text-[var(--fg)]"}`}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-[var(--muted-foreground-1)]" : ""}`}>{typeCount(type)}</span></button>)}
+      {showTabs ? <nav aria-label="File types" className="mb-3 flex gap-1 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
+        {TYPE_TABS.map(([type, label]) => <button key={type} type="button" aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)} className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-sm font-medium outline-hidden transition-colors focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11 touch:px-3 ${typeFilter === type ? "bg-(--surface-subtle) text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--surface-muted) hover:text-(--fg)"}`}>{label}{" "}<span className={`tabular-nums ${typeFilter === type ? "text-(--muted-foreground-1)" : ""}`}>{typeCount(type)}</span></button>)}
       </nav> : null}
       {data?.incomplete ? <p role="status" className={notice}><AlertCircle size={15} aria-hidden="true" />Some sources could not be loaded{data.incompleteSources?.length ? `: ${data.incompleteSources.join(", ")}` : ""}. Counts reflect the sources that answered.</p> : null}
       {data?.truncated ? <p role="status" className={notice}>This library is large; the first 500 items are shown.</p> : null}
       {error ? <LoadErrorState message={error} onRetry={refresh} />
         : data === null ? <LibraryLoadingRows />
         : visible.length === 0 ? <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-          <p className="text-[13px] font-medium text-[var(--fg)]">{emptyTitle(section, searching)}</p>
-          {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-lg bg-[var(--surface-muted)] px-3 text-[13px] text-[var(--fg)] outline-none transition-colors hover:bg-[var(--surface-subtle)] focus-visible:ring-1 focus-visible:ring-[var(--border-3)] touch:h-11">Clear search</button> : null}
+          <p className="text-[13px] font-medium text-(--fg)">{emptyTitle(section, searching)}</p>
+          {searching ? <button type="button" onClick={() => setQuery("")} className="inline-flex h-8 items-center rounded-lg bg-(--surface-muted) px-3 text-[13px] text-(--fg) outline-hidden transition-colors hover:bg-(--surface-subtle) focus-visible:ring-1 focus-visible:ring-(--border-3) touch:h-11">Clear search</button> : null}
         </div>
         : <ul className={GRID_CLASS[view]}>{visible.map((item) => <li key={item.id} className={view === "masonry" ? "mb-2 break-inside-avoid" : ""}><LibraryCard item={item} workspaceId={workspaceId} view={view} selectMode={selectMode} selected={selected.has(item.id)} onToggle={() => toggleSelected(item.id)} /></li>)}</ul>}
     </main>

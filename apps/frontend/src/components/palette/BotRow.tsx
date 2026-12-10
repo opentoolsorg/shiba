@@ -18,11 +18,11 @@ export function BotRow({ bot, shortcut }: { bot: PaletteBot; shortcut: string | 
       <span className="sr-only">{botOptionName(bot)}</span>
       <AgentAvatar id={bot.agentId} name={bot.name} size={28} status={status} mascotPreset={bot.avatar?.mascotPreset} look={bot.avatar?.look} decorative />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-[var(--fg)]">{bot.name} <span className="text-[var(--muted-foreground-2)]">{stateLabel}</span></span>
-        {bot.preview ? <span className="block truncate text-xs text-[var(--muted-foreground-2)]">{bot.preview}</span> : null}
+        <span className="block truncate text-sm text-(--fg)">{bot.name} <span className="text-(--muted-foreground-2)">{stateLabel}</span></span>
+        {bot.preview ? <span className="block truncate text-xs text-(--muted-foreground-2)">{bot.preview}</span> : null}
       </span>
-      {typeof bot.unread === "number" ? <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[12px]">{bot.unread > 9 ? "9+" : bot.unread}</span> : null}
-      {shortcut ? <span aria-hidden="true" className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{shortcut}</span> : null}
+      {typeof bot.unread === "number" ? <span className="rounded-full bg-(--primary-soft) px-2 py-0.5 text-[12px]">{bot.unread > 9 ? "9+" : bot.unread}</span> : null}
+      {shortcut ? <span aria-hidden="true" className="font-mono text-[12px] text-(--muted-foreground-2)">{shortcut}</span> : null}
     </span>
   );
 }

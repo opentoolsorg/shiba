@@ -95,21 +95,21 @@ export function ConnectionsSettings({ workspaceId, onOpenIntegrations }: { works
           !read.configured ? (
             <UnavailableState title="App connections are not set up" reason="The connector service is not configured on this deployment, so no app account can be listed or connected." />
           ) : (
-            <SettingsCard title={`Accounts (${read.rows.length})`} aside={read.canManage === null ? undefined : <span className="text-[12px] text-[var(--muted-foreground-2)]">{read.canManage ? "You can manage these" : "Managed by owners and admins"}</span>}>
+            <SettingsCard title={`Accounts (${read.rows.length})`} aside={read.canManage === null ? undefined : <span className="text-[12px] text-(--muted-foreground-2)">{read.canManage ? "You can manage these" : "Managed by owners and admins"}</span>}>
               {read.rows.length === 0 ? (
-                <p className="px-4 py-4 text-xs text-[var(--muted-foreground-1)]">No app accounts are connected here.</p>
+                <p className="px-4 py-4 text-xs text-(--muted-foreground-1)">No app accounts are connected here.</p>
               ) : (
                 <ul className="m-0 flex list-none flex-col p-0">
                   {read.rows.map((row) => (
-                    <li key={row.id} className="flex flex-col gap-1.5 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
+                    <li key={row.id} className="flex flex-col gap-1.5 border-b border-(--border-1) px-4 py-3 last:border-b-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="min-w-0 break-words text-sm text-[var(--fg)]">
+                        <p className="min-w-0 wrap-break-word text-sm text-(--fg)">
                           {providerLabel(row.providerKey)}
-                          <span className="ml-2 font-mono text-[12px] text-[var(--muted-foreground-2)]">{row.providerKey}</span>
+                          <span className="ml-2 font-mono text-[12px] text-(--muted-foreground-2)">{row.providerKey}</span>
                         </p>
                         <ToneChip tone={row.tone} label={row.state} />
                       </div>
-                      <p className="break-words text-[12px] leading-5 text-[var(--muted-foreground-2)]">{row.details.join(" · ")}</p>
+                      <p className="wrap-break-word text-[12px] leading-5 text-(--muted-foreground-2)">{row.details.join(" · ")}</p>
                     </li>
                   ))}
                 </ul>
