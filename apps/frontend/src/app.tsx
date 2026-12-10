@@ -751,6 +751,12 @@ export function App(): React.JSX.Element {
   const [refreshToken, setRefreshToken] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // A hire that waited on the page editor opening only makes sense on the roster;
+  // leaving for another view drops it instead of surprising the reader later.
+  useEffect(() => {
+    if (hireAfterEdit && mainView !== "custom-agents") setHireAfterEdit(false);
+  }, [hireAfterEdit, mainView]);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Queued chat follow-ups, scoped to the conversation they were typed in.
   // They are plain chat turns: each one drains in order only after the current

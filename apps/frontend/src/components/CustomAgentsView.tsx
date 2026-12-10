@@ -561,6 +561,7 @@ function ScopedCustomAgentsView({
   }, [initialHire]);
 
   const handledNewAgentRequest = useRef(newAgentRequest);
+  const hireConfirmOpen = useRef(false);
   // resetForm/focusName only set component state; the request counter is the sole trigger.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
@@ -570,6 +571,8 @@ function ScopedCustomAgentsView({
     // The editor owns the screen, so a hire request leaves it. An unsaved draft is
     // the reader's to keep: ask before it goes, and only then open the hire form.
     if (!draftIsUnsaved()) { pageEditor.onHire(); return; }
+    if (hireConfirmOpen.current) return;
+    hireConfirmOpen.current = true;
     void (async () => {
       const discard = await confirmAction({
         title: "Discard unsaved changes?",
@@ -577,6 +580,7 @@ function ScopedCustomAgentsView({
         confirmLabel: "Discard and open hire form",
         cancelLabel: "Keep editing",
       });
+      hireConfirmOpen.current = false;
       if (!discard || !isActive()) return;
       pageEditor.onHire();
     })();

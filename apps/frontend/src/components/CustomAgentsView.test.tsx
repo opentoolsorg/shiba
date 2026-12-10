@@ -164,6 +164,18 @@ describe("CustomAgentsView", () => {
     await waitFor(() => expect(onHire).toHaveBeenCalledTimes(1));
   });
 
+  it("does not stack a second prompt when the rail is pressed again while it is open", async () => {
+    const employee = pageEditorFixture();
+    const props = { employeeId: employee.id, onCancel: vi.fn(), onSave: vi.fn(), onHire: vi.fn() };
+    const view = render(<><CustomAgentsView pageEditor={props} /><ConfirmHost /></>);
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Unsaved name" } });
+    view.rerender(<><CustomAgentsView pageEditor={props} newAgentRequest={1} /><ConfirmHost /></>);
+    await screen.findByRole("alertdialog");
+    view.rerender(<><CustomAgentsView pageEditor={props} newAgentRequest={2} /><ConfirmHost /></>);
+    expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+  });
+
   it("opens the hire form on mount when the page hands it a pending hire", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
     const onInitialHireApplied = vi.fn();
