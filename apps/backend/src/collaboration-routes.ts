@@ -53,6 +53,7 @@ import {
   revokeCollaborationSlackLink,
 } from "./collaboration-store.js";
 import { getCustomAgentVersion } from "./custom-agents-store.js";
+import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 import { deliverApprovedSlackRoomIntent, type SlackRoomOutboxDeps } from "./slack-room-outbox.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import type { Env } from "./env.js";
@@ -1077,6 +1078,13 @@ export async function handleCollaboration(
       );
       if (!profile)
         return json({ error: "Employee profile or pinned version is unavailable." }, 404);
+      if (scope.workspaceId.startsWith("ws_")) {
+        const denied = employeeAccessDenial(
+          await resolveEmployeeAccess(env, scope.workspaceId, profile.id, scope.userId),
+          "chat",
+        );
+        if (denied) return denied;
+      }
       if (profile.config.toolScopes?.some((scope) => !isSupportedEmployeeToolScope(scope)))
         return json(
           { error: "This employee has an unsupported app-tool scope and cannot join a room." },
