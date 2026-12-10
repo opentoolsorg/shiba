@@ -3,7 +3,7 @@ import { storedApprovalInputHash } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EmployeeGoalDetail } from "@shiba/shared";
-import { EmployeeWorkspace } from "./EmployeeWorkspace";
+import { EmployeePage } from "./employees/EmployeePage";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
 vi.mock("./WorkspacePanel", async (importOriginal) => {
@@ -87,8 +87,7 @@ function stubGoals(detailBody = detail()) {
 }
 
 async function openGoals(workspaceId?: string) {
-  render(<EmployeeWorkspace employee={employee} workspaceId={workspaceId} />);
-  fireEvent.click(screen.getByRole("tab", { name: "Goals" }));
+  render(<EmployeePage employee={employee} workspaceId={workspaceId} section="goals" onBack={() => undefined} onSelectSection={() => undefined} />);
   await screen.findByText("Goals for Researcher");
 }
 
