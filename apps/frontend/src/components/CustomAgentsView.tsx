@@ -544,6 +544,9 @@ function ScopedCustomAgentsView({
   useEffect(() => {
     if (newAgentRequest === handledNewAgentRequest.current) return;
     handledNewAgentRequest.current = newAgentRequest;
+    // The editor owns the screen: leave it first so the hire form cannot open on
+    // top of an edit whose save would then have no page to return to.
+    if (pageEditor) { pageEditor.onCancel(); return; }
     openHireForm();
   }, [newAgentRequest]);
 
@@ -648,7 +651,9 @@ function ScopedCustomAgentsView({
           : body.error ?? `Save failed (${response.status}).` });
       } else {
         const saved = body.agent;
-        if (pageEditor) {
+        // Only an edit of the page's own employee belongs to the page editor; a hire
+        // opened from the rail while the editor is up must not be saved through it.
+        if (pageEditor && editingId) {
           pageEditor.onSave(saved);
           return;
         }
