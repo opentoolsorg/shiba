@@ -7,7 +7,13 @@ import { getEmployeeActionApproval, listEmployeeActionApprovals, replaceEmployee
 import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { createNote, updateNoteMarkdown } from "../src/notes/notes-store.js";
 import { createTeamWorkTask } from "../src/team-work-tasks-store.js";
-import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { ORCHESTRATOR_PRINCIPAL } from "../src/codemode-principal.js";
+import { createToolRegistry } from "../src/mcp-gateway.js";
+import { registerAllMcpTools } from "../src/mcp-tool-registration.js";
+import {
+  acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace, createTeamWorkspaceInvitation,
+} from "../src/team-workspaces-store.js";
+import { assignProjectResource, createProject } from "../src/knowledge/knowledge-projects.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const OWNER = "owner@example.test";
@@ -190,6 +196,40 @@ describe("employee notes tools", () => {
     expect(noteRow(f.sqlite, note.id)).toEqual(before);
   });
 
+  it("gives a removed member no workspace note rows on any scope and project combination", async () => {
+    const f = await fixture({ team: true });
+    const project = await createProject(f.env, f.workspaceId, "Launch", OWNER);
+    const shared = await createNote(f.env, { workspaceId: f.workspaceId, scope: "workspace", title: "Shared", markdown: "Shared body", createdBy: OWNER });
+    const own = await createNote(f.env, { workspaceId: f.workspaceId, scope: "personal", title: "Mine", markdown: "My body", createdBy: MEMBER });
+    await assignProjectResource(f.env, { workspaceId: f.workspaceId, resourceKind: "note", resourceId: shared.id, projectId: project.id });
+    await assignProjectResource(f.env, { workspaceId: f.workspaceId, resourceKind: "note", resourceId: own.id, projectId: project.id });
+    await changeTeamWorkspaceMember(f.env, f.workspaceId, OWNER, MEMBER, { expectedVersion: 1, remove: true });
+
+    // Every combination is refused before any store read: a removed member keeps no
+    // note access at all, personal rows included.
+    for (const args of [
+      { scope: "personal" },
+      { scope: "personal", projectId: project.id },
+      { scope: "workspace" },
+      { scope: "workspace", projectId: project.id },
+    ]) {
+      const response = await f.call("notes_list", args);
+      expect(response.status, JSON.stringify(args)).toBe(403);
+      const text = await response.text();
+      expect(text).toContain("employee_workspace_membership_required");
+      expect(text).not.toContain(own.id);
+      expect(text).not.toContain(shared.id);
+    }
+
+    for (const noteId of [shared.id, own.id]) {
+      const response = await f.call("notes_read", { noteId });
+      expect(response.status).toBe(403);
+      const text = await response.text();
+      expect(text).not.toContain("Shared body");
+      expect(text).not.toContain("My body");
+    }
+  });
+
   it("refuses a note that belongs to another workspace", async () => {
     const f = await fixture();
     const foreign = await createNote(f.env, { workspaceId: "ws_other_workspace", scope: "workspace", title: "Elsewhere", markdown: "foreign body", createdBy: MEMBER });
@@ -278,9 +318,8 @@ describe("employee task tools", () => {
       capabilityIds: ["mcp:shiba:tasks_list"], resourcesByCapability: { "mcp:shiba:tasks_list": ["workspace"] },
     });
     const listed = await f.call("tasks_list", {}, outsider);
-    const body = (await listed.json()) as ToolBody;
-    expect(body.result?.isError).toBe(true);
-    expect(body.result?.content?.[0]?.text).toContain("membership");
+    expect(listed.status).toBe(403);
+    expect(await listed.text()).toContain("employee_workspace_membership_required");
   });
 
   it("refuses workspace tasks outside a team workspace", async () => {
@@ -289,6 +328,74 @@ describe("employee task tools", () => {
     const body = (await listed.json()) as ToolBody;
     expect(body.result?.isError).toBe(true);
     expect(body.result?.content?.[0]?.text).toContain("team workspace");
+  });
+});
+
+describe("write tools refuse any caller outside an approved employee dispatch", () => {
+  beforeEach(() => { state.userId = OWNER; routing.runs.length = 0; });
+
+  it("keeps the write scopes off the shared orchestrator principal", () => {
+    for (const scope of ["knowledge:write", "tasks:read", "tasks:write"]) {
+      expect(ORCHESTRATOR_PRINCIPAL.scopes).not.toContain(scope);
+    }
+  });
+
+  it("refuses a direct registry call from the orchestrator principal and from a bearer token with the scopes", async () => {
+    const f = await fixture({ team: true });
+    const note = await createNote(f.env, { workspaceId: f.workspaceId, scope: "workspace", title: "Plan", markdown: "v1", createdBy: MEMBER });
+    const task = await createTeamWorkTask(f.env, f.workspaceId, `human:${MEMBER}`, "Board item");
+    const before = noteRow(f.sqlite, note.id);
+    const registry = createToolRegistry(f.env);
+    registerAllMcpTools(registry, f.env);
+
+    const bearer: TokenRecord = {
+      kind: "agent", principal: OWNER, orgId: f.orgId,
+      scopes: ["knowledge:read", "knowledge:write", "tasks:read", "tasks:write"], created: 1, revoked: false,
+    };
+    for (const principal of [ORCHESTRATOR_PRINCIPAL, bearer]) {
+      for (const [tool, args] of [
+        ["notes_write", { noteId: note.id, markdown: "hijack", expectedVersion: 1 }],
+        ["tasks_create", { title: "Hijack" }],
+        ["tasks_update", { taskId: task.taskId, patch: { title: "Hijack" } }],
+        ["tasks_comment", { taskId: task.taskId, text: "Hijack" }],
+      ] as const) {
+        const result = await registry.invoke(tool, args, principal);
+        expect(result.isError, `${tool} must refuse ${principal.principal}`).toBe(true);
+        expect(JSON.stringify(result)).toMatch(/approved employee tool dispatch|missing scope/);
+      }
+    }
+    expect(noteRow(f.sqlite, note.id)).toEqual(before);
+    expect(f.sqlite.prepare("SELECT title FROM team_work_tasks WHERE task_id=?").get(task.taskId)).toEqual({ title: "Board item" });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM team_work_tasks WHERE workspace_id=?").get(f.workspaceId)).toEqual({ n: 1 });
+  });
+
+  it("leaves nothing written when the employee route is called without an approval", async () => {
+    const f = await fixture({ team: true });
+    const note = await createNote(f.env, { workspaceId: f.workspaceId, scope: "workspace", title: "Plan", markdown: "v1", createdBy: MEMBER });
+    const before = noteRow(f.sqlite, note.id);
+
+    const pending = await f.call("notes_write", { noteId: note.id, markdown: "v2", expectedVersion: 1 });
+    expect(pending.status).toBe(202);
+    const created = await f.call("tasks_create", { title: "Needs approval" });
+    expect(created.status).toBe(202);
+
+    expect(noteRow(f.sqlite, note.id)).toEqual(before);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM team_work_tasks WHERE workspace_id=?").get(f.workspaceId)).toEqual({ n: 0 });
+  });
+
+  it("gives a removed member nothing for a personal note either", async () => {
+    const f = await fixture({ team: true });
+    const own = await createNote(f.env, { workspaceId: f.workspaceId, scope: "personal", title: "Mine", markdown: "My body", createdBy: MEMBER });
+    await changeTeamWorkspaceMember(f.env, f.workspaceId, OWNER, MEMBER, { expectedVersion: 1, remove: true });
+    const before = noteRow(f.sqlite, own.id);
+
+    const read = await f.call("notes_read", { noteId: own.id });
+    expect(read.status).toBe(403);
+    expect(await read.text()).not.toContain("My body");
+
+    const write = await f.call("notes_write", { noteId: own.id, markdown: "still mine", expectedVersion: 1 });
+    expect(write.status).toBe(403);
+    expect(noteRow(f.sqlite, own.id)).toEqual(before);
   });
 });
 

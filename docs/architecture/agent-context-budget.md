@@ -128,8 +128,8 @@ grow instead.
 
 | Fixture | Old measurement / ceiling | New measurement / ceiling | Reason |
 | --- | ---: | ---: | --- |
-| `mcp-legacy-all` tools | 39994 / 42400 | 47626 / 50500 | seven employee notes and task schemas |
-| `mcp-modern-all` tools | 39994 / 42400 | 47626 / 50500 | same MCP discovery surface |
+| `mcp-legacy-all` tools | 39994 / 42400 | 47785 / 50500 | seven employee notes and task schemas |
+| `mcp-modern-all` tools | 39994 / 42400 | 47785 / 50500 | same MCP discovery surface |
 
 The new ceiling keeps roughly 6% headroom over the measured fixture. Future
 work should prefer a shared compact task patch schema or lazy exposure after a

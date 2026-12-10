@@ -15,7 +15,7 @@ import { z } from "zod";
 import type { Env } from "./env.js";
 import { canAccessKnowledgeResource, canWriteKnowledgeResource } from "./knowledge/knowledge-access.js";
 import { filesBucket } from "./knowledge/knowledge-ingestion.js";
-import type { ToolRegistry } from "./mcp-gateway.js";
+import type { ToolCallContext, ToolRegistry } from "./mcp-gateway.js";
 import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { isTeamWorkspaceId, type KnowledgeNote } from "@shiba/shared";
 import { getNote, listArchivedNotes, listNotes, listProjectNotes, NotesConflictError, NotesStoreError, updateNoteMarkdown } from "./notes/notes-store.js";
@@ -67,6 +67,15 @@ function errorResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
+/**
+ * A write is only reachable through employee tool dispatch, which is where the
+ * Ask level and the exact-payload approval are enforced. A direct `/mcp` token
+ * call carries no employee context, so it is refused here rather than trusted.
+ */
+export function employeeDispatchRefusal(ctx: ToolCallContext): CallToolResult | null {
+  return ctx.employeeContext ? null : errorResult("This tool writes only through an approved employee tool dispatch.");
+}
+
 /** Same workspace derivation as the knowledge tools: a team org id carries the workspace after `team:`. */
 export function workspaceIdForOrg(orgId: string | undefined): string {
   return (orgId ?? "self-hosted").replace(/^team:/, "");
@@ -99,14 +108,16 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
       const workspaceId = workspaceIdForOrg(ctx.principal.orgId);
       const viewer = ctx.principal.principal;
       const scope = parsed.data.scope ?? "workspace";
-      // Workspace scope in a team workspace is readable by members only; governance
-      // grants can only widen that, so one membership check is the narrowest gate.
+      // Workspace scope in a team workspace is readable by members only, on every
+      // branch (project, archived or plain); governance grants can only widen that,
+      // so one membership check is the narrowest gate. Personal scope never needs it
+      // because the store restricts those rows to their creator.
       if (scope === "workspace" && isTeamWorkspaceId(workspaceId) && !await getTeamWorkspaceMembership(env, workspaceId, viewer)) {
         return errorResult("This workspace's notes are not available to this member.");
       }
       let notes: KnowledgeNote[];
       if (parsed.data.projectId) {
-        notes = await listProjectNotes(env, workspaceId, viewer, parsed.data.projectId);
+        notes = await listProjectNotes(env, workspaceId, viewer, parsed.data.projectId, scope);
       } else if (parsed.data.archived) {
         notes = await listArchivedNotes(env, workspaceId, scope, viewer);
       } else {
@@ -136,6 +147,11 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
       const workspaceId = workspaceIdForOrg(ctx.principal.orgId);
       const note = await getNote(env, parsed.data.noteId);
       if (!note || note.workspaceId !== workspaceId) return errorResult("Note not found.");
+      // Membership is re-checked for every note, personal ones included: a removed
+      // member keeps no read of a workspace they no longer belong to.
+      if (isTeamWorkspaceId(workspaceId) && !await getTeamWorkspaceMembership(env, workspaceId, ctx.principal.principal)) {
+        return errorResult("This workspace's notes are not available to this member.");
+      }
       const resource = { workspaceId: note.workspaceId, scope: note.scope, createdBy: note.createdBy, resourceId: note.id, resourceKind: "note" as const };
       if (!await canAccessKnowledgeResource(env, ctx.principal.principal, resource)) return errorResult("Note not found.");
       if (note.archivedAt) return errorResult("That note is archived.");
@@ -162,9 +178,14 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
       const parsed = notesWriteArgsSchema.safeParse(args);
       if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid notes_write input.");
       if (!env.AGENT_AUDIT) return errorResult("Knowledge storage is not provisioned.");
+      const refused = employeeDispatchRefusal(ctx);
+      if (refused) return refused;
       const workspaceId = workspaceIdForOrg(ctx.principal.orgId);
       const note = await getNote(env, parsed.data.noteId);
       if (!note || note.workspaceId !== workspaceId || note.archivedAt) return errorResult("Note not found.");
+      if (isTeamWorkspaceId(workspaceId) && !await getTeamWorkspaceMembership(env, workspaceId, ctx.principal.principal)) {
+        return errorResult("This workspace's notes are not available to this member.");
+      }
       const resource = { workspaceId: note.workspaceId, scope: note.scope, createdBy: note.createdBy, resourceId: note.id, resourceKind: "note" as const };
       if (!await canWriteKnowledgeResource(env, ctx.principal.principal, resource)) {
         return errorResult("You do not have permission to edit this note.");
@@ -185,7 +206,7 @@ export function registerNotesTools(registry: ToolRegistry, env: Env): void {
       }
     },
     {
-      description: "Replace one note's markdown with the version you last read. Include expectedVersion from notes_read; a stale version returns a version conflict and writes nothing.",
+      description: "Replace one note's markdown with the version you last read. Available only to an employee through approved tool dispatch; include expectedVersion from notes_read, and a stale version returns a version conflict and writes nothing.",
       inputSchema: notesWriteArgsSchema.shape,
       annotations: { readOnlyHint: false },
     },

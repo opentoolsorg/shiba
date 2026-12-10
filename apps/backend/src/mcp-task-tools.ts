@@ -14,6 +14,7 @@ import { isTeamWorkspaceId } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "./env.js";
 import type { ToolRegistry } from "./mcp-gateway.js";
+import { employeeDispatchRefusal } from "./mcp-notes-tools.js";
 import { normalizeTeamWorkspaceEmail, getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import {
   commentTeamWorkTask, createTeamWorkTask, getTeamWorkTask, listTeamWorkTasks, teamWorkReviewAuthorityError,
@@ -163,6 +164,8 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
     async (args, ctx): Promise<CallToolResult> => {
       const parsed = tasksCreateArgsSchema.safeParse(args);
       if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid tasks_create input.");
+      const refused = employeeDispatchRefusal(ctx);
+      if (refused) return refused;
       const scope = await resolveTaskAuthority(env, ctx.principal.principal, ctx.principal.orgId, ctx.employeeContext?.employeeId);
       if (!isAuthority(scope)) return scope;
       const { title, ...fields } = parsed.data;
@@ -183,7 +186,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       }
     },
     {
-      description: "Create a task on this team workspace's shared board with an exact-payload approval. Assigning an owner never starts work; it only records who owns the task.",
+      description: "Create a task on this team workspace's shared board. Available only to an employee through approved tool dispatch; assigning an owner never starts work and only records who owns the task.",
       inputSchema: tasksCreateArgsSchema.shape,
       annotations: { readOnlyHint: false },
     },
@@ -195,6 +198,8 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
     async (args, ctx): Promise<CallToolResult> => {
       const parsed = tasksUpdateArgsSchema.safeParse(args);
       if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid tasks_update input.");
+      const refused = employeeDispatchRefusal(ctx);
+      if (refused) return refused;
       const scope = await resolveTaskAuthority(env, ctx.principal.principal, ctx.principal.orgId, ctx.employeeContext?.employeeId);
       if (!isAuthority(scope)) return scope;
       try {
@@ -206,7 +211,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       }
     },
     {
-      description: "Update one task on this team workspace's shared board with an exact-payload approval. A reviewed task's reviewer and closure stay with its reviewer or an admin.",
+      description: "Update one task on this team workspace's shared board. Available only to an employee through approved tool dispatch; a reviewed task's reviewer and closure stay with its reviewer or an admin.",
       inputSchema: tasksUpdateArgsSchema.shape,
       annotations: { readOnlyHint: false },
     },
@@ -218,6 +223,8 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
     async (args, ctx): Promise<CallToolResult> => {
       const parsed = tasksCommentArgsSchema.safeParse(args);
       if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid tasks_comment input.");
+      const refused = employeeDispatchRefusal(ctx);
+      if (refused) return refused;
       const scope = await resolveTaskAuthority(env, ctx.principal.principal, ctx.principal.orgId, ctx.employeeContext?.employeeId);
       if (!isAuthority(scope)) return scope;
       try {
@@ -228,7 +235,7 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       }
     },
     {
-      description: "Add a comment to one task on this team workspace's shared board with an exact-payload approval. A comment notifies nobody into a run.",
+      description: "Add a comment to one task on this team workspace's shared board. Available only to an employee through approved tool dispatch; a comment notifies nobody into a run.",
       inputSchema: tasksCommentArgsSchema.shape,
       annotations: { readOnlyHint: false },
     },
