@@ -8,6 +8,7 @@ import {
 } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const state = vi.hoisted(() => ({ userId: "owner@example.test", authorized: true }));
@@ -122,6 +123,21 @@ describe("editing and deleting your own room messages", () => {
     expect(edit.status).toBe(409);
     expect(f.row(id).body).toBe("");
     expect((await f.send(OWNER, "/attachments/att_1/content")).status).toBe(404);
+  });
+
+  it("keeps search and bot activity in step: an edit updates the search text, a delete removes it", async () => {
+    const f = await fixture();
+    const id = await f.post(OWNER, "searchable original");
+    const doc = (term: string) => f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id=? AND body LIKE ?").get(`${f.roomId}:${id}`, `%${term}%`) as { n: number };
+    expect(doc("original").n).toBe(1);
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "searchable revised" });
+    expect(doc("original").n).toBe(0);
+    expect(doc("revised").n).toBe(1);
+    f.sqlite.prepare("INSERT INTO bot_room_activity (tenant_id,workspace_id,actor_id,room_id,last_message_id,preview,last_speaker_actor_id,last_at) VALUES ('self-hosted',?,'agent:x',?,?,'searchable revised',?,1)")
+      .run(f.workspace.workspaceId, f.roomId, id, humanActorId(OWNER));
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "DELETE");
+    expect((f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id=?").get(`${f.roomId}:${id}`) as { n: number }).n).toBe(0);
+    expect((f.sqlite.prepare("SELECT COUNT(*) AS n FROM bot_room_activity WHERE last_message_id=?").get(id) as { n: number }).n).toBe(0);
   });
 
   it("answers 403 to another member and leaves the message untouched", async () => {
@@ -257,5 +273,33 @@ describe("a handoff that froze a message as context", () => {
       : await deleteOwnCollaborationMessage(env, scope, roomId, "msg_frozen", 9);
     expect(result.ok).toBe(true);
     expect(await dispatchable()).toBe(false);
+  });
+});
+
+describe("migration 0092 backfill", () => {
+  it("turns messages deleted before the column existed into tombstones and drops their search documents", () => {
+    const { sqlite } = customAgentD1({ bare: true });
+    try {
+      applyAllMigrations(sqlite, 91);
+      sqlite.exec(`INSERT INTO collaboration_rooms (room_id,tenant_id,workspace_id,title,visibility,created_by_user_id,created_at) VALUES ('r','self-hosted','default','Room','shared','${OWNER}',1);
+        INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
+          VALUES ('self-hosted','default','r','${OWNER}','Owner','${humanActorId(OWNER)}','human','owner','active','[]',1);
+        INSERT INTO collaboration_messages (message_id,tenant_id,workspace_id,room_id,sender_user_id,sender_actor_id,sender_kind,body,created_at,edited_at)
+          VALUES ('legacy_deleted','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','',2,50),
+                 ('edited_only','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','kept',3,60),
+                 ('plain','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','plain',4,NULL);`);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:legacy_deleted'").get()).toEqual({ n: 1 });
+      applyAllMigrations(sqlite);
+      const rows = sqlite.prepare("SELECT message_id, deleted_at FROM collaboration_messages ORDER BY message_id").all();
+      expect(rows).toEqual([
+        { message_id: "edited_only", deleted_at: null },
+        { message_id: "legacy_deleted", deleted_at: 50 },
+        { message_id: "plain", deleted_at: null },
+      ]);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:legacy_deleted'").get()).toEqual({ n: 0 });
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:edited_only'").get()).toEqual({ n: 1 });
+    } finally {
+      sqlite.close();
+    }
   });
 });
