@@ -36,13 +36,13 @@ export function TaskConversationCard({ context, onDismiss, onStartConversation }
     setStarting(false);
   };
   return (
-    <section aria-label="Task brief" className="mx-4 mt-3 rounded-lg border border-[var(--border-1)] bg-[var(--section)] p-3 text-[13px]">
+    <section aria-label="Task brief" className="mx-4 mt-3 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
       <h2 className="font-medium">Task brief</h2>
-      <p className="mt-1 text-[var(--muted-foreground-2)]">
+      <p className="mt-1 text-(--muted-foreground-2)">
         Opened from “{context.title}”. Opening this page does not start a run or send a message.
         {onStartConversation ? " Start conversation opens a private chat and copies the brief so you can paste it." : ""}
       </p>
-      <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words font-sans">{context.brief}</pre>
+      <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap wrap-break-word font-sans">{context.brief}</pre>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         {onStartConversation ? (
           <button type="button" disabled={starting} onClick={() => void start()} className={`${primaryButtonClass} w-full disabled:opacity-50 sm:w-auto`}>
@@ -52,7 +52,7 @@ export function TaskConversationCard({ context, onDismiss, onStartConversation }
         <button type="button" onClick={() => void copy()} className={`${viewButtonClass} w-full sm:w-auto`}>{copied ? "Copied" : "Copy brief"}</button>
         <button type="button" onClick={onDismiss} className={`${viewButtonClass} w-full sm:w-auto`}>Dismiss</button>
       </div>
-      {error ? <p role="alert" className="mt-2 text-[var(--destructive-fg)]">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-(--destructive-fg)">{error}</p> : null}
     </section>
   );
 }

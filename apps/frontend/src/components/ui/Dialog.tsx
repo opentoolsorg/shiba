@@ -41,14 +41,14 @@ export const Dialog = SdkDialog;
 export const AlertDialog = SdkAlertDialog;
 
 const backdropClass =
-  "fixed inset-0 z-50 bg-[var(--scrim)] transition-opacity duration-150 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+  "fixed inset-0 z-50 bg-(--scrim) transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 const contentVisualClass =
-  "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden rounded-overlay border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] shadow-overlay outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+  "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden rounded-overlay border border-(--border-1) bg-(--card) text-(--fg) shadow-overlay outline-hidden transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0";
 const contentCenterClass = "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2";
 
 export function DialogTrigger({ className, ...props }: TriggerProps): JSX.Element {
-  return <SdkDialogTrigger className={cx("focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)} {...props} />;
+  return <SdkDialogTrigger className={cx("focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)", className)} {...props} />;
 }
 
 export function DialogBackdrop({ className, ...props }: BackdropProps): JSX.Element | null {
@@ -60,22 +60,22 @@ export function DialogContent({ className, position = "center", ...props }: Cont
 }
 
 export function DialogTitle({ className, ...props }: TitleProps): JSX.Element {
-  return <SdkDialogTitle className={cx("text-sm font-semibold text-[var(--fg)]", className)} {...props} />;
+  return <SdkDialogTitle className={cx("text-sm font-semibold text-(--fg)", className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: DescriptionProps): JSX.Element {
-  return <SdkDialogDescription className={cx("text-xs text-[var(--muted-foreground-2)]", className)} {...props} />;
+  return <SdkDialogDescription className={cx("text-xs text-(--muted-foreground-2)", className)} {...props} />;
 }
 
 export function DialogClose({ className, ...props }: CloseProps): JSX.Element {
-  return <SdkDialogClose className={cx("focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)} {...props} />;
+  return <SdkDialogClose className={cx("focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)", className)} {...props} />;
 }
 
 export function DialogIconClose({ className, "aria-label": ariaLabel = "Close", ...props }: CloseProps): JSX.Element {
   return (
     <DialogClose
       aria-label={ariaLabel}
-      className={cx("flex size-11 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]", className)}
+      className={cx("flex size-11 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-2) transition-colors hover:bg-(--secondary-hover) hover:text-(--fg)", className)}
       {...props}
     >
       <X aria-hidden="true" className="size-4" />
@@ -84,7 +84,7 @@ export function DialogIconClose({ className, "aria-label": ariaLabel = "Close", 
 }
 
 export function AlertDialogTrigger({ className, ...props }: AlertTriggerProps): JSX.Element {
-  return <SdkAlertDialogTrigger className={cx("focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)} {...props} />;
+  return <SdkAlertDialogTrigger className={cx("focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)", className)} {...props} />;
 }
 
 export function AlertDialogBackdrop({ className, ...props }: AlertBackdropProps): JSX.Element | null {
@@ -96,19 +96,19 @@ export function AlertDialogContent({ className, position = "center", ...props }:
 }
 
 export function AlertDialogTitle({ className, ...props }: AlertTitleProps): JSX.Element {
-  return <SdkAlertDialogTitle className={cx("text-sm font-semibold text-[var(--fg)]", className)} {...props} />;
+  return <SdkAlertDialogTitle className={cx("text-sm font-semibold text-(--fg)", className)} {...props} />;
 }
 
 export function AlertDialogDescription({ className, ...props }: AlertDescriptionProps): JSX.Element {
-  return <SdkAlertDialogDescription className={cx("text-xs text-[var(--muted-foreground-2)]", className)} {...props} />;
+  return <SdkAlertDialogDescription className={cx("text-xs text-(--muted-foreground-2)", className)} {...props} />;
 }
 
 export function AlertDialogClose({ className, ...props }: AlertCloseProps): JSX.Element {
-  return <SdkAlertDialogClose className={cx("focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]", className)} {...props} />;
+  return <SdkAlertDialogClose className={cx("focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)", className)} {...props} />;
 }
 
 export function DialogHeader({ children, className }: { children: ReactNode; className?: string }): JSX.Element {
-  return <div className={cx("flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-1)] px-5 py-4", className)}>{children}</div>;
+  return <div className={cx("flex shrink-0 items-start justify-between gap-3 border-b border-(--border-1) px-5 py-4", className)}>{children}</div>;
 }
 
 export function DialogBody({ children, className }: { children: ReactNode; className?: string }): JSX.Element {
@@ -116,5 +116,5 @@ export function DialogBody({ children, className }: { children: ReactNode; class
 }
 
 export function DialogFooter({ children, className }: { children: ReactNode; className?: string }): JSX.Element {
-  return <div className={cx("flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--border-1)] px-5 py-4", className)}>{children}</div>;
+  return <div className={cx("flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-(--border-1) px-5 py-4", className)}>{children}</div>;
 }

@@ -3,7 +3,7 @@ import type { EmployeeAccessGrant, EmployeeAccessLevel, EmployeeAccessSettings a
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
 const levels: EmployeeAccessLevel[] = ["none", "view", "chat", "manage"];
-const field = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs";
+const field = "min-h-11 border border-(--line) bg-(--card) px-3 text-xs";
 
 async function read<T>(response: Response): Promise<T> {
   const body = await response.json() as T & { error?: string };
@@ -49,10 +49,10 @@ export function EmployeeAccessSettings({ workspaceId, employeeId, onAccessChange
     finally { setBusy(false); }
   }
 
-  return <section aria-label="Employee access" className="mt-4 border-t border-[var(--line)] pt-4">
+  return <section aria-label="Employee access" className="mt-4 border-t border-(--line) pt-4">
     <h3 className="text-sm font-medium">Access</h3>
-    <p className="mt-1 text-xs text-[var(--ink-2)]">None hides this employee. View is read-only. Chat can talk and answer approvals. Manage can change settings, routines and skills. Workspace owners and admins always have manage access.</p>
-    <p className="mt-2 text-xs text-[var(--ink-2)]">A member override takes priority, then the highest group level, then Everyone. Everyone starts at manage.</p>
+    <p className="mt-1 text-xs text-(--ink-2)">None hides this employee. View is read-only. Chat can talk and answer approvals. Manage can change settings, routines and skills. Workspace owners and admins always have manage access.</p>
+    <p className="mt-2 text-xs text-(--ink-2)">A member override takes priority, then the highest group level, then Everyone. Everyone starts at manage.</p>
     {error ? <p role="alert" className="mt-2 text-xs">{error}</p> : null}
     {notice ? <p role="status" className="mt-2 text-xs">{notice}</p> : null}
     {!settings && !error ? <p role="status">Loading access…</p> : null}

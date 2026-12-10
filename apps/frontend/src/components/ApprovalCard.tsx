@@ -100,15 +100,15 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
   };
 
   return (
-    <div className="overflow-hidden rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card">
-      <div ref={statusRef} tabIndex={-1} className="flex min-h-10 items-center border-b border-[var(--border-1)] bg-[var(--panel)] px-4 text-[12px] text-[var(--muted-foreground-2)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]" role="status">
+    <div className="overflow-hidden rounded-card border border-(--border-1) bg-(--card) shadow-card">
+      <div ref={statusRef} tabIndex={-1} className="flex min-h-10 items-center border-b border-(--border-1) bg-(--panel) px-4 text-[12px] text-(--muted-foreground-2) outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)" role="status">
         {decided && decision !== undefined
           ? decision ? browserSignIn ? "Approved — saved sign-in permitted" : videoGeneration ? "Approved — paid video generation permitted" : screenInput ? "Approved — screen input permitted" : sandboxRun ? "Approved. The sandbox is starting." : "Approved. Work is starting." : "Rejected. This can't be undone."
           : decided ? "Decision recorded" : "Waiting for your approval"}
       </div>
       <div className="p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="font-mono font-semibold text-[15px] tracking-[-0.01em] text-[var(--fg)] flex items-center gap-2 min-w-0">
+        <div className="font-mono font-semibold text-[15px] tracking-[-0.01em] text-(--fg) flex items-center gap-2 min-w-0">
           <span className="shrink-0">
             <ShibaMark className="size-5" label="Shiba Guard" />
           </span>
@@ -117,36 +117,36 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         {decided && decision !== undefined ? (
           <span className={`text-[12px] font-medium tabular-nums border px-2 py-0.5 rounded-button shrink-0 ${
             decision
-              ? "bg-[color-mix(in_oklch,var(--success)_15%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-[var(--success-fg)]"
-              : "bg-[var(--destructive-soft)] border-[var(--destructive)] text-[var(--destructive)]"
+              ? "bg-[color-mix(in_oklch,var(--success)_15%,transparent)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] text-(--success-fg)"
+              : "bg-(--destructive-soft) border-(--destructive) text-(--destructive)"
           }`}>
             {decision ? "Approved" : "Rejected"}
           </span>
         ) : (
-          <span className="text-[12px] font-medium tabular-nums bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-[var(--warning-fg)] px-2 py-0.5 rounded-button shrink-0">
+          <span className="text-[12px] font-medium tabular-nums bg-[color-mix(in_oklch,var(--warning-fg)_15%,transparent)] border border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] text-(--warning-fg) px-2 py-0.5 rounded-button shrink-0">
             {decided ? "Decision recorded" : "Needs approval"}
           </span>
         )}
       </div>
 
       {agentName !== undefined ? (
-        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)] truncate -mt-2">via {agentName}</p>
+        <p className="text-[12px] font-mono text-(--muted-foreground-2) truncate -mt-2">via {agentName}</p>
       ) : null}
 
       {!decided ? (
-        <p className="text-xs font-medium text-[var(--fg)]">Nothing runs until you approve.</p>
+        <p className="text-xs font-medium text-(--fg)">Nothing runs until you approve.</p>
       ) : null}
 
       {!browserSignIn && testCommand !== undefined ? (
-        <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
-          <span className="font-semibold text-[var(--fg)]">Tests:</span> {testCommand}
+        <p className="text-[12px] font-mono text-(--muted-foreground-2)">
+          <span className="font-semibold text-(--fg)">Tests:</span> {testCommand}
         </p>
       ) : null}
 
-      {!browserSignIn && (approval.computer ?? input.computer === true) ? <p className="text-xs font-medium text-[var(--fg)]">Uses a cloud computer</p> : null}
+      {!browserSignIn && (approval.computer ?? input.computer === true) ? <p className="text-xs font-medium text-(--fg)">Uses a cloud computer</p> : null}
 
       {conflict ? (
-        <div className="border border-[var(--warning-fg)] bg-[var(--warning-subtle)] p-3 text-sm" role="status">
+        <div className="border border-(--warning-fg) bg-(--warning-subtle) p-3 text-sm" role="status">
           <p>{conflict.actorId} is already working on `{conflict.branch}` in {conflict.repo} (task {conflict.runId}).</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 border px-3" onClick={() => onClaimChoice?.("queue")}>Queue after it</button>
@@ -157,36 +157,36 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
       ) : null}
 
       {browserSignIn ? (
-        <div className="space-y-1 break-words border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs">
-          {loginLabel ? <p className="font-semibold text-[var(--fg)]">{loginLabel}</p> : null}
-          {loginId ? <p className="text-[var(--ink-2)]">Login ID: <code>{loginId}</code></p> : null}
+        <div className="space-y-1 wrap-break-word border border-(--border-1) bg-(--card) p-3 text-xs">
+          {loginLabel ? <p className="font-semibold text-(--fg)">{loginLabel}</p> : null}
+          {loginId ? <p className="text-(--ink-2)">Login ID: <code>{loginId}</code></p> : null}
         </div>
       ) : secretRequest ? (
-        <div className="space-y-3 break-words border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs">
+        <div className="space-y-3 wrap-break-word border border-(--border-1) bg-(--card) p-3 text-xs">
           <div>
-            <p className="font-semibold text-[var(--fg)]">{secretLabel}</p>
-            {secretOrigin ? <p className="mt-1 text-[var(--ink-2)]">Exact site: <code>{secretOrigin}</code> · {secretKind}</p> : null}
+            <p className="font-semibold text-(--fg)">{secretLabel}</p>
+            {secretOrigin ? <p className="mt-1 text-(--ink-2)">Exact site: <code>{secretOrigin}</code> · {secretKind}</p> : null}
           </div>
-          <label className="grid gap-1 text-xs text-[var(--ink-2)]">Masked secret
+          <label className="grid gap-1 text-xs text-(--ink-2)">Masked secret
             <input type="password" value={secretValue} disabled={decided || secretBusy} autoComplete="new-password" spellCheck={false}
               onChange={(event) => { setSecretValue(event.target.value); setSecretError(null); }}
-              className="min-h-11 border border-[var(--border-1)] bg-[var(--panel)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" />
+              className="min-h-11 border border-(--border-1) bg-(--panel) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" />
           </label>
-          {secretError ? <p role="alert" className="text-xs text-[var(--destructive-fg)]">{secretError}</p> : null}
+          {secretError ? <p role="alert" className="text-xs text-(--destructive-fg)">{secretError}</p> : null}
         </div>
-      ) : <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--muted-foreground-2)] bg-[var(--card)] p-3 rounded-button border border-[var(--border-1)] max-h-56 overflow-auto">
+      ) : <pre className="whitespace-pre-wrap font-mono text-xs text-(--muted-foreground-2) bg-(--card) p-3 rounded-button border border-(--border-1) max-h-56 overflow-auto">
         {typeof approval.input === "string"
           ? approval.input
           : JSON.stringify(approval.input, null, 2)}
       </pre>}
 
       {!browserSignIn && (reviewAfterPublish || input.reviewAfterPublish === true) ? (
-        <p className="text-xs text-[var(--fg)] leading-relaxed">
+        <p className="text-xs text-(--fg) leading-relaxed">
           After the PR opens, a read-only review will run and Shiba will post its findings as a PR review.
         </p>
       ) : null}
 
-      <p className="text-xs text-[var(--muted-foreground-2)] leading-relaxed">
+      <p className="text-xs text-(--muted-foreground-2) leading-relaxed">
         {secretRequest
           ? "Enter the value here, not in Chat. It is encrypted inside the browser-secret request, bound to the exact site, and used once for the requested field. Reject to discard it."
           : browserSignIn
@@ -203,7 +203,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         <Tooltip content={browserSignIn ? "Approve this saved sign-in" : videoGeneration ? "Approve paid video generation" : "Approve tool execution inside isolated container"} side="top">
           <button
             type="button"
-            className="bg-[var(--primary)] hover:bg-[var(--accent-hover)] text-[var(--primary-text)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="bg-(--primary) hover:bg-(--accent-hover) text-(--primary-text) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             disabled={decided || secretBusy}
             onClick={() => void approve()}
           >
@@ -215,7 +215,7 @@ export function ApprovalCard({ approval, decided, decision, onDecideApproval, ag
         <Tooltip content={browserSignIn ? "Reject this saved sign-in" : "Reject tool execution and cancel operation"} side="top">
           <button
             type="button"
-            className="bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] text-[var(--fg)] font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) font-medium min-h-11 min-w-11 px-4 rounded-lg transition-colors disabled:opacity-60 text-sm flex items-center gap-1.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
             disabled={decided || secretBusy}
             onClick={() => void reject()}
           >

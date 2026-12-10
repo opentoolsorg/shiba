@@ -124,7 +124,7 @@ describe("owned OpenConnector accounts through normal HTTP paths", () => {
     fireEvent.change(screen.getByLabelText("Search integrations"), { target: { value: "GitHub" } });
     expect(screen.getByTestId("integration-catalog-row-github")).toBeTruthy();
   });
-  it("reads canonical accounts without fixture mode or a shadow connector registry", async () => {
+  it("reads canonical accounts without fixture mode or a shadow-sm connector registry", async () => {
     const { fetcher, connected } = fixture();
     connected();
     render(<WorkspaceConnectorsPanel actorId="alice" bindingInputs={bindingInputs} />);

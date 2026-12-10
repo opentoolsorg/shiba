@@ -7,7 +7,7 @@ import { EmptyState as SharedEmptyState, type EmptyStateIcon } from "./EmptyStat
 export type Scope = "personal" | "workspace";
 
 const iconButton =
-  "size-11 rounded-md flex items-center justify-center text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:size-9 touch:size-11";
+  "size-11 rounded-md flex items-center justify-center text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary) transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-9 touch:size-11";
 
 export function PanelIconButton({ label, onClick, children, quiet = false }: { label: string; onClick?: () => void; children: ReactNode; quiet?: boolean }): JSX.Element {
   return <button type="button" aria-label={label} title={label} onClick={onClick} className={`${iconButton} ${quiet ? "panel-quiet-action" : ""}`}>{children}</button>;
@@ -30,7 +30,7 @@ export function ContextPanel({ title, actions, children, className = "", scope, 
       {beforeTitle}
       {showAreaNavigation ? <AppAreaNavigation /> : null}
       <div className="flex shrink-0 items-center justify-between min-h-12 px-4 py-2">
-        <h2 className="text-[13px] font-medium text-[var(--fg)]">{title}</h2>
+        <h2 className="text-[13px] font-medium text-(--fg)">{title}</h2>
         <div className="panel-action-cluster flex items-center gap-1">{actions}</div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4">{children}</div>
@@ -48,7 +48,7 @@ export function PanelNavItem({ icon: Icon, label, active = false, disabled = fal
 }): JSX.Element {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-current={active ? "page" : undefined}
-      className={`flex min-h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${active ? "bg-[var(--secondary-hover)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--shiba-hover)] hover:text-[var(--fg)]"}`}>
+      className={`flex min-h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${active ? "bg-(--secondary-hover) font-medium text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--shiba-hover) hover:text-(--fg)"}`}>
       {Icon ? <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {trailing}
@@ -70,13 +70,13 @@ export function PanelGroup({ label, emptyText, action, defaultOpen = true, child
     <section aria-label={label} className="mt-4 flex flex-col first:mt-1">
       <div className="flex items-center justify-between px-1">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-          className="flex w-fit items-center gap-1.5 min-h-9 rounded py-1 text-[12px] font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+          className="flex w-fit items-center gap-1.5 min-h-9 rounded py-1 text-[12px] font-medium text-(--muted-foreground-2) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
           {label}
           <ChevronDown className={`size-3 transition-transform duration-150 ${open ? "" : "-rotate-90"}`} strokeWidth={2} aria-hidden="true" />
         </button>
         {action}
       </div>
-      {open ? empty ? emptyText ? <p className="px-1 py-1 text-[12px] text-[var(--muted-foreground-3)]">{emptyText}</p> : null : <div className="flex flex-col gap-0.5 pt-1">{children}</div> : null}
+      {open ? empty ? emptyText ? <p className="px-1 py-1 text-[12px] text-(--muted-foreground-3)">{emptyText}</p> : null : <div className="flex flex-col gap-0.5 pt-1">{children}</div> : null}
     </section>
   );
 }

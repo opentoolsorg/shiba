@@ -93,12 +93,12 @@ export function useComputerInventory({ workspaceId, actorId }: InventoryScope): 
   };
 }
 
-const CARD = "rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card flex flex-col gap-2";
+const CARD = "rounded-xl border border-(--border-1) bg-(--card) p-4 shadow-card flex flex-col gap-2";
 const ACTION =
   "h-7 touch:min-h-11 px-2 rounded-md text-xs border transition-colors";
 const REVOKE =
   `${ACTION} text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100`;
-const CANCEL = `${ACTION} border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--panel)]`;
+const CANCEL = `${ACTION} border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--panel)`;
 const CONFIRM = `${ACTION} font-semibold text-white border-transparent bg-red-600 hover:bg-red-700`;
 const STATE_DOT: Record<string, string> = {
   running: "bg-emerald-500",
@@ -138,7 +138,7 @@ function ConfirmedAction({
     }
   };
   return (
-    <div className="flex justify-end gap-2 pt-1 border-t border-[var(--border-1)] mt-1">
+    <div className="flex justify-end gap-2 pt-1 border-t border-(--border-1) mt-1">
       {confirming ? (
         <>
           <span role="status" aria-live="polite" className="text-[12px] text-red-500 self-center">{question}</span>
@@ -159,10 +159,10 @@ export function SharedComputerRow({ item, onStop }: { item: SharedComputerItem; 
     <li className={CARD} aria-label={`Shared computer in ${roomTitle}`}>
       <div className="flex items-center gap-2">
         <span className={`size-2 rounded-full shrink-0 ${STATE_DOT[session.state] ?? STATE_DOT.unknown}`} aria-hidden="true" />
-        <span className="text-sm font-semibold text-[var(--fg)] truncate flex-1">{roomTitle}</span>
-        <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">{session.state}</span>
+        <span className="text-sm font-semibold text-(--fg) truncate flex-1">{roomTitle}</span>
+        <span className="text-[12px] font-mono uppercase text-(--muted-foreground-1)">{session.state}</span>
       </div>
-      <div className="text-[12px] font-mono text-[var(--muted-foreground-1)] flex flex-wrap gap-x-3">
+      <div className="text-[12px] font-mono text-(--muted-foreground-1) flex flex-wrap gap-x-3">
         <span>shared computer</span>
         <span>owner {session.contract.ownerId}</span>
         <span>{expired ? `expired ${ago(session.contract.expiresAt)}` : `expires ${new Date(session.contract.expiresAt).toLocaleTimeString()}`}</span>
@@ -179,10 +179,10 @@ export function BrowserProfileRow({ item, onRevoke }: { item: BrowserProfileItem
     <li className={CARD} aria-label={`Browser profile ${item.origin} for ${item.employeeName}`}>
       <div className="flex items-center gap-2">
         <span className="size-2 rounded-full shrink-0 bg-emerald-500" aria-hidden="true" />
-        <span className="text-sm font-semibold text-[var(--fg)] truncate flex-1">{item.origin}</span>
-        <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">stored</span>
+        <span className="text-sm font-semibold text-(--fg) truncate flex-1">{item.origin}</span>
+        <span className="text-[12px] font-mono uppercase text-(--muted-foreground-1)">stored</span>
       </div>
-      <div className="text-[12px] font-mono text-[var(--muted-foreground-1)] flex flex-wrap gap-x-3">
+      <div className="text-[12px] font-mono text-(--muted-foreground-1) flex flex-wrap gap-x-3">
         <span>browser profile</span>
         <span>{item.employeeName}</span>
         <span>updated {ago(item.updatedAt)}</span>

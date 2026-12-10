@@ -5,9 +5,9 @@ type WithClass<T> = T extends unknown ? Omit<T, "className"> & { className?: str
 const join = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(" ");
 
 export function ListboxRoot({ className, ...props }: WithClass<ListboxProps<string, false>>): JSX.Element {
-  return <Listbox className={join("outline-none", className)} {...props} />;
+  return <Listbox className={join("outline-hidden", className)} {...props} />;
 }
 
 export function ListboxOption({ className, ...props }: WithClass<ComponentProps<typeof ListboxItem>>): JSX.Element | null {
-  return <ListboxItem className={join("outline-none data-[highlighted]:bg-[var(--surface-subtle)] data-[selected]:bg-[var(--surface-subtle)]", className)} {...props} />;
+  return <ListboxItem className={join("outline-hidden data-highlighted:bg-(--surface-subtle) data-selected:bg-(--surface-subtle)", className)} {...props} />;
 }

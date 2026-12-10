@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RunOutputArchivePage } from "@shiba/shared";
 import { RunOutputArchiveClient } from "../run-output-archive-client";
-const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
+const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 const MAX_DISPLAY = 250_000;
 export function RunOutputArchivePanel(props: { runId: string; sessionId: string; onClose: () => void }) {
   return <ArchiveContent key={`${props.runId}:${props.sessionId}`} {...props} />;
@@ -59,7 +59,7 @@ function ArchiveContent({ runId, sessionId, onClose }: { runId: string; sessionI
     const timer = window.setTimeout(() => { if (current && active(current.signal)) { clear(); setError("The private output archive lease expired."); } }, Math.min(2_147_483_647, Math.max(1, page.expiresAt - Date.now() + 1)));
     return () => window.clearTimeout(timer);
   }, [page]);
-  return <section aria-label="Private retained terminal archive" className="min-w-0 border border-[var(--line)] bg-[var(--paper)] p-3 text-xs">
+  return <section aria-label="Private retained terminal archive" className="min-w-0 border border-(--line) bg-(--paper) p-3 text-xs">
     <header className="flex flex-wrap items-center justify-between gap-2"><h4>Private retained terminal archive</h4><button type="button" className={BUTTON} onClick={onClose}>Close retained archive</button></header>
     <p className="mt-2">Read-only sanitized output for the original native account. Recovery never starts a command, model or replacement process. This is separate from the live display history.</p>
     <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => { const signal = controller.current?.signal; if (signal) void load(signal); }}>Refresh retained prefix</button>
@@ -68,7 +68,7 @@ function ArchiveContent({ runId, sessionId, onClose }: { runId: string; sessionI
     {page && <><p className="mt-2">Expires {new Date(page.expiresAt).toISOString()} · source ACK {page.acknowledgedThrough} · last observed source {page.lastObservedSource} · retained events {page.eventCount}.</p>
       {page.incompleteTail ? <p role="status" className="mt-2">This is the committed sanitized projection; the source ACK and observed frontier can differ. The unacknowledged tail is unknown; this is not proof the command finished.</p>
         : <p role="status" className="mt-2">Original source exit receipt: {page.finalExitCode}. This does not establish tests, artifacts, settlement or publication.</p>}
-      <pre data-testid="retained-archive-content" className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words">{text}</pre>
+      <pre data-testid="retained-archive-content" className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word">{text}</pre>
       <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => { const signal = controller.current?.signal; if (signal) void download(signal); }}>Download verified retained output</button>
       <p className="mt-2">The JSON download contains the retained events and source outcome. A saved copy remains on your device after the archive lease ends.</p>
       {total > MAX_DISPLAY && <p className="mt-2">The panel shows the last {MAX_DISPLAY.toLocaleString()} characters from the loaded pages. Retained source pages remain separately bounded.</p>}

@@ -65,7 +65,7 @@ export function WorkStatusIcon({
           fill="none"
           strokeWidth="1.5"
           strokeDasharray="2.4 2"
-          className="stroke-[var(--muted)]"
+          className="stroke-(--muted)"
         />
       ) : group === "todo" ? (
         <circle
@@ -74,26 +74,26 @@ export function WorkStatusIcon({
           r="6"
           fill="none"
           strokeWidth="1.5"
-          className="stroke-[var(--muted)]"
+          className="stroke-(--muted)"
         />
       ) : group === "in_progress" ? (
-        <g className="stroke-[var(--warning-fg)] fill-[var(--warning-fg)]">
+        <g className="stroke-(--warning-fg) fill-(--warning-fg)">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <path d="M8 4a4 4 0 0 1 0 8z" stroke="none" />
         </g>
       ) : group === "in_review" ? (
-        <g className="stroke-[var(--accent)] fill-[var(--accent)]">
+        <g className="stroke-(--accent) fill-(--accent)">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <circle cx="8" cy="8" r="2.5" stroke="none" />
         </g>
       ) : group === "failed" ? (
-        <g className="stroke-[var(--destructive)]">
+        <g className="stroke-(--destructive)">
           <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
           <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" fill="none" strokeWidth="1.5" strokeLinecap="round" />
         </g>
       ) : (
         <g>
-          <circle cx="8" cy="8" r="7" className="fill-[var(--success)]" />
+          <circle cx="8" cy="8" r="7" className="fill-(--success)" />
           <path
             d="M5 8.2l2 2 4-4.2"
             fill="none"
@@ -117,8 +117,8 @@ function dueLabel(value?: string): string | null {
 }
 
 function taskStateLabel(task: TeamWorkItem): { label: string; className: string } | null {
-  if (task.blocked || task.status === "blocked") return { label: "Blocked", className: "text-[var(--danger-fg)]" };
-  if (workListGroup(task.status) === "in_review") return { label: "Ready for review", className: "text-[var(--accent)]" };
+  if (task.blocked || task.status === "blocked") return { label: "Blocked", className: "text-(--danger-fg)" };
+  if (workListGroup(task.status) === "in_review") return { label: "Ready for review", className: "text-(--accent)" };
   return null;
 }
 
@@ -129,8 +129,8 @@ function WorkRowMetadata({ task }: { task: TeamWorkItem }): JSX.Element {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs sm:flex-nowrap sm:justify-end">
       {state ? <span className={`shrink-0 font-medium ${state.className}`}>{state.label}</span> : null}
-      {task.roomTitle ? <span className="hidden max-w-40 truncate sm:inline text-[var(--muted)]" title={task.roomTitle}>{task.roomTitle}</span> : null}
-      {due ? <span className="shrink-0 tabular-nums text-[var(--muted)]">{due}</span> : null}
+      {task.roomTitle ? <span className="hidden max-w-40 truncate sm:inline text-(--muted)" title={task.roomTitle}>{task.roomTitle}</span> : null}
+      {due ? <span className="shrink-0 tabular-nums text-(--muted)">{due}</span> : null}
     </span>
   );
 }
@@ -143,7 +143,7 @@ function AssigneeSlot({ task, agents }: { task: TeamWorkItem; agents: readonly T
       <span
         role="img"
         aria-label="Unassigned"
-        className="size-5 shrink-0 rounded-full border border-dashed border-[var(--border-3)]"
+        className="size-5 shrink-0 rounded-full border border-dashed border-(--border-3)"
       />
     );
   }
@@ -154,7 +154,7 @@ function AssigneeSlot({ task, agents }: { task: TeamWorkItem; agents: readonly T
 /** Footer prompt shared by the team and personal lists; the handler only opens the create flow. */
 export function WorkListFooter({ onNewTask }: { onNewTask: () => void }): JSX.Element {
   return (
-    <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--border-1)] px-4 py-3 text-xs text-[var(--muted-foreground-2)]">
+    <div className="mt-2 flex items-center justify-between gap-3 border-t border-(--border-1) px-4 py-3 text-xs text-(--muted-foreground-2)">
       <span>Have something in mind?</span>
       <button type="button" onClick={onNewTask} className={viewButtonClass}>
         Describe a new task
@@ -205,7 +205,7 @@ export function WorkListView({
   if (error) {
     return (
       <section aria-label="Task list" className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-        <p role="alert" className="max-w-md text-sm text-[var(--destructive-fg)]">{error}</p>
+        <p role="alert" className="max-w-md text-sm text-(--destructive-fg)">{error}</p>
         {onRetry ? (
           <button type="button" onClick={onRetry} className={viewButtonClass}>
             Retry
@@ -218,9 +218,9 @@ export function WorkListView({
   if (visible.length === 0 && loading) {
     return (
       <section aria-label="Task list" aria-busy="true" className="flex flex-1 flex-col gap-2 px-4 py-4">
-        <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Loading tasks…</p>
+        <p role="status" className="text-xs text-(--muted-foreground-2)">Loading tasks…</p>
         {[0, 1, 2].map((row) => (
-          <div key={row} aria-hidden="true" className="h-9 rounded-md bg-[var(--surface-subtle)] motion-safe:animate-pulse" />
+          <div key={row} aria-hidden="true" className="h-9 rounded-md bg-(--surface-subtle) motion-safe:animate-pulse" />
         ))}
       </section>
     );
@@ -232,10 +232,10 @@ export function WorkListView({
         aria-label="Task list"
         className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-16 text-center"
       >
-        <ListChecks className="size-8 text-[var(--muted-foreground-3)]" aria-hidden="true" />
+        <ListChecks className="size-8 text-(--muted-foreground-3)" aria-hidden="true" />
         {searchText ? (
           <>
-            <p className="text-sm font-medium text-[var(--fg)]">No tasks match “{searchText}”</p>
+            <p className="text-sm font-medium text-(--fg)">No tasks match “{searchText}”</p>
             {onClearQuery ? (
               <button type="button" onClick={onClearQuery} className={viewButtonClass}>
                 Clear search
@@ -244,10 +244,10 @@ export function WorkListView({
           </>
         ) : (
           <>
-            <p className="text-sm font-medium text-[var(--fg)]">No tasks yet</p>
+            <p className="text-sm font-medium text-(--fg)">No tasks yet</p>
             {onNewTask ? (
               <>
-                <p className="text-xs text-[var(--muted-foreground-1)]">New tasks land in Todo.</p>
+                <p className="text-xs text-(--muted-foreground-1)">New tasks land in Todo.</p>
                 <button type="button" onClick={onNewTask} className={viewButtonClass}>
                   Describe a new task
                 </button>
@@ -295,15 +295,15 @@ export function WorkListView({
               aria-expanded={open}
               aria-controls={listId}
               onClick={() => toggleGroup(group.id)}
-              className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+              className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-(--fg) hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)"
             >
               <ChevronRight
                 aria-hidden="true"
-                className={`size-3.5 text-[var(--muted-foreground-3)] motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
+                className={`size-3.5 text-(--muted-foreground-3) motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
               />
               <WorkStatusIcon group={group.id} className="size-3.5" />
               <span>{group.label}</span>
-              <span className="tabular-nums text-[var(--muted-foreground-3)]">{rows.length}</span>
+              <span className="tabular-nums text-(--muted-foreground-3)">{rows.length}</span>
             </button>
             {open ? (
               <ul id={listId} aria-label={group.label}>
@@ -313,7 +313,7 @@ export function WorkListView({
                   return (
                     <li
                       key={task.id}
-                      className={`flex items-start gap-2 px-4 sm:items-center ${selected ? "bg-[var(--panel)]" : "hover:bg-[var(--surface-subtle)]"}`}
+                      className={`flex items-start gap-2 px-4 sm:items-center ${selected ? "bg-(--panel)" : "hover:bg-(--surface-subtle)"}`}
                     >
                       <button
                         type="button"
@@ -324,7 +324,7 @@ export function WorkListView({
                         disabled={!done && canComplete?.(task) === false}
                         title={!done && canComplete?.(task) === false ? "Only the reviewer or a workspace admin can mark this done" : undefined}
                         onClick={() => onToggleDone(task.id)}
-                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-3)] hover:bg-[var(--panel)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:mt-0"
+                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-(--border-3) hover:bg-(--panel) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:mt-0"
                       >
                         <WorkStatusIcon group={group.id} />
                       </button>
@@ -333,11 +333,11 @@ export function WorkListView({
                         data-work-row
                         aria-current={selected ? "true" : undefined}
                         onClick={() => onOpen(task.id)}
-                        className="flex min-w-0 flex-1 items-start gap-3 rounded py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] sm:items-center"
+                        className="flex min-w-0 flex-1 items-start gap-3 rounded py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:items-center"
                       >
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
                           <span
-                            className={`min-w-0 flex-1 truncate text-sm ${done ? "text-[var(--muted-foreground-1)]" : "text-[var(--fg)]"}`}
+                            className={`min-w-0 flex-1 truncate text-sm ${done ? "text-(--muted-foreground-1)" : "text-(--fg)"}`}
                           >
                             {task.title || "Untitled task"}
                           </span>

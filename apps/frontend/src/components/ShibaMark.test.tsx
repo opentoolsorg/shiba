@@ -18,7 +18,7 @@ describe("Shiba brand mark", () => {
   it("keeps the mark unsheeted so it sits on any surface", () => {
     render(<ShibaMark />);
     const logo = screen.getByRole("img", { name: "Shiba" });
-    expect(logo.className).not.toContain("bg-[var(--card)]");
+    expect(logo.className).not.toContain("bg-(--card)");
     expect(logo.className).not.toContain("border");
   });
 

@@ -10,6 +10,6 @@ test("confirm dialog wraps long unbroken titles instead of clipping them", async
   const email = "avery.long.unbroken.email.address.for.a.teammate@subdomain.example.com";
   void confirmAction({ title: `Remove ${email} from the team workspace?` });
   const dialog = await screen.findByRole("alertdialog");
-  const title = dialog.querySelector("[class*=break-words]");
+  const title = dialog.querySelector("[class*=wrap-break-word]");
   expect(title?.textContent).toBe(`Remove ${email} from the team workspace?`);
 });

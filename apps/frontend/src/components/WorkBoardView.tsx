@@ -163,7 +163,7 @@ function AssigneeSlot({ task, agents }: { task: NormalizedBoardTask; agents: rea
       <span
         role="img"
         aria-label="Unassigned"
-        className="size-5 shrink-0 rounded-full border border-dashed border-[var(--border-3)]"
+        className="size-5 shrink-0 rounded-full border border-dashed border-(--border-3)"
       />
     );
   }
@@ -174,7 +174,7 @@ function AssigneeSlot({ task, agents }: { task: NormalizedBoardTask; agents: rea
     <span
       role="img"
       aria-label={name}
-      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--border-1)] text-[12px] font-semibold text-[var(--fg)]"
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-(--border-1) text-[12px] font-semibold text-(--fg)"
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
@@ -238,20 +238,20 @@ export function WorkBoardView({
               key={col.id}
               aria-label={col.label}
               data-testid={`board-column-${col.id}`}
-              className={`flex w-[min(17rem,85vw)] shrink-0 snap-start flex-col rounded-xl p-2 motion-safe:transition-colors ${isOver ? "bg-[var(--panel)]" : "bg-zinc-50/80 dark:bg-zinc-900/40"}`}
+              className={`flex w-[min(17rem,85vw)] shrink-0 snap-start flex-col rounded-xl p-2 motion-safe:transition-colors ${isOver ? "bg-(--panel)" : "bg-zinc-50/80 dark:bg-zinc-900/40"}`}
               {...(execution ? {} : dropProps(col.id as WorkListGroup))}
             >
-              <h3 className="flex items-center gap-2 px-1.5 pb-2 pt-1 text-xs font-semibold text-[var(--fg)] select-none">
+              <h3 className="flex items-center gap-2 px-1.5 pb-2 pt-1 text-xs font-semibold text-(--fg) select-none">
                 <WorkStatusIcon group={col.icon} />
                 {col.label}
-                <span className="font-normal tabular-nums text-[var(--muted-foreground-1)]">
+                <span className="font-normal tabular-nums text-(--muted-foreground-1)">
                   {colTasks.length}
                 </span>
               </h3>
 
               {colTasks.length === 0 ? (
                 <div
-                  className={`flex min-h-24 items-center justify-center rounded-lg border border-dashed text-xs select-none ${isOver ? "border-[var(--border-3)] text-[var(--muted-foreground-1)]" : "border-[var(--border-3)] text-[var(--muted-foreground-3)]"}`}
+                  className={`flex min-h-24 items-center justify-center rounded-lg border border-dashed text-xs select-none ${isOver ? "border-(--border-3) text-(--muted-foreground-1)" : "border-(--border-3) text-(--muted-foreground-3)"}`}
                 >
                   Nothing here
                 </div>
@@ -270,23 +270,23 @@ export function WorkBoardView({
                           setDraggingId(null);
                           setOverColumn(null);
                         }}
-                        className={`relative rounded-lg border border-zinc-200/80 bg-[var(--card)] p-3 shadow-card hover:border-[var(--border-3)] focus-within:ring-2 focus-within:ring-[var(--ring)] dark:border-zinc-800 motion-safe:transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${draggingId === task.id ? "opacity-50" : ""}`}
+                        className={`relative rounded-lg border border-zinc-200/80 bg-(--card) p-3 shadow-card hover:border-(--border-3) focus-within:ring-2 focus-within:ring-(--ring) dark:border-zinc-800 motion-safe:transition-colors ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${draggingId === task.id ? "opacity-50" : ""}`}
                       >
                         <button
                           type="button"
                           onClick={() => onOpen(task.id)}
-                          className="block w-full text-left text-sm font-medium leading-normal text-[var(--fg)] outline-none line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
+                          className="block w-full text-left text-sm font-medium leading-normal text-(--fg) outline-hidden line-clamp-3 before:absolute before:inset-0 before:rounded-lg"
                         >
                           {task.title}
                         </button>
                         {task.error ? (
-                          <p className="mt-1 line-clamp-1 text-[12px] text-[var(--destructive-fg)]">
+                          <p className="mt-1 line-clamp-1 text-[12px] text-(--destructive-fg)">
                             {task.error}
                           </p>
                         ) : null}
                         <div className="mt-3 flex items-center justify-between gap-2">
                           {movable ? (
-                            <label className="relative z-10 inline-flex cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-[var(--ring)]">
+                            <label className="relative z-10 inline-flex cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-(--ring)">
                               <WorkStatusIcon group={boardColumn(task.status)} />
                               <select
                                 aria-label={`Status of ${task.title}`}
@@ -302,7 +302,7 @@ export function WorkBoardView({
                               </select>
                             </label>
                           ) : execution ? (
-                            <span className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                            <span className="flex items-center gap-1.5 text-[12px] text-(--muted)">
                               <WorkStatusIcon group={col.icon} />
                               {task.status === "pr-open" ? "PR linked" : statusLabel(task.status)}
                             </span>

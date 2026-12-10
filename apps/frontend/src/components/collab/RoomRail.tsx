@@ -60,7 +60,7 @@ export function RoomRail({
   onSelectRoom: (roomId: string) => void;
 }): JSX.Element {
   return (
-    <aside aria-label="Group chats" className="flex min-w-0 flex-col gap-3 border border-[var(--line)] bg-[var(--card)] p-3">
+    <aside aria-label="Group chats" className="flex min-w-0 flex-col gap-3 border border-(--line) bg-(--card) p-3">
       <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full">
         <SegmentedControlSelection />
           {(
@@ -79,16 +79,16 @@ export function RoomRail({
                 className="min-h-11 min-w-0 flex-auto flex-wrap content-center gap-x-1 px-1.5 text-xs font-medium leading-4"
               >
                 {tab.label}
-                {unread > 0 ? <span className="text-xs tabular-nums text-[var(--navy)]">({unread > 99 ? "99+" : unread})</span> : null}
+                {unread > 0 ? <span className="text-xs tabular-nums text-(--navy)">({unread > 99 ? "99+" : unread})</span> : null}
               </SegmentedControlItem>
             );
           })}
       </SegmentedControlRoot>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-medium text-[var(--ink-2)]">
+        <h2 className="text-xs font-medium text-(--ink-2)">
           {SECTION_LABELS[roomListTab]}
         </h2>
-        <span className="text-xs tabular-nums text-[var(--ink-2)]">
+        <span className="text-xs tabular-nums text-(--ink-2)">
           {roomListTab === "saved" ? savedItems.length : rooms.length}
         </span>
       </div>
@@ -100,14 +100,14 @@ export function RoomRail({
             onChange={(event) => onTitle(event.target.value)}
             placeholder="Name a group chat"
             maxLength={120}
-            className="min-h-11 min-w-0 rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-base sm:text-sm"
+            className="min-h-11 min-w-0 rounded-md border border-(--line) bg-(--card) px-2 py-2 text-base sm:text-sm"
           />
           <div className="flex gap-2">
             <select
               aria-label="Room visibility"
               value={roomVisibility}
               onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
-              className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-base sm:text-sm"
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-(--line) bg-(--card) px-2 py-2 text-base sm:text-sm"
             >
               <option value="private">Private</option>
               <option value="shared">Shared (membership required)</option>
@@ -129,17 +129,17 @@ export function RoomRail({
               <button
                 type="button"
                 onClick={() => onOpenSaved(item.roomId, item.messageId)}
-                className="min-h-11 w-full border-l-2 border-transparent px-3 py-2 text-left text-sm hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+                className="min-h-11 w-full border-l-2 border-transparent px-3 py-2 text-left text-sm hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
               >
-                <span className="block truncate font-mono text-xs text-[var(--ink)]">{item.messageId}</span>
-                <span className="block text-[12px] text-[var(--ink-2)]">
+                <span className="block truncate font-mono text-xs text-(--ink)">{item.messageId}</span>
+                <span className="block text-[12px] text-(--ink-2)">
                   Room {item.roomId} · {new Date(item.savedAt).toLocaleString()}
                 </span>
               </button>
             </li>
           ))}
           {savedItems.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-[var(--ink-2)]">Save messages from a conversation to find them here.</li>
+            <li className="px-2 py-4 text-xs text-(--ink-2)">Save messages from a conversation to find them here.</li>
           ) : null}
         </ul>
       ) : (
@@ -151,27 +151,27 @@ export function RoomRail({
                 disabled={room.roomId.startsWith("pending_")}
                 onClick={() => onSelectRoom(room.roomId)}
                 aria-current={room.roomId === activeRoomId ? "page" : undefined}
-                className={`min-h-11 w-full border-l-2 px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)] ${room.roomId === activeRoomId ? "border-[var(--navy)] bg-[var(--panel-2)] text-[var(--ink)]" : "border-transparent text-[var(--ink-2)] hover:bg-[var(--panel-2)]"}`}
+                className={`min-h-11 w-full border-l-2 px-3 py-2 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy) ${room.roomId === activeRoomId ? "border-(--navy) bg-(--panel-2) text-(--ink)" : "border-transparent text-(--ink-2) hover:bg-(--panel-2)"}`}
               >
                 <span className="flex items-center gap-2 truncate font-medium">
                   <span className="truncate">{room.title}</span>
                   {room.roomId === activeRoomId && activePresenceCount > 0 ? (
                     <span role="img" aria-label={`${activePresenceCount} online`} className="flex shrink-0 items-center gap-1 text-[12px]">
-                      <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--success)]" />{activePresenceCount}
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-(--success)" />{activePresenceCount}
                     </span>
                   ) : null}
                   {(room.unreadCount ?? 0) > 0 ? (
-                    <span className="shrink-0 font-mono text-[12px] text-[var(--navy)]">{room.unreadCount}</span>
+                    <span className="shrink-0 font-mono text-[12px] text-(--navy)">{room.unreadCount}</span>
                   ) : null}
                 </span>
-                <span className="block text-[12px] text-[var(--ink-2)]">
+                <span className="block text-[12px] text-(--ink-2)">
                   {room.visibility} · {room.memberCount ?? 0} members
                 </span>
               </button>
             </li>
           ))}
           {rooms.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-[var(--ink-2)]">Create a group chat, then choose who can join.</li>
+            <li className="px-2 py-4 text-xs text-(--ink-2)">Create a group chat, then choose who can join.</li>
           ) : null}
         </ul>
       )}

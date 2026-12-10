@@ -72,16 +72,16 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
     <section
       aria-label="Live agent session"
       data-sandbox-id={run.sandboxId}
-      className="flex flex-col gap-3 border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card"
+      className="flex flex-col gap-3 border border-(--border-1) bg-(--card) p-4 shadow-card"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-[var(--fg)]">Live session</h3>
-          <p className="truncate text-[12px] font-mono text-[var(--muted-foreground-2)]" title={run.sandboxId}>{run.sandboxId}</p>
+          <h3 className="text-sm font-semibold text-(--fg)">Live session</h3>
+          <p className="truncate text-[12px] font-mono text-(--muted-foreground-2)" title={run.sandboxId}>{run.sandboxId}</p>
         </div>
         <button
           type="button"
-          className="text-xs font-medium text-[var(--warning-fg)] bg-[var(--warning-subtle)] border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] px-3 py-1.5"
+          className="text-xs font-medium text-(--warning-fg) bg-(--warning-subtle) border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] px-3 py-1.5"
           onClick={() => {
             void fetch("/api/computers/harness/control", {
               method: "POST",
@@ -96,25 +96,25 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
       {waiting.map((approval) => (
         <div
           key={approval.requestId}
-          className="border border-[var(--border-1)] bg-[var(--panel)] p-3 flex flex-col gap-2"
+          className="border border-(--border-1) bg-(--panel) p-3 flex flex-col gap-2"
         >
-          <p className="text-sm text-[var(--fg)]">{approval.title}</p>
+          <p className="text-sm text-(--fg)">{approval.title}</p>
           {approval.detail ? (
-            <p className="text-xs font-mono text-[var(--muted-foreground-2)] whitespace-pre-wrap">
+            <p className="text-xs font-mono text-(--muted-foreground-2) whitespace-pre-wrap">
               {approval.detail}
             </p>
           ) : null}
           <div className="flex gap-2">
             <button
               type="button"
-              className="text-xs font-medium bg-[var(--card)] border border-[var(--border-1)] px-3 py-1.5"
+              className="text-xs font-medium bg-(--card) border border-(--border-1) px-3 py-1.5"
               onClick={() => decide(approval.requestId, "allow")}
             >
               Allow
             </button>
             <button
               type="button"
-              className="text-xs font-medium bg-[var(--card)] border border-[var(--border-1)] px-3 py-1.5"
+              className="text-xs font-medium bg-(--card) border border-(--border-1) px-3 py-1.5"
               onClick={() => decide(approval.requestId, "deny")}
             >
               Deny
@@ -123,7 +123,7 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
         </div>
       ))}
       {run.events.length > 0 ? (
-        <ol className="text-xs font-mono text-[var(--fg)] flex flex-col gap-1 max-h-40 overflow-y-auto">
+        <ol className="text-xs font-mono text-(--fg) flex flex-col gap-1 max-h-40 overflow-y-auto">
           {run.events.slice(-12).map((event) => (
             <li key={event.seq}>{event.text}</li>
           ))}
@@ -132,7 +132,7 @@ function LiveHarnessRun({ run, load }: { run: HarnessRun; load: () => Promise<vo
       {run.diff ? (
         <pre
           data-testid="harness-diff"
-          className="text-xs font-mono overflow-x-auto whitespace-pre-wrap bg-[var(--panel)] border border-[var(--border-1)] p-3"
+          className="text-xs font-mono overflow-x-auto whitespace-pre-wrap bg-(--panel) border border-(--border-1) p-3"
         >
           {run.diff}
         </pre>

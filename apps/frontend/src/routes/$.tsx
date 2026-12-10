@@ -32,7 +32,7 @@ function UniversalLinkRedirect({ target }: { target: string }) {
   useEffect(() => {
     window.location.replace(target);
   }, [target]);
-  return <main className="grid min-h-dvh place-items-center bg-[var(--bg)] px-4 text-sm text-[var(--fg)]">Opening Shiba…</main>;
+  return <main className="grid min-h-dvh place-items-center bg-(--bg) px-4 text-sm text-(--fg)">Opening Shiba…</main>;
 }
 
 export function DashboardContent({ pathname, search }: { pathname: string; search: string }) {

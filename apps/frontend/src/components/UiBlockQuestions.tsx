@@ -26,7 +26,7 @@ export function UiBlockQuestions({ runId, sessionId }: { runId: string; sessionI
     return () => { controller.abort(); poll.stop(); };
   }, [runId, sessionId]);
   return <section aria-label="Interactive questions">
-    {error ? <p role="alert" className="text-sm text-[var(--destructive)]">{error}</p> : null}
+    {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
     {questions.map((question) => <UiBlockCard key={`${question.runId ?? runId}:${question.blockId}`} {...question} runId={question.runId ?? runId} sessionId={sessionId} />)}
   </section>;
 }

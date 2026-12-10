@@ -1,16 +1,13 @@
-# Overrides live in package.json -> pnpm.overrides: when a root package.json
-# declares pnpm.overrides, pnpm 10 ignores this file's `overrides:` map entirely
-# (the prior `chat: 4.40.0` entry here was silently dead). Keep all overrides in
-# one place to avoid the shadowing.
+# Overrides, build-script approvals and every other pnpm setting live in this
+# file: pnpm 11+ no longer reads the `pnpm` field of package.json.
 #
-# E1: @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 — drops the
-# extract-zip@2.0.1 (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3; unpatched
-# upstream) and proxy-agent>get-uri>basic-ftp (GHSA-c475-qrg2-pj4r) trees.
-# The package's cloudflare entrypoint never imports the node launcher tree
-# that loads @puppeteer/browsers, so forcing 3.x is inert here.
+# E1: retired. @cloudflare/puppeteer@2 no longer depends on @puppeteer/browsers,
+# so the former @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 override (which
+# dropped the extract-zip@2.0.1 and proxy-agent>get-uri>basic-ftp trees) has
+# nothing left to pin. The label stays reserved so E2+ keep their numbers.
 # E2: http-cache-semantics@4.3.0 — first release outside the <=4.2.0
 # vulnerable range (GHSA-ch52-4w7c-c8xp), pulled by astro in apps/web.
-# E7: @modelcontextprotocol/sdk@1.32.2 and @modelcontextprotocol/client@2.3.1
+# E7: @modelcontextprotocol/sdk@1.32.2 and @modelcontextprotocol/client@2.5.0
 # (GHSA-6qxp-vccf-f47h OAuth credentials sent to a server-chosen
 # authorization server, GHSA-22jm-h49p-29qw, GHSA-46jr-4wx8-v453,
 # GHSA-f897-62hf-6gxq, GHSA-rvq5-wwqv-78pq, GHSA-6prh-2h8m-c8cw). Global for
@@ -37,6 +34,40 @@
 # copy, esbuild lazily initializes zod/v4/mini and sandbox's top-level
 # z.function() schemas run first, so the Worker fails to boot with
 # "Class is not a constructor". A separate copy keeps the bundle shape main has.
+# E10: in-major patched releases for tooling-only transitives: cross-spawn
+# ^7.1.1 (eslint and alchemy>@prisma/dev>foreground-child, tooling only;
+# GHSA-ghv9-86vm-4v8m and the other advisories below 7.1.1), ws ^8.23.0
+# (@cloudflare/puppeteer and expo tooling; advisory fixed in 8.23.0) and
+# minimatch@11 ^11.0.10 (typescript-eslint>typescript-estree; fixed in 11.0.10).
+# The minimatch copies under @cloudflare/think (agents work) are deliberately
+# left to their own upgrades.
+# E11: app-builder-lib>tar@8.1.5 — electron-builder 26.18.1 still declares
+# tar ^7.5.7, which sits inside the vulnerable <8.0.0 range of the tar
+# advisories. app-builder-lib only calls tar.create (targets/archive.js) and
+# tar.extract (util/electronGet.js), both unchanged in tar 8 and loaded through
+# the CommonJS export. Scoped to app-builder-lib so node-gyp (via
+# @electron/rebuild) keeps its own tar 7 copy. Desktop packaging tooling only;
+# nothing here ships in the app, Worker, dashboard or docs bundles.
+
+overrides:
+  "jiti": "2.7.0"
+  "chat": "4.40.0"
+  "http-cache-semantics": "4.3.0"
+  "@modelcontextprotocol/server": "2.5.0"
+  "@modelcontextprotocol/client": "2.5.0"
+  "@modelcontextprotocol/sdk": "1.32.2"
+  "hono": "^4.13.16"
+  "@hono/node-server@1": "^1.19.18"
+  "@modelcontextprotocol/sdk>@hono/node-server": "^2.1.6"
+  "lodash": "^4.18.0"
+  "valibot": "^1.4.2"
+  "miniflare>undici": "7.30.2"
+  "miniflare>sharp": "0.35.5"
+  "@cloudflare/sandbox>zod": "4.6.6"
+  "cross-spawn@7": "^7.1.1"
+  "ws@8": "^8.23.0"
+  "minimatch@11": "^11.0.10"
+  "app-builder-lib>tar": "8.1.5"
 
 packages:
   - apps/*
@@ -45,15 +76,15 @@ packages:
 # Shared dependency versions. Reference them as "catalog:" in package.json so
 # every workspace resolves the same copy and an upgrade is a one-line change.
 catalog:
-  typescript: 5.9.3
-  vitest: 5.0.5
+  typescript: 6.0.3
+  vitest: 5.1.2
   zod: 4.6.7
-  react: "^19.3.0"
-  react-dom: "^19.3.0"
-  "@types/react": 19.2.18
-  "@types/react-dom": 19.2.5
-  wrangler: 4.140.0
-  vite: 8.3.8
+  react: "^19.3.1"
+  react-dom: "^19.3.1"
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  wrangler: 4.172.1
+  vite: 8.4.2
   yaml: 2.9.1
   effect: 4.1.5
 
@@ -64,12 +95,13 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@shiba/*"
 
-onlyBuiltDependencies:
-  - "@mongodb-js/zstd"
-  - core-js-pure
-  - electron
-  - esbuild
-  - workerd
+allowBuilds:
+  "@mongodb-js/zstd": true
+  "core-js-pure": true
+  "electron": true
+  "esbuild": true
+  "workerd": true
+  "electron-winstaller": false
 
 # E3: node-liblzma is an OPTIONAL dep of just-bash (via @cloudflare/think) and
 # carries LGPL-3.0 — outside the repo's MIT/Apache/BSD/ISC bar. It only serves
@@ -78,24 +110,14 @@ onlyBuiltDependencies:
 ignoredOptionalDependencies:
   - node-liblzma
 
-# Advisory suppressions where the code is fixed locally but upstream has cut
-# no release — each entry must name the mitigation, not just silence the report.
-auditConfig:
-  ignoreGhsas:
-    # braces@3.0.3 (CVE-2026-93687): stack exhaustion via deeply nested brace
-    # patterns. Upstream has no patched release; patches/braces@3.0.3.patch adds
-    # the missing depth guard in parse() which bounds every downstream AST
-    # walker (expand/compile/stringify).
-    - GHSA-vfj7-8cjw-p6xm
-
-# E6: @modelcontextprotocol/server is overridden to 2.3.1 workspace-wide
+# E6: @modelcontextprotocol/server is overridden to 2.5.0 workspace-wide
 # (bug/feature fixes since 2.0.0). A global override — not a per-app bump —
 # because pnpm gives importers with different resolved peer sets separate
 # module instances, and a per-app bump left apps/frontend's agents/ai-chat
 # auto-peer on 2.0.0, splitting them from the backend's copies (which broke
 # vi.mock-by-resolved-path in backend dashboard tests). agents@0.23.0
 # declares the peer as an exact `2.0.0`; the MCP gateway path
-# (agents/mcp -> McpServer) typechecks and passes its tests on 2.3.1, so
+# (agents/mcp -> McpServer) typechecks and passes its tests on 2.5.0, so
 # allow the whole 2.x line for that parent only.
 peerDependencyRules:
   allowedVersions:
@@ -104,7 +126,5 @@ peerDependencyRules:
     "agents>@modelcontextprotocol/sdk": "^1.30.0"
 
 patchedDependencies:
-  brace-expansion@5.0.12: patches/brace-expansion@5.0.12.patch
-  braces@3.0.3: patches/braces@3.0.3.patch
   chat@4.40.0: patches/chat@4.40.0.patch
-  ai@7.0.102: patches/ai@7.0.102.patch
+  ai@7.1.3: patches/ai@7.1.3.patch

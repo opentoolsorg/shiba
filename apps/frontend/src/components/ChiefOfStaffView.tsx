@@ -20,10 +20,10 @@ export interface ChiefOfStaffViewProps {
   onRetry?: () => void;
 }
 
-const MUTED = "text-[var(--muted-foreground-2)]";
-const CARD = "rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const MUTED = "text-(--muted-foreground-2)";
+const CARD = "rounded-card border border-(--border-1) bg-(--card) shadow-card";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", onOpenChief, onOpenApprovals, onOpenOutputs, onOpenEmployee, loading = false, error = null, onRetry }: ChiefOfStaffViewProps): JSX.Element {
   const userName = user?.name?.trim();
@@ -32,7 +32,7 @@ export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", on
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
       <AgentAvatar id="workspace-chief" name={chiefName} look={SHIBA_BRAND_LOOK} size={64} />
       <div className="min-w-0 flex-1">
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--fg)]">{chiefName}</h1>
+        <h1 className="font-(family-name:--font-display) text-2xl font-semibold text-(--fg)">{chiefName}</h1>
         <p className={`text-sm ${MUTED}`}>Workspace chief of staff. Hands work to your employees; humans decide what runs.</p>
       </div>
     </header>
@@ -45,23 +45,23 @@ export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", on
       <h2 id="chief-members-heading" className={`text-[12px] font-semibold ${MUTED}`}>Member chiefs of staff</h2>
       <div data-testid="chief-member-card" className={`${CARD} flex items-center gap-3 p-4`}>
         <AgentAvatar id={`member-${user?.id ?? userName ?? "you"}`} name={memberLabel} look={SHIBA_BRAND_LOOK} size={44} decorative />
-        <div className="min-w-0"><p className="truncate text-sm font-semibold text-[var(--fg)]">{memberLabel}</p><p className={`flex items-center gap-1.5 text-xs ${MUTED}`}><Lock className="size-3 shrink-0" aria-hidden="true" />Personal agents are private</p></div>
+        <div className="min-w-0"><p className="truncate text-sm font-semibold text-(--fg)">{memberLabel}</p><p className={`flex items-center gap-1.5 text-xs ${MUTED}`}><Lock className="size-3 shrink-0" aria-hidden="true" />Personal agents are private</p></div>
       </div>
     </section>
     <section aria-labelledby="chief-employees-heading" className="flex flex-col gap-2">
       <h2 id="chief-employees-heading" className={`text-[12px] font-semibold ${MUTED}`}>Workspace employees{employees.length ? ` (${employees.length})` : ""}</h2>
       {loading ? <p role="status" className={`text-xs ${MUTED}`}>Loading employees…</p>
-        : error ? <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-[var(--fg)]"><p>{error}</p>{onRetry ? <button type="button" className={ACTION} onClick={onRetry}>Retry</button> : null}</div>
+        : error ? <div role="alert" className="flex flex-wrap items-center gap-3 text-xs text-(--fg)"><p>{error}</p>{onRetry ? <button type="button" className={ACTION} onClick={onRetry}>Retry</button> : null}</div>
         : employees.length === 0 ? <p className={`text-xs ${MUTED}`}>No workspace employees yet.</p> : <ul aria-label="Workspace employees" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {employees.map((employee) => {
           const name = employee.name || employee.config?.name || employee.slug || employee.id;
           const role = employeeRole(employee.slug, employee.config?.roleTemplateId);
           const body = <>
             <AgentAvatar id={employee.slug ?? employee.id} name={name} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} role={role} size={36} decorative />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--fg)]">{name}</span><span className={`block truncate text-xs ${MUTED}`}>{employee.role || employeeRoleLabel(role)}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-(--fg)">{name}</span><span className={`block truncate text-xs ${MUTED}`}>{employee.role || employeeRoleLabel(role)}</span></span>
           </>;
           return <li key={employee.id} className="min-w-0">{onOpenEmployee
-            ? <button type="button" onClick={() => onOpenEmployee(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-[var(--card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]`}>{body}</button>
+            ? <button type="button" onClick={() => onOpenEmployee(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-(--card-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)`}>{body}</button>
             : <div className={`${CARD} flex min-h-11 items-center gap-3 p-3`}>{body}</div>}</li>;
         })}
       </ul>}

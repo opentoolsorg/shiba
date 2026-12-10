@@ -21,10 +21,10 @@ export function IntegrationLogo({ providerKey, logoUrl }: { providerKey: string;
       {visible.length ? visible.map((logo) => (
         <img key={logo.src} src={logo.src} alt="" width={32} height={32}
           referrerPolicy="no-referrer"
-          className="h-8 w-8 shrink-0 rounded border border-[var(--border-1)] bg-white object-contain p-1"
+          className="h-8 w-8 shrink-0 rounded border border-(--border-1) bg-white object-contain p-1"
           onError={() => setFailed((previous) => new Set([...previous, logo.src]))} />
       )) : (
-        <span className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border-1)] text-[var(--muted-foreground-2)]">
+        <span className="flex h-8 w-8 items-center justify-center rounded border border-(--border-1) text-(--muted-foreground-2)">
           <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 3v4m6-4v4M7 7h10v4a5 5 0 0 1-10 0V7Zm5 9v5" /></svg>
         </span>
       )}
