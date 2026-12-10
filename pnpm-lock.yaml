@@ -206,8 +206,8 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
       postal-mime:
-        specifier: 2.7.6
-        version: 2.7.6
+        specifier: 4.2.1
+        version: 4.2.1
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
@@ -8218,6 +8218,10 @@ packages:
 
   postal-mime@2.7.6:
     resolution: {integrity: sha512-UUlyE2KlxmvwMGq060onF/VWU3zD6dVW31FwokQ5v26jWd35fbs2MoTFzh+jXnPwAyV2MULMKXcBInGOl5TO6Q==}
+
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss-import@15.1.0:
     resolution: {integrity: sha512-hpr+J05B2FVYUAXHeK1YyI267J/dDDhMU6B6civm8hSY1jYJnBXxzKDKDswzJmtLHryrjhnDjqqp/49t8FALew==}
@@ -18423,6 +18427,8 @@ snapshots:
   possible-typed-array-names@1.1.0: {}
 
   postal-mime@2.7.6: {}
+
+  postal-mime@4.2.1: {}
 
   postcss-import@15.1.0(postcss@8.5.33):
     dependencies:
