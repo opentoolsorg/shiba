@@ -1,7 +1,7 @@
 import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAccessLevel } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
-import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
+import { getTeamWorkspaceMembership, TeamWorkspaceError } from "../team-workspaces-store.js";
 import { getCustomAgentById, getCustomAgentBySlug } from "../custom-agents-store.js";
 import { randomHex } from "../mailbox-store.js";
 import { GovernanceError, hashOpaqueToken, listActiveGroupIdsForUser } from "./governance-store.js";
@@ -24,7 +24,10 @@ export async function listEmployeeAccess(env: AccessEnv, workspaceId: string, em
 }
 
 export async function resolveEmployeeAccess(env: AccessEnv, workspaceId: string, employeeId: string, userId: string): Promise<EmployeeAccessLevel> {
-  const membership = await getTeamWorkspaceMembership(env, workspaceId, userId);
+  const membership = await getTeamWorkspaceMembership(env, workspaceId, userId).catch((error: unknown) => {
+    if (error instanceof TeamWorkspaceError && error.status === 400) return null;
+    throw error;
+  });
   if (!membership) return "none";
   if (membership.role === "owner" || membership.role === "admin") return "manage";
   const profile = await env.AGENT_AUDIT!.prepare(`SELECT id FROM org_custom_agents WHERE org_id=? AND (id=? OR slug=?) AND deleted_at IS NULL

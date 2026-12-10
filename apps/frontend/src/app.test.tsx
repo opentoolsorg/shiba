@@ -2192,6 +2192,31 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("link", { name: "Open Finance Auditor" });
       expect(screen.queryByRole("button", { name: "Back to employees" })).toBeNull();
     });
+    it("resolves a human manager using the selected team directory", async () => {
+      const workspaceId = `ws_${"c".repeat(24)}`, actor = "reader@example.test", manager = "manager@example.test";
+      const membership = { workspaceId, userId: actor, role: "member", version: 1, joinedAt: 1 };
+      const workspace = { workspaceId, name: "Reporting team", version: 1, createdAt: 1, membership };
+      const profile = { ...employee, config: { ...employee.config, reportsTo: { kind: "user", userId: manager } } };
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${workspaceId}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      const request = vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [workspace] });
+        if (path === `/api/workspaces/${workspaceId}`) return Response.json({ workspace: { ...workspace, members: [{ ...membership, userId: manager, displayName: "Sam Chen" }] } });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [profile] });
+        if (path.endsWith("/access")) return Response.json({ level: "view", grants: [] });
+        return originalFetch(url, options);
+      });
+      vi.stubGlobal("fetch", request);
+      render(<App />);
+      const reporting = within(await screen.findByRole("region", { name: "Reporting" }));
+      await reporting.findByText("Sam Chen");
+      expect(reporting.queryByText(manager)).toBeNull();
+      expect(request.mock.calls.some(([url, options]) =>
+        url === `/api/workspaces/${workspaceId}` && new Headers(options?.headers).get("X-Shiba-Workspace") === workspaceId)).toBe(true);
+    });
     it("gives the employee a URL that survives reload and browser Back", async () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();

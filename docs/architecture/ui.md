@@ -139,6 +139,20 @@ the page depends on that read alone. An opened employee belongs
 to the scope it opened in: after a workspace switch the page shows a notice and
 reads nothing under the new workspace.
 
+Profile separates Reporting from Ownership. Manager links and direct reports
+come only from the visible active roster in the selected scope. A saved
+employee manager outside that roster reads “Manager unavailable”; “Not set”
+means there is no saved edge. Human manager names come from the existing team
+workspace member detail read, which attaches a display name only for an active
+member with one verified native account. Unresolved names use a neutral label,
+never an account ID. The roster's department filter uses the saved department
+or the role template's default and combines with search and role.
+
+Ownership names the workspace and the invoking member, not an inferred owner.
+Only a manager's authoritative employee access read can supply explicit manage
+grants. Reporting edges change no access, credentials, sandbox, publication,
+or approval behavior.
+
 ## 5. Feature ownership
 
 | Feature folder | Owns |

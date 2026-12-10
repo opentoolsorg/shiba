@@ -490,7 +490,7 @@ export function TaskDetailPanel({
           />
           {onOpenOwnerConversation ? (
             <button type="button" onClick={onOpenOwnerConversation} className={`${viewButtonClass} w-full sm:w-fit`}>
-              Open conversation
+              Open employee page
             </button>
           ) : null}
           {task.roomId && onOpenConversation ? (

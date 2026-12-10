@@ -569,19 +569,19 @@ describe("WorkView", () => {
     it("opens the owner employee with the task when the server authorized chat", () => {
       const task = owned({ ownerConversation: link });
       const handler = open(task);
-      fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open employee page" }));
       expect(handler).toHaveBeenCalledExactlyOnceWith(task, link.employeeId);
     });
 
     it("offers no link without server authorization, for a stale owner, or for a human owner", () => {
       open(owned());
-      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open employee page" })).toBeNull();
       cleanup();
       open(owned({ ownerConversation: { ...link, ownerId: "agent:someone-else" } }));
-      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open employee page" })).toBeNull();
       cleanup();
       open(owned({ ownerId: "human:me", assigneeKind: "human" }));
-      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open employee page" })).toBeNull();
     });
   });
 
