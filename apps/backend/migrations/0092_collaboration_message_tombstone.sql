@@ -2,7 +2,8 @@
 -- deleted_at records when. edited_at (0046) already marks edits.
 ALTER TABLE collaboration_messages ADD COLUMN deleted_at INTEGER;
 
--- A tombstone must not stay searchable or show as a bot's latest activity.
+-- A tombstone must not stay searchable or show as a bot's latest activity or
+-- in a mention notification, and an edit keeps a mention notification current.
 -- The body-update trigger from 0060 is recreated so it cannot re-add the search
 -- document when the same UPDATE also sets deleted_at.
 DROP TRIGGER IF EXISTS palette_search_message_au;
@@ -30,6 +31,17 @@ BEGIN
   DELETE FROM bot_room_activity
   WHERE tenant_id = NEW.tenant_id AND workspace_id = NEW.workspace_id
     AND room_id = NEW.room_id AND last_message_id = NEW.message_id;
+  UPDATE workspace_notifications SET body = ''
+  WHERE tenant_id = NEW.tenant_id AND workspace_id = NEW.workspace_id
+    AND message_id = NEW.message_id AND kind = 'mention';
+END;
+
+CREATE TRIGGER workspace_notifications_message_au AFTER UPDATE OF body ON collaboration_messages
+WHEN NEW.deleted_at IS NULL
+BEGIN
+  UPDATE workspace_notifications SET body = substr(NEW.body, 1, 500)
+  WHERE tenant_id = NEW.tenant_id AND workspace_id = NEW.workspace_id
+    AND message_id = NEW.message_id AND kind = 'mention';
 END;
 
 -- Before this column, a delete cleared the body in place and set edited_at.

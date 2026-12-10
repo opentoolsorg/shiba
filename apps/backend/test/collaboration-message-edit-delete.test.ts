@@ -140,6 +140,19 @@ describe("editing and deleting your own room messages", () => {
     expect((f.sqlite.prepare("SELECT COUNT(*) AS n FROM bot_room_activity WHERE last_message_id=?").get(id) as { n: number }).n).toBe(0);
   });
 
+  it("keeps mention notifications in step: an edit updates the snippet, a delete clears it", async () => {
+    const f = await fixture();
+    const id = await f.post(OWNER, "ping @peer about the launch");
+    const note = (kind: string) => f.sqlite.prepare("SELECT body FROM workspace_notifications WHERE message_id=? AND kind=?").get(id, kind) as { body: string } | undefined;
+    f.sqlite.prepare("INSERT INTO workspace_notifications (notification_id,tenant_id,workspace_id,user_id,kind,title,body,room_id,message_id,created_at) VALUES ('n1','self-hosted',?,?,'mention','You were mentioned','ping @peer about the launch',?,?,1), ('n2','self-hosted',?,?,'needs_you','Approve agent','Approve agent:x before any run starts.',?,?,1)")
+      .run(f.workspace.workspaceId, MEMBER, f.roomId, id, f.workspace.workspaceId, OWNER, f.roomId, id);
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "ping @peer about the rollout" });
+    expect(note("mention")?.body).toBe("ping @peer about the rollout");
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "DELETE");
+    expect(note("mention")?.body).toBe("");
+    expect(note("needs_you")?.body).toBe("Approve agent:x before any run starts.");
+  });
+
   it("answers 403 to another member and leaves the message untouched", async () => {
     const f = await fixture();
     const id = await f.post(OWNER, "mine");
@@ -217,16 +230,22 @@ describe("editing and deleting your own room messages", () => {
     expect((await f.detail()).messages.find((m) => m.messageId === id)?.mirroredFrom).toBeUndefined();
   });
 
-  it("only changes plain text messages the caller wrote, never cards, runs or handoffs", async () => {
+  it("never lets a member edit or delete cards, run results, handoffs or shared artifacts", async () => {
     const f = await fixture();
     f.insertForeign("card_1", OWNER, "handoff");
     f.insertForeign("run_1", OWNER);
     f.sqlite.prepare("UPDATE collaboration_messages SET source_run_id='run_x' WHERE message_id='run_1'").run();
-    for (const id of ["card_1", "run_1"]) {
-      const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "rewrite" });
-      expect(response.status).toBe(403);
-      expect(((await response.json()) as { code: string }).code).toBe("not-editable");
-      expect(f.row(id).body).toBe("original");
+    f.insertForeign("handoff_msg", OWNER);
+    f.sqlite.prepare("UPDATE collaboration_messages SET source_handoff_id='h_x' WHERE message_id='handoff_msg'").run();
+    f.insertForeign("artifact_1", OWNER);
+    f.sqlite.prepare("UPDATE collaboration_messages SET source_artifact_refs_json='[{\"index\":0,\"path\":\"out/a.md\"}]' WHERE message_id='artifact_1'").run();
+    for (const id of ["card_1", "run_1", "handoff_msg", "artifact_1"]) {
+      for (const method of ["PATCH", "DELETE"]) {
+        const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, method, method === "PATCH" ? { body: "rewrite" } : undefined);
+        expect(response.status).toBe(403);
+        expect(((await response.json()) as { code: string }).code).toBe("not-editable");
+      }
+      expect(f.row(id)).toMatchObject({ body: "original", deleted_at: null, edited_at: null });
     }
     expect((await f.send(OWNER, `/rooms/${f.roomId}/messages/missing`, "PATCH", { body: "x" })).status).toBe(404);
   });
