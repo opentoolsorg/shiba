@@ -140,6 +140,16 @@ describe("EmployeeWorkspace", () => {
     expect(onOpenToolPolicy).toHaveBeenCalledWith("fin-1");
   });
 
+  it("counts distinct tools when one tool is stored once per actor, role and workspace", async () => {
+    const subjects = ["actor", "role", "workspace"];
+    const grants = ["mcp:shiba:gmail", "mcp:shiba:read_file", "mcp:shiba:run_status"].flatMap((capabilityId) => subjects.map((subjectType) => ({ subjectType, subjectId: subjectType, capabilityId, resourceId: "r1", lifecycle: "active" })));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ toolScopes: ["mcp:shiba:gmail", "mcp:shiba:read_file", "mcp:shiba:run_status"], grants })));
+    render(<EmployeeWorkspace employee={agent} />);
+    await screen.findByText(/3 granted, ungranted tools require approval/);
+    fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
+    expect(within(await screen.findByRole("list", { name: "Active tools" })).getAllByRole("listitem")).toHaveLength(3);
+  });
+
   it("counts MCP and app grants in the header and does not call a page with only those grants empty", async () => {
     const ready = `mcp:shiba:ext_${"a".repeat(12)}_${"b".repeat(16)}`;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
