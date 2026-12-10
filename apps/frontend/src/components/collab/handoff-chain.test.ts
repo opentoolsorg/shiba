@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainSummary, describeHandoffChain, handoffsLeftLabel, type ChainHandoff, type ChainMember } from "./handoff-chain";
+import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel, type ChainHandoff, type ChainMember } from "./handoff-chain";
 
 const members: ChainMember[] = [
   { actorId: "human-ana", displayName: "Ana", userId: "ana@example.test", actorKind: "human" },
@@ -36,7 +36,9 @@ describe("handoff chain", () => {
     const chain = describeHandoffChain([orphan], "h-4444444444", members);
     expect(chain.hops).toHaveLength(1);
     expect(JSON.stringify(chain.hops[0]?.from)).not.toContain("human-gone");
-    expect(chain.hops[0]?.from).toEqual({ name: "Former member", kind: "person" });
+    expect(chain.hops[0]?.from).toEqual({ name: "Former member", kind: "former" });
+    expect(hopParticipantLabel(chain.hops[0]?.from ?? { name: "", kind: "former" })).toBe("Former member");
+    expect(hopParticipantLabel({ name: "Scout", kind: "employee" })).toBe("Scout (employee)");
     expect(chain.left).toBe(0);
   });
 

@@ -36,6 +36,7 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
   const [state, setState] = useState<ExchangeState>({ phase: "closed" });
   const latestRequest = useRef(0);
   const panelId = useId();
+  const panelRef = useRef<HTMLElement>(null);
   const open = state.phase !== "closed";
   const result = preview(delegation.result);
   const exchangeDelegation = state.phase === "ready" ? state.exchange.delegation : null;
@@ -48,8 +49,12 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
     return () => { latestRequest.current += 1; };
   }, [readExchange]);
 
+  useEffect(() => {
+    if (state.phase === "ready") panelRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [state.phase]);
+
   const toggle = async () => {
-    if (open) {
+    if (open && state.phase !== "error") {
       latestRequest.current += 1;
       setState({ phase: "closed" });
       return;
@@ -101,14 +106,14 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
         className={`${QUIET_BUTTON} mt-1 inline-flex min-h-11 items-center gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs text-[var(--fg)]`}
       >
         <MessagesSquare className="size-3.5" aria-hidden="true" />
-        {open ? "Close exchange" : "Open exchange"}
+        {state.phase === "error" ? "Try again" : open ? "Close exchange" : "Open exchange"}
       </button>
       <p role="status" className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
         {state.phase === "loading" ? "Loading exchange…" : state.phase === "unavailable" ? "This exchange isn't available to you." : ""}
       </p>
       <p role="alert" className="text-[12px] text-[var(--destructive-fg)]">{state.phase === "error" ? "The exchange couldn't be loaded. Try again." : ""}</p>
       {state.phase === "ready" ? (
-        <section id={panelId} aria-label={`Exchange between ${asker} and ${target}`} className="mt-2 border-t border-[var(--border-1)] pt-2 text-[12px]">
+        <section ref={panelRef} id={panelId} aria-label={`Exchange between ${asker} and ${target}`} className="mt-2 border-t border-[var(--border-1)] pt-2 text-[12px]">
           {state.exchange.messages.length ? (
             <ol className="flex flex-col gap-2">
               {state.exchange.messages.map((message) => (

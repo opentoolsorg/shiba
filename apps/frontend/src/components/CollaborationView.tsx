@@ -17,7 +17,7 @@ import {
 import { MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
 import { useCollaborationRoomRealtime } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
-import { chainSummary, describeHandoffChain, handoffsLeftLabel } from "./collab/handoff-chain";
+import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
 import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
 import { MessageCards } from "./collab/MessageCards";
 import { MessageList } from "./collab/MessageList";
@@ -2473,7 +2473,7 @@ function ScopedCollaborationView({
                                     {chain.earlierHopsHidden && <li className="text-[var(--ink-2)]">Earlier handoffs are not shown</li>}
                                     {chain.hops.map((hop, index) => (
                                       <li key={hop.handoffId} className="break-words">
-                                        {index + 1}. {hop.from.name} ({hop.from.kind}) → {hop.to.name} ({hop.to.kind}) · {hop.status}
+                                        {index + 1}. {hopParticipantLabel(hop.from)} → {hopParticipantLabel(hop.to)} · {hop.status}
                                       </li>
                                     ))}
                                   </ol>

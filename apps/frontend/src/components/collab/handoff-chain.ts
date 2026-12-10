@@ -19,8 +19,8 @@ export interface ChainMember {
 
 export interface ChainHop {
   handoffId: string;
-  from: { name: string; kind: "person" | "employee" };
-  to: { name: string; kind: "person" | "employee" };
+  from: { name: string; kind: "person" | "employee" | "former" };
+  to: { name: string; kind: "person" | "employee" | "former" };
   status: ChainHandoff["status"];
 }
 
@@ -32,7 +32,7 @@ export interface HandoffChain {
 
 function participant(members: readonly ChainMember[], actorId: string): ChainHop["from"] {
   const member = members.find((item) => item.actorId === actorId);
-  if (!member) return { name: "Former member", kind: "person" };
+  if (!member) return { name: "Former member", kind: "former" };
   return member.actorKind === "agent"
     ? { name: member.displayName || "Employee", kind: "employee" }
     : { name: member.displayName || member.userId, kind: "person" };
@@ -68,4 +68,8 @@ export function chainSummary(chain: HandoffChain): string {
 
 export function handoffsLeftLabel(left: number): string {
   return `${left} ${left === 1 ? "handoff" : "handoffs"} left in this room task`;
+}
+
+export function hopParticipantLabel(participant: ChainHop["from"]): string {
+  return participant.kind === "former" ? participant.name : `${participant.name} (${participant.kind})`;
 }

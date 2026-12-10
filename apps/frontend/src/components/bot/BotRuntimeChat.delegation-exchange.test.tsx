@@ -210,9 +210,22 @@ describe("BotRuntimeChat delegation exchange", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
     expect((await screen.findByRole("alert")).textContent).toContain("couldn't be loaded");
-    fireEvent.click(screen.getByRole("button", { name: "Close exchange" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open exchange" }));
+    expect(screen.queryByRole("button", { name: "Close exchange" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Research Analyst answered")).toBeTruthy();
+    expect(attempts).toBe(2);
+    expect(screen.getByRole("alert").textContent).toBe("");
+  });
+
+  it("scrolls the opened transcript into view", async () => {
+    stubFetch(() => Response.json(exchange));
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    const section = await screen.findByLabelText("Exchange between Workspace Chief and Research Analyst");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    expect(scrollIntoView.mock.instances[0]).toBe(section);
   });
 
   it("names a delegation with no inherited tools as conversation only", async () => {
