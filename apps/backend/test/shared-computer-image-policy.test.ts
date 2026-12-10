@@ -8,7 +8,7 @@ describe("dedicated offline desktop image and approved bounds", () => {
   it("pins the exact base/shim digests and a package snapshot without copying build trust or credentials", () => {
     const docker = file("../Dockerfile.computer");
     expect(docker).toContain("debian:bookworm-slim@sha256:a3bba7dc7dbcc1f37c2856c51fc9a7fac96608f50cb87b1b4e4d8b8c85ae988e");
-    expect(docker).toContain("sandbox:1.0.1@sha256:e796e813de8213fb062bba279ddeddbf61277389a2cc7b3e4620075a9188843b");
+    expect(docker).toContain("sandbox:1.0.3@sha256:fc1740c3cba26461f0ab1771287c84018ab2cca43a70ebb823087c85d780aaec");
     expect(docker).toContain("snapshot.debian.org/archive/debian/20261105T000000Z");
     expect(docker).toContain("--mount=type=secret,id=proxy_ca");
     expect(docker).not.toMatch(/COPY[^\n]*(?:proxy_ca|auth\.json|\.env|\.ssh)|ENV[^\n]*(?:TOKEN|SECRET|API_KEY)|^EXPOSE\s/m);
