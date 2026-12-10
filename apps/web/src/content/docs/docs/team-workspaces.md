@@ -40,9 +40,15 @@ Grant access to the specific member, employee, and resources needed for the job.
 
 ### Decide who can share
 
-In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. When it is off, only owners and admins can share these items with the workspace: a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403. Members see the setting but cannot change it. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. Members see the setting but cannot change it. When it is off, only owners and admins can share these items with the workspace:
 
-Today an invited member cannot write instruction skills, register MCP servers, or consent to a workspace app account in a team workspace, so those actions need an owner or admin whether this setting is on or off.
+- **Skills:** a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403.
+- **MCP servers:** a member's new server is private by default. A member's request to create a workspace-visible server, or to change an existing server to workspace visibility, returns 403 `workspace_sharing_restricted`. A member can still make their own server private.
+- **Connectors:** a member's request to share an app account with the workspace returns 403 `workspace_sharing_restricted`.
+
+Owners and admins are unaffected, and their new MCP servers stay workspace-visible by default. Turning the setting off does not unshare anything: items already shared with the workspace stay shared until their owner changes them. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+
+Today a member signed in to a team workspace cannot write instruction skills, register MCP servers, or consent to a workspace app account, so those actions need an owner or admin whether this setting is on or off. For MCP servers, the setting also applies to a team workspace API key without admin scope.
 
 ## Review work together
 

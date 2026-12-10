@@ -18,6 +18,8 @@ import { isEmployeeDelegationApproval } from "../employee-delegation-approval.js
 import { decideEmployeeActionApproval as decideApproval, getEmployeeActionApproval, listEmployeeActionApprovals } from "../employee-tool-store.js";
 import { resolveCapabilityInvocationApproval } from "../capability-invocations.js";
 import { executeApprovedExternalMcpAction } from "../external-mcp.js";
+import { membersCanShareInWorkspace } from "../governance/governance-store.js";
+import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
 
 const BUILTIN_ID = "shiba";
 const response = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
@@ -27,6 +29,16 @@ function publicExternalMcpServer<T extends { credentialRef?: string | null; endp
   const { credentialRef, endpoint, ...rest } = server;
   return { ...rest, canManage, hasCredential: credentialRef !== null && credentialRef !== undefined, ...(canManage ? { endpoint } : {}) };
 }
+/** A team workspace's "Members can share" policy binds non-managers; owners, admins and other orgs are unaffected. */
+async function mayShareWithWorkspace(ctx: V1Context): Promise<boolean> {
+  if (!ctx.principal.orgId.startsWith("team:")) return true;
+  const workspaceId = ctx.principal.orgId.slice("team:".length);
+  if (ctx.principal.scopes.includes("api:keys:admin")) return true;
+  const membership = await getTeamWorkspaceMembership(ctx.env, workspaceId, ctx.principal.principal).catch(() => null);
+  if (membership?.role === "owner" || membership?.role === "admin") return true;
+  return membersCanShareInWorkspace(ctx.env, workspaceId);
+}
+const sharingRestricted = () => response({ ok: false, error: "workspace_sharing_restricted" }, 403);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 async function body(ctx: V1Context): Promise<Record<string, unknown> | null> {
@@ -156,6 +168,8 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
       (input.visibility !== undefined && input.visibility !== "private" && input.visibility !== "workspace") ||
       (input.authMode !== undefined && input.authMode !== "oauth" && input.authMode !== "bearer_ref" && input.authMode !== "none") ||
       !validCredentialRef(input.credentialRef ?? null)) return response({ ok: false, error: "invalid_request" }, 400);
+    const mayShare = await mayShareWithWorkspace(ctx);
+    if (input.visibility === "workspace" && !mayShare) return sharingRestricted();
     try {
       const server = await createExternalMcpServer(ctx.env, { orgId: ctx.principal.orgId, ownerId: ctx.principal.principal,
         name: typeof input.name === "string" ? input.name : "",
@@ -163,7 +177,7 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
         credentialRef: (input.credentialRef ?? null) as string | null,
         catalogId: typeof input.catalogId === "string" ? input.catalogId : null,
         connectionLabel: typeof input.connectionLabel === "string" ? input.connectionLabel : null,
-        visibility: input.visibility === "private" ? "private" : "workspace",
+        visibility: input.visibility === "private" || !mayShare ? "private" : "workspace",
         authMode: input.authMode === "oauth" || input.authMode === "none" ? input.authMode : "bearer_ref",
       });
       return response({ ok: true, server }, 201);
@@ -181,12 +195,15 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
   if (!canManage && !viewerRead) return response({ ok: false, error: "mcp_server_owner_only" }, 403);
   if (action === "" && ctx.request.method === "GET") return response({ ok: true, server: publicExternalMcpServer(server, canManage) });
   if (action === "" && ctx.request.method === "PATCH") {
-    const input = await body(ctx); if (!input || !knownKeys(input, ["name", "url", "credentialRef"]) ||
+    const input = await body(ctx); if (!input || !knownKeys(input, ["name", "url", "credentialRef", "visibility"]) ||
       (input.name !== undefined && typeof input.name !== "string") || (input.url !== undefined && typeof input.url !== "string") ||
+      (input.visibility !== undefined && input.visibility !== "private" && input.visibility !== "workspace") ||
       (input.credentialRef !== undefined && !validCredentialRef(input.credentialRef))) return response({ ok: false, error: "invalid_request" }, 400);
+    if (input.visibility === "workspace" && server.visibility !== "workspace" && !await mayShareWithWorkspace(ctx)) return sharingRestricted();
     try { return response({ ok: true, server: await updateExternalMcpServer(ctx.env, { orgId: server.orgId, ownerId: server.ownerId, id,
       ...(typeof input.name === "string" ? { name: input.name } : {}), ...(typeof input.url === "string" ? { endpoint: input.url } : {}),
-      ...(input.credentialRef !== undefined ? { credentialRef: input.credentialRef as string | null } : {}) }) }); }
+      ...(input.credentialRef !== undefined ? { credentialRef: input.credentialRef as string | null } : {}),
+      ...(input.visibility === "private" || input.visibility === "workspace" ? { visibility: input.visibility } : {}) }) }); }
     catch (error) { return safeError(error); }
   }
   if (action === "" && ctx.request.method === "DELETE") { await disableExternalMcpServer(ctx.env, server); return response({ ok: true, disabled: true }); }

@@ -12,6 +12,7 @@ import {
 } from "./workspace-integrations-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
+import { membersCanShareInWorkspace } from "./governance/governance-store.js";
 
 const BASE = "/api/workspace-integrations";
 const positive = z.number().int().positive();
@@ -110,6 +111,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     return json({ ok: true, workspaceId: member.workspaceId, provider: provider.id, configured: true, featured: mergeFeaturedWithLive(result.items), ...result });
   }
   if (suffix === "/connect" && request.method === "POST") {
+    if (member.role === "member" && !await membersCanShareInWorkspace(env, member.workspaceId)) throw new WorkspaceIntegrationError("workspace_sharing_restricted", 403);
     const setupRequired = connectorProviderGate(getIntegrationProvider(env));
     if (setupRequired) return setupRequired;
     const input = await parse(request, connect), result = await createWorkspaceConnection(env, member, input.providerKey, url.origin);
