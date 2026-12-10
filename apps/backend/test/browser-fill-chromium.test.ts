@@ -4,8 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { _connectToCdpBrowser } from "@cloudflare/puppeteer/internal/cdp/BrowserConnector.js";
-import { BrowserWebSocketTransport } from "@cloudflare/puppeteer/internal/common/BrowserWebSocketTransport.js";
+import puppeteer from "@cloudflare/puppeteer";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   type BrowserSecretFillTarget,
@@ -61,8 +60,7 @@ beforeAll(async () => {
     chromeProcess?.once("error", reject);
     chromeProcess?.once("exit", () => reject(new Error(`Chromium exited early: ${stderr}`)));
   });
-  const transport = await BrowserWebSocketTransport.create(endpoint, {}, () => undefined);
-  const browser = await _connectToCdpBrowser(transport, endpoint, {}, () => undefined);
+  const browser = await puppeteer.connect({ browserWSEndpoint: endpoint });
   closeBrowser = async () => {
     await browser.close().catch(() => undefined);
     const exited = new Promise<void>((resolve) => chromeProcess?.once("exit", () => resolve()));
@@ -70,7 +68,7 @@ beforeAll(async () => {
     await exited;
     if (profileDir) rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
   };
-  newPage = () => browser.newPage() as unknown as Promise<import("@cloudflare/puppeteer").Page>;
+  newPage = () => browser.newPage();
 }, 60_000);
 
 afterAll(async () => {
