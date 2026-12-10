@@ -66,6 +66,35 @@ const SECTION_DETAIL = "mt-0.5 text-[13px] leading-5 text-[var(--muted-foregroun
 /** A provider message past this length is clamped to three lines behind a "Show full message" toggle. */
 const LONG_MESSAGE_CHARS = 280;
 
+/** These providers have a real browser sign-in page that can open as soon as Connect starts. Claude instead uses a paired CLI/setup-token lane. */
+const BROWSER_SIGN_IN_PROVIDER_IDS = new Set(["codex", "cursor", "gemini", "grok"]);
+
+function hasBrowserSignInPage(card: AcpProviderCard): boolean {
+  return card.capabilities.oauth && BROWSER_SIGN_IN_PROVIDER_IDS.has(card.id);
+}
+
+function openProviderSignInPopup(): Window | null {
+  if (typeof window === "undefined") return null;
+  const popup = window.open("", "_blank");
+  if (!popup) return null;
+  popup.opener = null;
+  try {
+    popup.document.title = "Opening provider sign-in…";
+  } catch {
+    // The popup is still usable even if the initial document cannot be titled.
+  }
+  return popup;
+}
+
+function finishProviderSignInPopup(popup: Window | null, verificationUri: string | null | undefined): void {
+  if (!popup) return;
+  if (verificationUri) {
+    popup.location.href = verificationUri;
+  } else {
+    popup.close();
+  }
+}
+
 /** What a failed provider list load tells the person, by HTTP status. */
 function providersLoadErrorMessage(status: number): string {
   if (status === 401) return "Your session has expired. Sign in again to see your providers.";
@@ -682,15 +711,26 @@ function ProviderRow({
               aria-expanded={expanded}
               aria-controls={panelId}
               disabled={busy}
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => {
+                if (expanded) {
+                  setOpen(false);
+                  return;
+                }
+                setOpen(true);
+                if (hasBrowserSignInPage(card)) onConnectOauth(card.id);
+              }}
               className={SECONDARY}
             >
               {expanded ? "Close" : "Connect"}
               <span className="sr-only"> {card.label}</span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
-              />
+              {hasBrowserSignInPage(card) && !expanded ? (
+                <ExternalLink aria-hidden="true" className="size-3.5" />
+              ) : (
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                />
+              )}
             </button>
           )}
           <Menu>
@@ -1326,9 +1366,24 @@ export function ProvidersView({
       busyAction={busyAction}
       actionError={actionError}
       onRetry={() => setAttempt((n) => n + 1)}
-      onConnectOauth={(id) =>
-        void run(id, "oauth", () => postProvider(`/api/providers/${id}/connect`, { mode: "oauth" }))
-      }
+      onConnectOauth={(id) => {
+        const popup = snapshot?.providers.some((card) => card.id === id && hasBrowserSignInPage(card))
+          ? openProviderSignInPopup()
+          : null;
+        void run(id, "oauth", async () => {
+          try {
+            const next = await postProvider(`/api/providers/${id}/connect`, { mode: "oauth" });
+            finishProviderSignInPopup(
+              popup,
+              next.providers.find((card) => card.id === id)?.connection.verificationUri,
+            );
+            return next;
+          } catch (error) {
+            popup?.close();
+            throw error;
+          }
+        });
+      }}
       onConnectSetupToken={(id) =>
         void run(id, "setup-token", () =>
           postProvider(`/api/providers/${id}/connect`, { mode: "setup-token" }),
