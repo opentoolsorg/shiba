@@ -3,6 +3,7 @@ import { addCollaborationMember, COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID, collabor
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { handlePrimaryBot } from "../src/collaboration-primary-bot-routes.js";
 import { routeUnaddressedMessage, setWorkspacePrimaryBot } from "../src/collaboration-router.js";
+import { primaryActorId } from "../src/collaboration-router-rank.js";
 import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -139,7 +140,7 @@ describe("collaboration router", () => {
     const { database, sqlite } = customAgentD1();
     const env = { AGENT_AUDIT: database } as unknown as Env;
     const workspace = await createTeamWorkspace(env, OWNER, { name: "Bots" });
-    await createCustomAgent(env, collaborationEmployeeOrgId(workspace), "fixer", {
+    const fixer = await createCustomAgent(env, collaborationEmployeeOrgId(workspace), "fixer", {
       name: "Fixer", instructions: "Fix repository issues", harness: "opencode",
     });
     sqlite.prepare(
@@ -152,7 +153,7 @@ describe("collaboration router", () => {
       body: JSON.stringify({ actorId: "agent:fixer" }),
     }), env);
     expect(put?.status).toBe(200);
-    expect(await put?.json()).toMatchObject({ actorId: "agent:fixer", source: "saved" });
+    expect(await put?.json()).toMatchObject({ actorId: `agent:${fixer.id}`, source: "saved" });
     authState.userId = "member@example.test";
     const denied = await handlePrimaryBot(new Request(`https://worker.test/api/workspaces/${workspace.workspaceId}/primary-bot`), env);
     expect(denied?.status).toBe(403);
@@ -181,5 +182,70 @@ describe("collaboration router", () => {
     }
     const saved = await handlePrimaryBot(new Request(`https://worker.test/api/workspaces/${workspace.workspaceId}/primary-bot`), env);
     expect(await saved?.json()).toMatchObject({ actorId: `agent:${active.id}`, source: "saved" });
+  });
+
+  describe("primary bot actor id form", () => {
+    const primaryUrl = (workspaceId: string) => `https://worker.test/api/workspaces/${workspaceId}/primary-bot`;
+    const readPrimary = async (env: Env, workspaceId: string) => (await handlePrimaryBot(new Request(primaryUrl(workspaceId)), env))?.json();
+
+    async function workspaceWithBot() {
+      const { database, sqlite } = customAgentD1();
+      const env = { AGENT_AUDIT: database } as unknown as Env;
+      const workspace = await createTeamWorkspace(env, OWNER, { name: "Bots" });
+      const bot = await createCustomAgent(env, collaborationEmployeeOrgId(workspace), "fixer", { name: "Fixer", instructions: "Fix repository issues", harness: "opencode" });
+      await createCustomAgent(env, collaborationEmployeeOrgId(workspace), "reviewer", { name: "Reviewer", instructions: "Review pull requests", harness: "opencode" });
+      const scope = { tenantId: COLLAB_TENANT_ID, workspaceId: workspace.workspaceId, userId: OWNER };
+      return { env, sqlite, workspace, bot, scope };
+    }
+
+    it.each(["slug", "id"] as const)("stores the profile id form when the primary is saved by %s, and reads it back unchanged", async (form) => {
+      const { env, sqlite, workspace, bot } = await workspaceWithBot();
+      const put = await handlePrimaryBot(new Request(primaryUrl(workspace.workspaceId), {
+        method: "PUT",
+        headers: { origin: "https://worker.test", "content-type": "application/json" },
+        body: JSON.stringify({ actorId: `agent:${form === "slug" ? bot.slug : bot.id}` }),
+      }), env);
+      expect(put?.status).toBe(200);
+      const stored = sqlite.prepare("SELECT actor_id FROM workspace_primary_bot WHERE workspace_id=?").get(workspace.workspaceId) as { actor_id: string };
+      expect(stored.actor_id).toBe(`agent:${bot.id}`);
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "saved" });
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "saved" });
+    });
+
+    it("reads a slug-form primary saved earlier as the profile id form, without rewriting the row", async () => {
+      const { env, sqlite, workspace, bot, scope } = await workspaceWithBot();
+      await setWorkspacePrimaryBot(env, scope, `agent:${bot.slug}`, 1);
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "saved" });
+      expect(await primaryActorId(env, scope)).toBe(`agent:${bot.id}`);
+      const stored = sqlite.prepare("SELECT actor_id FROM workspace_primary_bot WHERE workspace_id=?").get(workspace.workspaceId) as { actor_id: string };
+      expect(stored.actor_id).toBe(`agent:${bot.slug}`);
+    });
+
+    it("answers with the same form the picker offers for the default primary", async () => {
+      const { env, workspace, bot } = await workspaceWithBot();
+      expect(await readPrimary(env, workspace.workspaceId)).toEqual({ actorId: `agent:${bot.id}`, source: "default" });
+    });
+
+    it.each([
+      ["a slug-form saved primary", (bot: { slug: string; id: string }) => `agent:${bot.slug}`],
+      ["an id-form saved primary", (bot: { slug: string; id: string }) => `agent:${bot.id}`],
+    ])("still routes an unaddressed message in a room whose member rows use the profile id, with %s", async (_label, saved) => {
+      vi.stubGlobal("fetch", vi.fn(() => { throw new Error("classify must stay off"); }));
+      try {
+        const { env, scope, bot } = await workspaceWithBot();
+        await ensureCollaborationSchema(env);
+        const room = await createCollaborationRoom(env, scope, { roomId: "room_forms", title: "Forms", visibility: "private", createdAt: 1 });
+        const orgId = collaborationEmployeeOrgId(scope);
+        const reviewer = await (await import("../src/custom-agents-store.js")).getCustomAgentBySlug(env, orgId, "reviewer");
+        for (const member of [bot, reviewer]) {
+          expect(await addCollaborationMember(env, scope, room.roomId, { userId: OWNER, displayName: member?.config.name ?? "", actorId: `agent:${member?.id}`, kind: "agent", profileVersion: 1, createdAt: 2 })).toBe(true);
+        }
+        await setWorkspacePrimaryBot(env, scope, saved(bot), 3);
+        const routed = await routeUnaddressedMessage(env, scope, { roomId: room.roomId, messageId: "msg_forms", body: "hello there", now: 10 });
+        expect(routed.action).not.toBe("silent");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 });

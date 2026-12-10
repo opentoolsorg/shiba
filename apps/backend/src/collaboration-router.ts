@@ -7,7 +7,7 @@ import {
 import { AUTO_REPLY_SLOT, ackListenAllAgents, ackThreadOwner, claimReply } from "./collaboration-reply-claims.js";
 import { attachHandoffReturn } from "./collaboration-handoff-return.js";
 import { handleCollaborationMentions, parseCollaborationMentions } from "./collaboration-mentions.js";
-import { classifyRoute, loadRankedBots, primaryActorId, ROUTER_MARGIN, type RankedBot } from "./collaboration-router-rank.js";
+import { canonicalAgentActorId, classifyRoute, loadRankedBots, primaryActorId, resolvePrimary, ROUTER_MARGIN, type RankedBot } from "./collaboration-router-rank.js";
 import { filterEmployeesByAccess } from "./governance/employee-access.js";
 import { openTaskThread, postTaskReply } from "./collaboration-task-threads.js";
 import { postRoomEvent } from "./collaboration-thread-post.js";
@@ -62,14 +62,17 @@ export async function routeUnaddressedMessage(
 ): Promise<RouteResult> {
   if (parseCollaborationMentions(input.body).agents.length > 0) return SILENT;
   await ensureCoordinationSchema(env);
-  const primaryId = await primaryActorId(env, scope);
-  if (!primaryId) return SILENT;
+  const primary = await resolvePrimary(env, scope);
+  if (!primary) return SILENT;
+  const forms = [primary.actorId, ...primary.aliases];
   const member = await env.AGENT_AUDIT.prepare(
-    `SELECT user_id, display_name FROM collaboration_memberships
-     WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id=? AND status='active'`,
-  ).bind(scope.tenantId, scope.workspaceId, input.roomId, primaryId)
-    .first<{ user_id: string; display_name: string }>();
+    `SELECT user_id, display_name, actor_id FROM collaboration_memberships
+     WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id IN (${forms.map(() => "?").join(",")}) AND status='active'
+     ORDER BY CASE actor_id WHEN ? THEN 0 ELSE 1 END LIMIT 1`,
+  ).bind(scope.tenantId, scope.workspaceId, input.roomId, ...forms, primary.actorId)
+    .first<{ user_id: string; display_name: string; actor_id: string }>();
   if (!member) return SILENT;
+  const primaryId = member.actor_id;
   const ranked = await loadRankedBots(env, scope, input.roomId, input.channelKind ?? "room", input.body);
   const top = ranked[0];
   if (!top) return SILENT;
@@ -238,7 +241,7 @@ export async function getWorkspacePrimaryBot(env: Env, scope: CollaborationScope
   const saved = await env.AGENT_AUDIT.prepare(
     "SELECT actor_id FROM workspace_primary_bot WHERE tenant_id=? AND workspace_id=?",
   ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "view", (row) => row.actor_id)).length) return { actorId: saved.actor_id, source: "saved" };
+  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "view", (row) => row.actor_id)).length) return { actorId: (await canonicalAgentActorId(env, scope, saved.actor_id)).actorId, source: "saved" };
   return { actorId: await primaryActorId(env, scope), source: "default" };
 }
 

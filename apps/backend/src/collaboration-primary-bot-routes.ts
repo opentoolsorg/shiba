@@ -48,6 +48,6 @@ export async function handlePrimaryBot(request: Request, env: Env): Promise<Resp
   const orgId = collaborationEmployeeOrgId(scope);
   const profile = await getCustomAgentById(env, orgId, profileId) ?? await getCustomAgentBySlug(env, orgId, profileId);
   if (!profile) return json({ error: "Choose an active bot in this workspace." }, 404);
-  await setWorkspacePrimaryBot(env, scope, record.actorId, Date.now());
+  await setWorkspacePrimaryBot(env, scope, `agent:${profile.id}`, Date.now());
   return json(await getWorkspacePrimaryBot(env, scope));
 }

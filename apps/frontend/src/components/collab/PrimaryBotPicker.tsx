@@ -8,14 +8,14 @@ interface PrimaryBotResponse {
 
 export function PrimaryBotPicker(props: {
   workspaceId: string;
-  agents: { slug: string; name: string }[];
+  agents: { id: string; name: string }[];
 }): JSX.Element {
   return <WorkspacePrimaryBotPicker key={props.workspaceId} {...props} />;
 }
 
 function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   workspaceId: string;
-  agents: { slug: string; name: string }[];
+  agents: { id: string; name: string }[];
 }): JSX.Element {
   const [actorId, setActorId] = useState("");
   const [source, setSource] = useState<"" | "saved" | "default">("");
@@ -54,7 +54,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   }, [path, workspaceId, attempt]);
 
   const save = async (next: string) => {
-    if (!loaded || pending.current || !next || next === actorId || !agents.some((agent) => `agent:${agent.slug}` === next)) return;
+    if (!loaded || pending.current || !next || next === actorId || !agents.some((agent) => `agent:${agent.id}` === next)) return;
     pending.current = true;
     setBusy(true);
     setError("");
@@ -93,11 +93,11 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
           className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-2 text-sm text-[var(--fg)]"
         >
           <option value="" disabled>Choose an employee</option>
-          {actorId && !agents.some((agent) => `agent:${agent.slug}` === actorId) ? (
+          {actorId && !agents.some((agent) => `agent:${agent.id}` === actorId) ? (
             <option value={actorId} disabled>Current primary employee (unavailable)</option>
           ) : null}
           {agents.map((agent) => (
-            <option key={agent.slug} value={`agent:${agent.slug}`}>
+            <option key={agent.id} value={`agent:${agent.id}`}>
               {`Set ${agent.name} as primary`}
             </option>
           ))}
