@@ -67,12 +67,12 @@ async function openNoteWithMemoryShortcut() {
 
 async function editBody(text: string) {
   await act(async () => {
-    current.editor!.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }, true);
+    current.editor!.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }, { emitUpdate: true });
   });
 }
 async function typeTrigger(text: string) {
   await act(async () => {
-    current.editor!.commands.setContent("<p></p>", false);
+    current.editor!.commands.setContent("<p></p>", { emitUpdate: false });
     current.editor!.commands.focus("end");
     current.editor!.commands.insertContent({ type: "text", text });
   });
