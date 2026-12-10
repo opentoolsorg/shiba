@@ -328,7 +328,7 @@ describe("Computers list", () => {
 
   it("shows a restricted empty state when nothing is listed for an operator-only member", async () => {
     stub({
-      computers: () => new Response(null, { status: 403 }),
+      computers: () => Response.json({ code: "deployment_operator_required", error: "This feature requires a deployment operator." }, { status: 403 }),
       agents: () => Response.json({ agents: [] }),
       rooms: () => Response.json({ rooms: [] }),
     });
@@ -374,5 +374,26 @@ describe("Computers list", () => {
     render(<RemoteAccessView workspaceId={scoped.workspaceId} />);
     expect(await screen.findByLabelText("Browser profile https://a.example.com for Ada Lovelace")).toBeTruthy();
     expect(screen.getByLabelText("Browser profile https://a.example.com for grace-slug")).toBeTruthy();
+  });
+
+  it("shows an error, not the operator-only note, for a 403 that is not the app's operator denial", async () => {
+    stub({ computers: () => new Response("<html>Access denied</html>", { status: 403 }), agents: () => Response.json({ agents: [] }), rooms: () => Response.json({ rooms: [] }) });
+    render(<RemoteAccessView {...scoped} />);
+    await screen.findByText(/GET \/api\/computers failed with 403/);
+    expect(screen.queryByText(/managed by deployment operators/)).toBeNull();
+  });
+
+  it("labels paired machines as deployment-level when a workspace is selected, and not otherwise", async () => {
+    stub();
+    const scopedView = render(<RemoteAccessView {...scoped} />);
+    const row = await screen.findByLabelText("Paired computer studio-mac");
+    expect(within(row).getByText("deployment")).toBeTruthy();
+    expect(screen.getByText("Deployment computers")).toBeTruthy();
+    scopedView.unmount();
+    stub();
+    render(<RemoteAccessView />);
+    const personal = await screen.findByLabelText("Paired computer studio-mac");
+    expect(within(personal).queryByText("deployment")).toBeNull();
+    expect(screen.queryByText("Deployment computers")).toBeNull();
   });
 });

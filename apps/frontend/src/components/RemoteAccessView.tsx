@@ -16,6 +16,8 @@ import { BrowserProfileRow, SharedComputerRow, useComputerInventory } from "./Co
 import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
 const POLL_MS = 10_000;
+const OPERATOR_DENIED_CODE = "deployment_operator_required";
+const OPERATOR_DENIED_MESSAGE = "Deployment operator required.";
 
 type FleetState =
   | { kind: "loading" }
@@ -119,7 +121,13 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
     try {
       const res = await fetch("/api/computers", { cache: "no-store" });
       if (res.status === 404) return apply({ kind: "disabled" });
-      if (res.status === 403) return apply({ kind: "restricted" });
+      if (res.status === 403) {
+        const denied = (await res.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
+        if (denied?.code === OPERATOR_DENIED_CODE || denied?.error === OPERATOR_DENIED_MESSAGE) {
+          return apply({ kind: "restricted" });
+        }
+        return failed("GET /api/computers failed with 403.");
+      }
       if (!res.ok) return failed(`GET /api/computers failed with ${res.status}.`);
       const body = (await res.json()) as { computers?: ConnectedComputer[] };
       apply({ kind: "ready", computers: body.computers ?? [] });
@@ -362,6 +370,11 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
                 Paired computers are managed by deployment operators and are not listed for your account.
               </p>
             ) : null}
+            {workspaceId && computers.length > 0 ? (
+              <p role="note" className="text-xs text-[var(--muted-foreground-1)]">
+                <span className="font-semibold text-[var(--fg)]">Deployment computers</span> are paired at the deployment level, not to this workspace. The shared computers and browser profiles listed with them belong to this workspace.
+              </p>
+            ) : null}
             {fleet.kind === "error" ? <LoadErrorState message={fleet.message} onRetry={() => void load()} /> : null}
             {inventory.shared.kind === "error" ? (
               <LoadErrorState message={`Shared computers: ${inventory.shared.message}`} onRetry={inventory.reload} />
@@ -422,6 +435,7 @@ export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: strin
                       <span className="text-[12px] font-mono uppercase text-[var(--muted-foreground-1)]">{c.status}</span>
                     </div>
                     <div className="text-[12px] font-mono text-[var(--muted-foreground-1)] flex flex-wrap gap-x-3">
+                      {workspaceId ? <span>deployment</span> : null}
                       <span>{c.platform}</span>
                       <span>v{c.daemonVersion}</span>
                       <span>seen {ago(c.lastHeartbeat)}</span>
