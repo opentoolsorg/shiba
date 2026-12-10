@@ -110,6 +110,10 @@ access to both the asker and the target employee. Every refusal (other
 member, other workspace, lost access, missing or malformed id) is the same 404
 body. The child runtime object serves only `delegation:` conversations.
 
+Team employee access requires a verified workspace email. A non-email
+principal cannot match a workspace member and receives the same 404 as
+a caller with no employee access on routes that enforce this policy.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |
