@@ -1155,7 +1155,7 @@ function ScopedCustomAgentsView({
                       {workspaceId && !showArchived && (workspaceRole === "owner" || workspaceRole === "admin") ? (
                         <PrimaryBotPicker
                           workspaceId={workspaceId}
-                          agents={(agents ?? []).filter((agent) => !agent.archivedAt).map((agent) => ({ slug: agent.slug, name: agent.config.name }))}
+                          agents={(agents ?? []).filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name }))}
                         />
                       ) : null}
                       <div className="flex flex-wrap items-center gap-2">
