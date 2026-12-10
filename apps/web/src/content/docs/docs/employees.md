@@ -58,6 +58,8 @@ Each employee has one page with its own address. Select the employee's name or *
 
 On the roster, use **All departments** alongside search and the role filter. In **Profile**, **Reporting** links to the employee's manager and direct reports when you can see them in the current workspace. A person appears by their directory name when available. If a saved employee manager is archived, removed, or not visible to you, the row reads **Manager unavailable**. **Ownership** shows which workspace the employee belongs to and explains who can manage it. Reporting lines grant no access, credentials, or approval.
 
+An empty personal workspace says so: the roster and an employee link both carry a dismissible notice that the workspace has no employees yet, that you can hire one here, and that access to a shared workspace comes from the **Team** members view. Dismissing it hides it for the rest of the browser session.
+
 Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
 
 Next: [Give your first task](/docs/getting-started/) or [review threads and results](/docs/dashboard/).

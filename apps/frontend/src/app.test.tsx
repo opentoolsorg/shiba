@@ -2198,6 +2198,31 @@ describe("app Work and Threads routing", () => {
       expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       expect(calls.filter((path) => path.includes("archived=true"))).toEqual([]);
     });
+    it("explains an empty personal workspace on an unavailable employee link, and only when the workspace is empty", async () => {
+      const unknownEmployee = { ...employee, id: `cag-${"9".repeat(24)}` };
+      window.sessionStorage.clear();
+      window.history.replaceState(null, "", `/custom-agents/?employee=${unknownEmployee.id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      let roster: unknown[] = [];
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: roster });
+        return originalFetch(url, options);
+      }));
+      const view = render(<App />);
+      await screen.findByRole("region", { name: "Employee unavailable" });
+      expect(screen.getByRole("complementary", { name: "Empty personal workspace" })).toBeTruthy();
+      view.unmount();
+      roster = [employee];
+      render(<App />);
+      await screen.findByRole("region", { name: "Employee unavailable" });
+      expect(screen.queryByRole("complementary", { name: "Empty personal workspace" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
+    });
+
     it("shows a retryable failure, not unavailable, when the archived lookup fails", async () => {
       const archived = { ...employee, archivedAt: 5 };
       let archivedCalls = 0;

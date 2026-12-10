@@ -83,6 +83,7 @@ import {
 } from "./components/CustomAgentsView";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmployeePage } from "./components/employees/EmployeePage";
+import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
 import {
@@ -1804,6 +1805,12 @@ export function App(): React.JSX.Element {
       records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
+  const personalWorkspaceEmpty =
+    !teamWorkspaceId &&
+    customAgentsEnabled &&
+    !customAgentsLoading &&
+    !customAgentsError &&
+    customAgentRecords.length === 0;
   const taskConversation = useTaskConversation(mainView, employeeLinkTarget.kind);
   const taskConversationBrief = employeeLinkTarget.kind === "found"
     ? contextForEmployee(taskConversation.context, teamWorkspaceId, employeeLinkTarget.employee.id)
@@ -7341,6 +7348,7 @@ export function App(): React.JSX.Element {
                     <EmployeeLinkStatus
                       state={employeeLinkTarget.kind}
                       onRetry={archivedLookup && archivedAgents.error ? archivedAgents.refresh : refreshCustomAgents}
+                      notice={personalWorkspaceEmpty ? <EmptyPersonalWorkspaceNotice /> : undefined}
                     />
                   </div>
                 ) : (
