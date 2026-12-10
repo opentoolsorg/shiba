@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleCollaboration } from "../src/collaboration-routes.js";
+import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { collaborationEmployeeOrgId, type CollaborationScope } from "../src/collaboration-store.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
@@ -44,7 +45,11 @@ async function fixture() {
   };
   const agentRows = (roomId: string) => sqlite.prepare("SELECT actor_id FROM collaboration_memberships WHERE room_id=? AND actor_kind='agent'").all(roomId);
   const add = (roomId: string) => send(`/rooms/${roomId}/agents`, "POST", { profileId: employee.id, profileVersion: employee.version });
-  return { env, workspace, employee, grant, send, createRoom, agentRows, add };
+  const listEmployees = async () => {
+    const response = await handleCustomAgents(new Request("https://worker.test/api/custom-agents", { headers: { "X-Shiba-Workspace": workspace.workspaceId } }), env);
+    return (await response!.json()) as { agents: Array<{ id: string; access?: string }> };
+  };
+  return { env, workspace, employee, grant, send, createRoom, agentRows, add, listEmployees };
 }
 
 describe("adding an employee to a room needs chat access to that employee", () => {
@@ -92,5 +97,19 @@ describe("adding an employee to a room needs chat access to that employee", () =
     state.userId = outsider;
     expect([403, 404]).toContain((await f.add(roomId))?.status);
     expect(f.agentRows(roomId)).toEqual([]);
+  });
+
+  it("tells the picker the caller's access level for each employee, and omits an employee they cannot see", async () => {
+    const f = await fixture();
+    state.userId = member;
+    await f.grant("none");
+    expect((await f.listEmployees()).agents).toEqual([]);
+    for (const level of ["view", "chat", "manage"]) {
+      await f.grant(level);
+      expect((await f.listEmployees()).agents.map((agent) => [agent.id, agent.access])).toEqual([[f.employee.id, level]]);
+    }
+    state.userId = owner;
+    await f.grant("view");
+    expect((await f.listEmployees()).agents.map((agent) => agent.access)).toEqual(["manage"]);
   });
 });
