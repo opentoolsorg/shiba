@@ -51,7 +51,7 @@ export function EmployeeWorkSection({
     {status ? <div>
       <h3 className="text-xs font-medium">Status</h3>
       <div className="mt-1"><EmployeeStatusChip status={status} /></div>
-      <p className={`mt-1 text-xs ${MUTED}`}>{workspaceId ? "Read from this workspace's shared tasks." : "Read from this employee's threads and runs."} It says what is in progress, not whether the employee is available.</p>
+      <p className={`mt-1 text-xs ${MUTED}`}>{workspaceId ? "Read from this workspace's shared tasks." : "Read from this employee's threads."} It says what is in progress, not whether the employee is available.</p>
     </div> : null}
     {onOpenThread ? <div>
       <h3 className="text-xs font-medium">Recent threads</h3>

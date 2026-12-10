@@ -1,6 +1,5 @@
 import { agentThreads, type WebThread } from "./agent-threads";
 import type { TeamWorkItem } from "./team-work-items";
-import type { RetainedRun } from "./types";
 import { taskBelongsToEmployee } from "./employee-tasks";
 import { threadRunState, type ThreadRunState } from "./components/AgentThreadList";
 
@@ -47,7 +46,6 @@ export interface EmployeeStatusSources {
   /** Live state of the thread on screen; every other thread falls back to its stored metadata. */
   threadStates?: Record<string, ThreadRunState>;
   tasks: StatusSource<TeamWorkItem>;
-  runs: StatusSource<RetainedRun>;
 }
 
 export type EmployeeStatus =
@@ -69,19 +67,17 @@ export function employeeStatus(
   sources: EmployeeStatusSources,
 ): EmployeeStatus {
   if (employee.archivedAt !== undefined) return { kind: "archived" };
-  const states = [sources.threads, sources.tasks, sources.runs].map((source) => source.state);
+  const states = [sources.threads, sources.tasks].map((source) => source.state);
   if (states.includes("unavailable")) return { kind: "unavailable" };
   if (states.includes("loading")) return { kind: "loading" };
   const threads = sources.threads.state === "ready" ? agentThreads([...sources.threads.items], employee.id) : [];
   const tasks = sources.tasks.state === "ready" ? sources.tasks.items.filter((task) => taskBelongsToEmployee(task, employee.id)) : [];
-  const runs = sources.runs.state === "ready" ? sources.runs.items.filter((run) => run.customAgentId === employee.id) : [];
   const threadSummary = summarizeAgentStatus(threads, sources.threadStates);
   const needsYou = threadSummary.needsYou + tasks.filter((task) => task.status === "needs-approval").length;
   const working = threadSummary.working
-    + runs.filter((run) => run.status === "running").length
     + tasks.filter((task) => WORKING_TASKS.has(task.status)).length;
   if (needsYou) return { kind: "needs-you", count: needsYou };
   if (working) return { kind: "working", count: working };
-  const stamps = [...threads.map((thread) => thread.updatedAt), ...runs.map((run) => run.updatedAt), ...tasks.map((task) => task.updatedAt)];
+  const stamps = [...threads.map((thread) => thread.updatedAt), ...tasks.map((task) => task.updatedAt)];
   return { kind: "quiet", lastActiveAt: stamps.length ? Math.max(...stamps) : null };
 }

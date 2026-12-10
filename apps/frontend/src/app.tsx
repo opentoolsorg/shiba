@@ -2885,7 +2885,6 @@ export function App(): React.JSX.Element {
     tasks: sharedWork.tasks,
     tasksLoading: sharedWork.loading,
     tasksFailed: Boolean(sharedWork.error),
-    runs: retainedRuns,
   });
 
   // One synchronous guard per approvalId: duplicate clicks are inert, and the

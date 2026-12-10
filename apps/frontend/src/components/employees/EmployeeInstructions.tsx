@@ -22,7 +22,7 @@ export function EmployeeInstructions({ instructions, version, savedAt, onEdit }:
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 className="text-xs font-medium">Instructions</h3>
-        <p className={`text-[12px] ${MUTED}`}>v{version}{savedAt !== undefined ? ` · saved ${formatTimeAgo(savedAt)}` : ""}</p>
+        <p className={`text-[12px] ${MUTED}`}>Version {version}{savedAt !== undefined ? ` · updated ${formatTimeAgo(savedAt)}` : ""}</p>
       </div>
       {onEdit ? <button type="button" className={ACTION} onClick={onEdit}>Edit instructions</button> : null}
     </div>

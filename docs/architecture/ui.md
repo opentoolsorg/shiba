@@ -120,7 +120,11 @@ Chat, Edit profile and Edit avatar are header actions, so a team workspace never
 opens on a dead end. Sections: Profile (identity, instructions, boundaries), Work
 (threads, team task queue, recent work, runs, routines, outputs and memory
 links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
-authority, team access editor). The page reads the viewer's level once
+authority, team access editor).
+
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The roster card and the page header only render the result (`EmployeeStatusChip`, text plus glyph). A source that cannot be read gives "Status unavailable", never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Profile shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+
+The page reads the viewer's level once
 (`useEmployeeAccessLevel`) and a failed read is "none". `GET /api/governance/employees/:id/access` answers for an archived employee the caller may list with the same level as for an active one (writes to it still refuse archived employees); Restore appears only at manage, so
 the page depends on that read alone. An opened employee belongs
 to the scope it opened in: after a workspace switch the page shows a notice and

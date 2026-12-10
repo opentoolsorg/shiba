@@ -2252,6 +2252,62 @@ describe("app Work and Threads routing", () => {
         expect(calls.filter((call) => call.path.includes("archived=true"))).toEqual([]);
       });
     });
+    describe("employee status", () => {
+      const teamId = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+      const stubStatus = (opts: { team: boolean; sessions?: unknown[] | "fail"; tasks?: unknown[] | "fail" }) => {
+        localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+        if (opts.team) localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, teamId);
+        const originalFetch = fetch;
+        vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+          const path = String(url);
+          if (path === "/api/whoami") return Response.json(opts.team ? { agent: actor, auth: "better-auth", teamMember: true } : { agent: "owner@example.com", auth: "access" });
+          if (path === "/api/workspaces") return Response.json({ workspaces: opts.team ? [{ workspaceId: teamId, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: teamId, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] : [] });
+          if (path === `/api/workspaces/${teamId}/work`) return opts.tasks === "fail" ? new Response("down", { status: 503 }) : Response.json({ workspaceId: teamId, currentActorId: `human:${actor}`, tasks: opts.tasks ?? [], truncated: false });
+          if (path.endsWith("/access")) return Response.json({ level: "manage", grants: [] });
+          if (path === "/api/sessions" && options?.method !== "POST") return opts.sessions === "fail" ? new Response("down", { status: 503 }) : Response.json({ sessions: opts.sessions ?? [] });
+          if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+          return originalFetch(url, options);
+        }));
+      };
+      const card = async () => within(await screen.findByRole("list", { name: "Saved employees" })).getAllByRole("listitem")[0]!;
+      it("reads a personal employee's threads for the card and the page, and shows no presence claim", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Working · 1")).toBeTruthy());
+        fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
+        const page = await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        expect(within(page).getAllByText("Working · 1").length).toBeGreaterThan(0);
+        expect(within(page).queryByText(/idle|online|available for/i)).toBeNull();
+      });
+      it("says there is no active work, not idle, for a personal employee with no running thread", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "completed" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText(/^No active work · last active/)).toBeTruthy());
+      });
+      it("shows the status as unavailable, never quiet, when the thread list cannot be read", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: "fail" });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
+        expect(within(await card()).queryByText(/No active work/)).toBeNull();
+      });
+      it("reads shared tasks in a team workspace and never reads personal threads there", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        const task = (id: string, status: string) => ({ workspaceId: teamId, id, roomId: `room_${"b".repeat(24)}`, roomTitle: "Room", title: id, assigneeKind: "agent", assigneeActorId: `agent:${employee.id}`, status, updatedAt: 9 });
+        stubStatus({ team: true, tasks: [task("t-a", "needs-approval"), task("t-b", "running")], sessions: [{ id: "t1", name: "Personal", agentName: "x", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Needs you · 1")).toBeTruthy());
+        expect(within(await card()).queryByText(/Working/)).toBeNull();
+      });
+      it("shows a failed team task read as unavailable on the card", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: true, tasks: "fail" });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
+      });
+    });
     it("shows one unavailable state for an unknown id and opens no other employee", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=cag-${"0".repeat(24)}`);
       stub();
