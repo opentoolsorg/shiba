@@ -1,8 +1,8 @@
 Shiba offline shared-computer image
 
-The sandbox-shim binary is copied from the official Cloudflare Sandbox 1.0.3
-image, pinned as docker.io/cloudflare/sandbox:1.0.3 at manifest
-sha256:fc1740c3cba26461f0ab1771287c84018ab2cca43a70ebb823087c85d780aaec.
+The sandbox-shim binary is copied from the official Cloudflare Sandbox 1.0.1
+image, pinned as docker.io/cloudflare/sandbox:1.0.1 at manifest
+sha256:e796e813de8213fb062bba279ddeddbf61277389a2cc7b3e4620075a9188843b.
 Cloudflare Sandbox SDK is distributed under Apache License 2.0. The license
 is reproduced beside this notice as LICENSE-sandbox. Source and release
 history: https://github.com/cloudflare/sandbox-sdk .
