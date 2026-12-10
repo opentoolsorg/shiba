@@ -38,6 +38,9 @@ import {
   getCollaborationRoom,
   humanActorId,
   createCollaborationAgentReply,
+  deleteOwnCollaborationMessage,
+  editOwnCollaborationMessage,
+  type OwnMessageChange,
   linkCollaborationHandoffRun,
   pinCollaborationHandoffExecutor,
   listCollaborationHandoffs,
@@ -359,6 +362,21 @@ function envelopeForHandoff(row: CollaborationHandoffRow): CollaborationHandoffE
     grantedCapabilities: row.grantedCapabilities,
     ...(row.profileVersion !== null ? { profileVersion: row.profileVersion } : {}),
   };
+}
+
+const MIRROR_PROVIDER_LABEL = { slack: "Slack", teams: "Teams" } as const;
+
+function refuseOwnMessageChange(change: Extract<OwnMessageChange, { ok: false }>): Response {
+  switch (change.reason) {
+    case "not-found": return json({ error: "Message not found." }, 404);
+    case "not-author": return json({ error: "Only your own message can be changed.", code: "not-author" }, 403);
+    case "mirrored": {
+      const label = change.provider ? MIRROR_PROVIDER_LABEL[change.provider] : "another app";
+      return json({ error: `This message is mirrored from ${label}. Edit or delete it there.`, code: "mirrored", provider: change.provider ?? null }, 403);
+    }
+    case "not-editable": return json({ error: "Only plain text messages can be changed.", code: "not-editable" }, 403);
+    case "deleted": return json({ error: "This message was deleted.", code: "deleted" }, 409);
+  }
 }
 
 function invalidBody(message: string): Response {
@@ -1196,35 +1214,27 @@ export async function handleCollaboration(
       const actorId = humanActorId(scope.userId);
       const access = await authorizeRoomAction(env, scope, roomId, actorId, "message.send");
       if ("response" in access && access.response) return access.response;
-      const existing = await env.AGENT_AUDIT.prepare(
-        "SELECT * FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
-      ).bind(scope.tenantId, scope.workspaceId, roomId, messageId).first<Record<string, unknown>>();
-      if (!existing) return json({ error: "Message not found." }, 404);
-      if (String(existing.sender_user_id) !== scope.userId || String(existing.sender_kind) !== "human")
-        return json({ error: "Only your own message can be changed." }, 403);
       const now = Date.now();
+      let nextBody = "";
       if (request.method === "PATCH") {
         const body = await bodyObject(request);
         if (typeof body.body !== "string" || !body.body.trim() || body.body.length > MAX_MESSAGE_LENGTH)
           return invalidBody(`Message must be 1–${MAX_MESSAGE_LENGTH} characters.`);
-        const nextBody = body.body.trim();
-        await env.AGENT_AUDIT.prepare(
-          "UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
-        ).bind(nextBody, now, scope.tenantId, scope.workspaceId, roomId, messageId).run();
-        await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
-          tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
-          senderUserId: scope.userId, kind: "edit", body: nextBody, now,
-        }).catch(() => undefined);
-        return json({ message: { messageId, body: nextBody, editedAt: now } });
+        nextBody = body.body.trim();
       }
-      await env.AGENT_AUDIT.prepare(
-        "UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=?",
-      ).bind(now, scope.tenantId, scope.workspaceId, roomId, messageId).run();
-      await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
-        tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
-        senderUserId: scope.userId, kind: "delete", now,
-      }).catch(() => undefined);
-      return json({ deleted: true });
+      const change = request.method === "PATCH"
+        ? await editOwnCollaborationMessage(env, scope, roomId, messageId, nextBody, now)
+        : await deleteOwnCollaborationMessage(env, scope, roomId, messageId, now);
+      if (!change.ok) return refuseOwnMessageChange(change);
+      const mirror = { tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId, senderUserId: scope.userId, now };
+      if (request.method === "PATCH") {
+        await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, { ...mirror, kind: "edit", body: nextBody })
+          .catch(() => undefined);
+        return json({ message: { messageId, body: nextBody, editedAt: change.editedAt } });
+      }
+      await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, { ...mirror, kind: "delete" })
+        .catch(() => undefined);
+      return json({ deleted: true, messageId });
     }
 
     if (
