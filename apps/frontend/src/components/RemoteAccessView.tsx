@@ -11,6 +11,8 @@ import {
 } from "@shiba/shared";
 import { LoadErrorState } from "./LoadErrorState";
 import { createLatest, shouldShowConnect, useDesktopStatus } from "../desktop-status";
+import { ago } from "../computers-inventory";
+import { BrowserProfileRow, SharedComputerRow, useComputerInventory } from "./ComputerInventoryRows";
 import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogIconClose, DialogTitle } from "./ui/Dialog";
 
 const POLL_MS = 10_000;
@@ -28,14 +30,6 @@ const STATUS_DOT: Record<ComputerStatus, string> = {
   busy: "bg-amber-500 animate-pulse",
   offline: "bg-zinc-400 dark:bg-zinc-600",
 };
-
-function ago(ms: number): string {
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86_400)}d ago`;
-}
 
 function countdown(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -93,7 +87,8 @@ function PairingModal({ pairing, onClose }: { pairing: PairingTokenResponse; onC
   );
 }
 
-export function RemoteAccessView(): JSX.Element {
+export function RemoteAccessView({ workspaceId, actorId }: { workspaceId?: string; actorId?: string } = {}): JSX.Element {
+  const inventory = useComputerInventory({ workspaceId, actorId });
   const [fleet, setFleet] = useState<FleetState>({ kind: "loading" });
   const [identity, setIdentity] = useState<Identity>({ kind: "checking" });
   const [pairing, setPairing] = useState<PairingTokenResponse | null>(null);
@@ -210,6 +205,24 @@ export function RemoteAccessView(): JSX.Element {
 
   const computers = fleet.kind === "ready" ? fleet.computers : [];
   const online = computers.filter((c) => c.status !== "offline").length;
+  const sharedItems = inventory.shared.kind === "ready" ? inventory.shared.items : [];
+  const browserItems = inventory.browser.kind === "ready" ? inventory.browser.items : [];
+  const hasExtraItems = sharedItems.length + browserItems.length > 0;
+  const skipped =
+    (inventory.shared.kind === "ready" ? inventory.shared.skipped : 0) +
+    (inventory.browser.kind === "ready" ? inventory.browser.skipped : 0);
+  const inventoryLoading = inventory.shared.kind === "loading" || inventory.browser.kind === "loading";
+  const pairedSettled = fleet.kind === "ready" || fleet.kind === "disabled";
+  const showEmpty = pairedSettled && !inventoryLoading && computers.length === 0 && !hasExtraItems;
+  const showList = computers.length > 0 || hasExtraItems;
+  const onStop = async (item: Parameters<typeof inventory.stopShared>[0]) => {
+    await inventory.stopShared(item);
+    toast(`Stopped the computer in ${item.roomTitle}`);
+  };
+  const onRevoke = async (item: Parameters<typeof inventory.revokeProfile>[0]) => {
+    await inventory.revokeProfile(item);
+    toast(`Revoked ${item.origin}`);
+  };
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[var(--surface-subtle)] text-[var(--fg)]">
@@ -325,15 +338,28 @@ export function RemoteAccessView(): JSX.Element {
             <div className="flex items-center justify-between pb-1 border-b border-[var(--border-1)]">
               <h3 id="computers-heading" className="text-sm font-semibold text-[var(--fg)]">Computers</h3>
               <span className="text-xs font-mono text-[var(--muted-foreground-1)]">
-                {computers.length} paired · refreshes every {POLL_MS / 1000}s
+                {computers.length + sharedItems.length + browserItems.length} listed · paired machines refresh every {POLL_MS / 1000}s
               </span>
             </div>
 
-            {fleet.kind === "loading" ? (
+            {fleet.kind === "loading" && !hasExtraItems ? (
               <p className="text-xs text-[var(--muted-foreground-1)] py-6 text-center">Loading fleet…</p>
-            ) : fleet.kind === "error" ? (
-              <LoadErrorState message={fleet.message} onRetry={() => void load()} />
-            ) : fleet.kind === "disabled" || computers.length === 0 ? (
+            ) : null}
+            {fleet.kind === "error" ? <LoadErrorState message={fleet.message} onRetry={() => void load()} /> : null}
+            {inventory.shared.kind === "error" ? (
+              <LoadErrorState message={`Shared computers: ${inventory.shared.message}`} onRetry={inventory.reload} />
+            ) : null}
+            {inventory.browser.kind === "error" ? (
+              <LoadErrorState message={`Browser profiles: ${inventory.browser.message}`} onRetry={inventory.reload} />
+            ) : null}
+            {skipped > 0 ? (
+              <p role="status" className="text-xs text-[var(--muted-foreground-1)]">
+                {skipped} lookup{skipped === 1 ? "" : "s"} failed, so some items may be missing.{" "}
+                <button type="button" onClick={inventory.reload} className="underline">Retry</button>
+              </p>
+            ) : null}
+            {showEmpty ? (
+
               <div className="flex flex-col items-center justify-center py-10 border border-dashed border-[var(--border-1)] rounded-xl bg-[var(--card)] text-center p-6">
                 <Laptop className="size-8 text-[var(--muted-foreground-1)] mb-2" strokeWidth={1.5} />
                 <h4 className="text-sm font-semibold text-[var(--fg)]">
@@ -351,11 +377,13 @@ export function RemoteAccessView(): JSX.Element {
                   )}
                 </p>
               </div>
-            ) : (
+            ) : null}
+            {showList ? (
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {computers.map((c) => (
                   <li
                     key={c.machineId}
+                    aria-label={`Paired computer ${c.hostname}`}
                     className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4 shadow-card flex flex-col gap-2"
                   >
                     <div className="flex items-center gap-2">
@@ -394,14 +422,14 @@ export function RemoteAccessView(): JSX.Element {
                           <button
                             type="button"
                             onClick={() => setConfirmRevoke(null)}
-                            className="h-7 px-2 rounded-md text-xs border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--panel)] transition-colors"
+                            className="h-7 touch:min-h-11 px-2 rounded-md text-xs border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--panel)] transition-colors"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => void revoke(c)}
-                            className="h-7 px-2 rounded-md text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
+                            className="h-7 touch:min-h-11 px-2 rounded-md text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-colors"
                           >
                             Confirm revoke
                           </button>
@@ -410,7 +438,7 @@ export function RemoteAccessView(): JSX.Element {
                         <button
                           type="button"
                           onClick={() => setConfirmRevoke(c.machineId)}
-                          className="h-7 px-2 rounded-md text-xs text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100 transition-colors"
+                          className="h-7 touch:min-h-11 px-2 rounded-md text-xs text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:bg-red-100 transition-colors"
                         >
                           Revoke
                         </button>
@@ -418,8 +446,14 @@ export function RemoteAccessView(): JSX.Element {
                     </div>
                   </li>
                 ))}
+                {sharedItems.map((item) => (
+                  <SharedComputerRow key={item.session.id} item={item} onStop={onStop} />
+                ))}
+                {browserItems.map((item) => (
+                  <BrowserProfileRow key={`${item.employeeId}:${item.origin}`} item={item} onRevoke={onRevoke} />
+                ))}
               </ul>
-            )}
+            ) : null}
           </section>
         </div>
       </div>

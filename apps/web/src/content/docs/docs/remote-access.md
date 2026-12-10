@@ -40,6 +40,16 @@ Select **Revoke** beside it and confirm. On Shiba Desktop, **Disconnect this com
 
 Revoking access does not guarantee an active process stops immediately. Cancel and check active work before retiring the computer.
 
+## One list for every computer
+
+The Remote Access page lists everything an employee or room can use as a computer, with its state and when it was last seen or updated:
+
+- **Paired computers**: the local machines you connected above. **Revoke** removes the pairing.
+- **Shared computers**: offline desktops funded in a team room, shown inside a team workspace. **Stop** appears only for the owner or funder.
+- **Browser profiles**: the exact origins an employee holds saved cookie state for. **Revoke** removes that origin. Cookies are never shown.
+
+The page only reads and ends these items. It never starts a computer, funds one, grants a lease or sends input, and it does not change who may do any of that. A failed lookup shows its own message and a retry without hiding the other items.
+
 ## Outbound Agent Host status
 
 The newer Ed25519 outbound Agent Host control plane is present as an API/CLI-first vertical slice. The normal dashboard pairing flow documented above remains the supported operator path until phrase approval and folder selection are exposed in the dashboard. Approved Agent Host machines appear in the fleet and can be revoked there, but enrollment currently requires the operator API flow described in the setup reference.

@@ -7371,7 +7371,10 @@ export function App(): React.JSX.Element {
                 onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
-              <RemoteAccessView />
+              <RemoteAccessView
+                workspaceId={teamWorkspaceId || undefined}
+                actorId={orchestratorName?.trim().toLowerCase() || undefined}
+              />
             ) : mainView === "settings" ? (
               <SettingsPage
                 key={orchestratorName ?? "signed-out"}
