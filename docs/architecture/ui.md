@@ -106,9 +106,11 @@ grant: verified membership may select the workspace, and the employee opens only
 if it is in the roster the reader already loads. Unknown, unauthorized and
 other-workspace ids share one "Employee unavailable" state. An archived employee
 the reader may list opens read-only (Chat and edit controls absent, Restore for a
-manager); it is looked up only after the active roster misses, with the same
-workspace headers. The selector is read only on the Employees route. Opening
-pushes history; moving between sections replaces the entry, so Back returns to the
+manager; queue create, reassign and cancel are hidden); it is looked up only after
+the active roster misses, with the same workspace headers. If that lookup fails the
+link shows "Employees could not be loaded" with Try again, not "unavailable". Queue
+controls on the Work section need chat or manage access and an active employee.
+The selector is read only on the Employees route. Opening pushes history; moving between sections replaces the entry, so Back returns to the
 roster; a workspace the reader picks always wins and drops the employee (replace),
 and a link never switches into a workspace the reader may not use.
 
@@ -119,7 +121,8 @@ opens on a dead end. Sections: Profile (identity, instructions, boundaries), Wor
 (threads, team task queue, recent work, runs, routines, outputs and memory
 links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
 authority, team access editor). The page reads the viewer's level once
-(`useEmployeeAccessLevel`) and a failed read is "none". An opened employee belongs
+(`useEmployeeAccessLevel`) and a failed read is "none". `GET /api/governance/employees/:id/access` answers for an archived employee the caller may list with the same level as for an active one (writes to it still refuse archived employees); Restore appears only at manage, so
+the page depends on that read alone. An opened employee belongs
 to the scope it opened in: after a workspace switch the page shows a notice and
 reads nothing under the new workspace.
 

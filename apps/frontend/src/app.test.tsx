@@ -2173,6 +2173,85 @@ describe("app Work and Threads routing", () => {
       expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       expect(calls.filter((path) => path.includes("archived=true"))).toEqual([]);
     });
+    it("shows a retryable failure, not unavailable, when the archived lookup fails", async () => {
+      const archived = { ...employee, archivedAt: 5 };
+      let archivedCalls = 0;
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path === "/api/custom-agents?archived=true") {
+          archivedCalls += 1;
+          return archivedCalls === 1 ? new Response("down", { status: 503 }) : Response.json({ agents: [archived] });
+        }
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("heading", { name: "Employees could not be loaded" });
+      expect(screen.queryByRole("region", { name: "Employee unavailable" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
+      expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+      expect(archivedCalls).toBe(2);
+    });
+    describe("a team-only member with an archived link", () => {
+      const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+      const archived = { ...employee, archivedAt: 5 };
+      const stubMember = (level: string) => {
+        const calls: Array<{ path: string; workspace: string | null }> = [];
+        localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+        localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+        const originalFetch = fetch;
+        vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+          const path = String(url);
+          calls.push({ path, workspace: new Headers(options?.headers).get("X-Shiba-Workspace") });
+          if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+          if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+          if (path.endsWith("/access")) return Response.json({ level, grants: [] });
+          if (path === "/api/custom-agents?archived=true") return Response.json({ agents: [archived] });
+          if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+          return originalFetch(url, options);
+        }));
+        return calls;
+      };
+      it("opens a team-scoped archived link read-only, asks with the workspace header, and shows no Restore without manage access", async () => {
+        const calls = stubMember("chat");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /^Chat with / })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+        await waitFor(() => expect(calls.some((call) => call.path.endsWith("/access"))).toBe(true));
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.queryByRole("button", { name: "Restore employee" })).toBeNull();
+        const archivedCalls = calls.filter((call) => call.path.includes("archived=true"));
+        expect(archivedCalls.length).toBeGreaterThan(0);
+        expect(archivedCalls.every((call) => call.workspace === id)).toBe(true);
+      });
+      it("offers Restore on a team-scoped archived link once the access read returns manage", async () => {
+        stubMember("manage");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        const restore = await screen.findByRole("button", { name: "Restore employee" }) as HTMLButtonElement;
+        expect(restore.disabled).toBe(false);
+      });
+      it("shows only the unavailable state for a personal archived link and never asks for archived records", async () => {
+        const calls = stubMember("manage");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Employee unavailable" });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
+        expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
+        expect(calls.filter((call) => call.path.includes("archived=true"))).toEqual([]);
+      });
+    });
     it("shows one unavailable state for an unknown id and opens no other employee", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=cag-${"0".repeat(24)}`);
       stub();

@@ -133,7 +133,7 @@ function EmployeePageBody({
       <div className="flex flex-wrap gap-2">
         {onChat && !archived ? <button type="button" className={PRIMARY} disabled={!canChat || busy !== null} onClick={() => void chat()}>{busy === "chat" ? "Opening chat…" : "Chat"}<span className="sr-only"> with {config.name}</span></button> : null}
         {onEdit && !archived ? <button type="button" className={ACTION} disabled={!canManage || busy !== null} onClick={() => onEdit(employee)}>Edit profile</button> : null}
-        {archived && onRestored ? <button type="button" className={PRIMARY} disabled={!canManage || busy !== null} onClick={() => void restore()}>{busy === "restore" ? "Restoring…" : "Restore employee"}</button> : null}
+        {archived && onRestored && canManage ? <button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void restore()}>{busy === "restore" ? "Restoring…" : "Restore employee"}</button> : null}
       </div>
     </header>
     {notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null}
@@ -152,7 +152,7 @@ function EmployeePageBody({
     <div aria-label={SECTION_LABEL[section]} role="region" className="min-w-0">
       {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId} onOpenToolPolicy={onOpenToolPolicy}
         onEditInstructions={onEdit && !archived && canManage ? () => onEdit(employee) : undefined} /> : null}
-      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} status={status} readOnly={archived}
+      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} status={status} readOnly={archived || !canChat}
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
         sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}
         runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}
