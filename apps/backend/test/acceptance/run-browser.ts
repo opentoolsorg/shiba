@@ -185,7 +185,7 @@ try {
   varsOwned = true;
 
   const packageManager = "corepack";
-  const packageManagerPrefix = ["pnpm@10.34.4"];
+  const packageManagerPrefix = ["pnpm@12.28.0"];
   const ciEnv = {
     ...process.env,
     CI: "true",

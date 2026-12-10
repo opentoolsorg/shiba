@@ -19,7 +19,7 @@ Shiba is not an offline inference package: it does not ship model weights or a l
 
 | Requirement | Why |
 | --- | --- |
-| **Node.js 22.23.4+** and **pnpm 10+** | Monorepo toolchain (`package.json` `engines`) |
+| **Node.js 22.23.4+** and **pnpm 12+** | Monorepo toolchain (`package.json` `engines`) |
 | **Workers Paid** plan | Containers, Durable Objects, and Sandbox usage |
 | **Cloudflare products enabled** | Workers, Durable Objects, **Containers**, Workers AI, KV, R2, D1, Vectorize, Browser Rendering (optional screenshots), Email Sending (optional mailbox) |
 

@@ -1,7 +1,5 @@
-# Overrides live in package.json -> pnpm.overrides: when a root package.json
-# declares pnpm.overrides, pnpm 10 ignores this file's `overrides:` map entirely
-# (the prior `chat: 4.40.0` entry here was silently dead). Keep all overrides in
-# one place to avoid the shadowing.
+# Overrides, build-script approvals and every other pnpm setting live in this
+# file: pnpm 11+ no longer reads the `pnpm` field of package.json.
 #
 # E1: @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 — drops the
 # extract-zip@2.0.1 (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3; unpatched
@@ -38,6 +36,23 @@
 # z.function() schemas run first, so the Worker fails to boot with
 # "Class is not a constructor". A separate copy keeps the bundle shape main has.
 
+overrides:
+  "jiti": "2.7.0"
+  "chat": "4.40.0"
+  "@cloudflare/puppeteer>@puppeteer/browsers": "3.2.2"
+  "http-cache-semantics": "4.3.0"
+  "@modelcontextprotocol/server": "2.3.1"
+  "@modelcontextprotocol/client": "2.3.1"
+  "@modelcontextprotocol/sdk": "1.32.2"
+  "hono": "^4.13.16"
+  "@hono/node-server@1": "^1.19.18"
+  "@modelcontextprotocol/sdk>@hono/node-server": "^2.1.6"
+  "lodash": "^4.18.0"
+  "valibot": "^1.4.2"
+  "miniflare>undici": "7.30.2"
+  "miniflare>sharp": "0.35.5"
+  "@cloudflare/sandbox>zod": "4.6.6"
+
 packages:
   - apps/*
   - packages/*
@@ -64,12 +79,13 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@shiba/*"
 
-onlyBuiltDependencies:
-  - "@mongodb-js/zstd"
-  - core-js-pure
-  - electron
-  - esbuild
-  - workerd
+allowBuilds:
+  "@mongodb-js/zstd": true
+  "core-js-pure": true
+  "electron": true
+  "esbuild": true
+  "workerd": true
+  "electron-winstaller": false
 
 # E3: node-liblzma is an OPTIONAL dep of just-bash (via @cloudflare/think) and
 # carries LGPL-3.0 — outside the repo's MIT/Apache/BSD/ISC bar. It only serves

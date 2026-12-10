@@ -340,7 +340,7 @@ async function preparePnpm(
     return { command: "pnpm", env: childEnv() };
   }
   throw new InstallerError(
-    "corepack/pnpm is required; install Node.js with Corepack or pnpm 10+",
+    "corepack/pnpm is required; install Node.js with Corepack or pnpm 12+",
     "pnpm",
   );
 }

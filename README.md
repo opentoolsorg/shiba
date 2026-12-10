@@ -123,7 +123,7 @@ Plan features such as starter credits, shared workspace plan credits, rollover r
 
 ## Local quickstart
 
-Requirements: Node.js **22.23.4+**, pnpm **10.0.0+**, and a running Docker engine for sandbox containers.
+Requirements: Node.js **22.23.4+**, pnpm **12+**, and a running Docker engine for sandbox containers.
 
 ```sh
 pnpm install
