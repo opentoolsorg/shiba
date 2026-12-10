@@ -1720,18 +1720,22 @@ export async function cancelCreatedCollaborationHandoff(
   return Number(result?.meta?.changes ?? 0) > 0;
 }
 
-export type OwnMessageChangeRefusal = "not-found" | "not-author" | "not-editable" | "mirrored" | "deleted";
+export type OwnMessageChangeRefusal = "not-found" | "not-author" | "not-text" | "not-editable" | "mirrored" | "deleted";
 
 export type OwnMessageChange =
   | { ok: true; messageId: string; body: string; editedAt: number | null }
   | { ok: false; reason: OwnMessageChangeRefusal; provider?: MirroredProvider };
 
-/** Every condition lives in the UPDATE so a removed member or a racing delete can never write. */
-function ownMessageWriteGuard(scope: CollaborationScope): string {
+/**
+ * Every condition lives in the UPDATE so a removed member or a racing delete can never write.
+ * Editing rewrites the visible text, so it stays limited to plain text. Deleting withholds the
+ * body whatever the kind, so an author keeps control of a message they sent with an attachment.
+ */
+function ownMessageWriteGuard(scope: CollaborationScope, change: "edit" | "delete"): string {
   return `tenant_id=? AND workspace_id=? AND room_id=? AND message_id=? AND deleted_at IS NULL
     AND sender_user_id=? AND sender_actor_id=? AND sender_kind='human'
     AND source_run_id IS NULL AND source_handoff_id IS NULL AND source_artifact_refs_json IS NULL
-    AND (message_kind IS NULL OR message_kind='text')
+    ${change === "edit" ? "AND (message_kind IS NULL OR message_kind='text')" : ""}
     AND ${MIRRORED_PROVIDER_SQL} IS NULL
     AND EXISTS (SELECT 1 FROM collaboration_memberships m WHERE m.tenant_id=collaboration_messages.tenant_id
       AND m.workspace_id=collaboration_messages.workspace_id AND m.room_id=collaboration_messages.room_id
@@ -1748,6 +1752,7 @@ async function diagnoseOwnMessageChange(
   scope: CollaborationScope,
   roomId: string,
   messageId: string,
+  change: "edit" | "delete",
 ): Promise<OwnMessageChange> {
   const row = await env.AGENT_AUDIT.prepare(
     `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider FROM collaboration_messages
@@ -1759,6 +1764,8 @@ async function diagnoseOwnMessageChange(
   if (row.sender_user_id !== scope.userId || row.sender_actor_id !== humanActorId(scope.userId) || row.sender_kind !== "human")
     return { ok: false, reason: "not-author" };
   if (typeof row.deleted_at === "number") return { ok: false, reason: "deleted" };
+  if (change === "edit" && typeof row.message_kind === "string" && row.message_kind !== "text")
+    return { ok: false, reason: "not-text" };
   return { ok: false, reason: "not-editable" };
 }
 
@@ -1773,14 +1780,14 @@ export async function editOwnCollaborationMessage(
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
   const updated = await env.AGENT_AUDIT.prepare(
-    `UPDATE collaboration_messages SET body=?, edited_at=?, version=version+1 WHERE ${ownMessageWriteGuard(scope)} AND body<>?`,
+    `UPDATE collaboration_messages SET body=?, edited_at=?, version=version+1 WHERE ${ownMessageWriteGuard(scope, "edit")} AND body<>?`,
   ).bind(body, now, ...ownMessageGuardBindings(scope, roomId, messageId), body).run();
   if (updated.meta?.changes === 1) return { ok: true, messageId, body, editedAt: now };
   const unchanged = await env.AGENT_AUDIT.prepare(
-    `SELECT edited_at FROM collaboration_messages WHERE ${ownMessageWriteGuard(scope)} AND body=?`,
+    `SELECT edited_at FROM collaboration_messages WHERE ${ownMessageWriteGuard(scope, "edit")} AND body=?`,
   ).bind(...ownMessageGuardBindings(scope, roomId, messageId), body).first<{ edited_at: number | null }>();
   if (unchanged) return { ok: true, messageId, body, editedAt: unchanged.edited_at };
-  return diagnoseOwnMessageChange(env, scope, roomId, messageId);
+  return diagnoseOwnMessageChange(env, scope, roomId, messageId, "edit");
 }
 
 export async function deleteOwnCollaborationMessage(
@@ -1793,7 +1800,7 @@ export async function deleteOwnCollaborationMessage(
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
   const deleted = await env.AGENT_AUDIT.prepare(
-    `UPDATE collaboration_messages SET body='', payload_json=NULL, deleted_at=?, version=version+1 WHERE ${ownMessageWriteGuard(scope)}`,
+    `UPDATE collaboration_messages SET body='', payload_json=NULL, deleted_at=?, version=version+1 WHERE ${ownMessageWriteGuard(scope, "delete")}`,
   ).bind(now, ...ownMessageGuardBindings(scope, roomId, messageId)).run();
   if (deleted.meta?.changes === 1) {
     await env.AGENT_AUDIT.prepare(
@@ -1801,7 +1808,7 @@ export async function deleteOwnCollaborationMessage(
     ).bind(now, scope.tenantId, scope.workspaceId, roomId, messageId).run();
     return { ok: true, messageId, body: "", editedAt: null };
   }
-  const diagnosis = await diagnoseOwnMessageChange(env, scope, roomId, messageId);
+  const diagnosis = await diagnoseOwnMessageChange(env, scope, roomId, messageId, "delete");
   if (!diagnosis.ok && diagnosis.reason === "deleted") return { ok: true, messageId, body: "", editedAt: null };
   return diagnosis;
 }
