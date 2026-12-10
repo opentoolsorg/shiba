@@ -570,6 +570,25 @@ describe("workspace-visible external MCP servers", () => {
     expect(ownerView).not.toHaveProperty("credentialRef");
   });
 
+  it("shows a teammate only the grants held by their own principal", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const host = { ...owner, orgId: "self-hosted" }, mate = { ...teammate, orgId: "self-hosted" }, other = { ...teammate, principal: "third@example.test", orgId: "self-hosted" };
+    const created = await api(env, "", "POST", { name: "Granted", transport: "streamable_http", url: endpoint, credentialRef: null }, host);
+    const server = (await created!.json() as { server: { id: string } }).server;
+    await api(env, `/${server.id}/discover`, "POST", {}, host);
+    const tool = ((await (await api(env, `/${server.id}/tools`, "GET", undefined, host))!.json()) as { tools: Array<{ id: string; schemaVersion: string }> }).tools[0]!;
+    await api(env, `/${server.id}/tools/${tool.id}/review`, "POST", { effect: "read", schemaVersion: tool.schemaVersion }, host);
+    await api(env, `/${server.id}/tools/${tool.id}/enable`, "POST", { schemaVersion: tool.schemaVersion }, host);
+    for (const principal of ["assistant-agent", mate.principal]) {
+      await createToken(env, principal, ["mcp:external"]);
+      expect((await api(env, `/${server.id}/tools/${tool.id}/grant`, "POST", { principal, enabled: true }, host))?.status).toBe(200);
+    }
+    const access = async (who: typeof host) => ((await (await api(env, `/${server.id}/tools`, "GET", undefined, who))!.json()) as { access: Array<{ principal: string }> }).access.map((grant) => grant.principal);
+    expect(await access(host)).toEqual(["assistant-agent", mate.principal]);
+    expect(await access(mate)).toEqual([mate.principal]);
+    expect(await access(other)).toEqual([]);
+  });
+
   it("keeps connection, review, grants, approvals and disable with the owner", async () => {
     const { env } = environment(); const fixture = mockMcp(); vi.stubGlobal("fetch", fixture.fetchMock);
     const { server, tool } = await enabledServer(env);
