@@ -95,8 +95,11 @@ async function main(): Promise<void> {
   child.stdout?.on("data", record);
   child.stderr?.on("data", record);
   const state: { exited: { code: number | null; signal: string | null } | null } = { exited: null };
-  child.on("exit", (code: number | null, signal: string | null) => {
-    state.exited = { code, signal };
+  const exited = new Promise<void>((resolve) => {
+    child.on("exit", (code: number | null, signal: string | null) => {
+      state.exited = { code, signal };
+      resolve();
+    });
   });
 
   const deadline = Date.now() + timeoutMs;
@@ -120,8 +123,17 @@ async function main(): Promise<void> {
       `The packaged app opened no window within ${timeoutMs}ms.\n${output.join("")}`,
     );
   } finally {
-    child.kill("SIGKILL");
-    rmSync(userData, { recursive: true, force: true });
+    // Electron keeps writing to the profile until the process is really gone, and
+    // a directory removed mid-exit fails with ENOTEMPTY. Own the shutdown: wait for
+    // the exit, then retry the removal so a lingering helper cannot fail the gate.
+    if (!state.exited) child.kill("SIGKILL");
+    await exited;
+    try {
+      rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+      // A throwaway profile left behind must not decide whether the app launched.
+      console.error(`Could not remove ${userData}: ${(error as Error).message}`);
+    }
   }
 }
 
