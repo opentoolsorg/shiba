@@ -37,7 +37,7 @@
 # copy, esbuild lazily initializes zod/v4/mini and sandbox's top-level
 # z.function() schemas run first, so the Worker fails to boot with
 # "Class is not a constructor". A separate copy keeps the bundle shape main has.
-# E10: app-builder-lib>tar@8.1.5 — electron-builder 26.18.1 still declares
+# E11: app-builder-lib>tar@8.1.5 — electron-builder 26.18.1 still declares
 # tar ^7.5.7, which sits inside the vulnerable <8.0.0 range of the tar
 # advisories. app-builder-lib only calls tar.create (targets/archive.js) and
 # tar.extract (util/electronGet.js), both unchanged in tar 8 and loaded through
