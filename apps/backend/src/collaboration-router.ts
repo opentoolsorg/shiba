@@ -7,8 +7,7 @@ import {
 import { AUTO_REPLY_SLOT, ackListenAllAgents, ackThreadOwner, claimReply } from "./collaboration-reply-claims.js";
 import { attachHandoffReturn } from "./collaboration-handoff-return.js";
 import { handleCollaborationMentions, parseCollaborationMentions } from "./collaboration-mentions.js";
-import { canonicalAgentActorId, classifyRoute, loadRankedBots, primaryActorId, resolvePrimary, ROUTER_MARGIN, type RankedBot } from "./collaboration-router-rank.js";
-import { filterEmployeesByAccess } from "./governance/employee-access.js";
+import { classifyRoute, loadRankedBots, resolvePrimary, ROUTER_MARGIN, type RankedBot } from "./collaboration-router-rank.js";
 import { openTaskThread, postTaskReply } from "./collaboration-task-threads.js";
 import { postRoomEvent } from "./collaboration-thread-post.js";
 import { ensureCoordinationSchema } from "./coordination-schema.js";
@@ -237,12 +236,8 @@ export async function coordinateHumanMessage(
 }
 
 export async function getWorkspacePrimaryBot(env: Env, scope: CollaborationScope): Promise<{ actorId: string | null; source: "saved" | "default" }> {
-  await ensureCoordinationSchema(env);
-  const saved = await env.AGENT_AUDIT.prepare(
-    "SELECT actor_id FROM workspace_primary_bot WHERE tenant_id=? AND workspace_id=?",
-  ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "view", (row) => row.actor_id)).length) return { actorId: (await canonicalAgentActorId(env, scope, saved.actor_id)).actorId, source: "saved" };
-  return { actorId: await primaryActorId(env, scope), source: "default" };
+  const primary = await resolvePrimary(env, scope, "view");
+  return { actorId: primary?.actorId ?? null, source: primary?.source ?? "default" };
 }
 
 export async function setWorkspacePrimaryBot(env: Env, scope: CollaborationScope, actorId: string, updatedAt: number): Promise<void> {

@@ -13,7 +13,7 @@ import { verifyToken } from "../src/agent-tokens.js";
 import { addCollaborationMember, COLLAB_TENANT_ID, createCollaborationRoom, ensureCollaborationSchema, listCollaborationMemberships } from "../src/collaboration-store.js";
 import { coordinateHumanMessage, setWorkspacePrimaryBot } from "../src/collaboration-router.js";
 import { ackListenAllAgents, ackThreadOwner } from "../src/collaboration-reply-claims.js";
-import { loadRankedBots, primaryActorId } from "../src/collaboration-router-rank.js";
+import { loadRankedBots, resolvePrimary } from "../src/collaboration-router-rank.js";
 import { listPaletteBots, searchPaletteBots } from "../src/palette-store.js";
 import { handleCustomAgents } from "../src/custom-agents-routes.js";
 import { handleWebSessions } from "../src/sessions-routes.js";
@@ -216,7 +216,7 @@ describe("employee access", () => {
     expect(await filterEmployeesByAccess(env, posting, items, "chat", (id) => id)).toEqual([allowed.id]);
     expect(await resolveEmployeeAccess(env, workspaceId, employee.slug, member)).toBe("none");
     expect((await loadRankedBots(env, posting, room.roomId, "channel", "Finance tasks")).map((bot) => bot.actorId)).toEqual(["agent:engineer"]);
-    expect(await primaryActorId(env, posting)).toBe(`agent:${allowed.id}`);
+    expect((await resolvePrimary(env, posting))?.actorId).toBe(`agent:${allowed.id}`);
     const members = await listCollaborationMemberships(env, posting, room.roomId);
     expect(members.filter((row) => row.actorKind === "agent").map((row) => row.actorId)).toEqual(["agent:engineer"]);
     expect((await listPaletteBots(env, workspaceId, `team:${workspaceId}`, member)).map((bot) => bot.agentId)).toEqual([allowed.id]);
