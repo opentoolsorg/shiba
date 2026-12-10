@@ -45,33 +45,39 @@ export function OwnMessageActions({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   disabled: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }): JSX.Element {
   return (
     <>
-      <span className="hidden sm:contents">
-        <ToolbarControlButton disabled={disabled} onClick={onEdit} aria-label="Edit message" className="min-h-11 px-2 text-[12px] underline disabled:opacity-50">
-          Edit
-        </ToolbarControlButton>
-        <ToolbarControlButton disabled={disabled} onClick={onDelete} aria-label="Delete message" className="min-h-11 px-2 text-[12px] underline disabled:opacity-50">
-          Delete
-        </ToolbarControlButton>
-      </span>
+      {onEdit ? (
+        <span className="hidden sm:contents">
+          <ToolbarControlButton disabled={disabled} onClick={onEdit} aria-label="Edit message" className="min-h-11 px-2 text-[12px] underline disabled:opacity-50">
+            Edit
+          </ToolbarControlButton>
+        </span>
+      ) : null}
+      {onDelete ? (
+        <span className="hidden sm:contents">
+          <ToolbarControlButton disabled={disabled} onClick={onDelete} aria-label="Delete message" className="min-h-11 px-2 text-[12px] underline disabled:opacity-50">
+            Delete
+          </ToolbarControlButton>
+        </span>
+      ) : null}
       <span className="contents sm:hidden">
-      <Menu open={open} onOpenChange={onOpenChange}>
-        <MenuTrigger
-          aria-label="More actions for your message"
-          disabled={disabled}
-          className="inline-flex size-11 items-center justify-center text-[var(--ink-2)] disabled:opacity-50"
-        >
-          <MoreHorizontal aria-hidden="true" size={16} />
-        </MenuTrigger>
-        <MenuContent align="end" aria-label="Your message actions" className="w-48 text-sm">
-          <MenuItem value="edit" onSelect={onEdit}>Edit message</MenuItem>
-          <MenuItem value="delete" destructive onSelect={onDelete}>Delete message</MenuItem>
-        </MenuContent>
-      </Menu>
+        <Menu open={open} onOpenChange={onOpenChange}>
+          <MenuTrigger
+            aria-label="More actions for your message"
+            disabled={disabled}
+            className="inline-flex size-11 items-center justify-center text-[var(--ink-2)] disabled:opacity-50"
+          >
+            <MoreHorizontal aria-hidden="true" size={16} />
+          </MenuTrigger>
+          <MenuContent align="end" aria-label="Your message actions" className="w-48 text-sm">
+            {onEdit ? <MenuItem value="edit" onSelect={onEdit}>Edit message</MenuItem> : null}
+            {onDelete ? <MenuItem value="delete" destructive onSelect={onDelete}>Delete message</MenuItem> : null}
+          </MenuContent>
+        </Menu>
       </span>
     </>
   );

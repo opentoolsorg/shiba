@@ -56,6 +56,17 @@ describe("room message edit and delete", () => {
     expect(within(row("from peer")).queryByRole("button", { name: "More actions for your message" })).toBeNull();
   });
 
+  it("keeps Delete on an own message with an attachment and drops Edit on a card", async () => {
+    const attachment = { attachmentId: "a1", direction: "outbound", fileName: "plan.md", mime: "text/markdown", sizeBytes: 12, status: "mirrored", downloadUrl: "/api/x" };
+    const card = { ...own, messageId: "m-card", body: "Handoff to Fixer", messageKind: "handoff" };
+    mount({ messages: [{ ...own, body: "with file", attachments: [attachment] }, card] });
+    await screen.findByText("with file");
+    expect(within(row("with file")).getByRole("button", { name: "Delete message" })).toBeTruthy();
+    expect(within(row("with file")).getByRole("button", { name: "Edit message" })).toBeTruthy();
+    expect(within(row("Handoff to Fixer")).getByRole("button", { name: "Delete message" })).toBeTruthy();
+    expect(within(row("Handoff to Fixer")).queryByRole("button", { name: "Edit message" })).toBeNull();
+  });
+
   it("says mirrored messages can't be changed here and offers no actions", async () => {
     mount({ messages: [{ ...own, messageId: "m-mirror", body: "from slack", mirroredFrom: "slack" }] });
     await screen.findByText("from slack");

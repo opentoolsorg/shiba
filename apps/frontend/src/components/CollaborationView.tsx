@@ -1155,7 +1155,7 @@ function ScopedCollaborationView({
 
   const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
 
-  const mutate = async (operation: () => Promise<unknown>, onFailure?: (cause: unknown) => boolean) => {
+  const mutate = async (operation: () => Promise<unknown>, onFailure?: (cause: unknown) => boolean | string | null) => {
     const operationRoomId = activeRoomId;
     setBusy(true);
     setError("");
@@ -1163,8 +1163,15 @@ function ScopedCollaborationView({
       await operation();
       if (activeRoomRef.current === operationRoomId) await refresh(operationRoomId);
     } catch (cause) {
-      if (activeRoomRef.current !== operationRoomId || onFailure?.(cause)) return;
-      if (isMembershipLost(cause)) {
+      if (activeRoomRef.current !== operationRoomId) return;
+      const refused = onFailure?.(cause) ?? false;
+      // A returned message is shown as-is; `true` means the handler already reported it.
+      if (typeof refused === "string") {
+        setError(refused);
+        setRetryableError(false);
+      } else if (refused) {
+        return;
+      } else if (isMembershipLost(cause)) {
         loseRoomAccess(operationRoomId);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -1363,7 +1370,7 @@ function ScopedCollaborationView({
     }, messageChangeRefusal);
   };
 
-  const canChangeMessage = (item: Message) =>
+  const ownsMessage = (item: Message) =>
     Boolean(detail) &&
     item.senderKind === "human" &&
     item.senderUserId === detail?.currentUserId &&
@@ -1372,8 +1379,15 @@ function ScopedCollaborationView({
     !item.sourceSlackEventId &&
     !item.sourceRunId &&
     !item.sourceHandoffId &&
-    (!item.messageKind || item.messageKind === "text") &&
     !pendingMessages.some((pending) => pending.messageId === item.messageId);
+
+  /** Withdrawing a message the author sent, attachment or not, stays with the author. */
+  const canDeleteMessage = (item: Message) => ownsMessage(item);
+
+  /** Rewriting visible text stays on plain text; cards and results are not editable. */
+  const canEditMessage = (item: Message) => ownsMessage(item) && (!item.messageKind || item.messageKind === "text");
+
+  const canChangeMessage = (item: Message) => canEditMessage(item) || canDeleteMessage(item);
 
   const followMessageThread = (messageId: string) => {
     if (!activeRoomId) return;
@@ -1861,8 +1875,8 @@ function ScopedCollaborationView({
                                   open={actionsMenuId === item.messageId}
                                   onOpenChange={(open) => setActionsMenuId(open ? item.messageId : null)}
                                   disabled={busy}
-                                  onEdit={() => startEditingMessage(item)}
-                                  onDelete={() => void deleteOwnMessage(item.messageId)}
+                                  onEdit={canEditMessage(item) ? () => startEditingMessage(item) : undefined}
+                                  onDelete={canDeleteMessage(item) ? () => void deleteOwnMessage(item.messageId) : undefined}
                                 />
                               ) : null}
                             </ToolbarRoot>

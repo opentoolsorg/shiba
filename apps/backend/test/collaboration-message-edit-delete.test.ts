@@ -230,16 +230,26 @@ describe("editing and deleting your own room messages", () => {
     expect((await f.detail()).messages.find((m) => m.messageId === id)?.mirroredFrom).toBeUndefined();
   });
 
-  it("never lets a member edit or delete cards, run results, handoffs or shared artifacts", async () => {
+  it("keeps edit on plain text but still lets the author withdraw a card they posted", async () => {
     const f = await fixture();
     f.insertForeign("card_1", OWNER, "handoff");
+    const edit = await f.send(OWNER, `/rooms/${f.roomId}/messages/card_1`, "PATCH", { body: "rewrite" });
+    expect(edit.status).toBe(403);
+    expect(((await edit.json()) as { error: string }).error).toMatch(/only plain text/i);
+    const removed = await f.send(OWNER, `/rooms/${f.roomId}/messages/card_1`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(f.row("card_1")).toMatchObject({ body: "", deleted_at: expect.any(Number) as unknown as number });
+  });
+
+  it("never lets a member edit or delete run results, handoffs or shared artifacts", async () => {
+    const f = await fixture();
     f.insertForeign("run_1", OWNER);
     f.sqlite.prepare("UPDATE collaboration_messages SET source_run_id='run_x' WHERE message_id='run_1'").run();
     f.insertForeign("handoff_msg", OWNER);
     f.sqlite.prepare("UPDATE collaboration_messages SET source_handoff_id='h_x' WHERE message_id='handoff_msg'").run();
     f.insertForeign("artifact_1", OWNER);
     f.sqlite.prepare("UPDATE collaboration_messages SET source_artifact_refs_json='[{\"index\":0,\"path\":\"out/a.md\"}]' WHERE message_id='artifact_1'").run();
-    for (const id of ["card_1", "run_1", "handoff_msg", "artifact_1"]) {
+    for (const id of ["run_1", "handoff_msg", "artifact_1"]) {
       for (const method of ["PATCH", "DELETE"]) {
         const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, method, method === "PATCH" ? { body: "rewrite" } : undefined);
         expect(response.status).toBe(403);

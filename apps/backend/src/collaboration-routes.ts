@@ -374,7 +374,8 @@ function refuseOwnMessageChange(change: Extract<OwnMessageChange, { ok: false }>
       const label = change.provider ? MIRROR_PROVIDER_LABEL[change.provider] : "another app";
       return json({ error: `This message is mirrored from ${label}. Edit or delete it there.`, code: "mirrored", provider: change.provider ?? null }, 403);
     }
-    case "not-editable": return json({ error: "Only plain text messages can be changed.", code: "not-editable" }, 403);
+    case "not-text": return json({ error: "Only plain text messages can be edited.", code: "not-editable" }, 403);
+    case "not-editable": return json({ error: "Cards, run results and shared artifacts can't be changed here.", code: "not-editable" }, 403);
     case "deleted": return json({ error: "This message was deleted.", code: "deleted" }, 409);
   }
 }
