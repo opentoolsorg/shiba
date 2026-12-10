@@ -75,3 +75,5 @@ To add a screenshot, press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take
 Shiba records audio and captures the screen only when you use one of these controls. On macOS, the system asks once for microphone access and once for Screen Recording access. If you turned Screen Recording off, turn Shiba back on in **System Settings > Privacy & Security > Screen & System Audio Recording**, then quit and reopen Shiba.
 
 If another app already uses one of these shortcuts, the shortcut does not work in Shiba, but the tray and menu items still do.
+
+For installation, sign-in, pairing this computer, the tray, and local runs, see [Desktop app](/docs/desktop/).

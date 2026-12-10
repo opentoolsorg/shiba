@@ -96,6 +96,7 @@ Below the status, the menu offers:
 
 - **Harnesses** when the daemon reports them. A harness listed as `agy (listed only)` is detected but cannot run locally.
 - **Open Shiba** and **Approvals**.
+- **Quick Panel**, **Dictate**, and **Take Screenshot…**, each with its keyboard shortcut shown beside it.
 - **Retry** after a conflict or a crash.
 - **Disconnect this computer** while connected, or **Connect this computer…** to open Remote Access.
 - **Notifications** and **Start at login**, both on by default.
@@ -114,6 +115,34 @@ An approval that needs you appears as **Approval needed**. The app checks for ap
 A finished local run appears as **Local run finished**, with a second message, **Local run couldn't report its result**, when the server rejects the result. A click opens Settings → Activity.
 
 Notifications never include repository names.
+
+## Send a message with the quick panel
+
+The quick panel is a small window that stays on top of other windows and posts one message to a team workspace's group chat without opening the dashboard.
+
+Press **Ctrl+Shift+Space** (**⌘⇧Space** on macOS), or select **Quick Panel** in the tray or in **File**. Choose the workspace and the group chat, type a message, then press **Enter** or select **Send**. Select **Attach file** to add a file and **Screenshot** to capture the screen. The panel remembers the last group chat you used in each workspace. **Esc** stops a recording in progress, and hides the panel when nothing is recording.
+
+The panel sends only to team workspace group chats. An account with no team workspace sees "The quick panel sends to a team chat" and an **Open Shiba** button instead of the composer. Until you type something, an attachment alone cannot be sent, and the panel shows "Write a message to send with the attachment." Sending a message starts no employee run and needs no approval.
+
+## Dictate a message
+
+Press **Alt+Shift+D** (**⌥⇧D** on macOS), or select **Dictate** in the tray, in **File**, or in the quick panel. The panel opens and starts recording; a status line reads "Listening… press the dictation shortcut or Stop when you are done." Press the shortcut again, select the **Stop dictation** button, or press **Esc** to finish. The app uploads the recording to your Shiba server, which transcribes it and puts the text in the message box. Edit the transcript before you send it.
+
+The recording goes to `/api/voice/transcribe` on your server, which uses a Workers AI speech-to-text model. A recording is limited to 25 MB and a failed transcription says why. Shiba records only while you have started dictation, and a recording stops when the panel is hidden. macOS asks once for microphone access.
+
+## Capture a screenshot
+
+Press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take Screenshot…** in the tray or in **File**, or select **Screenshot** in the quick panel or in a group chat's message box. A capture overlay covers the screen:
+
+- Drag to select an area.
+- Select **Window…** to pick another window, or **Whole screen**.
+- Press **Esc** or select **Cancel** to stop.
+
+The image is attached to your message in the quick panel or in the group chat, and nothing is sent until you select **Send**. A capture is saved as PNG, or as JPEG when the PNG would exceed 20 MiB; a capture larger than that is refused.
+
+On macOS the first capture asks for Screen Recording permission. If you turned it off, turn Shiba back on in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen Shiba. A screenshot the dashboard asks for must follow your own click in the Shiba window: a page cannot take one on its own, only one capture runs at a time, and a second request within ten seconds is refused with "Wait a few seconds before taking another screenshot."
+
+If another app already owns one of these three shortcuts, that shortcut does nothing in Shiba; the tray and **File** menu entries still work.
 
 ## Run a task on this computer
 
