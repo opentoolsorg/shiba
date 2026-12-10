@@ -86,19 +86,19 @@ without sending, posting, deploying or changing an external system.
   no run and grants no publication, access or sandbox. Needs you in the Work
   panel lists in-review tasks you review and blocked tasks you own or review. A
   person outside the workspace gets 404 from the decision route.
-- A workspace task owned by an employee shows "Open conversation" in the task
+- A workspace task owned by an employee shows "Open employee page" in the task
   panel. The server decides who sees it: the task list and every task write
   return the owner's employee id only when the member's access to that employee
   is chat or manage and the employee exists and is not archived. The link opens
   that employee's page (`?employee=<id>&workspace=<id>`) with a "Task brief"
   card: the title, objective, done-when, context and blockers as plain text the
   member can copy. The brief lives in browser memory only and is dropped when the
-  employee page closes, the member goes back, or the view changes. Opening it
-  creates no run, approval, sandbox, room or message, and it grants no access.
-  In a team workspace the card also offers "Start conversation", an explicit
-  second click that copies the brief and opens the same private chat room as the
-  employee's Chat button; it sends no message. A member without chat access, a
-  human owner, or a task whose owner changed sees no link.
+  employee page closes, the member goes back, or the view changes. Opening the
+  page does not start a conversation or create a run, approval, sandbox, room
+  or message. It grants no access. In a team workspace, select
+  "Start conversation" on the card to copy the brief and open a private chat
+  without sending a message. The button stays hidden for human-owned tasks and
+  when the viewer cannot chat with the task's current owner.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact

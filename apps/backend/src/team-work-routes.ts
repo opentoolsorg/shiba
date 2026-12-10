@@ -177,7 +177,7 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean, employeeId: stri
     reviewerId: task.reviewerId ?? undefined, startDate: task.startDate ?? undefined, endDate: task.endDate ?? undefined,
     parentId: task.parentId ?? undefined, blocked: task.blocked, viewerIsAdmin, objective: task.objective ?? undefined,
     waitingOn: task.waitingOn, context: task.context, doneWhen: task.doneWhen, activity: task.activity, archived: task.archived,
-    ...(owner && employeeId ? { ownerConversation: { ownerId: owner, employeeId } } : {}),
+    ownerConversation: owner && employeeId ? { ownerId: owner, employeeId } : undefined,
   };
 }
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { humanActorId } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
 import { handleTeamWork, type TeamWorkItemDto } from "../src/team-work-routes.js";
+import * as taskStore from "../src/team-work-tasks-store.js";
 import { createCustomAgent, setCustomAgentArchived } from "../src/custom-agents-store.js";
 import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
@@ -170,6 +171,37 @@ describe("writable shared Work tasks", () => {
       expect((await listed(f))?.ownerConversation).toEqual({ ownerId: `agent:${profile.id}`, employeeId: profile.id });
       expect(created.body.task.runId).toBeUndefined();
       expect(created.body.task.approvalRequired).toBeUndefined();
+    });
+
+    it("projects only allowed task fields and never trusts an owner conversation on a stored row", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const ownerId = `agent:${profile.id}`;
+      const { body: { task } } = await f.send("POST", "", { title: "Draft", ownerId });
+      const stored = await taskStore.listTeamWorkTasks(f.env, f.workspaceId);
+      const rows = {
+        tasks: stored.tasks.map((row) => ({
+          ...row,
+          id: "wrong-task",
+          viewerCanApprove: true,
+          ownerConversation: { ownerId: "agent:wrong-owner", employeeId: "wrong-employee", extra: "private" },
+          privateNote: "not public",
+        })),
+        truncated: false,
+      };
+      const list = vi.spyOn(taskStore, "listTeamWorkTasks").mockResolvedValue(rows);
+      try {
+        const allowed = await listed(f);
+        expect(allowed).toMatchObject({ id: task.id, title: task.title, viewerCanApprove: false });
+        expect(allowed?.ownerConversation).toEqual({ ownerId, employeeId: profile.id });
+        expect(allowed).not.toHaveProperty("privateNote");
+        expect(allowed).not.toHaveProperty("createdBy");
+
+        await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "everyone", level: "view" });
+        expect(await listed(f)).not.toHaveProperty("ownerConversation");
+      } finally {
+        list.mockRestore();
+      }
     });
 
     it("projects the same field on every task write response", async () => {
