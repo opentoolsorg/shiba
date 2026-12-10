@@ -1,12 +1,40 @@
 /* Shiba dashboard styles. Canonical color, shape, elevation, and motion tokens
    come from @shiba/theme/tokens.css; this file keeps app-specific data-viz,
    diff, and component rules. */
-@import url("/fonts/fonts.css");
-@import "@shiba/theme/tokens.css";
+@import url('/fonts/fonts.css') layer(base);
+@import '@shiba/theme/tokens.css' layer(base);
 @layer ui-sdk;
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@config '../tailwind.config.ts';
+@source '../../web/src';
+@custom-variant touch (@media (pointer: coarse));
+
+/*
+  Tailwind CSS v4 preflight changed three v3 defaults: the default border color
+  (now currentcolor), the cursor on buttons (now default) and the placeholder
+  color (now currentcolor at 50%). These rules restore the v3 values so the
+  dashboard looks the same.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #9ca3af;
+  }
+}
 
 :root {
   color-scheme: light;
@@ -64,29 +92,35 @@
   --card-hairline: transparent;
   --gradient-panel-air: none;
 }
-* {
-  box-sizing: border-box;
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 }
 
-body {
-  margin: 0;
-  background-color: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
 
 /* ui-skills typography: balanced headings, no orphans in prose. */
-h1, h2, h3, h4 {
-  text-wrap: balance;
-}
+@layer base {
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
 
-p, li, dd, figcaption {
-  text-wrap: pretty;
+  p, li, dd, figcaption {
+    text-wrap: pretty;
+  }
 }
 
 /* ui-skills press feedback: a 0.96 press on filled action buttons and
@@ -95,32 +129,40 @@ p, li, dd, figcaption {
    `scale` property composes with Tailwind transforms. Rows, cards, tabs, menu
    items and options stay still; opt out with data-static. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static])) {
+  :where(button:is([class*="bg-(--primary)"], [class*="bg-(--danger)"], [class*="bg-(--fg)"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static])) {
     transition-property: scale, color, background-color, border-color, opacity, box-shadow;
     transition-duration: var(--dur-fast);
     transition-timing-function: var(--ease-out);
   }
 
-  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static]):not(:disabled):active) {
+  :where(button:is([class*="bg-(--primary)"], [class*="bg-(--danger)"], [class*="bg-(--fg)"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static]):not(:disabled):active) {
     scale: 0.96;
   }
 }
 
-h1, h2 {
-  font-family: var(--font-display);
-  font-style: normal;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+@layer base {
+  h1, h2 {
+    font-family: var(--font-display);
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  h3, h4, h5, h6 {
+    font-family: var(--font-sans);
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
 }
 
-h3, h4, h5, h6 {
-  font-family: var(--font-sans);
-  font-style: normal;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+@layer base {
+  code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
 }
 
-code, pre, kbd, samp, .font-mono {
+.font-mono {
   font-family: var(--font-mono);
 }
 
@@ -190,15 +232,17 @@ code, pre, kbd, samp, .font-mono {
 }
 
 /* Focus styles */
-a:focus-visible,
-summary:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-button:focus-visible,
-select:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+@layer base {
+  a:focus-visible,
+  summary:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 .skeleton {

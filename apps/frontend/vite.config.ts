@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import autoprefixer from "autoprefixer";
-import tailwindcss from "tailwindcss";
+import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -88,7 +87,6 @@ export default defineConfig({
   },
   // The dashboard's favicon and og:image live only in apps/web/public.
   publicDir: resolve(rootDir, "../web/public"),
-  css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
   build: {
     emptyOutDir: true,
     target: "es2022",
@@ -125,6 +123,7 @@ export default defineConfig({
       // The Worker serves /app/ from public/app/index.html; the default shell is /_shell.html.
       spa: { enabled: true, maskPath: "/app", prerender: { outputPath: "/app/index" } },
     }),
+    tailwindcss(),
     viteReact(),
     {
       name: "pwa-shell",
