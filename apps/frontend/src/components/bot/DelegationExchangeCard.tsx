@@ -100,7 +100,7 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
       ) : null}
       <button
         type="button"
-        aria-expanded={open}
+        aria-expanded={state.phase === "error" ? false : open}
         aria-controls={state.phase === "ready" ? panelId : undefined}
         onClick={() => void toggle()}
         className={`${QUIET_BUTTON} mt-1 inline-flex min-h-11 items-center gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs text-[var(--fg)]`}

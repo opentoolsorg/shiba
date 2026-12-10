@@ -34,6 +34,21 @@ describe("PrimaryBotPicker", () => {
     expect(screen.getByText(/Using the earliest saved employee/)).toBeDefined();
   });
 
+  it("waits for the employee directory before treating the selected primary as unavailable", async () => {
+    const pending = pendingResponse();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(pending.promise));
+    const { rerender } = render(<PrimaryBotPicker workspaceId="ws_first" agents={null} />);
+    await act(async () => pending.resolve(response("agent:fixer")));
+    expect(screen.getByRole("status").textContent).toBe("Loading primary employee…");
+    expect(picker().disabled).toBe(true);
+    expect(screen.queryByText("Current primary employee (unavailable)")).toBeNull();
+
+    rerender(<PrimaryBotPicker workspaceId="ws_first" agents={agents} />);
+    expect(picker().value).toBe("agent:fixer");
+    expect(picker().disabled).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it.each(["http", "network"])("restores the confirmed value after a %s save failure", async (failure) => {
     const fetch = vi.fn().mockResolvedValueOnce(response("agent:fixer"));
     if (failure === "http") fetch.mockResolvedValueOnce(Response.json({ error: "Save denied." }, { status: 403 }));
