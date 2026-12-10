@@ -54,7 +54,7 @@ Connect only what the job needs, check the account and resources being shared, a
 
 Return to an employee's card and open a conversation under **Threads started with this bot**. Continue there for revisions, or launch a new thread for unrelated work.
 
-Each employee's page has its own address. Select **Open** on the card, then copy the link from your browser to return to that employee later or share it with a teammate. The link opens only for people who can already see that employee in the same workspace; anyone else sees that the employee is unavailable. A link never grants access.
+Each employee has one page with its own address. Select the employee's name or **Open** on its card, then copy the link from your browser to return later or share it with a teammate. The page has five sections, each with its own address: **Profile** (role, instructions, model, repository), **Work** (threads, queued team work, recent runs), **Goals**, **Tools** and **Access**. **Chat**, **Edit profile** and **Edit avatar** sit at the top of the page. The link opens only for people who can already see that employee in the same workspace; anyone else sees that the employee is unavailable. An archived employee opens read-only, and a manager can restore it from the page. A link never grants access.
 
 Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
 

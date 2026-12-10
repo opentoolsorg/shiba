@@ -22,7 +22,7 @@ export async function handleEmployeeAccess(request: Request, env: Env): Promise<
     const level = await resolveEmployeeAccess(env, workspaceId, employeeId, userId);
     const denied = employeeAccessDenial(level, request.method === "GET" ? "view" : "manage");
     if (denied) return denied;
-    if (!await getCustomAgentById({ AGENT_AUDIT: env.AGENT_AUDIT }, auth.orgId, employeeId)) return json({ error: "Not found." }, 404);
+    if (!await getCustomAgentById({ AGENT_AUDIT: env.AGENT_AUDIT }, auth.orgId, employeeId, { includeArchived: request.method === "GET" })) return json({ error: "Not found." }, 404);
     if (request.method === "PUT") {
       const block = requireSameOriginBrowserMutation(request) ?? requireJsonContentType(request);
       if (block) return block;

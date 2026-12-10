@@ -2090,39 +2090,176 @@ describe("app Work and Threads routing", () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();
       render(<App />);
-      fireEvent.click(await screen.findByRole("link", { name: "Open workspace Finance Auditor" }));
+      fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
       const back = await screen.findByRole("button", { name: "Back to employees" });
       fireEvent.click(back);
-      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      await screen.findByRole("link", { name: "Open Finance Auditor" });
       expect(screen.queryByRole("button", { name: "Back to employees" })).toBeNull();
     });
     it("gives the employee a URL that survives reload and browser Back", async () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();
       const { unmount } = render(<App />);
-      const open = await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      const open = await screen.findByRole("link", { name: "Open Finance Auditor" });
       expect(open.getAttribute("href")).toBe(`/custom-agents/?employee=${employee.id}`);
       fireEvent.click(open);
-      await screen.findByRole("region", { name: "Finance Auditor workspace" });
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
       expect(window.location.pathname + window.location.search).toBe(`/custom-agents/?employee=${employee.id}`);
       unmount();
       render(<App />);
-      await screen.findByRole("region", { name: "Finance Auditor workspace" });
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
       await act(async () => {
         window.history.replaceState(null, "", "/custom-agents/");
         window.dispatchEvent(new PopStateEvent("popstate"));
       });
-      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
-      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
+    });
+    it("keeps the section in the address, replaces the entry when it changes and restores it on reload", async () => {
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&section=work`);
+      stub();
+      const { unmount } = render(<App />);
+      const work = await screen.findByRole("link", { name: "Work" });
+      expect(work.getAttribute("aria-current")).toBe("page");
+      const before = window.history.length;
+      fireEvent.click(screen.getByRole("link", { name: "Access" }));
+      await waitFor(() => expect(screen.getByRole("link", { name: "Access" }).getAttribute("aria-current")).toBe("page"));
+      expect(window.location.search).toBe(`?employee=${employee.id}&section=access`);
+      expect(window.history.length).toBe(before);
+      unmount();
+      render(<App />);
+      expect((await screen.findByRole("link", { name: "Access" })).getAttribute("aria-current")).toBe("page");
+    });
+    it("opens an archived employee read-only, with no chat or edit, and restores it for a manager", async () => {
+      const archived = { ...employee, archivedAt: 5 };
+      let restored = false;
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path === `/api/custom-agents/${employee.id}/restore`) { restored = true; return Response.json({ agent: employee }); }
+        if (path === "/api/custom-agents?archived=true") return Response.json({ agents: restored ? [] : [archived] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: restored ? [employee] : [] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
+      expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Chat with / })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Restore employee" }));
+      await waitFor(() => expect(screen.queryByText(/Archived, read-only/)).toBeNull());
+      expect(await screen.findByRole("button", { name: /^Chat with / })).toBeTruthy();
+    });
+    it("does not open an archived employee that belongs to a workspace the reader cannot use", async () => {
+      const archivedElsewhere = { ...employee, archivedAt: 5 };
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=ws_${"9".repeat(24)}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const calls: string[] = [];
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        calls.push(path);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [archivedElsewhere] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("region", { name: "Employee unavailable" });
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
+      expect(calls.filter((path) => path.includes("archived=true"))).toEqual([]);
+    });
+    it("shows a retryable failure, not unavailable, when the archived lookup fails", async () => {
+      const archived = { ...employee, archivedAt: 5 };
+      let archivedCalls = 0;
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path === "/api/custom-agents?archived=true") {
+          archivedCalls += 1;
+          return archivedCalls === 1 ? new Response("down", { status: 503 }) : Response.json({ agents: [archived] });
+        }
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("heading", { name: "Employees could not be loaded" });
+      expect(screen.queryByRole("region", { name: "Employee unavailable" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
+      expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+      expect(archivedCalls).toBe(2);
+    });
+    describe("a team-only member with an archived link", () => {
+      const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+      const archived = { ...employee, archivedAt: 5 };
+      const stubMember = (level: string) => {
+        const calls: Array<{ path: string; workspace: string | null }> = [];
+        localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+        localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+        const originalFetch = fetch;
+        vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+          const path = String(url);
+          calls.push({ path, workspace: new Headers(options?.headers).get("X-Shiba-Workspace") });
+          if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+          if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+          if (path.endsWith("/access")) return Response.json({ level, grants: [] });
+          if (path === "/api/custom-agents?archived=true") return Response.json({ agents: [archived] });
+          if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [] });
+          return originalFetch(url, options);
+        }));
+        return calls;
+      };
+      it("opens a team-scoped archived link read-only, asks with the workspace header, and shows no Restore without manage access", async () => {
+        const calls = stubMember("chat");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /^Chat with / })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+        await waitFor(() => expect(calls.some((call) => call.path.endsWith("/access"))).toBe(true));
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.queryByRole("button", { name: "Restore employee" })).toBeNull();
+        const archivedCalls = calls.filter((call) => call.path.includes("archived=true"));
+        expect(archivedCalls.length).toBeGreaterThan(0);
+        expect(archivedCalls.every((call) => call.workspace === id)).toBe(true);
+      });
+      it("offers Restore on a team-scoped archived link once the access read returns manage", async () => {
+        stubMember("manage");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        const restore = await screen.findByRole("button", { name: "Restore employee" }) as HTMLButtonElement;
+        expect(restore.disabled).toBe(false);
+      });
+      it("shows only the unavailable state for a personal archived link and never asks for archived records", async () => {
+        const calls = stubMember("manage");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Employee unavailable" });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
+        expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
+        expect(calls.filter((call) => call.path.includes("archived=true"))).toEqual([]);
+      });
     });
     it("shows one unavailable state for an unknown id and opens no other employee", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=cag-${"0".repeat(24)}`);
       stub();
       render(<App />);
       await screen.findByRole("region", { name: "Employee unavailable" });
-      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Back to employees" }));
-      await screen.findByRole("link", { name: "Open workspace Finance Auditor" });
+      await screen.findByRole("link", { name: "Open Finance Auditor" });
       expect(window.location.search).toBe("");
     });
     it.each([["without", false], ["with", true]])("shows only the unavailable state for a personal link opened by a team-only member %s a selected workspace", async (_label, remembered) => {
@@ -2143,7 +2280,7 @@ describe("app Work and Threads routing", () => {
       await screen.findByRole("region", { name: "Employee unavailable" });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
-      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
       expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(remembered ? id : null);
     });
@@ -2152,9 +2289,31 @@ describe("app Work and Threads routing", () => {
       stub();
       render(<App />);
       const unavailable = await screen.findByRole("region", { name: "Employee unavailable" });
-      expect(screen.queryByRole("region", { name: "Finance Auditor workspace" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       expect(within(unavailable).queryByText(/Finance Auditor/)).toBeNull();
       expect(new URLSearchParams(window.location.search).get("workspace")).toBe(`ws_${"9".repeat(24)}`);
+    });
+    it("opens a team employee on its Profile with Chat as a header action, never a dead-end tab", async () => {
+      const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+      localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+      window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: actor, auth: "better-auth", teamMember: true });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+        if (path.endsWith("/access")) return Response.json({ level: "chat", grants: [] });
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+        return originalFetch(url, options);
+      }));
+      render(<App />);
+      await screen.findByRole("region", { name: "Finance Auditor employee page" });
+      expect(screen.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
+      expect(screen.queryByText("Conversations are not available from here.")).toBeNull();
+      const chat = screen.getByRole("button", { name: "Chat with Finance Auditor" }) as HTMLButtonElement;
+      await waitFor(() => expect(chat.disabled).toBe(false));
+      expect(screen.getByText("Review supplied records.")).toBeTruthy();
     });
     it("opens that employee's workspace from the Chief of Staff page", async () => {
       window.history.replaceState(null, "", "/chief-of-staff/");
@@ -2768,9 +2927,9 @@ describe("bot page without a thread", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     fireEvent.click(await screen.findByRole("link", {
-      name: (accessible) => accessible.startsWith("Open workspace ") && name.test(accessible),
+      name: (accessible) => accessible.startsWith("Open ") && name.test(accessible),
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open conversation" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Chat with / }));
   }
 
   it("opens a threadless bot without borrowing the previous bot's thread", async () => {
@@ -3399,8 +3558,8 @@ describe("bot run outputs across a thread switch", () => {
       window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("link", { name: "Open workspace Research bot" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open conversation" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Open Research bot" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Chat with / }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(THREAD_A));
 
     fireEvent.click(await screen.findByRole("tab", { name: "Library" }));

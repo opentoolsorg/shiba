@@ -1,6 +1,6 @@
 import { EmployeeRoutines } from "./RoutinesView";
 import { EmployeeAccessSettings } from "./EmployeeAccessSettings";
-import { useCallback, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, MoreHorizontal, Plus, Search, ShieldCheck, Upload } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
@@ -12,20 +12,19 @@ import { LoadErrorState } from "./LoadErrorState";
 import { EmptyState, SkeletonLines, StatusNotice } from "./surface";
 import { agentThreads, type WebThread } from "../agent-threads";
 import { formatTimeAgo } from "../ui-helpers";
-import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, normalizeMascotColor, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentDepartment, type CustomAgentRoleTemplateId, type AgentAvatarChoice } from "@shiba/shared";
+import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, normalizeMascotColor, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentDepartment, type CustomAgentRoleTemplateId } from "@shiba/shared";
 import { AgentLookStyler } from "./AgentLookStyler";
 import { codingModelOptions, type ConnectionOption } from "../live-status";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTemplate } from "../employee-templates";
 import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
-import { BotAvatarEditor } from "./BotAvatarEditor";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { employeeLinkHref } from "../employee-links";
-import type { TeamWorkItem } from "../team-work-items";
-import type { WorkTaskPatch } from "../work-mutations";
+import { isPlainClick } from "../employee-tool-policy-link";
+import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
 
 const FIELD =
   "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
@@ -55,33 +54,35 @@ export function employeeSummary(instructions: string, fallback?: string): string
   return sentence || fallback || "Custom employee";
 }
 
-const ACTIVE_QUEUE_STATUSES = new Set<TeamWorkItem["status"]>(["backlog", "todo", "queued", "in-progress", "running", "in-review", "needs-approval", "unknown"]);
-
-function actorMatchesEmployee(task: TeamWorkItem, employeeId: string): boolean {
-  const actorId = task.assigneeActorId ?? task.ownerId;
-  const normalized = actorId?.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
-  return task.assigneeKind === "agent" && normalized === employeeId;
-}
-
-export function employeeQueueTasks(tasks: readonly TeamWorkItem[], employeeId: string): TeamWorkItem[] {
-  return tasks
-    .filter((task) => actorMatchesEmployee(task, employeeId) && ACTIVE_QUEUE_STATUSES.has(task.status))
-    .sort((a, b) => (a.createdAt ?? a.updatedAt) - (b.createdAt ?? b.updatedAt) || a.id.localeCompare(b.id));
-}
-
-function canCancelBoardTask(task: TeamWorkItem): boolean {
-  return task.id.startsWith("task_") && ACTIVE_QUEUE_STATUSES.has(task.status);
-}
-
-/** Every interactive task and scheduled automation requires human approval. */
-const INTERACTIVE_APPROVAL = "Interactive tasks need your approval of the exact task before anything runs.";
-const AUTOMATION_APPROVAL = "Automated runs also require human approval.";
 
 /** The tool-policy page is a personal-scope view, so a team workspace gets an honest note instead of a link. */
 function ToolPolicyNote({ workspaceId, onOpenToolPolicy }: { workspaceId?: string; onOpenToolPolicy?: () => void }): JSX.Element {
   if (workspaceId) return <p>Employee tool policy is currently available for personal employee profiles only.</p>;
   if (onOpenToolPolicy) return <button type="button" onClick={() => onOpenToolPolicy()} className="inline-flex min-h-11 items-center text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy</button>;
   return <a href={pathForView("employee-tools")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy (opens in a new tab)</a>;
+}
+
+interface EmployeeCardLinkProps {
+  employee: CustomAgentWire;
+  href: string | null;
+  busy: boolean;
+  onOpen?: (employee: CustomAgentWire) => void;
+  className: string;
+  title?: string;
+  ariaLabel?: string;
+  children: ReactNode;
+}
+
+/** A real link to the employee page; a plain click opens it in place, a modified click keeps the browser's own behaviour. */
+function EmployeeCardLink({ employee, href, busy, onOpen, className, title, ariaLabel, children }: EmployeeCardLinkProps): JSX.Element {
+  if (!onOpen) return <span title={title} className={className}>{children}</span>;
+  if (!href) return <button type="button" disabled={busy} onClick={() => onOpen(employee)} aria-label={ariaLabel} title={title} className={className}>{children}</button>;
+  return <a href={href} aria-disabled={busy || undefined} aria-label={ariaLabel} title={title} className={`${className} aria-disabled:opacity-50`}
+    onClick={(event) => {
+      if (!isPlainClick(event)) return;
+      event.preventDefault();
+      if (!busy) onOpen(employee);
+    }}>{children}</a>;
 }
 
 export interface CustomAgentWire {
@@ -166,15 +167,10 @@ export interface CustomAgentsViewProps {
   workspaceId?: string;
   workspaceRole?: TeamWorkspaceRole;
   actorId?: string;
-  sharedTasks?: readonly TeamWorkItem[];
-  sharedTasksLoading?: boolean;
-  onCreateSharedTask?: (title: string, patch: WorkTaskPatch) => Promise<TeamWorkItem | null>;
-  onUpdateSharedTask?: (id: string, patch: WorkTaskPatch) => unknown;
-  onOpenSharedTask?: (task: TeamWorkItem) => void;
   // Receives the employee to preselect after a hire; plain links pass nothing.
   onOpenToolPolicy?: (employeeId?: string) => void;
-  /** Opens the per-employee workspace page; the action is hidden when absent. */
-  onOpenWorkspace?: (employee: CustomAgentWire) => void;
+  /** Opens the employee page; the name and Open link to it. */
+  onOpenEmployee?: (employee: CustomAgentWire) => void;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -195,7 +191,7 @@ function ScopedCustomAgentsView({
   threadsUnavailable = false,
   onOpenThread,
   onOpenToolPolicy,
-  onOpenWorkspace,
+  onOpenEmployee,
   sidebarCollapsed,
   onToggleSidebar,
   connections = [],
@@ -209,11 +205,6 @@ function ScopedCustomAgentsView({
   workspaceId,
   workspaceRole,
   actorId,
-  sharedTasks = [],
-  sharedTasksLoading = false,
-  onCreateSharedTask,
-  onUpdateSharedTask,
-  onOpenSharedTask,
   isCurrent,
 }: CustomAgentsViewProps & { isCurrent: () => boolean }): JSX.Element {
   const alive = useRef(true);
@@ -225,8 +216,6 @@ function ScopedCustomAgentsView({
     return () => { alive.current = false; };
   }, []);
   const [agents, setAgents] = useState<CustomAgentWire[] | null>(null);
-  const [activeReassignAgents, setActiveReassignAgents] = useState<CustomAgentWire[] | null>(null);
-  const [activeReassignRevision, setActiveReassignRevision] = useState(0);
   const [callerLevels, setCallerLevels] = useState<Record<string, EmployeeAccessLevel>>({});
   const canManage = (id: string) => !workspaceId || callerLevels[id] === "manage";
   useEffect(() => {
@@ -246,28 +235,9 @@ function ScopedCustomAgentsView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [createdAgentForToolSetup, setCreatedAgentForToolSetup] = useState<CustomAgentWire | null>(null);
-  const [profilePolicy, setProfilePolicy] = useState<{ employeeId: string; tools: string[] } | null>(null);
-  // Distinguishes "still loading" from "could not be read" so the Tools row never claims unavailability early.
-  const [profilePolicyFailedFor, setProfilePolicyFailedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [directoryQuery, setDirectoryQuery] = useState("");
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const selectedAgent = agents?.find((agent) => agent.id === selectedAgentId);
-  useEffect(() => {
-    if (!selectedAgent || workspaceId) { setProfilePolicy(null); setProfilePolicyFailedFor(null); return; }
-    let active = true;
-    setProfilePolicy(null);
-    setProfilePolicyFailedFor(null);
-    void fetch(`/api/employee-tools/${encodeURIComponent(selectedAgent.id)}/policy`, { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({})) as { toolScopes?: string[]; grants?: { capabilityId: string; resourceId: string; lifecycle: string }[] };
-        if (active && response.ok && Array.isArray(body.toolScopes) && Array.isArray(body.grants)) {
-          setProfilePolicy({ employeeId: selectedAgent.id, tools: body.grants.filter((grant) => grant.lifecycle === "active" && body.toolScopes?.includes(grant.capabilityId)).map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) });
-        } else if (active) setProfilePolicyFailedFor(selectedAgent.id);
-      }).catch(() => { if (active) { setProfilePolicy(null); setProfilePolicyFailedFor(selectedAgent.id); } });
-    return () => { active = false; };
-  }, [selectedAgent?.id, workspaceId]);
   const [roleFilter, setRoleFilter] = useState(ROLE_FILTER_ALL);
   const rosterQuery = directoryQuery.trim().toLocaleLowerCase();
   // Only roles that saved employees actually carry are offered; a role is a label, not a department or reporting line.
@@ -283,23 +253,9 @@ function ScopedCustomAgentsView({
     && [agent.config.name, agent.slug, agent.config.title ?? "", agent.config.harness ?? "", departmentOf(agent),
     agent.config.codingModel ?? "", employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))]
     .some((value) => value.toLocaleLowerCase().includes(rosterQuery)));
-  const agentNameById = new Map((agents ?? []).map((agent) => [agent.id, agent.config.name]));
-  const reportsLabelFor = (config: CustomAgentConfig): string | null => {
-    if (config.reportsTo?.kind === "agent") {
-      const manager = agentNameById.get(config.reportsTo.agentId);
-      return manager ? `reports to ${manager}` : null;
-    }
-    if (config.reportsTo?.kind === "user") {
-      return config.reportsTo.userId === actorId ? "reports to you" : `reports to ${config.reportsTo.userId}`;
-    }
-    return null;
-  };
   const [form, setForm] = useState(() => readRoleDraft(draftScope));
   const [draftStorageAvailable, setDraftStorageAvailable] = useState(true);
   const [expectedVersion, setExpectedVersion] = useState<number | undefined>(undefined);
-  const [avatarEditorFor, setAvatarEditorFor] = useState<CustomAgentWire | null>(null);
-  const [avatarBusy, setAvatarBusy] = useState(false);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [startingAgentId, setStartingAgentId] = useState<string | null>(null);
   const [tab, setTab] = useState<EmployeesTab>("active");
   const showArchived = tab === "archived";
@@ -307,15 +263,6 @@ function ScopedCustomAgentsView({
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!workspaceId || !showArchived) { setActiveReassignAgents(null); return; }
-    let cancelled = false;
-    fetch("/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId) })
-      .then(async (response) => response.ok ? ((await response.json()) as { agents?: CustomAgentWire[] }).agents ?? [] : [])
-      .then((active) => { if (!cancelled && isActive()) setActiveReassignAgents(active); })
-      .catch(() => { if (!cancelled && isActive()) setActiveReassignAgents([]); });
-    return () => { cancelled = true; };
-  }, [workspaceId, showArchived, activeReassignRevision, isActive]);
   const [editingConfig, setEditingConfig] = useState<CustomAgentConfig | null>(null);
   const managerOptions = new Map<string, { label: string; reportsTo?: CustomAgentConfig["reportsTo"] }>();
   managerOptions.set("", { label: "No manager" });
@@ -350,34 +297,14 @@ function ScopedCustomAgentsView({
   const appliedInitialTemplate = useRef<EmployeeTemplate["id"] | null>(null);
   const templateTrigger = useRef<HTMLButtonElement | null>(null);
   const keepDraftButton = useRef<HTMLButtonElement | null>(null);
-  const profileHeading = useRef<HTMLHeadingElement | null>(null);
-  // The card re-mounts when the roster comes back, so the trigger is found again by its accessible name.
-  const profileReturnLabel = useRef<string | null>(null);
-  const wasProfileOpen = useRef(false);
-  useEffect(() => {
-    const open = Boolean(selectedAgentId);
-    if (wasProfileOpen.current && !open && !formOpen && profileReturnLabel.current) {
-      const label = profileReturnLabel.current;
-      const buttons = scroller.current?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [];
-      [...buttons].find((button) => button.getAttribute("aria-label") === label)?.focus({ preventScroll: true });
-    }
-    wasProfileOpen.current = open;
-  }, [selectedAgentId, formOpen]);
-  const focusProfile = useRef(false);
   // Only the content area scrolls. Moving between screens starts at its top, and focus never scrolls anything.
   const toTop = useCallback(() => { if (scroller.current) scroller.current.scrollTop = 0; }, []);
-  useEffect(() => {
-    if (!focusProfile.current || !selectedAgentId) return;
-    focusProfile.current = false;
-    toTop();
-    profileHeading.current?.focus({ preventScroll: true });
-  }, [selectedAgentId, toTop]);
   const nameInput = useRef<HTMLInputElement | null>(null);
   const hireButton = useRef<HTMLButtonElement | null>(null);
   const wasFormOpen = useRef(false);
   // Leaving the form returns focus to where it was opened from (the profile, or Hire employee).
   useEffect(() => {
-    if (wasFormOpen.current && !formOpen) (profileHeading.current ?? hireButton.current)?.focus({ preventScroll: true });
+    if (wasFormOpen.current && !formOpen) hireButton.current?.focus({ preventScroll: true });
     wasFormOpen.current = formOpen;
   }, [formOpen]);
   const [focusNameRequest, setFocusNameRequest] = useState(0);
@@ -550,7 +477,6 @@ function ScopedCustomAgentsView({
   /** Hire employee: the form opens on its own screen, at its top, with Name focused. */
   const openHireForm = () => {
     resetForm();
-    setSelectedAgentId(null);
     if (tab === "archived") { setAgents(null); setTab("active"); }
     setFormOpen(true);
     focusName();
@@ -562,14 +488,8 @@ function ScopedCustomAgentsView({
     if ((next === "archived") !== showArchived) setAgents(null);
     setDirectoryQuery("");
     setRoleFilter(ROLE_FILTER_ALL);
-    setSelectedAgentId(null);
     resetForm();
     setTab(next);
-    toTop();
-  };
-
-  const closeProfile = () => {
-    setSelectedAgentId(null);
     toTop();
   };
 
@@ -581,7 +501,7 @@ function ScopedCustomAgentsView({
     const agent = agents.find((item) => item.id === initialAgentId);
     if (workspaceId && agent && !callerLevels[agent.id]) return;
     appliedInitialAgent.current = initialAgentId;
-    if (agent) { setSelectedAgentId(agent.id); startEdit(agent); }
+    if (agent) startEdit(agent);
     onInitialAgentApplied?.();
   }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId]);
 
@@ -594,46 +514,6 @@ function ScopedCustomAgentsView({
     openHireForm();
   }, [newAgentRequest]);
 
-  /** Avatar saves only the avatar: it patches the bot's own saved version, so a
-   *  half-filled form can never ride along, and a version conflict is reported. */
-  async function saveAvatar(agent: CustomAgentWire, choice: AgentAvatarChoice) {
-    setAvatarBusy(true);
-    setAvatarError(null);
-    try {
-      const response = await fetch(`/api/custom-agents/${encodeURIComponent(agent.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) },
-        body: JSON.stringify({ config: { ...agent.config, avatar: choice }, expectedVersion: agent.version }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { error?: string; agent?: CustomAgentWire };
-      if (response.status === 409) {
-        // Pull the fresh version so the same draft can be saved again, and say
-        // that the retry will keep the one field this dialog owns.
-        const latest = await fetch(`/api/custom-agents/${encodeURIComponent(agent.id)}`, { headers: teamWorkspaceHeaders(workspaceId) })
-          .then((reply) => reply.json() as Promise<{ agent?: CustomAgentWire }>)
-          .catch(() => ({}) as { agent?: CustomAgentWire });
-        if (latest.agent) setAvatarEditorFor(latest.agent);
-        setAvatarError(latest.agent
-          ? `This employee changed since you opened it. The latest version (v${latest.agent.version}) is loaded — save again to keep your avatar and leave their changes intact.`
-          : "This employee changed since you opened it. Reload the latest version, then pick the avatar again.");
-        return;
-      }
-      if (!response.ok || !body.agent) {
-        setAvatarError(body.error ?? `Could not save the avatar (${response.status}).`);
-        return;
-      }
-      const saved = body.agent;
-      setAgents((current) => (current ?? []).map((entry) => (entry.id === saved.id ? saved : entry)));
-      setSelectedAgentId(saved.id);
-      setAvatarEditorFor(null);
-      setNotice({ tone: "ok", text: "Avatar updated." });
-      refresh();
-    } catch {
-      setAvatarError("Could not reach the workspace. Try again.");
-    } finally {
-      setAvatarBusy(false);
-    }
-  }
 
   const saveAgent = async () => {
     if (!isActive() || savingAgent.current || busy) return;
@@ -765,11 +645,6 @@ function ScopedCustomAgentsView({
       if (!isActive()) return;
       if (!response.ok || !body.agent) throw new Error(body.error ?? `Could not ${action} employee (${response.status}).`);
       setAgents((current) => (current ?? []).filter((item) => item.id !== agent.id));
-      if (action === "restore" && body.agent) {
-        const restored = body.agent;
-        setActiveReassignAgents((current) => current ? [restored, ...current.filter((item) => item.id !== restored.id)] : current);
-        setActiveReassignRevision((current) => current + 1);
-      }
       if (editingId === agent.id) resetForm();
       setNotice({ tone: "ok", text: action === "archive" ? "Employee archived. Its conversation history is preserved." : "Employee restored." });
       refresh();
@@ -805,7 +680,6 @@ function ScopedCustomAgentsView({
         setNotice({ tone: "err", text: body.error ?? `Delete failed (${response.status}).` });
       } else {
         setAgents((current) => (current ?? []).filter((agent) => agent.id !== id));
-        if (selectedAgentId === id) setSelectedAgentId(null);
         if (editingId === id) resetForm();
         setNotice({ tone: "ok", text: "Employee deleted." });
         refresh();
@@ -833,28 +707,9 @@ function ScopedCustomAgentsView({
     }
   };
 
-  const [queueTitle, setQueueTitle] = useState("");
-  useEffect(() => setQueueTitle(""), [selectedAgent?.id]);
-  const selectedQueue = selectedAgent && workspaceId ? employeeQueueTasks(sharedTasks, selectedAgent.id) : [];
-  const reassignTargets = (showArchived ? activeReassignAgents ?? [] : agents ?? []).filter((agent) => !agent.archivedAt);
-  const queueTask = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const title = queueTitle.trim();
-    if (!selectedAgent || !onCreateSharedTask || !title) return;
-    const created = await onCreateSharedTask(title, { ownerId: `agent:${selectedAgent.id}`, status: "todo" });
-    if (created && isActive()) setQueueTitle("");
-  };
-
   const canChat = (agent: CustomAgentWire) => startingAgentId === null && !busy && (!workspaceId || ["chat", "manage"].includes(callerLevels[agent.id] ?? "none"));
-  const openProfile = (agent: CustomAgentWire, trigger: HTMLButtonElement) => {
-    profileReturnLabel.current = trigger.getAttribute("aria-label");
-    focusProfile.current = true;
-    setSelectedAgentId(agent.id);
-  };
-  const screen = formOpen ? "form" : selectedAgent ? "profile" : "roster";
-  const viewLabel = screen === "form" ? (editingId ? "Edit employee" : "New employee")
-    : screen === "profile" && selectedAgent ? selectedAgent.config.name
-      : EMPLOYEE_TABS.find(([id]) => id === tab)?.[1];
+  const screen = formOpen ? "form" : "roster";
+  const viewLabel = screen === "form" ? (editingId ? "Edit employee" : "New employee") : EMPLOYEE_TABS.find(([id]) => id === tab)?.[1];
   const backButton = (label: string, onClick: () => void) => (
     <button type="button" onClick={onClick} aria-label={`Back to ${label}`} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-[var(--radius-button)] pr-2 text-[13px] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
@@ -871,7 +726,7 @@ function ScopedCustomAgentsView({
         <div className="mx-auto flex max-w-6xl flex-col gap-6">
           {screen === "form" ? (
             <>
-              {backButton(selectedAgent ? selectedAgent.config.name : "Employees", () => resetForm())}
+              {backButton("Employees", () => resetForm())}
               {noticeLine}
                 <form
                   className={`rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 flex flex-col gap-5 shadow-[var(--sh-card)] w-full max-w-3xl`}
@@ -971,7 +826,7 @@ function ScopedCustomAgentsView({
                       onCustomize={(next) => setForm((current) => ({ ...current, mascotPreset: "", lookShape: next.shape, lookColor: next.color, lookEyes: next.eyes, lookAcc: next.acc }))}
                     />
                     </fieldset>
-                    {savedAvatar ? <p className="text-xs text-[var(--muted-foreground-2)]">This employee has a saved avatar, which takes precedence over this look. Change it with Edit avatar on the saved profile.</p> : null}
+                    {savedAvatar ? <p className="text-xs text-[var(--muted-foreground-2)]">This employee has a saved avatar, which takes precedence over this look. Change it with Edit avatar on the employee page.</p> : null}
                     </div>
                   </details>
 
@@ -1249,140 +1104,6 @@ function ScopedCustomAgentsView({
                   {conflict ? <button type="button" disabled={busy} onClick={() => void reloadEditingAgent()} className="self-start text-xs text-[var(--text-link)]">Reload latest employee</button> : null}
                 </form>
             </>
-          ) : screen === "profile" && selectedAgent ? (
-            <>
-              {backButton("Employees", closeProfile)}
-              {noticeLine}
-                <section aria-label={`${selectedAgent.config.name} overview`} className="rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-[var(--sh-card)]">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <AgentAvatar agentId={selectedAgent.id} name={selectedAgent.config.name} mascotPreset={selectedAgent.config.mascotPreset} look={selectedAgent.config.look} avatar={selectedAgent.config.avatar} slug={selectedAgent.slug} role={employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId)} large />
-                      <div className="min-w-0"><p className={OVERLINE}>Saved profile · v{selectedAgent.version}</p><h1 ref={profileHeading} tabIndex={-1} className="break-words font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight focus:outline-none">{selectedAgent.config.name}</h1><p className="text-xs text-[var(--muted-foreground-2)]">{employeeRoleLabel(employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId))}</p><button type="button" disabled={!canManage(selectedAgent.id)} onClick={() => { setAvatarError(null); setAvatarEditorFor(selectedAgent); }} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button></div>
-                    </div>
-                    {onStartThread && !showArchived ? <button type="button" disabled={!canChat(selectedAgent)} onClick={() => void startThread(selectedAgent)} className={BTN_PRIMARY}>{startingAgentId === selectedAgent.id ? "Opening chat…" : "Chat"}<span className="sr-only"> with {selectedAgent.config.name}</span></button> : null}
-                  </div>
-                  <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                    <div className="flex min-w-0 flex-col gap-5">
-                      <dl className="grid gap-3 text-xs sm:grid-cols-2">
-                        <div><dt className="text-[var(--muted-foreground-2)]">Slug</dt><dd className="break-all font-mono">{selectedAgent.slug}</dd></div>
-                    <div><dt className="text-[var(--muted-foreground-2)]">Coding harness</dt><dd className="break-words font-mono">{selectedAgent.config.harness || "Workspace default"}</dd></div>
-                        <div><dt className="text-[var(--muted-foreground-2)]">Model</dt><dd className="break-words font-mono">{selectedAgent.config.codingModel || "Workspace default"}</dd></div>
-                        <div><dt className="text-[var(--muted-foreground-2)]">Sandbox</dt><dd>{selectedAgent.config.sandboxProvider || "Organization default"}</dd></div>
-                        <div><dt className="text-[var(--muted-foreground-2)]">Repository</dt><dd className="break-all">{selectedAgent.config.defaultRepoUrl || "Choose when starting work"}</dd></div>
-                        {reportsLabelFor(selectedAgent.config) ? <div><dt className="text-[var(--muted-foreground-2)]">Reports to</dt><dd className="break-words">{reportsLabelFor(selectedAgent.config)?.replace(/^reports to /, "")}</dd></div> : null}
-                        {selectedAgent.config.channelIdentities && Object.values(selectedAgent.config.channelIdentities).some(Boolean) ? <div><dt className="text-[var(--muted-foreground-2)]">Channels</dt><dd className="break-all">{Object.entries(selectedAgent.config.channelIdentities).filter(([, value]) => value).map(([channel, value]) => `${channel}: ${value}`).join(" · ")}</dd></div> : null}
-                        {selectedAgent.config.expectedDeliverables?.length ? <div className="sm:col-span-2"><dt className="text-[var(--muted-foreground-2)]">Required deliverables</dt><dd className="break-all font-mono">{selectedAgent.config.expectedDeliverables.join(", ")}</dd></div> : null}
-                      </dl>
-                      <div>
-                        <h3 className="text-xs font-medium">Instructions</h3>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[var(--muted-foreground-2)]">{selectedAgent.config.instructions}</p>
-                      </div>
-                      {onOpenThread ? (
-                        <div>
-                          <h3 className="text-xs font-medium">Recent threads</h3>
-                          {threadsLoading ? (
-                            <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p>
-                          ) : threadsUnavailable ? (
-                            <p className="mt-1 text-xs text-[var(--warning-fg)]">Thread history is unavailable. Try refreshing the page.</p>
-                          ) : agentThreads(threads, selectedAgent.id).length === 0 ? (
-                            <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">No threads yet.</p>
-                          ) : (
-                            <ul aria-label={`${selectedAgent.config.name} threads`} className="mt-1 flex flex-col">
-                              {agentThreads(threads, selectedAgent.id).map((thread) => (
-                                <li key={thread.id}>
-                                  <button type="button" onClick={() => onOpenThread(thread.id)} className="flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-button)] text-left text-xs text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
-                                    <span className="truncate">{thread.name}</span>
-                                    <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ) : null}
-                      {workspaceId ? (
-                        <section aria-label={`${selectedAgent.config.name} task queue`} className="rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h3 className="text-xs font-medium text-[var(--fg)]">Task queue</h3>
-                              <p className="mt-0.5 text-[12px] text-[var(--muted-foreground-2)]">Oldest active work first. Approval-gated handoffs stay linked to their room.</p>
-                            </div>
-                            <span className="border border-[var(--line)] px-1.5 font-mono text-[12px] text-[var(--ink-2)]">{selectedQueue.length} active</span>
-                          </div>
-                          {onCreateSharedTask ? (
-                            <form onSubmit={(event) => void queueTask(event)} className="mt-3 flex gap-2">
-                              <label className="sr-only" htmlFor="employee-queue-task">Queue work for {selectedAgent.config.name}</label>
-                              <input id="employee-queue-task" value={queueTitle} onChange={(event) => setQueueTitle(event.target.value)} placeholder="Queue work for this employee" className={`${FIELD} min-w-0 flex-1`} maxLength={200} />
-                              <button type="submit" disabled={!queueTitle.trim()} className={BTN_PRIMARY}>Queue</button>
-                            </form>
-                          ) : null}
-                          {sharedTasksLoading ? <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">Loading queue…</p> : selectedQueue.length === 0 ? (
-                            <p className="mt-3 text-xs text-[var(--muted-foreground-2)]">No active work is assigned to this employee.</p>
-                          ) : (
-                            <ol className="mt-3 flex flex-col gap-2">
-                              {selectedQueue.map((task, index) => (
-                                <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] p-2 text-xs">
-                                  <span className="w-6 text-center font-mono text-[12px] text-[var(--muted-foreground-3)]">{index + 1}</span>
-                                  <button type="button" onClick={() => onOpenSharedTask?.(task)} className="min-h-11 min-w-0 flex-1 truncate text-left font-medium text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
-                                    {task.title}
-                                  </button>
-                                  <span className="capitalize text-[var(--muted-foreground-2)]">{task.status.replaceAll("-", " ")}</span>
-                                  <span className="text-[var(--muted-foreground-3)]">{task.roomTitle || "Board"}</span>
-                                  {onUpdateSharedTask && canCancelBoardTask(task) ? (
-                                    <>
-                                      <label className="sr-only" htmlFor={`reassign-${task.id}`}>Reassign {task.title}</label>
-                                      <select id={`reassign-${task.id}`} value={reassignTargets.some((agent) => agent.id === selectedAgent.id) ? selectedAgent.id : ""} disabled={!reassignTargets.some((agent) => agent.id !== selectedAgent.id)} onChange={(event) => void onUpdateSharedTask(task.id, { ownerId: `agent:${event.target.value}` })} className="min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] px-2 text-[12px] text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">
-                                        {!reassignTargets.some((agent) => agent.id === selectedAgent.id) ? <option value="" disabled>Choose employee</option> : null}
-                                        {reassignTargets.map((agent) => <option key={agent.id} value={agent.id}>{agent.config.name}</option>)}
-                                      </select>
-                                      <button type="button" onClick={() => void onUpdateSharedTask(task.id, { status: "cancelled" })} className="min-h-11 rounded-[var(--radius-button)] border border-[color-mix(in_oklch,var(--destructive)_40%,transparent)] px-2 text-[12px] text-[var(--destructive)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
-                                        Cancel
-                                      </button>
-                                    </>
-                                  ) : null}
-                                </li>
-                              ))}
-                            </ol>
-                          )}
-                        </section>
-                      ) : null}
-                      {(() => {
-                        const template = EMPLOYEE_TEMPLATES.find((item) => item.id === employeeRole(selectedAgent.slug, selectedAgent.config.roleTemplateId));
-                        const policyTools = profilePolicy?.employeeId === selectedAgent.id ? profilePolicy.tools : null;
-                        return <div>
-                          <h3 className="text-xs font-medium">How this employee works</h3>
-                          <dl className="mt-2 grid gap-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-                            <div><dt className="font-medium text-[var(--fg)]">Input</dt><dd>Task brief and context explicitly supplied for the approved request.</dd></div>
-                            <div><dt className="font-medium text-[var(--fg)]">Deliverable</dt><dd>{template?.config.expectedDeliverables?.length ? template.config.expectedDeliverables.join(", ") : template?.description ?? "Editable work and a handoff for review."}</dd></div>
-                            <div><dt className="font-medium text-[var(--fg)]">Review</dt><dd>{INTERACTIVE_APPROVAL} {AUTOMATION_APPROVAL}</dd></div>
-                            <div><dt className="font-medium text-[var(--fg)]">Tools</dt><dd>{workspaceId ? "Employee tool policy is currently available for personal employee profiles only." : policyTools === null ? (profilePolicyFailedFor === selectedAgent.id ? "Tool policy is unavailable; no tool access is implied." : "Loading tool policy…") : policyTools.length ? policyTools.join(", ") : "No active tool grants are configured."}</dd></div>
-                          </dl>
-                        </div>;
-                      })()}
-                      <div>
-                        <h3 className="text-xs font-medium">How work runs</h3>
-                        <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-                          <li>Describe the task in a dedicated thread.</li>
-                          <li>{INTERACTIVE_APPROVAL}</li>
-                          <li>The employee runs approved work inside the approved repository scope.</li>
-                          <li>Results and any required deliverables return to the thread.</li>
-                        </ol>
-                      </div>
-                    </div>
-                    <aside aria-label="Boundaries" className="flex h-fit flex-col gap-2 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--panel)] p-4 text-xs leading-relaxed text-[var(--muted-foreground-2)]">
-                      <h3 className="flex items-center gap-1.5 text-xs font-medium text-[var(--fg)]"><ShieldCheck className="size-4" aria-hidden="true" />Boundaries</h3>
-                      <p>Saving a profile grants no tool or app access. A model connection only provides model access; it does not grant tool permissions or spending authority.</p>
-                      <ToolPolicyNote workspaceId={workspaceId} onOpenToolPolicy={onOpenToolPolicy} />
-                    </aside>
-                  </div>
-                  {!workspaceId ? <EmployeeRoutines key={selectedAgent.id} employeeId={selectedAgent.id} /> : null}
-                  {workspaceId ? <EmployeeAccessSettings key={selectedAgent.id} workspaceId={workspaceId} employeeId={selectedAgent.id} onAccessChange={(level) => setCallerLevels((current) => ({ ...current, [selectedAgent.id]: level }))} /> : null}
-                  {!showArchived ? <div className="mt-4 flex flex-wrap gap-2">
-                    {onOpenWorkspace ? <button type="button" disabled={busy || editingId !== null} title={busy || editingId !== null ? "Finish or cancel the current edit first." : undefined} onClick={() => onOpenWorkspace(selectedAgent)} className={BTN}>Open workspace<span className="sr-only"> for {selectedAgent.config.name}</span></button> : null}
-                    <button type="button" disabled={busy || !canManage(selectedAgent.id)} onClick={() => startEdit(selectedAgent)} className={BTN}>Edit profile</button>
-                  </div> : null}
-                </section>
-            </>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1484,9 +1205,9 @@ function ScopedCustomAgentsView({
                                 <div className="flex items-start gap-3">
                                   <AgentAvatar agentId={agent.id} name={agent.config.name} mascotPreset={agent.config.mascotPreset} look={agent.config.look} avatar={agent.config.avatar} slug={agent.slug} role={roleId} />
                                   <div className="min-w-0 flex-1">
-                                    {/* Names and titles are user-entered: clamp them so one long value can't stretch the card; the profile shows the full name. */}
-                                    <button type="button" onClick={(event) => openProfile(agent, event.currentTarget)} aria-label={`View profile ${agent.config.name}`} title={agent.config.name}
-                                      className="line-clamp-2 max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</button>
+                                    {/* Names and titles are user-entered: clamp them so one long value can't stretch the card; the employee page shows the full name. */}
+                                    <EmployeeCardLink employee={agent} href={employeeHref} busy={busy} onOpen={onOpenEmployee} title={agent.config.name}
+                                      className="line-clamp-2 max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</EmployeeCardLink>
                                     <p title={roleLine} className="line-clamp-2 break-words text-[13px] text-[var(--muted-foreground-1)]">{roleLine}</p>
                                   </div>
                                   <Menu>
@@ -1513,23 +1234,7 @@ function ScopedCustomAgentsView({
                                       {startingAgentId === agent.id ? "Opening chat…" : "Chat"}
                                     </button>
                                   ) : null}
-                                  {onOpenWorkspace && !showArchived && employeeHref ? (
-                                    <a
-                                      href={employeeHref}
-                                      aria-disabled={busy || undefined}
-                                      onClick={(event) => {
-                                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                                        event.preventDefault();
-                                        if (!busy) onOpenWorkspace(agent);
-                                      }}
-                                      aria-label={`Open workspace ${agent.config.name}`}
-                                      className={`${QUIET_BTN} aria-disabled:opacity-50`}
-                                    >Open</a>
-                                  ) : onOpenWorkspace && !showArchived ? (
-                                    <button type="button" disabled={busy} onClick={() => onOpenWorkspace(agent)} aria-label={`Open workspace ${agent.config.name}`} className={QUIET_BTN}>Open</button>
-                                  ) : (
-                                    <button type="button" onClick={(event) => openProfile(agent, event.currentTarget)} aria-label={`Open ${agent.config.name}`} className={QUIET_BTN}>Open</button>
-                                  )}
+                                  <EmployeeCardLink employee={agent} href={employeeHref} busy={busy} onOpen={onOpenEmployee} ariaLabel={`Open ${agent.config.name}`} className={QUIET_BTN}>Open</EmployeeCardLink>
                                 </div>
                               </li>
                             );
@@ -1544,23 +1249,13 @@ function ScopedCustomAgentsView({
           )}
         </div>
       </div>
-      {avatarEditorFor ? (
-        <BotAvatarEditor
-          name={avatarEditorFor.config.name}
-          current={avatarEditorFor.config.avatar}
-          busy={avatarBusy}
-          error={avatarError}
-          onCancel={() => { setAvatarEditorFor(null); setAvatarError(null); }}
-          onSave={(choice) => void saveAvatar(avatarEditorFor, choice)}
-        />
-      ) : null}
       <EmployeeImportDialog open={importOpen} onOpenChange={setImportOpen} workspaceId={workspaceId} onImported={refresh} />
     </div>
   );
 }
 
 /** Picker options are isolated by the verified account and selected workspace. */
-export function useCustomAgentOptions(enabled = true, workspaceId?: string, actorId?: string): {
+export function useCustomAgentOptions(enabled = true, workspaceId?: string, actorId?: string, archived = false): {
   agents: CustomAgentWire[];
   loading: boolean;
   error: string | null;
@@ -1568,7 +1263,7 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
   /** Replace one record with the server's answer, so its version stays current. */
   applyAgent: (agent: CustomAgentWire) => void;
 } {
-  const scope = enabled ? JSON.stringify([actorId?.trim().toLowerCase() ?? "", workspaceId ?? ""]) : "";
+  const scope = enabled ? JSON.stringify([actorId?.trim().toLowerCase() ?? "", workspaceId ?? "", archived]) : "";
   const current = useRef({ scope, generation: 0 });
   const requestSequence = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -1592,7 +1287,7 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
     setState((previous) => ({ scope, generation,
       agents: previous.scope === scope && previous.generation === generation ? previous.agents : [],
       loading: true, error: null }));
-    void fetch("/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId), signal: requestController.signal })
+    void fetch(archived ? "/api/custom-agents?archived=true" : "/api/custom-agents", { headers: teamWorkspaceHeaders(workspaceId), signal: requestController.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status));
         return (await response.json()) as { agents?: CustomAgentWire[] };
@@ -1603,7 +1298,7 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
       .catch(() => {
         if (active()) setState({ scope, generation, agents: [], loading: false, error: "unavailable" });
       });
-  }, [enabled, scope, generation, workspaceId]);
+  }, [enabled, scope, generation, workspaceId, archived]);
 
   useEffect(() => {
     if (enabled) refresh();
