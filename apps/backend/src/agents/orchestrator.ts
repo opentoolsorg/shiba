@@ -7337,6 +7337,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     headSha: string,
     opts?: { force?: boolean },
   ): Promise<void> {
+    if (parent.personalExecution) return;
     const loop = this.reviewLoopFor(parent.runId);
     const decision = decideChain(parent, this.state.reviewRounds ?? [], headSha, loop);
     const roundId = `${parent.runId}:${headSha}`;
@@ -7507,6 +7508,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
     }
     const coding = this.findCodingRunForPull(repo, pullNumber);
     if (!coding) return Response.json({ ok: true, wake: wake.kind, skipped: "no_owner_run" });
+    if (coding.personalExecution) return Response.json({ ok: true, wake: wake.kind, skipped: "personal_execution" });
     if (wake.reusePublishApproval && wake.kind === "synchronize_re_review") {
       const headSha =
         typeof mapped.headSha === "string" && mapped.headSha !== ""
