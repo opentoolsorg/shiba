@@ -519,6 +519,7 @@ const AREA_HEADER_VIEWS: readonly MainView[] = [
 /** Views that work inside a team workspace; every other view is personal-only. */
 const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "home",
+  "remote",
   "dashboard",
   "team",
   "work",
@@ -7413,7 +7414,10 @@ export function App(): React.JSX.Element {
                 onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
-              <RemoteAccessView />
+              <RemoteAccessView
+                workspaceId={teamWorkspaceId || undefined}
+                actorId={teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() : undefined}
+              />
             ) : mainView === "settings" ? (
               <SettingsPage
                 key={orchestratorName ?? "signed-out"}
