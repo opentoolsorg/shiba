@@ -7,6 +7,9 @@ export async function selectRepositoryTask(page) {
   const taskComposer = page.getByTestId("task-composer");
   const draft = page.getByRole("form", { name: "Chat composer" }).locator("textarea")
     .or(page.getByLabel("Runtime message", { exact: true }));
+  const startThread = page.getByRole("button", { name: /^Start a thread with / });
+  await taskComposer.or(draft).or(startThread).first().waitFor({ state: "visible" });
+  if (await startThread.isVisible()) await startThread.click();
   await taskComposer.or(draft).first().waitFor({ state: "visible" });
   if (!(await taskComposer.isVisible())) {
     if (!(await draft.first().inputValue()).trim()) await draft.first().fill("Prepare a repository task");
