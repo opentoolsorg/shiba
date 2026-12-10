@@ -22,6 +22,7 @@ The **Invitations** badge counts pending invitations. Past outcomes remain visib
 Joining a workspace does not automatically grant the member every connected account, the operator's computer, or the operator's model credentials and billing. Execution and app access still need their own configured permissions.
 
 An invite-only account can open the shared employee roster after accepting an invitation. Workspace owners and admins can choose its primary employee.
+If that employee is archived or deleted, the picker and room router fall back to the earliest active employee the caller can chat with. If no eligible employee remains, the room router stays silent.
 
 ## Share the context a task needs
 

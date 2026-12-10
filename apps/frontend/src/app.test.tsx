@@ -2149,11 +2149,13 @@ describe("app Work and Threads routing", () => {
       render(<App />);
       const input = await openEmployeeEditor();
       fireEvent.change(input, { target: { value: "Draft Auditor" } });
+      await waitFor(() => expect(input.value).toBe("Draft Auditor"));
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
       await screen.findByText("Choose an active reporting manager.");
       expect(input.value).toBe("Draft Auditor");
       expect(currentAddress()).toBe(workUrl);
       expect(write).toHaveBeenCalledOnce();
+      expect(JSON.parse(String(write.mock.calls[0]?.[0].body)).config.name).toBe("Draft Auditor");
     });
     it("uses Back to dismiss the editor before going back to the roster", async () => {
       window.history.replaceState(null, "", "/custom-agents/");
