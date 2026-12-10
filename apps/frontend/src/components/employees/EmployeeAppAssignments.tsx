@@ -6,11 +6,11 @@ import type { McpPolicySnapshot } from "../../employee-mcp-assignments";
 import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 import { revokeWorkspaceAppGrant, workspaceEmployeeAppGrants, WorkspaceIntegrationRequestError } from "../../workspace-integrations-client";
 
-const MUTED = "text-[var(--muted-foreground-2)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const MUTED = "text-(--muted-foreground-2)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const TONE: Record<AppConnectionState | "ready" | "stale", string> = {
-  connected: "text-[var(--success-fg)]", ready: "text-[var(--success-fg)]", unknown: "text-[var(--muted-foreground-2)]",
-  not_connected: "text-[var(--danger-fg)]", needs_reconnecting: "text-[var(--warning-fg)]", ambiguous: "text-[var(--warning-fg)]", stale: "text-[var(--warning-fg)]",
+  connected: "text-(--success-fg)", ready: "text-(--success-fg)", unknown: "text-(--muted-foreground-2)",
+  not_connected: "text-(--danger-fg)", needs_reconnecting: "text-(--warning-fg)", ambiguous: "text-(--warning-fg)", stale: "text-(--warning-fg)",
 };
 const PERMISSION_LABEL = { discover: "Discover actions", execute: "Execute with approval" } as const;
 
@@ -18,7 +18,7 @@ type Loaded<T> = { key: string; value: T } | { key: string; failed: true } | nul
 
 function Heading({ employeeId }: { employeeId: string }): JSX.Element {
   return <div>
-    <h3 id={`app-assignments-${employeeId}`} className="text-sm font-semibold text-[var(--fg)]">Apps</h3>
+    <h3 id={`app-assignments-${employeeId}`} className="text-sm font-semibold text-(--fg)">Apps</h3>
     <p className={`mt-1 text-xs ${MUTED}`}>A connected app is not a permission. Only a grant listed here lets this employee discover or execute that app's actions.</p>
   </div>;
 }
@@ -50,9 +50,9 @@ export function PersonalEmployeeApps({ employeeId, policy, onOpenToolPolicy }: P
     <Heading employeeId={employeeId} />
     {assignments.length === 0
       ? <p className={`text-xs ${MUTED}`}>No app grants are configured for this employee.</p>
-      : <ul aria-label="App assignments" className="flex flex-col gap-2">{assignments.map((assignment) => <li key={assignment.providerKey} className="rounded-button border border-[var(--border-1)] p-3 text-xs">
+      : <ul aria-label="App assignments" className="flex flex-col gap-2">{assignments.map((assignment) => <li key={assignment.providerKey} className="rounded-button border border-(--border-1) p-3 text-xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--fg)]">{assignment.providerKey}</p>
+          <p className="min-w-0 wrap-break-word text-sm font-medium text-(--fg)">{assignment.providerKey}</p>
           <span className={`font-medium ${TONE[assignment.state]}`}>{APP_STATE_LABEL[assignment.state]}</span>
         </div>
         <p className="mt-2"><span className={MUTED}>Granted: </span>{assignment.permissions.map((permission) => PERMISSION_LABEL[permission]).join(", ")}</p>
@@ -102,16 +102,16 @@ export function TeamEmployeeApps({ employeeId, workspaceId }: TeamEmployeeAppsPr
     {!current ? <p className={`text-xs ${MUTED}`}>Loading shared app grants…</p>
       : "failed" in current ? <p className={`text-xs ${MUTED}`}>Shared app grants are unavailable; no access is implied.</p>
       : current.value.grants.length === 0 ? <p className={`text-xs ${MUTED}`}>No shared app account is granted to you for this employee.</p>
-      : <ul aria-label="Shared app grants" className="flex flex-col gap-2">{current.value.grants.map((grant) => <li key={grant.id} className="rounded-button border border-[var(--border-1)] p-3 text-xs">
+      : <ul aria-label="Shared app grants" className="flex flex-col gap-2">{current.value.grants.map((grant) => <li key={grant.id} className="rounded-button border border-(--border-1) p-3 text-xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--fg)]">{grant.providerKey}</p>
+          <p className="min-w-0 wrap-break-word text-sm font-medium text-(--fg)">{grant.providerKey}</p>
           <span className={`font-medium ${TONE[grant.status === "ready" ? "ready" : grant.status === "connection_unavailable" ? "needs_reconnecting" : "stale"]}`}>{TEAM_GRANT_LABEL[grant.status]}</span>
         </div>
         <p className="mt-2"><span className={MUTED}>Granted to you: </span>{grant.permissions.length ? grant.permissions.map((permission) => PERMISSION_LABEL[permission]).join(", ") : "No permission"}</p>
         <p className={`mt-2 ${MUTED}`}>{TEAM_GRANT_COPY[grant.status]}</p>
         {current.value.canRevoke ? confirming === grant.id
           ? <div role="group" aria-label={`Confirm revoking ${grant.providerKey}`} className="mt-3 flex flex-col gap-2">
-            <p className="text-[var(--fg)]">Revoke your {grant.providerKey} grant for this employee? It stops working immediately. Other members' grants are not changed.</p>
+            <p className="text-(--fg)">Revoke your {grant.providerKey} grant for this employee? It stops working immediately. Other members' grants are not changed.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={ACTION} disabled={revoking} onClick={() => void revoke(grant)}>{revoking ? "Revoking…" : "Confirm revoke"}</button>
               <button type="button" className={ACTION} disabled={revoking} onClick={() => setConfirming(null)}>Cancel</button>
@@ -119,7 +119,7 @@ export function TeamEmployeeApps({ employeeId, workspaceId }: TeamEmployeeAppsPr
           </div>
           : <div className="mt-3"><button type="button" className={ACTION} aria-label={`Revoke ${grant.providerKey} grant`} onClick={() => setConfirming(grant.id)}>Revoke</button></div> : null}
       </li>)}</ul>}
-    {notice?.key === key ? <p role={notice.tone === "err" ? "alert" : "status"} className={`text-xs ${notice.tone === "err" ? "text-[var(--danger-fg)]" : MUTED}`}>{notice.text}</p> : null}
+    {notice?.key === key ? <p role={notice.tone === "err" ? "alert" : "status"} className={`text-xs ${notice.tone === "err" ? "text-(--danger-fg)" : MUTED}`}>{notice.text}</p> : null}
     {current && "value" in current && current.value.truncated ? <p className={`text-xs ${MUTED}`}>Only the first {current.value.grants.length} grants are shown. Open shared accounts to see the rest.</p> : null}
     <div><a className={ACTION} href={pathForView("integrations")}>Open shared accounts</a></div>
   </section>;

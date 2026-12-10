@@ -54,7 +54,7 @@ const TABS = [
   { id: "output", label: "Output" },
 ] as const;
 const control =
-  "inline-flex min-h-11 items-center justify-center border border-[var(--border-1)] px-3 text-xs focus-visible:outline-2 focus-visible:outline-[var(--ring)] [@media(hover:hover)]:hover:bg-[var(--card-hover)]";
+  "inline-flex min-h-11 items-center justify-center border border-(--border-1) px-3 text-xs focus-visible:outline-2 focus-visible:outline-(--ring) [@media(hover:hover)]:hover:bg-(--card-hover)";
 
 /** Read-only Request → Approval → Execution → Evidence progress, derived only from recorded approval and run data. */
 function flowSteps(props: WorkPeekProps): RunStage[] | null {
@@ -106,14 +106,14 @@ export function WorkPeek(props: WorkPeekProps) {
       storedApproval && props.decisionResults?.[task.id] === "queued" ? (
         <div className="flex flex-col gap-3">
           <p role="status">Approved — queued behind another run on this branch. It has not started yet.</p>
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] p-3 font-mono text-xs">
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
             {JSON.stringify(storedApproval.payload ?? { repoUrl: storedApproval.repoUrl, task: storedApproval.task }, null, 2)}
           </pre>
         </div>
       ) : serverDecided ? (
         <div className="flex flex-col gap-3">
           <DecidedApprovalRow approval={storedApproval} />
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] p-3 font-mono text-xs">
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
             {JSON.stringify(storedApproval.payload ?? { repoUrl: storedApproval.repoUrl, task: storedApproval.task }, null, 2)}
           </pre>
         </div>
@@ -144,7 +144,7 @@ export function WorkPeek(props: WorkPeekProps) {
               : "No approval request is linked to this item."}
           </p>
           {frozen !== undefined ? (
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-[var(--border-1)] p-3 font-mono text-xs">
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap wrap-break-word border border-(--border-1) p-3 font-mono text-xs">
               {typeof frozen === "string" ? frozen : JSON.stringify(frozen, null, 2)}
             </pre>
           ) : null}
@@ -182,7 +182,7 @@ export function WorkPeek(props: WorkPeekProps) {
       run ? (
         <div className="flex flex-col gap-4">
           {run.summary ? (
-            <pre className="whitespace-pre-wrap break-words font-sans text-sm">{run.summary}</pre>
+            <pre className="whitespace-pre-wrap wrap-break-word font-sans text-sm">{run.summary}</pre>
           ) : (
             <p>No output summary is loaded.</p>
           )}
@@ -196,7 +196,7 @@ export function WorkPeek(props: WorkPeekProps) {
               Open pull request
             </a>
           ) : null}
-          <p className="text-xs text-[var(--muted-foreground-2)]">
+          <p className="text-xs text-(--muted-foreground-2)">
             Run status and PR links do not establish test results or merge status.
           </p>
           <RunDeliverables
@@ -215,12 +215,12 @@ export function WorkPeek(props: WorkPeekProps) {
       <div className="flex flex-col gap-4">
         {task.kind === "run" && task.question ? (
           <section aria-label="Question from the employee" className="flex flex-col gap-2">
-            <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Waiting for your answer</p>
+            <p className="text-xs font-medium text-(--muted-foreground-1)">Waiting for your answer</p>
             <UiBlockQuestions runId={task.id} sessionId={props.sessionId} />
           </section>
         ) : null}
         {run?.error ? (
-          <p role="alert" className="break-words text-[var(--destructive)]">
+          <p role="alert" className="wrap-break-word text-(--destructive)">
             {run.error}
           </p>
         ) : null}
@@ -233,17 +233,17 @@ export function WorkPeek(props: WorkPeekProps) {
               <li
                 // biome-ignore lint/suspicious/noArrayIndexKey: Signal order is persisted and append-only; repeated kinds and timestamps are valid.
                 key={`${signal.kind}-${signal.at}-${index}`}
-                className="border-l-2 border-[var(--border-1)] pl-3"
+                className="border-l-2 border-(--border-1) pl-3"
               >
                 <p className="font-mono text-xs">{signal.kind}</p>
                 <time
                   dateTime={new Date(signal.at).toISOString()}
-                  className="text-xs text-[var(--muted-foreground-2)]"
+                  className="text-xs text-(--muted-foreground-2)"
                 >
                   {new Date(signal.at).toLocaleString()}
                 </time>
                 {signal.detail ? (
-                  <p className="whitespace-pre-wrap break-words text-xs">{signal.detail}</p>
+                  <p className="whitespace-pre-wrap wrap-break-word text-xs">{signal.detail}</p>
                 ) : null}
               </li>
             ))}
@@ -268,12 +268,12 @@ export function WorkPeek(props: WorkPeekProps) {
 
   return (
     <WorkDetailModal label={`Work inspector: ${task.title}`} onClose={onClose}>
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-1)] p-4">
+      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-(--border-1) p-4">
         <div className="min-w-0">
-          <p className="break-all font-mono text-[12px] uppercase text-[var(--muted-foreground-2)]">
+          <p className="break-all font-mono text-[12px] uppercase text-(--muted-foreground-2)">
             {task.kind} · {task.id}
           </p>
-          <h2 className="mt-1 break-words font-serif text-2xl">{task.title}</h2>
+          <h2 className="mt-1 wrap-break-word font-serif text-2xl">{task.title}</h2>
           <p className="mt-2 text-xs">
             {run ? runVisibilityLabel(run) : task.stateLabel}
             {run?.pullUrl ? " · PR linked" : ""}
@@ -284,7 +284,7 @@ export function WorkPeek(props: WorkPeekProps) {
           ) : null}
           {task.routine ? <p className="mt-2 text-xs">Routine: {task.routine.name}</p> : null}
           {task.repo ? (
-            <p className="mt-1 break-all font-mono text-xs text-[var(--muted-foreground-2)]">
+            <p className="mt-1 break-all font-mono text-xs text-(--muted-foreground-2)">
               {task.repo}
               {run?.baseBranch && run.executionTarget?.kind !== "artifact-workspace" && run.executionTarget?.kind !== "connected-app" ? ` · base ${run.baseBranch}` : ""}
             </p>
@@ -302,19 +302,19 @@ export function WorkPeek(props: WorkPeekProps) {
       <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={(next) => { if (next) onTabChange(next as WorkPeekTab); }}>
         <TabsList aria-label="Work inspector sections" className="shrink-0 overflow-x-auto">
           {TABS.map((item) => (
-            <TabsTab key={item.id} value={item.id} className={`${control} flex-1 border-0 border-b-2 data-[selected]:border-b-[var(--primary)] data-[selected]:font-semibold`}>
+            <TabsTab key={item.id} value={item.id} className={`${control} flex-1 border-0 border-b-2 data-selected:border-b-(--primary) data-selected:font-semibold`}>
               {item.label}
             </TabsTab>
           ))}
         </TabsList>
       {run && isBudgetHeldRun(run) ? (
-        <div role="status" className="shrink-0 border-b border-[var(--border-1)] px-4 py-3 text-xs">
+        <div role="status" className="shrink-0 border-b border-(--border-1) px-4 py-3 text-xs">
           Execution is paused because continuing would exceed the {budgetHoldPeriodLabel(run)}. Budget override
           approval <code className="font-mono">{run.budgetHold?.approvalId}</code> must resolve before this run can continue.
         </div>
       ) : null}
       {props.notice ? (
-        <div role="status" className="shrink-0 border-b border-[var(--border-1)] px-4 py-3 text-xs">
+        <div role="status" className="shrink-0 border-b border-(--border-1) px-4 py-3 text-xs">
           {props.notice}
         </div>
       ) : null}
@@ -323,13 +323,13 @@ export function WorkPeek(props: WorkPeekProps) {
         value={tab}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: WAI-ARIA tabs make the panel focusable so keyboard users can read and scroll its content.
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 text-sm text-[var(--fg)]"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 text-sm text-(--fg)"
       >
         {content}
       </TabsPanel>
       </Tabs>
       {onOpenFull ? (
-        <footer className="shrink-0 border-t border-[var(--border-1)] p-3">
+        <footer className="shrink-0 border-t border-(--border-1) p-3">
           <button type="button" className={control} onClick={onOpenFull}>
             {task.kind === "approval" ? "Open approval queue" : "Open full thread"}
           </button>

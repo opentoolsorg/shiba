@@ -52,7 +52,7 @@ function CommandDialogOpen({
         className={`fixed left-1/2 top-[15vh] z-50 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-button p-0 ${wide ? "max-w-xl" : "max-w-md"}`}
       >
         {children}
-        <DialogClose className="min-h-11 w-full border-t border-[var(--border-1)] px-4 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+        <DialogClose className="min-h-11 w-full border-t border-(--border-1) px-4 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
           Close command menu
         </DialogClose>
       </DialogContent>
@@ -76,11 +76,11 @@ export function CommandMenu({
       <Command label="Command menu" shouldFilter={onQueryChange === undefined}>
         <Command.Input
           placeholder="Type a command or search…"
-          className="w-full bg-transparent px-4 py-3 text-base text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] border-b border-[var(--border-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[var(--ring)]"
+          className="w-full bg-transparent px-4 py-3 text-base text-(--fg) placeholder:text-(--muted-foreground-2) border-b border-(--border-1) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--ring)"
           onValueChange={onQueryChange}
         />
         <Command.List className="max-h-72 overflow-y-auto py-1.5">
-          <Command.Empty className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+          <Command.Empty className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
             No matching commands.
           </Command.Empty>
           {commands.map((item) => (
@@ -91,11 +91,11 @@ export function CommandMenu({
                 onClose();
                 item.run();
               }}
-              className="min-h-11 w-full flex items-center justify-between px-4 py-2 text-left text-sm text-[var(--muted-foreground-2)] cursor-pointer data-[selected=true]:bg-[var(--primary-soft)] data-[selected=true]:text-[var(--fg)]"
+              className="min-h-11 w-full flex items-center justify-between px-4 py-2 text-left text-sm text-(--muted-foreground-2) cursor-pointer data-[selected=true]:bg-(--primary-soft) data-[selected=true]:text-(--fg)"
             >
               <span>{item.label}</span>
               {item.hint ? (
-                <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                <span className="font-mono text-[12px] text-(--muted-foreground-2)">
                   {item.hint}
                 </span>
               ) : null}

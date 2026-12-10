@@ -106,16 +106,16 @@ export function SlackImportSection(): JSX.Element {
       {error ? <LoadErrorState message={error} onRetry={reloadRooms} /> : null}
       <Card>
         <form onSubmit={(event) => void startImport(event)} className="flex flex-col gap-3 px-4 py-4">
-          <p className="text-xs text-[var(--muted-foreground-2)]">
+          <p className="text-xs text-(--muted-foreground-2)">
             Import Slack channel history into a collaboration room. Requires workspace Slack configuration.
           </p>
-          <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
+          <label className="flex flex-col gap-1 text-xs text-(--fg)">
             Target room
             <select
               aria-label="Slack import target room"
               value={roomId}
               onChange={(event) => setRoomId(event.target.value)}
-              className="min-h-11 border border-[var(--border-1)] bg-[var(--input)] px-2 text-sm"
+              className="min-h-11 border border-(--border-1) bg-(--input) px-2 text-sm"
             >
               {rooms.length === 0 ? <option value="">No rooms yet</option> : null}
               {rooms.map((room) => (
@@ -125,28 +125,28 @@ export function SlackImportSection(): JSX.Element {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
+          <label className="flex flex-col gap-1 text-xs text-(--fg)">
             Slack team ID
             <input
               aria-label="Slack team ID"
               value={slackTeamId}
               onChange={(event) => setSlackTeamId(event.target.value)}
-              className="min-h-11 border border-[var(--border-1)] bg-[var(--input)] px-2 font-mono text-sm"
+              className="min-h-11 border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[var(--fg)]">
+          <label className="flex flex-col gap-1 text-xs text-(--fg)">
             Slack channel ID
             <input
               aria-label="Slack channel ID"
               value={slackChannelId}
               onChange={(event) => setSlackChannelId(event.target.value)}
-              className="min-h-11 border border-[var(--border-1)] bg-[var(--input)] px-2 font-mono text-sm"
+              className="min-h-11 border border-(--border-1) bg-(--input) px-2 font-mono text-sm"
             />
           </label>
           <button
             type="submit"
             disabled={busy || !roomId || !slackTeamId.trim() || !slackChannelId.trim()}
-            className="self-start border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-[var(--primary-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-link)] disabled:opacity-50"
+            className="self-start border border-[color-mix(in_oklch,var(--accent-border)_30%,transparent)] bg-(--primary-soft) px-3 py-2 text-xs font-semibold text-(--text-link) disabled:opacity-50"
           >
             {busy ? "Starting…" : "Start Slack import"}
           </button>
@@ -155,8 +155,8 @@ export function SlackImportSection(): JSX.Element {
       {job ? (
         <Card>
           <div className="space-y-2 px-4 py-3 text-xs">
-            <p className="font-mono text-[var(--fg)]">Job {job.jobId}</p>
-            <p className="text-[var(--muted-foreground-2)]">
+            <p className="font-mono text-(--fg)">Job {job.jobId}</p>
+            <p className="text-(--muted-foreground-2)">
               Status: {job.status} · imported {job.importedCount}
               {job.cursorTs ? ` · cursor ${job.cursorTs}` : ""}
             </p>
@@ -165,7 +165,7 @@ export function SlackImportSection(): JSX.Element {
                 type="button"
                 disabled={busy}
                 onClick={() => void cancelJob()}
-                className="border border-[var(--border-1)] px-2 py-1 text-[12px]"
+                className="border border-(--border-1) px-2 py-1 text-[12px]"
               >
                 Cancel import
               </button>

@@ -4,12 +4,12 @@ import type { EmployeeStatus } from "../../agent-status";
 import { formatTimeAgo } from "../../ui-helpers";
 
 const TONE: Record<EmployeeStatus["kind"], string> = {
-  "needs-you": "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)]",
-  working: "text-[var(--success-fg)] border-[color-mix(in_oklch,var(--success)_35%,transparent)]",
-  quiet: "text-[var(--muted-foreground-2)] border-[var(--border-1)]",
-  unavailable: "text-[var(--muted-foreground-2)] border-[var(--border-1)]",
-  archived: "text-[var(--muted-foreground-2)] border-[var(--border-1)]",
-  loading: "text-[var(--muted-foreground-3)] border-[var(--border-1)]",
+  "needs-you": "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning)_35%,transparent)]",
+  working: "text-(--success-fg) border-[color-mix(in_oklch,var(--success)_35%,transparent)]",
+  quiet: "text-(--muted-foreground-2) border-(--border-1)",
+  unavailable: "text-(--muted-foreground-2) border-(--border-1)",
+  archived: "text-(--muted-foreground-2) border-(--border-1)",
+  loading: "text-(--muted-foreground-3) border-(--border-1)",
 };
 
 export function employeeStatusText(status: EmployeeStatus): string {
@@ -33,6 +33,6 @@ export function EmployeeStatusChip({ status }: { status: EmployeeStatus }): JSX.
     className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] leading-5 ${TONE[status.kind]}`}
   >
     <Glyph className="size-3.5 shrink-0" aria-hidden="true" />
-    <span className="min-w-0 break-words">{employeeStatusText(status)}</span>
+    <span className="min-w-0 wrap-break-word">{employeeStatusText(status)}</span>
   </span>;
 }

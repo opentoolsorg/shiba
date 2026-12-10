@@ -40,14 +40,14 @@ export function BillingSettings({ workspaceId }: { workspaceId?: string }): JSX.
               </SettingsCard>
               <SettingsCard title={`Top-up history (${billing.topUps.length})`}>
                 {billing.topUps.length === 0 ? (
-                  <p className="px-4 py-4 text-xs text-[var(--muted-foreground-1)]">No top-ups have been recorded.</p>
+                  <p className="px-4 py-4 text-xs text-(--muted-foreground-1)">No top-ups have been recorded.</p>
                 ) : (
                   <ul className="m-0 flex list-none flex-col p-0">
                     {billing.topUps.map((topUp) => (
-                      <li key={topUp.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
-                        <p className="text-sm tabular-nums text-[var(--fg)]">
+                      <li key={topUp.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-4 py-3 last:border-b-0">
+                        <p className="text-sm tabular-nums text-(--fg)">
                           {formatUsd(topUp.amountUsd)}
-                          <span className="ml-2 text-[12px] text-[var(--muted-foreground-2)]">{formatDay(topUp.createdAt)}</span>
+                          <span className="ml-2 text-[12px] text-(--muted-foreground-2)">{formatDay(topUp.createdAt)}</span>
                         </p>
                         <ToneChip tone={TOP_UP_TONE[topUp.status]} label={TOP_UP_LABEL[topUp.status]} />
                       </li>

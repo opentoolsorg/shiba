@@ -2,10 +2,10 @@ import type { JSX, MouseEvent } from "react";
 import { employeeMcpAssignments, isNotOffered, MCP_STATE_COPY, type McpAssignmentState, type McpPolicySnapshot } from "../../employee-mcp-assignments";
 import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 
-const MUTED = "text-[var(--muted-foreground-2)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const MUTED = "text-(--muted-foreground-2)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 const STATE_LABEL: Record<McpAssignmentState, string> = { ready: "Ready", inactive: "Not in profile", stale: "Needs review", unavailable: "Unavailable", server_unhealthy: "Server unhealthy", tool_unreviewed: "Tool unreviewed", off: "Off" };
-const STATE_TONE: Record<McpAssignmentState, string> = { ready: "text-[var(--success-fg)]", inactive: "text-[var(--warning-fg)]", stale: "text-[var(--warning-fg)]", unavailable: "text-[var(--danger-fg)]", server_unhealthy: "text-[var(--danger-fg)]", tool_unreviewed: "text-[var(--warning-fg)]", off: "text-[var(--muted-foreground-2)]" };
+const STATE_TONE: Record<McpAssignmentState, string> = { ready: "text-(--success-fg)", inactive: "text-(--warning-fg)", stale: "text-(--warning-fg)", unavailable: "text-(--danger-fg)", server_unhealthy: "text-(--danger-fg)", tool_unreviewed: "text-(--warning-fg)", off: "text-(--muted-foreground-2)" };
 
 export interface EmployeeMcpAssignmentsProps {
   employeeId: string;
@@ -20,14 +20,14 @@ export function EmployeeMcpAssignments({ employeeId, policy, onOpenToolPolicy }:
   const open = onOpenToolPolicy ? (event: MouseEvent<HTMLAnchorElement>) => { if (!isPlainClick(event)) return; event.preventDefault(); onOpenToolPolicy(employeeId); } : undefined;
   return <section aria-labelledby={`mcp-assignments-${employeeId}`} className="flex flex-col gap-3">
     <div>
-      <h3 id={`mcp-assignments-${employeeId}`} className="text-sm font-semibold text-[var(--fg)]">MCP tools</h3>
+      <h3 id={`mcp-assignments-${employeeId}`} className="text-sm font-semibold text-(--fg)">MCP tools</h3>
       <p className={`mt-1 text-xs ${MUTED}`}>Reviewed external tools granted to this employee, each bound to exact resource values. Revoke a grant in Tool policy. A connected server is not a permission: only a grant listed here can be used.</p>
     </div>
     {assignments.length === 0
       ? <p className={`text-xs ${MUTED}`}>No MCP tools are granted to this employee.</p>
-      : <ul aria-label="MCP tool assignments" className="flex flex-col gap-2">{assignments.map((assignment) => <li key={assignment.capabilityId} className="rounded-button border border-[var(--border-1)] p-3 text-xs">
+      : <ul aria-label="MCP tool assignments" className="flex flex-col gap-2">{assignments.map((assignment) => <li key={assignment.capabilityId} className="rounded-button border border-(--border-1) p-3 text-xs">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--fg)]">{assignment.label}</p>
+          <p className="min-w-0 wrap-break-word text-sm font-medium text-(--fg)">{assignment.label}</p>
           <span className={`font-medium ${STATE_TONE[assignment.state]}`}>{STATE_LABEL[assignment.state]}</span>
         </div>
         <dl className="mt-2 grid gap-2 sm:grid-cols-3">

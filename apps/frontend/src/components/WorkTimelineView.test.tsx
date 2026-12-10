@@ -107,10 +107,10 @@ describe("WorkTimelineView", () => {
     );
     const due = bar("Due only, Nov 10, Completed");
     expect(due.style.width).toBe(`${DAY_W - 4}px`);
-    expect(due.className).toContain("bg-[var(--success)]");
+    expect(due.className).toContain("bg-(--success)");
     const reversed = bar("Reversed, Nov 10 – Nov 12, Error");
     expect(reversed.style.left).toBe(`${51 * DAY_W + 2}px`);
-    expect(reversed.className).toContain("bg-[var(--destructive)]");
+    expect(reversed.className).toContain("bg-(--destructive)");
   });
 
   it("shows only the row for undated tasks, with status, open action and assignee slot", () => {

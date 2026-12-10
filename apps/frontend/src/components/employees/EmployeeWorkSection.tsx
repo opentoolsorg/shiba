@@ -56,12 +56,12 @@ export function EmployeeWorkSection({
     {onOpenThread ? <div>
       <h3 className="text-xs font-medium">Recent threads</h3>
       {threadsLoading ? <p className={`mt-1 text-xs ${MUTED}`}>Loading threads…</p>
-        : threadsUnavailable ? <p className="mt-1 text-xs text-[var(--warning-fg)]">Thread history is unavailable. Try refreshing the page.</p>
+        : threadsUnavailable ? <p className="mt-1 text-xs text-(--warning-fg)">Thread history is unavailable. Try refreshing the page.</p>
         : employeeThreads.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No threads yet.</p>
         : <ul aria-label={`${employee.config.name} threads`} className="mt-1 flex flex-col">{employeeThreads.map((thread) => <li key={thread.id}>
-          <button type="button" onClick={() => onOpenThread(thread.id)} className="flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-button)] text-left text-xs text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
+          <button type="button" onClick={() => onOpenThread(thread.id)} className="flex min-h-9 w-full items-center gap-2 rounded-(--radius-button) text-left text-xs text-(--fg) hover:text-(--text-link) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:min-h-11">
             <span className="truncate">{thread.name}</span>
-            <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">{formatTimeAgo(thread.updatedAt)}</span>
+            <span className="shrink-0 text-[12px] text-(--muted-foreground-3)">{formatTimeAgo(thread.updatedAt)}</span>
           </button>
         </li>)}</ul>}
     </div> : null}
@@ -70,12 +70,12 @@ export function EmployeeWorkSection({
     <div>
       <h3 className="text-xs font-medium">Recent work</h3>
       {recentWork.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No recent assigned work is visible in this scope.</p>
-        : <ul aria-label="Recent work" className="mt-2 flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-button border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
+        : <ul aria-label="Recent work" className="mt-2 flex flex-col gap-2">{recentWork.map((task) => <li key={task.id} className="rounded-button border border-(--border-1) p-3"><p className="wrap-break-word text-sm font-medium text-(--fg)">{task.title}</p><p className={`mt-1 text-xs ${MUTED}`}>{task.status} · updated {formatTimeAgo(task.updatedAt)}</p></li>)}</ul>}
     </div>
     <div>
       <h3 className="text-xs font-medium">Runs</h3>
       {employeeRuns.length === 0 ? <p className={`mt-1 text-xs ${MUTED}`}>No runs are visible for this employee in the current scope.</p>
-        : <ul aria-label="Employee runs" className="mt-2 flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-button border border-[var(--border-1)] p-3"><p className="break-words text-sm font-medium text-[var(--fg)]">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
+        : <ul aria-label="Employee runs" className="mt-2 flex flex-col gap-2">{employeeRuns.map((run) => <li key={run.runId} className="rounded-button border border-(--border-1) p-3"><p className="wrap-break-word text-sm font-medium text-(--fg)">{run.task}</p><p className={`mt-1 text-xs ${MUTED}`}>{statusLabel(run.status)} · updated {formatTimeAgo(run.updatedAt)}</p>{onInspectRun ? <button type="button" className={`mt-2 ${ACTION}`} onClick={() => onInspectRun(run.runId)}>Open evidence bundle</button> : null}</li>)}</ul>}
     </div>
     {!workspaceId ? <EmployeeRoutines key={employee.id} employeeId={employee.id} /> : null}
     <div className="flex flex-col gap-2">

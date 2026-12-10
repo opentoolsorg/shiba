@@ -19,17 +19,17 @@ function TreeNode({
 }): JSX.Element {
   const kids = childrenOf(run.runId, runs);
   return (
-    <li className="ml-3 border-l border-[var(--border-1)] pl-3">
+    <li className="ml-3 border-l border-(--border-1) pl-3">
       <button
         type="button"
-        className="text-left text-xs w-full py-1 hover:text-[var(--text-link)]"
+        className="text-left text-xs w-full py-1 hover:text-(--text-link)"
         onClick={() => onSelect?.(run.runId)}
       >
-        <span className="font-mono text-[var(--muted-foreground-2)]">{run.subagentPath ?? "root"}</span>
+        <span className="font-mono text-(--muted-foreground-2)">{run.subagentPath ?? "root"}</span>
         {" · "}
         <span className={statusChipClass(run.status)}>{statusLabel(run.status)}</span>
         {run.subagentSandbox ? (
-          <span className="text-[var(--muted-foreground-2)]"> ({run.subagentSandbox})</span>
+          <span className="text-(--muted-foreground-2)"> ({run.subagentSandbox})</span>
         ) : null}
       </button>
       {kids.length > 0 ? (
@@ -56,10 +56,10 @@ export function SubagentTree({
   return (
     <section
       data-testid="subagent-tree"
-      className="bg-[var(--card)] border border-[var(--border-1)] rounded-button p-4"
+      className="bg-(--card) border border-(--border-1) rounded-button p-4"
       aria-label="Subagent tree"
     >
-      <h3 className="text-sm font-semibold text-[var(--fg)] mb-2">Subagent tree</h3>
+      <h3 className="text-sm font-semibold text-(--fg) mb-2">Subagent tree</h3>
       <ul className="space-y-1">
         {roots.map((run) => (
           <TreeNode key={run.runId} run={run} runs={runs} depth={0} onSelect={onSelectRun} />

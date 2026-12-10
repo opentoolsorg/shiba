@@ -96,21 +96,21 @@ export function workspaceLabel(accountEmail: string | null | undefined): {
 
 export function navStatusDotClass(status: string, live?: boolean): string {
   if (live || status === "live" || status === "running") {
-    return "bg-[var(--primary)] animate-pulse-subtle";
+    return "bg-(--primary) animate-pulse-subtle";
   }
   if (status === "waiting-approval" || status === "pending") {
-    return "bg-[var(--warning-fg)]";
+    return "bg-(--warning-fg)";
   }
   if (status === "completed") {
-    return "bg-[var(--success)]";
+    return "bg-(--success)";
   }
   if (status === "unknown") {
-    return "bg-[var(--attention)]";
+    return "bg-(--attention)";
   }
   if (status === "error" || status === "aborted" || status === "cancelled") {
-    return "bg-[var(--destructive)]";
+    return "bg-(--destructive)";
   }
-  return "bg-[var(--muted-foreground-3)]";
+  return "bg-(--muted-foreground-3)";
 }
 
 const AREA_ICONS = {
@@ -356,7 +356,7 @@ export function AppNavRail({
                           value={area.id}
                           aria-current={current ? "page" : undefined}
                           data-active={current ? "" : undefined}
-                          className="min-w-0 flex-1 text-[13px] data-[active]:bg-[var(--secondary)] data-[active]:font-medium"
+                          className="min-w-0 flex-1 text-[13px] data-active:bg-(--secondary) data-active:font-medium"
                           onSelect={() => go(area.defaultView)}
                         >
                           <Icon className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -365,7 +365,7 @@ export function AppNavRail({
                         <MenuItem
                           value={`pin-${area.id}`}
                           aria-label={`Pin ${area.label} to rail`}
-                          className="!w-11 shrink-0 justify-center px-0text-[var(--muted-foreground-2)] data-[highlighted]:text-[var(--fg)]"
+                          className="w-11! shrink-0 justify-center px-0text-[var(--muted-foreground-2)] data-highlighted:text-(--fg)"
                           onSelect={() => {
                             pinnedArea.current = area.id;
                             setRailLayout(pinRailArea(railLayout, area.id));
@@ -409,7 +409,7 @@ export function AppNavRail({
           />
         ) : null}
         {sheet ? (
-          <section aria-label="Threads" className="border-t border-[var(--border-1)] pt-3">
+          <section aria-label="Threads" className="border-t border-(--border-1) pt-3">
             <button
               type="button"
               className="shiba-area-link"
@@ -424,7 +424,7 @@ export function AppNavRail({
             <label className="block px-2 text-xs">
               Search threads
               <input
-                className="mt-2 min-h-11 w-full border border-[var(--border-1)] bg-[var(--card)] px-2"
+                className="mt-2 min-h-11 w-full border border-(--border-1) bg-(--card) px-2"
                 value={threadQuery}
                 onChange={(event) => setThreadQuery(event.target.value)}
               />
@@ -434,7 +434,7 @@ export function AppNavRail({
                 Loading threads…
               </p>
             ) : filteredSessions.length === 0 ? (
-              <p className="p-2 text-xs text-[var(--muted-foreground-2)]">
+              <p className="p-2 text-xs text-(--muted-foreground-2)">
                 {threadQuery.trim() ? "No sessions match your search." : "No threads yet."}
               </p>
             ) : (
@@ -474,7 +474,7 @@ export function AppNavRail({
                     />
                     <span className="min-w-0">
                       <span className="block truncate">{session.title || "Untitled thread"}</span>
-                      <span className="block truncate text-[12px] text-[var(--muted-foreground-3)]">
+                      <span className="block truncate text-[12px] text-(--muted-foreground-3)">
                         {[
                           statusLabel(session.status),
                           session.repoName,
@@ -503,7 +503,7 @@ export function AppNavRail({
       <div
         className={
           sheet
-            ? "shiba-rail-footer flex shrink-0 items-center justify-between border-t border-[var(--border-1)] pt-2"
+            ? "shiba-rail-footer flex shrink-0 items-center justify-between border-t border-(--border-1) pt-2"
             : "shiba-rail-footer flex shrink-0 flex-col items-center gap-1"
         }
       >
@@ -568,9 +568,9 @@ export function AppNavRail({
             <ShibaMark className="size-5" decorative />
           </MenuTrigger>
           <MenuContent flush side={sheet ? "top" : "right"} align="end" className="w-60">
-            <div className="border-b border-[var(--border-1)] px-3 py-2 text-xs">
+            <div className="border-b border-(--border-1) px-3 py-2 text-xs">
               <p className="truncate font-medium">{identity.name}</p>
-              <p className="truncate text-[var(--muted-foreground-2)]">{identity.detail}</p>
+              <p className="truncate text-(--muted-foreground-2)">{identity.detail}</p>
               <p className="pt-2" data-tone={connectionTone}>
                 {connectionLabel}
               </p>

@@ -317,56 +317,56 @@ export function MarketplaceApps({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8" data-testid="marketplace-apps">
       <header className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--fg)]">Apps</h1>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--muted-foreground-2)]">
+          <h1 className="text-2xl font-semibold text-(--fg)">Apps</h1>
+          <p className="mt-1 max-w-2xl text-sm text-(--muted-foreground-2)">
             Connect the tools and services that your agents work with. Connecting an account never grants employee access by itself.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative block min-w-0 flex-1 md:w-72 md:flex-none">
             <span className="sr-only">Search apps</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--muted-foreground-2)]" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--muted-foreground-2)" aria-hidden="true" />
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search apps"
-              className="h-11 w-full rounded-button border border-[var(--border-1)] bg-[var(--card)] pl-9 pr-3 text-sm text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+              className="h-11 w-full rounded-button border border-(--border-1) bg-(--card) pl-9 pr-3 text-sm text-(--fg) outline-hidden focus:border-(--accent)"
             />
           </label>
           <button
             type="button"
             onClick={onAddCustom}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--surface-muted)] px-3 text-sm font-medium text-[var(--fg)] hover:bg-[var(--surface-subtle)]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-button border border-(--border-1) bg-(--surface-muted) px-3 text-sm font-medium text-(--fg) hover:bg-(--surface-subtle)"
           >
             <Plus className="size-4" aria-hidden="true" /> Add custom
           </button>
         </div>
       </header>
 
-      {catalogError || oauthError ? <p role="alert" className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--danger-fg)]">{catalogError ?? oauthError}</p> : null}
-      {oauthNotice ? <p role="status" className="rounded-button border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--muted-foreground-2)]">{oauthNotice}</p> : null}
-      {workspaceId && !canManageWorkspace ? <p className="text-xs text-[var(--muted-foreground-2)]">Only workspace owners and admins can connect shared apps. Visible accounts are limited to what this workspace grants you.</p> : null}
+      {catalogError || oauthError ? <p role="alert" className="rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--danger-fg)">{catalogError ?? oauthError}</p> : null}
+      {oauthNotice ? <p role="status" className="rounded-button border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--muted-foreground-2)">{oauthNotice}</p> : null}
+      {workspaceId && !canManageWorkspace ? <p className="text-xs text-(--muted-foreground-2)">Only workspace owners and admins can connect shared apps. Visible accounts are limited to what this workspace grants you.</p> : null}
 
       {loading ? (
-        <p role="status" className="py-12 text-center text-sm text-[var(--muted-foreground-2)]">Loading the app catalog…</p>
+        <p role="status" className="py-12 text-center text-sm text-(--muted-foreground-2)">Loading the app catalog…</p>
       ) : groups.length === 0 ? (
-        <section className="rounded-card border border-dashed border-[var(--border-1)] bg-[var(--card)] px-6 py-12 text-center">
-          <h2 className="text-base font-semibold text-[var(--fg)]">{query ? `No apps match “${query}”` : "No apps returned by the connector catalog"}</h2>
-          <p className="mt-2 text-sm text-[var(--muted-foreground-2)]">Only services returned by the backend catalog are shown. Check the connector provider setup or try another search.</p>
+        <section className="rounded-card border border-dashed border-(--border-1) bg-(--card) px-6 py-12 text-center">
+          <h2 className="text-base font-semibold text-(--fg)">{query ? `No apps match “${query}”` : "No apps returned by the connector catalog"}</h2>
+          <p className="mt-2 text-sm text-(--muted-foreground-2)">Only services returned by the backend catalog are shown. Check the connector provider setup or try another search.</p>
         </section>
       ) : (
         <>
-          <p className="text-xs text-[var(--muted-foreground-2)]">
+          <p className="text-xs text-(--muted-foreground-2)">
             {items.length} catalog entr{items.length === 1 ? "y" : "ies"} loaded{total !== null ? ` of ${total} reported by the provider` : ""}. Counts below reflect loaded entries{hasMore ? "; load more for complete coverage" : ""}.
           </p>
           {groups.map((group) => (
             <section key={group.title} aria-labelledby={`marketplace-apps-${group.title}`} className="flex flex-col gap-3">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id={`marketplace-apps-${group.title}`} className="text-base font-semibold text-[var(--fg)]">{group.title}</h2>
-                <span className="text-xs text-[var(--muted-foreground-2)]">{group.rows.length}</span>
+                <h2 id={`marketplace-apps-${group.title}`} className="text-base font-semibold text-(--fg)">{group.title}</h2>
+                <span className="text-xs text-(--muted-foreground-2)">{group.rows.length}</span>
               </div>
-              <div className="overflow-hidden rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card">
+              <div className="overflow-hidden rounded-card border border-(--border-1) bg-(--card) shadow-card">
                 {group.rows.map((item) => {
                   const connection = connectionsByKey.get(item.providerKey);
                   const connected = Boolean(connection?.ready) || (!connection && item.isConnected);
@@ -375,25 +375,25 @@ export function MarketplaceApps({
                   const canConnect = item.connectable && !connected && !interrupted && (workspaceId ? canManageWorkspace : actorId !== null);
                   const canRecover = item.connectable && interrupted && (workspaceId ? canManageWorkspace : actorId !== null);
                   return (
-                    <div key={`${item.source}:${item.providerKey}`} data-testid={`marketplace-app-${item.providerKey}`} className="flex min-w-0 items-center gap-3 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
+                    <div key={`${item.source}:${item.providerKey}`} data-testid={`marketplace-app-${item.providerKey}`} className="flex min-w-0 items-center gap-3 border-b border-(--border-1) px-4 py-3 last:border-b-0">
                       <IntegrationLogo providerKey={item.providerKey} logoUrl={item.logoUrl} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="truncate text-sm font-semibold text-[var(--fg)]">{item.name}</h3>
-                          <span className="text-[12px] text-[var(--muted-foreground-2)]">{catalogReadinessLabel(effective)}</span>
+                          <h3 className="truncate text-sm font-semibold text-(--fg)">{item.name}</h3>
+                          <span className="text-[12px] text-(--muted-foreground-2)">{catalogReadinessLabel(effective)}</span>
                         </div>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--muted-foreground-2)]">{item.description || "No description returned by the provider."}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-(--muted-foreground-2)">{item.description || "No description returned by the provider."}</p>
                       </div>
                       {connected ? (
-                        <span className="shrink-0 rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--success-fg)]">Connected</span>
+                        <span className="shrink-0 rounded-full border border-(--border-1) px-2.5 py-1 text-xs text-(--success-fg)">Connected</span>
                       ) : interrupted && connection ? (
                         <span className="flex shrink-0 items-center gap-2">
-                          <span className="rounded-full border border-[var(--border-1)] px-2.5 py-1 text-xs text-[var(--warning-fg,var(--muted-foreground-2))]" data-testid={`marketplace-app-state-${item.providerKey}`}>{connectionStatusLabel(connection.state, connection.ready)}</span>
+                          <span className="rounded-full border border-(--border-1) px-2.5 py-1 text-xs text-(--warning-fg,var(--muted-foreground-2))" data-testid={`marketplace-app-state-${item.providerKey}`}>{connectionStatusLabel(connection.state, connection.ready)}</span>
                           <button
                             type="button"
                             disabled={!canRecover || Boolean(connectingKey)}
                             onClick={() => recoverConnect(item, connection)}
-                            className="inline-flex min-h-11 items-center gap-1 rounded-button border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-button border border-(--border-1) px-3 text-xs font-medium text-(--text-link) disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {connectingKey === item.providerKey
                               ? "Connecting…"
@@ -407,12 +407,12 @@ export function MarketplaceApps({
                           type="button"
                           disabled={!canConnect || Boolean(connectingKey)}
                           onClick={() => beginConnect(item)}
-                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--text-link)] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button border border-(--border-1) px-3 text-xs font-medium text-(--text-link) disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {connectingKey === item.providerKey ? "Connecting…" : <><Plus className="size-3.5" aria-hidden="true" /> Connect</>}
                         </button>
                       ) : (
-                        <span className="shrink-0 text-right text-[12px] text-[var(--muted-foreground-2)]">{setupCopy(item)}</span>
+                        <span className="shrink-0 text-right text-[12px] text-(--muted-foreground-2)">{setupCopy(item)}</span>
                       )}
                     </div>
                   );
@@ -425,7 +425,7 @@ export function MarketplaceApps({
               type="button"
               disabled={loadingMore}
               onClick={() => void load({ cursor: nextCursor, append: true })}
-              className="min-h-11 self-start rounded-button border border-[var(--border-1)] px-3 text-sm text-[var(--fg)] disabled:opacity-50"
+              className="min-h-11 self-start rounded-button border border-(--border-1) px-3 text-sm text-(--fg) disabled:opacity-50"
             >
               {loadingMore ? "Loading…" : "Load more apps"}
             </button>

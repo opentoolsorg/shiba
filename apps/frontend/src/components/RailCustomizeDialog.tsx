@@ -59,10 +59,10 @@ export function useRailLayout(): readonly [RailLayout, (next: RailLayout) => voi
 }
 
 const moveButtonClass =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--muted-foreground-2)] transition-colors hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--muted-foreground-2)]";
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) transition-colors hover:bg-(--secondary-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-(--muted-foreground-2)";
 
 const doneButtonClass =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-text)] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-(--accent-border) bg-(--primary) px-4 text-[13px] font-medium text-(--primary-text) transition-opacity hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 export function RailCustomizeDialog({
   open,
@@ -124,10 +124,10 @@ export function RailCustomizeDialog({
               return (
                 <li
                   key={entry.id}
-                  className="flex min-h-11 items-center gap-2 border-b border-[var(--border-1)] py-1 last:border-b-0"
+                  className="flex min-h-11 items-center gap-2 border-b border-(--border-1) py-1 last:border-b-0"
                 >
                   <Icon
-                    className="size-4 shrink-0 text-[var(--muted-foreground-2)]"
+                    className="size-4 shrink-0 text-(--muted-foreground-2)"
                     strokeWidth={1.8}
                     aria-hidden="true"
                   />
@@ -138,7 +138,7 @@ export function RailCustomizeDialog({
                     {locked ? (
                       <span
                         id={reasonId}
-                        className="block text-xs text-[var(--muted-foreground-2)]"
+                        className="block text-xs text-(--muted-foreground-2)"
                       >
                         Always shown: it holds Approvals.
                       </span>

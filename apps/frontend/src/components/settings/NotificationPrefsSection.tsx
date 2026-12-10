@@ -17,13 +17,13 @@ export function NotificationPrefsSection({ onNavigate }: { onNavigate?: (view: A
     <>
       <WebPushCard />
       <NotificationPrefsCard />
-      <section role="note" aria-label="Preferences do not grant approval" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-[var(--warning-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--fg)]">
+      <section role="note" aria-label="Preferences do not grant approval" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
         <p className="font-medium">Preferences do not grant approval</p>
         <p className="mt-1">Muting a notification does not approve a run or publish a pull request. Decisions remain in the approval queue.</p>
         {onNavigate ? (
           <div className="mt-1 flex flex-wrap gap-x-4">
-            <button type="button" onClick={() => onNavigate("collaboration")} className="min-h-11 font-semibold text-[var(--text-link)]">Open notification inbox →</button>
-            <button type="button" onClick={() => onNavigate("approvals")} className="min-h-11 font-semibold text-[var(--text-link)]">Review approvals →</button>
+            <button type="button" onClick={() => onNavigate("collaboration")} className="min-h-11 font-semibold text-(--text-link)">Open notification inbox →</button>
+            <button type="button" onClick={() => onNavigate("approvals")} className="min-h-11 font-semibold text-(--text-link)">Review approvals →</button>
           </div>
         ) : null}
       </section>
@@ -85,7 +85,7 @@ function NotificationPrefsCard(): JSX.Element {
   if (!prefs) {
     return (
       <Card>
-        <div role="status" className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div role="status" className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">
           Reading notification preferences…
         </div>
       </Card>
@@ -97,7 +97,7 @@ function NotificationPrefsCard(): JSX.Element {
       {PREFS.map((row) => (
         <label
           key={row.key}
-          className="flex cursor-pointer items-start gap-3 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0"
+          className="flex cursor-pointer items-start gap-3 border-b border-(--border-1) px-4 py-3 last:border-b-0"
         >
           <input
             type="checkbox"
@@ -107,18 +107,18 @@ function NotificationPrefsCard(): JSX.Element {
             className="mt-1"
           />
           <span className="min-w-0">
-            <span className="block text-sm font-medium text-[var(--fg)]">{row.label}</span>
-            <span className="mt-0.5 block text-xs text-[var(--muted-foreground-2)]">{row.blurb}</span>
+            <span className="block text-sm font-medium text-(--fg)">{row.label}</span>
+            <span className="mt-0.5 block text-xs text-(--muted-foreground-2)">{row.blurb}</span>
           </span>
         </label>
       ))}
       {notice ? (
-        <p role="status" className="border-t border-[var(--border-1)] px-4 py-2 text-xs text-[var(--success-fg)]">
+        <p role="status" className="border-t border-(--border-1) px-4 py-2 text-xs text-(--success-fg)">
           {notice}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="border-t border-[var(--border-1)] px-4 py-2 text-xs text-[var(--destructive)]">
+        <p role="alert" className="border-t border-(--border-1) px-4 py-2 text-xs text-(--destructive)">
           {error}
         </p>
       ) : null}

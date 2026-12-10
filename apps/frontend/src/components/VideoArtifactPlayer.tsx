@@ -8,7 +8,7 @@ export function VideoArtifactPlayer({ src, title = "Generated video" }: { src: s
       controls
       preload="metadata"
       src={src}
-      className="w-full max-w-xl border border-[var(--border-1)]"
+      className="w-full max-w-xl border border-(--border-1)"
     >
       <a href={src}>Download {title}</a>
     </video>

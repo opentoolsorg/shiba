@@ -114,21 +114,21 @@ export function SaveRunSkill({ runId, status, sessionId }: {
   }
 
   return (
-    <section aria-label="Save run as skill" className="border-t border-[var(--border-1)] pt-3">
+    <section aria-label="Save run as skill" className="border-t border-(--border-1) pt-3">
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-1)] px-3 text-xs font-medium text-[var(--fg)] hover:border-[var(--primary)] disabled:opacity-60"
+        className="min-h-11 border border-(--border-1) px-3 text-xs font-medium text-(--fg) hover:border-(--primary) disabled:opacity-60"
         disabled={loading}
         onClick={() => void preview()}
       >
         {loading ? "Compiling…" : "Save as skill"}
       </button>
-      <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+      <p className="mt-1 text-xs text-(--muted-foreground-2)">
         Compile retained tool and browser steps into a reviewed template. It does not grant execution approval.
       </p>
       <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }} dismissible={!saving} closeOnOutsidePress={false}>
         <DialogBackdrop />
-        <DialogContent className="max-w-3xl overflow-y-auto rounded-none bg-[var(--bg)] p-4 shadow-overlay">
+        <DialogContent className="max-w-3xl overflow-y-auto rounded-none bg-(--bg) p-4 shadow-overlay">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <DialogTitle>Save run as skill</DialogTitle>
@@ -146,28 +146,28 @@ export function SaveRunSkill({ runId, status, sessionId }: {
                     value={name}
                     maxLength={100}
                     onChange={(event) => setName(event.target.value)}
-                    className="min-h-11 border border-[var(--border-1)] bg-[var(--bg)] px-3 text-sm text-[var(--fg)]"
+                    className="min-h-11 border border-(--border-1) bg-(--bg) px-3 text-sm text-(--fg)"
                   />
                 </label>
                 <div className="grid gap-2 md:grid-cols-2">
-                  <section aria-label="Compiled actions" className="border border-[var(--border-1)] p-3">
+                  <section aria-label="Compiled actions" className="border border-(--border-1) p-3">
                     <h4 className="text-xs font-semibold">Compiled actions</h4>
                     {draft.actions.length ? (
-                      <ol className="mt-2 list-decimal pl-5 text-xs text-[var(--muted-foreground-1)]">
+                      <ol className="mt-2 list-decimal pl-5 text-xs text-(--muted-foreground-1)">
                         {draft.actions.map((action) => <li key={action.index} className="mt-1">{action.summary}</li>)}
                       </ol>
-                    ) : <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">No structured tool actions were retained.</p>}
+                    ) : <p className="mt-2 text-xs text-(--muted-foreground-2)">No structured tool actions were retained.</p>}
                     {draft.parameters.length ? (
                       <>
                         <h4 className="mt-3 text-xs font-semibold">Fresh replay inputs</h4>
-                        <ul className="mt-2 text-xs text-[var(--muted-foreground-1)]">
+                        <ul className="mt-2 text-xs text-(--muted-foreground-1)">
                           {draft.parameters.map((parameter) => (
                             <li key={parameter.name} className="mt-1"><code>{`{{${parameter.name}}}`}</code>{parameter.sensitive ? " · sensitive" : ""}</li>
                           ))}
                         </ul>
                       </>
                     ) : null}
-                    {draft.warnings.map((warning) => <p key={warning} className="mt-2 text-xs text-[var(--warning-fg,var(--fg))]" role="status">{warning}</p>)}
+                    {draft.warnings.map((warning) => <p key={warning} className="mt-2 text-xs text-(--warning-fg,var(--fg))" role="status">{warning}</p>)}
                   </section>
                   <label className="grid content-start gap-1 text-xs font-medium">
                     Instructions
@@ -176,24 +176,24 @@ export function SaveRunSkill({ runId, status, sessionId }: {
                       onChange={(event) => setInstructions(event.target.value)}
                       rows={18}
                       maxLength={16_000}
-                      className="w-full border border-[var(--border-1)] bg-[var(--bg)] p-3 font-mono text-xs leading-5 text-[var(--fg)]"
+                      className="w-full border border-(--border-1) bg-(--bg) p-3 font-mono text-xs leading-5 text-(--fg)"
                     />
                   </label>
                 </div>
-                {draft.truncated ? <p className="text-xs text-[var(--muted-foreground-2)]">Part of the recording was outside retention or compile limits.</p> : null}
+                {draft.truncated ? <p className="text-xs text-(--muted-foreground-2)">Part of the recording was outside retention or compile limits.</p> : null}
               </div>
             ) : null}
-            {message ? <p className="mt-3 text-xs text-[var(--fg)]" role={savedSkillId ? "status" : "alert"}>{message}</p> : null}
+            {message ? <p className="mt-3 text-xs text-(--fg)" role={savedSkillId ? "status" : "alert"}>{message}</p> : null}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="min-h-11 border border-[var(--border-1)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-foreground)] disabled:opacity-60"
+                className="min-h-11 border border-(--border-1) bg-(--primary) px-4 text-xs font-medium text-(--primary-foreground) disabled:opacity-60"
                 disabled={!draft || saving || savedSkillId !== null || !name.trim() || !instructions.trim()}
                 onClick={() => void save()}
               >
                 {saving ? "Saving…" : savedSkillId ? "Saved as draft" : "Save draft to library"}
               </button>
-              <p className="text-xs text-[var(--muted-foreground-2)]">
+              <p className="text-xs text-(--muted-foreground-2)">
                 Drafts require human review and activation. Replaying one still queues a run for approval.
               </p>
             </div>

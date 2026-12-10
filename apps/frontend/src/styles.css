@@ -1,12 +1,185 @@
 /* Shiba dashboard styles. Canonical color, shape, elevation, and motion tokens
    come from @shiba/theme/tokens.css; this file keeps app-specific data-viz,
    diff, and component rules. */
-@import url("/fonts/fonts.css");
-@import "@shiba/theme/tokens.css";
+@import url('/fonts/fonts.css');
+@import '@shiba/theme/tokens.css';
 @layer ui-sdk;
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+/*
+  Utilities stay unlayered, as they were under Tailwind CSS v3, so they keep
+  competing with the unlayered component rules below by specificity and source
+  order. Inside @layer utilities, every unlayered rule in this file would beat
+  every utility, including hover:, focus: and dark: variants.
+*/
+@import 'tailwindcss/utilities.css';
+
+@config '../tailwind.config.ts';
+@source '../../web/src';
+@custom-variant touch (@media (pointer: coarse));
+
+/*
+  Tailwind CSS v3 gave text-* sizes absolute line heights (text-xs: 1rem); v4
+  uses ratios of the font size. Where a component rule overrides font-size, a
+  ratio produces a different line height, so keep the v3 values.
+*/
+@theme {
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+}
+
+/*
+  Tailwind CSS v4 moved space-* and divide-* from "every child after the first"
+  (> :not([hidden]) ~ :not([hidden])) to a zero-specificity "every child but the
+  last". That shifts spacing and borders when the last child is hidden or when a
+  child carries its own margin or border utilities. These rules restore the v3
+  selectors for the values the dashboard uses: the v4 declarations fall back to
+  the layered defaults, and the v3 rules apply with their v3 specificity.
+*/
+
+:where(.space-y-0\.5 > :not(:last-child)), :where(.space-y-1 > :not(:last-child)), :where(.space-y-1\.5 > :not(:last-child)), :where(.space-y-2 > :not(:last-child)), :where(.space-y-2\.5 > :not(:last-child)), :where(.space-y-3 > :not(:last-child)), :where(.space-y-4 > :not(:last-child)), :where(.space-y-5 > :not(:last-child)), :where(.space-y-6 > :not(:last-child)), :where(.space-y-px > :not(:last-child)) {
+  margin-block-start: revert-layer;
+  margin-block-end: revert-layer;
+}
+
+.space-y-0\.5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.125rem;
+  margin-bottom: 0;
+}
+
+.space-y-1 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.375rem;
+  margin-bottom: 0;
+}
+
+.space-y-2 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+}
+
+.space-y-2\.5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.625rem;
+  margin-bottom: 0;
+}
+
+.space-y-3 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+}
+
+.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+
+.space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.25rem;
+  margin-bottom: 0;
+}
+
+.space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.5rem;
+  margin-bottom: 0;
+}
+
+.space-y-px > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1px;
+  margin-bottom: 0;
+}
+
+:where(.-space-x-1\.5 > :not(:last-child)) {
+  margin-inline-start: revert-layer;
+  margin-inline-end: revert-layer;
+}
+
+.-space-x-1\.5 > :not([hidden]) ~ :not([hidden]) {
+  margin-right: 0;
+  margin-left: -0.375rem;
+}
+
+:where(.divide-y > :not(:last-child)) {
+  border-top-width: revert-layer;
+  border-bottom-width: revert-layer;
+  border-style: revert-layer;
+}
+
+.divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top-width: 1px;
+  border-bottom-width: 0;
+}
+
+:where(.divide-\(--border-1\) > :not(:last-child)), :where(.divide-\(--line\) > :not(:last-child)), :where(.divide-\[color-mix\(in_oklch\,var\(--border-1\)_60\%\,transparent\)\] > :not(:last-child)) {
+  border-color: revert-layer;
+}
+
+.divide-\(--border-1\) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-1);
+}
+
+.divide-\(--line\) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--line);
+}
+
+.divide-\[color-mix\(in_oklch\,var\(--border-1\)_60\%\,transparent\)\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: color-mix(in oklch, var(--border-1) 60%, transparent);
+}
+
+@media (min-width: 768px) {
+  :where(.md\:space-y-1 > :not(:last-child)) {
+    margin-block-start: revert-layer;
+    margin-block-end: revert-layer;
+  }
+
+  .md\:space-y-1 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.25rem;
+    margin-bottom: 0;
+  }
+}
+
+/*
+  Tailwind CSS v4 preflight changed four v3 defaults: the default border color
+  (now currentcolor; v3 used gray-200, #e5e7eb), the cursor on buttons (now
+  default), the placeholder color (now currentcolor at 50%) and padding, which
+  v4 resets on every element (v3 kept the browser padding on option, td and
+  th). These rules restore the v3 values so the dashboard looks the same.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #e5e7eb;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #9ca3af;
+  }
+
+  option,
+  td,
+  th {
+    padding: revert;
+  }
+}
 
 :root {
   color-scheme: light;
@@ -95,13 +268,13 @@ p, li, dd, figcaption {
    `scale` property composes with Tailwind transforms. Rows, cards, tabs, menu
    items and options stay still; opt out with data-static. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static])) {
+  :where(button:is([class*="bg-(--primary)"], [class*="bg-(--danger)"], [class*="bg-(--fg)"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static])) {
     transition-property: scale, color, background-color, border-color, opacity, box-shadow;
     transition-duration: var(--dur-fast);
     transition-timing-function: var(--ease-out);
   }
 
-  :where(button:is([class*="bg-[var(--primary)]"], [class*="bg-[var(--danger)]"], [class*="bg-[var(--fg)]"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static]):not(:disabled):active) {
+  :where(button:is([class*="bg-(--primary)"], [class*="bg-(--danger)"], [class*="bg-(--fg)"], [class*=" size-"], [class^="size-"]):not([role]):not([data-static]):not(:disabled):active) {
     scale: 0.96;
   }
 }
@@ -120,7 +293,11 @@ h3, h4, h5, h6 {
   letter-spacing: -0.015em;
 }
 
-code, pre, kbd, samp, .font-mono {
+code, pre, kbd, samp {
+  font-family: var(--font-mono);
+}
+
+.font-mono {
   font-family: var(--font-mono);
 }
 

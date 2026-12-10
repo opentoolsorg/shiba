@@ -21,7 +21,7 @@ Rules while you work:
   this repository.
 
 Steps:
-1. Check prerequisites: Node.js 22.13.0+, pnpm 10+, and a running Docker
+1. Check prerequisites: Node.js 22.13.0+, pnpm 12+, and a running Docker
    engine (`docker info`). Report what's missing; do not install system tools
    without asking.
 2. Run `pnpm install`.
@@ -50,7 +50,7 @@ Rules while you work:
   Worker, and before any destructive command.
 
 Steps:
-1. Check prerequisites from docs/DEPLOY.md: Node.js 22.23.4+, pnpm 10+, Docker,
+1. Check prerequisites from docs/DEPLOY.md: Node.js 22.23.4+, pnpm 12+, Docker,
    a Cloudflare account with Workers Paid, and `npx wrangler login` or a
    CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID I provide through .env.
 2. Run `pnpm install`, then `pnpm run bootstrap`. It collects non-secret config

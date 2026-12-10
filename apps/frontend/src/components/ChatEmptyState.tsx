@@ -98,10 +98,10 @@ export function ChatEmptyState({
     >
       <div className="flex flex-col items-center max-w-xl w-full">
         {/* Serif greeting */}
-        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal text-[var(--fg)] mb-2">
+        <h1 className="font-serif text-[34px] sm:text-[40px] font-normal text-(--fg) mb-2">
           {greeting}
         </h1>
-        <p className="text-[14px] text-[var(--muted-foreground-1)] mb-6">
+        <p className="text-[14px] text-(--muted-foreground-1) mb-6">
           What would you like to build or solve with Shiba today?
         </p>
 
@@ -133,7 +133,7 @@ export function ChatEmptyState({
                 <button
                   type="button"
                   onClick={onOpenSetup}
-                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-[var(--bg)] hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
+                  className="h-7 touch:min-h-11 px-3 rounded-lg text-[12px] font-medium bg-amber-800 text-(--bg) hover:bg-amber-900 dark:bg-amber-500 dark:hover:bg-amber-400 transition-colors"
                 >
                   Complete setup
                 </button>
@@ -154,7 +154,7 @@ export function ChatEmptyState({
         {/* Suggestion chips */}
         {suggestions.length > 0 ? (
           <div className="flex flex-col items-center gap-2.5 w-full">
-            <span className="text-[12px] font-medium text-[var(--muted-foreground-3)]">
+            <span className="text-[12px] font-medium text-(--muted-foreground-3)">
               Suggestions
             </span>
             <div
@@ -169,10 +169,10 @@ export function ChatEmptyState({
                     key={item.label}
                     type="button"
                     onClick={() => onPick(item.task)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--panel)] hover:border-[var(--border-3)] text-[13px] font-medium text-[var(--fg)] transition-colors shadow-card focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-(--border-1) bg-(--card) hover:bg-(--panel) hover:border-(--border-3) text-[13px] font-medium text-(--fg) transition-colors shadow-card focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
                   >
                     {Icon ? (
-                      <Icon className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.75} />
+                      <Icon className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.75} />
                     ) : null}
                     <span>{item.label}</span>
                   </button>

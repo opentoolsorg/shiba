@@ -47,7 +47,7 @@ const SECTIONS = [
   { id: "everything", label: "Everything", empty: "No open tasks" },
 ] as const;
 
-const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]";
+const focusRing = "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)";
 
 export function WorkLeftPanel({
   scope,
@@ -73,7 +73,7 @@ export function WorkLeftPanel({
     });
 
   return (
-    <aside aria-label="Work" className={`shiba-context-panel text-[var(--fg)] ${className}`.trim()}>
+    <aside aria-label="Work" className={`shiba-context-panel text-(--fg) ${className}`.trim()}>
       <WorkspaceHeaderSwitcher scope={scope} workspaceName={workspaceName} className="pb-1" />
       <AppAreaNavigation />
       <div className="flex shrink-0 items-center justify-between px-1">
@@ -83,7 +83,7 @@ export function WorkLeftPanel({
             type="button"
             onClick={onSearch}
             aria-label="Search tasks"
-            className={`flex size-7 items-center justify-center rounded-md text-[var(--icon-muted)] hover:bg-[var(--shiba-hover)] hover:text-[var(--fg)] ${focusRing}`}
+            className={`flex size-7 items-center justify-center rounded-md text-(--icon-muted) hover:bg-(--shiba-hover) hover:text-(--fg) ${focusRing}`}
           >
             <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -119,16 +119,16 @@ export function WorkLeftPanel({
                 aria-expanded={open}
                 aria-controls={listId}
                 onClick={() => toggle(section.id)}
-                className={`flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium text-[var(--muted)] hover:text-[var(--fg)] ${focusRing}`}
+                className={`flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium text-(--muted) hover:text-(--fg) ${focusRing}`}
               >
                 <ChevronRight aria-hidden="true" className={`size-3.5 motion-safe:transition-transform ${open ? "rotate-90" : ""}`} />
                 <span>{section.label}</span>
-                {total > 0 ? <span className="ml-auto tabular-nums text-[12px] text-[var(--muted-foreground-3)]" data-count>{total}</span> : null}
+                {total > 0 ? <span className="ml-auto tabular-nums text-[12px] text-(--muted-foreground-3)" data-count>{total}</span> : null}
               </button>
               {open ? (
                 <div id={listId}>
                   {total === 0 ? (
-                    <p className="px-2.5 py-1.5 text-[12px] text-[var(--muted-foreground-3)]">{section.empty}</p>
+                    <p className="px-2.5 py-1.5 text-[12px] text-(--muted-foreground-3)">{section.empty}</p>
                   ) : (
                     <ul className="flex flex-col gap-0.5">
                       {rows.map((task) => (
@@ -142,7 +142,7 @@ export function WorkLeftPanel({
                           >
                             <WorkStatusIcon group={workListGroup(task.status)} className="size-3.5" />
                             <span className="min-w-0 flex-1 truncate">{task.title || "Untitled task"}</span>
-                            {task.reason ? <span className="shrink-0 text-[12px] text-[var(--muted-foreground-3)]">{task.reason}</span> : null}
+                            {task.reason ? <span className="shrink-0 text-[12px] text-(--muted-foreground-3)">{task.reason}</span> : null}
                           </button>
                         </li>
                       ))}
@@ -151,7 +151,7 @@ export function WorkLeftPanel({
                           <button type="button" onClick={inboxRow.onOpen} className={`shiba-nav-item ${focusRing}`}>
                             <Inbox className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">Inbox</span>
-                            <span className="tabular-nums text-[12px] text-[var(--muted-foreground-3)]">{inboxRow.count}</span>
+                            <span className="tabular-nums text-[12px] text-(--muted-foreground-3)">{inboxRow.count}</span>
                           </button>
                         </li>
                       ) : null}

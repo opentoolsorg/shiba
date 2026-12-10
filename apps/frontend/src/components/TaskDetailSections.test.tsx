@@ -31,7 +31,7 @@ describe("TaskDetailSections", () => {
     ).toBeTruthy();
   });
 
-  it("commits the objective on blur only when it changed", () => {
+  it("commits the objective on blur-sm only when it changed", () => {
     const onChange = vi.fn();
     render(<TaskDetailSections task={task()} onChange={onChange} />);
     const box = screen.getByRole("textbox", { name: "Objective" });

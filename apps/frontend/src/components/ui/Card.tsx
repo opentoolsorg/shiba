@@ -25,10 +25,10 @@ export function Card({
   className?: string;
 }): JSX.Element {
   return (
-    <div className={`min-w-0 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] ${className}`.trim()}>
-      {header ? <div className="flex min-h-11 items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2">{header}</div> : null}
+    <div className={`min-w-0 overflow-hidden rounded-(--radius-card) border border-(--border-1) bg-(--card) ${className}`.trim()}>
+      {header ? <div className="flex min-h-11 items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2">{header}</div> : null}
       <div className={PADDING[padding]}>{children}</div>
-      {footer ? <div className="flex min-h-11 items-center justify-end gap-2 border-t border-[var(--border-1)] px-4 py-2">{footer}</div> : null}
+      {footer ? <div className="flex min-h-11 items-center justify-end gap-2 border-t border-(--border-1) px-4 py-2">{footer}</div> : null}
     </div>
   );
 }

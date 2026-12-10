@@ -11,10 +11,10 @@ export function AgentChatEmptyState({ agent, onOpenToolPolicy }: { agent: { id: 
   return (
     <section aria-label={`Conversation with ${agent.name}`} className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
       <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} avatar={agent.avatar} role={role} size={64} decorative />
-      <h2 className="mt-5 max-w-xl text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-[var(--fg)]">{agent.name}</h2>
-      <p className="mt-2 max-w-md text-[15px] leading-6 text-pretty text-[var(--muted-foreground-1)]">{template?.description ?? "This is the beginning of your conversation. Messages are visible only to its participants."}</p>
-      <p className="mt-5 inline-flex max-w-md items-center gap-1.5 rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 text-[12px] leading-5 text-[var(--muted-foreground-1)]"><ShieldCheck className="size-3.5 shrink-0 text-[var(--success-fg,var(--fg))]" aria-hidden="true" />No sandbox work starts until you approve the exact request.</p>
-      {onOpenToolPolicy ? <button type="button" onClick={onOpenToolPolicy} className="mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-full px-2 text-[12px] font-medium text-[var(--muted-foreground-3)] hover:text-[var(--fg)] hover:bg-[var(--secondary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Review tool policy</button> : null}
+      <h2 className="mt-5 max-w-xl text-balance text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-(--fg)">{agent.name}</h2>
+      <p className="mt-2 max-w-md text-[15px] leading-6 text-pretty text-(--muted-foreground-1)">{template?.description ?? "This is the beginning of your conversation. Messages are visible only to its participants."}</p>
+      <p className="mt-5 inline-flex max-w-md items-center gap-1.5 rounded-full border border-(--border-1) bg-(--card) px-3 py-1 text-[12px] leading-5 text-(--muted-foreground-1)"><ShieldCheck className="size-3.5 shrink-0 text-(--success-fg,var(--fg))" aria-hidden="true" />No sandbox work starts until you approve the exact request.</p>
+      {onOpenToolPolicy ? <button type="button" onClick={onOpenToolPolicy} className="mt-1 inline-flex min-h-9 touch:min-h-11 items-center rounded-full px-2 text-[12px] font-medium text-(--muted-foreground-3) hover:text-(--fg) hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Review tool policy</button> : null}
     </section>
   );
 }
