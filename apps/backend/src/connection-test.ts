@@ -91,7 +91,7 @@ function stateResult(provider: ConnectorProvider, connection: IntegrationProvide
  */
 export async function testConnectorAccount(
   provider: ConnectorProvider,
-  args: ConnectorAccountTestInput & { userId: string; workspaceId?: string },
+  args: ConnectorAccountTestInput & { userId: string; workspaceId?: string; authorizationFingerprint?: string },
   now: () => number = Date.now,
 ): Promise<ConnectionTestResult> {
   if (provider.adapterId === "none" || !provider.capabilities.configured) {
@@ -107,6 +107,9 @@ export async function testConnectorAccount(
     const selected = rows.find((row) => row.id === args.connectionId && row.providerKey === args.providerKey);
     if (!selected) {
       return failed("not_connected", `No ${args.providerKey} account was found. It may have been disconnected or revoked; connect it again.`, checkedAt);
+    }
+    if (args.authorizationFingerprint !== undefined && selected.authorizationFingerprint !== args.authorizationFingerprint) {
+      return failed("account_changed", `The ${args.providerKey} account behind this connection was replaced after it was shared. Disconnect it and share it again with fresh consent.`, checkedAt);
     }
     return stateResult(provider, selected, checkedAt);
   } catch (error) {
