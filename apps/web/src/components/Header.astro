@@ -66,7 +66,9 @@ const resolveSectionHref = (href: string): string =>
         {/* Same unframed dog mark and wordmark as the dashboard. */}
         <a href={homeHref} class="flex shrink-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-70" aria-label={`${config.title} Docs site home`}>
           <img src="/shiba-mark.svg" alt="" width="28" height="28" class="h-7 w-7 shrink-0" />
-          <span class="text-[1.625rem] leading-none tracking-[0.02em]" style="font-family:'Geist',Georgia,serif">{config.title}</span>
+          {/* The full title does not fit a phone, so phones show the first word. */}
+          <span class="hidden text-[1.625rem] leading-none tracking-[0.02em] md:inline" style="font-family:'Geist',Georgia,serif">{config.title}</span>
+          <span class="text-[1.375rem] leading-none tracking-[0.02em] md:hidden" style="font-family:'Geist',Georgia,serif">{config.title.split(" ")[0]}</span>
           <span class="font-mono text-[0.75rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">Docs</span>
         </a>
       </slot>

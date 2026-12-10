@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+const readDoc = (name: string) => readFile(new URL(`../src/content/docs/docs/${name}`, import.meta.url), 'utf8');
+const readSource = (path: string) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+const guides = [
+  { file: 'desktop.md', route: '/docs/desktop/' },
+  { file: 'work-review.md', route: '/docs/work-review/' },
+  { file: 'collaboration.md', route: '/docs/collaboration/' },
+  { file: 'settings.md', route: '/docs/settings/' },
+];
+
+test('every user guide has a title, a description, and a sidebar entry', async () => {
+  const config = await readSource('astro.config.ts');
+  for (const { file, route } of guides) {
+    const source = await readDoc(file);
+    assert.match(source, /^---\ntitle: .+\ndescription: .+\n---/, `${file} frontmatter`);
+    assert.ok(config.includes(`link: '${route}'`), `${file} is not in the sidebar`);
+  }
+});
+
+test('desktop guide does not promise a signed download or self-pairing', async () => {
+  const desktop = await readDoc('desktop.md');
+  assert.match(desktop, /no public signed download yet/i);
+  assert.match(desktop, /cannot pair itself|does not shortcut it/i);
+  assert.match(desktop, /Another daemon is running/);
+  assert.doesNotMatch(desktop, /download (it|the app) (from|at) (GitHub|our site)/i);
+});
+
+test('header wordmark keeps the full title for wide screens and a short one for phones', async () => {
+  const header = await readSource('src/components/Header.astro');
+  assert.match(header, /\{config\.title\}<\/span>/);
+  assert.match(header, /md:hidden[^>]*>\{config\.title\.split\(" "\)\[0\]\}/);
+});

@@ -5,13 +5,19 @@ description: Connect your computer and choose it for approved local tasks.
 
 Use **Remote Access** to connect a computer you want Shiba to work on. The page shows its connection status and available agents.
 
-If it says **Local runtime is disabled**, ask your Shiba operator to enable it using the [setup guide](/docs/remote-access-setup/).
+Open it from the account menu at the bottom of the icon rail, from the Settings directory, or at `/settings/?tab=remote`. Paired computers belong to the deployment, not to one workspace.
+
+The list is for deployment operators. Every remote access request checks that authority, so a workspace owner or admin who is not a deployment operator still sees "Paired computers are managed by deployment operators and are not listed for your account."
+
+If the page says **Remote access is off on this deployment**, local runs are disabled. Ask your Shiba operator to enable them using the [setup guide](/docs/remote-access-setup/). The Connections card shows the same state as **Operator enablement required; pairing alone does not enable it.**
 
 ## Connect a computer
 
-1. Open **Remote Access** in the dashboard.
-2. In Shiba Desktop, select **Connect this computer**. In a browser, select **Add computer** and follow the displayed command on the computer you want to connect.
+1. Open **Remote Access** in the dashboard, in a browser.
+2. Select **Add computer**, copy the command, and run it on the computer you want to connect.
 3. Wait for the computer to appear in the list. Check its status and available agents.
+
+Pairing always starts from a browser. The [desktop app](/docs/desktop/) cannot pair itself, and its Remote Access page sends you to this step.
 
 The connect command works once and expires after 15 minutes. If it expires, generate another from **Add computer**.
 
@@ -21,6 +27,8 @@ The connect command works once and expires after 15 minutes. If it expires, gene
 2. Open the **Cloud** or **Local** selector and choose **Local (Paired computer)**.
 3. Choose an online computer with a compatible agent.
 4. Send the task, then review and approve the **exact request** before work starts.
+
+A local run supports the OpenCode, Claude Code, and Codex harnesses. It cannot take environment variables, attachments, or repository setup, because it runs in the folder you already have.
 
 Connecting a computer does not approve work on it. Review the returned changes in the thread, just as you would for a cloud task. Operators can optionally confine supported non-personal local harness commands in Docker; that executor is narrower than cloud sandbox isolation and does not change the approval requirement.
 
@@ -74,4 +82,4 @@ The newer Ed25519 outbound Agent Host control plane is present as an API/CLI-fir
 <span id="security-model"></span>
 <span id="limits"></span>
 
-For operator configuration, command-line setup, desktop logs, or connection errors, use the [Remote access setup reference](/docs/remote-access-setup/).
+For operator configuration, command-line setup, or connection errors, use the [Remote access setup reference](/docs/remote-access-setup/). For the tray, notifications, and local runs in the desktop app, see [Desktop app](/docs/desktop/).

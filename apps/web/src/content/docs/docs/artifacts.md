@@ -9,6 +9,10 @@ For generated images, video modes, Chat reports and pages, and the Outputs galle
 
 In **Library → Files**, deleting an individual file asks for confirmation. Confirmed files move to **Archived**, where they can be restored.
 
+Files and notes have a **Scope** of **Personal** or **Workspace**. To give the workspace a copy of a personal file, open its **More actions** menu and choose **Copy to workspace**, then confirm. Only the file's creator can copy it. Notes work the same way from the note's **More actions** menu.
+
+The copy appears under **Scope: Workspace** at the workspace root, with the same name and content, and workspace members can read it. The original stays personal and the two never sync. Copying an unchanged file again reports that it is already in the workspace; after you edit the original, copying it again creates a second, separate copy. If the workspace copy was archived, restore it instead of copying again. A copy is subject to the same upload size limit as any other file.
+
 ## Choose the output before starting
 
 Give the employee an audience, source material, and a clear definition of done. For example:
