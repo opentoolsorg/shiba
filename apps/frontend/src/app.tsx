@@ -7373,7 +7373,7 @@ export function App(): React.JSX.Element {
             ) : mainView === "remote" ? (
               <RemoteAccessView
                 workspaceId={teamWorkspaceId || undefined}
-                actorId={orchestratorName?.trim().toLowerCase() || undefined}
+                actorId={teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() : undefined}
               />
             ) : mainView === "settings" ? (
               <SettingsPage
