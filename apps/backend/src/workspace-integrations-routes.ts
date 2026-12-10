@@ -140,7 +140,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     if (operation === "test" && request.method === "POST") {
       await parse(request, z.object({}).strict());
       const { result, connection: tested } = await testWorkspaceConnection(env, member, connectionId);
-      return json({ ...result, workspaceId: member.workspaceId, connection: tested }, result.code === "rate_limited" ? 429 : 200);
+      return json({ ...result, workspaceId: member.workspaceId, ...(tested ? { connection: tested } : {}) }, tested ? 200 : 429);
     }
     if (operation === "grants" && request.method === "GET") return json(await workspaceGrantDirectory(env, member, connectionId));
     if (operation === "grants" && request.method === "PUT") return json(await saveWorkspaceGrant(env, member, connectionId, await parse(request, grant)));

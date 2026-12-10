@@ -697,6 +697,7 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
     const again = await f.call(`/connections/${connection.id}/test`, "POST", {});
     expect(again.response.status).toBe(429);
     expect(again.body).toMatchObject({ ok: false, code: "rate_limited" });
+    expect(again.body).not.toHaveProperty("connection");
     expect(health(f, connection.id)).toEqual(stored);
     expect(f.transport.mock.calls.length).toBe(reads);
   });
@@ -736,12 +737,42 @@ describe("live check of a workspace-shared account", { timeout: 20_000 }, () => 
     expect(tested.body).toMatchObject({ ok: false, code: "not_connected", connection: { health: "error" } });
   });
 
+  it("probes as the consenting manager, so a second manager gets the same pass", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    actor.email = ADMIN;
+    const tested = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(tested.body).toMatchObject({ ok: true, status: "passed", connection: { health: "healthy" } });
+    expect(health(f, connection.id)).toMatchObject({ status: "healthy", checked_by: ADMIN });
+  });
+
+  it("reads a pass older than a day as unknown and keeps its time", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    actor.email = OWNER;
+    await f.call(`/connections/${connection.id}/test`, "POST", {});
+    const old = Date.now() - 25 * 60 * 60 * 1000;
+    f.sqlite.prepare("UPDATE workspace_app_connection_checks SET checked_at=? WHERE connection_id=?").run(old, connection.id);
+    const listed = (await f.call("/connections")).body.connections as Array<{ id: string; health: string; healthCheckedAt: number }>;
+    expect(listed.find((item) => item.id === connection.id)).toMatchObject({ health: "unknown", healthCheckedAt: old, upstreamReady: true });
+  });
+
+  it("never lets a stored pass outlive the live readiness signal", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    actor.email = OWNER;
+    expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
+    f.accounts.find((account) => account.id === "workspace-upstream-row")!.configured = false;
+    const listed = (await f.call("/connections")).body.connections as Array<{ id: string; health: string; healthDetail: string; upstreamReady: boolean }>;
+    expect(listed.find((item) => item.id === connection.id)).toMatchObject({ health: "error", upstreamReady: false, healthDetail: expect.stringContaining("no longer holds") });
+  });
+
   it("does not carry a pass over to a disconnected connection", async () => {
     const f = await fixture(), { connection } = await f.connect();
     actor.email = OWNER;
     expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
     const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
     expect(disconnected.body.connection).toMatchObject({ health: "unknown", healthCheckedAt: null });
+  });
+});
+
 describe("connector sharing follows the workspace policy", { timeout: 20_000 }, () => {
   const consent = { providerKey: "github", audienceConsent: "workspace-members" };
   it("refuses a member's workspace connection with workspace_sharing_restricted while off, before any provider call", async () => {
