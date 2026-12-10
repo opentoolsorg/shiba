@@ -101,7 +101,9 @@ try {
     process.env.VERIFY_ENABLE_CONTAINERS === "0";
   if (useRunsApi) {
     const commandId = crypto.randomUUID();
-    const queueRes = await page.request.post(`http://127.0.0.1:${port}/api/runs`, {
+    // API-queued fixture runs intentionally stay in the default thread even when
+    // composing required opening a fresh employee thread first.
+    const queueRes = await page.request.post(`http://127.0.0.1:${port}/api/runs?session=default`, {
       data: {
         repoUrl: "https://github.com/cloudflare/ai-chat",
         task: "verify-shiba: describe the README in one sentence",
@@ -199,7 +201,9 @@ try {
           result.reviewRound = { roundId: round.roundId, status: round.status, error: round.error ?? null };
           if (round.status !== "posted") throw new Error(`review round ${round.status}: ${round.error ?? "no detail"}`);
           // A legacy ?run= deep link forces Dashboard even with ?tab=diff.
-          await page.goto(new URL("/diff/", url).href, { waitUntil: "domcontentloaded" });
+          const diffTarget = new URL("/diff/", url);
+          if (useRunsApi) diffTarget.searchParams.set("session", "default");
+          await page.goto(diffTarget.href, { waitUntil: "domcontentloaded" });
           await page.getByLabel("Select run for diff inspection").selectOption(result.codingRunId);
           const findings = page.getByTestId("review-findings");
           await findings.waitFor({ timeout: 120_000 });
