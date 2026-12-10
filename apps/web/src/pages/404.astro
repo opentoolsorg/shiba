@@ -1,9 +1,37 @@
 ---
 import MarketingPage from '../layouts/MarketingPage.astro';
+
+const links = [
+  { href: '/', label: 'Shiba home' },
+  { href: '/docs/overview/', label: 'Docs: AI employees at a glance' },
+  { href: '/features/', label: 'Features' },
+  { href: '/marketplace/', label: 'Marketplace' },
+  { href: '/blog/', label: 'Blog' },
+];
 ---
-<MarketingPage title="Page not found | Shiba" description="The page could not be found." path="/404/" noindex>
+<MarketingPage title="Page not found | Shiba" description="This page does not exist or has moved. Go to the Shiba home page, docs, features, marketplace, or blog." path="/404/" noindex>
   <div class="shell" style="padding: 6rem 1rem;">
     <h1>Page not found</h1>
-    <p>Check the URL or <a href="/">return home</a>.</p>
+    <p>This page does not exist or has moved. Check the URL, or start from one of these pages:</p>
+    <nav aria-label="Suggested pages">
+      <ul class="not-found-links">
+        {links.map(({ href, label }) => (
+          <li><a class="text-[var(--navy)] underline" href={href}>{label}</a></li>
+        ))}
+      </ul>
+    </nav>
   </div>
 </MarketingPage>
+
+<style>
+  .not-found-links {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0 0;
+  }
+  .not-found-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

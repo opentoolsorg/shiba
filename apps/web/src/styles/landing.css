@@ -214,7 +214,7 @@ html[data-theme='dark'] .landing {
 
 @media (prefers-reduced-motion: reduce) {
   .lp-btn, .lp-card-lift { transition: none; }
-  .lp-btn-primary:hover, .lp-btn-secondary:hover { transform: none; }
+  .lp-btn-primary:hover, .lp-btn-secondary:hover, .lp-card-lift:hover { transform: none; }
 }
 
 /* Typography rhythm for every landing-wrapped page: balanced headings, even body lines. */

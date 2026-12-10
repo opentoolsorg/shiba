@@ -54,7 +54,8 @@ const articleSchema = {
 	dateModified: (updatedDate ?? pubDate).toISOString(),
 	mainEntityOfPage: { '@type': 'WebPage', '@id': new URL(path, 'https://tryshiba.dev').href },
 	isPartOf: { '@type': 'Blog', '@id': 'https://tryshiba.dev/blog/#blog', name: 'Shiba Blog' },
-	image: { '@type': 'ImageObject', url: articleImage, caption: articleImageAlt },
+	// Width and height are stated only for the post's own cover, which is rendered at this size below.
+	image: { '@type': 'ImageObject', url: articleImage, caption: articleImageAlt, ...(hero ? { width: 1600, height: 840 } : {}) },
 	articleSection: CATEGORY_LABEL[category],
 	timeRequired: 'PT' + minutes + 'M',
 	inLanguage: 'en-US',
@@ -110,6 +111,8 @@ const articleSchema = {
 							<span>{CATEGORY_LABEL[category]}</span>
 							<span class="article-meta-sep" aria-hidden="true">·</span>
 							<span>{minutes} min read</span>
+							<span class="article-meta-sep" aria-hidden="true">·</span>
+							<span>By Prince Pal</span>
 							{updatedDate && (
 								<>
 									<span class="article-meta-sep" aria-hidden="true">·</span>
@@ -121,7 +124,7 @@ const articleSchema = {
 						</p>
 						{hero && (
 							<figure class="article-hero">
-								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" />
+								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" fetchpriority="high" />
 								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="eager" />
 							</figure>
 						)}

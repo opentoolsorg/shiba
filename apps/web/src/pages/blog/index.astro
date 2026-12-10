@@ -2,7 +2,7 @@
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import PostFilters from '../../components/blog/PostFilters.astro';
 import BlogListing from '../../components/blog/BlogListing.astro';
-import { BLOG_DESCRIPTION, pageCount, pageHref } from '../../lib/blog-listing';
+import { BLOG_DESCRIPTION, PAGE_SIZE, pageCount, pageHref } from '../../lib/blog-listing';
 import { getPublishedPosts } from '../../lib/journal';
 
 const posts = await getPublishedPosts();
@@ -21,7 +21,8 @@ const collectionSchema = {
 	description: BLOG_DESCRIPTION,
 	url: 'https://tryshiba.dev/blog/',
 	publisher: { '@type': 'Organization', name: 'Shiba', url: 'https://tryshiba.dev/' },
-	blogPost: posts.map((p) => ({
+	// Only the posts shown on this page; later pages list the rest.
+	blogPost: posts.slice(0, PAGE_SIZE).map((p) => ({
 		'@type': 'BlogPosting',
 		headline: p.data.title,
 		description: p.data.summary,

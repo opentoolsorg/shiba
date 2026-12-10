@@ -579,7 +579,7 @@ function mcpItems(root: string): MarketplaceItem[] {
 			slug: `mcp-${vendor.catalogId}`,
 			type: 'mcp' as const,
 			name: vendor.name,
-			description: `Remote MCP preset for ${vendor.name.replace(/\s*\(read-only\)$/, '')}, pinned to ${new URL(vendor.endpoint).host}. Connect with ${methods.join(' or ').toLowerCase()}.`,
+			description: `Remote MCP preset for ${vendor.name.replace(/\s*\(read-only\)$/, '')}, pinned to ${new URL(vendor.endpoint).host}. Connect with ${methods.map((m) => (m === 'OAuth' ? m : 'a bearer token')).join(' or ')}.`,
 			categories: [domain ? categorySlug(domain) : 'ops'],
 			status: 'Preview' as const,
 			statusNote: vendor.setupNotice,

@@ -9,7 +9,7 @@ export type BlogCategory = JournalPost['data']['category'];
 
 /** Shared description for the blog index and its paginated pages. */
 export const BLOG_DESCRIPTION =
-	'Inside Shiba: human approval, credential boundaries, self-hosting, model choices, and reviewable AI work. Each article links to current product docs and marks what remains unverified.';
+	'Guides and engineering notes on AI employees: human approval, credential boundaries, self-hosting, model choices and reviewable work, linked to current docs.';
 
 /** Posts per listing page. Page 1 shows the latest post as a featured card plus 11 cards. */
 export const PAGE_SIZE = 12;

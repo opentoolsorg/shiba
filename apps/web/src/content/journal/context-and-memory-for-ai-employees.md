@@ -1,5 +1,5 @@
 ---
-title: Context and memory for AI employees
+title: "Context and memory for AI employees: what goes where"
 description: Where instructions, reference material, and working memory belong in Shiba, what gets frozen at approval, and how to keep context current and private.
 pubDate: 2026-12-05
 category: guide

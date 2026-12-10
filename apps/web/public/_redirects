@@ -1,6 +1,15 @@
 /docs /docs/overview/ 301
 /docs/ /docs/overview/ 301
 
+# Retired paths. Astro also emits a meta-refresh page for each of these; a
+# real 301 here is served first, so crawlers get a permanent redirect.
+/welcome /docs/overview/ 301
+/welcome/ /docs/overview/ 301
+/pricing /docs/costs/ 301
+/pricing/ /docs/costs/ 301
+/integrations /marketplace/?type=integration 301
+/integrations/ /marketplace/?type=integration 301
+
 # The waitlist POST lives in the Worker on app.tryshiba.dev; Pages cannot
 # serve it. 200 = edge proxy (method, body and headers forwarded), not a
 # redirect. The Worker accepts the tryshiba.dev Origin for this route.

@@ -1,22 +1,22 @@
 ---
 import SalesPage from '../components/marketing/SalesPage.astro';
 
-const description = 'Shiba AI employee workspace security: approval before execution, key handling, scoped egress, receipts, and honest gaps.';
+const description = 'How Shiba secures AI agents: human approval before any sandbox starts, credentials kept out of containers, repo-scoped GitHub access, and known gaps.';
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
-  name: 'Shiba AI employee workspace security',
+  name: 'AI agent security: approvals and credential isolation',
   description,
   url: 'https://tryshiba.dev/security/',
 };
 ---
 <SalesPage
-  title="Shiba AI employee workspace security"
+  title="AI agent security: approvals and credential isolation | Shiba"
   description={description}
   path="/security/"
   eyebrow="Security"
-  heading="Approval is the control plane."
-  lead="Shiba is built around a narrow rule. Work can be prepared by software, but execution waits for a human decision. Keys, repositories, and external effects stay bounded by explicit authority."
+  heading="AI agent security that starts with approval."
+  lead="Shiba is built around a narrow rule. Software can prepare work, but no sandbox starts until a person approves it. Model credentials stay outside the container, and GitHub access is limited to the approved repository."
   schema={schema}
 >
   <section aria-labelledby="controls-title">
@@ -24,7 +24,7 @@ const schema = {
     <div class="sales-grid">
       <article class="sales-card">
         <h3>Approval gate</h3>
-        <p>Queueing work creates an approval. The execution sandbox does not start before a person approves the exact frozen input. Rejection leaves the work unexecuted.</p>
+        <p>Queueing work creates an approval. The execution sandbox does not start before a person approves the exact frozen input. Rejection leaves the work unexecuted. See <a href="/docs/approval-gates/">how approval gates work</a>.</p>
       </article>
       <article class="sales-card">
         <h3>Frozen input</h3>
@@ -36,11 +36,11 @@ const schema = {
       </article>
       <article class="sales-card">
         <h3>Credential boundary</h3>
-        <p>Provider credentials are not written into repository containers. The approved runtime receives only the access pattern designed for that lane.</p>
+        <p>On the default lanes, model and subscription credentials are not supplied to the container. The sandbox holds a placeholder key, and the Worker attaches the real credential at the egress boundary.</p>
       </article>
       <article class="sales-card">
         <h3>Scoped repository access</h3>
-        <p>GitHub access is scoped to the approved repository path. Approval for one repository is not general permission over the account.</p>
+        <p>GitHub egress is denied until a run is approved for one repository path. After approval, requests outside that path are refused. Approval for one repository is not general permission over the account.</p>
       </article>
       <article class="sales-card">
         <h3>Inspectable source</h3>
@@ -51,14 +51,18 @@ const schema = {
 
   <section aria-labelledby="egress-title">
     <h2 id="egress-title">Keys and egress</h2>
-    <div class="sales-grid two">
+    <div class="sales-grid">
       <article class="sales-card">
         <h3>Model keys</h3>
-        <p>Model and subscription credentials belong to configured provider lanes. They are attached through the Worker or the operator runtime rather than exposed as general sandbox environment variables.</p>
+        <p>Model and subscription tokens are attached in the Worker egress proxy. The sandbox sees a placeholder, never the real bearer or refresh token. Lanes differ, so read <a href="/docs/model-auth/">model authentication</a> before enabling a non-default one.</p>
       </article>
       <article class="sales-card">
         <h3>GitHub tokens</h3>
-        <p>GitHub access is constrained by the approved repository scope and must not be printed in logs, clone URLs, user interface responses, or sandbox output.</p>
+        <p>The GitHub token is attached in the Worker, not in the container, and only for the approved repository path. It is not a general GitHub credential for repository code.</p>
+      </article>
+      <article class="sales-card">
+        <h3>Sandbox egress</h3>
+        <p>Outbound hosts from the sandbox are checked against an allowlist. Hosts that are not on it are refused, and GitHub is refused by default until a repository is approved.</p>
       </article>
     </div>
   </section>
@@ -71,6 +75,9 @@ const schema = {
         <li>No independent security audit is claimed.</li>
         <li>No SOC 2, ISO, or enterprise compliance certification is claimed.</li>
         <li>No guarantee is made that every integration has equal capability or verification depth.</li>
+        <li>No cross-customer multi-tenant isolation. Each installation is owned by one account.</li>
+        <li>The credential and egress boundaries are covered by automated tests, not a cloud penetration test.</li>
+        <li>Opt-in authentication lanes can have weaker limits than the default credential boundary.</li>
         <li>Managed Cloud Team security operations are not yet available because that plan is not yet live.</li>
       </ul>
     </div>
@@ -82,7 +89,7 @@ const schema = {
     <div class="sales-grid two">
       <article class="sales-card">
         <h3>You control access</h3>
-        <p>Choose who can sign in, which repositories can be approved, which provider lanes exist, and who may publish or connect external systems.</p>
+        <p>Choose who can sign in, which repositories can be approved, which provider lanes exist, and who may publish or connect external systems. See <a href="/docs/permissions/">permissions and roles</a>.</p>
       </article>
       <article class="sales-card">
         <h3>You verify evidence</h3>
@@ -95,3 +102,7 @@ const schema = {
     </div>
   </section>
 </SalesPage>
+
+<style>
+  p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+</style>

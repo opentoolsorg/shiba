@@ -37,6 +37,10 @@ const renderIcon = (icon: IconSvgObject) => {
 
 const isActive = (entry: MarketingNavEntry) =>
 	entry.activePrefixes.some((prefix) => path.startsWith(prefix));
+
+// "page" only on the exact page; a parent section of the current page is "true".
+const currentFor = (href: string, active: boolean) =>
+	path === href ? 'page' : active ? 'true' : undefined;
 ---
 
 <header class="site-header">
@@ -56,16 +60,16 @@ const isActive = (entry: MarketingNavEntry) =>
       </button>
       {MARKETING_NAV.map((entry) =>
         entry.kind === 'link' ? (
-          <a href={entry.href} class="nav-link" aria-current={isActive(entry) ? 'page' : undefined}>
+          <a href={entry.href} class="nav-link" aria-current={currentFor(entry.href, isActive(entry))} data-active={isActive(entry) ? 'true' : undefined}>
             <span>{entry.label}</span>
           </a>
         ) : (
           <details class="nav-dropdown" data-nav-dropdown>
-            <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls={entry.id + '-menu'} id={entry.id + '-trigger'} data-active={isActive(entry) ? 'true' : undefined}>
+            <summary class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-controls={entry.id + '-menu'} id={entry.id + '-trigger'} aria-current={isActive(entry) ? 'true' : undefined} data-active={isActive(entry) ? 'true' : undefined}>
               <span>{entry.label}</span>
               <svg class="nav-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
-            <div class="nav-dropdown-panel" id={entry.id + '-menu'} aria-labelledby={entry.id + '-trigger'} data-variant={entry.variant}>
+            <div class="nav-dropdown-panel" role="group" id={entry.id + '-menu'} aria-labelledby={entry.id + '-trigger'} data-variant={entry.variant}>
               <ul class="nav-menu-grid">
                 {entry.items.map((item) => (
                   <li>
@@ -79,7 +83,7 @@ const isActive = (entry: MarketingNavEntry) =>
                   </li>
                 ))}
               </ul>
-              <a class="nav-menu-all" href={entry.all.href}>
+              <a class="nav-menu-all" href={entry.all.href} aria-current={path === entry.all.href ? 'page' : undefined}>
                 <span>{entry.all.label}</span>
                 <span aria-hidden="true">→</span>
               </a>
@@ -103,8 +107,8 @@ const isActive = (entry: MarketingNavEntry) =>
         class="nav-theme-toggle"
       >
         <svg class="icon-system size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></svg>
-        <svg class="icon-sun size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-        <svg class="icon-moon size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+        <svg class="icon-sun size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+        <svg class="icon-moon size-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
       </button>
     </div>
   </div>
