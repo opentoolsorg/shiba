@@ -15,6 +15,7 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Settings has Workspace, Members, Connections, Billing, Usage and Integrations pages that read real state for the personal scope or the selected team: roles from the workspace record, app-connection state with grant counts, the credit ledger, reported run usage and connector readiness. They are read-only and add no permission, purchase or limit control. Usage has no team-workspace report, so a team shows an unavailable state, and a figure a run did not report reads "Not reported".
 - Employee profiles show reporting links and workspace ownership, and the roster can filter by department. A saved manager who is no longer visible is marked unavailable.
 - Managers can revoke one of their own shared-account grants from the employee page after confirming. The new `POST /api/workspace-integrations/grants/:grantId/revoke` checks the grant's id and version, so a grant that changed answers 409 and nothing is revoked. The MCP section also says whether a granted tool is Off, on an unhealthy server or unreviewed, and a paused run's Connect card links to the employee's app grants.
 - The employee page's Tools tab lists the reviewed MCP tools already granted to

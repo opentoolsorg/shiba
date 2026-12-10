@@ -12,6 +12,7 @@ import {
   Box,
   Building2,
   Cpu,
+  CreditCard,
   Download,
   GitBranch,
   Inbox,
@@ -46,6 +47,12 @@ import { GroupsSettings } from "./settings/Groups";
 import { SharingSettings } from "./settings/Sharing";
 import { ArchivedSettings } from "./settings/Archived";
 import { AdminSettings } from "./settings/Admin";
+import { BillingSettings } from "./settings/BillingSettings";
+import { ConnectionsSettings } from "./settings/ConnectionsSettings";
+import { IntegrationsSettings } from "./settings/IntegrationsSettings";
+import { MembersSettings } from "./settings/MembersSettings";
+import { UsageSettings } from "./settings/UsageSettings";
+import { WorkspaceSettings } from "./settings/WorkspaceSettings";
 import { ViewHeader } from "./ui/ViewChrome";
 
 const SettingsSectionBody = lazyView(() =>
@@ -58,7 +65,7 @@ const RemoteAccessView = lazyView(() =>
   import("./RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })),
 );
 
-export type SettingsPageSectionId = SettingsSectionId | "overview" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
+export type SettingsPageSectionId = SettingsSectionId | "overview" | "workspace" | "members" | "connections" | "billing" | "usage" | "integrations" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 
 export interface SettingsNavGroup {
   heading: string;
@@ -81,6 +88,17 @@ export const SETTINGS_PAGE_NAV_GROUPS: SettingsNavGroup[] = [
       { id: "slack-import", label: "Slack import", blurb: SETTINGS_SECTION_LABELS["slack-import"].blurb, icon: Download },
       { id: "models", label: "Models", blurb: SETTINGS_SECTION_LABELS.models.blurb, icon: Cpu },
       { id: "sandbox", label: "Sandbox", blurb: SETTINGS_SECTION_LABELS.sandbox.blurb, icon: Box },
+    ],
+  },
+  {
+    heading: "Workspace",
+    items: [
+      { id: "workspace", label: "Workspace", blurb: "Name, your role and team workspaces", icon: Building2 },
+      { id: "members", label: "Members", blurb: "Who holds a role in this workspace", icon: Users },
+      { id: "connections", label: "Connections", blurb: "App accounts and their reported state", icon: Plug },
+      { id: "billing", label: "Billing", blurb: "Credit balance and top-up history", icon: CreditCard },
+      { id: "usage", label: "Usage", blurb: "Runs, tokens and cost reported", icon: BarChart3 },
+      { id: "integrations", label: "Integrations", blurb: "Connector service readiness", icon: Server },
     ],
   },
   {
@@ -318,6 +336,12 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
 
 const SETTINGS_PAGE_SECTION_IDS: readonly SettingsPageSectionId[] = [
   "overview",
+  "workspace",
+  "members",
+  "connections",
+  "billing",
+  "usage",
+  "integrations",
   "providers",
   "account",
   "api-keys",
@@ -356,6 +380,12 @@ export function normalizeSettingsSection(id: string | null | undefined): string 
   return section && isSettingsPageSectionId(section) ? section : "account";
 }
 
+/** Pages that read their own scope (personal or the selected team) and never need the personal-workspace notice. */
+const SCOPED_PAGE_SECTIONS: readonly string[] = ["workspace", "members", "connections", "billing", "usage", "integrations"];
+
+/** Sections that apply inside a selected team workspace; any other section lands on Team there. */
+export const isTeamScopeSection = (section: string): boolean => section === "team" || SCOPED_PAGE_SECTIONS.includes(section);
+
 function getSectionLabel(id: string): string {
   if (id === "overview") return "Overview";
   if (id === "team") return "Team";
@@ -364,6 +394,37 @@ function getSectionLabel(id: string): string {
     return SETTINGS_SECTION_LABELS[id as SettingsSectionId].label;
   }
   return id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+function ScopedSettingsPage({
+  section,
+  workspaceId,
+  actorId,
+  onOpenTeam,
+  onOpenIntegrations,
+  onSelectWorkspace,
+}: {
+  section: string;
+  workspaceId?: string;
+  actorId?: string | null;
+  onOpenTeam: () => void;
+  onOpenIntegrations?: () => void;
+  onSelectWorkspace?: (workspaceId: string) => void;
+}): JSX.Element {
+  switch (section) {
+    case "workspace":
+      return <WorkspaceSettings workspaceId={workspaceId} onOpenTeam={onOpenTeam} onSelectWorkspace={onSelectWorkspace} />;
+    case "members":
+      return <MembersSettings workspaceId={workspaceId} actorId={actorId} onOpenTeam={onOpenTeam} />;
+    case "connections":
+      return <ConnectionsSettings workspaceId={workspaceId} onOpenIntegrations={onOpenIntegrations} />;
+    case "billing":
+      return <BillingSettings workspaceId={workspaceId} />;
+    case "usage":
+      return <UsageSettings workspaceId={workspaceId} />;
+    default:
+      return <IntegrationsSettings workspaceId={workspaceId} onOpenIntegrations={onOpenIntegrations} />;
+  }
 }
 
 /** Shown in place of personal or deployment settings while a team workspace (or blocked private data) is active. */
@@ -431,7 +492,7 @@ function SettingsOverview({
           title: "Workspace",
           description: "Members, invitations and roles for the selected team.",
           icon: Building2,
-          actions: [section("Team settings", "team")],
+          actions: [section("Workspace", "workspace"), section("Members", "members"), section("Connections", "connections"), section("Billing", "billing"), section("Usage", "usage"), section("Team settings", "team")],
         },
       ]
     : [
@@ -493,7 +554,7 @@ function SettingsOverview({
           title: "Workspace",
           description: "Manage workspace membership and sandbox configuration.",
           icon: Building2,
-          actions: [section("Team", "team"), section("Sandbox", "sandbox")],
+          actions: [section("Workspace", "workspace"), section("Members", "members"), section("Team", "team"), section("Sandbox", "sandbox")],
         },
         {
           id: "appearance-notifications",
@@ -701,6 +762,15 @@ export function SettingsPage({
               onOpenPersonalWorkspace={onOpenPersonalWorkspace}
             />
           </div>
+        ) : SCOPED_PAGE_SECTIONS.includes(activeSection) && (workspaceId || !personalDataBlocked) ? (
+          <ScopedSettingsPage
+            section={activeSection}
+            workspaceId={workspaceId}
+            actorId={actorId}
+            onOpenTeam={() => handleSectionChange("team")}
+            onOpenIntegrations={onNavigate ? () => onNavigate("integrations") : undefined}
+            onSelectWorkspace={onSelectWorkspace}
+          />
         ) : (onOpenPersonalWorkspace || personalDataBlocked) && activeSection !== "team" ? (
           <PersonalWorkspaceNotice
             message={`${currentLabel} applies to your account or this deployment, not to the selected team.`}
