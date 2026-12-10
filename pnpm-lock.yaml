@@ -415,13 +415,13 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@shiba/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@10.2.2)
     devDependencies:
+      '@shiba/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@types/node':
         specifier: ^24.13.6
         version: 24.19.4
@@ -431,6 +431,9 @@ importers:
       electron-builder:
         specifier: 26.18.1
         version: 26.18.1(electron-builder-squirrel-windows@26.18.1)(supports-color@10.2.2)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
