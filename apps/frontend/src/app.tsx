@@ -1804,6 +1804,8 @@ export function App(): React.JSX.Element {
       records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
+  const pageEditorId = employeeRoute.editing && employeeLinkTarget.kind === "found" && employeeLinkTarget.employee.archivedAt === undefined
+    ? employeeLinkTarget.employee.id : null;
   const taskConversation = useTaskConversation(mainView, employeeLinkTarget.kind);
   const taskConversationBrief = employeeLinkTarget.kind === "found"
     ? contextForEmployee(taskConversation.context, teamWorkspaceId, employeeLinkTarget.employee.id)
@@ -7252,7 +7254,7 @@ export function App(): React.JSX.Element {
                     </button>
                   </section>
                 ) : null}
-                {employeeLinkTarget.kind === "found" ? (
+                {employeeLinkTarget.kind === "found" && !pageEditorId ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     {taskConversationBrief ? (
                       <TaskConversationCard
@@ -7281,10 +7283,7 @@ export function App(): React.JSX.Element {
                       onChat={(employee) =>
                         teamWorkspaceId ? handleStartAgentThread(employee) : openBotPanel(employee.id)
                       }
-                      onEdit={(employee) => {
-                        setInitialEmployeeId(employee.id);
-                        employeeRoute.close();
-                      }}
+                      onEdit={employeeRoute.startEdit}
                       onChanged={(saved) => {
                         applyCustomAgentRecord(saved);
                         refreshCustomAgents();
@@ -7329,7 +7328,7 @@ export function App(): React.JSX.Element {
                       runs={retainedRuns}
                     />
                   </div>
-                ) : employeeLinkTarget.kind !== "none" ? (
+                ) : employeeLinkTarget.kind !== "none" && employeeLinkTarget.kind !== "found" ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <button
                       type="button"
@@ -7345,7 +7344,7 @@ export function App(): React.JSX.Element {
                   </div>
                 ) : (
                   <CustomAgentsView
-                    key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
+                    key={`${orchestratorName}:${teamWorkspaceId || "personal"}:${pageEditorId ?? "roster"}`}
                     onOpenEmployee={(employee) => employeeRoute.open(employee.id)}
                     statusFor={employeeStatusFor}
                     sidebarCollapsed={sessionsCollapsed}
@@ -7366,6 +7365,13 @@ export function App(): React.JSX.Element {
                     onInitialTemplateApplied={() => setInitialEmployeeTemplateId(null)}
                     initialAgentId={initialEmployeeId}
                     onInitialAgentApplied={() => setInitialEmployeeId(null)}
+                    pageEditor={pageEditorId ? {
+                      employeeId: pageEditorId,
+                      onCancel: employeeRoute.finishEdit,
+                      onSave: (saved) => {
+                        if (employeeRoute.finishEdit()) applyCustomAgentRecord(saved);
+                      },
+                    } : undefined}
                     newAgentRequest={newAgentRequest}
                     connections={modelConnections}
                     modelSuggestions={

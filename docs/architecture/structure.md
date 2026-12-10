@@ -126,6 +126,11 @@ Team employee access requires a verified workspace email. A non-email
 principal cannot match a workspace member and receives the same 404 as
 a caller with no employee access on routes that enforce this policy.
 
+The primary employee picker and room router share the active profile lookup.
+An archived or deleted profile falls back to the earliest active employee the
+caller can chat with. A retained room membership alone cannot route work or
+supply a routing candidate.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |

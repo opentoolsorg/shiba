@@ -80,8 +80,9 @@ export async function loadRankedBots(
     .bind(scope.tenantId, scope.workspaceId)
     .all<{ owner_actor_id: string; n: number }>();
   const success = new Map((done.results ?? []).map((row) => [row.owner_actor_id, Number(row.n)]));
-  return (await filterEmployeesByAccess(env, scope, memberships.results ?? [], "chat", (row) => row.actor_id)).map((row) => {
-    const profile = byActor.get(row.actor_id) ?? { name: row.display_name, text: "", skills: [] };
+  return (await filterEmployeesByAccess(env, scope, memberships.results ?? [], "chat", (row) => row.actor_id)).flatMap((row) => {
+    const profile = byActor.get(row.actor_id);
+    if (!profile) return [];
     const base = {
       name: profile.name || row.display_name,
       text: profile.text,
@@ -89,14 +90,14 @@ export async function loadRankedBots(
       recentSuccess: success.get(row.actor_id) ?? 0,
     };
     const scored = scoreBot(message, base);
-    return {
+    return [{
       actorId: row.actor_id,
       userId: row.user_id,
       profileVersion: row.profile_version,
       ...base,
       score: scored.score,
       reason: scored.reason,
-    };
+    }];
   }).sort((a, b) => b.score - a.score || a.actorId.localeCompare(b.actorId));
 }
 
@@ -141,39 +142,26 @@ export async function classifyRoute(
   }
 }
 
-export interface ResolvedPrimary {
+interface ResolvedPrimary {
   actorId: string;
   aliases: string[];
+  source: "saved" | "default";
 }
 
-/** An employee's actor id is `agent:<profile id>`; a slug-form id from older saves resolves to it. */
-export async function canonicalAgentActorId(env: Env, scope: CollaborationScope, actorId: string): Promise<ResolvedPrimary> {
-  if (!actorId.startsWith("agent:")) return { actorId, aliases: [] };
-  const key = actorId.slice("agent:".length);
-  const orgId = collaborationEmployeeOrgId(scope);
-  const profile = await getCustomAgentById(env, orgId, key) ?? await getCustomAgentBySlug(env, orgId, key);
-  if (!profile) return { actorId, aliases: [] };
-  const canonical = `agent:${profile.id}`;
-  return { actorId: canonical, aliases: [...new Set([actorId, `agent:${profile.slug}`])].filter((alias) => alias !== canonical) };
-}
-
-export async function resolvePrimary(env: Env, scope: CollaborationScope): Promise<ResolvedPrimary | null> {
+export async function resolvePrimary(env: Env, scope: CollaborationScope, savedAccess: "view" | "chat" = "chat"): Promise<ResolvedPrimary | null> {
   await ensureCoordinationSchema(env);
+  const orgId = collaborationEmployeeOrgId(scope);
   const saved = await env.AGENT_AUDIT.prepare(
     "SELECT actor_id FROM workspace_primary_bot WHERE tenant_id=? AND workspace_id=?",
   ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "chat", (row) => row.actor_id)).length) return canonicalAgentActorId(env, scope, saved.actor_id);
-  const agents = await listCustomAgents(env, collaborationEmployeeOrgId(scope)).catch(() => []);
+  if (saved?.actor_id.startsWith("agent:")) {
+    const key = saved.actor_id.slice("agent:".length);
+    const profile = await getCustomAgentById(env, orgId, key) ?? await getCustomAgentBySlug(env, orgId, key);
+    if (profile && (await filterEmployeesByAccess(env, scope, [profile], savedAccess, (agent) => agent.id)).length) {
+      return { actorId: `agent:${profile.id}`, aliases: [`agent:${profile.slug}`], source: "saved" };
+    }
+  }
+  const agents = await listCustomAgents(env, orgId).catch(() => []);
   const earliest = (await filterEmployeesByAccess(env, scope, agents, "chat", (agent) => agent.id)).sort((a, b) => a.createdAt - b.createdAt)[0];
-  if (earliest) return { actorId: `agent:${earliest.id}`, aliases: [`agent:${earliest.slug}`] };
-  const member = await env.AGENT_AUDIT.prepare(
-    `SELECT actor_id FROM collaboration_memberships
-     WHERE tenant_id=? AND workspace_id=? AND actor_kind='agent' AND status='active'
-     ORDER BY created_at, actor_id LIMIT 1`,
-  ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  return member && (await filterEmployeesByAccess(env, scope, [member], "chat", (row) => row.actor_id)).length ? { actorId: member.actor_id, aliases: [] } : null;
-}
-
-export async function primaryActorId(env: Env, scope: CollaborationScope): Promise<string | null> {
-  return (await resolvePrimary(env, scope))?.actorId ?? null;
+  return earliest ? { actorId: `agent:${earliest.id}`, aliases: [`agent:${earliest.slug}`], source: "default" } : null;
 }
