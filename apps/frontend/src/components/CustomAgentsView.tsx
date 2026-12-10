@@ -19,9 +19,9 @@ import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTempl
 import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
-import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceRole } from "@shiba/shared";
+import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
-import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import { teamMemberDisplayName, teamWorkspaceHeaders } from "../team-workspaces-client";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
@@ -166,6 +166,7 @@ export interface CustomAgentsViewProps {
   draftScope?: string;
   workspaceId?: string;
   workspaceRole?: TeamWorkspaceRole;
+  workspaceMembers?: readonly TeamWorkspaceMember[];
   actorId?: string;
   // Receives the employee to preselect after a hire; plain links pass nothing.
   onOpenToolPolicy?: (employeeId?: string) => void;
@@ -204,6 +205,7 @@ function ScopedCustomAgentsView({
   draftScope,
   workspaceId,
   workspaceRole,
+  workspaceMembers = [],
   actorId,
   isCurrent,
 }: CustomAgentsViewProps & { isCurrent: () => boolean }): JSX.Element {
@@ -239,6 +241,7 @@ function ScopedCustomAgentsView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [directoryQuery, setDirectoryQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState(ROLE_FILTER_ALL);
+  const [departmentFilter, setDepartmentFilter] = useState("");
   const rosterQuery = directoryQuery.trim().toLocaleLowerCase();
   // Only roles that saved employees actually carry are offered; a role is a label, not a department or reporting line.
   const rosterRoles = [...new Set((agents ?? []).map((agent) => employeeRole(agent.slug, agent.config.roleTemplateId)))];
@@ -249,7 +252,9 @@ function ScopedCustomAgentsView({
     }
   }, [agents, roleFilter, rosterRolesKey]);
   const departmentOf = (agent: CustomAgentWire): CustomAgentDepartment => agent.config.department ?? departmentForRoleTemplate(agent.config.roleTemplateId);
+  const rosterDepartments = [...new Set((agents ?? []).map(departmentOf))].sort();
   const visibleAgents = agents?.filter((agent) => (roleFilter === ROLE_FILTER_ALL || employeeRole(agent.slug, agent.config.roleTemplateId) === roleFilter)
+    && (!departmentFilter || departmentOf(agent) === departmentFilter)
     && [agent.config.name, agent.slug, agent.config.title ?? "", agent.config.harness ?? "", departmentOf(agent),
     agent.config.codingModel ?? "", employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))]
     .some((value) => value.toLocaleLowerCase().includes(rosterQuery)));
@@ -272,7 +277,7 @@ function ScopedCustomAgentsView({
     managerOptions.set("self", { label: "Directly to you", reportsTo: { kind: "user", userId: actorId } });
   }
   for (const agent of agents ?? []) {
-    if (agent.id !== editingId) {
+    if (agent.id !== editingId && agent.archivedAt === undefined) {
       managerOptions.set(employeeManagerValue(agent.id), {
         label: `${agent.config.name} (${agent.config.department ?? departmentForRoleTemplate(agent.config.roleTemplateId)})`,
         reportsTo: { kind: "agent", agentId: agent.id },
@@ -283,7 +288,9 @@ function ScopedCustomAgentsView({
   const savedManagerSelection = managerSelectionFor(savedManager, actorId);
   if (savedManager && !managerOptions.has(savedManagerSelection)) {
     managerOptions.set(savedManagerSelection, {
-      label: savedManager.kind === "user" ? `Keep saved manager (${savedManager.userId})` : "Keep saved manager (unavailable employee)",
+      label: savedManager.kind === "user"
+        ? `Keep saved manager (${teamMemberDisplayName(workspaceMembers, savedManager.userId) ?? "a workspace member"})`
+        : "Keep saved manager (unavailable employee)",
       reportsTo: savedManager,
     });
   }
@@ -488,6 +495,7 @@ function ScopedCustomAgentsView({
     if ((next === "archived") !== showArchived) setAgents(null);
     setDirectoryQuery("");
     setRoleFilter(ROLE_FILTER_ALL);
+    setDepartmentFilter("");
     resetForm();
     setTab(next);
     toTop();
@@ -1167,6 +1175,17 @@ function ScopedCustomAgentsView({
                             </select>
                           </label>
                         ) : null}
+                        {rosterDepartments.length > 0 || departmentFilter ? (
+                          <label className="flex min-w-0 items-center">
+                            <span className="sr-only">Filter by department</span>
+                            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className={`${FIELD} min-h-11 text-sm`}>
+                              <option value="">All departments</option>
+                              {rosterDepartments.map((department) => <option key={department} value={department}>{department[0]?.toUpperCase()}{department.slice(1)}</option>)}
+                              {departmentFilter && !rosterDepartments.some((department) => department === departmentFilter) ?
+                                <option value={departmentFilter} disabled>{departmentFilter}</option> : null}
+                            </select>
+                          </label>
+                        ) : null}
                         {agents && agents.length > 0 ? (
                           <p className="w-full text-[13px] tabular-nums text-[var(--muted-foreground-3)] sm:w-auto">
                             {visibleAgents?.length ?? 0} of {agents.length} {showArchived ? "archived" : "saved"}
@@ -1188,7 +1207,7 @@ function ScopedCustomAgentsView({
                       {agents && agents.length > 0 && visibleAgents?.length === 0 ? (
                         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-2)] p-5 text-sm text-[var(--muted-foreground-2)]">
                           <p>No employees match your search.</p>
-                          <button type="button" onClick={() => { setDirectoryQuery(""); setRoleFilter(ROLE_FILTER_ALL); }} className={`${BTN} mt-2`}>Clear employee search</button>
+                          <button type="button" onClick={() => { setDirectoryQuery(""); setRoleFilter(ROLE_FILTER_ALL); setDepartmentFilter(""); }} className={`${BTN} mt-2`}>Clear employee search</button>
                         </div>
                       ) : null}
                       {visibleAgents && visibleAgents.length > 0 ? (

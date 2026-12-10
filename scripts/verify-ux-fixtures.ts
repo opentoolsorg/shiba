@@ -140,7 +140,7 @@ await context.route("**/*", async (route) => {
   else if (/\/runs\/ux-/.test(url.pathname)) body = { run: runs.find((run) => url.pathname.endsWith(run.runId)) };
   else if (url.pathname === "/api/custom-agents") body = { agents: [
     { id: "cag-aaaaaaaaaaaaaaaaaaaaaaaa", slug: "ux-employee", version: 1, config: { name: "Fixture employee", instructions: "Fixture instructions only", harness: "opencode" } },
-    { id: "cag-bbbbbbbbbbbbbbbbbbbbbbbb", slug: "ux-long-employee", version: 1, config: { name: longEmployee, instructions: "Fixture instructions only", harness: "opencode" } },
+    { id: "cag-bbbbbbbbbbbbbbbbbbbbbbbb", slug: "ux-long-employee", version: 1, config: { name: longEmployee, instructions: "Fixture instructions only", harness: "opencode", department: "operations" } },
   ] };
   else if (url.pathname === "/api/automations") body = { automations: [{ id: automationId, name: "Release readiness review", prompt: "Review the fixture.", enabled: true, repoUrl: "https://github.com/fixture/example-release-readiness", runCount: 1, triggers: [{ kind: "manual" }, { kind: "schedule", cron: "0 9 * * 1-5", timezone: "UTC" }, { kind: "github" }] }] };
   else if (url.pathname === "/api/outputs") body = { items: artifacts };
@@ -378,6 +378,29 @@ try {
     await page.getByRole("button", { name: "Back to employees", exact: true }).click();
     await profile.waitFor();
   });
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await check(`employee department filter works and fits at ${width}px`, async () => {
+      await page.setViewportSize({ width, height });
+      await open("/custom-agents/");
+      const roster = page.getByRole("list", { name: "Saved employees" });
+      const listed = roster.getByRole("listitem");
+      await roster.getByRole("link", { name: "Fixture employee", exact: true }).waitFor();
+      const department = page.getByRole("combobox", { name: "Filter by department" });
+      await horizontallyFits(department);
+      const bounds = await department.boundingBox();
+      assert(bounds && bounds.height >= 44);
+      await department.selectOption("operations");
+      await roster.getByRole("link", { name: longEmployee, exact: true }).waitFor();
+      assert.equal(await listed.count(), 1);
+      await department.selectOption("general");
+      await roster.getByRole("link", { name: "Fixture employee", exact: true }).waitFor();
+      assert.equal(await listed.count(), 1);
+      await department.selectOption("");
+      assert.equal(await listed.count(), 2);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await check("Knowledge shortcuts retain unsaved source text and keyboard focus", async () => {
     await open("/memory/");
     await page.getByRole("button", { name: /^Sources/ }).filter({ visible: true }).first().click();

@@ -203,6 +203,7 @@ import {
   teamWorkspaceHeaders,
   teamWorkspaceRequest,
   useTeamWorkspaceDirectory,
+  useTeamWorkspaceMembers,
 } from "./team-workspaces-client";
 import {
   DEFAULT_THREAD_ID,
@@ -1798,6 +1799,12 @@ export function App(): React.JSX.Element {
       records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
+  const employeeWorkspaceMembers = useTeamWorkspaceMembers(
+    teamWorkspaceId,
+    orchestratorName ?? null,
+    customAgentsEnabled && mainView === "custom-agents" &&
+      (employeeLinkTarget.kind === "found" || employeeLinkTarget.kind === "none"),
+  );
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -7231,6 +7238,9 @@ export function App(): React.JSX.Element {
                       section={employeeSection}
                       actorId={orchestratorName ?? undefined}
                       workspaceId={teamWorkspaceId || undefined}
+                      workspaceName={teamWorkspace?.name}
+                      workspaceMembers={employeeWorkspaceMembers}
+                      onOpenEmployee={employeeRoute.open}
                       onBack={() => employeeRoute.close()}
                       onSelectSection={employeeRoute.selectSection}
                       onChat={(employee) =>
@@ -7306,6 +7316,7 @@ export function App(): React.JSX.Element {
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceRole={teamWorkspace?.membership.role}
+                    workspaceMembers={employeeWorkspaceMembers}
                     actorId={orchestratorName ?? undefined}
                     draftScope={
                       orchestratorName
