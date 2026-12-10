@@ -47,6 +47,11 @@ import {
   listCollaborationHandoffsForRoot,
   listCollaborationMemberships,
   listCollaborationMessages,
+  listCollaborationMessagePage,
+  parseCollaborationMessageCursor,
+  COLLAB_MESSAGE_LIMIT,
+  COLLAB_MESSAGE_PAGE_DEFAULT,
+  COLLAB_MESSAGE_PAGE_MAX,
   listCollaborationRooms,
   listCollaborationSlackDeliveryIntents,
   listCollaborationSlackLinks,
@@ -382,6 +387,33 @@ function refuseOwnMessageChange(change: Extract<OwnMessageChange, { ok: false }>
 
 function invalidBody(message: string): Response {
   return json({ error: message }, 400);
+}
+
+async function withMessageAttachments<T extends { messageId: string }>(
+  env: Env,
+  scope: CollaborationScope,
+  roomId: string,
+  messages: T[],
+): Promise<Array<T & { attachments: Array<Record<string, unknown>> }>> {
+  const attachmentsByMessage = new Map<string, Array<Record<string, unknown>>>();
+  if (messages.length) {
+    const rows = await env.AGENT_AUDIT.prepare(
+      `SELECT attachment_id,message_id,direction,file_name,mime,size_bytes,status,error,created_at FROM sync_attachments
+       WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status<>'deleted' AND message_id IN (SELECT value FROM json_each(?))
+       ORDER BY created_at LIMIT 1000`,
+    ).bind(scope.tenantId, scope.workspaceId, roomId, JSON.stringify(messages.map((message) => message.messageId))).all<Record<string, unknown>>();
+    for (const row of rows.results ?? []) {
+      const key = String(row.message_id);
+      const list = attachmentsByMessage.get(key) ?? [];
+      list.push({
+        attachmentId: String(row.attachment_id), direction: String(row.direction), fileName: String(row.file_name),
+        mime: String(row.mime), sizeBytes: Number(row.size_bytes), status: String(row.status), error: row.error ? String(row.error) : null,
+        downloadUrl: row.status === "mirrored" ? `/api/collaboration/attachments/${encodeURIComponent(String(row.attachment_id))}/content` : null,
+      });
+      attachmentsByMessage.set(key, list);
+    }
+  }
+  return messages.map((message) => ({ ...message, attachments: attachmentsByMessage.get(message.messageId) ?? [] }));
 }
 
 /** Internal Shiba task rooms. Identity and workspace scope are derived server-side. */
@@ -816,28 +848,13 @@ export async function handleCollaboration(
           }
         }),
       );
-      const retainedMessages = await listCollaborationMessages(env, scope, roomId);
+      const retained = await listCollaborationMessagePage(env, scope, roomId, { limit: COLLAB_MESSAGE_LIMIT });
       const memory = await listCollaborationMemory(env, scope, roomId);
       // Recheck after every output/body read, including previously cached replies.
       const readableHandoffs = new Set((await Promise.all(handoffs.map(async (handoff) =>
         await isCollaborationContextCurrent(env, handoff.handoffId) ? handoff.handoffId : null))).filter((id) => id !== null));
-      const retainedFilteredMessages = retainedMessages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId));
-      const attachmentRows = await env.AGENT_AUDIT.prepare(
-        `SELECT attachment_id,message_id,direction,file_name,mime,size_bytes,status,error,created_at FROM sync_attachments
-         WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status<>'deleted' ORDER BY created_at LIMIT 200`,
-      ).bind(scope.tenantId, scope.workspaceId, roomId).all<Record<string, unknown>>();
-      const attachmentsByMessage = new Map<string, Array<Record<string, unknown>>>();
-      for (const row of attachmentRows.results ?? []) {
-        const key = String(row.message_id);
-        const list = attachmentsByMessage.get(key) ?? [];
-        list.push({
-          attachmentId: String(row.attachment_id), direction: String(row.direction), fileName: String(row.file_name),
-          mime: String(row.mime), sizeBytes: Number(row.size_bytes), status: String(row.status), error: row.error ? String(row.error) : null,
-          downloadUrl: row.status === "mirrored" ? `/api/collaboration/attachments/${encodeURIComponent(String(row.attachment_id))}/content` : null,
-        });
-        attachmentsByMessage.set(key, list);
-      }
-      const messages = retainedFilteredMessages.map((message) => ({ ...message, attachments: attachmentsByMessage.get(message.messageId) ?? [] }));
+      const messages = await withMessageAttachments(env, scope, roomId,
+        retained.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
       const currentHandoffs = handoffsWithExecution.map((handoff) => readableHandoffs.has(handoff.handoffId) ? handoff :
         { ...handoff, humanRequest: undefined, execution: { unavailable: true, runStatus: "unknown", error: "A selected shared source was revoked or changed." } });
       const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
@@ -847,6 +864,7 @@ export async function handleCollaboration(
         currentUserId: scope.userId,
         members,
         messages,
+        olderCursor: retained.olderCursor,
         memory,
         handoffs: currentHandoffs,
         slackLinks: slackLinks.map((link) => ({
@@ -1202,6 +1220,30 @@ export async function handleCollaboration(
         senderUserId: scope.userId, kind: "attachment", body: attachmentId, now: Date.now(),
       }).catch(() => undefined);
       return json({ attachment: { attachmentId, fileName: safeName, mime, sizeBytes: bytes.byteLength, sha256, status: "mirrored" } }, 201);
+    }
+
+    if (path[0] === "rooms" && path.length === 3 && path[2] === "messages" && request.method === "GET") {
+      const roomId = path[1] ?? "";
+      const access = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
+      if ("response" in access && access.response) return access.response;
+      const rawBefore = url.searchParams.get("before");
+      const before = rawBefore === null ? undefined : parseCollaborationMessageCursor(rawBefore);
+      if (before === null) return invalidBody("The before cursor is not valid.");
+      const rawLimit = url.searchParams.get("limit");
+      const limit = rawLimit === null ? COLLAB_MESSAGE_PAGE_DEFAULT : Number(rawLimit);
+      if (!/^\d+$/.test(rawLimit ?? "1") || !Number.isSafeInteger(limit) || limit < 1 || limit > COLLAB_MESSAGE_PAGE_MAX)
+        return invalidBody(`limit must be 1–${COLLAB_MESSAGE_PAGE_MAX}.`);
+      const page = await listCollaborationMessagePage(env, scope, roomId, { ...(before ? { before } : {}), limit });
+      const sourceHandoffIds = [...new Set(page.messages.flatMap((message) => message.sourceHandoffId ? [message.sourceHandoffId] : []))];
+      const readableHandoffs = new Set((await Promise.all(sourceHandoffIds.map(async (handoffId) => {
+        const handoff = await getCollaborationHandoff(env, scope, handoffId);
+        return handoff?.roomId === roomId && await isCollaborationContextCurrent(env, handoffId) ? handoffId : null;
+      }))).filter((id) => id !== null));
+      const messages = await withMessageAttachments(env, scope, roomId,
+        page.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
+      const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
+      if ("response" in latestAccess && latestAccess.response) return latestAccess.response;
+      return json({ messages, olderCursor: page.olderCursor });
     }
 
     if (

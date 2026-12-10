@@ -64,6 +64,14 @@ A message mirrored in from Slack or Teams (a `sync_message_map` row with directi
 
 Locked by `apps/backend/test/collaboration-message-edit-delete.test.ts` and `apps/frontend/src/components/CollaborationView.message-edit.test.tsx`.
 
+## Reading earlier room messages
+
+`GET /api/collaboration/rooms/:roomId` returns the newest 200 messages and `olderCursor`, which is `null` when those include the room's first message. `GET /api/collaboration/rooms/:roomId/messages?before=<cursor>&limit=<n>` returns the `n` messages (default 50, 1 to 100) immediately before the cursor, oldest first, and the next `olderCursor`. The cursor is an opaque position, `(created_at, message_id)`, so a page boundary inside one timestamp neither repeats nor skips a message. A malformed cursor or page size returns 400. The route runs the same `room.read` check as the room read, before and after the page is assembled, and the query repeats the active room and workspace membership conditions, so a caller outside the workspace, a workspace member outside a private room, or a member removed mid-read gets no messages. Edited messages and tombstones stay in their original place. A page carries its own attachments, and hides a run result whose handoff context is no longer current, like the room read.
+
+A room opens at its newest message unless a linked message is being shown. The room view loads the next page when the reader scrolls up to the top of the conversation, pulls up while already at the top, or presses **Load earlier messages**. The message the reader was looking at stays in place. **Beginning of conversation** marks the first message once nothing older remains. Loaded pages stay through later room refreshes; the newest 200 messages always come from the latest room read.
+
+Locked by `apps/backend/test/collaboration-message-paging.test.ts`, `apps/frontend/src/components/CollaborationView.older-messages.test.tsx` and `apps/frontend/src/components/collab/room-history.test.ts`.
+
 ## Shared-channel employee routing
 
 Slack and Teams expose the same first multiplayer employee slice. In an addressed shared-channel message, `employees` (or `roster`) returns the active employee roster for the lane's configured workspace. A member can route work explicitly with `employee:<slug> <task>`; Teams resolves that roster from its bound `team:<workspaceId>`, while Slack uses the operator-selected `CHAT_EMPLOYEE_ORG_ID` roster. The selected employee profile contributes its immutable id/version, harness, default repository or artifact target, and instructions before the run approval is frozen. Approval cards name the employee and keep the exact frozen input approval-first; no employee-to-employee autonomous execution is enabled by this routing syntax.

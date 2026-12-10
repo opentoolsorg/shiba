@@ -67,6 +67,8 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
 export const COLLAB_TENANT_ID = "self-hosted";
 export const COLLAB_WORKSPACE_ID = "default";
 export const COLLAB_MESSAGE_LIMIT = 200;
+export const COLLAB_MESSAGE_PAGE_DEFAULT = 50;
+export const COLLAB_MESSAGE_PAGE_MAX = 100;
 export const COLLAB_SLACK_SOURCE_LIMIT = 1_000;
 export const COLLAB_SLACK_LINK_LIMIT_PER_ROOM = 10;
 export const COLLAB_SLACK_MESSAGES_PER_THREAD = 200;
@@ -594,28 +596,77 @@ const MIRRORED_PROVIDER_SQL = `COALESCE(
          OR collaboration_messages.message_id LIKE 'slack\\_evt\\_%' ESCAPE '\\' THEN 'slack'
        WHEN collaboration_messages.message_id LIKE 'tmsg\\_%' ESCAPE '\\' OR collaboration_messages.message_id LIKE 'tdmmsg\\_%' ESCAPE '\\' THEN 'teams' END)`;
 
-export async function listCollaborationMessages(
+/** A message's place in room order: created_at, then message_id to break ties. */
+export interface CollaborationMessagePosition {
+  createdAt: number;
+  messageId: string;
+}
+
+export interface CollaborationMessagePage {
+  messages: CollaborationMessageRow[];
+  /** Reads the page before the oldest message here; null when this page reaches the room's first message. */
+  olderCursor: string | null;
+}
+
+export function encodeCollaborationMessageCursor(position: CollaborationMessagePosition): string {
+  return Buffer.from(JSON.stringify([position.createdAt, position.messageId]), "utf8").toString("base64url");
+}
+
+export function parseCollaborationMessageCursor(cursor: string): CollaborationMessagePosition | null {
+  if (!cursor || cursor.length > 512) return null;
+  try {
+    const decoded: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    if (!Array.isArray(decoded) || decoded.length !== 2) return null;
+    const [createdAt, messageId] = decoded as [unknown, unknown];
+    if (!Number.isSafeInteger(createdAt) || (createdAt as number) < 0) return null;
+    if (typeof messageId !== "string" || !messageId || messageId.length > 256) return null;
+    return { createdAt: createdAt as number, messageId };
+  } catch {
+    return null;
+  }
+}
+
+/** Newest `limit` messages strictly before `before` (or the newest overall), oldest first. */
+export async function listCollaborationMessagePage(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
   roomId: string,
-): Promise<CollaborationMessageRow[]> {
+  page: { before?: CollaborationMessagePosition; limit: number },
+): Promise<CollaborationMessagePage> {
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
+  const before = page.before;
   const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=? AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
+    `SELECT collaboration_messages.*, ${MIRRORED_PROVIDER_SQL} AS mirrored_provider FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?${before ? " AND (created_at<? OR (created_at=? AND message_id<?))" : ""} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY created_at DESC,message_id DESC LIMIT ?`,
   )
     .bind(
       scope.tenantId,
       scope.workspaceId,
       roomId,
+      ...(before ? [before.createdAt, before.createdAt, before.messageId] : []),
       scope.tenantId,
       scope.workspaceId,
       roomId,
       scope.userId,
-      COLLAB_MESSAGE_LIMIT,
+      page.limit + 1,
     )
     .all<Record<string, unknown>>();
-  return (rows.results ?? []).map(rowMessage).reverse();
+  const newestFirst = (rows.results ?? []).slice(0, page.limit).map(rowMessage);
+  const oldest = newestFirst.at(-1);
+  return {
+    messages: newestFirst.reverse(),
+    olderCursor: (rows.results ?? []).length > page.limit && oldest
+      ? encodeCollaborationMessageCursor({ createdAt: oldest.createdAt, messageId: oldest.messageId })
+      : null,
+  };
+}
+
+export async function listCollaborationMessages(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: CollaborationScope,
+  roomId: string,
+): Promise<CollaborationMessageRow[]> {
+  return (await listCollaborationMessagePage(env, scope, roomId, { limit: COLLAB_MESSAGE_LIMIT })).messages;
 }
 
 export async function listCollaborationHandoffs(
