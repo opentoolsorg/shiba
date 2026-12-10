@@ -193,6 +193,18 @@ describe("employee link route", () => {
     expect(result.current.link).toBeNull();
   });
 
+  it("reads the edit entry where the page has no history, as on the server", () => {
+    window.history.replaceState(null, "", `/custom-agents/?employee=${employeeId}&workspace=${workspaceId}`);
+    const original = window.history;
+    Object.defineProperty(window, "history", { value: undefined, configurable: true });
+    try {
+      const { result } = renderHook(() => useEmployeeLinkRoute(actor, directory(workspaceId)));
+      expect(result.current.editing).toBe(false);
+    } finally {
+      Object.defineProperty(window, "history", { value: original, configurable: true });
+    }
+  });
+
   it("does not open an id the server never mints", () => {
     window.history.replaceState(null, "", "/custom-agents/");
     const { result } = renderHook(() => useEmployeeLinkRoute(actor, directory()));
