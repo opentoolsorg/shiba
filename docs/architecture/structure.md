@@ -110,6 +110,18 @@ access to both the asker and the target employee. Every refusal (other
 member, other workspace, lost access, missing or malformed id) is the same 404
 body. The child runtime object serves only `delegation:` conversations.
 
+In the employee chat (`BotRuntimeChat`, `DelegationExchangeCard`) each
+delegation reads "A asked B" with its task, status, hop, and the inherited
+permission list; "Open exchange" reads the route above on demand, so it works
+after a reload and shows nothing to anyone who is refused. The read is
+dropped if the card closes or the employee, conversation or workspace changes
+first, and the server's asker and target names win over current names. In a
+room, a handoff's chain (`collab/handoff-chain.ts`) lists each hop as a person
+or employee in the order sent, with its status, a marker when earlier handoffs
+fall outside the list, and the handoffs left in the room task (the smaller of
+the shared root budget and the depth still allowed); every handoff is still
+sent by a person.
+
 ## Layer breakdown
 
 | Layer | Key files | Role |

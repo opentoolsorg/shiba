@@ -1,12 +1,13 @@
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Network, Plus, Send, ShieldCheck, Users } from "lucide-react";
+import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
-import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
+import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
+import { DelegationExchangeCard } from "./DelegationExchangeCard";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
 const runtimeDrafts = new Map<string, string>();
@@ -49,19 +50,6 @@ function employeeLabel(id: string, names: Readonly<Record<string, string>> | und
 
 function toolLabel(name: string): string {
   return name.replace(/_/g, " ");
-}
-
-function delegationTone(status: EmployeeRuntimeDelegation["status"]): string {
-  if (status === "completed") return "border-[var(--border-1)] bg-[var(--success-subtle)] text-[var(--success-fg)]";
-  if (status === "pending") return "border-[var(--accent-border)] bg-[var(--primary-soft)] text-[var(--text-link)]";
-  if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-fg)]";
-  return "border-[var(--border-1)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]";
-}
-
-function delegationResultPreview(result: string | undefined): string | null {
-  if (!result) return null;
-  const firstUseful = result.split("\n").map((line) => line.trim()).find((line) => line && !/^status:/i.test(line) && !/^evidence:/i.test(line) && !/^unblock:/i.test(line));
-  return firstUseful ?? null;
 }
 
 function MessageCopyButton({ text, label }: { text: string; label: string }) {
@@ -149,6 +137,15 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   }, [draftKey, onDraftChange]);
 
   const runtimePath = useCallback((suffix: string) => `/api/custom-agents/${encodeURIComponent(agentId)}/runtime${suffix}`, [agentId]);
+  const readExchange = useCallback(async (delegationId: string): Promise<EmployeeRuntimeDelegationExchange | null> => {
+    const response = await fetch(`${runtimePath("/delegation")}?delegationId=${encodeURIComponent(delegationId)}&conversationId=${encodeURIComponent(conversationId)}`, {
+      credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId),
+    });
+    if (response.status === 404) return null;
+    const body = await response.json().catch(() => null) as EmployeeRuntimeDelegationExchange | null;
+    if (!response.ok || !body || !Array.isArray(body.messages)) throw new Error(`Exchange could not be loaded (${response.status}).`);
+    return body;
+  }, [runtimePath, conversationId, workspaceId]);
   const load = useCallback(async () => {
     const request = ++loadRequest.current;
     setLoading(true);
@@ -649,35 +646,16 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   {pendingDelegations.length ? `${pendingDelegations.length} pending` : `${delegations.length} recorded`}
                 </span>
               </div>
-              <ol className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
-                {[...delegations].sort((a, b) => b.updatedAt - a.updatedAt).map((delegation) => {
-                  const childName = employeeLabel(delegation.childEmployeeId, employeeNames);
-                  const preview = delegationResultPreview(delegation.result);
-                  return (
-                    <li key={delegation.id} className="rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex size-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--text-link)]">
-                          <Network className="size-3.5" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--fg)]">{childName}</span>
-                        <span className={`rounded-full border px-2 py-0.5 font-mono text-[12px] ${delegationTone(delegation.status)}`}>{delegation.status}</span>
-                      </div>
-                      <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--fg)]">{delegation.task}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] text-[var(--muted-foreground-2)]">
-                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">hop {delegation.lineage.hop}</span>
-                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">{delegation.permissionCeiling.length} inherited permission{delegation.permissionCeiling.length === 1 ? "" : "s"}</span>
-                        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">child cannot widen access</span>
-                      </div>
-                      {preview ? <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{preview}</p> : null}
-                      {delegation.result || delegation.error ? (
-                        <details className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
-                          <summary className="inline-flex min-h-11 cursor-pointer select-none items-center">Inspect delegated result</summary>
-                          <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{delegation.result ?? delegation.error}</p>
-                        </details>
-                      ) : null}
-                    </li>
-                  );
-                })}
+              <ol className="mt-2 flex max-h-[36rem] flex-col gap-2 overflow-y-auto pr-1">
+                {[...delegations].sort((a, b) => b.updatedAt - a.updatedAt).map((delegation) => (
+                  <DelegationExchangeCard
+                    key={delegation.id}
+                    delegation={delegation}
+                    askerName={displayName}
+                    targetName={employeeLabel(delegation.childEmployeeId, employeeNames)}
+                    readExchange={readExchange}
+                  />
+                ))}
               </ol>
             </section>
           ) : null}
