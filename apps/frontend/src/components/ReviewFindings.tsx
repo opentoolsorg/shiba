@@ -174,7 +174,7 @@ export function ReviewFindings({
   };
 
   const panelClass =
-    "border border-[var(--border-1)] rounded-button bg-[var(--card)] p-3 flex flex-col gap-2";
+    "border border-(--border-1) rounded-button bg-(--card) p-3 flex flex-col gap-2";
 
   if (!reviewAfterPublish && fetchState.kind === "ready" && !fetchState.round) {
     return null;
@@ -200,8 +200,8 @@ export function ReviewFindings({
   if (!round) {
     return (
       <section data-testid="review-findings" data-state="waiting" className={panelClass}>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Review findings</h3>
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <h3 className="text-sm font-semibold text-(--fg)">Review findings</h3>
+        <p className="text-xs text-(--muted-foreground-2)">
           {reviewAfterPublish
             ? "Read-only review starts after the pull request opens. No round yet."
             : "No review round for this thread."}
@@ -216,20 +216,20 @@ export function ReviewFindings({
   return (
     <section data-testid="review-findings" data-state="ready" data-round-status={round.status} className={panelClass}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Review findings</h3>
-        <span className="text-[12px] font-bold border border-[var(--border-1)] px-2 py-0.5 rounded-button">
+        <h3 className="text-sm font-semibold text-(--fg)">Review findings</h3>
+        <span className="text-[12px] font-bold border border-(--border-1) px-2 py-0.5 rounded-button">
           {round.status}
         </span>
       </div>
       {inFlight ? (
-        <p className="text-xs text-[var(--fg)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
+        <p className="text-xs text-(--fg) flex items-center gap-2">
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-(--text-link)" aria-hidden="true" />
           Reviewer run in progress…
         </p>
       ) : null}
       {round.status === "failed" ? (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-[var(--destructive)] break-words" role="alert">
+          <p className="text-xs text-(--destructive) wrap-break-word" role="alert">
             {round.error ?? "Review round failed."}
           </p>
           <button
@@ -237,27 +237,27 @@ export function ReviewFindings({
             data-testid="review-retry"
             disabled={retryPending || Boolean(round.publicationOutcome)}
             onClick={retryReview}
-            className="text-xs font-semibold text-[var(--text-link)] border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)] rounded-button px-3 py-1.5 self-start disabled:opacity-50"
+            className="text-xs font-semibold text-(--text-link) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft) rounded-button px-3 py-1.5 self-start disabled:opacity-50"
           >
             {retryPending ? "Retrying…" : "Retry review"}
           </button>
         </div>
       ) : null}
-      {round.summary ? <p className="text-xs text-[var(--muted-foreground-2)]">{round.summary}</p> : null}
+      {round.summary ? <p className="text-xs text-(--muted-foreground-2)">{round.summary}</p> : null}
       {findings.length === 0 && !inFlight && round.status !== "failed" ? (
-        <p className="text-xs text-[var(--muted-foreground-2)]">No findings in this round.</p>
+        <p className="text-xs text-(--muted-foreground-2)">No findings in this round.</p>
       ) : null}
       {findings.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {findings.map((finding) => (
-            <li key={finding.id} data-finding-id={finding.id} data-triage={finding.triage} className="text-xs text-[var(--fg)] flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-bold border border-[var(--border-1)] px-1.5 py-0.5 rounded-button">{finding.severity}</span>
-              <span className="font-mono text-[var(--muted-foreground-2)]">{finding.path}:{finding.line}</span>
+            <li key={finding.id} data-finding-id={finding.id} data-triage={finding.triage} className="text-xs text-(--fg) flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-bold border border-(--border-1) px-1.5 py-0.5 rounded-button">{finding.severity}</span>
+              <span className="font-mono text-(--muted-foreground-2)">{finding.path}:{finding.line}</span>
               <span>{finding.title}</span>
-              <label className="flex items-center gap-1 text-[12px] text-[var(--muted-foreground-2)]">
+              <label className="flex items-center gap-1 text-[12px] text-(--muted-foreground-2)">
                 Triage
                 <select
-                  className="text-[12px] border border-[var(--border-1)] rounded px-1 py-0.5 bg-[var(--card)]"
+                  className="text-[12px] border border-(--border-1) rounded px-1 py-0.5 bg-(--card)"
                   value={finding.triage}
                   aria-label={`Triage for ${finding.title}`}
                   onChange={(event) => setTriage(finding.id, event.target.value as FindingTriage)}

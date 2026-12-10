@@ -57,7 +57,7 @@ interface AgentRow {
 }
 
 const rowAction =
-  "flex size-11 shrink-0 items-center justify-center rounded text-[var(--muted-foreground-2)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] sm:size-8 touch:size-11";
+  "flex size-11 shrink-0 items-center justify-center rounded text-(--muted-foreground-2) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) sm:size-8 touch:size-11";
 /** Secondary actions stay out of the way on desktop until the row is hovered or focused. */
 const hoverReveal =
   "transition-opacity sm:w-0 sm:overflow-hidden sm:opacity-0 sm:group-focus-within:w-8 sm:group-focus-within:opacity-100 sm:group-hover:w-8 sm:group-hover:opacity-100";
@@ -221,7 +221,7 @@ export function AgentsPanel({
         <div className="mb-2 shrink-0 px-1">
           <div className="relative flex items-center">
             <Search
-              className="absolute left-2 size-3.5 text-[var(--muted-foreground-2)]"
+              className="absolute left-2 size-3.5 text-(--muted-foreground-2)"
               aria-hidden="true"
             />
             <input
@@ -232,22 +232,22 @@ export function AgentsPanel({
               aria-label="Filter employees"
               // biome-ignore lint/a11y/noAutofocus: field is revealed by an explicit user action
               autoFocus
-              className="h-9 w-full rounded-md border border-[var(--border-1)] bg-[var(--input)] pl-7 pr-2 text-[12px] text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus:border-[var(--ring)] focus:outline-none"
+              className="h-9 w-full rounded-md border border-(--border-1) bg-(--input) pl-7 pr-2 text-[12px] text-(--fg) placeholder:text-(--muted-foreground-2) focus:border-(--ring) focus:outline-hidden"
             />
           </div>
         </div>
       ) : null}
 
       <div className="flex flex-1 flex-col overflow-y-auto">
-        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-[var(--muted-foreground-2)]">Loading threads…</p> : null}
+        {threadsLoading ? <p role="status" aria-live="polite" className="px-2 py-2 text-xs text-(--muted-foreground-2)">Loading threads…</p> : null}
         {loading && agents.length === 0 ? (
           <ul aria-label="Loading employees" aria-busy="true" className="flex flex-col gap-1 px-2 py-1">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-2.5 py-1.5" aria-hidden="true">
-                <span className="size-7 shrink-0 animate-pulse bg-[var(--border-1)]" />
+                <span className="size-7 shrink-0 animate-pulse bg-(--border-1)" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="h-2.5 w-24 animate-pulse bg-[var(--border-1)]" />
-                  <span className="h-2 w-16 animate-pulse bg-[var(--panel)]" />
+                  <span className="h-2.5 w-24 animate-pulse bg-(--border-1)" />
+                  <span className="h-2 w-16 animate-pulse bg-(--panel)" />
                 </span>
               </li>
             ))}
@@ -260,7 +260,7 @@ export function AgentsPanel({
           </p>
         ) : null}
         {rows.length === 0 && !loading && !error ? (
-          <p className="px-2 py-3 text-center text-[12px] text-[var(--muted-foreground-1)]">
+          <p className="px-2 py-3 text-center text-[12px] text-(--muted-foreground-1)">
             No matching employees
           </p>
         ) : null}
@@ -282,7 +282,7 @@ export function AgentsPanel({
             const status = agentRunState(row.threads, threadStates);
             const summary = summarizeAgentStatus(row.threads, threadStates);
             const progressLabel = row.id.startsWith("unavailable:") ? row.subtitle : (summary.headline?.label ?? "");
-            const progressClass = summary.headline?.tone === "needs-you" ? "text-[var(--warning-fg)]" : "text-[var(--muted-foreground-2)]";
+            const progressClass = summary.headline?.tone === "needs-you" ? "text-(--warning-fg)" : "text-(--muted-foreground-2)";
             const threadsId = `${listId}-${row.id}`;
             const toggleExpanded = () => setExpanded((prev) => ({ ...prev, [row.id]: !isExpanded }));
 
@@ -297,7 +297,7 @@ export function AgentsPanel({
                         aria-expanded={isExpanded}
                         aria-controls={threadsId}
                         onClick={toggleExpanded}
-                        className={`flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${isExpanded ? "bg-[var(--surface-subtle)]" : "hover:bg-[var(--card-hover)]"}`}
+                        className={`flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl px-3 py-4 text-center transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${isExpanded ? "bg-(--surface-subtle)" : "hover:bg-(--card-hover)"}`}
                       >
                         <AgentAvatar
                           id={DEFAULT_AGENT_ID}
@@ -306,7 +306,7 @@ export function AgentsPanel({
                           status={status}
                           decorative
                         />
-                        <span className="max-w-full truncate text-xs font-medium text-[var(--fg)]">{row.name}</span>
+                        <span className="max-w-full truncate text-xs font-medium text-(--fg)">{row.name}</span>
                       </button>
                       <button
                         type="button"
@@ -314,7 +314,7 @@ export function AgentsPanel({
                         title={newThreadDisabledReason ?? `New thread with ${row.name}`}
                         disabled={Boolean(newThreadDisabledReason)}
                         onClick={() => onNewThread?.(undefined)}
-                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-[var(--muted-foreground-2)] opacity-100 transition-opacity hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
+                        className="absolute right-1 top-1 flex size-11 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-40 sm:size-8 sm:pointer-events-none sm:opacity-0 sm:group-focus-within/chief:pointer-events-auto sm:group-focus-within/chief:opacity-100 sm:group-hover/chief:pointer-events-auto sm:group-hover/chief:opacity-100"
                       >
                         <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
                       </button>
@@ -340,12 +340,12 @@ export function AgentsPanel({
             const openAgent = row.agent && openHandler ? () => openHandler(row.id) : undefined;
             return (
               <li key={row.id} className="flex flex-col">
-                <div className="group relative flex min-h-11 items-center rounded-lg px-1 transition-colors hover:bg-[var(--card-hover)]">
+                <div className="group relative flex min-h-11 items-center rounded-lg px-1 transition-colors hover:bg-(--card-hover)">
                   <button
                     type="button"
                     disabled={!openAgent && revealMatches}
                     onClick={openAgent ?? toggleExpanded}
-                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-1.5 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                   >
                     <AgentAvatar
                       id={row.id}
@@ -359,7 +359,7 @@ export function AgentsPanel({
                       decorative
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-[var(--fg)]">{row.name}</span>
+                      <span className="block truncate text-[13px] font-medium text-(--fg)">{row.name}</span>
                       {progressLabel ? <span className={`block truncate text-[12px] ${progressClass}`}>{progressLabel}</span> : null}
                     </span>
                   </button>
@@ -426,15 +426,15 @@ export function AgentsPanel({
                 label={run.title || "Untitled run"}
                 active={active === run.id}
                 onClick={() => onSelectRun?.(run.id)}
-                trailing={<span className="shrink-0 text-[12px] text-[var(--muted-foreground-2)]">{statusLabel(run.status)}</span>}
+                trailing={<span className="shrink-0 text-[12px] text-(--muted-foreground-2)">{statusLabel(run.status)}</span>}
               />
             ))}
-            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-[var(--text-link)] hover:underline">Open all runs →</button> : null}
+            {onLoadMoreRuns ? <button type="button" onClick={onLoadMoreRuns} className="min-h-9 px-2 text-left text-xs text-(--text-link) hover:underline">Open all runs →</button> : null}
           </PanelGroup>
         ) : null}
       </div>
 
-      <div className="mt-auto flex shrink-0 items-center border-t border-[var(--border-1)] px-1 pt-1">
+      <div className="mt-auto flex shrink-0 items-center border-t border-(--border-1) px-1 pt-1">
         {([
           ["employee-tools", "Tool policy", Sliders],
           ["swarm", "Swarm", Network],
@@ -445,7 +445,7 @@ export function AgentsPanel({
             type="button"
             aria-current={active === id ? "page" : undefined}
             onClick={() => onSelect(id)}
-            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[12px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${active === id ? "bg-[var(--secondary)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-3)] hover:bg-[var(--secondary-hover)] hover:text-[var(--fg)]"}`}
+            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[12px] transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${active === id ? "bg-(--secondary) font-medium text-(--fg)" : "text-(--muted-foreground-3) hover:bg-(--secondary-hover) hover:text-(--fg)"}`}
             aria-label={label}
           >
             <Icon className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />

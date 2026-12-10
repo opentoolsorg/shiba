@@ -59,26 +59,26 @@ export function SearchSourcesCard({ tool, output }: { tool: string; output: unkn
   const Icon = tool === "web_search" ? Globe2 : BookOpen;
   const heading = tool === "web_search" ? "Web sources" : "Knowledge sources";
   return (
-    <section aria-label={heading} className="max-w-[92%] md:max-w-[85%] border border-[var(--border-1)] bg-[var(--card)] rounded-button">
-      <header className="flex items-center gap-2 border-b border-[var(--border-1)] px-3 py-2 text-[12px] font-mono text-[var(--muted-foreground-2)]">
+    <section aria-label={heading} className="max-w-[92%] md:max-w-[85%] border border-(--border-1) bg-(--card) rounded-button">
+      <header className="flex items-center gap-2 border-b border-(--border-1) px-3 py-2 text-[12px] font-mono text-(--muted-foreground-2)">
         <Icon aria-hidden="true" className="size-3.5" />
         {heading}
         {parsed.sources.length ? <span className="tabular-nums">· {parsed.sources.length}</span> : null}
       </header>
-      {parsed.message ? <p className="px-3 py-2 text-xs text-[var(--muted-foreground-2)]">{parsed.message}</p> : null}
+      {parsed.message ? <p className="px-3 py-2 text-xs text-(--muted-foreground-2)">{parsed.message}</p> : null}
       {parsed.sources.length ? (
-        <ol className="divide-y divide-[var(--border-1)]">
+        <ol className="divide-y divide-(--border-1)">
           {parsed.sources.map((source, index) => (
             <li key={source.key} className="flex gap-3 px-3 py-2">
-              <span className="w-4 shrink-0 pt-0.5 text-right font-mono text-[12px] tabular-nums text-[var(--muted-foreground-3)]">{index + 1}</span>
+              <span className="w-4 shrink-0 pt-0.5 text-right font-mono text-[12px] tabular-nums text-(--muted-foreground-3)">{index + 1}</span>
               <span className="min-w-0 flex-1">
                 {source.href ? (
-                  <a href={source.href} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-[var(--fg)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+                  <a href={source.href} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-(--fg) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
                     {source.title}
                   </a>
-                ) : <span className="block truncate text-sm font-medium text-[var(--fg)]">{source.title}</span>}
-                <span className="block truncate font-mono text-[12px] text-[var(--muted-foreground-2)]">{source.detail}</span>
-                {source.snippet ? <span className="mt-0.5 line-clamp-2 text-xs text-[var(--muted-foreground-1)]">{source.snippet}</span> : null}
+                ) : <span className="block truncate text-sm font-medium text-(--fg)">{source.title}</span>}
+                <span className="block truncate font-mono text-[12px] text-(--muted-foreground-2)">{source.detail}</span>
+                {source.snippet ? <span className="mt-0.5 line-clamp-2 text-xs text-(--muted-foreground-1)">{source.snippet}</span> : null}
               </span>
             </li>
           ))}

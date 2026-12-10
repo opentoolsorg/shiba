@@ -253,7 +253,7 @@ describe("BotRuntimeChat", () => {
     render(<BotRuntimeChat agentId="agent-1" conversationId="thread-1" variant="main" />);
     const bubble = await screen.findByText(token);
     expect(bubble.className).toContain("max-w-full");
-    expect(bubble.className).toContain("[overflow-wrap:anywhere]");
+    expect(bubble.className).toContain("wrap-anywhere");
     const box = screen.getByLabelText(/Runtime message/) as HTMLTextAreaElement;
     expect(box.className).toContain("max-h-64");
     expect(box.parentElement?.className).toContain("shrink-0");

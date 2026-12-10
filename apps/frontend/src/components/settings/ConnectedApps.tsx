@@ -71,20 +71,20 @@ export function ConnectedApps(): JSX.Element {
   return (
     <ul className="flex flex-col gap-3">
       {grants.map((grant) => (
-        <li key={grant.id} className="rounded-lg border border-[var(--border)] p-4">
+        <li key={grant.id} className="rounded-lg border border-(--border) p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-[var(--fg)]">{grant.clientName}</p>
-              <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+              <p className="text-sm font-semibold text-(--fg)">{grant.clientName}</p>
+              <p className="mt-1 text-xs text-(--muted-foreground-2)">
                 {grant.kind} · {grant.access} access · client {grant.clientId}
               </p>
-              <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+              <p className="mt-1 text-xs text-(--muted-foreground-2)">
                 Last used {grant.lastUsedAt ? new Date(grant.lastUsedAt).toLocaleString() : "never"}
               </p>
             </div>
             <button
               type="button"
-              className="text-xs font-semibold text-[var(--destructive)]"
+              className="text-xs font-semibold text-(--destructive)"
               disabled={busyId === grant.id}
               onClick={() => { void revoke(grant.id); }}
             >

@@ -118,19 +118,19 @@ function EmployeePageBody({
   };
 
   return <section aria-label={`${config.name} employee page`} className="flex flex-col gap-5 p-4 lg:p-8">
-    <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-[var(--radius-button)] pr-2 text-[13px] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+    <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-(--radius-button) pr-2 text-[13px] text-(--muted-foreground-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">
       <ArrowLeft className="size-4" aria-hidden="true" />Back to employees
     </button>
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 items-center gap-4">
         <AgentAvatar id={employee.slug} name={config.name} mascotPreset={config.mascotPreset} look={config.look} avatar={config.avatar} role={role} size={56} decorative />
         <div className="min-w-0">
-          <h1 ref={heading} tabIndex={-1} className="break-words font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--fg)] focus:outline-none">{config.name}</h1>
+          <h1 ref={heading} tabIndex={-1} className="wrap-break-word font-(family-name:--font-display) text-xl font-semibold text-(--fg) focus:outline-hidden">{config.name}</h1>
           <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>
           {department.toLowerCase() !== employeeRoleLabel(role).toLowerCase() ? <p className={`text-xs capitalize ${MUTED}`}>{department} department</p> : null}
           <p className={`mt-1 text-xs ${MUTED}`}>v{employee.version}{archived ? " · Archived, read-only" : ""}</p>
           {status ? <div className="mt-1"><EmployeeStatusChip status={status} /></div> : null}
-          {onChanged && !archived ? <button type="button" disabled={!canManage || busy !== null} onClick={() => setAvatarOpen(true)} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button> : null}
+          {onChanged && !archived ? <button type="button" disabled={!canManage || busy !== null} onClick={() => setAvatarOpen(true)} className="mt-1 min-h-11 rounded-(--radius-button) border border-(--border-1) px-2 text-[12px] hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50">Edit avatar</button> : null}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -140,7 +140,7 @@ function EmployeePageBody({
       </div>
     </header>
     {notice ? <StatusNotice tone={notice.tone}>{notice.text}</StatusNotice> : null}
-    <nav aria-label={`${config.name} sections`} className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border-1)] px-1">
+    <nav aria-label={`${config.name} sections`} className="-mx-1 flex gap-1 overflow-x-auto border-b border-(--border-1) px-1">
       {EMPLOYEE_SECTIONS.map((id) => {
         const current = id === section;
         return <a
@@ -148,7 +148,7 @@ function EmployeePageBody({
           href={employeeLinkHref({ employeeId: employee.id, workspaceId: workspaceId ?? null, section: id }) ?? undefined}
           aria-current={current ? "page" : undefined}
           onClick={(event) => { if (!isPlainClick(event)) return; event.preventDefault(); onSelectSection(id); }}
-          className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${current ? "border-[var(--primary)] text-[var(--fg)]" : `border-transparent ${MUTED} hover:text-[var(--fg)]`}`}
+          className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-xs font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${current ? "border-(--primary) text-(--fg)" : `border-transparent ${MUTED} hover:text-(--fg)`}`}
         >{SECTION_LABEL[id]}</a>;
       })}
     </nav>

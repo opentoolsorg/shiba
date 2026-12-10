@@ -5,8 +5,8 @@ import { teamWorkspaceHeaders } from "../team-workspaces-client";
 type Options = { employees: Array<{ id: string; version: number; name: string }>; skill: { id: string; version: number; name: string } | null };
 type View = { schedule: FounderReviewScheduleRecord | null; occurrences: FounderReviewOccurrence[]; unavailableReason?: string;
   staleSchedule?: Pick<FounderReviewScheduleRecord, "id" | "version" | "digest" | "state"> };
-const control = "min-h-11 rounded border border-[var(--border-1)] px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const field = `${control} w-full bg-[var(--card)]`;
+const control = "min-h-11 rounded border border-(--border-1) px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const field = `${control} w-full bg-(--card)`;
 const errorText = (error: unknown, fallback: string) => error === "native_founder_schedule_required"
   ? "Sign in with a verified native account to configure private review drafts. Access-only identities cannot use this scope."
   : typeof error === "string" ? error : fallback;
@@ -105,11 +105,11 @@ function FounderReviewScheduleContent({ libraryId, name, suggested, workspaceId,
     finally { if (active(signal)) { pending.current = false; setBusy(false); } }
   };
 
-  return <section aria-label={`Review draft schedule: ${name}`} className="mt-3 min-w-0 border border-[var(--border-1)] bg-[var(--card)] p-4 text-xs">
+  return <section aria-label={`Review draft schedule: ${name}`} className="mt-3 min-w-0 border border-(--border-1) bg-(--card) p-4 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Schedule review drafts: {name}</h4><button type="button" className={control} disabled={busy} onClick={onClose}>Close schedule</button></div>
     <p className="mt-3">Creates private dashboard task drafts for you to review. It does not run an employee, call a model, read connected apps, start a computer, approve work or send a digest. Hosting and storage use this deployment. Scheduled connector execution still requires an explicit account, funding and execution contract.</p>
     <button type="button" className={`${control} mt-3`} disabled={busy} onClick={() => { void refresh(); }}>Refresh review drafts</button>
-    {error && <p role="alert" className="mt-3 text-[var(--danger-fg)]">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-(--danger-fg)">{error}</p>}
     {notice && <p role="status" className="mt-3">{notice}</p>}
     {view?.unavailableReason && <p className="mt-3">Previous configuration unavailable: {view.unavailableReason}. Its cached instructions and task drafts are hidden. Review current versions to replace it.</p>}
     {!options ? <p className="mt-3">{error ? "Current versions are unavailable. Reopen this panel after your access is restored." : "Loading available versions…"}</p> : <>
@@ -127,18 +127,18 @@ function FounderReviewScheduleContent({ libraryId, name, suggested, workspaceId,
       </fieldset>
       <button type="button" className={`${control} mt-3`} disabled={busy || !options.skill || !employeeId || days < 1 || days > 90} onClick={prepare}>Prepare review draft configuration</button>
     </>}
-    {view?.schedule && <div className="mt-4 border-t border-[var(--border-1)] pt-3">
+    {view?.schedule && <div className="mt-4 border-t border-(--border-1) pt-3">
       <p>State: {view.schedule.state} · revision {view.schedule.version}</p>
       <p className="mt-2">{view.schedule.contract.employeeName} v{view.schedule.contract.employeeVersion} · {view.schedule.contract.skillName} v{view.schedule.contract.skillVersion}</p>
       <p className="mt-2">{view.schedule.contract.cron} ({view.schedule.contract.timezone}) · expires {new Date(view.schedule.contract.expiresAt).toISOString()}</p>
       <p className="mt-2">Next due: {new Date(view.schedule.nextDueAt).toISOString()}. Delays coalesce into one draft. A pending draft blocks overlapping drafts.</p>
       <p className="mt-2">Source requirements: {view.schedule.contract.requiredSources.join(", ")}. These labels grant no account or app access. Provider: none. Allowed tools: none. Destination: your private dashboard.</p>
-      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3">Read frozen profile, skill and task</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words">{view.schedule.contract.employeeConfig}{"\n\n"}{view.schedule.contract.skillInstructions}{"\n\n"}{view.schedule.contract.task}</pre></details>
+      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3">Read frozen profile, skill and task</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word">{view.schedule.contract.employeeConfig}{"\n\n"}{view.schedule.contract.skillInstructions}{"\n\n"}{view.schedule.contract.task}</pre></details>
       <p className="mt-2 break-all font-mono">Review digest: {view.schedule.digest}</p>
       {view.schedule.state === "draft" || view.schedule.state === "paused" ? <><label className="mt-2 flex min-h-11 items-center gap-2"><input type="checkbox" checked={reviewed} disabled={busy} onChange={(event) => setReviewed(event.target.checked)} />I reviewed these exact versions, cadence, expiry and private draft-only scope.</label><button type="button" className={control} disabled={busy || !reviewed} onClick={() => decide(view.schedule?.state === "paused" ? "resume" : "enable")}>{view.schedule.state === "paused" ? "Resume review drafts" : "Enable review drafts"}</button></> : null}
       {view.schedule.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("pause")}>Pause review drafts</button>}
     </div>}
     {record && record.state !== "revoked" && <button type="button" className={`${control} ml-2 mt-2`} disabled={busy} onClick={() => decide("revoke")}>Revoke review drafts</button>}
-    {view?.occurrences.length ? <div className="mt-4"><h5 className="font-semibold">Private review receipts</h5><p className="mt-2">No source data was fetched. Review and copy a task into the normal task approval flow when ready; this receipt cannot execute it.</p><ul>{view.occurrences.map((item) => <li key={item.id} className="mt-3 border border-[var(--border-1)] p-3"><p>{new Date(item.scheduledAt).toISOString()} · {item.status}</p><pre className="mt-2 whitespace-pre-wrap break-words">{item.task}</pre>{item.status === "pending" && view.schedule?.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("dismiss", item.id)}>Dismiss reviewed draft</button>}</li>)}</ul><p className="mt-2">Shows up to 50 retained receipts. Pausing or revoking cancels pending drafts.</p></div> : null}
+    {view?.occurrences.length ? <div className="mt-4"><h5 className="font-semibold">Private review receipts</h5><p className="mt-2">No source data was fetched. Review and copy a task into the normal task approval flow when ready; this receipt cannot execute it.</p><ul>{view.occurrences.map((item) => <li key={item.id} className="mt-3 border border-(--border-1) p-3"><p>{new Date(item.scheduledAt).toISOString()} · {item.status}</p><pre className="mt-2 whitespace-pre-wrap wrap-break-word">{item.task}</pre>{item.status === "pending" && view.schedule?.state === "enabled" && <button type="button" className={`${control} mt-2`} disabled={busy} onClick={() => decide("dismiss", item.id)}>Dismiss reviewed draft</button>}</li>)}</ul><p className="mt-2">Shows up to 50 retained receipts. Pausing or revoking cancels pending drafts.</p></div> : null}
   </section>;
 }

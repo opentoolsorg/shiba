@@ -67,13 +67,13 @@ export function useMentionAutocomplete(opts: {
 export function MentionMenu({ options, active, onPick }: { options: MentionOption[]; active: number; onPick: (option: MentionOption) => void }): JSX.Element | null {
   if (options.length === 0) return null;
   return (
-    <ListboxRoot activation="manual" virtualFocus aria-label="Mention suggestions" value={options[active]?.token ?? null} onValueChange={(next: string | null) => { const option = options.find((item) => item.token === next); if (option) onPick(option); }} className="absolute bottom-full left-3 z-20 mb-1 w-64 border border-[var(--line)] bg-[var(--card)] text-sm shadow-card">
+    <ListboxRoot activation="manual" virtualFocus aria-label="Mention suggestions" value={options[active]?.token ?? null} onValueChange={(next: string | null) => { const option = options.find((item) => item.token === next); if (option) onPick(option); }} className="absolute bottom-full left-3 z-20 mb-1 w-64 border border-(--line) bg-(--card) text-sm shadow-card">
       {options.map((option, i) => (
         <ListboxOption key={option.token} value={option.token} aria-selected={i === active}
           onMouseDown={(event) => { event.preventDefault(); onPick(option); }}
-          className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left ${i === active ? "bg-[var(--panel-2)]" : ""}`}>
+          className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 px-3 text-left ${i === active ? "bg-(--panel-2)" : ""}`}>
           <span className="truncate">{option.label}</span>
-          <span className="font-mono text-[12px] text-[var(--ink-2)]">{option.kind === "agent" ? "employee" : "member"}</span>
+          <span className="font-mono text-[12px] text-(--ink-2)">{option.kind === "agent" ? "employee" : "member"}</span>
         </ListboxOption>
       ))}
     </ListboxRoot>

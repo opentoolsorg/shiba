@@ -184,8 +184,8 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
 
   if (detailId && detail?.id === detailId) {
     return (
-      <MainCard className="bg-[var(--card)]">
-        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
+      <MainCard className="bg-(--card)">
+        <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-(--border-1) px-4 select-none">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
             <ol className="flex items-center gap-1.5 min-w-0">
               {crumbs.map((crumb, idx) => {
@@ -193,10 +193,10 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 return (
                   <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                     {idx > 0 ? (
-                      <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                      <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     ) : null}
                     <span
-                      className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
+                      className={isLast ? "truncate text-[14px] font-medium text-(--fg)" : "truncate text-[14px] text-(--muted-foreground-1)"}
                       aria-current={isLast ? "page" : undefined}
                     >
                       {crumb}
@@ -208,34 +208,34 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
           </nav>
         </header>
 
-        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-[var(--bg)] text-[var(--fg)]">
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-(--bg) text-(--fg)">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
-            <button type="button" onClick={() => { window.history.pushState(window.history.state, "", "/spaces/"); setDetailId(null); }} className="text-xs text-[var(--text-link)] self-start">
+            <button type="button" onClick={() => { window.history.pushState(window.history.state, "", "/spaces/"); setDetailId(null); }} className="text-xs text-(--text-link) self-start">
               ← All spaces
             </button>
             <h2 className="text-lg font-semibold">{detail.name}</h2>
-            <p className="text-xs text-[var(--muted-foreground-2)]">Template: {detail.template}</p>
+            <p className="text-xs text-(--muted-foreground-2)">Template: {detail.template}</p>
             <ul className="flex flex-col gap-2">
               {detail.items.length === 0 ? (
-                <li className="text-xs text-[var(--muted-foreground-2)]">No items yet.</li>
+                <li className="text-xs text-(--muted-foreground-2)">No items yet.</li>
               ) : detail.items.map((item) => (
-                <li key={`${item.kind}:${item.ref}`} className="flex items-center justify-between gap-2 rounded border border-[var(--border-1)] px-3 py-2 text-xs font-mono">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{item.kind} · {item.ref}</span>
+                <li key={`${item.kind}:${item.ref}`} className="flex items-center justify-between gap-2 rounded border border-(--border-1) px-3 py-2 text-xs font-mono">
+                  <span className="min-w-0 wrap-anywhere">{item.kind} · {item.ref}</span>
                   <button type="button" disabled={itemBusy} aria-label={`Remove ${item.kind} ${item.ref}`} onClick={() => void changeItem("DELETE", item.kind, item.ref)} className="min-h-11 shrink-0 px-3 font-sans disabled:opacity-50">Remove</button>
                 </li>
               ))}
             </ul>
             <form className="flex flex-wrap items-end gap-2 text-xs" onSubmit={(event) => { event.preventDefault(); if (itemRef.trim()) void changeItem("POST", itemKind, itemRef.trim()); }}>
-              <label className="flex flex-col gap-1"><span className="text-[var(--muted-foreground-2)]">Kind</span>
-                <select value={itemKind} onChange={(event) => setItemKind(event.target.value as (typeof ITEM_KINDS)[number])} className="min-h-11 rounded border border-[var(--border-1)] bg-[var(--section)] px-3">
+              <label className="flex flex-col gap-1"><span className="text-(--muted-foreground-2)">Kind</span>
+                <select value={itemKind} onChange={(event) => setItemKind(event.target.value as (typeof ITEM_KINDS)[number])} className="min-h-11 rounded border border-(--border-1) bg-(--section) px-3">
                   {ITEM_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
                 </select></label>
-              <label className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-[var(--muted-foreground-2)]">Reference</span>
-                <input value={itemRef} maxLength={256} onChange={(event) => setItemRef(event.target.value)} className="min-h-11 rounded border border-[var(--border-1)] bg-[var(--section)] px-3" /></label>
-              <button type="submit" disabled={itemBusy || !itemRef.trim()} className="min-h-11 rounded bg-[var(--primary)] px-4 font-semibold text-[var(--primary-text)] disabled:opacity-50">Add</button>
+              <label className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-(--muted-foreground-2)">Reference</span>
+                <input value={itemRef} maxLength={256} onChange={(event) => setItemRef(event.target.value)} className="min-h-11 rounded border border-(--border-1) bg-(--section) px-3" /></label>
+              <button type="submit" disabled={itemBusy || !itemRef.trim()} className="min-h-11 rounded bg-(--primary) px-4 font-semibold text-(--primary-text) disabled:opacity-50">Add</button>
             </form>
-            <p className="text-xs text-[var(--muted-foreground-2)]">Adding an item links it to this space. It does not grant tool access.</p>
-            {itemError ? <p role="alert" className="text-xs text-[var(--danger)]">{itemError}</p> : null}
+            <p className="text-xs text-(--muted-foreground-2)">Adding an item links it to this space. It does not grant tool access.</p>
+            {itemError ? <p role="alert" className="text-xs text-(--danger)">{itemError}</p> : null}
           </div>
         </div>
       </MainCard>
@@ -243,8 +243,8 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
   }
 
   return (
-    <MainCard className="bg-[var(--card)]">
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
+    <MainCard className="bg-(--card)">
+      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-(--border-1) px-4 select-none">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
           <ol className="flex items-center gap-1.5 min-w-0">
             {crumbs.map((crumb, idx) => {
@@ -252,10 +252,10 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
               return (
                 <li key={`${crumb}-${idx}`} className="flex items-center gap-1.5 min-w-0">
                   {idx > 0 ? (
-                    <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   ) : null}
                   <span
-                    className={isLast ? "truncate text-[14px] font-medium text-[var(--fg)]" : "truncate text-[14px] text-[var(--muted-foreground-1)]"}
+                    className={isLast ? "truncate text-[14px] font-medium text-(--fg)" : "truncate text-[14px] text-(--muted-foreground-1)"}
                     aria-current={isLast ? "page" : undefined}
                   >
                     {crumb}
@@ -276,45 +276,45 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
                 input.scrollIntoView({ behavior: "smooth", block: "center" });
               }
             }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-(--fg) px-3 text-xs font-medium text-(--bg) shadow-card hover:bg-zinc-800 dark:hover:bg-zinc-200"
           >
             <Plus className="size-3.5" /> New Space
           </button>
         </div>
       </header>
 
-      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-[var(--bg)] text-[var(--fg)]">
+      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-(--bg) text-(--fg)">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
           <div>
             <h2 className="text-lg font-semibold font-sans">Spaces</h2>
-            <p className="text-xs text-[var(--muted-foreground-2)] mt-0.5">
+            <p className="text-xs text-(--muted-foreground-2) mt-0.5">
               Hosted mini-apps the coworker can extend. Sharing and run scoping arrive in a later slice.
             </p>
           </div>
 
           {error ? <LoadErrorState message={error} onRetry={() => { setError(null); void loadIndex(); }} /> : null}
 
-          <div className="rounded-button border border-[var(--border-2)] bg-[var(--card)] p-4 flex flex-col gap-4 shadow-card">
+          <div className="rounded-button border border-(--border-2) bg-(--card) p-4 flex flex-col gap-4 shadow-card">
             <h3 className="text-sm font-semibold">Create Space</h3>
             <label className="flex flex-col gap-1 text-xs">
-              <span className="text-[var(--muted-foreground-2)]">Name</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} className="rounded-button border border-[var(--border-1)] bg-[var(--section)] px-3 py-2 text-sm" />
+              <span className="text-(--muted-foreground-2)">Name</span>
+              <input value={name} onChange={(event) => setName(event.target.value)} className="rounded-button border border-(--border-1) bg-(--section) px-3 py-2 text-sm" />
             </label>
             <fieldset className="flex flex-col gap-2">
-              <legend className="text-xs text-[var(--muted-foreground-2)] mb-1">Template</legend>
+              <legend className="text-xs text-(--muted-foreground-2) mb-1">Template</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(templates.length > 0 ? templates : [{ id: "blank", label: "Blank", description: "Empty space" }]).map((entry) => (
-                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-[var(--primary-soft)]" : "border-[var(--border-1)]"}`}>
+                  <label key={entry.id} className={`flex flex-col gap-1 rounded border px-3 py-2 text-xs cursor-pointer ${template === entry.id ? "border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] bg-(--primary-soft)" : "border-(--border-1)"}`}>
                     <span className="flex items-center gap-2 font-medium">
                       <input type="radio" name="space-template" checked={template === entry.id} onChange={() => setTemplate(entry.id)} />
                       {entry.label}
                     </span>
-                    <span className="text-[var(--muted-foreground-2)] pl-6">{entry.description}</span>
+                    <span className="text-(--muted-foreground-2) pl-6">{entry.description}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-[var(--primary)] text-[var(--primary-text)] min-h-10 rounded-button text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void createSpace()} className="self-start bg-(--primary) text-(--primary-text) min-h-10 rounded-button text-[13px] font-semibold px-4 flex items-center gap-2 disabled:opacity-50">
               <Plus aria-hidden className="size-4" />
               Create Space
             </button>
@@ -323,14 +323,14 @@ export function SpacesView({ scope = "personal" }: SpacesViewProps = {}): JSX.El
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Your spaces</h3>
             {spaces.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground-2)]">No spaces yet.</p>
+              <p className="text-xs text-(--muted-foreground-2)">No spaces yet.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {spaces.map((space) => (
                   <li key={space.id}>
-                    <button type="button" onClick={() => openSpace(space.id)} className="w-full text-left rounded border border-[var(--border-1)] px-3 py-2 text-xs flex justify-between gap-2 hover:bg-[var(--section)]">
+                    <button type="button" onClick={() => openSpace(space.id)} className="w-full text-left rounded border border-(--border-1) px-3 py-2 text-xs flex justify-between gap-2 hover:bg-(--section)">
                       <span className="font-medium">{space.name}</span>
-                      <span className="text-[var(--muted-foreground-2)] flex items-center gap-1">{space.template}<ExternalLink className="size-3" /></span>
+                      <span className="text-(--muted-foreground-2) flex items-center gap-1">{space.template}<ExternalLink className="size-3" /></span>
                     </button>
                   </li>
                 ))}

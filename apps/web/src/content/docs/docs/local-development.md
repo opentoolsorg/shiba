@@ -36,7 +36,7 @@ bash scripts/dev.sh
 What it does:
 
 1. **Setup wizard** — `pnpm shiba setup` writes a redacted `.shiba/setup.json` and merges non-secret choices into `.dev.vars`. Skip with `--skip-setup`. Non-interactive runs record skips and print the next command for each doctor warning.
-2. **Prerequisites** — Node 22.23.4+, pnpm 10+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
+2. **Prerequisites** — Node 22.23.4+, pnpm 12+, `wrangler` (from the repo). Docker is optional: when it is down, local containers stay off.
 3. **`pnpm install`** — skipped when `node_modules` already exists (use `--skip-install` to force-skip).
 4. **`pnpm build`** — assembles `app-public/` for the Worker (use `--skip-build` only if you already built; an empty `app-public/` is created either way so Wrangler can start).
 5. **`apps/backend/.dev.vars`** — created from `.dev.vars.example` when missing; mints local-only secrets (`INTERNAL_SIGNING_KEY`, `PAIRING_SECRET`, …) **without overwriting** values you already set.

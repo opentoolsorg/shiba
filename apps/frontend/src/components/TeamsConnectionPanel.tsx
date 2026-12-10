@@ -16,7 +16,7 @@ const statuses = {
   connected: { tone: "ok", label: "Enabled" },
   error: { tone: "danger", label: "Status unavailable" },
 } satisfies Record<Connection["status"], { tone: ChipTone; label: string }>;
-const buttonClass = "inline-flex min-h-11 items-center border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-medium hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
+const buttonClass = "inline-flex min-h-11 items-center border border-(--line) bg-(--card) px-3 py-2 text-xs font-medium hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
 
 export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): JSX.Element {
   const headingId = useId();
@@ -65,13 +65,13 @@ export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): 
 
   const action = connection?.status === "connected" ? "disconnect" : connection?.status === "disconnected" ? "connect" : null;
   return (
-    <section aria-labelledby={headingId} className="min-w-0 max-w-2xl space-y-3 border border-[var(--line)] bg-[var(--paper)] p-4 text-[var(--ink)]">
+    <section aria-labelledby={headingId} className="min-w-0 max-w-2xl space-y-3 border border-(--line) bg-(--paper) p-4 text-(--ink)">
       <h3 id={headingId} className="text-base font-semibold">Microsoft Teams connection</h3>
-      <p className="text-xs leading-relaxed text-[var(--ink-2)]">This connection controls whether Shiba accepts Teams activity for this workspace. It doesn’t install or remove the app in Microsoft Teams.</p>
+      <p className="text-xs leading-relaxed text-(--ink-2)">This connection controls whether Shiba accepts Teams activity for this workspace. It doesn’t install or remove the app in Microsoft Teams.</p>
       <div role="status">
         {pending ? <p className="text-xs">{pending === "read" ? "Checking Teams status…" : pending === "connect" ? "Enabling Teams in Shiba…" : "Disabling Teams in Shiba…"}</p> : null}
         {connection ? (
-          <dl className="grid gap-3 border-y border-[var(--line)] py-3 sm:grid-cols-2">
+          <dl className="grid gap-3 border-y border-(--line) py-3 sm:grid-cols-2">
             <div className="space-y-1">
               <dt className="text-xs font-medium">Shiba connection</dt>
               <dd><ToneChip {...statuses[connection.status]} /></dd>
@@ -83,9 +83,9 @@ export function TeamsConnectionPanel({ workspaceId }: { workspaceId: string }): 
           </dl>
         ) : null}
       </div>
-      {connection?.status === "not_configured" ? <p className="text-xs text-[var(--ink-2)]">Ask your deployment operator to configure Microsoft Teams first.</p> : null}
-      {connection?.status === "connected" && !connection.installed ? <p className="text-xs text-[var(--ink-2)]">Install the app in Teams, then refresh here to see if Shiba has received the installation event.</p> : null}
-      {error || connection?.status === "error" ? <p role="alert" className="break-words text-xs text-[var(--destructive)]">{error || connection?.error || "Teams status is unavailable. Try refreshing."}</p> : null}
+      {connection?.status === "not_configured" ? <p className="text-xs text-(--ink-2)">Ask your deployment operator to configure Microsoft Teams first.</p> : null}
+      {connection?.status === "connected" && !connection.installed ? <p className="text-xs text-(--ink-2)">Install the app in Teams, then refresh here to see if Shiba has received the installation event.</p> : null}
+      {error || connection?.status === "error" ? <p role="alert" className="wrap-break-word text-xs text-(--destructive)">{error || connection?.error || "Teams status is unavailable. Try refreshing."}</p> : null}
       <div className="flex flex-wrap gap-2">
         {action ? <button type="button" className={buttonClass} disabled={pending !== null} onClick={() => void request(action)}>{action === "connect" ? "Enable Teams in Shiba" : "Disable Teams in Shiba"}</button> : null}
         <button type="button" className={buttonClass} disabled={pending !== null} onClick={() => void request()}>Refresh Teams status</button>

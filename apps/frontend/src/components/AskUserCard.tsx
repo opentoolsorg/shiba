@@ -51,11 +51,11 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
   };
 
   return (
-    <form className="flex flex-col gap-3 border border-[var(--border-1)] bg-[var(--card)] p-4" onSubmit={submit}>
-      <h3 className="text-sm font-medium text-[var(--fg)]">The employee needs your input</h3>
-      <p className="text-sm text-[var(--ink-2)] whitespace-pre-wrap">{request.prompt}</p>
+    <form className="flex flex-col gap-3 border border-(--border-1) bg-(--card) p-4" onSubmit={submit}>
+      <h3 className="text-sm font-medium text-(--fg)">The employee needs your input</h3>
+      <p className="text-sm text-(--ink-2) whitespace-pre-wrap">{request.prompt}</p>
       {request.mode === "connect_app" ? (
-        <a className="text-sm underline text-[var(--text-link)]" href={request.app.connectUrl} target="_blank" rel="noopener noreferrer">
+        <a className="text-sm underline text-(--text-link)" href={request.app.connectUrl} target="_blank" rel="noopener noreferrer">
           {request.app.label}
         </a>
       ) : null}
@@ -75,15 +75,15 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
                   }}
                 />
                 <span>
-                  <span className="font-medium text-[var(--fg)]">{choice.label}</span>
-                  {choice.description ? <span className="block text-[var(--muted-foreground-2)]">{choice.description}</span> : null}
+                  <span className="font-medium text-(--fg)">{choice.label}</span>
+                  {choice.description ? <span className="block text-(--muted-foreground-2)">{choice.description}</span> : null}
                 </span>
               </label>
             </li>
           ))}
         </ul>
       ) : null}
-      {truncated ? <p className="text-xs text-[var(--muted-foreground-2)]">Only the first four options are shown.</p> : null}
+      {truncated ? <p className="text-xs text-(--muted-foreground-2)">Only the first four options are shown.</p> : null}
       {(request.mode === "single_choice" || request.mode === "multi_choice") ? (
         <label className="flex items-center gap-2 text-sm">
           <input type="radio" name={`ask-${request.askId}`} checked={other} onChange={() => { setOther(true); setSelected([]); }} />
@@ -96,14 +96,14 @@ export function AskUserCard({ pending, busy, onSubmit }: AskUserCardProps): JSX.
       </label>
       {request.mode === "free_text" || request.allowFreeText ? (
         <textarea
-          className="min-h-20 w-full border border-[var(--border-1)] bg-[var(--panel)] p-2 text-sm"
+          className="min-h-20 w-full border border-(--border-1) bg-(--panel) p-2 text-sm"
           value={freeText}
           placeholder={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
           aria-label={request.mode === "free_text" ? request.placeholder ?? "Your answer" : request.freeTextLabel ?? "Add details (optional)"}
           onChange={(event) => setFreeText(event.target.value)}
         />
       ) : null}
-      <button type="submit" disabled={busy} className="min-h-11 border border-[var(--border-1)] px-3 text-sm font-medium disabled:opacity-50">
+      <button type="submit" disabled={busy} className="min-h-11 border border-(--border-1) px-3 text-sm font-medium disabled:opacity-50">
         Send answer
       </button>
     </form>

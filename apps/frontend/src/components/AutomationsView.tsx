@@ -133,23 +133,23 @@ function TriggerFlow(): JSX.Element {
     { name: "Slack", configured: setup?.slack?.signingSecret === true && setup.slack.botToken === true },
   ];
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5">
+    <div className="space-y-3 rounded-xl border border-(--border-1) bg-(--card) p-5">
       <ol aria-label="From event to reviewed work" className="grid gap-3 sm:grid-cols-3">
         {TRIGGER_STEPS.map(([label, detail], index) => (
           <li key={label} className="text-xs">
-            <span className="font-semibold text-[var(--fg)]">{index + 1}. {label}</span>
-            <p className="mt-0.5 text-[var(--muted-foreground-1)]">{detail}</p>
+            <span className="font-semibold text-(--fg)">{index + 1}. {label}</span>
+            <p className="mt-0.5 text-(--muted-foreground-1)">{detail}</p>
           </li>
         ))}
       </ol>
       <ul aria-label="Trigger setup status" className="flex flex-wrap gap-2 text-xs">
         {sources.map(({ name, configured }) => (
-          <li key={name} className="rounded-full border border-[var(--border-1)] px-2.5 py-0.5 text-[var(--muted-foreground-1)]">
+          <li key={name} className="rounded-full border border-(--border-1) px-2.5 py-0.5 text-(--muted-foreground-1)">
             {name}: {state.kind === "loading" ? "Checking…" : state.kind === "error" ? "Status unavailable" : configured ? "Configured" : "Not configured"}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-[var(--muted-foreground-1)]">
+      <p className="text-xs text-(--muted-foreground-1)">
         Status shows whether the deployment has the credentials set. It does not prove events are arriving.
       </p>
     </div>
@@ -190,7 +190,7 @@ export function AutomationsPanel({
             type="button"
             onClick={onNewAutomation}
             aria-label="New automation"
-            className="flex size-7 items-center justify-center rounded-md text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] transition-colors min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="flex size-7 items-center justify-center rounded-md text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) transition-colors min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           >
             <Plus className="size-4" aria-hidden="true" />
           </button>
@@ -205,7 +205,7 @@ export function AutomationsPanel({
           onClick={() => onSelect("automations")}
           trailing={
             automations.length > 0 ? (
-              <span className="text-[12px] text-[var(--muted-foreground-1)] font-mono">
+              <span className="text-[12px] text-(--muted-foreground-1) font-mono">
                 {automations.length}
               </span>
             ) : null
@@ -225,8 +225,8 @@ export function AutomationsPanel({
         />
 
         {automations.length > 0 ? (
-          <div className="mt-3 border-t border-[var(--border-1)] pt-2">
-            <p className="px-2.5 py-1 text-[12px] font-medium text-[var(--muted-foreground-1)]">
+          <div className="mt-3 border-t border-(--border-1) pt-2">
+            <p className="px-2.5 py-1 text-[12px] font-medium text-(--muted-foreground-1)">
               Deployed
             </p>
             <div className="flex flex-col gap-0.5">
@@ -519,19 +519,19 @@ export function AutomationsView({
       <ViewHeader workspace={scopeLabel} section="Automations" view={tabLabel} count={automations && automations.length > 0 ? String(automations.length) : undefined} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar}>
         <div className="ml-auto flex flex-wrap items-center justify-between gap-2 max-sm:w-full sm:justify-end">
           <label className="relative flex w-full items-center sm:w-48">
-            <Search className="absolute left-2.5 size-3.5 text-[var(--muted-foreground-1)] pointer-events-none" />
+            <Search className="absolute left-2.5 size-3.5 text-(--muted-foreground-1) pointer-events-none" />
             <input
               type="text"
                             aria-label="Search automations"
               placeholder="Search automations…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-8 w-full rounded-lg border border-[var(--border-1)] bg-[var(--card)] pl-8 pr-2.5 text-xs text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] min-h-11"
+              className="h-8 w-full rounded-lg border border-(--border-1) bg-(--card) pl-8 pr-2.5 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) min-h-11"
             />
           </label>
 
           <div
-            className="flex items-center gap-0.5 rounded-lg bg-[var(--panel)] p-0.5"
+            className="flex items-center gap-0.5 rounded-lg bg-(--panel) p-0.5"
             role="group"
             aria-label="Automation views"
           >
@@ -542,10 +542,10 @@ export function AutomationsView({
                 aria-pressed={tab === value}
                 onClick={() => { setTab(value); onSelectAutomation?.(value); }}
                 className={
-                  "rounded px-2.5 py-1 text-xs capitalize transition-colors  min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" +
+                  "rounded px-2.5 py-1 text-xs capitalize transition-colors  min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)" +
                   (tab === value
-                    ? "bg-[var(--card)] font-medium text-[var(--fg)] shadow-card"
-                    : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]")
+                    ? "bg-(--card) font-medium text-(--fg) shadow-card"
+                    : "text-(--muted-foreground-1) hover:text-(--fg)")
                 }
               >
                 {value === "automations" ? "All" : value === "recipes" ? "Recipes" : "Triggers"}
@@ -559,7 +559,7 @@ export function AutomationsView({
               setQuery("");
               setTab("recipes");
             }}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--panel)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] min-h-11"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) min-h-11"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             New automation
@@ -568,19 +568,19 @@ export function AutomationsView({
       </ViewHeader>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-[var(--fg)]">
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-(--fg)">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           {notice ? (
             <p
               role="status"
-              className="rounded-xl border border-[var(--border-1)] bg-[var(--panel)] px-4 py-3 text-sm text-[var(--fg)]"
+              className="rounded-xl border border-(--border-1) bg-(--panel) px-4 py-3 text-sm text-(--fg)"
             >
               {notice}
             </p>
           ) : null}
 
           {draftVisible ? (
-            <form aria-label="Suggested automation" className="space-y-3 border border-[var(--border-1)] p-4" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
+            <form aria-label="Suggested automation" className="space-y-3 border border-(--border-1) p-4" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
               <h2 className="text-lg">Make this task a routine</h2>
               <label className="block">Automation name<input className="block w-full" required pattern="[a-zA-Z0-9_-]+" value={draftId} onChange={(event) => setDraftId(event.target.value)} /></label>
               <label className="block">Routine prompt<textarea className="block w-full" required value={draftPrompt} onChange={(event) => setDraftPrompt(event.target.value)} /></label>
@@ -594,11 +594,11 @@ export function AutomationsView({
           {tab === "automations" ? (
             <section aria-label="Deployed automations" className="space-y-6">
               {/* Header Hero Area */}
-              <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-6 text-center">
-                <h2 className="font-serif text-2xl font-normal text-[var(--fg)]">
+              <div className="rounded-xl border border-(--border-1) bg-(--card) p-6 text-center">
+                <h2 className="font-serif text-2xl font-normal text-(--fg)">
                   What are we automating today?
                 </h2>
-                <p className="mt-1.5 text-xs text-[var(--muted-foreground-1)] max-w-md mx-auto">
+                <p className="mt-1.5 text-xs text-(--muted-foreground-1) max-w-md mx-auto">
                   Queue recurring tasks from a schedule, GitHub webhook, or Slack alert. All runs require your approval.
                 </p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -611,7 +611,7 @@ export function AutomationsView({
                         if (rec) setQuery(rec.name);
                         setTab("recipes");
                       }}
-                      className="rounded-full border border-[var(--border-1)] bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--muted-foreground-1)] hover:border-[var(--border-3)] hover:text-[var(--fg)] transition-colors min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      className="rounded-full border border-(--border-1) bg-(--card) px-3 py-1 text-xs font-medium text-(--muted-foreground-1) hover:border-(--border-3) hover:text-(--fg) transition-colors min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                     >
                       {chip.label}
                     </button>
@@ -620,13 +620,13 @@ export function AutomationsView({
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-[var(--fg)]">
+                <h3 className="text-sm font-semibold text-(--fg)">
                   Your automations
                 </h3>
                 <button
                   type="button"
                   onClick={refresh}
-                  className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                 >
                   Refresh
                 </button>
@@ -635,12 +635,12 @@ export function AutomationsView({
               {loadError !== null ? (
                 <LoadErrorState message={loadError} onRetry={refresh} />
               ) : automations === null ? (
-                <p role="status" className="py-12 text-center text-sm text-[var(--muted-foreground-1)]">
+                <p role="status" className="py-12 text-center text-sm text-(--muted-foreground-1)">
                   Loading automations…
                 </p>
               ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 py-16 text-center text-[var(--muted-foreground-1)] rounded-xl border border-dashed border-[var(--border-1)] bg-[var(--card)]">
-                  <Zap aria-hidden="true" className="size-6 text-[var(--muted-foreground-1)]" />
+                <div className="flex flex-col items-center gap-2 py-16 text-center text-(--muted-foreground-1) rounded-xl border border-dashed border-(--border-1) bg-(--card)">
+                  <Zap aria-hidden="true" className="size-6 text-(--muted-foreground-1)" />
                   <p className="text-sm">
                     {query.trim()
                       ? "No automations match your search."
@@ -657,7 +657,7 @@ export function AutomationsView({
                     return (
                       <div
                         key={key}
-                        className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] overflow-hidden"
+                        className="rounded-xl border border-(--border-1) bg-(--card) overflow-hidden"
                       >
                         <button
                           type="button"
@@ -666,23 +666,23 @@ export function AutomationsView({
                           onClick={() =>
                             setCollapsed((current) => ({ ...current, [key]: !current[key] }))
                           }
-                          className="flex min-h-11 w-full items-center justify-between px-4 text-left text-xs font-semibold text-[var(--fg)] hover:bg-[var(--panel)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                          className="flex min-h-11 w-full items-center justify-between px-4 text-left text-xs font-semibold text-(--fg) hover:bg-(--panel) transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                         >
                           <div className="flex items-center gap-2">
                             {collapsed[key] ? (
-                              <ChevronRight aria-hidden="true" className="size-3.5 text-[var(--muted-foreground-1)]" />
+                              <ChevronRight aria-hidden="true" className="size-3.5 text-(--muted-foreground-1)" />
                             ) : (
-                              <ChevronDown aria-hidden="true" className="size-3.5 text-[var(--muted-foreground-1)]" />
+                              <ChevronDown aria-hidden="true" className="size-3.5 text-(--muted-foreground-1)" />
                             )}
                             <span>{enabled ? "Enabled" : "Disabled"}</span>
-                            <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)] font-mono">
+                            <span className="rounded-full bg-(--panel) px-2 py-0.5 text-[12px] text-(--muted-foreground-1) font-mono">
                               {group.length}
                             </span>
                           </div>
                         </button>
 
                         <div id={`automation-group-${key}`} hidden={collapsed[key]}>
-                          <div className="divide-y divide-[var(--border-1)] border-t border-[var(--border-1)]">
+                          <div className="divide-y divide-(--border-1) border-t border-(--border-1)">
                             {group.map((a) => {
                               const schedules = a.triggers.filter((trigger) => trigger.kind === "schedule");
                               const schedule = schedules.length === 1 ? schedules[0] : undefined;
@@ -691,22 +691,22 @@ export function AutomationsView({
                               <div
                                 key={a.id}
                                 id={`automation-row-${a.id}`}
-                                className="flex flex-wrap items-center gap-3 py-3 px-4 hover:bg-[var(--panel)] transition-colors"
+                                className="flex flex-wrap items-center gap-3 py-3 px-4 hover:bg-(--panel) transition-colors"
                               >
                                 <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
-                                  <Zap aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground-1)]" />
-                                  <div className="min-w-0 [overflow-wrap:anywhere]">
-                                    <p className="text-sm font-medium text-[var(--fg)]">
+                                  <Zap aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--muted-foreground-1)" />
+                                  <div className="min-w-0 wrap-anywhere">
+                                    <p className="text-sm font-medium text-(--fg)">
                                       {RECIPES.find((recipe) => recipe.id === a.id)?.name ?? a.id}
                                     </p>
-                                    <p className="text-xs text-[var(--muted-foreground-1)]">
+                                    <p className="text-xs text-(--muted-foreground-1)">
                                       {a.repoUrl}
                                       {a.customAgentId ? ` · Employee: ${a.customAgentId}` : ""}
                                       {schedule?.cron ? ` · ${schedule.cron} (${schedule.timezone ?? "UTC"})` : ""}
                                       {a.lastSkip ? ` · Last skip: ${a.lastSkip.reason}` : ""}
                                     </p>
                                     {(schedule && typeof a.nextRunAt === "number") || latestOccurrence ? (
-                                      <p className="mt-0.5 text-xs text-[var(--muted-foreground-1)]">
+                                      <p className="mt-0.5 text-xs text-(--muted-foreground-1)">
                                         {schedule && typeof a.nextRunAt === "number" ? `Next run: ${formatAutomationTime(a.nextRunAt)}` : ""}
                                         {schedule && typeof a.nextRunAt === "number" && latestOccurrence ? " · " : ""}
                                         {latestOccurrence ? `Latest: ${OCCURRENCE_LABELS[latestOccurrence.outcome] ?? latestOccurrence.outcome}` : ""}
@@ -714,7 +714,7 @@ export function AutomationsView({
                                     ) : null}
                                   </div>
                                 </div>
-                                <span className="text-xs text-[var(--muted-foreground-1)]">
+                                <span className="text-xs text-(--muted-foreground-1)">
                                   {a.triggers.map((t) => t.kind).join(" + ")} · {a.runCount ?? 0} runs
                                 </span>
                                 <button
@@ -722,7 +722,7 @@ export function AutomationsView({
                                   aria-label={`${a.enabled ? "Disable" : "Enable"} ${a.id}`}
                                   disabled={busyId !== null}
                                   onClick={() => void setAutomationEnabled(a.id, !a.enabled)}
-                                  className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                                  className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                 >
                                   {busyId === `toggle-${a.id}`
                                     ? "Updating…"
@@ -735,7 +735,7 @@ export function AutomationsView({
                                     type="button"
                                     disabled={busyId !== null}
                                     onClick={() => void triggerNow(a.id)}
-                                    className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                                    className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                   >
                                     {busyId === `run-${a.id}` ? "Queuing…" : "Run now"}
                                   </button>
@@ -748,7 +748,7 @@ export function AutomationsView({
                                     aria-controls={`schedule-editor-${a.id}`}
                                     disabled={busyId !== null}
                                     onClick={() => editingScheduleId === a.id ? setEditingScheduleId(null) : startScheduleEdit(a)}
-                                    className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                                    className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                                   >
                                     Edit schedule
                                   </button>
@@ -757,37 +757,37 @@ export function AutomationsView({
                                   <form
                                     id={`schedule-editor-${a.id}`}
                                     aria-label={`Edit schedule for ${a.id}`}
-                                    className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-3"
+                                    className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-(--border-1) bg-(--card) p-3"
                                     onSubmit={(event) => { event.preventDefault(); void saveSchedule(a.id); }}
                                   >
-                                    <label className="min-w-48 flex-1 text-xs font-medium text-[var(--fg)]">
+                                    <label className="min-w-48 flex-1 text-xs font-medium text-(--fg)">
                                       Schedule (cron)
                                       <input
                                         required
                                         value={editCron}
                                         onChange={(event) => setEditCron(event.target.value)}
                                         placeholder="0 9 * * 1-5"
-                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)]"
+                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg)"
                                       />
                                     </label>
-                                    <label className="min-w-44 flex-1 text-xs font-medium text-[var(--fg)]">
+                                    <label className="min-w-44 flex-1 text-xs font-medium text-(--fg)">
                                       Time zone (IANA)
                                       <input
                                         required
                                         value={editTimezone}
                                         onChange={(event) => setEditTimezone(event.target.value)}
                                         placeholder="America/New_York"
-                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs text-[var(--fg)]"
+                                        className="mt-1 h-8 min-h-11 w-full rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-xs text-(--fg)"
                                       />
                                     </label>
-                                    <p className="w-full text-xs text-[var(--muted-foreground-1)]">
+                                    <p className="w-full text-xs text-(--muted-foreground-1)">
                                       Changes apply to future scheduled occurrences only. Every run still requires approval.
                                     </p>
                                     <div className="flex gap-2">
                                       <button
                                         type="submit"
                                         disabled={busyId !== null}
-                                        className="h-8 rounded-lg bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] disabled:opacity-50 min-h-11"
+                                        className="h-8 rounded-lg bg-(--fg) px-3 text-xs font-medium text-(--bg) disabled:opacity-50 min-h-11"
                                       >
                                         {busyId === `schedule-${a.id}` ? "Saving…" : "Save schedule"}
                                       </button>
@@ -795,7 +795,7 @@ export function AutomationsView({
                                         type="button"
                                         disabled={busyId !== null}
                                         onClick={() => setEditingScheduleId(null)}
-                                        className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] disabled:opacity-50 min-h-11"
+                                        className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) disabled:opacity-50 min-h-11"
                                       >
                                         Cancel
                                       </button>
@@ -815,11 +815,11 @@ export function AutomationsView({
             </section>
           ) : tab === "recipes" ? (
             <section aria-label="Automation recipes" className="space-y-6">
-              <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5">
-                <h3 className="text-base font-semibold text-[var(--fg)]">
+              <div className="rounded-xl border border-(--border-1) bg-(--card) p-5">
+                <h3 className="text-base font-semibold text-(--fg)">
                   Start with a recipe
                 </h3>
-                <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
+                <p className="mt-1 text-xs text-(--muted-foreground-1)">
                   Choose a repository and an optional employee to handle the workload.
                 </p>
 
@@ -830,13 +830,13 @@ export function AutomationsView({
                     value={repoUrl}
                     onChange={(e) => setRepoUrl(e.target.value)}
                     placeholder="https://github.com/owner/repo"
-                    className="h-9 min-w-0 flex-1 basis-64 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] min-h-11"
+                    className="h-9 min-w-0 flex-1 basis-64 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) min-h-11"
                   />
                   <select
                     aria-label="Employee for new automations"
                     value={customAgentId}
                     onChange={(e) => setCustomAgentId(e.target.value)}
-                    className="h-9 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] max-w-full min-h-11"
+                    className="h-9 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) max-w-full min-h-11"
                   >
                     <option value="">No employee</option>
                     {customAgents.map((agent) => (
@@ -851,19 +851,19 @@ export function AutomationsView({
               {reviewing ? (
                 <section
                   aria-label="Review recipe"
-                  className="space-y-3 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5"
+                  className="space-y-3 rounded-xl border border-(--border-1) bg-(--card) p-5"
                 >
-                  <h3 className="text-base font-semibold text-[var(--fg)]">
+                  <h3 className="text-base font-semibold text-(--fg)">
                     Review “{reviewing.name}”
                   </h3>
-                  <p className="text-xs text-[var(--muted-foreground-1)]">Trigger: {reviewing.cadence}</p>
-                  <p className="text-xs text-[var(--muted-foreground-1)]">
+                  <p className="text-xs text-(--muted-foreground-1)">Trigger: {reviewing.cadence}</p>
+                  <p className="text-xs text-(--muted-foreground-1)">
                     Repository: {repoUrl.trim() || "Not set"} · Employee: {customAgents.find((agent) => agent.id === customAgentId)?.config.name ?? "No employee"}
                   </p>
-                  <pre className="whitespace-pre-wrap rounded-lg border border-[var(--border-1)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--fg)]">
+                  <pre className="whitespace-pre-wrap rounded-lg border border-(--border-1) bg-(--surface-subtle) p-3 text-xs text-(--fg)">
                     {reviewing.prompt}
                   </pre>
-                  <p className="text-xs text-[var(--muted-foreground-1)]">
+                  <p className="text-xs text-(--muted-foreground-1)">
                     Runs wait for your approval before execution. Creating the automation does not approve any run.
                   </p>
                   <div className="flex gap-2">
@@ -871,7 +871,7 @@ export function AutomationsView({
                       type="button"
                       disabled={busyId !== null}
                       onClick={() => void deployRecipe(reviewing)}
-                      className="h-8 rounded-lg bg-[var(--fg)] px-3 text-xs font-medium text-[var(--bg)] hover:bg-zinc-800 disabled:opacity-50 dark:hover:bg-zinc-200"
+                      className="h-8 rounded-lg bg-(--fg) px-3 text-xs font-medium text-(--bg) hover:bg-zinc-800 disabled:opacity-50 dark:hover:bg-zinc-200"
                     >
                       {busyId === reviewing.id ? "Creating…" : "Confirm and create"}
                     </button>
@@ -879,7 +879,7 @@ export function AutomationsView({
                       type="button"
                       disabled={busyId !== null}
                       onClick={() => setReviewId(null)}
-                      className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50"
+                      className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -889,24 +889,24 @@ export function AutomationsView({
 
               {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : null}
 
-              <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] overflow-hidden divide-y divide-[var(--border-1)]">
+              <div className="rounded-xl border border-(--border-1) bg-(--card) overflow-hidden divide-y divide-(--border-1)">
                 {recipes.map((recipe) => {
                   const deployed = automations?.some((a) => a.id === recipe.id) ?? false;
                   return (
                     <div
                       key={recipe.id}
-                      className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-4 hover:bg-[var(--panel)] transition-colors"
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-4 hover:bg-(--panel) transition-colors"
                     >
-                      <Zap aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground-1)]" />
+                      <Zap aria-hidden="true" className="size-4 shrink-0 text-(--muted-foreground-1)" />
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-medium text-[var(--fg)]">
+                        <h4 className="text-sm font-medium text-(--fg)">
                           {recipe.name}
                         </h4>
-                        <p className="mt-0.5 text-xs text-[var(--muted-foreground-1)]">
+                        <p className="mt-0.5 text-xs text-(--muted-foreground-1)">
                           {recipe.description}
                         </p>
                       </div>
-                      <span className="text-xs text-[var(--muted-foreground-1)] whitespace-nowrap">
+                      <span className="text-xs text-(--muted-foreground-1) whitespace-nowrap">
                         {recipe.cadence}
                       </span>
                       <button
@@ -915,7 +915,7 @@ export function AutomationsView({
                           busyId !== null || deployed || automations === null || loadError !== null
                         }
                         onClick={() => setReviewId(recipe.id)}
-                        className="h-8 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] disabled:opacity-50 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className="h-8 rounded-lg border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--panel) disabled:opacity-50 min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                       >
                         {deployed ? "Created" : "Use recipe"}
                       </button>
@@ -925,7 +925,7 @@ export function AutomationsView({
               </div>
 
               {recipes.length === 0 ? (
-                <p className="py-10 text-center text-sm text-[var(--muted-foreground-1)]">
+                <p className="py-10 text-center text-sm text-(--muted-foreground-1)">
                   No recipes match your search.
                 </p>
               ) : null}
@@ -933,10 +933,10 @@ export function AutomationsView({
           ) : (
             <section aria-label="Inbound triggers" className="space-y-6">
               <div>
-                <h3 className="text-base font-semibold text-[var(--fg)]">
+                <h3 className="text-base font-semibold text-(--fg)">
                   Inbound triggers
                 </h3>
-                <p className="mt-1 text-xs text-[var(--muted-foreground-1)]">
+                <p className="mt-1 text-xs text-(--muted-foreground-1)">
                   Connect repository webhooks and Slack messages to trigger automated runs.
                 </p>
               </div>
@@ -966,28 +966,28 @@ export function AutomationsView({
                 .map((item) => (
                   <div
                     key={item.name}
-                    className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-5 space-y-4"
+                    className="rounded-xl border border-(--border-1) bg-(--card) p-5 space-y-4"
                   >
                     <div>
-                      <h4 className="text-sm font-semibold text-[var(--fg)]">
+                      <h4 className="text-sm font-semibold text-(--fg)">
                         {item.name}
                       </h4>
-                      <p className="text-xs leading-relaxed text-[var(--muted-foreground-1)] mt-0.5">
+                      <p className="text-xs leading-relaxed text-(--muted-foreground-1) mt-0.5">
                         {item.description}
                       </p>
                     </div>
 
-                    <div className="divide-y divide-[var(--border-1)] border-t border-[var(--border-1)] pt-2">
+                    <div className="divide-y divide-(--border-1) border-t border-(--border-1) pt-2">
                       {item.endpoints.map(([label, endpoint]) => (
                         <div
                           key={endpoint}
                           className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                         >
                           <div className="min-w-0 text-xs">
-                            <span className="text-[var(--muted-foreground-1)] font-medium">
+                            <span className="text-(--muted-foreground-1) font-medium">
                               {label}
                             </span>
-                            <code className="block break-all mt-0.5 font-mono text-[12px] text-[var(--fg)]">
+                            <code className="block break-all mt-0.5 font-mono text-[12px] text-(--fg)">
                               {endpoint}
                             </code>
                           </div>
@@ -995,7 +995,7 @@ export function AutomationsView({
                             type="button"
                             aria-label={`Copy ${label?.toLowerCase()} endpoint`}
                             onClick={() => void copyToClipboard(endpoint!, endpoint!)}
-                            className="h-7 rounded-md border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--panel)] min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                            className="h-7 rounded-md border border-(--border-1) bg-(--card) px-2.5 text-xs font-medium text-(--fg) hover:bg-(--panel) min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
                           >
                             {copiedEndpoint === endpoint ? "Copied" : "Copy"}
                           </button>

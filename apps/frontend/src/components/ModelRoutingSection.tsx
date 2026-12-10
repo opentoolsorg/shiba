@@ -82,7 +82,7 @@ export function PurposeRoutingCard(): JSX.Element {
   if (state.kind === "loading") {
     return (
       <Card>
-        <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">Reading model routing…</div>
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Reading model routing…</div>
       </Card>
     );
   }
@@ -95,15 +95,15 @@ export function PurposeRoutingCard(): JSX.Element {
   }
   return (
     <Card>
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
         Purpose routing — which model does which job
       </div>
       <div className="divide-y divide-[color-mix(in_oklch,var(--border-1)_60%,transparent)]">
         {EDITABLE_PURPOSES.map((purpose) => (
           <div key={purpose.id} className="px-4 py-2.5 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium text-[var(--fg)]">{purpose.label}</div>
-              <div className="text-[12px] text-[var(--muted-foreground-2)]">{purpose.hint}</div>
+              <div className="text-xs font-medium text-(--fg)">{purpose.label}</div>
+              <div className="text-[12px] text-(--muted-foreground-2)">{purpose.hint}</div>
             </div>
             <input
               type="text"
@@ -119,33 +119,33 @@ export function PurposeRoutingCard(): JSX.Element {
               }}
               placeholder="@cf/… (deployment default)"
               aria-label={`${purpose.label} model`}
-              className="w-56 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60"
+              className="w-56 font-mono text-[12px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 focus:border-(--accent-border) focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)]"
             />
           </div>
         ))}
         {FIXED_PURPOSES.map((purpose) => (
           <div key={purpose.id} className="px-4 py-2.5 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium text-[var(--fg)]">{purpose.label}</div>
-              <div className="text-[12px] text-[var(--muted-foreground-2)]">{purpose.note}</div>
+              <div className="text-xs font-medium text-(--fg)">{purpose.label}</div>
+              <div className="text-[12px] text-(--muted-foreground-2)">{purpose.note}</div>
             </div>
-            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+            <span className="font-mono text-[12px] text-(--muted-foreground-2)">
               fixed
             </span>
           </div>
         ))}
       </div>
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 flex items-center gap-3">
+      <div className="border-t border-(--border-1) px-4 py-2.5 flex items-center gap-3">
         <button
           type="button"
           onClick={save}
           disabled={saving || draft === null}
-          className="bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {saving ? "Saving…" : "Save routing"}
         </button>
-        {feedback ? <span className="text-xs text-[var(--muted-foreground-2)]">{feedback}</span> : null}
-        <span className="ml-auto font-mono text-[12px] text-[var(--muted-foreground-2)]">
+        {feedback ? <span className="text-xs text-(--muted-foreground-2)">{feedback}</span> : null}
+        <span className="ml-auto font-mono text-[12px] text-(--muted-foreground-2)">
           {state.kind === "data" && state.data.policy.updatedAt > 0
             ? `v${state.data.policy.version} · ${new Date(state.data.policy.updatedAt).toLocaleString()}`
             : "no overrides"}
@@ -204,7 +204,7 @@ export function RolePinsCard(): JSX.Element {
   if (state.kind === "loading") {
     return (
       <Card>
-        <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">Reading role pins…</div>
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Reading role pins…</div>
       </Card>
     );
   }
@@ -218,7 +218,7 @@ export function RolePinsCard(): JSX.Element {
 
   return (
     <Card>
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
         Per-role model pins — dashboard overrides wrangler vars
       </div>
       <div className="divide-y divide-[color-mix(in_oklch,var(--border-1)_60%,transparent)]">
@@ -228,12 +228,12 @@ export function RolePinsCard(): JSX.Element {
           return (
             <div key={role} className="px-4 py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[var(--fg)]">{role}</div>
+                <div className="text-xs font-medium text-(--fg)">{role}</div>
                 {resolved ? (
-                  <div className="text-[12px] text-[var(--muted-foreground-2)]">
+                  <div className="text-[12px] text-(--muted-foreground-2)">
                     Effective: {resolved.harness}/{resolved.model}
                     {resolved.error ? (
-                      <span className="text-[var(--destructive)]"> — {resolved.error}</span>
+                      <span className="text-(--destructive)"> — {resolved.error}</span>
                     ) : (
                       <span> ({ROLE_SOURCE_LABEL[resolved.source]})</span>
                     )}
@@ -252,7 +252,7 @@ export function RolePinsCard(): JSX.Element {
                 }}
                 placeholder="harness"
                 aria-label={`${role} harness pin`}
-                className="w-36 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-button px-2 py-1.5"
+                className="w-36 font-mono text-[12px] bg-(--panel) border border-(--border-1) rounded-button px-2 py-1.5"
               />
               <input
                 type="text"
@@ -266,22 +266,22 @@ export function RolePinsCard(): JSX.Element {
                 }}
                 placeholder="provider/model (optional)"
                 aria-label={`${role} model pin`}
-                className="w-52 font-mono text-[12px] bg-[var(--panel)] border border-[var(--border-1)] rounded-button px-2 py-1.5"
+                className="w-52 font-mono text-[12px] bg-(--panel) border border-(--border-1) rounded-button px-2 py-1.5"
               />
             </div>
           );
         })}
       </div>
-      <div className="border-t border-[var(--border-1)] px-4 py-2.5 flex items-center gap-3">
+      <div className="border-t border-(--border-1) px-4 py-2.5 flex items-center gap-3">
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving || draft === null}
-          className="bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
         >
           {saving ? "Saving…" : "Save role pins"}
         </button>
-        {feedback ? <span className="text-xs text-[var(--muted-foreground-2)]">{feedback}</span> : null}
+        {feedback ? <span className="text-xs text-(--muted-foreground-2)">{feedback}</span> : null}
       </div>
     </Card>
   );
@@ -330,7 +330,7 @@ export function ConnectionsCard(): JSX.Element {
   if (state.kind === "loading") {
     return (
       <Card>
-        <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-2)]">Reading connections…</div>
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Reading connections…</div>
       </Card>
     );
   }
@@ -379,11 +379,11 @@ export function ConnectionsCard(): JSX.Element {
 
   return (
     <Card data-testid="model-connections-card">
-      <div className="border-b border-[var(--border-1)] px-4 py-2.5 text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+      <div className="border-b border-(--border-1) px-4 py-2.5 text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
         Model connections — fallback order (first listed wins when implicit)
       </div>
       {connections.length === 0 ? (
-        <div className="px-4 py-4 text-xs text-[var(--muted-foreground-2)]">
+        <div className="px-4 py-4 text-xs text-(--muted-foreground-2)">
           None registered — runs fall back to the deployment default. Add one to name a specific
           AI Gateway BYOK alias or Worker secret for a provider.
         </div>
@@ -397,7 +397,7 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === 0}
                   aria-label={`Move ${connection.displayName} up`}
                   onClick={() => void move(connection.id, -1)}
-                  className="text-[12px] border border-[var(--border-1)] px-1 disabled:opacity-30"
+                  className="text-[12px] border border-(--border-1) px-1 disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -406,14 +406,14 @@ export function ConnectionsCard(): JSX.Element {
                   disabled={busy || index === connections.length - 1}
                   aria-label={`Move ${connection.displayName} down`}
                   onClick={() => void move(connection.id, 1)}
-                  className="text-[12px] border border-[var(--border-1)] px-1 disabled:opacity-30"
+                  className="text-[12px] border border-(--border-1) px-1 disabled:opacity-30"
                 >
                   ↓
                 </button>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[var(--fg)]">{connection.displayName}</div>
-                <div className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                <div className="text-xs font-medium text-(--fg)">{connection.displayName}</div>
+                <div className="font-mono text-[12px] text-(--muted-foreground-2)">
                   {connection.service}
                   {connection.credentialRef ? ` · ${connection.credentialRef}` : ""}
                   {connection.lastCheckedAt
@@ -424,10 +424,10 @@ export function ConnectionsCard(): JSX.Element {
               <span
                 className={`text-[12px] font-semibold border px-1.5 py-0.5 ${
                   connection.status === "ready"
-                    ? "text-[var(--success-fg)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_35%,transparent)]"
+                    ? "text-(--success-fg) bg-[color-mix(in_oklch,var(--success)_12%,transparent)] border-[color-mix(in_oklch,var(--success)_35%,transparent)]"
                     : connection.status === "disabled"
-                      ? "text-[var(--muted-foreground-2)] bg-[var(--section)] border-[var(--border-1)]"
-                      : "text-[var(--warning-fg)] bg-[var(--warning-subtle)] border-[var(--warning-fg)]"
+                      ? "text-(--muted-foreground-2) bg-(--section) border-(--border-1)"
+                      : "text-(--warning-fg) bg-(--warning-subtle) border-(--warning-fg)"
                 }`}
               >
                 {connection.status}
@@ -438,7 +438,7 @@ export function ConnectionsCard(): JSX.Element {
                 aria-label={`Test connection ${connection.displayName}`}
                 data-testid="test-connection"
                 onClick={() => void testConnection(connection.id)}
-                className="text-xs text-[var(--text-link)] border border-[var(--border-1)] px-2 py-1 transition-colors"
+                className="text-xs text-(--text-link) border border-(--border-1) px-2 py-1 transition-colors"
               >
                 Test
               </button>
@@ -447,7 +447,7 @@ export function ConnectionsCard(): JSX.Element {
                   type="button"
                   disabled={busy}
                   onClick={() => void call(`/connections/${connection.id}`, { method: "DELETE" }, "Connection disabled.")}
-                  className="text-xs text-[var(--muted-foreground-2)] hover:text-[var(--destructive)] border border-[var(--border-1)] px-2 py-1 transition-colors"
+                  className="text-xs text-(--muted-foreground-2) hover:text-(--destructive) border border-(--border-1) px-2 py-1 transition-colors"
                 >
                   Disable
                 </button>
@@ -456,12 +456,12 @@ export function ConnectionsCard(): JSX.Element {
           ))}
         </ol>
       )}
-      <div className="border-t border-[var(--border-1)] px-4 py-3 flex flex-wrap items-center gap-2">
+      <div className="border-t border-(--border-1) px-4 py-3 flex flex-wrap items-center gap-2">
         <select
           value={service}
           onChange={(event) => setService(event.target.value)}
           aria-label="Service"
-          className="bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 text-xs focus:border-[var(--accent-border)]"
+          className="bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border)"
         >
           {CONNECTION_SERVICES.map((entry) => (
             <option key={entry} value={entry}>
@@ -475,7 +475,7 @@ export function ConnectionsCard(): JSX.Element {
           onChange={(event) => setDisplayName(event.target.value)}
           placeholder="Display name (e.g. Team Anthropic)"
           aria-label="Connection display name"
-          className="flex-1 min-w-[140px] bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 text-xs focus:border-[var(--accent-border)] placeholder-[var(--muted-foreground-3)]/60"
+          className="flex-1 min-w-[140px] bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border)"
         />
         <input
           type="text"
@@ -483,18 +483,18 @@ export function ConnectionsCard(): JSX.Element {
           onChange={(event) => setCredentialRef(event.target.value)}
           placeholder="Credential alias (never a key)"
           aria-label="Credential reference"
-          className="flex-1 min-w-[140px] font-mono placeholder:font-sans bg-[var(--panel)] border border-[var(--border-1)] rounded-button text-[var(--fg)] px-2 py-1.5 text-xs focus:border-[var(--accent-border)] placeholder-[var(--muted-foreground-3)]/60"
+          className="flex-1 min-w-[140px] font-mono placeholder:font-sans bg-(--panel) border border-(--border-1) rounded-button text-(--fg) px-2 py-1.5 text-xs focus:border-(--accent-border)"
         />
         <button
           type="button"
           disabled={busy || displayName.trim() === ""}
           onClick={() => void register()}
-          className="bg-[var(--primary)] text-[var(--primary-text)] hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
+          className="bg-(--primary) text-(--primary-text) hover:brightness-110 font-semibold py-1.5 px-3 min-h-6 touch:min-h-11 rounded-button text-xs disabled:opacity-40"
         >
           Add connection
         </button>
       </div>
-      {feedback ? <div className="px-4 pb-3 text-xs text-[var(--muted-foreground-2)]">{feedback}</div> : null}
+      {feedback ? <div className="px-4 pb-3 text-xs text-(--muted-foreground-2)">{feedback}</div> : null}
     </Card>
   );
 }

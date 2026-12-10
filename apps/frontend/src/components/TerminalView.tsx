@@ -92,9 +92,9 @@ export function TerminalView({ text, totalChars, epoch = 0 }: { text: string; to
   }, [text, totalChars, epoch]);
 
   return (
-    <section aria-label="Live terminal output" className="min-w-0 border border-[var(--line)] bg-[var(--paper)] p-2">
+    <section aria-label="Live terminal output" className="min-w-0 border border-(--line) bg-(--paper) p-2">
       <div ref={elementRef} className="min-w-0 overflow-hidden" />
-      <pre className={ready ? "sr-only" : "max-h-80 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-[var(--ink)]"}>
+      <pre className={ready ? "sr-only" : "max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-xs text-(--ink)"}>
         {text || "Waiting for terminal output."}
       </pre>
     </section>

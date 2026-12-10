@@ -57,7 +57,7 @@ export function WorkHeader({
       {activeView && onViewChange ? (
         <fieldset
           aria-label="Work views"
-          className={`${sidebarCollapsed ? "flex" : "flex lg:hidden"} order-last w-full sm:order-none sm:w-auto items-center gap-0.5 rounded-lg bg-[var(--panel)] p-0.5 border border-zinc-200/60 dark:border-zinc-700/60`}
+          className={`${sidebarCollapsed ? "flex" : "flex lg:hidden"} order-last w-full sm:order-0 sm:w-auto items-center gap-0.5 rounded-lg bg-(--panel) p-0.5 border border-zinc-200/60 dark:border-zinc-700/60`}
         >
           {(["list", "board", "timeline", "organization"] as const).map((mode) => {
             const label = mode.charAt(0).toUpperCase() + mode.slice(1);
@@ -68,10 +68,10 @@ export function WorkHeader({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onViewChange(mode)}
-                className={`min-h-11 flex-1 sm:flex-none lg:min-h-0 px-2 py-0.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
+                className={`min-h-11 flex-1 sm:flex-none lg:min-h-0 px-2 py-0.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-(--ring) ${
                   isActive
-                    ? "bg-[var(--card)] text-[var(--fg)] shadow-card"
-                    : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
+                    ? "bg-(--card) text-(--fg) shadow-card"
+                    : "text-(--muted-foreground-1) hover:text-(--fg)"
                 }`}
               >
                 {label}
@@ -90,14 +90,14 @@ export function WorkHeader({
             aria-label="Filter tasks"
             aria-expanded={searchOpen}
             aria-controls="work-search"
-            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-[var(--icon-muted)] hover:text-[var(--fg)] hover:bg-[var(--secondary,rgba(0,0,0,0.05))] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className="size-11 lg:size-7 touch:size-11 rounded-md flex items-center justify-center text-(--icon-muted) hover:text-(--fg) hover:bg-(--secondary,rgba(0,0,0,0.05)) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </Tooltip>
 
         {newTaskDisabled && newTaskDisabledReason ? (
-          <span role="status" className="max-w-[16rem] text-pretty break-words text-xs text-[var(--muted-foreground-2)]">
+          <span role="status" className="max-w-[16rem] text-pretty wrap-break-word text-xs text-(--muted-foreground-2)">
             {newTaskDisabledReason}
           </span>
         ) : null}
@@ -106,7 +106,7 @@ export function WorkHeader({
           onClick={onNewTask}
           disabled={newTaskDisabled}
           aria-label="New task"
-          className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--ring)]"
+          className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-(--primary) text-(--primary-text) hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-(--ring)"
         >
           <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span className="hidden sm:inline">New task</span>

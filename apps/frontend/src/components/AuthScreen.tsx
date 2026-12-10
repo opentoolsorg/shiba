@@ -55,16 +55,16 @@ export function SessionProblem({
   onRetry: () => void;
 }): JSX.Element {
   return (
-    <div className="h-dvh bg-[var(--bg)] text-[var(--fg)] font-sans flex items-center justify-center p-6">
-      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-sheet">
+    <div className="h-dvh bg-(--bg) text-(--fg) font-sans flex items-center justify-center p-6">
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet">
         <h1 className="shiba-agent-display text-2xl font-normal leading-tight">Cannot reach the dashboard</h1>
-        <p role="alert" className="text-sm text-[var(--muted-foreground-2)] leading-relaxed">
+        <p role="alert" className="text-sm text-(--muted-foreground-2) leading-relaxed">
           {message}
         </p>
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 w-full rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-soft-hover)]"
+          className="min-h-11 w-full rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) transition-colors hover:bg-(--primary-soft-hover)"
         >
           Retry
         </button>
@@ -292,8 +292,8 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
   }
 
   return (
-    <div className="h-dvh bg-[var(--bg)] text-[var(--fg)] font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-full max-w-[26rem] flex-col items-center gap-4 rounded-[var(--radius-card-lg)] border border-[var(--border-1)] bg-[var(--card)] p-7 text-center shadow-sheet sm:p-8">
+    <div className="h-dvh bg-(--bg) text-(--fg) font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="flex w-full max-w-104 flex-col items-center gap-4 rounded-(--radius-card-lg) border border-(--border-1) bg-(--card) p-7 text-center shadow-sheet sm:p-8">
         <ShibaMark />
         <h1 className="shiba-agent-display text-[clamp(26px,6vw,32px)] font-normal leading-[1.15]">
           {mode === "invite" ? "Join your team"
@@ -302,7 +302,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
             : mode === "reset" ? "Choose a new password"
             : "Sign in to continue"}
         </h1>
-        <p className="text-sm text-[var(--muted-foreground-2)] leading-relaxed">
+        <p className="text-sm text-(--muted-foreground-2) leading-relaxed">
           {mode === "invite"
             ? "Use your invitation and verify its exact email address. Team membership does not grant deployment administration."
             : mode === "signup"
@@ -320,7 +320,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         {mode === "signin" && sso?.enabled ? (
           <button type="button" disabled={pending || socialPending !== null}
             onClick={() => void signInSocial("sso")}
-            className="w-full min-h-11 rounded-full border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm font-medium text-[var(--fg)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60">
+            className="w-full min-h-11 rounded-full border border-(--border-1) bg-(--panel) px-4 text-sm font-medium text-(--fg) transition-colors hover:bg-(--secondary) disabled:opacity-60">
             {socialPending === "sso" ? "Opening…" : `Continue with ${sso.displayName}`}
           </button>
         ) : null}
@@ -328,7 +328,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <>
             <button type="button" disabled={pending || socialPending !== null}
               onClick={() => void signInSocial("google")}
-              className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm font-medium text-[var(--fg)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60">
+              className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full border border-(--border-1) bg-(--panel) px-4 text-sm font-medium text-(--fg) transition-colors hover:bg-(--secondary) disabled:opacity-60">
               <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 18 18" className="shrink-0">
                 <path fill="#4285F4" d="M17.64 9.20455c0-.63819-.0573-1.25182-.1636-1.84091H9v3.48186h4.8436c-.2086 1.125-.8427 2.0782-1.7959 2.7163v2.2582h2.9091c1.7018-1.5668 2.6832-3.8741 2.6832-6.61545Z" />
                 <path fill="#34A853" d="M9 18c2.43 0 4.4673-.8059 5.9568-2.18l-2.9091-2.2582c-.8059.54-1.8368.8591-3.0477.8591-2.34409 0-4.32818-1.5832-5.03591-3.7105H.956727v2.3318C2.43818 15.9859 5.48182 18 9 18Z" />
@@ -337,27 +337,27 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               </svg>
               {socialPending === "google" ? "Opening…" : "Continue with Google"}
             </button>
-            <div className="w-full flex items-center gap-3 text-xs text-[var(--ink-2)]">
-              <span className="flex-1 border-t border-[var(--line)]" />
+            <div className="w-full flex items-center gap-3 text-xs text-(--ink-2)">
+              <span className="flex-1 border-t border-(--line)" />
               <span>or</span>
-              <span className="flex-1 border-t border-[var(--line)]" />
+              <span className="flex-1 border-t border-(--line)" />
             </div>
           </>
         ) : null}
         <form onSubmit={submit} className="mt-1 flex w-full flex-col gap-3 text-left">
           {mode !== "signin" && mode !== "forgot" && mode !== "reset" ? (
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+            <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Name
               <input
                 type="text"
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)"
               />
             </label>
           ) : null}
-          {mode !== "reset" ? <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+          {mode !== "reset" ? <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
             Email
             <input
               type="email"
@@ -366,43 +366,43 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               autoComplete="email"
               value={email}
               onChange={(event) => { setEmail(event.target.value); clearSignInVerification(); }}
-              className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+              className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)"
             />
           </label> : null}
           {mode === "reset" ? (
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+            <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Reset token
               <input type="text" required value={resetToken} onChange={(event) => setResetToken(event.target.value)}
-                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
+                className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)" />
             </label>
           ) : null}
           {mode === "invite" ? (
             <>
-              <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+              <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
                 Invitation token
                 <input type="password" required autoComplete="off" value={invitationToken}
                   onChange={(event) => setInvitationToken(event.target.value)}
-                  className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]" />
+                  className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)" />
               </label>
-              {!invitationPolicy?.enabled ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
+              {!invitationPolicy?.enabled ? <p role="status" className="text-sm text-(--muted-foreground-2)">
                 {invitationPolicy?.reason ?? "Checking invitation enrollment availability…"}
               </p> : null}
             </>
           ) : null}
           {mode === "signup" && policy !== null && !policy.ownerExists && (policy.requiresToken || policy.locked) ? (
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+            <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Setup token
               <input
                 type="password"
                 autoComplete="off"
                 value={setupToken}
                 onChange={(event) => setSetupToken(event.target.value)}
-                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)"
               />
             </label>
           ) : null}
           {mode !== "forgot" ? (
-            <label className="flex flex-col gap-1 text-xs font-medium text-[var(--muted-foreground-2)]">
+            <label className="flex flex-col gap-1 text-xs font-medium text-(--muted-foreground-2)">
               Password
               <input
                 type="password"
@@ -412,24 +412,24 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 autoComplete={mode !== "signin" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(event) => { setPassword(event.target.value); clearSignInVerification(); }}
-                className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)] focus:outline-none focus:border-[var(--accent-border)]"
+                className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg) focus:outline-hidden focus:border-(--accent-border)"
               />
             </label>
           ) : null}
-          {passwordUpdated ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">Password updated. Sign in with your new password.</p> : null}
-          {resetSent ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">If the address exists, a reset link is on its way.</p> : null}
+          {passwordUpdated ? <p role="status" className="text-sm text-(--muted-foreground-2)">Password updated. Sign in with your new password.</p> : null}
+          {resetSent ? <p role="status" className="text-sm text-(--muted-foreground-2)">If the address exists, a reset link is on its way.</p> : null}
           {error ? (
-            <p role="alert" className="text-sm text-[var(--destructive)] ">
+            <p role="alert" className="text-sm text-(--destructive) ">
               {error}
               {mode === "reset" ? <a href="/auth/forgot" className="block underline">Request a new reset link</a> : null}
             </p>
           ) : null}
-          {verificationPending ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">
+          {verificationPending ? <p role="status" className="text-sm text-(--muted-foreground-2)">
             {mode === "signin"
               ? "Check your email and open the verification link, then return here and sign in. Use the button below if no email arrived."
               : "Check your email and open the verification link. Keep this invitation tab open and return here to sign in after verifying. If you close it, sign in and reopen the original invitation link. You will still review and accept the workspace invitation yourself."}
           </p> : null}
-          {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-[var(--border-1)] px-4 text-sm text-[var(--text-link)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60"
+          {verificationPending ? <button type="button" disabled={pending} className="min-h-11 rounded-full border border-(--border-1) px-4 text-sm text-(--text-link) transition-colors hover:bg-(--secondary) disabled:opacity-60"
             onClick={() => {
               setPending(true); setError(null); setVerificationResent(false);
               void withAuthTimeout(fetch("/api/auth/send-verification-email", { method: "POST",
@@ -438,11 +438,11 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
                 .catch(() => setError("The verification service did not answer. Try again."))
                 .finally(() => setPending(false));
             }}>Resend verification email</button> : null}
-          {verificationPending && verificationResent ? <p role="status" className="text-sm text-[var(--muted-foreground-2)]">If this address needs verification, an email is on its way.</p> : null}
+          {verificationPending && verificationResent ? <p role="status" className="text-sm text-(--muted-foreground-2)">If this address needs verification, an email is on its way.</p> : null}
           <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}
-            className="w-full min-h-11 rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-text)] shadow-card transition-colors hover:bg-[var(--primary-soft-hover)] active:scale-[0.99] disabled:opacity-60"
+            className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary-soft-hover) active:scale-[0.99] disabled:opacity-60"
           >
             {pending
               ? "Working…"
@@ -455,13 +455,13 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
         </form>
         {mode === "signin" ? (
           <div className="flex flex-col gap-2 w-full">
-            <a href="/auth/forgot" className="text-xs text-[var(--text-link)] hover:underline">Forgot password?</a>
+            <a href="/auth/forgot" className="text-xs text-(--text-link) hover:underline">Forgot password?</a>
           </div>
         ) : null}
         {mode === "signin" && socialProviders.includes("slack") ? (
           <button type="button" disabled={pending || socialPending !== null}
             onClick={() => void signInSocial("slack")}
-            className="w-full min-h-11 rounded-full border border-[var(--border-1)] bg-[var(--panel)] px-4 text-sm text-[var(--fg)] transition-colors hover:bg-[var(--secondary)] disabled:opacity-60">
+            className="w-full min-h-11 rounded-full border border-(--border-1) bg-(--panel) px-4 text-sm text-(--fg) transition-colors hover:bg-(--secondary) disabled:opacity-60">
             {socialPending === "slack" ? "Opening…" : "Slack"}
           </button>
         ) : null}
@@ -473,16 +473,16 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
               setError(null);
               setVerificationPending(false);
             }}
-            className="min-h-11 text-xs text-[var(--ink-2)] hover:underline"
+            className="min-h-11 text-xs text-(--ink-2) hover:underline"
           >
             {mode !== "signin"
               ? "Have an account? Sign in"
               : "Create account"}
           </button>
         ) : (
-          <a href="/app/" className="text-xs text-[var(--text-link)] hover:underline">Back to sign in</a>
+          <a href="/app/" className="text-xs text-(--text-link) hover:underline">Back to sign in</a>
         )}
-        {mode !== "invite" ? <button type="button" className="min-h-11 text-xs text-[var(--text-link)] hover:underline"
+        {mode !== "invite" ? <button type="button" className="min-h-11 text-xs text-(--text-link) hover:underline"
           onClick={() => { setMode("invite"); setError(null); setVerificationPending(false); }}>Have a team invitation?</button> : null}
       </div>
     </div>

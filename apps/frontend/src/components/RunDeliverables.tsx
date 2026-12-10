@@ -47,11 +47,11 @@ export function RunDeliverables({
   return (
     <section
       aria-label="Deliverables"
-      className="border-t border-[var(--border-1)] pt-3 flex flex-col gap-2"
+      className="border-t border-(--border-1) pt-3 flex flex-col gap-2"
     >
-      <h4 className="text-xs font-semibold text-[var(--fg)]">Deliverables</h4>
-      {onOpenEvidence ? <button type="button" className="min-h-11 self-start border border-[var(--border-1)] px-3 text-xs" onClick={() => onOpenEvidence(runId)}>Inspect run evidence</button> : null}
-      <p className="text-xs text-[var(--muted-foreground-2)]">
+      <h4 className="text-xs font-semibold text-(--fg)">Deliverables</h4>
+      {onOpenEvidence ? <button type="button" className="min-h-11 self-start border border-(--border-1) px-3 text-xs" onClick={() => onOpenEvidence(runId)}>Inspect run evidence</button> : null}
+      <p className="text-xs text-(--muted-foreground-2)">
         Captured files pass presence and size checks, with JSON syntax checked when applicable.
         Review their content before using or publishing it.
       </p>
@@ -66,7 +66,7 @@ export function RunDeliverables({
               : route;
           return (
             <li key={filePath} className="text-xs flex flex-col gap-1 min-w-0">
-              <code className="break-all text-[var(--fg)]">{filePath}</code>
+              <code className="break-all text-(--fg)">{filePath}</code>
               {file ? (
                 <ArtifactDetails
                   key={`${file.path}:${file.sha256}`}
@@ -79,7 +79,7 @@ export function RunDeliverables({
                   sessionId={sessionId}
                 />
               ) : (
-                <span className="text-[var(--muted-foreground-2)]">
+                <span className="text-(--muted-foreground-2)">
                   {pending ? "Awaiting captured file" : "Not captured"}
                 </span>
               )}
@@ -268,27 +268,27 @@ function ArtifactDetails({
   const officeCard = completed && isOfficeDeliverable(filePath);
   return (
     <>
-      <span className="text-[var(--muted-foreground-2)]">
+      <span className="text-(--muted-foreground-2)">
         Captured · {file.bytes.toLocaleString()} bytes{!officeCard && ` · ${file.mediaType}`}
       </span>
-      <code className="text-[12px] break-all text-[var(--muted-foreground-2)]">
+      <code className="text-[12px] break-all text-(--muted-foreground-2)">
         SHA-256: {file.sha256}
       </code>
       {file.version !== undefined && (
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-(--muted-foreground-2)">
           Version {file.version} · source run {file.sourceRunId ?? runId}
         </span>
       )}
       {file.provenance?.skills?.map((skill) => (
         <span
           key={`${skill.skillId}:${skill.version}`}
-          className="text-[12px] text-[var(--muted-foreground-2)]"
+          className="text-[12px] text-(--muted-foreground-2)"
         >
           Skill: {skill.name} v{skill.version}
         </span>
       ))}
       {file.provenance?.customAgent && (
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-(--muted-foreground-2)">
           Agent profile v{file.provenance.customAgent.version}
         </span>
       )}
@@ -296,7 +296,7 @@ function ArtifactDetails({
         <a
           href={href}
           download={filePath.split("/").pop()}
-          className="text-[var(--text-link)] underline w-fit"
+          className="text-(--text-link) underline w-fit"
         >
           Download {filePath}
         </a>
@@ -305,34 +305,34 @@ function ArtifactDetails({
       {completed && (
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           {rooms === null ? (
-            <button type="button" className="text-[var(--text-link)] underline" onClick={() => void loadRooms()}>Share to room</button>
+            <button type="button" className="text-(--text-link) underline" onClick={() => void loadRooms()}>Share to room</button>
           ) : rooms.length === 0 ? (
-            <span className="text-[var(--muted-foreground-2)]">No rooms to share to.</span>
+            <span className="text-(--muted-foreground-2)">No rooms to share to.</span>
           ) : (
             <>
-              <select aria-label={`Room for ${filePath}`} className="rounded border border-[var(--border-1)] bg-[var(--card)] px-1 py-0.5" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
+              <select aria-label={`Room for ${filePath}`} className="rounded border border-(--border-1) bg-(--card) px-1 py-0.5" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
                 <option value="">Choose a room</option>
                 {rooms.map((room) => <option key={room.roomId} value={room.roomId}>{room.title}</option>)}
               </select>
-              <button type="button" className="text-[var(--text-link)] underline disabled:opacity-50" disabled={!roomId} onClick={() => void shareToRoom()}>Share to room</button>
+              <button type="button" className="text-(--text-link) underline disabled:opacity-50" disabled={!roomId} onClick={() => void shareToRoom()}>Share to room</button>
             </>
           )}
-          {shareMessage && <span role="status" className="text-[var(--muted-foreground-2)]">{shareMessage}</span>}
+          {shareMessage && <span role="status" className="text-(--muted-foreground-2)">{shareMessage}</span>}
         </div>
       )}
       {savedReview && (
-        <span className="text-[12px] text-[var(--muted-foreground-2)]">
+        <span className="text-[12px] text-(--muted-foreground-2)">
           Current saved review: {savedReview.status.replaceAll("_", " ")}
           {savedReview.note ? ` · ${savedReview.note}` : ""}
         </span>
       )}
       {completed && (
         <div className="mt-1 flex flex-col items-start gap-1">
-          <label className="text-[12px] text-[var(--muted-foreground-2)]">
+          <label className="text-[12px] text-(--muted-foreground-2)">
             Review decision
             <select
               aria-label={`Review decision for ${filePath}`}
-              className="ml-2 rounded border border-[var(--border-1)] bg-[var(--card)] px-1 py-0.5 text-[12px] text-[var(--fg)]"
+              className="ml-2 rounded border border-(--border-1) bg-(--card) px-1 py-0.5 text-[12px] text-(--fg)"
               value={reviewStatus}
               onChange={(event) => setReviewStatus(event.target.value as typeof reviewStatus)}
             >
@@ -344,7 +344,7 @@ function ArtifactDetails({
           {reviewStatus === "changes_requested" && (
             <textarea
               aria-label={`Revision note for ${filePath}`}
-              className="w-full rounded border border-[var(--border-1)] bg-[var(--card)] p-1 text-[12px] text-[var(--fg)]"
+              className="w-full rounded border border-(--border-1) bg-(--card) p-1 text-[12px] text-(--fg)"
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={500}
@@ -353,7 +353,7 @@ function ArtifactDetails({
           )}
           <button
             type="button"
-            className="text-[var(--text-link)] underline disabled:opacity-50"
+            className="text-(--text-link) underline disabled:opacity-50"
             disabled={saving || (reviewStatus === "changes_requested" && !note.trim()) || !currentArtifactId}
             onClick={() => void saveReview()}
           >
@@ -362,7 +362,7 @@ function ArtifactDetails({
           {savedReview?.status === "changes_requested" && (
             <button
               type="button"
-              className="text-[var(--text-link)] underline disabled:opacity-50"
+              className="text-(--text-link) underline disabled:opacity-50"
               disabled={saving || revisionCreated || !currentArtifactId}
               onClick={() => void createRevisionApproval()}
             >
@@ -370,7 +370,7 @@ function ArtifactDetails({
             </button>
           )}
           {message && (
-            <span role="status" className="text-[12px] text-[var(--muted-foreground-2)]">
+            <span role="status" className="text-[12px] text-(--muted-foreground-2)">
               {message}
             </span>
           )}
@@ -378,7 +378,7 @@ function ArtifactDetails({
       )}
       {history.length > 1 && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-[var(--text-link)]">
+          <summary className="cursor-pointer text-(--text-link)">
             Version history ({history.length})
           </summary>
           <ul className="mt-1 flex flex-col gap-1">
@@ -391,11 +391,11 @@ function ArtifactDetails({
               return (
                 <li
                   key={`${version.runId}:${version.index}`}
-                  className="text-[12px] text-[var(--muted-foreground-2)]"
+                  className="text-[12px] text-(--muted-foreground-2)"
                 >
                   v{version.version} · {version.review.status.replaceAll("_", " ")} ·{" "}
                   <a
-                    className="text-[var(--text-link)] underline"
+                    className="text-(--text-link) underline"
                     href={scopedRoute}
                     download={version.path.split("/").pop()}
                   >

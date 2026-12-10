@@ -257,7 +257,7 @@ export function SettingsPanel({
           type="button"
           onClick={onBack}
           aria-label="Back to app"
-          className="flex items-center gap-2 text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] py-1.5 px-2.5 rounded-lg hover:bg-[var(--secondary-hover)] transition-colors w-full"
+          className="flex items-center gap-2 text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) py-1.5 px-2.5 rounded-lg hover:bg-(--secondary-hover) transition-colors w-full"
         >
           <ArrowLeft className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span>Back to app</span>
@@ -267,7 +267,7 @@ export function SettingsPanel({
       {/* Search box filtering section names */}
       <div className="relative shrink-0 mb-3 px-1">
         <Search
-          className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--muted-foreground-2)] pointer-events-none"
+          className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-(--muted-foreground-2) pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -276,14 +276,14 @@ export function SettingsPanel({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search settings…"
           aria-label="Search settings"
-          className="w-full h-8 touch:min-h-11 pl-8 pr-2.5 text-xs rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+          className="w-full h-8 touch:min-h-11 pl-8 pr-2.5 text-xs rounded-lg border border-(--input-border) bg-(--input-background) text-(--fg) placeholder:text-(--muted-foreground-2) focus:outline-hidden focus:ring-1 focus:ring-(--ring)"
         />
       </div>
 
       {/* Grouped section items */}
       <div className="flex-1 flex flex-col gap-3 overflow-y-auto">
         {filteredGroups.length === 0 ? (
-          <p className="text-xs text-[var(--muted-foreground-2)] py-4 text-center">
+          <p className="text-xs text-(--muted-foreground-2) py-4 text-center">
             No settings matching &ldquo;{searchQuery}&rdquo;
           </p>
         ) : (
@@ -440,11 +440,11 @@ function PersonalWorkspaceNotice({
   return (
     <section aria-label="Personal workspace setting" className={className}>
       <h2 className="text-base font-medium">Open this setting in your personal workspace</h2>
-      <p className="mt-2 text-[var(--muted-foreground-2)]">{message}</p>
+      <p className="mt-2 text-(--muted-foreground-2)">{message}</p>
       {onOpenPersonalWorkspace ? <button
         type="button"
         onClick={onOpenPersonalWorkspace}
-        className="mt-4 min-h-11 rounded-lg border border-[var(--border-1)] px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        className="mt-4 min-h-11 rounded-lg border border-(--border-1) px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
       >
         Switch to personal workspace
       </button> : null}
@@ -580,13 +580,13 @@ function SettingsOverview({
     ["appearance", "Appearance"], ["notifications", "Notifications"], ["api-keys", "API keys"], ["archived", "Archived"], ["environments", "Environments"],
     ["sandbox", "Sandbox"], ["slack", "Slack"], ["admin", "Admin"], ["deployment", "Deployment"],
   ];
-  const actionClass = "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-[var(--border-1)] bg-[var(--button)] px-3 text-xs font-semibold text-[var(--fg)] transition-colors hover:bg-[var(--button-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  const actionClass = "inline-flex min-h-11 items-center gap-1.5 rounded-button border border-(--border-1) bg-(--button) px-3 text-xs font-semibold text-(--fg) transition-colors hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h2 className="text-xl font-semibold text-[var(--fg)]">Settings overview</h2>
-        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-[var(--muted-foreground-2)]">
+        <h2 className="text-xl font-semibold text-(--fg)">Settings overview</h2>
+        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-(--muted-foreground-2)">
           {guarded
             ? "Team settings apply to the selected workspace. Other settings belong to your personal workspace."
             : "Manage your account, connected tools and employee access from one place."}
@@ -597,7 +597,7 @@ function SettingsOverview({
         <PersonalWorkspaceNotice
           message="Account, provider, repository and deployment settings apply to your account or this deployment, not to the selected team."
           onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-          className="max-w-xl text-sm text-[var(--fg)]"
+          className="max-w-xl text-sm text-(--fg)"
         />
       ) : null}
 
@@ -610,18 +610,18 @@ function SettingsOverview({
               <li key={category.id} className="min-w-0">
                 <article
                   aria-labelledby={headingId}
-                  className="flex h-full flex-col gap-3 rounded-card border border-[var(--border-1)] bg-[var(--card)] p-5 shadow-card transition-colors hover:border-[var(--border-3)]"
+                  className="flex h-full flex-col gap-3 rounded-card border border-(--border-1) bg-(--card) p-5 shadow-card transition-colors hover:border-(--border-3)"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-9 touch:size-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--panel)] text-[var(--fg)]"
+                    className="flex size-9 touch:size-11 items-center justify-center rounded-button border border-(--border-1) bg-(--panel) text-(--fg)"
                   >
                     <Icon className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
                   </span>
-                  <h3 id={headingId} className="text-sm font-semibold text-[var(--fg)]">{category.title}</h3>
-                  <p className="text-xs leading-relaxed text-[var(--muted-foreground-2)]">{category.description}</p>
+                  <h3 id={headingId} className="text-sm font-semibold text-(--fg)">{category.title}</h3>
+                  <p className="text-xs leading-relaxed text-(--muted-foreground-2)">{category.description}</p>
                   {category.note ? (
-                    <p className="text-xs leading-relaxed text-[var(--muted-foreground-1)]">{category.note}</p>
+                    <p className="text-xs leading-relaxed text-(--muted-foreground-1)">{category.note}</p>
                   ) : null}
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
                     {category.actions.map((action) => "href" in action
@@ -637,11 +637,11 @@ function SettingsOverview({
 
       {controlChips.length > 0 ? (
         <section aria-labelledby="settings-overview-controls" className="flex flex-col gap-3">
-          <h3 id="settings-overview-controls" className="text-sm font-semibold text-[var(--fg)]">Workspace controls</h3>
+          <h3 id="settings-overview-controls" className="text-sm font-semibold text-(--fg)">Workspace controls</h3>
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {controlChips.map(([id, label]) => (
               <li key={id}>
-                <button type="button" onClick={() => onSelectSection(id)} className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-1)] bg-[var(--button)] px-3.5 text-xs font-semibold text-[var(--fg)] hover:bg-[var(--button-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">{label}</button>
+                <button type="button" onClick={() => onSelectSection(id)} className="inline-flex min-h-11 items-center rounded-full border border-(--border-1) bg-(--button) px-3.5 text-xs font-semibold text-(--fg) hover:bg-(--button-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">{label}</button>
               </li>
             ))}
           </ul>
@@ -651,12 +651,12 @@ function SettingsOverview({
       <section
         role="note"
         aria-labelledby="settings-approval-boundary"
-        className="flex gap-3 rounded-card border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)] p-4 sm:p-5"
+        className="flex gap-3 rounded-card border border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle) p-4 sm:p-5"
       >
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" strokeWidth={1.8} aria-hidden="true" />
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-(--warning-fg)" strokeWidth={1.8} aria-hidden="true" />
         <div className="min-w-0">
-          <h3 id="settings-approval-boundary" className="text-sm font-semibold text-[var(--fg)]">Approval boundary</h3>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground-1)]">
+          <h3 id="settings-approval-boundary" className="text-sm font-semibold text-(--fg)">Approval boundary</h3>
+          <p className="mt-1 text-xs leading-relaxed text-(--muted-foreground-1)">
             A connection does not grant any employee access by itself. Read grants allow only the scoped
             reads you select. Interactive tasks require approval of exact inputs; unattended automations
             follow their configured allowlists.
@@ -722,7 +722,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onBack}
-            className="h-7 touch:min-h-11 px-2.5 rounded-lg border border-[var(--border-1)] text-xs font-medium text-[var(--muted-foreground-2)] hover:text-[var(--fg)] hover:bg-[var(--secondary-hover)] transition-colors"
+            className="h-7 touch:min-h-11 px-2.5 rounded-lg border border-(--border-1) text-xs font-medium text-(--muted-foreground-2) hover:text-(--fg) hover:bg-(--secondary-hover) transition-colors"
           >
             Back to app
           </button>
@@ -730,14 +730,14 @@ export function SettingsPage({
       </ViewHeader>
 
       {/* Compact section switcher: phones and a collapsed context panel */}
-      <div className={`shrink-0 border-b border-[var(--border-1)] px-4 py-2 ${showSectionSwitcher ? "" : "lg:hidden"}`}>
-        <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground-2)]">
+      <div className={`shrink-0 border-b border-(--border-1) px-4 py-2 ${showSectionSwitcher ? "" : "lg:hidden"}`}>
+        <label className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
           <span className="shrink-0">Section</span>
           <select
             aria-label="Settings section"
             value={isSettingsPageSectionId(activeSection) ? activeSection : "overview"}
             onChange={(event) => handleSectionChange(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-background)] px-2 text-sm text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-(--input-border) bg-(--input-background) px-2 text-sm text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           >
             {SETTINGS_PAGE_NAV_GROUPS.map((group) => (
               <optgroup key={group.heading} label={group.heading}>
@@ -775,7 +775,7 @@ export function SettingsPage({
           <PersonalWorkspaceNotice
             message={`${currentLabel} applies to your account or this deployment, not to the selected team.`}
             onOpenPersonalWorkspace={onOpenPersonalWorkspace}
-            className="m-6 max-w-xl text-sm text-[var(--fg)]"
+            className="m-6 max-w-xl text-sm text-(--fg)"
           />
         ) : activeSection === "team" ? (
           <TeamWorkspaceView
@@ -791,7 +791,7 @@ export function SettingsPage({
             onOpenApps={onOpenApps}
           />
         ) : activeSection === "providers" && providersBlocked ? (
-          <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-[var(--fg)]">
+          <section aria-label="Personal provider setup unavailable" className="m-6 text-sm text-(--fg)">
             <h2 className="text-base font-medium">Personal provider setup needs an explicit account grant</h2>
             <p className="mt-2">Connecting providers is unavailable for invited accounts until an owned provider and its billing permissions are verified.</p>
           </section>

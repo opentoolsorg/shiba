@@ -70,26 +70,26 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
 
   if (!workspaceId)
     return (
-      <p className="text-sm text-[var(--muted-foreground-2)]">
+      <p className="text-sm text-(--muted-foreground-2)">
         Select a team workspace to edit sharing policy.
       </p>
     );
   if (loading) return <SkeletonLines rows={3} />;
   if (error) return <LoadErrorState message={error} onRetry={() => void load()} />;
   if (!policy)
-    return <p className="text-sm text-[var(--muted-foreground-2)]">Policy unavailable.</p>;
+    return <p className="text-sm text-(--muted-foreground-2)">Policy unavailable.</p>;
 
   return (
     <section className="flex flex-col gap-3 text-sm">
       {rows.map((row) => (
         <div
           key={row.field}
-          className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border-1)] px-4 py-3"
+          className="flex items-center justify-between gap-4 rounded-lg border border-(--border-1) px-4 py-3"
         >
           <span className="flex flex-col gap-0.5">
             <span>{row.label}</span>
             {row.hint ? (
-              <span className="text-xs text-[var(--muted-foreground-2)]">{row.hint}</span>
+              <span className="text-xs text-(--muted-foreground-2)">{row.hint}</span>
             ) : null}
           </span>
           {canManage ? (
@@ -99,20 +99,20 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
               aria-checked={policy[row.field]}
               aria-label={row.label}
               disabled={busy}
-              className="min-h-11 px-2 text-xs font-semibold text-[var(--text-link)]"
+              className="min-h-11 px-2 text-xs font-semibold text-(--text-link)"
               onClick={() => void toggle(row.field)}
             >
               {policy[row.field] ? "On" : "Off"}
             </button>
           ) : (
-            <span className="text-xs text-[var(--muted-foreground-2)]">
+            <span className="text-xs text-(--muted-foreground-2)">
               {policy[row.field] ? "On" : "Off"}
             </span>
           )}
         </div>
       ))}
       {canManage ? null : (
-        <p className="text-xs text-[var(--muted-foreground-2)]">
+        <p className="text-xs text-(--muted-foreground-2)">
           Only workspace owners and admins can change sharing policy.
         </p>
       )}
