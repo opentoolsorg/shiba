@@ -1,6 +1,6 @@
 import { randomHex } from "./mailbox-store.js";
 import type { AuditEnv } from "./audit.js";
-import { teamSkillWriteGuard, type SkillMutationOptions } from "./team-skill-grant.js";
+import { teamMembershipWriteGuard, teamSkillWriteGuard, type SkillDraftMutationOptions, type SkillMutationOptions } from "./team-skill-grant.js";
 
 export type SkillStatus = "draft" | "review" | "active" | "disabled";
 
@@ -145,10 +145,10 @@ export async function createSkill(
   ownerId: string,
   input: { name: string; instructions: string; sourceUrl?: string },
   now = Date.now(),
-  options: SkillMutationOptions = {},
+  options: SkillDraftMutationOptions = {},
 ): Promise<SkillRecord> {
   const id = `skill-${randomHex(12)}`;
-  const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
+  const guard = teamMembershipWriteGuard(orgId, ownerId, options.teamGrant, true);
   const changes = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
       `INSERT INTO skills (id, org_id, owner_id, version, status, created_at, updated_at)
@@ -173,13 +173,13 @@ export async function updateSkill(
   expectedVersion: number,
   input: { name: string; instructions: string; sourceUrl?: string },
   now = Date.now(),
-  options: SkillMutationOptions = {},
+  options: SkillDraftMutationOptions = {},
 ): Promise<SkillRecord | null> {
   const current = await getSkill(env, orgId, ownerId, id);
   if (!current) return null;
   if (current.version !== expectedVersion) throw new Error("version_conflict");
   const next = current.version + 1;
-  const guard = teamSkillWriteGuard(orgId, ownerId, options.teamGrant);
+  const guard = teamMembershipWriteGuard(orgId, ownerId, options.teamGrant, true);
   const changes = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
       `UPDATE skills SET version = ?, status = CASE WHEN status = 'active' AND active_version IS NOT NULL THEN 'active' ELSE 'draft' END,

@@ -515,3 +515,132 @@ describe("owner-scoped external MCP registry", () => {
     expect(fixture.calls.filter((method) => method === "tools/call")).toHaveLength(1);
   });
 });
+
+describe("workspace-visible external MCP servers", () => {
+  const teammate = { ...owner, principal: "teammate@example.test" };
+  const outsider = { ...owner, principal: "outsider@example.test", orgId: "org-b" };
+
+  async function enabledServer(env: Env, visibility?: "private" | "workspace") {
+    const created = await api(env, "", "POST", { name: "Team fixture", transport: "streamable_http", url: endpoint, credentialRef: null, ...(visibility ? { visibility } : {}) });
+    const server = (await created!.json() as { server: { id: string; visibility: string } }).server;
+    await api(env, `/${server.id}/discover`, "POST", {});
+    const tool = ((await (await api(env, `/${server.id}/tools`))!.json()) as { tools: Array<{ id: string; schemaVersion: string }> }).tools[0]!;
+    await api(env, `/${server.id}/tools/${tool.id}/review`, "POST", { effect: "read", schemaVersion: tool.schemaVersion });
+    await api(env, `/${server.id}/tools/${tool.id}/enable`, "POST", { schemaVersion: tool.schemaVersion });
+    return { server, tool };
+  }
+  const ids = async (response: Response | null) => ((await response!.json()) as { servers: Array<{ id: string; canManage: boolean }> }).servers;
+
+  it("defaults a new server to workspace visibility and lets a teammate open what the list shows", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const { server, tool } = await enabledServer(env);
+    expect(server.visibility).toBe("workspace");
+
+    const listed = await ids(await api(env, "", "GET", undefined, teammate));
+    expect(listed).toEqual([expect.objectContaining({ id: server.id, canManage: false })]);
+    const opened = await api(env, `/${server.id}`, "GET", undefined, teammate);
+    expect(opened?.status).toBe(200);
+    const body = await opened!.json() as { server: Record<string, unknown> };
+    expect(body.server).toMatchObject({ id: server.id, canManage: false, hasCredential: false });
+    expect(body.server).not.toHaveProperty("credentialRef");
+    const toolsResponse = await api(env, `/${server.id}/tools`, "GET", undefined, teammate);
+    expect(toolsResponse?.status).toBe(200);
+    expect(((await toolsResponse!.json()) as { tools: Array<{ id: string; enabled: boolean }> }).tools).toEqual([expect.objectContaining({ id: tool.id, enabled: true })]);
+    expect(await ids(await api(env, ""))).toEqual([expect.objectContaining({ id: server.id, canManage: true })]);
+  });
+
+  it("never sends a teammate the endpoint or credential reference", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const created = await api(env, "", "POST", { name: "Credentialed", transport: "streamable_http", url: endpoint, credentialRef: "MCP_CREDENTIAL_TEAM_FIXTURE" });
+    const server = (await created!.json() as { server: { id: string } }).server;
+    const listed = JSON.stringify((await (await api(env, "", "GET", undefined, teammate))!.json() as { servers: unknown[] }).servers);
+    const opened = await (await api(env, `/${server.id}`, "GET", undefined, teammate))!.text();
+    const tools = await (await api(env, `/${server.id}/tools`, "GET", undefined, teammate))!.text();
+    for (const body of [listed, opened, tools]) {
+      expect(body).not.toContain("mcp.example.com");
+      expect(body).not.toContain("MCP_CREDENTIAL_TEAM_FIXTURE");
+      expect(body).not.toMatch(/"(endpoint|url|credentialRef|headers|authorization|token)"\s*:/i);
+    }
+    const teammateServer = (JSON.parse(opened) as { server: Record<string, unknown> }).server;
+    expect(Object.keys(teammateServer).sort()).toEqual(["authMode", "canManage", "catalogId", "connectionLabel", "createdAt", "generation", "hasCredential",
+      "health", "id", "lastCheckedAt", "lastErrorCode", "name", "orgId", "ownerId", "schemaVersion", "status", "transport", "updatedAt", "visibility"]);
+    expect(teammateServer).toMatchObject({ canManage: false, hasCredential: true });
+    const ownerView = (await (await api(env, `/${server.id}`))!.json() as { server: Record<string, unknown> }).server;
+    expect(ownerView).toMatchObject({ canManage: true, endpoint, hasCredential: true });
+    expect(ownerView).not.toHaveProperty("credentialRef");
+  });
+
+  it("shows a teammate only the grants held by their own principal", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const host = { ...owner, orgId: "self-hosted" }, mate = { ...teammate, orgId: "self-hosted" }, other = { ...teammate, principal: "third@example.test", orgId: "self-hosted" };
+    const created = await api(env, "", "POST", { name: "Granted", transport: "streamable_http", url: endpoint, credentialRef: null }, host);
+    const server = (await created!.json() as { server: { id: string } }).server;
+    await api(env, `/${server.id}/discover`, "POST", {}, host);
+    const tool = ((await (await api(env, `/${server.id}/tools`, "GET", undefined, host))!.json()) as { tools: Array<{ id: string; schemaVersion: string }> }).tools[0]!;
+    await api(env, `/${server.id}/tools/${tool.id}/review`, "POST", { effect: "read", schemaVersion: tool.schemaVersion }, host);
+    await api(env, `/${server.id}/tools/${tool.id}/enable`, "POST", { schemaVersion: tool.schemaVersion }, host);
+    for (const principal of ["assistant-agent", mate.principal]) {
+      await createToken(env, principal, ["mcp:external"]);
+      expect((await api(env, `/${server.id}/tools/${tool.id}/grant`, "POST", { principal, enabled: true }, host))?.status).toBe(200);
+    }
+    const access = async (who: typeof host) => ((await (await api(env, `/${server.id}/tools`, "GET", undefined, who))!.json()) as { access: Array<{ principal: string }> }).access.map((grant) => grant.principal);
+    expect(await access(host)).toEqual(["assistant-agent", mate.principal]);
+    expect(await access(mate)).toEqual([mate.principal]);
+    expect(await access(other)).toEqual([]);
+  });
+
+  it("keeps connection, review, grants, approvals and disable with the owner", async () => {
+    const { env } = environment(); const fixture = mockMcp(); vi.stubGlobal("fetch", fixture.fetchMock);
+    const { server, tool } = await enabledServer(env);
+    const callsBefore = fixture.calls.length;
+    const attempts: Array<[string, string, unknown?]> = [
+      [`/${server.id}`, "PATCH", { name: "Renamed" }],
+      [`/${server.id}`, "DELETE"],
+      [`/${server.id}/revoke`, "POST", {}],
+      [`/${server.id}/discover`, "POST", {}],
+      [`/${server.id}/bearer`, "POST", { token: "teammate-token" }],
+      [`/${server.id}/tools/${tool.id}/review`, "POST", { effect: "approval_required", schemaVersion: tool.schemaVersion }],
+      [`/${server.id}/tools/${tool.id}/disable`, "POST", { schemaVersion: tool.schemaVersion }],
+      [`/${server.id}/tools/${tool.id}/grant`, "POST", { principal: agent.principal, enabled: true }],
+      [`/${server.id}/approvals`, "GET"],
+      [`/${server.id}/approvals/missing`, "POST", { approved: true }],
+    ];
+    for (const [path, method, value] of attempts) {
+      const denied = await api(env, path, method, value, teammate);
+      expect([path, method, denied?.status]).toEqual([path, method, 403]);
+      expect(await denied!.json()).toMatchObject({ error: "mcp_server_owner_only" });
+    }
+    expect(fixture.calls.length).toBe(callsBefore);
+    expect(await getExternalMcpServer(env, "org-a", owner.principal, server.id)).toMatchObject({ name: "Team fixture", status: "enabled" });
+    const after = ((await (await api(env, `/${server.id}/tools`))!.json()) as { tools: Array<{ effect: string; enabled: boolean }>; access: unknown[] });
+    expect(after.tools[0]).toMatchObject({ effect: "read", enabled: true });
+    expect(after.access).toEqual([]);
+  });
+
+  it("hides a private server from a teammate on both the list and the read", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const { server } = await enabledServer(env, "private");
+    expect(await ids(await api(env, "", "GET", undefined, teammate))).toEqual([]);
+    expect((await api(env, `/${server.id}`, "GET", undefined, teammate))?.status).toBe(404);
+    expect((await api(env, `/${server.id}/tools`, "GET", undefined, teammate))?.status).toBe(404);
+  });
+
+  it("stops listing and opening a disabled workspace server for teammates while the owner still opens it", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const { server } = await enabledServer(env);
+    await api(env, `/${server.id}`, "DELETE");
+    expect(await ids(await api(env, "", "GET", undefined, teammate))).toEqual([]);
+    expect((await api(env, `/${server.id}/tools`, "GET", undefined, teammate))?.status).toBe(404);
+    expect((await api(env, `/${server.id}`))?.status).toBe(200);
+  });
+
+  it("denies a viewer from another workspace on the list, the read and every action", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const { server, tool } = await enabledServer(env);
+    expect(await ids(await api(env, "", "GET", undefined, outsider))).toEqual([]);
+    for (const [path, method, value] of [[`/${server.id}`, "GET"], [`/${server.id}/tools`, "GET"], [`/${server.id}/discover`, "POST", {}],
+      [`/${server.id}/tools/${tool.id}/grant`, "POST", { principal: agent.principal, enabled: true }]] as Array<[string, string, unknown?]>) {
+      expect((await api(env, path, method, value, outsider))?.status).toBe(404);
+    }
+  });
+});
