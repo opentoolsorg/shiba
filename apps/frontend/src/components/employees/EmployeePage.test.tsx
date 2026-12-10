@@ -53,6 +53,77 @@ describe("EmployeePage", () => {
     expect(screen.getByRole("complementary", { name: "Boundaries" })).toBeTruthy();
   });
 
+  it("shows a human manager's directory name, never their account id", () => {
+    const managerId = "private-account@example.test";
+    render(<Page
+      employee={{ ...agent, config: { ...agent.config, reportsTo: { kind: "user", userId: managerId } } }}
+      workspaceId={teamWorkspace}
+      workspaceName="Finance team"
+      workspaceMembers={[{ workspaceId: teamWorkspace, userId: managerId, role: "member", version: 1, joinedAt: 1, displayName: "Sam Chen" }]}
+    />);
+    expect(within(screen.getByRole("region", { name: "Reporting" })).getByText("Sam Chen")).toBeTruthy();
+    expect(screen.queryByText(managerId)).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Ownership" })).getByText("Finance team")).toBeTruthy();
+  });
+
+  it.each([["archived", [{ ...boss, archivedAt: 5 }]], ["not in the visible roster", []]] as const)(
+    "keeps the saved manager row when the manager is %s, without exposing a name",
+    (_reason, employees) => {
+      render(<Page employee={agent} employees={employees} />);
+      const reporting = within(screen.getByRole("region", { name: "Reporting" }));
+      expect(reporting.getByText("Reports to")).toBeTruthy();
+      expect(reporting.getByText(/Manager unavailable/)).toBeTruthy();
+      expect(reporting.queryByText("Boss")).toBeNull();
+      expect(reporting.queryByText("Not set")).toBeNull();
+    },
+  );
+
+  it("links only visible active direct reports in the same workspace", () => {
+    const lead = { ...boss, id: `cag-${"1".repeat(24)}` };
+    const report = { ...agent, id: `cag-${"2".repeat(24)}`, config: { ...agent.config, reportsTo: { kind: "agent" as const, agentId: lead.id } } };
+    const archived = { ...report, id: `cag-${"3".repeat(24)}`, archivedAt: 5, config: { ...report.config, name: "Archived report" } };
+    const indirect = { ...report, id: `cag-${"4".repeat(24)}`, config: { ...report.config, name: "Indirect report", reportsTo: { kind: "agent" as const, agentId: report.id } } };
+    render(<Page employee={lead} employees={[lead, report, archived, indirect]} workspaceId={teamWorkspace} />);
+    const reports = within(screen.getByRole("list", { name: "Direct reports" }));
+    expect(reports.getAllByRole("link")).toHaveLength(1);
+    expect(reports.getByRole("link", { name: "Ledger" }).getAttribute("href")).toBe(`/custom-agents/?employee=${report.id}&workspace=${teamWorkspace}`);
+    expect(reports.queryByText("Archived report")).toBeNull();
+    expect(reports.queryByText("Indirect report")).toBeNull();
+  });
+
+  it("shows explicit grants only to managers and drops them after an authoritative access re-read", async () => {
+    const oldGrants = [
+      { principalKind: "group", principalId: "group-1", name: "Release leads", level: "manage" },
+      { principalKind: "group", principalId: "group-2", name: "View readers", level: "view" },
+    ];
+    let demoted = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.endsWith("/access")) {
+        if (init?.method === "PUT") {
+          demoted = true;
+          return Response.json({ level: "manage", grants: oldGrants });
+        }
+        return Response.json({ level: demoted ? "view" : "manage", grants: oldGrants });
+      }
+      if (path.endsWith("/groups")) return Response.json({ groups: [] });
+      return Response.json({ workspace: { members: [] } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const props = { employee: agent, workspaceId: teamWorkspace } as const;
+    const view = render(<Page {...props} section="profile" />);
+    const ownership = within(screen.getByRole("region", { name: "Ownership" }));
+    await ownership.findByText("Release leads");
+    expect(ownership.queryByText("View readers")).toBeNull();
+    view.rerender(<Page {...props} section="access" />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Everyone access" }), { target: { value: "view" } });
+    await screen.findByText("Access updated and recorded in the audit log.");
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith("/access") && init?.method !== "PUT")).toHaveLength(3));
+    view.rerender(<Page {...props} section="profile" />);
+    expect(screen.queryByText("Release leads")).toBeNull();
+    expect(screen.getByText("Workspace admins and granted managers")).toBeTruthy();
+  });
+
   it("opens the conversation through the header action, in personal and team scope", async () => {
     const onChat = vi.fn(async () => undefined);
     const { unmount } = render(<Page employee={agent} onChat={onChat} />);

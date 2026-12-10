@@ -28,6 +28,30 @@ async function closeCardMenu() {
 }
 
 describe("CustomAgentsView", () => {
+  it("combines department with role and search, including department defaults and reset", async () => {
+    const agents: CustomAgentWire[] = [
+      { id: "eng", slug: "engineer", version: 1, config: { name: "Build reviewer", instructions: "Review.", harness: "opencode", roleTemplateId: "engineering" } },
+      { id: "ops", slug: "release-reviewer", version: 1, config: { name: "Release reviewer", instructions: "Review.", harness: "opencode", roleTemplateId: "engineering", department: "operations" } },
+      { id: "fin", slug: "auditor", version: 1, config: { name: "Finance auditor", instructions: "Review.", harness: "opencode", roleTemplateId: "finance" } },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents })));
+    render(<CustomAgentsView />);
+    const roster = await screen.findByRole("list", { name: "Saved employees" });
+    expect(within(roster).getAllByRole("listitem")).toHaveLength(3);
+    const department = screen.getByRole("combobox", { name: "Filter by department" });
+    fireEvent.change(department, { target: { value: "operations" } });
+    expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(roster).getByText("Release reviewer")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search employees" }), { target: { value: "build" } });
+    expect(screen.queryByRole("list", { name: "Saved employees" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear employee search" }));
+    expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.change(department, { target: { value: "engineering" } });
+    expect(screen.getByRole("list", { name: "Saved employees" }).textContent).toContain("Build reviewer");
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter by role" }), { target: { value: "finance" } });
+    expect(screen.queryByRole("list", { name: "Saved employees" })).toBeNull();
+  });
+
   it.each(["view", "chat", "manage", "error"])("gates card actions with the access endpoint's %s level", async (level) => {
     const agent: CustomAgentWire = { id: "finance", slug: "finance", version: 1, config: { name: "Finance", instructions: "Finance tasks", harness: "opencode" } };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -151,7 +175,7 @@ describe("CustomAgentsView", () => {
   const otherUser = { kind: "user", userId: "manager@example.test" } as const;
   const employee = { kind: "agent", agentId: "lead" } as const;
   const unavailable = { kind: "agent", agentId: "missing" } as const;
-  const otherUserLabel = "Keep saved manager (manager@example.test)";
+  const otherUserLabel = "Keep saved manager (a workspace member)";
   const unavailableLabel = "Keep saved manager (unavailable employee)";
   const employeeLabel = "Support lead (support)";
 
