@@ -10,6 +10,8 @@ import { registerComputerTools } from "./mcp-computer-tools.js";
 import { registerRunTools } from "./mcp-run-tools.js";
 import { registerMcpServeTools } from "./mcp-serve.js";
 import { registerScreenTools } from "./mcp-screen-tools.js";
+import { registerNotesTools } from "./mcp-notes-tools.js";
+import { registerTaskTools } from "./mcp-task-tools.js";
 import { registerAgentMediaMcpTools } from "./tools/register-mcp.js";
 
 /** Register precisely the set of built-in handlers served on `/mcp`. */
@@ -23,5 +25,7 @@ export function registerAllMcpTools(registry: ToolRegistry, env: Env): void {
   registerRunTools(registry, env);
   registerComputerTools(registry, env);
   registerScreenTools(registry, env);
+  registerNotesTools(registry, env);
+  registerTaskTools(registry, env);
   registerAgentMediaMcpTools(registry, env);
 }

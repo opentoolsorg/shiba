@@ -253,6 +253,7 @@ interface PolicyRow {
   workspaceId: string;
   publicLinksAllowed: number;
   guestInvitesAllowed: number;
+  membersCanShare: number;
   defaultResourceAccess: GovernanceAccessLevel | null;
   version: number;
 }
@@ -268,7 +269,7 @@ export async function getWorkspaceSharingPolicy(
   const row = await env
     .AGENT_AUDIT!.prepare(
       `SELECT workspace_id AS workspaceId, public_links_allowed AS publicLinksAllowed, guest_invites_allowed AS guestInvitesAllowed,
-            default_resource_access AS defaultResourceAccess, version
+            members_can_share AS membersCanShare, default_resource_access AS defaultResourceAccess, version
      FROM workspace_sharing_policy WHERE tenant_id=? AND workspace_id=?`,
     )
     .bind(COLLAB_TENANT_ID, workspaceId)
@@ -278,6 +279,7 @@ export async function getWorkspaceSharingPolicy(
       workspaceId,
       publicLinksAllowed: true,
       guestInvitesAllowed: true,
+      membersCanShare: true,
       defaultResourceAccess: null,
       version: 0,
     };
@@ -286,9 +288,21 @@ export async function getWorkspaceSharingPolicy(
     workspaceId: row.workspaceId,
     publicLinksAllowed: row.publicLinksAllowed === 1,
     guestInvitesAllowed: row.guestInvitesAllowed === 1,
+    membersCanShare: row.membersCanShare === 1,
     defaultResourceAccess: row.defaultResourceAccess,
     version: row.version,
   };
+}
+
+/** Internal read for share-action gates; callers have already verified workspace membership. */
+export async function membersCanShareInWorkspace(env: StoreEnv, workspaceId: string): Promise<boolean> {
+  const row = await env
+    .AGENT_AUDIT!.prepare(
+      `SELECT members_can_share AS membersCanShare FROM workspace_sharing_policy WHERE tenant_id=? AND workspace_id=?`,
+    )
+    .bind(COLLAB_TENANT_ID, workspaceId)
+    .first<{ membersCanShare: number }>();
+  return row ? row.membersCanShare === 1 : true;
 }
 
 export async function updateWorkspaceSharingPolicy(
@@ -298,6 +312,7 @@ export async function updateWorkspaceSharingPolicy(
   input: {
     publicLinksAllowed?: boolean;
     guestInvitesAllowed?: boolean;
+    membersCanShare?: boolean;
     defaultResourceAccess?: GovernanceAccessLevel | null;
     expectedVersion: unknown;
   },
@@ -311,6 +326,7 @@ export async function updateWorkspaceSharingPolicy(
   const current = await getWorkspaceSharingPolicy(env, workspaceId, actorId);
   const nextPublic = input.publicLinksAllowed ?? current.publicLinksAllowed;
   const nextGuest = input.guestInvitesAllowed ?? current.guestInvitesAllowed;
+  const nextMembersShare = input.membersCanShare ?? current.membersCanShare;
   const nextDefault =
     input.defaultResourceAccess !== undefined
       ? input.defaultResourceAccess
@@ -318,21 +334,22 @@ export async function updateWorkspaceSharingPolicy(
   if (expected === 0 && current.version === 0) {
     const result = await env
       .AGENT_AUDIT!.prepare(
-        `INSERT INTO workspace_sharing_policy(tenant_id,workspace_id,public_links_allowed,guest_invites_allowed,default_resource_access,version,updated_at)
-       VALUES (?,?,?,?,?,1,?)`,
+        `INSERT INTO workspace_sharing_policy(tenant_id,workspace_id,public_links_allowed,guest_invites_allowed,members_can_share,default_resource_access,version,updated_at)
+       VALUES (?,?,?,?,?,?,1,?)`,
       )
-      .bind(COLLAB_TENANT_ID, workspaceId, nextPublic ? 1 : 0, nextGuest ? 1 : 0, nextDefault, now)
+      .bind(COLLAB_TENANT_ID, workspaceId, nextPublic ? 1 : 0, nextGuest ? 1 : 0, nextMembersShare ? 1 : 0, nextDefault, now)
       .run();
     if (!changed(result)) throw new GovernanceError("Policy conflict.", 409);
   } else {
     const result = await env
       .AGENT_AUDIT!.prepare(
-        `UPDATE workspace_sharing_policy SET public_links_allowed=?, guest_invites_allowed=?, default_resource_access=?, version=version+1, updated_at=?
+        `UPDATE workspace_sharing_policy SET public_links_allowed=?, guest_invites_allowed=?, members_can_share=?, default_resource_access=?, version=version+1, updated_at=?
        WHERE tenant_id=? AND workspace_id=? AND version=?`,
       )
       .bind(
         nextPublic ? 1 : 0,
         nextGuest ? 1 : 0,
+        nextMembersShare ? 1 : 0,
         nextDefault,
         now,
         COLLAB_TENANT_ID,

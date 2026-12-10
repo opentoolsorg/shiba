@@ -35,6 +35,7 @@ function noteDto(row: Record<string, unknown>): KnowledgeNote {
   };
 }
 
+/** A personal row is only ever returned to the member who created it; a workspace row to any caller this far. */
 export async function listNotes(env: Env, workspaceId: string, scope: KnowledgeScope, viewer: string): Promise<KnowledgeNote[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM notes WHERE workspace_id=? AND scope=? AND archived_at IS NULL
@@ -51,12 +52,14 @@ export async function listArchivedNotes(env: Env, workspaceId: string, scope: Kn
   return rows.results.map((row) => noteDto(row as Record<string, unknown>));
 }
 
-export async function listProjectNotes(env: Env, workspaceId: string, viewer: string, projectId: string): Promise<KnowledgeNote[]> {
+/** `scope: "any"` keeps the project page's union of shared and the viewer's own personal notes. */
+export async function listProjectNotes(env: Env, workspaceId: string, viewer: string, projectId: string, scope: KnowledgeScope | "any" = "any"): Promise<KnowledgeNote[]> {
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT * FROM notes WHERE workspace_id=? AND project_id=? AND archived_at IS NULL
+       AND (?='any' OR scope=?)
        AND (scope='workspace' OR created_by=?)
      ORDER BY updated_at DESC`,
-  ).bind(workspaceId, projectId, viewer).all();
+  ).bind(workspaceId, projectId, scope, scope, viewer).all();
   return rows.results.map((row) => noteDto(row as Record<string, unknown>));
 }
 
