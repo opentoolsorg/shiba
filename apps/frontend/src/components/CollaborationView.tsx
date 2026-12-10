@@ -38,6 +38,7 @@ import { SharedComputerSessions } from "./SharedComputerSessions";
 import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
+import { memberIdentityLabel } from "../team-workspaces-client";
 
 interface Room {
   roomId: string;
@@ -79,6 +80,11 @@ interface Member {
   actorKind: "human" | "agent";
   role: "owner" | "member" | "agent";
   status: "active" | "removed";
+}
+
+function memberLabel(member: Member | undefined, fallback: string): string {
+  if (!member) return fallback;
+  return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
 }
 
 interface Message {
@@ -1652,11 +1658,11 @@ function ScopedCollaborationView({
                                 : item.senderKind === "agent"
                                   ? (members.find((member) => member.actorId === item.senderActorId)
                                       ?.displayName ?? "Employee")
-                                  : (members.find(
+                                  : memberLabel(members.find(
                                       (member) =>
                                         member.userId === item.senderUserId &&
                                         member.actorKind === "human",
-                                    )?.displayName ?? item.senderUserId)}
+                                    ), item.senderUserId)}
                             </span>
                             <span className="font-mono uppercase text-[12px]">
                               {item.sourceSlackUserId
@@ -1690,7 +1696,7 @@ function ScopedCollaborationView({
                               messageKind: item.messageKind,
                               body: item.body,
                               fromLabel: item.senderKind === "agent" ? (members.find((member) => member.actorId === item.senderActorId)?.displayName ?? "Fixer") : undefined,
-                              toLabel: members.find((member) => member.actorId === messagePayload(item.payloadJson).actorId)?.displayName,
+                              toLabel: memberLabel(members.find((member) => member.actorId === messagePayload(item.payloadJson).actorId), "") || undefined,
                               handoffStatus: item.messageKind === "handoff" ? handoffCardStatus(item, detail) : undefined,
                               routerCandidates: members
                                 .filter((member) => member.actorKind === "agent" && member.status === "active")
@@ -1912,6 +1918,9 @@ function ScopedCollaborationView({
                             <span className="truncate">
                               {member.displayName}{" "}
                               <span className="text-[var(--ink-2)]">· {member.role}</span>
+                              {member.actorKind === "human" && member.userId !== member.displayName ? (
+                                <span className="block break-all text-[12px] text-[var(--ink-2)]">{member.userId}</span>
+                              ) : null}
                               {member.actorKind === "human" && member.status !== "removed" && memberLastSeen.scope === presenceScope && memberLastSeen.seen[member.userId] ? (
                                 <span className="block text-[12px] text-[var(--ink-2)]">
                                   {realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId && viewer.status === "online") ? "online" : realtime.viewers.some((viewer) => viewer.actorKind === "human" && viewer.label === member.userId) ? "away" : "offline"} · Last seen {new Date(memberLastSeen.seen[member.userId]!).toLocaleString()}
@@ -1920,7 +1929,7 @@ function ScopedCollaborationView({
                             </span>
                             {member.actorKind === "human" && member.status !== "removed" && member.userId !== detail.currentUserId && (
                               <button type="button" disabled={busy} onClick={() => void startDirectMessage(member.userId)}
-                                aria-label={`Message ${member.displayName}`} className="min-h-11 px-2 text-[var(--navy)]">
+                                aria-label={`Message ${memberLabel(member, member.userId)}`} className="min-h-11 px-2 text-[var(--navy)]">
                                 Message
                               </button>
                             )}
@@ -2464,13 +2473,13 @@ function ScopedCollaborationView({
                               <span>{handoff.status}</span>
                             </div>
                             <p className="mt-1 break-words text-[var(--ink-2)]">
-                              {members.find((member) => member.actorId === handoff.senderActorId)?.displayName ?? "Former member"}
-                              {" handed to @"}{members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}
+                              {memberLabel(members.find((member) => member.actorId === handoff.senderActorId), "Former member")}
+                              {" handed to @"}{memberLabel(members.find((member) => member.actorId === handoff.recipientActorId), "Former member")}
                             </p>
                             {handoff.humanRequest && (
                               <div className="my-2 border-t border-[var(--line)] pt-2">
                                 <p className="font-semibold">Human assignment</p>
-                                <p className="mt-1 break-words">Assigned to {members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}</p>
+                                <p className="mt-1 break-words">Assigned to {memberLabel(members.find((member) => member.actorId === handoff.recipientActorId), "Former member")}</p>
                                 <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap break-words">{handoff.humanRequest.instructions}</p></section>
                                 <p className="mt-1 break-words text-[var(--ink-2)]">Requested by {handoff.humanRequest.requestedByUserId} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
                                 {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap break-words">{handoff.humanRequest.task}</p></details>}

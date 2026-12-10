@@ -21,7 +21,7 @@ import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
 import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
-import { teamMemberDisplayName, teamWorkspaceHeaders } from "../team-workspaces-client";
+import { teamMemberIdentity, teamWorkspaceHeaders } from "../team-workspaces-client";
 import type { EmployeeStatus } from "../agent-status";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
@@ -296,7 +296,7 @@ function ScopedCustomAgentsView({
   if (savedManager && !managerOptions.has(savedManagerSelection)) {
     managerOptions.set(savedManagerSelection, {
       label: savedManager.kind === "user"
-        ? `Keep saved manager (${teamMemberDisplayName(workspaceMembers, savedManager.userId) ?? "a workspace member"})`
+        ? `Keep saved manager (${teamMemberIdentity(workspaceMembers, savedManager.userId) ?? "a workspace member"})`
         : "Keep saved manager (unavailable employee)",
       reportsTo: savedManager,
     });
