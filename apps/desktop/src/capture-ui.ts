@@ -23,6 +23,7 @@ const cancel = document.querySelector<HTMLButtonElement>("#cancel");
 const windowsPanel = document.querySelector<HTMLElement>("#windows");
 const windowList = document.querySelector<HTMLUListElement>("#window-list");
 const noWindows = document.querySelector<HTMLElement>("#no-windows");
+const requester = document.querySelector<HTMLElement>("#requester");
 
 let start: { x: number; y: number } | null = null;
 let done = false;
@@ -133,5 +134,9 @@ void bridge?.getSession().then((session) => {
   shot.style.height = `${session.screen.height}px`;
   shot.style.left = `${-session.offset.x}px`;
   shot.style.top = `${-session.offset.y}px`;
+  if (requester && session.requesterLabel) {
+    requester.textContent = session.requesterLabel;
+    requester.hidden = false;
+  }
   renderWindows(session);
 });

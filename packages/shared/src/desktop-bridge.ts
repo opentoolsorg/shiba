@@ -139,6 +139,7 @@ export type DesktopCaptureFailureCode =
   | "needs_user_action"
   | "permission_denied"
   | "busy"
+  | "rate_limited"
   | "untrusted_sender"
   | "unavailable";
 
@@ -152,6 +153,7 @@ export const DESKTOP_CAPTURE_FAILURE_MESSAGES: Record<DesktopCaptureFailureCode,
   permission_denied:
     "Shiba Desktop needs screen recording permission. Allow it in your system settings, then try again.",
   busy: "A screenshot is already in progress.",
+  rate_limited: "Wait a few seconds before taking another screenshot.",
   untrusted_sender: "Shiba Desktop refused a request that did not come from its own window.",
   unavailable: "Shiba Desktop could not capture the screen on this computer.",
 };

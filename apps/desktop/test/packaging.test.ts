@@ -131,6 +131,7 @@ describe("macOS bundle", () => {
 
   it("declares microphone use honestly and keeps it working under the hardened runtime", () => {
     expect(config).toMatch(/NSMicrophoneUsageDescription: .*only while you dictate or use voice input/);
+    expect(config).toMatch(/NSMicrophoneUsageDescription: .*Workers AI speech-to-text model/);
     expect(config).toMatch(/^ {2}entitlements: build\/entitlements\.mac\.plist$/m);
     expect(config).toMatch(/^ {2}entitlementsInherit: build\/entitlements\.mac\.plist$/m);
     const entitlements = readFileSync(path.join(desktop, "build/entitlements.mac.plist"), "utf8");
