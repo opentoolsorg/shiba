@@ -8,6 +8,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
 import { ConfirmHost } from "../components/ui/ConfirmDialog";
 import { SlackRunCanvas } from "../components/SlackRunCanvas";
+import { QuickPanel } from "../components/QuickPanel";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
 
 export const Route = createFileRoute("/$")({
@@ -43,6 +44,7 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if ((pathname === "/app" || pathname === "/app/") && new URLSearchParams(search).get("verify") === "bootstrap") {
     return <BootstrapVerificationCallback />;
   }
+  if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <QuickPanel />;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
     ? <SlackRunCanvas search={search} />
     : <App />;

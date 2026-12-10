@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
 import { useWorkspaceEvents } from "../state/workspace-events";
 import { roomLinkUrl } from "../room-links";
+import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
   type FormEvent,
   type JSX,
@@ -15,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
+import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
 import { useCollaborationRoomRealtime } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
 import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
@@ -1416,6 +1417,18 @@ function ScopedCollaborationView({
     setActiveRoomId(roomId);
   };
 
+  const canCaptureScreen = desktopHasCapability(typeof window === "undefined" ? undefined : window.shibaDesktop, "captureScreen");
+  const captureScreenshot = () => {
+    void window.shibaDesktop?.captureScreen?.().then((result) => {
+      if (result.ok) {
+        if (attachmentInput.current) attachmentInput.current.value = "";
+        setAttachmentFile(screenshotFile(result.screenshot));
+      } else if (result.code !== "cancelled") {
+        toast.error(DESKTOP_CAPTURE_FAILURE_MESSAGES[result.code]);
+      }
+    });
+  };
+
   const sendMessage = (event: FormEvent) => {
     event.preventDefault();
     if (!activeRoomId || !message.trim() || !detail || busy) return;
@@ -2020,6 +2033,15 @@ function ScopedCollaborationView({
                         placeholder={openThreadId ? "Reply in this thread…" : "Message this group…"}
                         className="min-w-0 flex-1 resize-y rounded-none border border-(--line) bg-(--card) px-3 py-2 text-sm"
                       />
+                      {canCaptureScreen ? (
+                        <button
+                          type="button"
+                          onClick={captureScreenshot}
+                          className="flex min-h-11 items-center gap-2 self-end border border-(--line) px-3 text-xs text-(--ink)"
+                        >
+                          Screenshot
+                        </button>
+                      ) : null}
                       <label className="flex min-h-11 cursor-pointer items-center gap-2 self-end border border-(--line) px-3 text-xs text-(--ink)">
                         {attachmentFile ? attachmentFile.name : "Attach"}
                         <input

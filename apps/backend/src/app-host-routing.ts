@@ -15,6 +15,7 @@ const MARKETING_SECTION_IDS = [
 
 const DASHBOARD_VIEW_IDS = [
   "slack-canvas",
+  "quick-panel",
   "signin",
   "login",
   "",

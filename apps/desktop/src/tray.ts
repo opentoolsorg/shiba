@@ -1,4 +1,5 @@
 import type { DesktopDaemonState, DesktopStatus } from "@shiba/shared";
+import { GLOBAL_SHORTCUTS, USER_ACTION_LABELS, USER_ACTIONS } from "./user-actions.js";
 
 export interface TrayToggles {
   notifications: boolean;
@@ -7,7 +8,7 @@ export interface TrayToggles {
 
 export type TrayItem =
   | { type: "separator" }
-  | { type: "item"; id: string; label: string; enabled?: boolean; checked?: boolean };
+  | { type: "item"; id: string; label: string; enabled?: boolean; checked?: boolean; accelerator?: string };
 
 const LABELS: Record<DesktopDaemonState, string> = {
   "signed-out": "Sign in to Shiba",
@@ -54,6 +55,13 @@ export function buildTrayMenu(status: DesktopStatus, toggles: TrayToggles): Tray
     item("open", "Open Shiba"),
     item("approvals", "Approvals"),
     sep,
+    ...USER_ACTIONS.map((action): TrayItem => ({
+      type: "item",
+      id: action,
+      label: USER_ACTION_LABELS[action],
+      accelerator: GLOBAL_SHORTCUTS[action],
+    })),
+    sep,
     ...(RETRYABLE.includes(status.state) ? [item("retry", "Retry")] : []),
     connected
       ? item("disconnect", "Disconnect this computer")
@@ -84,6 +92,7 @@ export function createTray(iconPath: string, onSelect: (id: string) => void) {
                   label: i.label,
                   enabled: i.enabled ?? true,
                   ...(i.checked !== undefined ? { type: "checkbox" as const, checked: i.checked } : {}),
+                  ...(i.accelerator ? { accelerator: i.accelerator, registerAccelerator: false } : {}),
                   click: () => onSelect(i.id),
                 },
           ),

@@ -54,7 +54,7 @@ describe("app host routing", () => {
   });
 
   it("serves the dashboard shell for root view paths, signed out", async () => {
-    for (const path of ["/", "/home", "/home/", "/work", "/work/", "/threads/", "/memory/", "/custom-agents/", "/settings/"]) {
+    for (const path of ["/", "/home", "/home/", "/work", "/work/", "/threads/", "/memory/", "/custom-agents/", "/settings/", "/quick-panel/"]) {
       const res = await get(path);
       expect(res.status, path).toBe(200);
       expect(await res.text(), path).toBe("/app/");
