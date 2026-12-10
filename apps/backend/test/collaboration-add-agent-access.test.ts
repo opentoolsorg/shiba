@@ -44,7 +44,7 @@ async function fixture() {
   };
   const agentRows = (roomId: string) => sqlite.prepare("SELECT actor_id FROM collaboration_memberships WHERE room_id=? AND actor_kind='agent'").all(roomId);
   const add = (roomId: string) => send(`/rooms/${roomId}/agents`, "POST", { profileId: employee.id, profileVersion: employee.version });
-  return { env, workspace, employee, grant, createRoom, agentRows, add };
+  return { env, workspace, employee, grant, send, createRoom, agentRows, add };
 }
 
 describe("adding an employee to a room needs chat access to that employee", () => {
@@ -56,6 +56,17 @@ describe("adding an employee to a room needs chat access to that employee", () =
     const response = await f.add(roomId);
     expect(response?.status).toBe(status);
     expect(f.agentRows(roomId)).toEqual([]);
+  });
+
+  it("answers an employee the member cannot see exactly like a profile that does not exist", async () => {
+    const f = await fixture();
+    state.userId = member;
+    const roomId = await f.createRoom();
+    await f.grant("none");
+    const hidden = await f.add(roomId);
+    const missing = await f.send(`/rooms/${roomId}/agents`, "POST", { profileId: "cag-000000000000000000000000", profileVersion: 1 });
+    expect(hidden?.status).toBe(404);
+    expect(await hidden?.json()).toEqual(await missing?.json());
   });
 
   it("adds the employee once the member has chat access", async () => {

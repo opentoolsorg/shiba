@@ -1083,6 +1083,8 @@ export async function handleCollaboration(
           await resolveEmployeeAccess(env, scope.workspaceId, profile.id, scope.userId),
           "chat",
         );
+        if (denied?.status === 404)
+          return json({ error: "Employee profile or pinned version is unavailable." }, 404);
         if (denied) return denied;
       }
       if (profile.config.toolScopes?.some((scope) => !isSupportedEmployeeToolScope(scope)))
