@@ -58,6 +58,8 @@
         "src/main.ts",
         "src/preload.ts",
         "src/diff-preload.ts",
+        "src/capture-preload.ts",
+        "src/capture-ui.ts",
         "src/setup.ts",
         "test/**/*.test.ts",
         "test/**/*.e2e.ts"
