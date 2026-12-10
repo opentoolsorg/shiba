@@ -22,7 +22,7 @@ describe("Tailwind 3 space and divide selectors", () => {
     const used = new Set<string>();
     for (const file of sourceFiles(srcDir)) {
       for (const match of readFileSync(file, "utf8").matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*-?(?:space-[xy]-[^\s"'`]+|divide-[^\s"'`]+))/g)) {
-        used.add(match[1]);
+        used.add(match[1]!);
       }
     }
     expect(used.size).toBeGreaterThan(0);
