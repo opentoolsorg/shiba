@@ -2218,7 +2218,7 @@ describe("app Work and Threads routing", () => {
         }));
         return calls;
       };
-      it("opens a team-scoped archived link read-only, asks with the workspace header, and offers no Restore without manage access", async () => {
+      it("opens a team-scoped archived link read-only, asks with the workspace header, and shows no Restore without manage access", async () => {
         const calls = stubMember("chat");
         window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
         render(<App />);
@@ -2228,10 +2228,18 @@ describe("app Work and Threads routing", () => {
         expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
         await waitFor(() => expect(calls.some((call) => call.path.endsWith("/access"))).toBe(true));
         await act(async () => { await Promise.resolve(); });
-        expect((screen.getByRole("button", { name: "Restore employee" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.queryByRole("button", { name: "Restore employee" })).toBeNull();
         const archivedCalls = calls.filter((call) => call.path.includes("archived=true"));
         expect(archivedCalls.length).toBeGreaterThan(0);
         expect(archivedCalls.every((call) => call.workspace === id)).toBe(true);
+      });
+      it("offers Restore on a team-scoped archived link once the access read returns manage", async () => {
+        stubMember("manage");
+        window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=${id}`);
+        render(<App />);
+        await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        const restore = await screen.findByRole("button", { name: "Restore employee" }) as HTMLButtonElement;
+        expect(restore.disabled).toBe(false);
       });
       it("shows only the unavailable state for a personal archived link and never asks for archived records", async () => {
         const calls = stubMember("manage");

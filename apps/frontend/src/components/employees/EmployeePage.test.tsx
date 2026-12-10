@@ -101,6 +101,18 @@ describe("EmployeePage", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/custom-agents/fin-1/restore", expect.objectContaining({ method: "POST" }));
   });
 
+  it.each([["none", false], ["view", false], ["chat", false], ["error", false], ["manage", true]] as const)("offers Restore on an archived team employee only at manage access (%s)", async (level, shown) => {
+    const fetchMock = vi.fn(async () => level === "error" ? Response.json({ error: "Unavailable" }, { status: 503 }) : Response.json({ level, grants: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page employee={{ ...agent, archivedAt: 5 }} workspaceId={teamWorkspace} onRestored={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Restore employee" })).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    if (shown) await screen.findByRole("button", { name: "Restore employee" });
+    expect(Boolean(screen.queryByRole("button", { name: "Restore employee" }))).toBe(shown);
+    expect(screen.getByText(/Archived, read-only/)).toBeTruthy();
+  });
+
   it.each(["view", "chat", "manage", "error"])("gates Edit, Edit avatar and Chat with the access endpoint's %s level", async (level) => {
     vi.stubGlobal("fetch", vi.fn(async () => level === "error" ? Response.json({ error: "Unavailable" }, { status: 503 }) : Response.json({ level, grants: [] })));
     render(<Page employee={agent} workspaceId={teamWorkspace} onChat={vi.fn()} onEdit={vi.fn()} onChanged={vi.fn()} />);
