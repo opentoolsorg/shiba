@@ -4,6 +4,7 @@ import { departmentForRoleTemplate } from "@shiba/shared";
 import { EMPLOYEE_TEMPLATES, employeeRole } from "../../employee-templates";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL, MUTED } from "./employee-styles";
+import { EmployeeInstructions } from "./EmployeeInstructions";
 
 export interface EmployeeProfileSectionProps {
   employee: CustomAgentWire;
@@ -12,6 +13,7 @@ export interface EmployeeProfileSectionProps {
   actorId?: string;
   workspaceId?: string;
   onOpenToolPolicy?: (employeeId: string) => void;
+  onEditInstructions?: () => void;
 }
 
 function ToolPolicyNote({ employeeId, workspaceId, onOpenToolPolicy }: { employeeId: string; workspaceId?: string; onOpenToolPolicy?: (employeeId: string) => void }): JSX.Element {
@@ -20,7 +22,7 @@ function ToolPolicyNote({ employeeId, workspaceId, onOpenToolPolicy }: { employe
   return <button type="button" onClick={() => onOpenToolPolicy(employeeId)} className="inline-flex min-h-11 items-center text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Review employee tool policy</button>;
 }
 
-export function EmployeeProfileSection({ employee, employees = [], actorId, workspaceId, onOpenToolPolicy }: EmployeeProfileSectionProps): JSX.Element {
+export function EmployeeProfileSection({ employee, employees = [], actorId, workspaceId, onOpenToolPolicy, onEditInstructions }: EmployeeProfileSectionProps): JSX.Element {
   const { config } = employee;
   const role = employeeRole(employee.slug, config.roleTemplateId);
   const template = EMPLOYEE_TEMPLATES.find((item) => item.id === role);
@@ -42,10 +44,7 @@ export function EmployeeProfileSection({ employee, employees = [], actorId, work
           {channels.length ? <div><dt className={MUTED}>Channels</dt><dd className="break-all">{channels.map(([channel, value]) => `${channel}: ${value}`).join(" · ")}</dd></div> : null}
           <div className="sm:col-span-2"><dt className={MUTED}>Expected deliverables</dt><dd className="break-all font-mono">{config.expectedDeliverables?.length ? config.expectedDeliverables.join(", ") : "None required"}</dd></div>
         </dl>
-        <div>
-          <h3 className="text-xs font-medium">Instructions</h3>
-          <p className={`mt-1 whitespace-pre-wrap break-words text-sm ${MUTED}`}>{config.instructions}</p>
-        </div>
+        <EmployeeInstructions instructions={config.instructions} version={employee.version} savedAt={employee.updatedAt} onEdit={onEditInstructions} />
         <div>
           <h3 className="text-xs font-medium">How this employee works</h3>
           <dl className={`mt-2 grid gap-2 text-xs leading-relaxed ${MUTED}`}>

@@ -161,6 +161,8 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
+import { useEmployeeStatusReader } from "./employee-status";
+import type { ThreadRunState } from "./components/AgentThreadList";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
@@ -2868,6 +2870,22 @@ export function App(): React.JSX.Element {
       return changed ? next : current;
     });
   }, [pendingApprovals]);
+  const employeeThreadStates = useMemo<Record<string, ThreadRunState>>(
+    () => ({
+      [selectedSessionId]: chatInFlight ? "working" : pendingApprovals.length > 0 ? "waiting" : "idle",
+    }),
+    [selectedSessionId, chatInFlight, pendingApprovals.length],
+  );
+  const employeeStatusFor = useEmployeeStatusReader({
+    teamScope: Boolean(teamWorkspaceId),
+    threads: visibleWebSessions,
+    threadsLoaded: sessionsLoaded,
+    threadsAvailable: sessionApiAvailable,
+    threadStates: employeeThreadStates,
+    tasks: sharedWork.tasks,
+    tasksLoading: sharedWork.loading,
+    tasksFailed: Boolean(sharedWork.error),
+  });
 
   // One synchronous guard per approvalId: duplicate clicks are inert, and the
   // guard clears when the part leaves "waiting-approval".
@@ -4968,14 +4986,7 @@ export function App(): React.JSX.Element {
             : undefined
         }
         // Only the open thread has a live stream; the rest fall back to stored session metadata.
-        threadStates={{
-          [selectedSessionId]:
-            chatInFlight
-              ? "working"
-              : pendingApprovals.length > 0
-                ? "waiting"
-                : "idle",
-        }}
+        threadStates={employeeThreadStates}
         ownerName={orchestratorName ?? undefined}
         workspaceName={teamWorkspace?.name}
         loading={customAgentsLoading}
@@ -7229,6 +7240,7 @@ export function App(): React.JSX.Element {
                       employee={employeeLinkTarget.employee}
                       employees={customAgentRecords}
                       section={employeeSection}
+                      status={employeeStatusFor(employeeLinkTarget.employee)}
                       actorId={orchestratorName ?? undefined}
                       workspaceId={teamWorkspaceId || undefined}
                       onBack={() => employeeRoute.close()}
@@ -7302,6 +7314,7 @@ export function App(): React.JSX.Element {
                   <CustomAgentsView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
                     onOpenEmployee={(employee) => employeeRoute.open(employee.id)}
+                    statusFor={employeeStatusFor}
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}

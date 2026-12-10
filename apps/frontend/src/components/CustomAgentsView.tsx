@@ -22,9 +22,11 @@ import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
+import type { EmployeeStatus } from "../agent-status";
 import { employeeLinkHref } from "../employee-links";
 import { isPlainClick } from "../employee-tool-policy-link";
 import { AUTOMATION_APPROVAL, INTERACTIVE_APPROVAL } from "./employees/employee-styles";
+import { EmployeeStatusChip } from "./employees/EmployeeStatusChip";
 
 const FIELD =
   "bg-[var(--panel)] border border-[var(--border-1)] rounded-[var(--radius-button)] text-[var(--fg)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--accent-border)] focus:ring-1 focus:ring-[color-mix(in_oklch,var(--primary)_40%,transparent)] placeholder-[var(--muted-foreground-3)]/60 transition-colors w-full";
@@ -90,6 +92,8 @@ export interface CustomAgentWire {
   slug: string;
   version: number;
   archivedAt?: number;
+  /** When the current version was saved; absent on records from an older server. */
+  updatedAt?: number;
   config: CustomAgentConfig;
 }
 
@@ -171,6 +175,8 @@ export interface CustomAgentsViewProps {
   onOpenToolPolicy?: (employeeId?: string) => void;
   /** Opens the employee page; the name and Open link to it. */
   onOpenEmployee?: (employee: CustomAgentWire) => void;
+  /** Status read from the one owner; the roster only shows it. */
+  statusFor?: (employee: CustomAgentWire) => EmployeeStatus;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -192,6 +198,7 @@ function ScopedCustomAgentsView({
   onOpenThread,
   onOpenToolPolicy,
   onOpenEmployee,
+  statusFor,
   sidebarCollapsed,
   onToggleSidebar,
   connections = [],
@@ -1223,7 +1230,9 @@ function ScopedCustomAgentsView({
                                   </Menu>
                                 </div>
                                 <p className="line-clamp-2 text-[13px] leading-relaxed text-[var(--muted-foreground-1)]">{summary}</p>
-                                {onOpenThread && !threadsLoading && !threadsUnavailable ? (
+                                {statusFor ? (
+                                  <div><EmployeeStatusChip status={statusFor(agent)} /></div>
+                                ) : onOpenThread && !threadsLoading && !threadsUnavailable ? (
                                   <p className="text-[12px] text-[var(--muted-foreground-3)]">{lastThread ? `Last chat ${formatTimeAgo(lastThread.updatedAt)}` : "No chats yet"}</p>
                                 ) : null}
                                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
