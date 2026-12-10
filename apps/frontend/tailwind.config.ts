@@ -1,26 +1,11 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Config } from "tailwindcss";
 
-const root = dirname(fileURLToPath(import.meta.url));
-
 export default {
-  future: {
-    // Prevent persistent :hover styles after taps on touchscreens.
-    hoverOnlyWhenSupported: true,
-  },
-  // Class strategy so  variants follow the in-app next-themes toggle
+  // Class strategy so dark: variants follow the in-app next-themes toggle
   // (html.dark), not the OS prefers-color-scheme.
   darkMode: "class",
-  content: [
-    resolve(root, "src/**/*.{js,ts,jsx,tsx,html}"),
-    resolve(root, "../web/src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}"),
-  ],
   theme: {
     extend: {
-      screens: {
-        touch: { raw: "(pointer: coarse)" },
-      },
       spacing: {
         rail: 'var(--shiba-rail-w)',
         context: 'var(--shiba-context-w)',

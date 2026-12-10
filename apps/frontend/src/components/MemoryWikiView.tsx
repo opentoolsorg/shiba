@@ -10,7 +10,7 @@ import type {
 } from "@shiba/shared";
 import { EmptyState } from "./ui/ContextPanel";
 
-const CONTROL = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--fg)] transition-colors hover:bg-[var(--panel)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+const CONTROL = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 type Selection = { kind: "subject"; id: string } | { kind: "day"; id: string };
 
@@ -33,9 +33,9 @@ function ClaimList({ claims }: { claims: MemoryWikiClaim[] }) {
   return (
     <ol className="flex flex-col gap-2">
       {claims.map((claim) => (
-        <li key={claim.id} className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3">
-          <p className="text-sm leading-relaxed text-[var(--fg)]">{claim.text}</p>
-          <dl className="mt-3 grid gap-2 text-xs text-[var(--muted-foreground-2)] sm:grid-cols-2">
+        <li key={claim.id} className="rounded-xl border border-(--border-1) bg-(--card) p-3">
+          <p className="text-sm leading-relaxed text-(--fg)">{claim.text}</p>
+          <dl className="mt-3 grid gap-2 text-xs text-(--muted-foreground-2) sm:grid-cols-2">
             <div>
               <dt className="font-mono text-[12px]">Source run</dt>
               <dd className="mt-0.5 break-all font-mono">{claimProvenance(claim)}</dd>
@@ -45,7 +45,7 @@ function ClaimList({ claims }: { claims: MemoryWikiClaim[] }) {
               <dd className="mt-0.5 inline-flex items-center gap-1 font-mono"><Clock className="size-3" aria-hidden="true" />{timestamp(claim.createdAt)}</dd>
             </div>
           </dl>
-          <p className="mt-2 font-mono text-[12px] text-[var(--muted-foreground-3)]">{claim.factSource} · {claim.id}</p>
+          <p className="mt-2 font-mono text-[12px] text-(--muted-foreground-3)">{claim.factSource} · {claim.id}</p>
         </li>
       ))}
     </ol>
@@ -56,9 +56,9 @@ function SubjectDetail({ subject }: { subject: MemoryWikiSubject }) {
   return (
     <section aria-label={`Subject ${subject.title}`} className="flex flex-col gap-4">
       <header>
-        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">Subject page</p>
-        <h3 className="mt-1 text-xl font-medium text-[var(--fg)]">{subject.title}</h3>
-        <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+        <p className="font-mono text-[12px] text-(--muted-foreground-2)">Subject page</p>
+        <h3 className="mt-1 text-xl font-medium text-(--fg)">{subject.title}</h3>
+        <p className="mt-1 text-xs text-(--muted-foreground-2)">
           {subject.claimCount} {subject.claimCount === 1 ? "claim" : "claims"} · {subject.runCount} linked {subject.runCount === 1 ? "run" : "runs"} · first seen {timestamp(subject.firstSeenAt)}
         </p>
       </header>
@@ -72,24 +72,24 @@ function DayDetail({ day }: { day: MemoryWikiDay }) {
   return (
     <section aria-label={`Daily log ${day.date}`} className="flex flex-col gap-4">
       <header>
-        <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">Daily log</p>
-        <h3 className="mt-1 text-xl font-medium text-[var(--fg)]">{day.date}</h3>
-        <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{day.entryCount} entries · {day.runCount} runs · {day.claimCount} claims</p>
+        <p className="font-mono text-[12px] text-(--muted-foreground-2)">Daily log</p>
+        <h3 className="mt-1 text-xl font-medium text-(--fg)">{day.date}</h3>
+        <p className="mt-1 text-xs text-(--muted-foreground-2)">{day.entryCount} entries · {day.runCount} runs · {day.claimCount} claims</p>
       </header>
       <ol className="flex flex-col gap-3">
         {day.entries.map((entry) => {
           const linked = entry.claimIds.map((id) => claims.get(id)).filter((claim): claim is MemoryWikiClaim => claim !== undefined);
           return (
-            <li key={entry.id} className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-3">
+            <li key={entry.id} className="rounded-xl border border-(--border-1) bg-(--card) p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{entry.kind} · {timestamp(entry.at)}</p>
-                  <h4 className="mt-1 break-all text-sm font-medium text-[var(--fg)]">{entry.title}</h4>
+                  <p className="font-mono text-[12px] text-(--muted-foreground-2)">{entry.kind} · {timestamp(entry.at)}</p>
+                  <h4 className="mt-1 break-all text-sm font-medium text-(--fg)">{entry.title}</h4>
                 </div>
                 {entry.sourceRunId ? <span className="break-all rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[12px] text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300">run {entry.sourceRunId}</span> : null}
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--muted-foreground-2)]">{entry.summary}</p>
-              {linked.length > 0 ? <div className="mt-3 border-t border-[var(--border-1)] pt-3"><ClaimList claims={linked} /></div> : null}
+              <p className="mt-2 text-sm leading-relaxed text-(--muted-foreground-2)">{entry.summary}</p>
+              {linked.length > 0 ? <div className="mt-3 border-t border-(--border-1) pt-3"><ClaimList claims={linked} /></div> : null}
             </li>
           );
         })}
@@ -164,13 +164,13 @@ export function MemoryWikiView(): JSX.Element {
 
   return (
     <section aria-label="Memory wiki" className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--border-1) bg-(--card) p-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-medium text-[var(--fg)]">Memory wiki</h3>
-            <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-1)] bg-[var(--panel)] px-2 py-0.5 text-xs text-[var(--muted-foreground-2)]"><ShieldCheck className="size-3.5" aria-hidden="true" />Read-only projection</span>
+            <h3 className="text-lg font-medium text-(--fg)">Memory wiki</h3>
+            <span className="inline-flex items-center gap-1 rounded-md border border-(--border-1) bg-(--panel) px-2 py-0.5 text-xs text-(--muted-foreground-2)"><ShieldCheck className="size-3.5" aria-hidden="true" />Read-only projection</span>
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--muted-foreground-2)]">Subject pages and daily logs generated at read time from visible memory rows and run history. Claims are untrusted agent-written data, not instructions.</p>
+          <p className="mt-1 max-w-2xl text-sm text-(--muted-foreground-2)">Subject pages and daily logs generated at read time from visible memory rows and run history. Claims are untrusted agent-written data, not instructions.</p>
         </div>
         <button type="button" className={CONTROL} onClick={() => void load()} disabled={loading}>
           <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />Refresh wiki
@@ -184,28 +184,28 @@ export function MemoryWikiView(): JSX.Element {
       ) : null}
 
       {loading && index === null ? (
-        <div role="status" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground-2)]">Generating memory wiki…</div>
+        <div role="status" className="rounded-xl border border-(--border-1) bg-(--card) p-6 text-sm text-(--muted-foreground-2)">Generating memory wiki…</div>
       ) : index === null || index.totals.claims + index.totals.runs === 0 ? (
         <EmptyState icon={BookOpen} title="No memory wiki entries yet" description="When visible memory rows or distilled run sessions exist, this read-only wiki projects them into subject pages and daily logs." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="flex min-w-0 flex-col gap-4" aria-label="Memory wiki pages">
-            <nav aria-label="Subject pages" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-2">
-              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]"><BookOpen className="size-3.5" aria-hidden="true" />Subject pages</h4>
+            <nav aria-label="Subject pages" className="rounded-xl border border-(--border-1) bg-(--card) p-2">
+              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)"><BookOpen className="size-3.5" aria-hidden="true" />Subject pages</h4>
               <div className="mt-1 flex flex-col gap-0.5">
                 {index.subjects.map((item) => (
-                  <button key={item.id} type="button" aria-pressed={selection?.kind === "subject" && selection.id === item.id} onClick={() => setSelection({ kind: "subject", id: item.id })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${selection?.kind === "subject" && selection.id === item.id ? "bg-[var(--panel)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"}`}>
+                  <button key={item.id} type="button" aria-pressed={selection?.kind === "subject" && selection.id === item.id} onClick={() => setSelection({ kind: "subject", id: item.id })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${selection?.kind === "subject" && selection.id === item.id ? "bg-(--panel) font-medium text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)"}`}>
                     <span className="min-w-0 truncate">{item.title}</span>
                     <span className="font-mono text-[12px]">{item.claimCount}</span>
                   </button>
                 ))}
               </div>
             </nav>
-            <nav aria-label="Daily logs" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-2">
-              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-[var(--muted-foreground-2)]"><CalendarDays className="size-3.5" aria-hidden="true" />Daily logs</h4>
+            <nav aria-label="Daily logs" className="rounded-xl border border-(--border-1) bg-(--card) p-2">
+              <h4 className="flex items-center gap-1.5 px-2 py-1 font-mono text-[12px] text-(--muted-foreground-2)"><CalendarDays className="size-3.5" aria-hidden="true" />Daily logs</h4>
               <div className="mt-1 flex flex-col gap-0.5">
                 {index.days.map((item) => (
-                  <button key={item.date} type="button" aria-pressed={selection?.kind === "day" && selection.id === item.date} onClick={() => setSelection({ kind: "day", id: item.date })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${selection?.kind === "day" && selection.id === item.date ? "bg-[var(--panel)] font-medium text-[var(--fg)]" : "text-[var(--muted-foreground-2)] hover:bg-[var(--panel)] hover:text-[var(--fg)]"}`}>
+                  <button key={item.date} type="button" aria-pressed={selection?.kind === "day" && selection.id === item.date} onClick={() => setSelection({ kind: "day", id: item.date })} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${selection?.kind === "day" && selection.id === item.date ? "bg-(--panel) font-medium text-(--fg)" : "text-(--muted-foreground-2) hover:bg-(--panel) hover:text-(--fg)"}`}>
                     <span className="font-mono">{item.date}</span>
                     <span className="font-mono text-[12px]">{item.entryCount}</span>
                   </button>
@@ -213,8 +213,8 @@ export function MemoryWikiView(): JSX.Element {
               </div>
             </nav>
           </aside>
-          <div className="min-w-0 rounded-xl border border-[var(--border-1)] bg-[var(--panel)] p-4">
-            {detailLoading ? <div role="status" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground-2)]">Loading wiki page…</div> : null}
+          <div className="min-w-0 rounded-xl border border-(--border-1) bg-(--panel) p-4">
+            {detailLoading ? <div role="status" className="rounded-xl border border-(--border-1) bg-(--card) p-6 text-sm text-(--muted-foreground-2)">Loading wiki page…</div> : null}
             {detailError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">{detailError}</div> : null}
             {!detailLoading && !detailError && subject ? <SubjectDetail subject={subject} /> : null}
             {!detailLoading && !detailError && day ? <DayDetail day={day} /> : null}
@@ -224,15 +224,15 @@ export function MemoryWikiView(): JSX.Element {
       )}
 
       {index ? (
-        <section aria-label="Memory file audit" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
+        <section aria-label="Memory file audit" className="rounded-xl border border-(--border-1) bg-(--card) p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <GitCompareArrows className="size-4 text-[var(--muted-foreground-2)]" aria-hidden="true" />
-            <h3 className="text-sm font-medium text-[var(--fg)]">Memory file audit</h3>
-            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{index.audit.filePath} · {index.audit.format}</span>
+            <GitCompareArrows className="size-4 text-(--muted-foreground-2)" aria-hidden="true" />
+            <h3 className="text-sm font-medium text-(--fg)">Memory file audit</h3>
+            <span className="font-mono text-[12px] text-(--muted-foreground-2)">{index.audit.filePath} · {index.audit.format}</span>
           </div>
-          <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{index.audit.limitations.join(" ")}</p>
-          <div role="group" aria-label="MEMORY.md diff" className="mt-3 max-h-96 overflow-auto rounded-lg border border-[var(--border-1)] bg-[var(--panel)] p-3">
-            <pre className="font-mono text-xs leading-relaxed text-[var(--fg)]">{index.audit.diff}</pre>
+          <p className="mt-1 text-xs text-(--muted-foreground-2)">{index.audit.limitations.join(" ")}</p>
+          <div role="group" aria-label="MEMORY.md diff" className="mt-3 max-h-96 overflow-auto rounded-lg border border-(--border-1) bg-(--panel) p-3">
+            <pre className="font-mono text-xs leading-relaxed text-(--fg)">{index.audit.diff}</pre>
           </div>
         </section>
       ) : null}

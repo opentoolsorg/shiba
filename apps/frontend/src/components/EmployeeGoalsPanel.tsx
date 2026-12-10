@@ -14,11 +14,11 @@ import { StoredApprovalCard } from "./WorkspacePanel";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction } from "../state/approvals";
 import { confirmAction } from "./ui/ConfirmDialog";
 
-const MUTED = "text-[var(--muted-foreground-2)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
-const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--accent-border)] bg-[var(--primary)] px-4 text-xs font-medium text-[var(--primary-text)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
-const INPUT = "min-h-11 w-full rounded-button border border-[var(--border-1)] bg-[var(--bg)] px-3 text-sm text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const CARD = "rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-3";
+const MUTED = "text-(--muted-foreground-2)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-button border border-(--accent-border) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) hover:opacity-90 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
+const INPUT = "min-h-11 w-full rounded-button border border-(--border-1) bg-(--bg) px-3 text-sm text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const CARD = "rounded-lg border border-(--border-1) bg-(--card) p-3";
 
 type LoadState = "loading" | "error" | "ready";
 type DetailResponse = EmployeeGoalDetail & { error?: string };
@@ -60,9 +60,9 @@ function laneLabel(kind: EmployeeGoalExecutionLaneKind): string {
 }
 
 function readinessClass(state: string): string {
-  if (state === "ready") return "text-[var(--text-link)]";
-  if (state === "blocked") return "text-[var(--danger-fg)]";
-  return "text-[var(--orange)]";
+  if (state === "ready") return "text-(--text-link)";
+  if (state === "blocked") return "text-(--danger-fg)";
+  return "text-(--orange)";
 }
 
 function linkText(link: EmployeeGoalDetail["links"][number]): string {
@@ -296,18 +296,18 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     detail.readiness.state === "ready" && detail.currentPlan.plan.executionLaneKind === "artifact-workspace";
   return <div className="flex flex-col gap-4">
     <p className={`text-xs ${MUTED}`}>Goals record ownership, plan history, and linked execution evidence. Requesting execution freezes the plan into a normal approval card; no sandbox starts until a human approves that card.</p>
-    {error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">{error}</p> : null}
+    {error ? <p role="alert" className="text-xs text-(--danger-fg)">{error}</p> : null}
 
     <form aria-label="Create employee goal" onSubmit={createGoal} className={`${CARD} grid gap-3`}>
-      <h3 className="text-sm font-semibold text-[var(--fg)]">Create a planning goal</h3>
-      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Outcome
+      <h3 className="text-sm font-semibold text-(--fg)">Create a planning goal</h3>
+      <label className="grid gap-1 text-xs font-medium text-(--fg)">Outcome
         <textarea className={`${INPUT} min-h-20 py-2`} value={outcome} onChange={(event) => setOutcome(event.target.value)} maxLength={2000} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Deliverable paths
+        <label className="grid gap-1 text-xs font-medium text-(--fg)">Deliverable paths
           <input className={INPUT} value={paths} onChange={(event) => setPaths(event.target.value)} placeholder="research/report.md, research/sources.json" />
         </label>
-        <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Execution lane
+        <label className="grid gap-1 text-xs font-medium text-(--fg)">Execution lane
           <select className={INPUT} value={newLane} onChange={(event) => setNewLane(event.target.value as EmployeeGoalExecutionLaneKind)}>
             <option value="repository">Repository evidence</option>
             <option value="artifact-workspace">Workspace files</option>
@@ -315,13 +315,13 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
           </select>
         </label>
       </div>
-      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Material or source reference
+      <label className="grid gap-1 text-xs font-medium text-(--fg)">Material or source reference
         <input className={INPUT} value={material} onChange={(event) => setMaterial(event.target.value)} placeholder="Optional note, file, or fact reference" />
       </label>
-      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Success criterion
+      <label className="grid gap-1 text-xs font-medium text-(--fg)">Success criterion
         <input className={INPUT} value={criterion} onChange={(event) => setCriterion(event.target.value)} placeholder="How a human will know the result is acceptable" />
       </label>
-      <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Initial plan summary
+      <label className="grid gap-1 text-xs font-medium text-(--fg)">Initial plan summary
         <textarea className={`${INPUT} min-h-20 py-2`} value={newPlan} onChange={(event) => setNewPlan(event.target.value)} maxLength={4000} />
       </label>
       <div><button type="submit" className={PRIMARY} disabled={busy}>Save planning goal</button></div>
@@ -329,12 +329,12 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
 
     <section aria-label="Existing goals" className="grid gap-3 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
       <div className={`${CARD} flex flex-col gap-2`}>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Goals for {employee.config.name}</h3>
+        <h3 className="text-sm font-semibold text-(--fg)">Goals for {employee.config.name}</h3>
         {listState === "loading" ? <p className={`text-xs ${MUTED}`}>Loading goals…</p> : null}
         {listState !== "loading" && items.length === 0 ? <p className={`text-xs ${MUTED}`}>No planning goals yet.</p> : null}
         {items.map((item) => <button key={item.goal.goalId} type="button" onClick={() => setSelectedGoalId(item.goal.goalId)}
-          className={`min-h-11 rounded-button border px-3 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${selectedGoalId === item.goal.goalId ? "border-[var(--accent-border)] bg-[var(--primary-soft)]" : "border-[var(--border-1)] bg-[var(--bg)]"}`}>
-          <span className="block truncate font-medium text-[var(--fg)]">{item.goal.outcome}</span>
+          className={`min-h-11 rounded-button border px-3 text-left text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${selectedGoalId === item.goal.goalId ? "border-(--accent-border) bg-(--primary-soft)" : "border-(--border-1) bg-(--bg)"}`}>
+          <span className="block truncate font-medium text-(--fg)">{item.goal.outcome}</span>
           <span className={`mt-1 block ${readinessClass(item.readiness.state)}`}>{item.goal.state} · readiness {item.readiness.state}</span>
         </button>)}
       </div>
@@ -345,42 +345,42 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
         {detail ? <>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="break-words text-sm font-semibold text-[var(--fg)]">{detail.goal.outcome}</h3>
+              <h3 className="wrap-break-word text-sm font-semibold text-(--fg)">{detail.goal.outcome}</h3>
               <p className={`mt-1 text-xs ${MUTED}`}>Owner {detail.goal.ownerUserId} · lead {employee.config.name} pinned at profile v{detail.goal.leadEmployeeVersion} · goal revision {detail.goal.revision}</p>
             </div>
             <div className="text-right text-xs">
-              <p className="font-medium text-[var(--fg)]">{detail.goal.state}</p>
+              <p className="font-medium text-(--fg)">{detail.goal.state}</p>
               <p className={readinessClass(detail.readiness.state)}>readiness {detail.readiness.state}</p>
             </div>
           </div>
 
           <section aria-label="Readiness reasons" className="grid gap-1">
-            <h4 className="text-xs font-semibold text-[var(--fg)]">Honest readiness</h4>
+            <h4 className="text-xs font-semibold text-(--fg)">Honest readiness</h4>
             {detail.readiness.reasons.length === 0 ? <p className={`text-xs ${MUTED}`}>Planning inputs check out. This is not live inference evidence and does not authorize execution.</p>
               : <ul className="grid gap-1 text-xs">{detail.readiness.reasons.map((reason) => <li key={`${reason.code}:${reason.capabilityId ?? ""}:${reason.resourceId ?? ""}:${reason.message}`} className={readinessClass(reason.severity)}>{reason.message}</li>)}</ul>}
           </section>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <section aria-label="Goal materials">
-              <h4 className="text-xs font-semibold text-[var(--fg)]">Materials</h4>
-              {detail.goal.materials.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.goal.materials.map((source) => <li key={source.id} className="break-words"><span className="font-mono">{source.kind}:{source.id}</span> {source.label ?? source.reference}</li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No materials recorded.</p>}
+              <h4 className="text-xs font-semibold text-(--fg)">Materials</h4>
+              {detail.goal.materials.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.goal.materials.map((source) => <li key={source.id} className="wrap-break-word"><span className="font-mono">{source.kind}:{source.id}</span> {source.label ?? source.reference}</li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No materials recorded.</p>}
             </section>
             <section aria-label="Goal success criteria">
-              <h4 className="text-xs font-semibold text-[var(--fg)]">Success criteria</h4>
+              <h4 className="text-xs font-semibold text-(--fg)">Success criteria</h4>
               {detail.goal.successCriteria.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.goal.successCriteria.map((item) => <li key={item.id}>{item.description} <span className={MUTED}>({item.verification})</span></li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No success criteria recorded.</p>}
             </section>
           </div>
 
           <section aria-label="Deliverable contract">
-            <h4 className="text-xs font-semibold text-[var(--fg)]">Deliverables and limits</h4>
+            <h4 className="text-xs font-semibold text-(--fg)">Deliverables and limits</h4>
             <p className="mt-1 break-all font-mono text-xs">{detail.goal.deliverableContract.requiredPaths.join(", ")}</p>
             <p className={`mt-1 text-xs ${MUTED}`}>Lane {laneLabel(detail.currentPlan.plan.executionLaneKind)}{detail.goal.executionLimits.maxRuntimeMinutes ? ` · max ${detail.goal.executionLimits.maxRuntimeMinutes} minutes` : ""}{detail.goal.executionLimits.maxCostUnits ? ` · max ${detail.goal.executionLimits.maxCostUnits} cost units` : ""}</p>
           </section>
 
-          <section aria-label="Goal execution" className="grid gap-2 border-t border-[var(--border-1)] pt-3">
+          <section aria-label="Goal execution" className="grid gap-2 border-t border-(--border-1) pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="text-xs font-semibold text-[var(--fg)]">Execution</h4>
+                <h4 className="text-xs font-semibold text-(--fg)">Execution</h4>
                 <p className={`mt-1 text-xs ${MUTED}`}>The approval card is the authority boundary. This panel only requests it and projects linked run evidence.</p>
               </div>
               {executable ? <button type="button" className={PRIMARY} disabled={busy} onClick={executeGoal}>Request approval to execute</button> : null}
@@ -388,7 +388,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
             {workspaceId !== undefined ? <p className={`text-xs ${MUTED}`}>Team goal execution is not available in this slice; use an approved shared-room handoff.</p> : null}
             {!workspaceId && detail.currentPlan.plan.executionLaneKind !== "artifact-workspace" ? <p className={`text-xs ${MUTED}`}>Only workspace-file goal execution is implemented here; other lanes remain explicit non-goals.</p> : null}
             {detail.execution ? <>
-              <p className="text-xs text-[var(--fg)]">Execution state: <span className="font-medium">{detail.execution.state}</span>{detail.execution.runStatus ? ` · run ${detail.execution.runStatus}` : ""}</p>
+              <p className="text-xs text-(--fg)">Execution state: <span className="font-medium">{detail.execution.state}</span>{detail.execution.runStatus ? ` · run ${detail.execution.runStatus}` : ""}</p>
               {detail.execution.state === "approval_pending" && goalApproval ? <StoredApprovalCard
                 approval={goalApproval}
                 decided={goalApprovalDecision !== undefined}
@@ -397,10 +397,10 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 conflict={goalApprovals.decisions.conflicts[goalApproval.approvalId] ?? null}
                 onClaimChoice={(choice) => void decideGoalApproval(goalApproval, choice !== "cancel", choice)}
               /> : null}
-              {detail.execution.state === "approval_pending" && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-[var(--danger-fg)]">Approvals are unavailable: {goalApprovals.error}</p> : null}
+              {detail.execution.state === "approval_pending" && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-(--danger-fg)">Approvals are unavailable: {goalApprovals.error}</p> : null}
               {detail.execution.state === "approval_pending" && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
               {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}
-              {detail.execution.error ? <p className="text-xs text-[var(--danger-fg)]">{detail.execution.error}</p> : null}
+              {detail.execution.error ? <p className="text-xs text-(--danger-fg)">{detail.execution.error}</p> : null}
               {detail.execution.state === "failed" ? <RunFailureDetails detail={detail.execution.errorDetail} reason={detail.execution.error} /> : null}
               <RunDeliverables
                 runId={detail.execution.runId}
@@ -413,12 +413,12 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
             {workspaceId === undefined ? <GoalDeliverableVersions key={detail.goal.goalId} goalId={detail.goal.goalId} refreshKey={refresh} /> : null}
           </section>
 
-          <form aria-label="Edit immutable plan before execution" onSubmit={savePlan} className="grid gap-3 border-t border-[var(--border-1)] pt-3">
-            <h4 className="text-xs font-semibold text-[var(--fg)]">Current plan v{detail.goal.currentPlanVersion}</h4>
-            <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Plan summary
+          <form aria-label="Edit immutable plan before execution" onSubmit={savePlan} className="grid gap-3 border-t border-(--border-1) pt-3">
+            <h4 className="text-xs font-semibold text-(--fg)">Current plan v{detail.goal.currentPlanVersion}</h4>
+            <label className="grid gap-1 text-xs font-medium text-(--fg)">Plan summary
               <textarea className={`${INPUT} min-h-20 py-2`} value={editSummary} onChange={(event) => setEditSummary(event.target.value)} maxLength={4000} disabled={!editable || busy} />
             </label>
-            <label className="grid gap-1 text-xs font-medium text-[var(--fg)]">Execution lane
+            <label className="grid gap-1 text-xs font-medium text-(--fg)">Execution lane
               <select className={INPUT} value={editLane} onChange={(event) => setEditLane(event.target.value as EmployeeGoalExecutionLaneKind)} disabled={!editable || busy}>
                 <option value="repository">Repository evidence</option>
                 <option value="artifact-workspace">Workspace files</option>
@@ -434,11 +434,11 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
 
           <div className="grid gap-3 sm:grid-cols-2">
             <section aria-label="Linked existing work">
-              <h4 className="text-xs font-semibold text-[var(--fg)]">Linked work and lineage</h4>
+              <h4 className="text-xs font-semibold text-(--fg)">Linked work and lineage</h4>
               {detail.links.length ? <ul className="mt-1 grid gap-1 text-xs">{detail.links.map((link) => <li key={link.linkId} className="break-all">{linkText(link)}</li>)}</ul> : <p className={`mt-1 text-xs ${MUTED}`}>No approvals, runs, handoffs, or lineage links are recorded.</p>}
             </section>
             <section aria-label="Immutable plan history">
-              <h4 className="text-xs font-semibold text-[var(--fg)]">Immutable plan history</h4>
+              <h4 className="text-xs font-semibold text-(--fg)">Immutable plan history</h4>
               <ol className="mt-1 grid gap-1 text-xs">{detail.planVersions.map((version) => <li key={version.version}>v{version.version} · {new Date(version.createdAt).toLocaleString()} · {version.plan.summary}</li>)}</ol>
             </section>
           </div>

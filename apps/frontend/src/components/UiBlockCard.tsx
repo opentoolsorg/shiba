@@ -11,8 +11,8 @@ export interface UiBlockCardProps {
   sessionId?: string;
 }
 
-const buttonClass = "min-h-9 rounded border border-[var(--border-1)] px-3 py-1 text-sm disabled:opacity-50";
-const inputClass = "rounded border border-[var(--border-1)] bg-[var(--bg)] px-2 py-1 text-sm";
+const buttonClass = "min-h-9 rounded border border-(--border-1) px-3 py-1 text-sm disabled:opacity-50";
+const inputClass = "rounded border border-(--border-1) bg-(--bg) px-2 py-1 text-sm";
 
 export function UiBlockCard(props: UiBlockCardProps) {
   const candidate = props.block as Partial<UiBlock> | null;
@@ -85,7 +85,7 @@ function InteractiveUiBlockCard({ runId, block, fallbackText, status = "pending"
 
   const validChoice = block.type !== "choice" || (selected.length >= (block.minSelections ?? 1) && selected.length <= (block.maxSelections ?? (block.multiple ? block.options.length : 1)));
   return (
-    <section aria-label="Question" className="my-3 rounded border border-[var(--border-1)] bg-[var(--panel)] p-4 text-[var(--fg)]">
+    <section aria-label="Question" className="my-3 rounded border border-(--border-1) bg-(--panel) p-4 text-(--fg)">
       {block.title ? <h3 className="font-semibold">{block.title}</h3> : null}
       <p className="mb-3 whitespace-pre-wrap text-sm">{block.prompt}</p>
       <fieldset disabled={disabled || Boolean(staged)} className="flex flex-col gap-3">
@@ -122,7 +122,7 @@ function InteractiveUiBlockCard({ runId, block, fallbackText, status = "pending"
         <button className={buttonClass} type="button" onClick={() => void submit(staged)}>Confirm destructive answer</button>
         <button className={buttonClass} type="button" onClick={() => setStaged(null)}>Go back</button>
       </div> : null}
-      {error ? <p role="alert" className="mt-2 text-sm text-[var(--destructive)]">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-sm text-(--destructive)">{error}</p> : null}
       {recorded ? <p role="status" className="mt-3 whitespace-pre-wrap text-sm">Answered: {answerText(block, recorded)}</p> : status === "cancelled" ? <p role="status">Question cancelled.</p> : status === "answered" ? <p role="status">Answer recorded.</p> : null}
       <details className="mt-3 text-xs"><summary>Plain-text question</summary><pre className="whitespace-pre-wrap">{fallbackText}</pre></details>
     </section>

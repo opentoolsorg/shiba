@@ -56,34 +56,34 @@ export function SharingSettings({ workspaceId }: { workspaceId?: string }): JSX.
 
   if (!workspaceId)
     return (
-      <p className="text-sm text-[var(--muted-foreground-2)]">
+      <p className="text-sm text-(--muted-foreground-2)">
         Select a team workspace to edit sharing policy.
       </p>
     );
   if (loading) return <SkeletonLines rows={3} />;
   if (error) return <LoadErrorState message={error} onRetry={() => void load()} />;
   if (!policy)
-    return <p className="text-sm text-[var(--muted-foreground-2)]">Policy unavailable.</p>;
+    return <p className="text-sm text-(--muted-foreground-2)">Policy unavailable.</p>;
 
   return (
     <section className="flex flex-col gap-3 text-sm">
-      <label className="flex items-center justify-between rounded-lg border border-[var(--border-1)] px-4 py-3">
+      <label className="flex items-center justify-between rounded-lg border border-(--border-1) px-4 py-3">
         <span>Public share links</span>
         <button
           type="button"
           disabled={busy}
-          className="text-xs font-semibold text-[var(--text-link)]"
+          className="text-xs font-semibold text-(--text-link)"
           onClick={() => void toggle("publicLinksAllowed")}
         >
           {policy.publicLinksAllowed ? "On" : "Off"}
         </button>
       </label>
-      <label className="flex items-center justify-between rounded-lg border border-[var(--border-1)] px-4 py-3">
+      <label className="flex items-center justify-between rounded-lg border border-(--border-1) px-4 py-3">
         <span>Guest invites</span>
         <button
           type="button"
           disabled={busy}
-          className="text-xs font-semibold text-[var(--text-link)]"
+          className="text-xs font-semibold text-(--text-link)"
           onClick={() => void toggle("guestInvitesAllowed")}
         >
           {policy.guestInvitesAllowed ? "On" : "Off"}

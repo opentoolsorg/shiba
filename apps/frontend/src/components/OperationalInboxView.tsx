@@ -37,9 +37,9 @@ const SOURCE_LABEL: Record<OperationalInboxSource, string> = {
 };
 
 function tone(item: OperationalInboxItem): string {
-  if (item.severity === "critical") return "text-[var(--destructive)]";
-  if (item.severity === "warning") return "text-[var(--warning-fg)]";
-  return "text-[var(--primary)]";
+  if (item.severity === "critical") return "text-(--destructive)";
+  if (item.severity === "warning") return "text-(--warning-fg)";
+  return "text-(--primary)";
 }
 
 export interface OperationalInboxViewProps {
@@ -108,23 +108,23 @@ export function OperationalInboxView({
   }
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-[var(--background)]" aria-labelledby="operational-inbox-title">
+    <main className="min-h-0 flex-1 overflow-y-auto bg-(--background)" aria-labelledby="operational-inbox-title">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border border-[var(--border-1)] bg-[var(--card)] px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 border border-(--border-1) bg-(--card) px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Inbox className="size-5 shrink-0 text-[var(--muted-foreground-2)]" aria-hidden="true" />
+            <Inbox className="size-5 shrink-0 text-(--muted-foreground-2)" aria-hidden="true" />
             <div className="min-w-0">
-              <h1 id="operational-inbox-title" className="text-lg font-medium text-[var(--fg)]">Operational inbox</h1>
-              <p className="text-sm text-[var(--muted-foreground-2)]">
+              <h1 id="operational-inbox-title" className="text-lg font-medium text-(--fg)">Operational inbox</h1>
+              <p className="text-sm text-(--muted-foreground-2)">
                 Everything waiting, stalled, or orphaned. Actions stay on the owning surface.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {total > 0 ? <span className="border border-[var(--border-1)] px-2 py-1 text-xs text-[var(--muted-foreground-2)]">{total} open</span> : null}
+            {total > 0 ? <span className="border border-(--border-1) px-2 py-1 text-xs text-(--muted-foreground-2)">{total} open</span> : null}
             <button
               type="button"
-              className="flex min-h-11 items-center gap-2 border border-[var(--border-1)] px-3 text-sm text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+              className="flex min-h-11 items-center gap-2 border border-(--border-1) px-3 text-sm text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
               onClick={() => setRefreshToken((value) => value + 1)}
             >
               <RefreshCw className="size-4" aria-hidden="true" /> Refresh
@@ -132,57 +132,57 @@ export function OperationalInboxView({
           </div>
         </header>
 
-        {loading ? <p className="border border-[var(--border-1)] bg-[var(--card)] p-4 text-sm text-[var(--muted-foreground-2)]">Loading operational state…</p> : null}
+        {loading ? <p className="border border-(--border-1) bg-(--card) p-4 text-sm text-(--muted-foreground-2)">Loading operational state…</p> : null}
         {error ? <LoadErrorState message={`Operational inbox unavailable: ${error}`} onRetry={() => setRefreshToken((value) => value + 1)} /> : null}
         {!loading && !error && incomplete ? (
-          <section className="flex items-start gap-3 border border-[var(--warning-fg)] bg-[var(--warning-subtle)] px-4 py-3" aria-label="Incomplete operational data">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" aria-hidden="true" />
+          <section className="flex items-start gap-3 border border-(--warning-fg) bg-(--warning-subtle) px-4 py-3" aria-label="Incomplete operational data">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-(--warning-fg)" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-medium text-[var(--fg)]">Operational data is incomplete</h2>
-              <p className="mt-1 text-sm text-[var(--muted-foreground-2)]">
+              <h2 className="text-sm font-medium text-(--fg)">Operational data is incomplete</h2>
+              <p className="mt-1 text-sm text-(--muted-foreground-2)">
                 Some sources could not be read{incompleteSources ? ` (${incompleteSources})` : ""}. This inbox may be missing work, so do not treat it as a complete all-clear.
               </p>
             </div>
           </section>
         ) : null}
         {!loading && !error && data !== null && total === 0 && !incomplete && !data.truncated ? (
-          <section className="flex flex-col items-center gap-2 border border-[var(--border-1)] bg-[var(--card)] px-4 py-12 text-center">
-            <CheckCircle2 className="size-7 text-[var(--success)]" aria-hidden="true" />
-            <h2 className="text-base font-medium text-[var(--fg)]">Nothing needs triage</h2>
-            <p className="max-w-md text-sm text-[var(--muted-foreground-2)]">No pending approvals, failed automations, stalled delegations, or orphaned work are visible in this scope.</p>
+          <section className="flex flex-col items-center gap-2 border border-(--border-1) bg-(--card) px-4 py-12 text-center">
+            <CheckCircle2 className="size-7 text-(--success)" aria-hidden="true" />
+            <h2 className="text-base font-medium text-(--fg)">Nothing needs triage</h2>
+            <p className="max-w-md text-sm text-(--muted-foreground-2)">No pending approvals, failed automations, stalled delegations, or orphaned work are visible in this scope.</p>
           </section>
         ) : null}
 
         {groups.map((group) => {
           const Icon = KIND_ICON[group.kind];
           return (
-            <section key={group.kind} aria-labelledby={`inbox-${group.kind}`} className="border border-[var(--border-1)] bg-[var(--card)]">
-              <h2 id={`inbox-${group.kind}`} className="flex items-center gap-2 border-b border-[var(--border-1)] px-4 py-2 text-sm font-medium text-[var(--fg)]">
-                <Icon className="size-4 text-[var(--muted-foreground-2)]" aria-hidden="true" />
+            <section key={group.kind} aria-labelledby={`inbox-${group.kind}`} className="border border-(--border-1) bg-(--card)">
+              <h2 id={`inbox-${group.kind}`} className="flex items-center gap-2 border-b border-(--border-1) px-4 py-2 text-sm font-medium text-(--fg)">
+                <Icon className="size-4 text-(--muted-foreground-2)" aria-hidden="true" />
                 {KIND_LABEL[group.kind]}
-                <span className="text-xs font-normal text-[var(--muted-foreground-2)]">{group.items.length}</span>
+                <span className="text-xs font-normal text-(--muted-foreground-2)">{group.items.length}</span>
               </h2>
-              <div className="divide-y divide-[var(--border-1)]">
+              <div className="divide-y divide-(--border-1)">
                 {group.items.map((item) => (
                   <details key={item.id} className="group">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 text-left hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) [&::-webkit-details-marker]:hidden">
                       <span className={`size-2 shrink-0 rounded-full bg-current ${tone(item)}`} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-[var(--fg)]">{item.title}</span>
-                        <span className="mt-0.5 block text-xs text-[var(--muted-foreground-2)]">{item.state} · {formatTimeAgo(item.updatedAt)}</span>
+                        <span className="block truncate text-sm text-(--fg)">{item.title}</span>
+                        <span className="mt-0.5 block text-xs text-(--muted-foreground-2)">{item.state} · {formatTimeAgo(item.updatedAt)}</span>
                       </span>
                       <button
                         type="button"
                         aria-label={`Open owning surface for ${item.title}`}
-                        className="flex min-h-11 items-center gap-1 border border-transparent px-2 text-xs text-[var(--muted-foreground-2)] hover:border-[var(--border-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+                        className="flex min-h-11 items-center gap-1 border border-transparent px-2 text-xs text-(--muted-foreground-2) hover:border-(--border-1) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
                         onClick={(event) => { event.preventDefault(); event.stopPropagation(); open(item); }}
                       >
                         Open <ExternalLink className="size-3.5" aria-hidden="true" />
                       </button>
                     </summary>
-                    <div className="border-t border-[var(--border-1)] px-4 py-3 text-sm text-[var(--muted-foreground-2)]">
+                    <div className="border-t border-(--border-1) px-4 py-3 text-sm text-(--muted-foreground-2)">
                       <p>{item.detail}</p>
-                      <button type="button" className="mt-3 min-h-11 border border-[var(--border-1)] px-3 text-sm text-[var(--fg)] hover:bg-[var(--card-hover)]" onClick={() => open(item)}>
+                      <button type="button" className="mt-3 min-h-11 border border-(--border-1) px-3 text-sm text-(--fg) hover:bg-(--card-hover)" onClick={() => open(item)}>
                         Open owning surface
                       </button>
                     </div>
@@ -192,7 +192,7 @@ export function OperationalInboxView({
             </section>
           );
         })}
-        {data?.truncated ? <p className="border border-[var(--border-1)] bg-[var(--card)] px-4 py-3 text-xs text-[var(--muted-foreground-2)]">Operational coverage is truncated by protective caps. Inspect the owning surfaces for the complete scope.</p> : null}
+        {data?.truncated ? <p className="border border-(--border-1) bg-(--card) px-4 py-3 text-xs text-(--muted-foreground-2)">Operational coverage is truncated by protective caps. Inspect the owning surfaces for the complete scope.</p> : null}
       </div>
     </main>
   );

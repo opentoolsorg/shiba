@@ -61,22 +61,22 @@ const TONES: Record<string, Tone> = {
 };
 
 const CIRCLE: Record<Tone, string> = {
-  backlog: "border border-dashed border-[var(--muted-foreground-3)]",
-  todo: "border-[1.5px] border-[var(--muted-foreground-2)]",
+  backlog: "border border-dashed border-(--muted-foreground-3)",
+  todo: "border-[1.5px] border-(--muted-foreground-2)",
   progress:
     "border-[1.5px] border-amber-500 bg-[linear-gradient(90deg,#f59e0b_50%,transparent_50%)]",
   review: "border-[1.5px] border-violet-500 inline-flex items-center justify-center",
-  done: "bg-[var(--success)] text-white inline-flex items-center justify-center",
-  attention: "border-[1.5px] border-[var(--destructive)]",
+  done: "bg-(--success) text-white inline-flex items-center justify-center",
+  attention: "border-[1.5px] border-(--destructive)",
 };
 
 const BAR: Record<Tone, string> = {
-  backlog: "bg-[var(--border-3)]",
+  backlog: "bg-(--border-3)",
   todo: "bg-zinc-400 dark:bg-zinc-500",
   progress: "bg-amber-500",
   review: "bg-violet-500",
-  done: "bg-[var(--success)]",
-  attention: "bg-[var(--destructive)]",
+  done: "bg-(--success)",
+  attention: "bg-(--destructive)",
 };
 
 function toneOf(status: string): Tone {
@@ -184,11 +184,11 @@ export function WorkTimelineView({
       <div
         className={`flex flex-col items-center justify-center h-full min-h-[300px] p-8 text-center select-none ${className}`.trim()}
       >
-        <div className="w-10 h-10 rounded-full bg-[var(--panel)] flex items-center justify-center text-[var(--muted-foreground-3)] mb-3">
+        <div className="w-10 h-10 rounded-full bg-(--panel) flex items-center justify-center text-(--muted-foreground-3) mb-3">
           <CheckSquare className="w-5 h-5" aria-hidden="true" strokeWidth={1.75} />
         </div>
-        <p className="text-sm font-semibold text-[var(--fg)]">{emptyTitle}</p>
-        <p className="text-sm text-[var(--muted-foreground-1)] mt-1 max-w-xs">{emptyDescription}</p>
+        <p className="text-sm font-semibold text-(--fg)">{emptyTitle}</p>
+        <p className="text-sm text-(--muted-foreground-1) mt-1 max-w-xs">{emptyDescription}</p>
       </div>
     );
   }
@@ -211,15 +211,15 @@ export function WorkTimelineView({
       >
         <div
           aria-hidden="true"
-          className="sticky top-0 z-30 flex border-b border-[var(--border-1)] bg-[var(--card)]"
+          className="sticky top-0 z-30 flex border-b border-(--border-1) bg-(--card)"
         >
-          <div data-timeline-gutter className="sticky left-0 z-40 w-[var(--tl-left)] shrink-0 border-r border-[var(--border-1)] bg-[var(--card)]" />
+          <div data-timeline-gutter className="sticky left-0 z-40 w-(--tl-left) shrink-0 border-r border-(--border-1) bg-(--card)" />
           <div className="relative shrink-0 select-none" style={gridLines}>
             <div className="flex h-6">
               {weeks.map((week) => (
                 <span
                   key={week.getTime()}
-                  className="shrink-0 px-1.5 pt-1 text-[12px] font-medium text-[var(--muted-foreground-2)]"
+                  className="shrink-0 px-1.5 pt-1 text-[12px] font-medium text-(--muted-foreground-2)"
                   style={{ width: WEEK_W }}
                 >
                   {shortDate(week)}
@@ -231,7 +231,7 @@ export function WorkTimelineView({
                 WEEKDAYS.map((letter, d) => (
                   <span
                     key={addDays(week, d).getTime()}
-                    className="shrink-0 text-center text-[12px] text-[var(--muted-foreground-3)]"
+                    className="shrink-0 text-center text-[12px] text-(--muted-foreground-3)"
                     style={{ width: DAY_W }}
                   >
                     {letter}
@@ -241,7 +241,7 @@ export function WorkTimelineView({
             </div>
             <span
               data-testid="timeline-today"
-              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-[var(--destructive)] px-1.5 py-px text-[12px] font-semibold leading-4 text-[var(--destructive-text)]"
+              className="absolute top-0.5 z-10 -translate-x-1/2 rounded-full bg-(--destructive) px-1.5 py-px text-[12px] font-semibold leading-4 text-(--destructive-text)"
               style={{ left: todayX + DAY_W / 2 }}
             >
               Today
@@ -263,13 +263,13 @@ export function WorkTimelineView({
             return (
               <li
                 key={task.id}
-                className="flex h-11 border-b border-[var(--border-1)] last:border-b-0"
+                className="flex h-11 border-b border-(--border-1) last:border-b-0"
               >
-                <div className="sticky left-0 z-20 flex w-[var(--tl-left)] shrink-0 items-center gap-1 border-r border-[var(--border-1)] bg-[var(--card)] pr-1.5">
+                <div className="sticky left-0 z-20 flex w-(--tl-left) shrink-0 items-center gap-1 border-r border-(--border-1) bg-(--card) pr-1.5">
                   <button
                     type="button"
                     onClick={() => onOpen(task.id)}
-                    className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left hover:bg-[var(--card-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]"
+                    className="flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)"
                   >
                     <span
                       aria-hidden="true"
@@ -280,7 +280,7 @@ export function WorkTimelineView({
                         <span className="size-1.5 rounded-full bg-violet-500" />
                       ) : null}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fg)]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-(--fg)">
                       {task.title || "Untitled task"}
                     </span>
                     <span className="sr-only">{label}</span>
@@ -300,7 +300,7 @@ export function WorkTimelineView({
                     <span
                       role="img"
                       aria-label={`Assigned to ${task.assigneeName}`}
-                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--section)] text-[12px] font-semibold text-[var(--muted-foreground-1)]"
+                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-(--section) text-[12px] font-semibold text-(--muted-foreground-1)"
                     >
                       {initials(task.assigneeName)}
                     </span>
@@ -308,7 +308,7 @@ export function WorkTimelineView({
                     <span
                       role="img"
                       aria-label="Unassigned"
-                      className="hidden size-6 shrink-0 sm:block rounded-full border border-dashed border-[var(--muted-foreground-3)]"
+                      className="hidden size-6 shrink-0 sm:block rounded-full border border-dashed border-(--muted-foreground-3)"
                     />
                   )}
                 </div>
@@ -319,11 +319,11 @@ export function WorkTimelineView({
                       onClick={() => onOpen(task.id)}
                       aria-label={`${task.title || "Untitled task"}, ${range}, ${label}`}
                       title={`${task.title || "Untitled task"} · ${range}`}
-                      className={`absolute top-1/2 h-6 -translate-y-1/2 rounded-md opacity-90 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] motion-reduce:transition-none transition-opacity ${BAR[tone]}`}
+                      className={`absolute top-1/2 h-6 -translate-y-1/2 rounded-md opacity-90 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) motion-reduce:transition-none transition-opacity ${BAR[tone]}`}
                       style={{ left: offset * DAY_W + 2, width: length * DAY_W - 4 }}
                     />
                   ) : (
-                    <span className="sticky left-[var(--tl-left)] inline-flex h-full items-center gap-3 px-3 text-xs text-[var(--muted-foreground-3)]">
+                    <span className="sticky left-(--tl-left) inline-flex h-full items-center gap-3 px-3 text-xs text-(--muted-foreground-3)">
                       No dates recorded
                       {onSchedule && task.canSchedule ? (
                         <button
@@ -345,7 +345,7 @@ export function WorkTimelineView({
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 z-10 w-px bg-[var(--destructive)]"
+          className="pointer-events-none absolute inset-y-0 z-10 w-px bg-(--destructive)"
           style={{ left: `calc(var(--tl-left) + ${todayX + DAY_W / 2}px)` }}
         />
       </div>

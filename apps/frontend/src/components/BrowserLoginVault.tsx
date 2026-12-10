@@ -7,8 +7,8 @@ import { ToneChip } from "./ToneChip";
 type SavedLogin = { id: string; origin: string; label: string; username: string };
 type LoginFields = Partial<Omit<SavedLogin, "id"> & { password: string; totpSecret: string | null }>;
 
-const BUTTON = "inline-flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--ink)] [@media(hover:hover)]:hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50";
-const FIELD = "min-h-11 w-full min-w-0 border border-[var(--input-line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const BUTTON = "inline-flex min-h-11 items-center gap-1.5 border border-(--line) bg-(--card) px-3 py-2 text-xs font-medium text-(--ink) [@media(hover:hover)]:hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50";
+const FIELD = "min-h-11 w-full min-w-0 border border-(--input-line) bg-(--paper) px-3 text-sm text-(--ink) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
 function loginOrigin(value: string): string | null {
   if (!/^https:\/\/[^/?#]+\/?$/i.test(value)) return null;
@@ -189,63 +189,63 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
   };
 
   return (
-    <section aria-labelledby={titleId} className="min-w-0 border border-[var(--line)] bg-[var(--card)]">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] px-4 py-4 sm:px-5">
+    <section aria-labelledby={titleId} className="min-w-0 border border-(--line) bg-(--card)">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-(--line) px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id={titleId} className="inline-flex items-center gap-2 text-base font-semibold text-[var(--ink)]">
-              <KeyRound className="size-4 shrink-0 text-[var(--text-link)]" aria-hidden="true" /> Browser logins
+            <h3 id={titleId} className="inline-flex items-center gap-2 text-base font-semibold text-(--ink)">
+              <KeyRound className="size-4 shrink-0 text-(--text-link)" aria-hidden="true" /> Browser logins
             </h3>
             <ToneChip tone="neutral" label={workspaceId ? workspaceName ?? "Team vault" : "Personal vault"} />
           </div>
-          <p className="mt-1.5 text-sm text-[var(--ink-2)]">Save sign-in details for one HTTPS site. Passwords and TOTP keys aren’t shown after saving.</p>
+          <p className="mt-1.5 text-sm text-(--ink-2)">Save sign-in details for one HTTPS site. Passwords and TOTP keys aren’t shown after saving.</p>
         </div>
         {canManage && !loadError ? (
-          <button type="button" className={`${BUTTON} border-[var(--accent-border)] bg-[var(--primary)] text-[var(--primary-text)] [@media(hover:hover)]:hover:bg-[var(--primary)] [@media(hover:hover)]:hover:opacity-90`}
+          <button type="button" className={`${BUTTON} border-(--accent-border) bg-(--primary) text-(--primary-text) [@media(hover:hover)]:hover:bg-(--primary) [@media(hover:hover)]:hover:opacity-90`}
             disabled={busy || loading || form === "new"} onClick={() => openForm("new")}>
             <Plus className="size-4" aria-hidden="true" /> Add login
           </button>
         ) : null}
       </div>
 
-      {!canManage ? <p className="px-4 py-4 text-sm text-[var(--ink-2)] sm:px-5">Only workspace owners and admins can manage browser logins.</p> : (
+      {!canManage ? <p className="px-4 py-4 text-sm text-(--ink-2) sm:px-5">Only workspace owners and admins can manage browser logins.</p> : (
         <>
-          <p className="border-b border-[var(--line)] bg-[var(--panel-2)] px-4 py-3 text-xs text-[var(--ink-2)] sm:px-5">
+          <p className="border-b border-(--line) bg-(--panel-2) px-4 py-3 text-xs text-(--ink-2) sm:px-5">
             {workspaceId ? "Copy the login ID, then use Browser in your private Chat and ask Shiba to sign in with it." : "In Chat, turn on Browser and ask Shiba to sign in with the login ID."} Every saved sign-in requires approval.
           </p>
-          {notice ? <p role="status" className="px-4 pt-3 text-xs text-[var(--success-fg)] sm:px-5">{notice}</p> : null}
-          {actionError ? <p role="alert" className="px-4 pt-3 text-xs text-[var(--destructive-fg)] sm:px-5">{actionError}</p> : null}
+          {notice ? <p role="status" className="px-4 pt-3 text-xs text-(--success-fg) sm:px-5">{notice}</p> : null}
+          {actionError ? <p role="alert" className="px-4 pt-3 text-xs text-(--destructive-fg) sm:px-5">{actionError}</p> : null}
           {loadError ? <div className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
-            <p role="alert" className="text-sm text-[var(--destructive-fg)]">{loadError}</p>
+            <p role="alert" className="text-sm text-(--destructive-fg)">{loadError}</p>
             <button type="button" className={BUTTON} onClick={() => setRevision((value) => value + 1)}>Retry</button>
           </div> : null}
-          {loading && !logins.length ? <p role="status" className="p-4 text-sm text-[var(--ink-2)] sm:px-5">Loading browser logins…</p> : null}
-          {!loading && !loadError && !logins.length && !form ? <p className="p-4 text-sm text-[var(--ink-2)] sm:px-5">No saved browser logins yet.</p> : null}
+          {loading && !logins.length ? <p role="status" className="p-4 text-sm text-(--ink-2) sm:px-5">Loading browser logins…</p> : null}
+          {!loading && !loadError && !logins.length && !form ? <p className="p-4 text-sm text-(--ink-2) sm:px-5">No saved browser logins yet.</p> : null}
 
           {form ? (
             <form key={edit?.id ?? "new"} aria-label={edit ? "Edit browser login" : "Add browser login"} autoComplete="off" onSubmit={submit}
-              className="border-b border-[var(--line)] px-4 py-4 sm:px-5">
-              <h4 className="mb-3 text-sm font-semibold text-[var(--ink)]">{edit ? `Edit ${edit.label}` : "Add a browser login"}</h4>
+              className="border-b border-(--line) px-4 py-4 sm:px-5">
+              <h4 className="mb-3 text-sm font-semibold text-(--ink)">{edit ? `Edit ${edit.label}` : "Add a browser login"}</h4>
               <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
-                <label className="grid min-w-0 gap-1 text-xs text-[var(--ink-2)]">Label
+                <label className="grid min-w-0 gap-1 text-xs text-(--ink-2)">Label
                   <input ref={labelField} name="label" defaultValue={edit?.label} placeholder="Example Portal" required className={FIELD} maxLength={120} />
                 </label>
-                <label className="grid min-w-0 gap-1 text-xs text-[var(--ink-2)]">Site origin
+                <label className="grid min-w-0 gap-1 text-xs text-(--ink-2)">Site origin
                   <input name="origin" type="url" defaultValue={edit?.origin} placeholder="https://portal.example.com" required className={FIELD} maxLength={300} />
                 </label>
-                <label className="grid min-w-0 gap-1 text-xs text-[var(--ink-2)]">Username
+                <label className="grid min-w-0 gap-1 text-xs text-(--ink-2)">Username
                   <input name="username" defaultValue={edit?.username} required className={FIELD} maxLength={320} autoCapitalize="none" spellCheck={false} />
                 </label>
-                <label className="grid min-w-0 gap-1 text-xs text-[var(--ink-2)]">Password
+                <label className="grid min-w-0 gap-1 text-xs text-(--ink-2)">Password
                   <input name="password" type="password" placeholder={edit ? "Leave blank to keep" : undefined} required={!edit} autoComplete="new-password" className={FIELD} maxLength={2048} />
                 </label>
-                <label className="grid min-w-0 gap-1 text-xs text-[var(--ink-2)]">TOTP setup key (optional)
+                <label className="grid min-w-0 gap-1 text-xs text-(--ink-2)">TOTP setup key (optional)
                   <input name="totpSecret" type="password" placeholder={edit ? "Leave blank to keep" : "Base32 key, not a one-time code"} disabled={clearTotp} autoComplete="new-password" className={FIELD} maxLength={256} />
                 </label>
-                {edit ? <label className="flex min-h-11 items-center gap-2 self-end text-xs text-[var(--ink-2)]">
+                {edit ? <label className="flex min-h-11 items-center gap-2 self-end text-xs text-(--ink-2)">
                   <input type="checkbox" checked={clearTotp} onChange={(event) => setClearTotp(event.target.checked)} /> Clear saved TOTP key
                 </label> : null}
-                {edit ? <p className="text-xs text-[var(--ink-2)] sm:col-span-2">Changing the site requires a new password and replacing or clearing the TOTP key.</p> : null}
+                {edit ? <p className="text-xs text-(--ink-2) sm:col-span-2">Changing the site requires a new password and replacing or clearing the TOTP key.</p> : null}
                 <div className="flex flex-wrap gap-2 sm:col-span-2">
                   <button type="submit" className={BUTTON}>{busy ? "Saving…" : "Save login"}</button>
                   <button type="button" className={BUTTON} onClick={() => openForm(null)}>Cancel</button>
@@ -254,18 +254,18 @@ function ScopedBrowserLoginVault({ workspaceId, workspaceName, canManage }: {
             </form>
           ) : null}
 
-          {logins.length ? <ul aria-label="Saved browser logins" className="divide-y divide-[var(--line)]">
+          {logins.length ? <ul aria-label="Saved browser logins" className="divide-y divide-(--line)">
             {logins.map((login) => (
               <li key={login.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
                 <div className="min-w-0 flex-1 basis-56">
-                  <h4 className="break-words text-sm font-semibold text-[var(--ink)]">{login.label}</h4>
-                  <p className="mt-1 break-all text-xs text-[var(--ink-2)]">{login.origin} · {login.username}</p>
-                  <p className="mt-1 break-all text-xs text-[var(--ink-2)]">Login ID: <code>{login.id}</code></p>
+                  <h4 className="wrap-break-word text-sm font-semibold text-(--ink)">{login.label}</h4>
+                  <p className="mt-1 break-all text-xs text-(--ink-2)">{login.origin} · {login.username}</p>
+                  <p className="mt-1 break-all text-xs text-(--ink-2)">Login ID: <code>{login.id}</code></p>
                 </div>
                 {confirmRemoveId === login.id ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-[var(--ink-2)]">Remove this saved login?</span>
-                    <button type="button" className={`${BUTTON} text-[var(--destructive-fg)]`} disabled={busy} onClick={() => { void mutate("DELETE", login.id); }}>Confirm remove</button>
+                    <span className="text-xs text-(--ink-2)">Remove this saved login?</span>
+                    <button type="button" className={`${BUTTON} text-(--destructive-fg)`} disabled={busy} onClick={() => { void mutate("DELETE", login.id); }}>Confirm remove</button>
                     <button type="button" className={BUTTON} disabled={busy} onClick={() => setConfirmRemoveId(null)}>Cancel</button>
                   </div>
                 ) : <div className="flex flex-wrap gap-2">

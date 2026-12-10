@@ -86,16 +86,6 @@ onlyBuiltDependencies:
 ignoredOptionalDependencies:
   - node-liblzma
 
-# Advisory suppressions where the code is fixed locally but upstream has cut
-# no release — each entry must name the mitigation, not just silence the report.
-auditConfig:
-  ignoreGhsas:
-    # braces@3.0.3 (CVE-2026-93687): stack exhaustion via deeply nested brace
-    # patterns. Upstream has no patched release; patches/braces@3.0.3.patch adds
-    # the missing depth guard in parse() which bounds every downstream AST
-    # walker (expand/compile/stringify).
-    - GHSA-vfj7-8cjw-p6xm
-
 # E6: @modelcontextprotocol/server is overridden to 2.5.0 workspace-wide
 # (bug/feature fixes since 2.0.0). A global override — not a per-app bump —
 # because pnpm gives importers with different resolved peer sets separate
@@ -113,6 +103,5 @@ peerDependencyRules:
 
 patchedDependencies:
   brace-expansion@5.0.12: patches/brace-expansion@5.0.12.patch
-  braces@3.0.3: patches/braces@3.0.3.patch
   chat@4.40.0: patches/chat@4.40.0.patch
   ai@7.1.3: patches/ai@7.1.3.patch

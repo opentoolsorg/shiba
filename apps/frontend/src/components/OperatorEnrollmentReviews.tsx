@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { operatorEnrollmentDirectorySchema, type OperatorEnrollmentDecision, type OperatorEnrollmentReview } from "@shiba/shared";
 
 const BASE = "/api/operator-enrollment-reviews";
-const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--ink)] hover:bg-[var(--panel-2)] disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
+const BUTTON = "min-h-11 border border-(--line) bg-(--card) px-3 py-2 text-xs text-(--ink) hover:bg-(--panel-2) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)";
 
 /** Changing owner remounts this private view and discards pending responses and decisions. */
 export function OperatorEnrollmentReviews({ actorId }: { actorId?: string | null }): JSX.Element | null {
@@ -68,16 +68,16 @@ function OwnerReviews({ actorId }: { actorId: string }): JSX.Element | null {
     } finally { operation.current = false; if (!controller.current.signal.aborted && ticket === generation.current) setBusy(false); }
   };
   if (!enabled && !error) return null;
-  return <section aria-label="Operator account enrollment reviews" className="max-h-[60vh] shrink-0 overflow-y-auto border-b border-[var(--line)] bg-[var(--card)] p-4 text-xs text-[var(--ink)] lg:px-8">
+  return <section aria-label="Operator account enrollment reviews" className="max-h-[60vh] shrink-0 overflow-y-auto border-b border-(--line) bg-(--card) p-4 text-xs text-(--ink) lg:px-8">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Operator account reviews</h3><button type="button" className={BUTTON} disabled={busy || loading} onClick={() => void refresh()}>Refresh reviews</button></div>
-    <p className="mt-2 text-[var(--ink-2)]">Review only. API-key execution is disabled. Acceptance does not grant an employee access or approve any action. Credentials stay in OpenConnector.</p>
+    <p className="mt-2 text-(--ink-2)">Review only. API-key execution is disabled. Acceptance does not grant an employee access or approve any action. Credentials stay in OpenConnector.</p>
     {error ? <p role="alert" className="mt-2">{error}</p> : null}
     {notice ? <p role="status" className="mt-2">{notice}</p> : null}
     {loading ? <p role="status">Loading reviews…</p> : enabled && rows.length === 0 && !error ? <p className="mt-2">No operator proposals to review.</p> : null}
-    {rows.map((row) => <article key={row.enrollmentId} className="mt-3 min-w-0 border border-[var(--line)] p-3">
-      <h4 className="break-words font-semibold">{row.provider}: {row.accountLabel}</h4>
+    {rows.map((row) => <article key={row.enrollmentId} className="mt-3 min-w-0 border border-(--line) p-3">
+      <h4 className="wrap-break-word font-semibold">{row.provider}: {row.accountLabel}</h4>
       <p className="mt-1">{row.expiresAt <= Date.now() && row.state !== "revoked" ? "Expired" : row.state === "accepted" ? "Accepted for review only" : row.state} · Execution unavailable</p>
-      <dl className="mt-2 grid gap-1 break-all text-[var(--ink-2)]">
+      <dl className="mt-2 grid gap-1 break-all text-(--ink-2)">
         <div><dt className="inline font-semibold">Account: </dt><dd className="inline">{row.rawConnectionId}</dd></div>
         <div><dt className="inline font-semibold">Credential revision: </dt><dd className="inline">{row.upstreamRevision}</dd></div>
         <div><dt className="inline font-semibold">Generation: </dt><dd className="inline">{row.enrollmentGeneration}</dd></div>
@@ -86,7 +86,7 @@ function OwnerReviews({ actorId }: { actorId: string }): JSX.Element | null {
         <div><dt className="inline font-semibold">Expires: </dt><dd className="inline">{new Date(row.expiresAt).toLocaleString()}</dd></div>
       </dl>
       <p className="mt-2 font-semibold">Exact proposed actions</p><ul className="list-inside list-disc break-all">{row.operations.map((item) => <li key={item.actionId}>{item.actionId}</li>)}</ul>
-      <details className="mt-2 break-all text-[var(--ink-2)]"><summary className="cursor-pointer">Provenance and operation hashes</summary>
+      <details className="mt-2 break-all text-(--ink-2)"><summary className="cursor-pointer">Provenance and operation hashes</summary>
         <p>Personal alias: {row.personalAlias}</p><p>Upstream source: {row.upstreamSourceRevision}</p><p>Proposal digest: {row.proposalDigest}</p>
         <ul>{row.operations.map((item) => <li key={item.actionId}>{item.actionId}<br />Input schema: {item.inputSchemaHash}<br />Executor: {item.executorHash}</li>)}</ul>
       </details>

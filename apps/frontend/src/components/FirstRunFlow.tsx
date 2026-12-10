@@ -14,9 +14,9 @@ import { FIRST_RUN_STEPS, type FirstRunStep, firstRunStepNumber } from "../first
 import { AgentAvatar } from "./AgentAvatar";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const QUIET = `inline-flex min-h-11 items-center justify-center rounded-md px-3 text-[13px] font-medium text-[var(--muted-foreground-1)] transition-colors hover:bg-[var(--secondary)] hover:text-[var(--fg)] ${FOCUS}`;
-const HEADING = "text-xl font-semibold leading-tight text-[var(--fg)] outline-none";
+const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const QUIET = `inline-flex min-h-11 items-center justify-center rounded-md px-3 text-[13px] font-medium text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) ${FOCUS}`;
+const HEADING = "text-xl font-semibold leading-tight text-(--fg) outline-hidden";
 /** Roles shown before "Show more roles". */
 const FEATURED_ROLES = ["engineering", "marketing", "sales", "support", "research", "operations"] as const;
 
@@ -69,10 +69,10 @@ export function FirstRunSetup(props: FirstRunSetupProps): JSX.Element {
   const progressId = useId();
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col bg-[var(--bg)]">
-      <header className="shrink-0 border-b border-[var(--border-1)] bg-[var(--card)] py-2">
+    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col bg-(--bg)">
+      <header className="shrink-0 border-b border-(--border-1) bg-(--card) py-2">
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 pl-4 pr-1">
-          <p id={progressId} className="text-[13px] font-medium text-[var(--muted-foreground-2)]">
+          <p id={progressId} className="text-[13px] font-medium text-(--muted-foreground-2)">
             {stepLabel(props.step)}
           </p>
           <button type="button" onClick={props.onSkip} className={QUIET}>
@@ -118,10 +118,10 @@ function ChoiceCard({
 }): JSX.Element {
   return (
     <label
-      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)] ${
+      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ring) ${
         checked
-          ? "border-[var(--primary)] bg-[var(--primary-soft)]"
-          : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"
+          ? "border-(--primary) bg-(--primary-soft)"
+          : "border-(--border-1) bg-(--card) hover:bg-(--secondary)"
       }`}
     >
       <input
@@ -134,9 +134,9 @@ function ChoiceCard({
       />
       <span className="mt-0.5 shrink-0">{avatar}</span>
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-[var(--fg)]">{title}</span>
+        <span className="block text-sm font-medium text-(--fg)">{title}</span>
         {detail ? (
-          <span className="mt-0.5 block text-[13px] leading-5 text-[var(--muted-foreground-2)]">{detail}</span>
+          <span className="mt-0.5 block text-[13px] leading-5 text-(--muted-foreground-2)">{detail}</span>
         ) : null}
       </span>
     </label>
@@ -189,12 +189,12 @@ function EmployeeStep({ employees, onCreateEmployee, onUseEmployee, headingRef, 
       <h1 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className={HEADING}>
         What should your first AI employee help with?
       </h1>
-      <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground-2)]">
+      <p className="mt-2 text-sm leading-6 text-(--muted-foreground-2)">
         Pick a role. You can rename it and change what it does later.
       </p>
       {employees.length > 0 ? (
         <fieldset className="mt-6">
-          <legend className="text-[13px] font-medium text-[var(--fg)]">Use one you have</legend>
+          <legend className="text-[13px] font-medium text-(--fg)">Use one you have</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {employees.map((employee) => (
               <ChoiceCard
@@ -211,7 +211,7 @@ function EmployeeStep({ employees, onCreateEmployee, onUseEmployee, headingRef, 
         </fieldset>
       ) : null}
       <fieldset className="mt-6">
-        <legend className="text-[13px] font-medium text-[var(--fg)]">
+        <legend className="text-[13px] font-medium text-(--fg)">
           {employees.length > 0 ? "Or start a new one" : "Roles"}
         </legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -235,7 +235,7 @@ function EmployeeStep({ employees, onCreateEmployee, onUseEmployee, headingRef, 
         ) : null}
       </fieldset>
       {error ? (
-        <p id={errorId} role="alert" className="mt-4 text-[13px] text-[var(--destructive)]">
+        <p id={errorId} role="alert" className="mt-4 text-[13px] text-(--destructive)">
           {error}
         </p>
       ) : null}
@@ -277,24 +277,24 @@ function ModelStep({ employeeName, model, connectPanel, onRecheckModel, onConnec
       <h1 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className={HEADING}>
         {employeeName} needs a model to think with
       </h1>
-      <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground-2)]">
+      <p className="mt-2 text-sm leading-6 text-(--muted-foreground-2)">
         Sign in with an AI account or paste an API key. This page moves on by itself once a model is connected.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={() => void later()} className={viewButtonClass}>
           Do this later
         </button>
-        <p className="text-[13px] text-[var(--muted-foreground-2)]">
+        <p className="text-[13px] text-(--muted-foreground-2)">
           {employeeName} can’t reply until a model is connected.
         </p>
       </div>
       {error ? (
-        <p role="alert" className="mt-3 text-[13px] text-[var(--destructive)]">
+        <p role="alert" className="mt-3 text-[13px] text-(--destructive)">
           {error}
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <p role="status" className="text-[13px] font-medium text-[var(--fg)]">
+        <p role="status" className="text-[13px] font-medium text-(--fg)">
           {status}
         </p>
         {model.error ? (
@@ -326,14 +326,14 @@ export function FirstRunThreadGuide({ step, employeeName, starterTasks, starterT
   return (
     <section
       aria-labelledby={headingId}
-      className="mx-auto mb-3 w-full max-w-3xl rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4"
+      className="mx-auto mb-3 w-full max-w-3xl rounded-lg border border-(--border-1) bg-(--card) p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <p id={progressId} className="text-[12px] font-medium text-[var(--muted-foreground-2)]">
+          <p id={progressId} className="text-[12px] font-medium text-(--muted-foreground-2)">
             {stepLabel(step)}
           </p>
-          <h2 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className="mt-0.5 text-base font-semibold text-[var(--fg)] outline-none">
+          <h2 ref={headingRef} id={headingId} tabIndex={-1} aria-describedby={progressId} className="mt-0.5 text-base font-semibold text-(--fg) outline-hidden">
             {step === "task" ? `Give ${employeeName} a first task` : "Approve and see the result"}
           </h2>
         </div>
@@ -343,7 +343,7 @@ export function FirstRunThreadGuide({ step, employeeName, starterTasks, starterT
       </div>
       {step === "task" ? (
         <>
-          <p className="mt-1 text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+          <p className="mt-1 text-[13px] leading-5 text-(--muted-foreground-2)">
             Pick a starter task to fill in the message, or write your own. Nothing is sent until you press Send.
           </p>
           {!starterTasksHidden && starterTasks.length > 0 ? (
@@ -353,7 +353,7 @@ export function FirstRunThreadGuide({ step, employeeName, starterTasks, starterT
                   <button
                     type="button"
                     onClick={() => onPickStarter(starter)}
-                    className={`min-h-11 max-w-full rounded-lg border border-[var(--border-1)] bg-[var(--bg)] px-3 py-2 text-left text-[13px] leading-snug text-[var(--fg)] transition-colors hover:bg-[var(--secondary)] motion-reduce:transition-none ${FOCUS}`}
+                    className={`min-h-11 max-w-full rounded-lg border border-(--border-1) bg-(--bg) px-3 py-2 text-left text-[13px] leading-snug text-(--fg) transition-colors hover:bg-(--secondary) motion-reduce:transition-none ${FOCUS}`}
                   >
                     {starter}
                   </button>
@@ -363,7 +363,7 @@ export function FirstRunThreadGuide({ step, employeeName, starterTasks, starterT
           ) : null}
         </>
       ) : (
-        <p className="mt-1 text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+        <p className="mt-1 text-[13px] leading-5 text-(--muted-foreground-2)">
           When {employeeName} suggests work, choose Turn into task. Nothing runs until you approve it, and the result shows up in this thread.
         </p>
       )}
@@ -377,13 +377,13 @@ export function InviteTeamCard({ onInvite, onDismiss }: { onInvite: () => void; 
   return (
     <section
       aria-labelledby={headingId}
-      className="mx-auto mb-3 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-1)] bg-[var(--card)] p-4"
+      className="mx-auto mb-3 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-(--border-1) bg-(--card) p-4"
     >
       <div className="min-w-0">
-        <h2 id={headingId} className="text-base font-semibold text-[var(--fg)]">
+        <h2 id={headingId} className="text-base font-semibold text-(--fg)">
           Invite your team
         </h2>
-        <p className="mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground-2)]">
+        <p className="mt-0.5 text-[13px] leading-5 text-(--muted-foreground-2)">
           Your first result is ready. Bring teammates in to share employees and review work together.
         </p>
       </div>

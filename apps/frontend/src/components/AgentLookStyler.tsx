@@ -35,8 +35,8 @@ function LookTile({ label, selected, onPick, children }: {
       aria-pressed={selected}
       title={label}
       onClick={onPick}
-      className={`inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded border p-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] ${
-        selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--panel)] hover:border-[var(--border-2)]"
+      className={`inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded border p-1 transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${
+        selected ? "border-(--accent-border) bg-(--secondary)" : "border-(--border-1) bg-(--panel) hover:border-(--border-2)"
       }`}
     >
       {children}
@@ -69,36 +69,36 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
 
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 text-xs font-medium text-[var(--fg)]">Avatar</legend>
+      <legend className="mb-2 text-xs font-medium text-(--fg)">Avatar</legend>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="flex shrink-0 flex-col items-center gap-2">
-          <span className="inline-flex size-28 rounded-lg border border-[var(--border-1)] bg-[var(--panel)] p-2">
+          <span className="inline-flex size-28 rounded-lg border border-(--border-1) bg-(--panel) p-2">
             {<AgentMascot look={preview} live />}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
-              className={`min-h-11 rounded border px-2.5 text-xs ${custom ? "border-[var(--border-1)] bg-[var(--panel)]" : "border-[var(--accent-border)] bg-[var(--secondary)]"}`}
+              className={`min-h-11 rounded border px-2.5 text-xs ${custom ? "border-(--border-1) bg-(--panel)" : "border-(--accent-border) bg-(--secondary)"}`}
               onClick={onAutomatic}
             >
               Automatic
             </button>
             <button
               type="button"
-              className="inline-flex min-h-11 items-center gap-1 rounded border border-[var(--border-1)] bg-[var(--panel)] px-2.5 text-xs hover:border-[var(--border-2)]"
+              className="inline-flex min-h-11 items-center gap-1 rounded border border-(--border-1) bg-(--panel) px-2.5 text-xs hover:border-(--border-2)"
               onClick={() => onCustomize(randomMascotLook())}
             >
               <Shuffle className="size-3.5 shrink-0 opacity-80" aria-hidden />
               Shuffle
             </button>
           </div>
-          <p className="text-center text-[12px] text-[var(--muted-foreground-2)]">
+          <p className="text-center text-[12px] text-(--muted-foreground-2)">
             {custom ? "Custom avatar" : automatic ? "Default robot portrait" : "Matched to name and role"}
           </p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Starters</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Starters</span>
             <div role="group" aria-label="Starters" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_STARTER_LOOKS.map((starter) => {
                 const active = custom
@@ -117,7 +117,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Shape</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Shape</span>
             <div role="group" aria-label="Shape" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_SHAPES.map((option) => (
                 <LookTile
@@ -134,7 +134,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Color</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Color</span>
             <RadioGroupRoot
               aria-label="Shell color"
               value={preview.color}
@@ -155,7 +155,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
                   value={shell.hex}
                   aria-label={shell.label}
                   title={shell.label}
-                  className={`size-11 rounded border ${custom && preview.color === shell.hex ? "border-[var(--accent-border)]" : "border-[var(--border-1)]"}`}
+                  className={`size-11 rounded border ${custom && preview.color === shell.hex ? "border-(--accent-border)" : "border-(--border-1)"}`}
                 >
                   <span className="size-6 rounded-sm border border-black/10" style={{ background: shell.hex }} />
                 </RadioControl>
@@ -163,7 +163,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </RadioGroupRoot>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Expression</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Expression</span>
             <div role="group" aria-label="Expression" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_EYES.map((option) => (
                 <LookTile
@@ -180,7 +180,7 @@ export function AgentLookStyler({ id, role, preset, shape, color, eyes, acc, onC
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Accessory</span>
+            <span className="text-[12px] font-mono text-(--muted-foreground-2)">Accessory</span>
             <div role="group" aria-label="Accessory" className="flex flex-wrap gap-1.5">
               {AGENT_MASCOT_ACCS.map((option) => (
                 <LookTile

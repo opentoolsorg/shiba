@@ -29,7 +29,7 @@ export function EmployeeInstructions({ instructions, version, savedAt, onEdit }:
     {text === "" ? <p className={`text-sm ${MUTED}`}>This employee has no instructions.</p> : <>
       <p
         id="employee-instructions-text"
-        className={`whitespace-pre-wrap break-words text-sm text-[var(--fg)] ${long && !expanded ? "line-clamp-6" : ""}`}
+        className={`whitespace-pre-wrap wrap-break-word text-sm text-(--fg) ${long && !expanded ? "line-clamp-6" : ""}`}
       >{text}</p>
       {long ? <div><button type="button" className={ACTION} aria-expanded={expanded} aria-controls="employee-instructions-text" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Show all"}</button></div> : null}
     </>}

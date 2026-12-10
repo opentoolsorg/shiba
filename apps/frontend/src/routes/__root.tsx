@@ -61,7 +61,7 @@ function RootComponent() {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-[var(--bg)] text-[var(--fg)] antialiased selection:bg-[var(--primary)] selection:text-[var(--primary-text)] font-sans">
+      <body className="bg-(--bg) text-(--fg) antialiased selection:bg-(--primary) selection:text-(--primary-text) font-sans">
         <Outlet />
         <Scripts />
       </body>

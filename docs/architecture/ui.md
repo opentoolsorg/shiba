@@ -294,3 +294,23 @@ and by touch alone.
   than through live region on every card, so a refresh does not announce the
   whole grid.
 - Motion stays under 150 ms and stops under `prefers-reduced-motion: reduce`.
+
+## 12. Tailwind CSS 4 with Tailwind 3 behavior
+
+The dashboard runs Tailwind CSS 4 but keeps the cascade and defaults it had on
+Tailwind 3, so a class renders the way it did before the upgrade.
+
+- `apps/frontend/src/styles.css` imports Tailwind piecewise. Theme and
+  preflight go into their layers, and the utilities stay unlayered. Utilities
+  and the component rules in `styles.css` then compete by specificity and source
+  order. Do not wrap component rules in `@layer`: inside a layer they would lose
+  to every unlayered utility.
+- `space-*` and `divide-*` use the Tailwind 3 selectors
+  (`> :not([hidden]) ~ :not([hidden])`). `styles.css` restores them per value.
+  A new value or variant needs a matching rule there.
+  `src/tailwind-v3-compat.test.ts` fails until the rule exists.
+- `outline-hidden` sets `outline-style: none`. An element that hides its outline
+  and then sets a focus outline width or color also needs
+  `focus-visible:outline-solid`, or the ring never draws.
+- Opacity modifiers on `var()` colors (`text-(--x)/50`) take effect on Tailwind 4.
+  Tailwind 3 never generated them.

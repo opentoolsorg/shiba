@@ -185,7 +185,7 @@ export function useCollaborationRoomRealtime(options: Options) {
       if (socket?.readyState === WebSocket.OPEN) { try { socket.send(JSON.stringify({ type: "client_presence", status: presenceStatus() })); } catch { /* Reconnect restores presence. */ } }
     };
     window.addEventListener("blur", clear); document.addEventListener("visibilitychange", hidden);
-    return () => { window.removeEventListener("blur", clear); document.removeEventListener("visibilitychange", hidden); };
+    return () => { window.removeEventListener("blur-sm", clear); document.removeEventListener("visibilitychange", hidden); };
   }, [publishCursor]);
 
   return state.scopeKey === scopeKey && enabled

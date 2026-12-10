@@ -31,7 +31,7 @@
     "check": "biome check --formatter-enabled=false --assist-enabled=false .",
     "check:agent-context": "pnpm -C apps/backend exec vitest run test/agent-context-budget.test.ts",
     "check:ci": "node scripts/check-node-docs.ts && pnpm check:agent-context && pnpm theme:check && biome ci --formatter-enabled=false --assist-enabled=false . && pnpm check:knip && pnpm check:deps",
-    "check:deps": "sherif -i tailwindcss -i zod@4.6.6",
+    "check:deps": "sherif -i zod@4.6.6",
     "check:knip": "node scripts/check-knip-baseline.ts",
     "check:deploy": "node scripts/check-alchemy-drift.ts && node scripts/check-dogfood-drift.ts && node scripts/check-dogfood-image-pin.ts && node scripts/check-env-types.ts && node --test scripts/deploy-config.test.ts scripts/check-dogfood-drift.test.ts scripts/check-slack-setup.test.ts scripts/release.test.ts scripts/apply-remote-d1-migrations.test.ts scripts/build-source-release.test.ts scripts/env-file.test.ts scripts/lock-first.test.ts",
     "check:dev-vars": "node scripts/check-dev-vars-example.ts",
