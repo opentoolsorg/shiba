@@ -140,6 +140,58 @@ describe("ProvidersView sign-in", () => {
     expect(screen.getByTestId("provider-status-codex").textContent).not.toContain("failed");
   });
 
+  it("starts a browser provider sign-in from the row Connect button and opens the vendor page", async () => {
+    const popup = {
+      opener: null,
+      location: { href: "about:blank" },
+      close: vi.fn(),
+      document: { title: "" },
+    } as unknown as Window;
+    const open = vi.fn(() => popup);
+    vi.stubGlobal("open", open);
+    const disconnected = snapshot({ phase: "disconnected", authMode: null, message: null, userCode: null, verificationUri: null, expiresAt: null });
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/providers" && !init?.method) return { ok: true, json: async () => disconnected };
+      if (url === "/api/providers/codex/connect") {
+        expect(JSON.parse(String(init?.body))).toEqual({ mode: "oauth" });
+        return { ok: true, json: async () => snapshot() };
+      }
+      return { ok: true, json: async () => ({ connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ProvidersView />);
+    fireEvent.click(await screen.findByRole("button", { name: /Connect\s+Codex/ }));
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    await waitFor(() => expect(popup.location.href).toBe("https://auth.openai.com/codex/device"));
+    expect((await screen.findByTestId("provider-status-codex")).textContent).toContain("Sign-in pending");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/providers/codex/connect")).toBe(true);
+  });
+
+  it("closes the provider popup when sign-in cannot start", async () => {
+    const popup = {
+      opener: null,
+      location: { href: "about:blank" },
+      close: vi.fn(),
+      document: { title: "" },
+    } as unknown as Window;
+    vi.stubGlobal("open", vi.fn(() => popup));
+    const disconnected = snapshot({ phase: "disconnected", authMode: null, message: null, userCode: null, verificationUri: null, expiresAt: null });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/providers" && !init?.method) return { ok: true, json: async () => disconnected };
+      if (url === "/api/providers/codex/connect") {
+        return { ok: true, json: async () => snapshot({ phase: "failed", message: "Storage is not ready.", userCode: null, verificationUri: null }) };
+      }
+      return { ok: true, json: async () => ({ connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] }) };
+    }));
+
+    render(<ProvidersView />);
+    fireEvent.click(await screen.findByRole("button", { name: /Connect\s+Codex/ }));
+    await waitFor(() => expect(popup.close).toHaveBeenCalled());
+    expect(popup.location.href).toBe("about:blank");
+    expect((await screen.findByTestId("provider-status-codex")).textContent).toContain("Connection failed");
+  });
+
   it("opens the vendor page and finishes at Configured · unchecked", async () => {
     const open = vi.fn(() => ({ closed: false }) as Window);
     vi.stubGlobal("open", open);
