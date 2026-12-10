@@ -27,6 +27,16 @@ State the outcome, audience, sources, and how you will judge the result. Add rel
 
 For workspace runs, read the approval card before work begins. Check the target, task, output files, and publishing choice. Connected app work follows its separate tool permissions and action approvals; selecting it does not grant access.
 
+## Follow the steps
+
+While a run streams, its steps appear one at a time. When the run finishes, the steps fold into a single row above the answer:
+
+- The row reads **Worked for 7s** when you watched that run stream in this browser tab. After a reload, or for a run you did not watch, it reads **Worked through 12 steps**.
+- A red note names the first problem, for example **· deploy_preview failed**.
+- Select the row to expand the steps. Each step shows its status and an **Output** disclosure, and a second click folds the row again.
+
+A run that is still streaming, a run waiting on an approval, and an answer with no steps never fold. Generated deliverables and the final answer always stay outside the folded row. The fold is a view, not a record: the open and closed state is not saved.
+
 ## Find the result
 
 Read the response and any **Run progress**, **Deliverables**, **Pull request**, or **Review findings** panels shown in the thread.
