@@ -269,6 +269,18 @@ describe("SettingsPage", () => {
     expect(await screen.findByRole("heading", { name: /Remote Access/i })).toBeTruthy();
   });
 
+  it("never reads deployment computers or browser profiles for a team member in the Remote Access section", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => Response.json({ computers: [], agents: [] }));
+    vi.stubGlobal("fetch", fetcher);
+
+    render(<SettingsPage section="remote" workspaceId="ws_123" actorId="member@example.test" onOpenPersonalWorkspace={vi.fn()} />);
+
+    expect(await screen.findByText(/applies to your account or this deployment, not to the selected team/i)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Remote Access/i })).toBeNull();
+    const paths = fetcher.mock.calls.map(([input]) => String(input));
+    expect(paths.some((path) => path.startsWith("/api/computers") || path.startsWith("/api/custom-agents"))).toBe(false);
+  });
+
   it("explains experimental features inside Deployment and keeps switches read-only", () => {
     const onNavigate = vi.fn();
     const onSectionChange = vi.fn();

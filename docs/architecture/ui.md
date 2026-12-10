@@ -99,13 +99,36 @@ that approvals, employees, goals, runs, deliverables, and publication receipts
 are independently addressable.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
-`&workspace=ws_<id>` for a team workspace (`employee-links.ts`). The selector is a
-request, not a grant: verified membership may select the workspace, and the
-employee opens only if it is in the roster the reader already loads. Unknown,
-archived, unauthorized and other-workspace ids share one "Employee unavailable"
-state. The selector is read only on the Employees route. Opening pushes history;
-a workspace the reader picks always wins and drops the employee (replace), and a
-link never switches into a workspace the reader may not use.
+`&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
+for one section of the page (`employee-links.ts`; no `section` means Profile, an
+unknown or repeated one is read as Profile). The selector is a request, not a
+grant: verified membership may select the workspace, and the employee opens only
+if it is in the roster the reader already loads. Unknown, unauthorized and
+other-workspace ids share one "Employee unavailable" state. An archived employee
+the reader may list opens read-only (Chat and edit controls absent, Restore for a
+manager; queue create, reassign and cancel are hidden); it is looked up only after
+the active roster misses, with the same workspace headers. If that lookup fails the
+link shows "Employees could not be loaded" with Try again, not "unavailable". Queue
+controls on the Work section need chat or manage access and an active employee.
+The selector is read only on the Employees route. Opening pushes history; moving between sections replaces the entry, so Back returns to the
+roster; a workspace the reader picks always wins and drops the employee (replace),
+and a link never switches into a workspace the reader may not use.
+
+There is one employee page (`components/employees/EmployeePage.tsx`). The roster
+name and **Open** are real links to it; the roster has no second detail screen.
+Chat, Edit profile and Edit avatar are header actions, so a team workspace never
+opens on a dead end. Sections: Profile (identity, instructions, boundaries), Work
+(threads, team task queue, recent work, runs, routines, outputs and memory
+links), Goals, Tools (read-only grants, Manage link) and Access (acts-as line, tool
+authority, team access editor).
+
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The roster card and the page header only render the result (`EmployeeStatusChip`, text plus glyph). A source that cannot be read gives "Status unavailable", never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Profile shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+
+The page reads the viewer's level once
+(`useEmployeeAccessLevel`) and a failed read is "none". `GET /api/governance/employees/:id/access` answers for an archived employee the caller may list with the same level as for an active one (writes to it still refuse archived employees); Restore appears only at manage, so
+the page depends on that read alone. An opened employee belongs
+to the scope it opened in: after a workspace switch the page shows a notice and
+reads nothing under the new workspace.
 
 ## 5. Feature ownership
 

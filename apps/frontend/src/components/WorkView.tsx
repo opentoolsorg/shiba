@@ -2,7 +2,7 @@ import { RoutinesList, useRoutines } from "./RoutinesView";
 import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkNeedsYouReason, teamWorkViewerMayComplete } from "../team-work-items";
+import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkNeedsYouReason, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
 import type { StoredApprovalDecisions } from "../state/approvals";
@@ -122,6 +122,8 @@ export interface WorkViewProps {
   onUpdateTask?: (id: string, patch: WorkTaskPatch) => unknown;
   onArchiveTask?: (id: string) => unknown;
   onCommentTask?: (id: string, text: string) => unknown;
+  /** Opens an employee owner's page with the task brief; only offered for tasks whose owner the viewer may chat with. */
+  onOpenOwnerConversation?: (task: TeamWorkItem, employeeId: string) => void;
   /** Owner/reviewer candidates for the task detail panel. */
   agents?: readonly TaskDetailAgent[];
   /** Signed-in user for the Organization chart heading. */
@@ -949,6 +951,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
 
   const closeTask = () => onTaskChange(null);
   const reviewDecision = props.onReviewDecision ?? props.onOpenSharedTask;
+  const ownerConversationEmployeeId = selected ? teamWorkOwnerConversationEmployeeId(selected) : null;
   const detail = selected
     ? {
         onClose: closeTask,
@@ -973,6 +976,9 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
                 ? (decision) => decideReview(selected, decision)
                 : undefined
             }
+            onOpenOwnerConversation={ownerConversationEmployeeId && props.onOpenOwnerConversation
+              ? () => props.onOpenOwnerConversation?.(selected, ownerConversationEmployeeId)
+              : undefined}
             onOpenConversation={props.onOpenSharedTask && selected.roomId ? () => props.onOpenSharedTask?.(selected) : undefined}
           />
         ),

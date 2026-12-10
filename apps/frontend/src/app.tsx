@@ -82,7 +82,7 @@ import {
   useCustomAgentOptions,
 } from "./components/CustomAgentsView";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
-import { EmployeeWorkspace } from "./components/EmployeeWorkspace";
+import { EmployeePage } from "./components/employees/EmployeePage";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
 import {
@@ -117,7 +117,9 @@ import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
+import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
+import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -161,6 +163,8 @@ import {
 import { createCompletionDrivenPoll, documentVisibilityPause } from "./polling";
 import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
+import { useEmployeeStatusReader } from "./employee-status";
+import type { ThreadRunState } from "./components/AgentThreadList";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
 /**
@@ -517,6 +521,7 @@ const AREA_HEADER_VIEWS: readonly MainView[] = [
 /** Views that work inside a team workspace; every other view is personal-only. */
 const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "home",
+  "remote",
   "dashboard",
   "team",
   "work",
@@ -1189,6 +1194,11 @@ export function App(): React.JSX.Element {
       mainView === "employee-tools" && intent?.scope === toolPolicyScope ? intent : null,
     );
   }, [mainView, toolPolicyScope]);
+  const openEmployeePage = (id: string) => {
+    if (!customAgentRecordsRef.current.some((item) => item.id === id)) return;
+    openView("custom-agents");
+    employeeRoute.open(id);
+  };
   const openEmployeeToolPolicy = (employeeId?: string) => {
     setToolPolicyIntent(employeeId ? { scope: toolPolicyScope, employeeId } : null);
     openView("employee-tools");
@@ -1761,17 +1771,42 @@ export function App(): React.JSX.Element {
     teamWorkspaceId || undefined,
     orchestratorName ?? undefined,
   );
+  const linkedEmployeeId =
+    employeeRoute.link && employeeRoute.link !== "invalid" ? employeeRoute.link.employeeId : null;
+  const linkedWorkspaceId =
+    employeeRoute.link && employeeRoute.link !== "invalid" ? (employeeRoute.link.workspaceId ?? "") : null;
+  const archivedLookup =
+    linkedEmployeeId !== null &&
+    linkedWorkspaceId === teamWorkspaceId &&
+    customAgentsEnabled &&
+    !customAgentsLoading &&
+    !customAgentsError &&
+    !customAgentRecords.some((record) => record.id === linkedEmployeeId);
+  const archivedAgents = useCustomAgentOptions(
+    archivedLookup,
+    teamWorkspaceId || undefined,
+    orchestratorName ?? undefined,
+    true,
+  );
+  const employeeSection =
+    employeeRoute.link && employeeRoute.link !== "invalid"
+      ? (employeeRoute.link.section ?? "profile")
+      : "profile";
   const employeeLinkTarget = resolveEmployeeLink(employeeRoute.link, {
     actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     directory: teamDirectory,
     personalAllowed: !restrictedTeamMember,
     agents: {
       enabled: customAgentsEnabled,
-      loading: customAgentsLoading,
-      error: customAgentsError,
-      records: customAgentRecords,
+      loading: customAgentsLoading || (archivedLookup && archivedAgents.loading),
+      error: customAgentsError ?? (archivedLookup ? archivedAgents.error : null),
+      records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
+  const taskConversation = useTaskConversation(mainView, employeeLinkTarget.kind);
+  const taskConversationBrief = employeeLinkTarget.kind === "found"
+    ? contextForEmployee(taskConversation.context, teamWorkspaceId, employeeLinkTarget.employee.id)
+    : null;
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -2842,6 +2877,22 @@ export function App(): React.JSX.Element {
       return changed ? next : current;
     });
   }, [pendingApprovals]);
+  const employeeThreadStates = useMemo<Record<string, ThreadRunState>>(
+    () => ({
+      [selectedSessionId]: chatInFlight ? "working" : pendingApprovals.length > 0 ? "waiting" : "idle",
+    }),
+    [selectedSessionId, chatInFlight, pendingApprovals.length],
+  );
+  const employeeStatusFor = useEmployeeStatusReader({
+    teamScope: Boolean(teamWorkspaceId),
+    threads: visibleWebSessions,
+    threadsLoaded: sessionsLoaded,
+    threadsAvailable: sessionApiAvailable,
+    threadStates: employeeThreadStates,
+    tasks: sharedWork.tasks,
+    tasksLoading: sharedWork.loading,
+    tasksFailed: Boolean(sharedWork.error),
+  });
 
   // One synchronous guard per approvalId: duplicate clicks are inert, and the
   // guard clears when the part leaves "waiting-approval".
@@ -4942,14 +4993,7 @@ export function App(): React.JSX.Element {
             : undefined
         }
         // Only the open thread has a live stream; the rest fall back to stored session metadata.
-        threadStates={{
-          [selectedSessionId]:
-            chatInFlight
-              ? "working"
-              : pendingApprovals.length > 0
-                ? "waiting"
-                : "idle",
-        }}
+        threadStates={employeeThreadStates}
         ownerName={orchestratorName ?? undefined}
         workspaceName={teamWorkspace?.name}
         loading={customAgentsLoading}
@@ -4957,10 +5001,7 @@ export function App(): React.JSX.Element {
         onSelectAgent={
           mainView === "threads"
             ? openBotPanel
-            : (id) => {
-                setInitialEmployeeId(id);
-                openView("custom-agents");
-              }
+            : openEmployeePage
         }
         onOpenAgent={openBotPanel}
         onSelectThread={(id) => {
@@ -5693,10 +5734,7 @@ export function App(): React.JSX.Element {
                     onScopeChange={handleScopeChange}
                     employees={workEmployees}
                     // Browsing the org chart must not rewrite the composer's bot or model settings.
-                    onOpenEmployee={(id) => {
-                      setInitialEmployeeId(id);
-                      openView("custom-agents");
-                    }}
+                    onOpenEmployee={openEmployeePage}
                     // The approvals queue is personal-only; team workspaces would land on a notice.
                     onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
                     onOpenInbox={() => openView("operations")}
@@ -5748,6 +5786,11 @@ export function App(): React.JSX.Element {
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
+                    onOpenOwnerConversation={(item, employeeId) => {
+                      taskConversation.open(taskConversationContext(item, employeeId));
+                      openView("custom-agents");
+                      employeeRoute.open(employeeId);
+                    }}
                     onOpenSharedTask={(item) => {
                       if (!item.roomId) {
                         setMainView("work");
@@ -5985,10 +6028,7 @@ export function App(): React.JSX.Element {
                 employees={workEmployees}
                 workspaceName={teamWorkspace?.name}
                 sharedTasks={sharedWork.tasks}
-                onOpenEmployee={(id) => {
-                  setInitialEmployeeId(id);
-                  openView("custom-agents");
-                }}
+                onOpenEmployee={openEmployeePage}
                 onOpenSharedTask={(item) => {
                   if (!item.roomId) {
                     applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push");
@@ -7205,7 +7245,81 @@ export function App(): React.JSX.Element {
                     </button>
                   </section>
                 ) : null}
-                {employeeLinkTarget.kind !== "none" ? (
+                {employeeLinkTarget.kind === "found" ? (
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    {taskConversationBrief ? (
+                      <TaskConversationCard
+                        context={taskConversationBrief}
+                        onDismiss={taskConversation.dismiss}
+                        onStartConversation={
+                          teamWorkspaceId
+                            ? () => handleStartAgentThread(employeeLinkTarget.employee).then(() => undefined)
+                            : undefined
+                        }
+                      />
+                    ) : null}
+                    <EmployeePage
+                      key={employeeLinkTarget.employee.id}
+                      employee={employeeLinkTarget.employee}
+                      employees={customAgentRecords}
+                      section={employeeSection}
+                      status={employeeStatusFor(employeeLinkTarget.employee)}
+                      actorId={orchestratorName ?? undefined}
+                      workspaceId={teamWorkspaceId || undefined}
+                      onBack={() => employeeRoute.close()}
+                      onSelectSection={employeeRoute.selectSection}
+                      onChat={(employee) =>
+                        teamWorkspaceId ? handleStartAgentThread(employee) : openBotPanel(employee.id)
+                      }
+                      onEdit={(employee) => {
+                        setInitialEmployeeId(employee.id);
+                        employeeRoute.close();
+                      }}
+                      onChanged={(saved) => {
+                        applyCustomAgentRecord(saved);
+                        refreshCustomAgents();
+                      }}
+                      onRestored={() => {
+                        refreshCustomAgents();
+                        archivedAgents.refresh();
+                      }}
+                      onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
+                      onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
+                      onOpenMemory={() => openView("memory")}
+                      onInspectRun={openRunInAnalytics}
+                      threads={visibleWebSessions}
+                      threadsLoading={!sessionsLoaded}
+                      threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
+                      onOpenThread={(id) => {
+                        void handleSelectSession(id);
+                      }}
+                      sharedTasks={teamWorkspaceId ? sharedWork.tasks : []}
+                      sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
+                      onCreateSharedTask={
+                        teamWorkspaceId ? (title, patch) => sharedWork.create(title, patch) : undefined
+                      }
+                      onUpdateSharedTask={
+                        teamWorkspaceId
+                          ? (id, patch) => {
+                              void sharedWork.update(id, patch);
+                            }
+                          : undefined
+                      }
+                      onOpenSharedTask={
+                        teamWorkspaceId
+                          ? (task) => {
+                              applyWorkSelection(
+                                { view: workViewMode, task: task.id, tab: "steps" },
+                                "push",
+                              );
+                              setMainView("work");
+                            }
+                          : undefined
+                      }
+                      runs={retainedRuns}
+                    />
+                  </div>
+                ) : employeeLinkTarget.kind !== "none" ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <button
                       type="button"
@@ -7214,32 +7328,16 @@ export function App(): React.JSX.Element {
                     >
                       Back to employees
                     </button>
-                    {employeeLinkTarget.kind === "found" ? (
-                    <EmployeeWorkspace
-                      key={employeeLinkTarget.employee.id}
-                      employee={employeeLinkTarget.employee}
-                      employees={customAgentRecords}
-                      actorId={orchestratorName ?? undefined}
-                      workspaceId={teamWorkspaceId || undefined}
-                      onOpenConversation={teamWorkspaceId ? undefined : openBotPanel}
-                      onOpenToolPolicy={teamWorkspaceId ? undefined : openEmployeeToolPolicy}
-                      onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-                      onOpenMemory={() => openView("memory")}
-                      onInspectRun={openRunInAnalytics}
-                      sharedTasks={sharedWork.tasks}
-                      runs={retainedRuns}
+                    <EmployeeLinkStatus
+                      state={employeeLinkTarget.kind}
+                      onRetry={archivedLookup && archivedAgents.error ? archivedAgents.refresh : refreshCustomAgents}
                     />
-                    ) : (
-                      <EmployeeLinkStatus
-                        state={employeeLinkTarget.kind}
-                        onRetry={refreshCustomAgents}
-                      />
-                    )}
                   </div>
                 ) : (
                   <CustomAgentsView
                     key={`${orchestratorName}:${teamWorkspaceId || "personal"}`}
-                    onOpenWorkspace={(employee) => employeeRoute.open(employee.id)}
+                    onOpenEmployee={(employee) => employeeRoute.open(employee.id)}
+                    statusFor={employeeStatusFor}
                     sidebarCollapsed={sessionsCollapsed}
                     onToggleSidebar={toggleSessionsCollapsed}
                     workspaceId={teamWorkspaceId || undefined}
@@ -7272,31 +7370,6 @@ export function App(): React.JSX.Element {
                     threads={visibleWebSessions}
                     threadsLoading={!sessionsLoaded}
                     threadsUnavailable={sessionsLoaded && !sessionApiAvailable}
-                    sharedTasks={teamWorkspaceId ? sharedWork.tasks : []}
-                    sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
-                    onCreateSharedTask={
-                      teamWorkspaceId
-                        ? (title, patch) => sharedWork.create(title, patch)
-                        : undefined
-                    }
-                    onUpdateSharedTask={
-                      teamWorkspaceId
-                        ? (id, patch) => {
-                            void sharedWork.update(id, patch);
-                          }
-                        : undefined
-                    }
-                    onOpenSharedTask={
-                      teamWorkspaceId
-                        ? (task) => {
-                            applyWorkSelection(
-                              { view: workViewMode, task: task.id, tab: "steps" },
-                              "push",
-                            );
-                            setMainView("work");
-                          }
-                        : undefined
-                    }
                     onOpenToolPolicy={openEmployeeToolPolicy}
                     onOpenThread={(id) => {
                       void handleSelectSession(id);
@@ -7320,15 +7393,7 @@ export function App(): React.JSX.Element {
                 }
                 onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
                 onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
-                onOpenEmployee={
-                  teamWorkspaceId
-                    ? undefined
-                    : (id) => {
-                        if (!customAgentRecords.some((item) => item.id === id)) return;
-                        openView("custom-agents");
-                        employeeRoute.open(id);
-                      }
-                }
+                onOpenEmployee={teamWorkspaceId ? undefined : openEmployeePage}
               />
             ) : mainView === "employee-tools" ? (
               <EmployeeToolPolicyView
@@ -7371,7 +7436,10 @@ export function App(): React.JSX.Element {
                 onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
-              <RemoteAccessView />
+              <RemoteAccessView
+                workspaceId={teamWorkspaceId || undefined}
+                actorId={teamIdentityAvailable ? orchestratorName?.trim().toLowerCase() : undefined}
+              />
             ) : mainView === "settings" ? (
               <SettingsPage
                 key={orchestratorName ?? "signed-out"}

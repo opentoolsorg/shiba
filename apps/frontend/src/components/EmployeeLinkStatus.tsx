@@ -10,7 +10,7 @@ export interface EmployeeLinkStatusProps {
 
 /**
  * What an employee link shows before, or instead of, the employee. Unavailable is one
- * message for unknown, archived, unauthorized and other-workspace ids, so the page
+ * message for unknown, unauthorized and other-workspace ids, so the page
  * never confirms that an employee exists or names it.
  */
 export function EmployeeLinkStatus({ state, onRetry }: EmployeeLinkStatusProps): JSX.Element {
@@ -28,6 +28,6 @@ export function EmployeeLinkStatus({ state, onRetry }: EmployeeLinkStatusProps):
   }
   return <section aria-label="Employee unavailable" className="flex flex-col gap-3 p-4 lg:p-8">
     <h2 className="font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--fg)]">Employee unavailable</h2>
-    <p className={`max-w-prose text-sm ${MUTED}`}>This employee link can’t be opened here. It may point to an employee that was archived or removed, or one in a workspace you don’t have access to.</p>
+    <p className={`max-w-prose text-sm ${MUTED}`}>This employee link can’t be opened here. It may point to an employee that was removed, or one in a workspace you don’t have access to.</p>
   </section>;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { governanceD1Fixture } from "./fixtures/governance-d1.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { addWorkspaceGroupMember, createWorkspaceGroup, removeWorkspaceGroupMember } from "../src/governance/governance-store.js";
-import { createCustomAgent } from "../src/custom-agents-store.js";
+import { createCustomAgent, deleteCustomAgent, setCustomAgentArchived } from "../src/custom-agents-store.js";
 import { employeeAccessDenial, filterEmployeesByAccess, listEmployeeAccess, resolveEmployeeAccess, setEmployeeAccess, visibleEmployees } from "../src/governance/employee-access.js";
 import { enforceEmployeeRouteAccess } from "../src/governance/employee-route-auth.js";
 import { handleEmployeeAccess } from "../src/governance/employee-access-routes.js";
@@ -61,6 +61,20 @@ describe("employee access", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log").get()).toMatchObject({ n: 5 });
     await expect(set("everyone", "*", "inherit")).rejects.toThrow("Everyone requires an explicit level");
   });
+  it("resolves an exact employee id before a slug that spells the same text", async () => {
+    const { env, sqlite, workspaceId, employee, set, resolve } = await fixture();
+    await set("user", member, "view");
+    const original = sqlite.prepare("SELECT * FROM org_custom_agents WHERE id = ?").get(employee.id) as Record<string, unknown>;
+    sqlite.prepare("DELETE FROM org_custom_agents WHERE id = ?").run(employee.id);
+    const lookalike = await createCustomAgent({ AGENT_AUDIT: env.AGENT_AUDIT! }, `team:${workspaceId}`, "lookalike", { name: "Lookalike", instructions: "Other", harness: "opencode" });
+    sqlite.prepare("UPDATE org_custom_agents SET slug = ? WHERE id = ?").run(employee.id, lookalike.id);
+    const columns = Object.keys(original);
+    sqlite.prepare(`INSERT INTO org_custom_agents (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...columns.map((column) => original[column] as never));
+    await setEmployeeAccess(env, workspaceId, lookalike.id, owner, { principalKind: "user", principalId: member, level: "manage" });
+    expect(await resolve()).toBe("view");
+    expect(await resolveEmployeeAccess(env, workspaceId, lookalike.id, member)).toBe("manage");
+  });
+
   it("requires manage authority for employee runtime recovery", async () => {
     const { env, employee, workspaceId, set, auth } = await fixture(); auth();
     const request = () => new Request(`https://app.test/api/custom-agents/${employee.id}/runtime/recover`, { method: "POST", headers: { "X-Shiba-Workspace": workspaceId }, body: "{}" });
@@ -284,5 +298,24 @@ describe("employee access", () => {
     expect((await handleEmployeeAccess(new Request(url, { method: "PUT", headers: { "X-Shiba-Workspace": workspaceId }, body: "{}" }), env))?.status).toBe(403);
     vi.mocked(resolveOrgForApiRequest).mockResolvedValue({ orgId: "self-hosted", principal: null });
     expect(await enforceEmployeeRouteAccess(new Request(`https://app.test/api/custom-agents/${employee.id}`), env)).toBeNull();
+  });
+  it("reads the viewer's level for an archived employee with the same authority as for an active one, and still refuses edits and deleted employees", async () => {
+    const { env, employee, workspaceId, set, auth } = await fixture();
+    const url = `https://app.test/api/governance/employees/${employee.id}/access`;
+    const get = () => handleEmployeeAccess(new Request(url, { headers: { "X-Shiba-Workspace": workspaceId } }), env);
+    await set("user", member, "chat");
+    await setCustomAgentArchived({ AGENT_AUDIT: env.AGENT_AUDIT! }, employee.orgId, employee.id, true);
+    auth();
+    const asMember = await get();
+    expect(asMember?.status).toBe(200);
+    expect(await asMember!.json()).toEqual({ level: "chat", grants: [] });
+    auth(owner);
+    const asOwner = await get();
+    expect(asOwner?.status).toBe(200);
+    expect(await asOwner!.json()).toMatchObject({ level: "manage", grants: [expect.objectContaining({ principalId: member, level: "chat" })] });
+    expect((await handleEmployeeAccess(new Request(url, { method: "PUT", headers: { "X-Shiba-Workspace": workspaceId, "Content-Type": "application/json", Origin: "https://app.test" }, body: JSON.stringify({ principalKind: "everyone", principalId: "*", level: "view" }) }), env))?.status).toBe(404);
+    await deleteCustomAgent({ AGENT_AUDIT: env.AGENT_AUDIT! }, employee.orgId, employee.id);
+    auth(owner);
+    expect((await get())?.status).toBe(404);
   });
 });

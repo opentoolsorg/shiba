@@ -3,9 +3,16 @@ import { isTeamWorkspaceId, type TeamWorkspaceSummary } from "@shiba/shared";
 import { pathForView, readNavigationView } from "./app-navigation";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
 
+export const EMPLOYEE_SECTIONS = ["profile", "work", "goals", "tools", "access"] as const;
+export type EmployeeSection = (typeof EMPLOYEE_SECTIONS)[number];
+export const isEmployeeSection = (value: unknown): value is EmployeeSection =>
+  EMPLOYEE_SECTIONS.some((section) => section === value);
+
 export interface EmployeeLink {
   employeeId: string;
   workspaceId: string | null;
+  /** Absent means Profile. An unknown or repeated value is read as absent, never as a refusal. */
+  section?: EmployeeSection;
 }
 export type EmployeeLinkIntent = EmployeeLink | "invalid" | null;
 
@@ -25,7 +32,9 @@ export function readEmployeeLink(search: string): EmployeeLinkIntent {
   if (ids.length !== 1 || !isEmployeeId(ids[0]) || workspaces.length > 1) return "invalid";
   const workspaceId = workspaces[0] ?? null;
   if (workspaceId !== null && !isTeamWorkspaceId(workspaceId)) return "invalid";
-  return { employeeId: ids[0], workspaceId };
+  const sections = params.getAll("section");
+  const section = sections.length === 1 && isEmployeeSection(sections[0]) ? sections[0] : undefined;
+  return { employeeId: ids[0], workspaceId, ...(section ? { section } : {}) };
 }
 
 /** Root-relative link to one employee, or null when the id is not one the server mints. */
@@ -33,6 +42,7 @@ export function employeeLinkHref(link: EmployeeLink): string | null {
   if (!isEmployeeId(link.employeeId) || (link.workspaceId !== null && !isTeamWorkspaceId(link.workspaceId))) return null;
   const params = new URLSearchParams({ employee: link.employeeId });
   if (link.workspaceId) params.set("workspace", link.workspaceId);
+  if (link.section && link.section !== "profile") params.set("section", link.section);
   return `${pathForView("custom-agents")}?${params.toString()}`;
 }
 
@@ -144,10 +154,21 @@ export function useEmployeeLinkRoute(
     if (!url.searchParams.has("employee")) return;
     url.searchParams.delete("employee");
     url.searchParams.delete("workspace");
+    url.searchParams.delete("section");
     writeLocation(url.pathname + url.search + url.hash, mode);
   }, [reset]);
 
   const clearIntent = useCallback(() => reset(null), [reset]);
+
+  /** Moves between sections of the open employee. Replaces the entry, so Back still returns to the roster. */
+  const selectSection = useCallback((section: EmployeeSection) => {
+    if (!link || link === "invalid") return;
+    const next = { ...link, section };
+    const href = employeeLinkHref(next);
+    if (!href) return;
+    setLink(next);
+    writeLocation(href, "replace");
+  }, [link]);
 
   /** Call before a person-initiated workspace switch; the employee never outlives it. */
   const clearForWorkspaceSelection = useCallback((workspaceId: string) => {
@@ -181,5 +202,5 @@ export function useEmployeeLinkRoute(
   }, [link, actorId, personalAllowed, directory.loading, directory.error, directory.verified, directory.workspaces,
     directory.selectedWorkspaceId, directory.selectWorkspace, close]);
 
-  return { link, open, close, clearIntent, clearForWorkspaceSelection };
+  return { link, open, close, clearIntent, selectSection, clearForWorkspaceSelection };
 }
