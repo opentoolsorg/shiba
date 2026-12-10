@@ -1256,6 +1256,29 @@ describe("CollaborationView embedded team conversation", () => {
     );
   });
 
+  it.each([403, 404])("shows an add-employee %s next to the Add control without leaving the room", async (status) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/collaboration/rooms") return jsonResponse({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") return jsonResponse(ownerRoomDetail);
+      if (path === "/api/custom-agents") return jsonResponse({ agents: [{ id: "employee-1", version: 3, config: { name: "Designer" } }] });
+      if (path.endsWith("/room-1/agents") && init?.method === "POST") return jsonResponse({ error: "Refused" }, status);
+      return jsonResponse({ agents: [], computers: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<CollaborationView initialRoomId="room-1" initialEmployeeId="employee-1" />);
+
+    const people = await screen.findByRole("tabpanel", { name: "People" });
+    await within(people).findByText("Designer · v3");
+    const add = within(people).getByRole("button", { name: "Add" });
+    fireEvent.click(add);
+    const refusal = await within(people).findByText("You can't add this employee.");
+    expect(refusal.getAttribute("role")).toBe("alert");
+    expect(add.getAttribute("aria-describedby")).toBe(refusal.id);
+    expect(screen.getByRole("heading", { name: "Shared room" })).toBeTruthy();
+    expect(screen.queryByText(/Access to this room ended/)).toBeNull();
+  });
+
   it("exposes keyboard-operated details while keeping chat separate from execution approvals", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       if (String(input) === "/api/collaboration/rooms")

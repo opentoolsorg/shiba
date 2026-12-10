@@ -165,6 +165,11 @@ export interface CustomAgentsViewProps {
   /** Opens this saved employee for editing once the directory has loaded. */
   initialAgentId?: string | null;
   onInitialAgentApplied?: () => void;
+  pageEditor?: {
+    employeeId: string;
+    onCancel: () => void;
+    onSave: (employee: CustomAgentWire) => void;
+  };
   /** Increment to open the hire form from outside (the Agents panel's + button). */
   newAgentRequest?: number;
   draftScope?: string;
@@ -208,6 +213,7 @@ function ScopedCustomAgentsView({
   onInitialTemplateApplied,
   initialAgentId = null,
   onInitialAgentApplied,
+  pageEditor,
   newAgentRequest = 0,
   draftScope,
   workspaceId,
@@ -453,6 +459,16 @@ function ScopedCustomAgentsView({
     setConflict(false);
   };
 
+  const cancelForm = () => {
+    if (busy) return;
+    if (pageEditor) {
+      pageEditor.onCancel();
+      return;
+    }
+    setNotice(null);
+    resetForm(!editingId);
+  };
+
   const startEdit = (agent: CustomAgentWire) => {
     if (!canManage(agent.id)) return;
     focusName();
@@ -512,13 +528,15 @@ function ScopedCustomAgentsView({
   // startEdit only sets component state; it is intentionally not a dependency.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
-    if (!initialAgentId || appliedInitialAgent.current === initialAgentId || !agents) return;
-    const agent = agents.find((item) => item.id === initialAgentId);
+    const target = pageEditor?.employeeId ?? initialAgentId;
+    if (!target || appliedInitialAgent.current === target || !agents) return;
+    const agent = agents.find((item) => item.id === target);
     if (workspaceId && agent && !callerLevels[agent.id]) return;
-    appliedInitialAgent.current = initialAgentId;
-    if (agent) startEdit(agent);
-    onInitialAgentApplied?.();
-  }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId]);
+    appliedInitialAgent.current = target;
+    if (agent && canManage(target)) startEdit(agent);
+    else if (pageEditor) pageEditor.onCancel();
+    if (!pageEditor) onInitialAgentApplied?.();
+  }, [initialAgentId, agents, onInitialAgentApplied, callerLevels, workspaceId, pageEditor]);
 
   const handledNewAgentRequest = useRef(newAgentRequest);
   // resetForm/focusName only set component state; the request counter is the sole trigger.
@@ -630,6 +648,10 @@ function ScopedCustomAgentsView({
           : body.error ?? `Save failed (${response.status}).` });
       } else {
         const saved = body.agent;
+        if (pageEditor) {
+          pageEditor.onSave(saved);
+          return;
+        }
         setAgents((current) => {
           const rest = (current ?? []).filter((agent) => agent.id !== saved.id);
           return [saved, ...rest];
@@ -723,8 +745,8 @@ function ScopedCustomAgentsView({
   };
 
   const canChat = (agent: CustomAgentWire) => startingAgentId === null && !busy && (!workspaceId || ["chat", "manage"].includes(callerLevels[agent.id] ?? "none"));
-  const screen = formOpen ? "form" : "roster";
-  const viewLabel = screen === "form" ? (editingId ? "Edit employee" : "New employee") : EMPLOYEE_TABS.find(([id]) => id === tab)?.[1];
+  const screen = formOpen ? "form" : pageEditor ? "loading-editor" : "roster";
+  const viewLabel = pageEditor || editingId ? "Edit employee" : screen === "form" ? "New employee" : EMPLOYEE_TABS.find(([id]) => id === tab)?.[1];
   const backButton = (label: string, onClick: () => void) => (
     <button type="button" onClick={onClick} aria-label={`Back to ${label}`} className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-[var(--radius-button)] pr-2 text-[13px] text-[var(--muted-foreground-1)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:min-h-11">
       <ArrowLeft className="size-4" aria-hidden="true" />{label}
@@ -739,9 +761,12 @@ function ScopedCustomAgentsView({
       {/* The only scroller on this page. `relative` keeps absolutely positioned descendants (sr-only text) inside it. */}
       <div ref={scroller} data-employees-scroll="" className="relative flex-1 overflow-y-auto overscroll-contain p-4 lg:p-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6">
-          {screen === "form" ? (
+          {screen === "loading-editor" ? <>
+            {backButton("employee profile", cancelForm)}
+            {loadError ? <LoadErrorState message={loadError} onRetry={refresh} /> : <p role="status">Loading employee editor…</p>}
+          </> : screen === "form" ? (
             <>
-              {backButton("Employees", () => resetForm())}
+              {backButton(pageEditor ? "employee profile" : "Employees", cancelForm)}
               {noticeLine}
                 <form
                   className={`rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] p-5 flex flex-col gap-5 shadow-[var(--sh-card)] w-full max-w-3xl`}
@@ -765,7 +790,7 @@ function ScopedCustomAgentsView({
                       </div>
                     </div>
                     {editingId ? (
-                      <button type="button" onClick={() => resetForm()} className="text-xs text-[var(--text-link)] hover:underline">
+                      <button type="button" onClick={cancelForm} disabled={busy} className="text-xs text-[var(--text-link)] hover:underline">
                         Cancel edit
                       </button>
                     ) : hasDraft(form) ? (
@@ -1099,7 +1124,8 @@ function ScopedCustomAgentsView({
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-1)]">
                     <button
                       type="button"
-                      onClick={() => resetForm(!editingId)}
+                      onClick={cancelForm}
+                      disabled={busy}
                       className={BTN}
                     >
                       Cancel
@@ -1160,10 +1186,10 @@ function ScopedCustomAgentsView({
                     }} onReviewToolPolicy={onOpenToolPolicy ? (employeeId) => onOpenToolPolicy(employeeId) : undefined} />
                   ) : (
                     <>
-                      {workspaceId && !showArchived && (workspaceRole === "owner" || workspaceRole === "admin") ? (
+                      {workspaceId && !showArchived && (agents !== null || !loadError) && (workspaceRole === "owner" || workspaceRole === "admin") ? (
                         <PrimaryBotPicker
                           workspaceId={workspaceId}
-                          agents={(agents ?? []).filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name }))}
+                          agents={agents?.filter((agent) => !agent.archivedAt).map((agent) => ({ id: agent.id, name: agent.config.name })) ?? null}
                         />
                       ) : null}
                       <div className="flex flex-wrap items-center gap-2">
