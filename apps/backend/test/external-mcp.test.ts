@@ -549,6 +549,27 @@ describe("workspace-visible external MCP servers", () => {
     expect(await ids(await api(env, ""))).toEqual([expect.objectContaining({ id: server.id, canManage: true })]);
   });
 
+  it("never sends a teammate the endpoint or credential reference", async () => {
+    const { env } = environment(); vi.stubGlobal("fetch", mockMcp().fetchMock);
+    const created = await api(env, "", "POST", { name: "Credentialed", transport: "streamable_http", url: endpoint, credentialRef: "MCP_CREDENTIAL_TEAM_FIXTURE" });
+    const server = (await created!.json() as { server: { id: string } }).server;
+    const listed = JSON.stringify((await (await api(env, "", "GET", undefined, teammate))!.json() as { servers: unknown[] }).servers);
+    const opened = await (await api(env, `/${server.id}`, "GET", undefined, teammate))!.text();
+    const tools = await (await api(env, `/${server.id}/tools`, "GET", undefined, teammate))!.text();
+    for (const body of [listed, opened, tools]) {
+      expect(body).not.toContain("mcp.example.com");
+      expect(body).not.toContain("MCP_CREDENTIAL_TEAM_FIXTURE");
+      expect(body).not.toMatch(/"(endpoint|url|credentialRef|headers|authorization|token)"\s*:/i);
+    }
+    const teammateServer = (JSON.parse(opened) as { server: Record<string, unknown> }).server;
+    expect(Object.keys(teammateServer).sort()).toEqual(["authMode", "canManage", "catalogId", "connectionLabel", "createdAt", "generation", "hasCredential",
+      "health", "id", "lastCheckedAt", "lastErrorCode", "name", "orgId", "ownerId", "schemaVersion", "status", "transport", "updatedAt", "visibility"]);
+    expect(teammateServer).toMatchObject({ canManage: false, hasCredential: true });
+    const ownerView = (await (await api(env, `/${server.id}`))!.json() as { server: Record<string, unknown> }).server;
+    expect(ownerView).toMatchObject({ canManage: true, endpoint, hasCredential: true });
+    expect(ownerView).not.toHaveProperty("credentialRef");
+  });
+
   it("keeps connection, review, grants, approvals and disable with the owner", async () => {
     const { env } = environment(); const fixture = mockMcp(); vi.stubGlobal("fetch", fixture.fetchMock);
     const { server, tool } = await enabledServer(env);

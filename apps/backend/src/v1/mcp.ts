@@ -22,9 +22,10 @@ import { executeApprovedExternalMcpAction } from "../external-mcp.js";
 const BUILTIN_ID = "shiba";
 const response = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
 
-function publicExternalMcpServer<T extends { credentialRef?: string | null }>(server: T) {
-  const { credentialRef, ...rest } = server;
-  return { ...rest, hasCredential: credentialRef !== null && credentialRef !== undefined };
+/** Credential references never leave the Worker; the endpoint is the owner's connection detail and is shown only to them. */
+function publicExternalMcpServer<T extends { credentialRef?: string | null; endpoint: string }>(server: T, canManage: boolean) {
+  const { credentialRef, endpoint, ...rest } = server;
+  return { ...rest, canManage, hasCredential: credentialRef !== null && credentialRef !== undefined, ...(canManage ? { endpoint } : {}) };
 }
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -133,9 +134,8 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
       const servers = (await listExternalMcpServers(ctx.env, ctx.principal.orgId, ctx.principal.principal))
         .map((server) => publicExternalMcpServer({
           ...server,
-          canManage: server.ownerId === ctx.principal.principal,
           tools: server.tools.map((tool) => ({ ...tool })),
-        }));
+        }, server.ownerId === ctx.principal.principal));
       return response({
         ok: true,
         servers,
@@ -179,7 +179,7 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
   const canManage = server.ownerId === ctx.principal.principal;
   const viewerRead = ctx.request.method === "GET" && (action === "" || action === "tools");
   if (!canManage && !viewerRead) return response({ ok: false, error: "mcp_server_owner_only" }, 403);
-  if (action === "" && ctx.request.method === "GET") return response({ ok: true, server: publicExternalMcpServer({ ...server, canManage }) });
+  if (action === "" && ctx.request.method === "GET") return response({ ok: true, server: publicExternalMcpServer(server, canManage) });
   if (action === "" && ctx.request.method === "PATCH") {
     const input = await body(ctx); if (!input || !knownKeys(input, ["name", "url", "credentialRef"]) ||
       (input.name !== undefined && typeof input.name !== "string") || (input.url !== undefined && typeof input.url !== "string") ||
