@@ -119,7 +119,8 @@
       "@cloudflare/sandbox>zod": "4.6.6",
       "cross-spawn@7": "^7.1.1",
       "ws@8": "^8.23.0",
-      "minimatch@11": "^11.0.10"
+      "minimatch@11": "^11.0.10",
+      "app-builder-lib>tar": "8.1.5"
     }
   }
 }
