@@ -159,7 +159,7 @@ export function AccountSettings({
   if (identity.auth !== "better-auth") {
     return (
       <Card>
-        <div className="px-4 py-4 text-xs text-[var(--muted-foreground-2)]">
+        <div className="px-4 py-4 text-xs text-(--muted-foreground-2)">
           Built-in account controls are available only on the Better Auth dashboard lane.
         </div>
       </Card>
@@ -169,53 +169,53 @@ export function AccountSettings({
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Profile</div>
+        <div className="border-b border-(--border-1) px-4 py-3 text-xs font-semibold text-(--fg)">Profile</div>
         <div className="flex flex-col gap-2 px-4 py-3">
-          <label className="text-[12px] font-semibold text-[var(--muted-foreground-2)]">
+          <label className="text-[12px] font-semibold text-(--muted-foreground-2)">
             Display name
             <input value={name} onChange={(event) => setName(event.target.value)}
-              className="mt-1 w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm font-normal normal-case tracking-normal text-[var(--fg)]" />
+              className="mt-1 w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm font-normal normal-case tracking-normal text-(--fg)" />
           </label>
           <button type="button" disabled={savingProfile} onClick={() => void saveProfile()}
-            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-(--border-1) px-3 text-xs font-semibold disabled:opacity-60">
             {savingProfile ? "Saving…" : "Save profile"}
           </button>
-          {profileNotice ? <p className="text-xs text-[var(--muted-foreground-2)]">{profileNotice}</p> : null}
+          {profileNotice ? <p className="text-xs text-(--muted-foreground-2)">{profileNotice}</p> : null}
         </div>
       </Card>
 
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Password</div>
+        <div className="border-b border-(--border-1) px-4 py-3 text-xs font-semibold text-(--fg)">Password</div>
         <div className="flex flex-col gap-2 px-4 py-3">
           <input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
+            className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm" />
           <input type="password" autoComplete="new-password" placeholder="New password" aria-label="New password" value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
-            className="w-full min-h-11 rounded-button border border-[var(--border-1)] bg-[var(--input)] px-3 text-sm" />
+            className="w-full min-h-11 rounded-button border border-(--border-1) bg-(--input) px-3 text-sm" />
           <button type="button" disabled={changingPassword || !currentPassword || newPassword.length < 8}
             onClick={() => void changePassword()}
-            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-(--border-1) px-3 text-xs font-semibold disabled:opacity-60">
             {changingPassword ? "Updating…" : "Change password"}
           </button>
-          {passwordNotice ? <p className="text-xs text-[var(--muted-foreground-2)]">{passwordNotice}</p> : null}
+          {passwordNotice ? <p className="text-xs text-(--muted-foreground-2)">{passwordNotice}</p> : null}
         </div>
       </Card>
 
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Active sessions</div>
-        {sessionsLoading ? <p className="px-4 py-3 text-xs text-[var(--muted-foreground-2)]">Loading sessions…</p> : null}
+        <div className="border-b border-(--border-1) px-4 py-3 text-xs font-semibold text-(--fg)">Active sessions</div>
+        {sessionsLoading ? <p className="px-4 py-3 text-xs text-(--muted-foreground-2)">Loading sessions…</p> : null}
         {sessionsError ? <div className="px-4 py-3"><LoadErrorState message={sessionsError} onRetry={() => void loadSessions()} /></div> : null}
         {!sessionsLoading && !sessionsError ? (
-          <ul className="divide-y divide-[var(--border-1)]">
+          <ul className="divide-y divide-(--border-1)">
             {sessions.map((session) => (
               <li key={session.token} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
                 <div className="min-w-0">
-                  <div className="truncate font-mono text-[12px] text-[var(--fg)]">{session.userAgent ?? "Unknown browser"}</div>
-                  <div className="truncate text-[12px] text-[var(--muted-foreground-2)]">{session.ipAddress ?? "Unknown network"}</div>
+                  <div className="truncate font-mono text-[12px] text-(--fg)">{session.userAgent ?? "Unknown browser"}</div>
+                  <div className="truncate text-[12px] text-(--muted-foreground-2)">{session.ipAddress ?? "Unknown network"}</div>
                 </div>
                 <button type="button" disabled={revoking === session.token} onClick={() => void revokeSession(session.token)}
-                  className="shrink-0 min-h-9 rounded-button border border-[var(--border-1)] px-2 text-[12px] font-semibold disabled:opacity-60">
+                  className="shrink-0 min-h-9 rounded-button border border-(--border-1) px-2 text-[12px] font-semibold disabled:opacity-60">
                   {revoking === session.token ? "Revoking…" : "Revoke"}
                 </button>
               </li>
@@ -225,47 +225,47 @@ export function AccountSettings({
       </Card>
 
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Linked sign-in methods</div>
+        <div className="border-b border-(--border-1) px-4 py-3 text-xs font-semibold text-(--fg)">Linked sign-in methods</div>
         {socialProviders.length > 0 ? (
           <div className="flex flex-wrap gap-2 px-4 py-3">
             {socialProviders.map((provider) => (
               <button key={provider} type="button" disabled={linking !== null} onClick={() => void linkSocial(provider)}
-                className="min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+                className="min-h-11 rounded-button border border-(--border-1) px-3 text-xs font-semibold disabled:opacity-60">
                 {linking === provider ? "Opening…" : `Link ${provider === "google" ? "Google" : "Slack"}`}
               </button>
             ))}
           </div>
         ) : (
-          <p className="px-4 py-3 text-xs text-[var(--muted-foreground-2)]">
+          <p className="px-4 py-3 text-xs text-(--muted-foreground-2)">
             No linked sign-in providers. Google and Slack sign-in appear here when your operator enables them.
           </p>
         )}
-        {linkError ? <p role="alert" className="px-4 pb-3 text-xs text-[var(--destructive)]">{linkError}</p> : null}
-        <p className="px-4 pb-3 text-[12px] text-[var(--muted-foreground-2)]">
+        {linkError ? <p role="alert" className="px-4 pb-3 text-xs text-(--destructive)">{linkError}</p> : null}
+        <p className="px-4 pb-3 text-[12px] text-(--muted-foreground-2)">
           Account linking signs you in with an existing verified email. Shiba does not install a Slack app for dashboard login unless your operator enabled the Slack provider.
         </p>
       </Card>
 
       <Card>
-        <div className="border-b border-[var(--border-1)] px-4 py-3 text-xs font-semibold text-[var(--fg)]">Email verification</div>
+        <div className="border-b border-(--border-1) px-4 py-3 text-xs font-semibold text-(--fg)">Email verification</div>
         <div className="flex flex-col gap-2 px-4 py-3">
-          <p className="text-xs text-[var(--muted-foreground-2)]">
+          <p className="text-xs text-(--muted-foreground-2)">
             Verification status is shown after you open the link in the email. A verified sender must be configured before a verification email can be sent.
           </p>
           <button type="button" disabled={verification === "sending" || !identity.agent.includes("@")} onClick={() => void resendVerification()}
-            className="self-start min-h-11 rounded-button border border-[var(--border-1)] px-3 text-xs font-semibold disabled:opacity-60">
+            className="self-start min-h-11 rounded-button border border-(--border-1) px-3 text-xs font-semibold disabled:opacity-60">
             {verification === "sending" ? "Sending…" : "Resend verification email"}
           </button>
-          {verification === "sent" ? <p role="status" className="text-xs text-[var(--muted-foreground-2)]">Verification email requested. Check your inbox and open the link.</p> : null}
-          {verification === "failed" ? <p role="alert" className="text-xs text-[var(--destructive)]">Verification email could not be sent. Try again, or ask your workspace owner to check the email setup.</p> : null}
+          {verification === "sent" ? <p role="status" className="text-xs text-(--muted-foreground-2)">Verification email requested. Check your inbox and open the link.</p> : null}
+          {verification === "failed" ? <p role="alert" className="text-xs text-(--destructive)">Verification email could not be sent. Try again, or ask your workspace owner to check the email setup.</p> : null}
         </div>
       </Card>
 
       <Card>
         <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <div className="text-xs text-[var(--muted-foreground-2)]">Sign out of this dashboard session.</div>
+          <div className="text-xs text-(--muted-foreground-2)">Sign out of this dashboard session.</div>
           <button type="button" onClick={() => void signOut()} disabled={signingOut}
-            className="shrink-0 rounded-button border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-[var(--destructive-soft)] px-3 py-1.5 text-[12px] font-semibold text-[var(--destructive)] disabled:opacity-60">
+            className="shrink-0 rounded-button border border-[color-mix(in_oklch,var(--destructive)_50%,transparent)] bg-(--destructive-soft) px-3 py-1.5 text-[12px] font-semibold text-(--destructive) disabled:opacity-60">
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>

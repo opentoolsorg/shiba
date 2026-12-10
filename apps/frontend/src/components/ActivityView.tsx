@@ -69,7 +69,7 @@ export function ActivityView({
   return (
     <MainCard className={className}>
       {/* 48px Header */}
-      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-[var(--border-1)] px-4 select-none">
+      <header className="flex h-12 min-h-[48px] shrink-0 items-center justify-between border-b border-(--border-1) px-4 select-none">
         <div className="flex items-center gap-2.5 min-w-0">
           {onToggleSidebar ? (
             <button
@@ -77,7 +77,7 @@ export function ActivityView({
               onClick={onToggleSidebar}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={!sidebarCollapsed}
-              className="flex size-7 items-center justify-center rounded-md text-[var(--muted-foreground-1)] hover:bg-[var(--panel)] hover:text-[var(--fg)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+              className="flex size-7 items-center justify-center rounded-md text-(--muted-foreground-1) hover:bg-(--panel) hover:text-(--fg) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
             >
               <PanelLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -86,20 +86,20 @@ export function ActivityView({
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
             <ol className="flex items-center gap-1.5 min-w-0">
               <li className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[14px] text-[var(--muted-foreground-1)] truncate">{scopeLabel}</span>
+                <span className="text-[14px] text-(--muted-foreground-1) truncate">{scopeLabel}</span>
               </li>
               <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span className="text-[14px] text-[var(--muted-foreground-1)] truncate">Insights</span>
+                <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span className="text-[14px] text-(--muted-foreground-1) truncate">Insights</span>
               </li>
               <li className="flex items-center gap-1.5 min-w-0">
-                <ChevronRight className="size-3.5 text-[var(--muted-foreground-1)] shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <h1 className="text-[14px] font-medium text-[var(--fg)] truncate" aria-current="page">
+                <ChevronRight className="size-3.5 text-(--muted-foreground-1) shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <h1 className="text-[14px] font-medium text-(--fg) truncate" aria-current="page">
                   Activity
                 </h1>
               </li>
             </ol>
-            <span className="ml-2 rounded-full bg-[var(--panel)] px-2 py-0.5 text-xs text-[var(--muted-foreground-1)] tabular-nums">
+            <span className="ml-2 rounded-full bg-(--panel) px-2 py-0.5 text-xs text-(--muted-foreground-1) tabular-nums">
               {events.length} events
             </span>
           </nav>
@@ -107,13 +107,13 @@ export function ActivityView({
 
         <div className="flex items-center gap-2 shrink-0">
           {pending.length > 0 ? (
-            <span className="text-xs text-[var(--muted-foreground-1)]">{pending.length} pending</span>
+            <span className="text-xs text-(--muted-foreground-1)">{pending.length} pending</span>
           ) : null}
           <button
             type="button"
             onClick={reload}
             aria-label="Refresh"
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--card)] px-2.5 text-[13px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--panel)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-2.5 text-[13px] font-medium text-(--fg) transition-colors hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             Refresh
           </button>
@@ -121,43 +121,43 @@ export function ActivityView({
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-[var(--fg)]">
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 min-h-0 text-(--fg)">
         <div className="max-w-5xl mx-auto flex flex-col gap-6">
-          <section aria-label="Execution limits and usage" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
+          <section aria-label="Execution limits and usage" className="rounded-xl border border-(--border-1) bg-(--card) p-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div className="text-xs font-semibold text-[var(--fg)]">Execution limits</div>
+              <div className="text-xs font-semibold text-(--fg)">Execution limits</div>
               {executionBudget?.dailyLimitUsd !== undefined ? (
-                <div className="text-xs text-[var(--fg)] tabular-nums">
+                <div className="text-xs text-(--fg) tabular-nums">
                   ${executionBudget.spentUsd.toFixed(4)} / ${executionBudget.dailyLimitUsd.toFixed(2)} daily reported cost
                   <span className={`ml-2 text-[12px] font-semibold uppercase ${executionBudget.dispatchAvailable ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                     {executionBudget.limitReached ? "daily cap reached" : executionBudget.dispatchAvailable ? "new runs allowed" : "concurrency full"}
                   </span>
                 </div>
               ) : (
-                <div className="text-xs text-[var(--muted-foreground-1)]">No daily cost limit is configured.</div>
+                <div className="text-xs text-(--muted-foreground-1)">No daily cost limit is configured.</div>
               )}
-              <div className="text-[12px] text-[var(--muted-foreground-1)]">
+              <div className="text-[12px] text-(--muted-foreground-1)">
                 {executionBudget ? `${executionBudget.reportedRuns} ${executionBudget.reportedRuns === 1 ? "run" : "runs"} reported cost · ${executionBudget.unreportedRuns} ${executionBudget.unreportedRuns === 1 ? "run has" : "runs have"} no cost report` : "Usage unavailable"}
               </div>
               {executionBudget ? (
-                <div className="text-[12px] tabular-nums text-[var(--muted-foreground-1)]">{executionBudget.activeRuns} / {executionBudget.maxConcurrentRuns} active tasks</div>
+                <div className="text-[12px] tabular-nums text-(--muted-foreground-1)">{executionBudget.activeRuns} / {executionBudget.maxConcurrentRuns} active tasks</div>
               ) : null}
             </div>
-            <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-1)]">
+            <p className="mt-2 text-[12px] leading-relaxed text-(--muted-foreground-1)">
               Costs are harness-reported and may be incomplete. A configured daily limit blocks new dispatches at the limit; it does not stop active tasks. Cancel fences the run and signals its executor; if the executor cannot confirm its final state, the outcome remains unknown.
             </p>
           </section>
 
-          <section aria-label="Event log" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
+          <section aria-label="Event log" className="rounded-xl border border-(--border-1) bg-(--card) p-4">
             <ViewGroup title="Event log" count={events.length}>
               {state.kind === "loading" ? (
-                <div className="px-4 py-6 text-center text-xs text-[var(--muted-foreground-1)]">Loading events…</div>
+                <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-1)">Loading events…</div>
               ) : state.kind === "error" ? (
                 <LoadErrorState message={state.message} onRetry={reload} />
               ) : events.length === 0 ? (
                 <ViewEmpty>No events yet</ViewEmpty>
               ) : (
-                <ol className="divide-y divide-[var(--border-1)] pt-2">
+                <ol className="divide-y divide-(--border-1) pt-2">
                   {sortedEvents.map((event) => (
                     <EventRow key={event.seq} event={event} />
                   ))}
@@ -166,16 +166,16 @@ export function ActivityView({
             </ViewGroup>
           </section>
 
-          <section aria-label="Outbox" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] p-4">
+          <section aria-label="Outbox" className="rounded-xl border border-(--border-1) bg-(--card) p-4">
             <ViewGroup title="Outbox" count={outbox.length}>
               {state.kind === "loading" ? (
-                <p className="p-4 text-xs text-[var(--muted-foreground-1)]">Loading deliveries…</p>
+                <p className="p-4 text-xs text-(--muted-foreground-1)">Loading deliveries…</p>
               ) : state.kind === "error" ? (
                 <p className="p-4 text-xs text-rose-600 dark:text-rose-400">Deliveries unavailable</p>
               ) : outbox.length === 0 ? (
                 <ViewEmpty>No pending deliveries</ViewEmpty>
               ) : (
-                <ol className="divide-y divide-[var(--border-1)] pt-2">
+                <ol className="divide-y divide-(--border-1) pt-2">
                   {outbox.map((entry) => (
                     <OutboxRow key={entry.id} entry={entry} />
                   ))}
@@ -220,11 +220,11 @@ function eventSummary(event: SpineEventWire): string {
 }
 
 function EventRow({ event }: { event: SpineEventWire }): JSX.Element {
-  const tone = KIND_TONE[event.kind] ?? "text-[var(--muted-foreground-1)] bg-[var(--panel)] border-[var(--border-1)]";
+  const tone = KIND_TONE[event.kind] ?? "text-(--muted-foreground-1) bg-(--panel) border-(--border-1)";
   const summary = eventSummary(event);
   return (
-    <li className="min-h-11 border-b border-[var(--border-1)] px-3 py-2.5 flex flex-wrap items-center gap-3 last:border-b-0">
-      <span className="font-mono text-[12px] text-[var(--muted-foreground-1)] w-10 shrink-0 tabular-nums">
+    <li className="min-h-11 border-b border-(--border-1) px-3 py-2.5 flex flex-wrap items-center gap-3 last:border-b-0">
+      <span className="font-mono text-[12px] text-(--muted-foreground-1) w-10 shrink-0 tabular-nums">
         #{event.seq}
       </span>
       <span
@@ -233,17 +233,17 @@ function EventRow({ event }: { event: SpineEventWire }): JSX.Element {
         {event.kind}
       </span>
       <span className="flex-1 min-w-32">
-        <span className="block text-xs text-[var(--fg)] truncate">
-          {summary || <span className="text-[var(--muted-foreground-1)]">—</span>}
+        <span className="block text-xs text-(--fg) truncate">
+          {summary || <span className="text-(--muted-foreground-1)">—</span>}
         </span>
-        <span className="block font-mono text-[12px] text-[var(--muted-foreground-1)] truncate">
+        <span className="block font-mono text-[12px] text-(--muted-foreground-1) truncate">
           {event.runId ? `run ${event.runId.slice(0, 12)}… · ` : ""}
           cmd {event.commandId.slice(0, 12)}
           {event.causationId ? ` · caused by ${event.causationId.slice(0, 12)}` : ""}
         </span>
       </span>
       <time
-        className="font-mono text-[12px] text-[var(--muted-foreground-1)] shrink-0 tabular-nums"
+        className="font-mono text-[12px] text-(--muted-foreground-1) shrink-0 tabular-nums"
         dateTime={new Date(event.at).toISOString()}
       >
         {new Date(event.at).toLocaleTimeString()}
@@ -260,15 +260,15 @@ function OutboxRow({ entry }: { entry: OutboxEntryWire }): JSX.Element {
         ? "text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-800"
         : "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-800";
   return (
-    <li className="min-h-11 border-b border-[var(--border-1)] px-3 py-3 flex flex-col gap-1 last:border-b-0">
+    <li className="min-h-11 border-b border-(--border-1) px-3 py-3 flex flex-col gap-1 last:border-b-0">
       <div className="flex items-center gap-2">
         <span className={`text-xs font-medium rounded-md px-2 py-0.5 border ${tone}`}>
           {entry.status}
         </span>
-        <span className="text-xs font-medium text-[var(--fg)]">{entry.effectKind}</span>
-        <span className="font-mono text-[12px] text-[var(--muted-foreground-1)] ml-auto">×{entry.attempts}</span>
+        <span className="text-xs font-medium text-(--fg)">{entry.effectKind}</span>
+        <span className="font-mono text-[12px] text-(--muted-foreground-1) ml-auto">×{entry.attempts}</span>
       </div>
-      <div className="font-mono text-[12px] text-[var(--muted-foreground-1)] truncate">
+      <div className="font-mono text-[12px] text-(--muted-foreground-1) truncate">
         {entry.target}
         {entry.summary ? ` — ${entry.summary}` : ""}
       </div>

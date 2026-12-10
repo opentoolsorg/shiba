@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
+import { builtinModules, createRequire } from "node:module";
 import { realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type TestContext } from "vitest";
@@ -78,7 +78,7 @@ async function checkContainerProbe(context: TestContext, image: string, path: st
     format: "esm",
     platform: "browser",
     target: "es2022",
-    external: ["cloudflare:*", "node:*", "path"],
+    external: ["cloudflare:*", "node:*", ...builtinModules],
   });
   const worker = new Miniflare(convertV4MiniflareOptions({
     modules: true,

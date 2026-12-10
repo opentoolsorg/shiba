@@ -62,25 +62,25 @@ export interface SessionsSidebarProps {
 
 export function statusDotClass(session: SessionItem): string {
   if (session.live || session.status === "live" || session.status === "running") {
-    return "bg-[var(--primary)] animate-pulse-subtle";
+    return "bg-(--primary) animate-pulse-subtle";
   }
   if (session.status === "waiting-approval" || session.status === "pending") {
-    return "bg-[var(--warning-fg)]";
+    return "bg-(--warning-fg)";
   }
   if (session.status === "completed") {
-    return "bg-[var(--success)]";
+    return "bg-(--success)";
   }
   if (session.status === "unknown") {
-    return "bg-[var(--attention)]";
+    return "bg-(--attention)";
   }
   if (
     session.status === "error" ||
     session.status === "aborted" ||
     session.status === "cancelled"
   ) {
-    return "bg-[var(--destructive)]";
+    return "bg-(--destructive)";
   }
-  return "bg-[var(--muted-foreground-3)]";
+  return "bg-(--muted-foreground-3)";
 }
 
 function SessionRow({
@@ -102,8 +102,8 @@ function SessionRow({
         aria-current={selected ? "true" : undefined}
         className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
           selected
-            ? "bg-[var(--surface-elevated)] text-[var(--fg)] font-medium"
-            : "hover:bg-[var(--surface-subtle)] text-[var(--muted-foreground-1)] hover:text-[var(--fg)]"
+            ? "bg-(--surface-elevated) text-(--fg) font-medium"
+            : "hover:bg-(--surface-subtle) text-(--muted-foreground-1) hover:text-(--fg)"
         }`}
       >
         <span
@@ -124,10 +124,10 @@ function AgentRow({ agent }: { agent: AgentPrincipal }) {
 
   return (
     <Tooltip content={tooltipText} side="right" align="start" delayMs={400}>
-      <div role="group" aria-label={tooltipText} className="w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 text-[var(--muted-foreground-1)]">
+      <div role="group" aria-label={tooltipText} className="w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 text-(--muted-foreground-1)">
         <span
           className={`size-1.5 rounded-full shrink-0 ${
-            agent.live ? "bg-[var(--success)] animate-pulse-subtle" : "bg-[var(--muted-foreground-3)]"
+            agent.live ? "bg-(--success) animate-pulse-subtle" : "bg-(--muted-foreground-3)"
           }`}
           aria-hidden="true"
         />
@@ -229,11 +229,11 @@ export function SessionsSidebar({
         type="button"
         onClick={() => toggleGroup("agents")}
         aria-expanded={openGroups.agents}
-        className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] py-0.5 select-none transition-colors w-fit focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] rounded"
+        className="flex items-center gap-1.5 text-[12px] font-medium text-(--muted-foreground-1) hover:text-(--fg) py-0.5 select-none transition-colors w-fit focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) rounded"
       >
         <span>Employees</span>
         <ChevronDown
-          className={`size-3 text-[var(--muted-foreground-2)] transition-transform duration-150 ${openGroups.agents ? "" : "-rotate-90"}`}
+          className={`size-3 text-(--muted-foreground-2) transition-transform duration-150 ${openGroups.agents ? "" : "-rotate-90"}`}
           strokeWidth={2}
           aria-hidden="true"
         />
@@ -252,12 +252,12 @@ export function SessionsSidebar({
 
   return (
     <aside
-      className={`w-[265px] min-w-[265px] max-w-[265px] shrink-0 h-full flex flex-col bg-[var(--sidebar-surface)] border border-[var(--border-1)] rounded-xl shadow-none overflow-hidden select-none ${className}`.trim()}
+      className={`w-[265px] min-w-[265px] max-w-[265px] shrink-0 h-full flex flex-col bg-(--sidebar-surface) border border-(--border-1) rounded-xl shadow-none overflow-hidden select-none ${className}`.trim()}
       aria-label={title}
     >
       {/* Header row: title + search/new thread icon buttons */}
       <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between shrink-0">
-        <h2 className="text-[14px] font-semibold text-[var(--fg)]">
+        <h2 className="text-[14px] font-semibold text-(--fg)">
           {title}
         </h2>
         <div className="flex items-center gap-1">
@@ -267,7 +267,7 @@ export function SessionsSidebar({
               onClick={handleSearchToggle}
               aria-label="Search sessions"
               aria-expanded={isSearchOpen}
-              className="size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--surface-subtle)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+              className="size-7 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
             >
               <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -279,7 +279,7 @@ export function SessionsSidebar({
                 type="button"
                 onClick={onToggleCollapse}
                 aria-label="Close drawer"
-                className="size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--surface-subtle)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                className="size-7 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
               >
                 <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -295,7 +295,7 @@ export function SessionsSidebar({
             type="button"
             onClick={onNewTask}
             aria-label="New thread"
-            className="w-full h-8 px-3 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--surface-elevated)] text-[var(--fg)] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className="w-full h-8 px-3 rounded-lg bg-(--surface-subtle) hover:bg-(--surface-elevated) text-(--fg) text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
             <span>New thread</span>
@@ -309,7 +309,7 @@ export function SessionsSidebar({
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-[var(--muted-foreground-2)] pointer-events-none"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-(--muted-foreground-2) pointer-events-none"
               strokeWidth={1.75}
             />
             <input
@@ -319,14 +319,14 @@ export function SessionsSidebar({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search sessions…"
               aria-label="Search sessions"
-              className="w-full h-7 bg-[var(--surface-subtle)] rounded-md pl-7 pr-6 text-[12px] text-[var(--fg)] placeholder:text-[var(--muted-foreground-3)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+              className="w-full h-7 bg-(--surface-subtle) rounded-md pl-7 pr-6 text-[12px] text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted-foreground-1)] hover:text-[var(--fg)] text-xs"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-(--muted-foreground-1) hover:text-(--fg) text-xs"
               >
                 ✕
               </button>
@@ -348,8 +348,8 @@ export function SessionsSidebar({
                 aria-current={isActive ? "page" : undefined}
                 className={`w-full h-[34px] px-2.5 rounded-lg flex items-center gap-3 text-[14px] transition-colors ${
                   isActive
-                    ? "bg-[var(--surface-elevated)] text-[var(--fg)] font-medium"
-                    : "text-[var(--muted-foreground-1)] hover:text-[var(--fg)] hover:bg-[var(--surface-subtle)] font-normal"
+                    ? "bg-(--surface-elevated) text-(--fg) font-medium"
+                    : "text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) font-normal"
                 }`}
               >
                 <item.icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -364,7 +364,7 @@ export function SessionsSidebar({
       {variant === "sessions" ? (
         <div className="flex-1 overflow-y-auto px-2 pb-2">
           {filtered.length === 0 ? (
-            <p className="text-[12px] text-[var(--muted-foreground-2)] px-3 py-8 text-center text-pretty">
+            <p className="text-[12px] text-(--muted-foreground-2) px-3 py-8 text-center text-pretty">
               {sessions.length === 0
                 ? "No sessions yet — start a thread."
                 : "No sessions match your search."}
@@ -392,18 +392,18 @@ export function SessionsSidebar({
               type="button"
               onClick={() => toggleGroup(group.key)}
               aria-expanded={openGroups[group.key]}
-              className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted-foreground-1)] hover:text-[var(--fg)] py-0.5 select-none transition-colors w-fit focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] rounded"
+              className="flex items-center gap-1.5 text-[12px] font-medium text-(--muted-foreground-1) hover:text-(--fg) py-0.5 select-none transition-colors w-fit focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) rounded"
             >
               <span>{group.label}</span>
               <ChevronDown
-                className={`size-3 text-[var(--muted-foreground-2)] transition-transform duration-150 ${openGroups[group.key] ? "" : "-rotate-90"}`}
+                className={`size-3 text-(--muted-foreground-2) transition-transform duration-150 ${openGroups[group.key] ? "" : "-rotate-90"}`}
                 strokeWidth={2}
                 aria-hidden="true"
               />
             </button>
             {openGroups[group.key] ? (
               group.items.length === 0 ? (
-                <p className="text-[12px] text-[var(--muted-foreground-2)] py-1 select-none">{group.empty}</p>
+                <p className="text-[12px] text-(--muted-foreground-2) py-1 select-none">{group.empty}</p>
               ) : (
                 <ul className="flex flex-col gap-0.5 pt-1">
                   {group.items.map((session) => (
@@ -423,9 +423,9 @@ export function SessionsSidebar({
 
       {/* Discrete status footer when the connection has an error */}
       {connectionTone === "error" ? (
-        <div className="border-t border-[var(--border-1)] px-3 py-2 flex items-center justify-end text-[12px] text-[var(--muted-foreground-1)] shrink-0 bg-[var(--surface-subtle)]">
-          <span className="flex items-center gap-1.5 text-[var(--destructive-fg)]">
-            <span className="size-1.5 rounded-full bg-[var(--destructive)]" />
+        <div className="border-t border-(--border-1) px-3 py-2 flex items-center justify-end text-[12px] text-(--muted-foreground-1) shrink-0 bg-(--surface-subtle)">
+          <span className="flex items-center gap-1.5 text-(--destructive-fg)">
+            <span className="size-1.5 rounded-full bg-(--destructive)" />
             {connectionLabel}
           </span>
         </div>

@@ -4,6 +4,7 @@
     "composite": false,
     "emitDeclarationOnly": false,
     "noEmit": true,
+    "rootDir": "..",
     "incremental": true,
     "tsBuildInfoFile": "../.turbo/typecheck/scripts.tsbuildinfo",
     "allowImportingTsExtensions": true,

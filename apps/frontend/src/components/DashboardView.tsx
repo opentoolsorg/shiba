@@ -73,9 +73,9 @@ function formatDuration(ms: number): string {
 }
 
 const TONE_DOT = {
-  ok: "bg-[var(--success)]",
-  pending: "bg-[var(--warning-fg)]",
-  error: "bg-[var(--destructive)]",
+  ok: "bg-(--success)",
+  pending: "bg-(--warning-fg)",
+  error: "bg-(--destructive)",
 };
 
 export function DashboardView({
@@ -224,7 +224,7 @@ export function DashboardView({
             </button>
           ) : null}
           <nav aria-label="Breadcrumb" className="min-w-0">
-            <ol className="flex min-w-0 items-center gap-2 text-xs text-[var(--muted-foreground-2)]">
+            <ol className="flex min-w-0 items-center gap-2 text-xs text-(--muted-foreground-2)">
               <li>{scopeLabel}</li>
               <li aria-hidden="true">
                 <ChevronRight className="size-3.5" />
@@ -281,20 +281,20 @@ export function DashboardView({
           {runsError ? (
             <p
               role="alert"
-              className="rounded-lg border border-[var(--destructive)] bg-[var(--destructive-soft)] px-4 py-3 text-sm text-[var(--destructive-fg)]"
+              className="rounded-lg border border-(--destructive) bg-(--destructive-soft) px-4 py-3 text-sm text-(--destructive-fg)"
             >
               Run history is unavailable: {runsError}
             </p>
           ) : null}
 
           {!workspaceScope && needsYouCount > 0 ? (
-            <section aria-labelledby="home-needs-you" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)]">
-              <div className="border-b border-[var(--border-1)] px-4 py-3">
+            <section aria-labelledby="home-needs-you" className="rounded-xl border border-(--border-1) bg-(--card)">
+              <div className="border-b border-(--border-1) px-4 py-3">
                 <p className="shiba-overview-eyebrow">Needs you</p>
-                <h2 id="home-needs-you" className="text-lg font-semibold text-[var(--fg)]">Review before anything runs</h2>
-                <p className="text-sm text-[var(--muted-foreground-2)]">Newest requests first. Approving or rejecting happens here; nothing executes before your decision.</p>
+                <h2 id="home-needs-you" className="text-lg font-semibold text-(--fg)">Review before anything runs</h2>
+                <p className="text-sm text-(--muted-foreground-2)">Newest requests first. Approving or rejecting happens here; nothing executes before your decision.</p>
               </div>
-              <div className="divide-y divide-[var(--border-1)]">
+              <div className="divide-y divide-(--border-1)">
                 {homePendingApprovals.map((approval) => (
                   <ApprovalCard
                     key={approval.approvalId}
@@ -394,7 +394,7 @@ export function DashboardView({
               >
                 <span className="flex items-center justify-between gap-2">
                   <span>{metric.label}</span>
-                  <metric.icon className="size-4 text-[var(--icon-muted)]" aria-hidden="true" />
+                  <metric.icon className="size-4 text-(--icon-muted)" aria-hidden="true" />
                 </span>
                 <strong>{runsError && metric.view !== "approvals" ? "—" : metric.value}</strong>
                 <span className="shiba-overview-stat-detail">
@@ -436,11 +436,11 @@ export function DashboardView({
                 </button>
               </header>
               {sharedTasksLoading ? (
-                <p className="px-5 py-4 text-sm text-[var(--muted-foreground-2)]">Loading shared work…</p>
+                <p className="px-5 py-4 text-sm text-(--muted-foreground-2)">Loading shared work…</p>
               ) : visibleSharedTasks.length === 0 ? (
                 <div className="flex items-center gap-3 p-5 text-sm">
                   <span className="shiba-overview-clear-icon"><Check className="size-4" aria-hidden="true" /></span>
-                  <span>No shared work is waiting.<span className="mt-1 block text-xs text-[var(--muted-foreground-2)]">Assign work to an employee and it will appear here.</span></span>
+                  <span>No shared work is waiting.<span className="mt-1 block text-xs text-(--muted-foreground-2)">Assign work to an employee and it will appear here.</span></span>
                 </div>
               ) : (
                 <ul className="shiba-overview-run-list">
@@ -450,13 +450,13 @@ export function DashboardView({
                         <span className="shiba-overview-run-icon"><Activity className="size-4" aria-hidden="true" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium" title={task.title}>{task.title}</span>
-                          <span className="mt-1 block truncate text-xs text-[var(--muted-foreground-2)]">
+                          <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
                             {task.assigneeName ?? (task.assigneeKind === "agent" ? "Employee" : "Member")} · {task.roomTitle || "Workspace"}
                           </span>
                         </span>
                         <span className="shiba-overview-run-meta">
                           <span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${statusChipClass(task.status)}`}>{statusLabel(task.status)}</span>
-                          <span className="text-[12px] text-[var(--muted-foreground-2)]">{formatTimeAgo(task.updatedAt)}</span>
+                          <span className="text-[12px] text-(--muted-foreground-2)">{formatTimeAgo(task.updatedAt)}</span>
                         </span>
                       </button>
                     </li>
@@ -523,7 +523,7 @@ export function DashboardView({
                           >
                             {run.task || "Untitled run"}
                           </span>
-                          <span className="mt-1 block truncate text-xs text-[var(--muted-foreground-2)]">
+                          <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
                             {parseRepoName(run.repoUrl)} · {run.baseBranch}
                           </span>
                         </span>
@@ -533,7 +533,7 @@ export function DashboardView({
                           >
                             {statusLabel(run.status)}
                           </span>
-                          <span className="text-[12px] text-[var(--muted-foreground-2)]">
+                          <span className="text-[12px] text-(--muted-foreground-2)">
                             {formatTimeAgo(run.updatedAt || run.createdAt)}
                           </span>
                         </span>
@@ -559,7 +559,7 @@ export function DashboardView({
                     <p>Approval stays in your hands</p>
                   </div>
                   <ShieldCheck
-                    className="size-4 shrink-0 text-[var(--icon-muted)]"
+                    className="size-4 shrink-0 text-(--icon-muted)"
                     aria-hidden="true"
                   />
                 </header>
@@ -570,7 +570,7 @@ export function DashboardView({
                     </span>
                     <span>
                       Nothing waiting on you.
-                      <span className="mt-1 block text-xs text-[var(--muted-foreground-2)]">
+                      <span className="mt-1 block text-xs text-(--muted-foreground-2)">
                         New requests will appear here.
                       </span>
                     </span>
@@ -581,7 +581,7 @@ export function DashboardView({
                       {workspaceScope ? workspaceReviewTasks.slice(0, 3).map((task) => (
                         <li key={task.id}>
                           <span className="block truncate font-medium">{task.title}</span>
-                          <span className="mt-1 block truncate text-xs text-[var(--muted-foreground-2)]">
+                          <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
                             {task.assigneeName ?? (task.assigneeKind === "agent" ? "Employee" : "Member")} · {task.roomTitle || "Workspace"}
                           </span>
                         </li>
@@ -589,7 +589,7 @@ export function DashboardView({
                       {workspaceScope ? null : pendingApprovals.slice(0, 3).map((approval) => (
                         <li key={approval.approvalId}>
                           <span className="block truncate font-medium">{approval.tool}</span>
-                          <span className="mt-1 block text-xs text-[var(--muted-foreground-2)]">
+                          <span className="mt-1 block text-xs text-(--muted-foreground-2)">
                             Chat session · pending review
                           </span>
                         </li>
@@ -599,7 +599,7 @@ export function DashboardView({
                         .map((approval) => (
                           <li key={approval.approvalId}>
                             <span className="block truncate font-medium">{approval.task}</span>
-                            <span className="mt-1 block truncate text-xs text-[var(--muted-foreground-2)]">
+                            <span className="mt-1 block truncate text-xs text-(--muted-foreground-2)">
                               {parseRepoName(approval.repoUrl)} · {approval.kind ?? "run"}
                             </span>
                           </li>
@@ -630,7 +630,7 @@ export function DashboardView({
                 {employees.length === 0 ? (
                   <div className="flex items-center gap-3 p-5 text-sm">
                     <span className="shiba-overview-clear-icon"><Plus className="size-4" aria-hidden="true" /></span>
-                    <span>No employees yet.<span className="mt-1 block text-xs text-[var(--muted-foreground-2)]">Create one from a role, then assign work from the queue.</span></span>
+                    <span>No employees yet.<span className="mt-1 block text-xs text-(--muted-foreground-2)">Create one from a role, then assign work from the queue.</span></span>
                   </div>
                 ) : (
                   <ul className="shiba-overview-agent-list">
@@ -640,9 +640,9 @@ export function DashboardView({
                           <AgentAvatar id={employee.id} name={employee.name} size={30} status={status} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} avatar={employee.config ? null : undefined} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{employee.name}</span>
-                            <span className="block truncate text-[12px] text-[var(--muted-foreground-2)]">{employee.role}</span>
+                            <span className="block truncate text-[12px] text-(--muted-foreground-2)">{employee.role}</span>
                           </span>
-                          <span className="text-right text-[12px] text-[var(--muted-foreground-2)]">
+                          <span className="text-right text-[12px] text-(--muted-foreground-2)">
                             {working ? `${working} working` : needsViewer ? `${needsViewer} review` : `${assigned.length} open`}
                           </span>
                         </button>
@@ -668,7 +668,7 @@ export function DashboardView({
               <h2 id="dashboard-shortcuts-title" className="text-sm font-semibold">
                 Build your workspace
               </h2>
-              <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+              <p className="mt-1 text-xs text-(--muted-foreground-2)">
                 Tools and context for your next task
               </p>
             </div>
@@ -707,17 +707,17 @@ export function DashboardView({
                   className="shiba-overview-shortcut"
                 >
                   <shortcut.icon
-                    className="size-4 shrink-0 text-[var(--icon-muted)]"
+                    className="size-4 shrink-0 text-(--icon-muted)"
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{shortcut.title}</span>
-                    <span className="mt-1 block text-xs text-[var(--muted-foreground-2)]">
+                    <span className="mt-1 block text-xs text-(--muted-foreground-2)">
                       {shortcut.detail}
                     </span>
                   </span>
                   <ChevronRight
-                    className="size-4 shrink-0 text-[var(--icon-muted)]"
+                    className="size-4 shrink-0 text-(--icon-muted)"
                     aria-hidden="true"
                   />
                 </button>

@@ -76,35 +76,35 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
     connections.filter((connection) => connection.catalogId === vendor.catalogId);
 
   return (
-    <section className="rounded-button border border-[var(--border-1)] bg-[var(--card)] shadow-card">
-      <div className="border-b border-[var(--border-1)] px-4 py-3">
-        <p className="text-[12px] font-mono font-semibold text-[var(--muted-foreground-2)]">
+    <section className="rounded-button border border-(--border-1) bg-(--card) shadow-card">
+      <div className="border-b border-(--border-1) px-4 py-3">
+        <p className="text-[12px] font-mono font-semibold text-(--muted-foreground-2)">
           Custom MCP connections
         </p>
-        <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">
+        <p className="mt-1 text-xs text-(--muted-foreground-2)">
           {CURATED_MCP_VENDORS.length} remote MCP presets. Sign-in depends on deployment and vendor support; nothing connects automatically. Labels keep multi-account
           connections separate (for example <span className="font-mono">stripe:prod</span>).
         </p>
         <div className="mt-3"><RoleCapabilityFilter value={role} onChange={setRole} label="MCP presets for role" /></div>
-        <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">After sign-in, <a href="/settings/?tab=agents" className="text-[var(--text-link)] underline">discover and review exact tools</a>, then <a href="/custom-agents/?tab=employee-tools" className="text-[var(--text-link)] underline">grant selected employee resources</a>. Saved credentials alone do not enable employee tools. Workspace visibility does not grant tool access.</p>
-        <button type="button" disabled={busy !== null} className="mt-3 min-h-11 border border-[var(--border-1)] px-3 text-xs" onClick={() => void run("refresh", async () => {}, "Connection status refreshed.")}>Refresh connection status</button>
+        <p className="mt-2 text-xs text-(--muted-foreground-2)">After sign-in, <a href="/settings/?tab=agents" className="text-(--text-link) underline">discover and review exact tools</a>, then <a href="/custom-agents/?tab=employee-tools" className="text-(--text-link) underline">grant selected employee resources</a>. Saved credentials alone do not enable employee tools. Workspace visibility does not grant tool access.</p>
+        <button type="button" disabled={busy !== null} className="mt-3 min-h-11 border border-(--border-1) px-3 text-xs" onClick={() => void run("refresh", async () => {}, "Connection status refreshed.")}>Refresh connection status</button>
       </div>
-      {error ? <p className="px-4 py-2 text-xs text-[var(--danger-fg)]">{error}</p> : null}
-      {notice ? <p className="px-4 py-2 text-xs text-[var(--success-fg)]">{notice}</p> : null}
+      {error ? <p className="px-4 py-2 text-xs text-(--danger-fg)">{error}</p> : null}
+      {notice ? <p className="px-4 py-2 text-xs text-(--success-fg)">{notice}</p> : null}
       {vendors.map((vendor) => (
-        <div key={vendor.catalogId} id={`mcp-preset-${vendor.catalogId}`} className="scroll-mt-4 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
+        <div key={vendor.catalogId} id={`mcp-preset-${vendor.catalogId}`} className="scroll-mt-4 border-b border-(--border-1) px-4 py-3 last:border-b-0">
           <div className="flex flex-wrap items-center gap-2">
-            <IntegrationLogo providerKey={vendor.catalogId} /><span className="text-[13px] font-semibold text-[var(--fg)]">{vendor.name}</span>
-            <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">{vendor.endpoint}</span>
+            <IntegrationLogo providerKey={vendor.catalogId} /><span className="text-[13px] font-semibold text-(--fg)">{vendor.name}</span>
+            <span className="font-mono text-[12px] text-(--muted-foreground-2)">{vendor.endpoint}</span>
           </div>
-          <p className="mt-1 text-xs text-[var(--muted-foreground-2)]">{vendor.setupNotice} <a href={vendor.docsUrl} target="_blank" rel="noopener noreferrer" className="underline">Official setup documentation</a></p>
-          <ul className="mt-2 space-y-1 text-xs text-[var(--muted-foreground-2)]">
+          <p className="mt-1 text-xs text-(--muted-foreground-2)">{vendor.setupNotice} <a href={vendor.docsUrl} target="_blank" rel="noopener noreferrer" className="underline">Official setup documentation</a></p>
+          <ul className="mt-2 space-y-1 text-xs text-(--muted-foreground-2)">
             {connectionsFor(vendor).length === 0 ? (
               <li>No connections yet.</li>
             ) : (
               connectionsFor(vendor).map((connection) => (
                 <li key={connection.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[var(--fg)]">
+                  <span className="font-mono text-(--fg)">
                     {vendor.catalogId}:{connection.connectionLabel ?? "default"}
                   </span>
                   <span>{connection.status}</span><span>health: {connection.health ?? "unknown"}</span>
@@ -112,7 +112,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                   <button
                     type="button"
                     disabled={busy !== null}
-                    className="border border-[var(--border-1)] px-2 py-0.5 font-mono text-[12px] hover:border-[var(--accent-border)] disabled:opacity-50"
+                    className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] hover:border-(--accent-border) disabled:opacity-50"
                     onClick={() =>
                       void run(`revoke-${connection.id}`, async () => {
                         await request(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
@@ -126,26 +126,32 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             )}
           </ul>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="flex flex-col gap-1 text-[12px]">
-              Label
-              <input
-                value={labels[vendor.catalogId] ?? ""}
-                onChange={(event) => setLabels((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
-                placeholder="prod"
-                className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
-              />
-            </label>
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 text-[12px]">
+                Label
+                <input
+                  value={labels[vendor.catalogId] ?? ""}
+                  onChange={(event) => setLabels((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
+                  placeholder="prod"
+                  aria-describedby={`mcp-label-hint-${vendor.catalogId}`}
+                  className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
+                />
+              </label>
+              <span id={`mcp-label-hint-${vendor.catalogId}`} className="text-[12px] text-(--muted-foreground-2)">
+                Workspace members can see this label when the connection is visible to the workspace.
+              </span>
+            </div>
             <label className="flex flex-col gap-1 text-[12px]">
               Visibility
               <select
-                value={visibility[vendor.catalogId] ?? "private"}
+                value={visibility[vendor.catalogId] ?? "workspace"}
                 onChange={(event) =>
                   setVisibility((current) => ({
                     ...current,
                     [vendor.catalogId]: event.target.value as "private" | "workspace",
                   }))
                 }
-                className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 text-xs"
+                className="border border-(--border-1) bg-(--panel) px-2 py-1 text-xs"
               >
                 <option value="private">Private</option>
                 <option value="workspace">Workspace</option>
@@ -159,7 +165,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                 value={bearer[vendor.catalogId] ?? ""}
                 onChange={(event) => setBearer((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
                 placeholder={vendor.connectionMethods.includes("oauth") ? "Paste vendor MCP bearer if OAuth client is not configured" : "Paste a restricted vendor token"}
-                className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
+                className="border border-(--border-1) bg-(--panel) px-2 py-1 font-mono text-xs"
               />
             </label>
           </div>
@@ -167,7 +173,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             {vendor.connectionMethods.includes("oauth") ? <button
               type="button"
               disabled={busy !== null}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[12px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
+              className="border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
               onClick={() =>
                 void run(
                   `oauth-${vendor.catalogId}`,
@@ -183,7 +189,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                         url: vendor.endpoint,
                         catalogId: vendor.catalogId,
                         connectionLabel: label,
-                        visibility: visibility[vendor.catalogId] ?? "private",
+                        visibility: visibility[vendor.catalogId] ?? "workspace",
                         authMode: "oauth",
                         credentialRef: null,
                       }),
@@ -210,7 +216,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             <button
               type="button"
               disabled={busy !== null || !vendor.connectionMethods.includes("bearer") || !(bearer[vendor.catalogId] ?? "").trim()}
-              className="border border-[var(--border-1)] bg-[var(--panel)] px-3 py-1.5 text-[12px] font-mono hover:border-[var(--accent-border)] disabled:opacity-50"
+              className="border border-(--border-1) bg-(--panel) px-3 py-1.5 text-[12px] font-mono hover:border-(--accent-border) disabled:opacity-50"
               onClick={() =>
                 void run(
                   `bearer-${vendor.catalogId}`,
@@ -225,7 +231,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                         url: vendor.endpoint,
                         catalogId: vendor.catalogId,
                         connectionLabel: label,
-                        visibility: visibility[vendor.catalogId] ?? "private",
+                        visibility: visibility[vendor.catalogId] ?? "workspace",
                         authMode: "oauth",
                         credentialRef: null,
                       }),
@@ -246,7 +252,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             >
               {vendor.connectionMethods.includes("oauth") ? "Save bearer fallback" : "Save bearer token"}
             </button>
-            {oauthLinks[vendor.catalogId] ? <a href={oauthLinks[vendor.catalogId]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center border border-[var(--border-1)] px-3 text-xs underline">Continue {vendor.name} sign-in</a> : null}
+            {oauthLinks[vendor.catalogId] ? <a href={oauthLinks[vendor.catalogId]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center border border-(--border-1) px-3 text-xs underline">Continue {vendor.name} sign-in</a> : null}
           </div>
         </div>
       ))}

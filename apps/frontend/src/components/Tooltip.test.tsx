@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Tooltip } from "./Tooltip";
 import { WorkDetailModal } from "./WorkDetailModal";
@@ -49,4 +50,39 @@ test("Escape dismisses a tooltip before the work inspector", () => {
 
   fireEvent.keyDown(copy, { key: "Escape" });
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("Escape reaches an expanded popup while its trigger tooltip is open", () => {
+  function ExpandedPopup() {
+    const [open, setOpen] = useState(true);
+    useEffect(() => {
+      const closeOnEscape = (event: KeyboardEvent) => {
+        if (event.key === "Escape") setOpen(false);
+      };
+      document.addEventListener("keydown", closeOnEscape, true);
+      return () => document.removeEventListener("keydown", closeOnEscape, true);
+    }, []);
+    return (
+      <>
+        <Tooltip content="Thread configuration">
+          <button type="button" aria-expanded={open}>
+            Configure
+          </button>
+        </Tooltip>
+        {open ? (
+          <div role="menu" aria-label="Thread configuration">
+            <button type="button">Choice</button>
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  render(<ExpandedPopup />);
+  fireEvent.focus(screen.getByRole("button", { name: "Configure" }));
+  expect(screen.getByRole("tooltip")).toBeTruthy();
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Choice" }), { key: "Escape" });
+
+  expect(screen.queryByRole("menu", { name: "Thread configuration" })).toBeNull();
 });

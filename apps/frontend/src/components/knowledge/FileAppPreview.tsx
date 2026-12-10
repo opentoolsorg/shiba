@@ -16,7 +16,7 @@ const snapshot = z
   .refine(({ columns, rows }) => rows.every((row) => row.length === columns.length));
 const result = z.strictObject({ preview: snapshot });
 const action =
-  "inline-flex min-h-11 items-center gap-2 border border-[var(--line)] px-3 text-xs font-medium hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "inline-flex min-h-11 items-center gap-2 border border-(--line) px-3 text-xs font-medium hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 const unavailable = "Couldn’t load this preview.";
 const refusal: Readonly<Record<number, string>> = {
   401: "Sign in with Cloudflare Access to open this preview.",
@@ -79,8 +79,8 @@ function PreviewDialog({
   return (
     <Dialog defaultOpen onOpenChange={(next) => { if (!next) onClose(); }} closeOnOutsidePress={false}>
       <DialogBackdrop />
-      <DialogContent className="max-w-5xl overflow-hidden rounded-none border-[var(--line)] p-0">
-      <DialogHeader className="shrink-0 items-center border-[var(--line)] px-4 py-2">
+      <DialogContent className="max-w-5xl overflow-hidden rounded-none border-(--line) p-0">
+      <DialogHeader className="shrink-0 items-center border-(--line) px-4 py-2">
         <DialogTitle className="flex min-w-0 items-center gap-2 text-sm">
           <AppWindow size={16} aria-hidden="true" /> App preview
         </DialogTitle>
@@ -89,20 +89,20 @@ function PreviewDialog({
         </DialogClose>
       </DialogHeader>
       <DialogBody className="min-w-0 space-y-4 p-4 text-sm sm:p-5">
-        <p className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
+        <p className="flex items-center gap-2 text-xs text-(--ink-2)">
           <LockKeyhole size={14} aria-hidden="true" /> Private · Read-only. Nothing is saved.
         </p>
         {state.kind === "loading" && (
-          <div role="status" className="space-y-3 border border-[var(--line)] p-3">
+          <div role="status" className="space-y-3 border border-(--line) p-3">
             <p>Loading preview…</p>
             <div aria-hidden="true" className="space-y-2">
-              <div className="h-4 w-1/2 bg-[var(--panel-2)]" />
-              <div className="h-8 w-full bg-[var(--panel-2)]" />
+              <div className="h-4 w-1/2 bg-(--panel-2)" />
+              <div className="h-8 w-full bg-(--panel-2)" />
             </div>
           </div>
         )}
         {state.kind === "refused" && (
-          <p role="alert" className="border border-[var(--line)] p-3">
+          <p role="alert" className="border border-(--line) p-3">
             {state.message}
           </p>
         )}
@@ -117,42 +117,42 @@ function PreviewDialog({
         )}
         {state.kind === "ready" && (
           <section aria-label="Preview contents" className="min-w-0 space-y-3">
-            <h3 className="text-balance text-xl font-semibold [overflow-wrap:anywhere]">
+            <h3 className="text-balance text-xl font-semibold wrap-anywhere">
               {state.preview.title}
             </h3>
             {state.preview.description && (
-              <p className="text-pretty text-[var(--ink-2)] [overflow-wrap:anywhere]">
+              <p className="text-pretty text-(--ink-2) wrap-anywhere">
                 {state.preview.description}
               </p>
             )}
             {state.preview.rows.length === 0 ? (
-              <p className="border border-[var(--line)] p-3 text-[var(--ink-2)]">
+              <p className="border border-(--line) p-3 text-(--ink-2)">
                 This snapshot has no rows.
               </p>
             ) : (
               <>
                 {state.preview.columns.length > 2 && (
-                  <p className="text-xs text-[var(--ink-2)] sm:hidden">
+                  <p className="text-xs text-(--ink-2) sm:hidden">
                     Scroll the table to see more columns.
                   </p>
                 )}
                 <section
                   aria-label="Preview table"
                   tabIndex={0}
-                  className="max-w-full overflow-x-auto border border-[var(--line)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
+                  className="max-w-full overflow-x-auto border border-(--line) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
                 >
                   <table
                     className="w-full table-fixed text-left text-sm tabular-nums"
                     style={{ minWidth: `${state.preview.columns.length * 7.5}rem` }}
                   >
                     <caption className="sr-only">{state.preview.title} data</caption>
-                    <thead className="bg-[var(--panel-2)]">
+                    <thead className="bg-(--panel-2)">
                       <tr>
                         {Array.from(state.preview.columns.entries(), ([position, column]) => (
                           <th
                             key={position}
                             scope="col"
-                            className="px-3 py-2 font-medium [overflow-wrap:anywhere]"
+                            className="px-3 py-2 font-medium wrap-anywhere"
                           >
                             {column}
                           </th>
@@ -161,11 +161,11 @@ function PreviewDialog({
                     </thead>
                     <tbody>
                       {Array.from(state.preview.rows.entries(), ([position, row]) => (
-                        <tr key={position} className="border-t border-[var(--line)]">
+                        <tr key={position} className="border-t border-(--line)">
                           {Array.from(row.entries(), ([column, value]) => (
                             <td
                               key={column}
-                              className="px-3 py-2 align-top [overflow-wrap:anywhere]"
+                              className="px-3 py-2 align-top wrap-anywhere"
                             >
                               {value === null
                                 ? "—"

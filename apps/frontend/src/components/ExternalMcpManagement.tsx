@@ -18,7 +18,7 @@ interface ExternalServer {
   generation: number;
   name: string;
   transport: "streamable_http";
-  endpoint: string;
+  endpoint?: string;
   credentialRef: string | null;
   status: string;
   health: string;
@@ -29,6 +29,7 @@ interface ExternalServer {
   connectionLabel?: string | null;
   visibility?: "private" | "workspace";
   authMode?: string;
+  canManage?: boolean;
   tools: ExternalTool[];
 }
 interface ExternalAccess {
@@ -46,9 +47,9 @@ interface ExternalApproval {
 }
 const base = "/api/v1/mcp/servers";
 const inputClass =
-  "w-full border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--fg)] focus:border-[var(--accent-border)] focus:outline-none";
+  "w-full border border-(--border-1) bg-(--panel) px-3 py-2 text-xs text-(--fg) focus:border-(--accent-border) focus:outline-none";
 const buttonClass =
-  "border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2 text-[12px] font-mono text-[var(--fg)] hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50";
+  "border border-(--border-1) bg-(--panel) px-3 py-2 text-[12px] font-mono text-(--fg) hover:border-(--accent-border) disabled:cursor-not-allowed disabled:opacity-50";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -99,17 +100,17 @@ function CustomOAuthConnect({ serverId, disabled, onRefresh }: { serverId: strin
       if (generation.current === current) setBusy(false);
     }
   };
-  return <form className="grid gap-2 border-t border-[var(--border-1)] pt-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void begin(); }}>
-    <p className="text-xs text-[var(--muted-foreground-2)] sm:col-span-2">Use a pre-registered public OAuth client with PKCE S256. The operator must allowlist the MCP and issuer hosts. Register this callback with the provider: {window.location.origin}/api/v1/mcp/oauth/callback. Client secrets and dynamic registration are unsupported.</p>
+  return <form className="grid gap-2 border-t border-(--border-1) pt-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); void begin(); }}>
+    <p className="text-xs text-(--muted-foreground-2) sm:col-span-2">Use a pre-registered public OAuth client with PKCE S256. The operator must allowlist the MCP and issuer hosts. Register this callback with the provider: {window.location.origin}/api/v1/mcp/oauth/callback. Client secrets and dynamic registration are unsupported.</p>
     <input className={inputClass} aria-label="OAuth issuer URL" placeholder="https://auth.provider.com/tenant" required maxLength={2048} value={issuer} disabled={busy || disabled} onChange={(event) => { setIssuer(event.target.value); setLink(null); }} />
     <input className={inputClass} aria-label="OAuth public client ID" placeholder="Pre-registered public client ID" required maxLength={1024} value={clientId} disabled={busy || disabled} onChange={(event) => { setClientId(event.target.value); setLink(null); }} />
     <input className={inputClass} aria-label="OAuth scopes" placeholder="Scopes (optional, space-separated)" maxLength={512} value={scopes} disabled={busy || disabled} onChange={(event) => { setScopes(event.target.value); setLink(null); }} />
     <button type="submit" className={buttonClass} disabled={busy || disabled || !issuer.trim() || !clientId.trim()}>{busy ? "Preparing sign-in…" : "Start custom OAuth"}</button>
-    {error ? <p role="alert" className="text-xs text-[var(--destructive)] sm:col-span-2">{error}</p> : null}
+    {error ? <p role="alert" className="text-xs text-(--destructive) sm:col-span-2">{error}</p> : null}
     {link ? <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
       <a href={link} target="_blank" rel="noopener noreferrer" className="text-xs underline">Continue custom OAuth sign-in</a>
       <button type="button" className={buttonClass} disabled={disabled || busy} onClick={() => { void onRefresh().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause))); }}>Refresh connection status</button>
-      <p className="text-xs text-[var(--muted-foreground-2)]">Return here after consent to review tools. Disable server to cancel and revoke this connection.</p>
+      <p className="text-xs text-(--muted-foreground-2)">Return here after consent to review tools. Disable server to cancel and revoke this connection.</p>
     </div> : null}
   </form>;
 }
@@ -120,6 +121,8 @@ export function ExternalMcpManagement(): JSX.Element {
   const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
   const [access, setAccess] = useState<Record<string, ExternalAccess[]>>({});
   const [approvals, setApprovals] = useState<Record<string, ExternalApproval[]>>({});
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
+  const [visibility, setVisibility] = useState<"workspace" | "private">("workspace");
   const [name, setName] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [credentialRef, setCredentialRef] = useState("");
@@ -142,13 +145,15 @@ export function ExternalMcpManagement(): JSX.Element {
     const nextServers = Array.isArray(serverBody.servers) ? serverBody.servers : [];
     setPrincipals(Array.isArray(tokenBody.principals) ? tokenBody.principals : []);
     setServers(nextServers);
-    const details = await Promise.all(
+    const settled = await Promise.allSettled(
       nextServers.map(async (server) => {
         const [detail, pending] = await Promise.all([
           request<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(
             `${base}/${server.id}/tools`,
           ),
-          request<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
+          server.canManage === false
+            ? Promise.resolve<{ approvals?: ExternalApproval[] }>({ approvals: [] })
+            : request<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
         ]);
         return {
           id: server.id,
@@ -159,6 +164,16 @@ export function ExternalMcpManagement(): JSX.Element {
       }),
     );
     if (epoch !== refreshEpoch.current) return;
+    const details = settled.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+    setDetailErrors(
+      Object.fromEntries(
+        settled.flatMap((result, index) =>
+          result.status === "rejected"
+            ? [[nextServers[index]!.id, result.reason instanceof Error ? result.reason.message : String(result.reason)]]
+            : [],
+        ),
+      ),
+    );
     const detailsById = new Map(details.map((detail) => [detail.id, detail]));
     setServers(
       nextServers.map((server) => ({
@@ -215,6 +230,7 @@ export function ExternalMcpManagement(): JSX.Element {
             transport: "streamable_http",
             url: endpoint,
             credentialRef: authMode === "oauth" ? null : credentialRef || null,
+            visibility,
             ...(authMode === "oauth" ? { authMode } : {}),
           }),
         });
@@ -260,10 +276,10 @@ export function ExternalMcpManagement(): JSX.Element {
     );
 
   return (
-    <section className="space-y-4 border border-[var(--border-1)] bg-[var(--card)] p-5 rounded-button">
+    <section className="space-y-4 border border-(--border-1) bg-(--card) p-5 rounded-button">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">External MCP servers</h3>
-        <p className="mt-1 max-w-3xl text-xs text-[var(--muted-foreground-2)]">
+        <h3 className="text-sm font-semibold text-(--fg)">External MCP servers</h3>
+        <p className="mt-1 max-w-3xl text-xs text-(--muted-foreground-2)">
           Register HTTPS Streamable HTTP servers you own or trust. Only exact public hostnames
           configured by the deployment operator or the curated presets can be contacted.
           Curated OAuth sign-in requires a deployment client registration; bearer fallback is
@@ -271,19 +287,19 @@ export function ExternalMcpManagement(): JSX.Element {
           and redirects are unsupported. Custom servers support Worker secret references or
           pre-registered public OAuth clients. OAuth still requires tool review and approval.
         </p>
-        <ol aria-label="Server review workflow" className="mt-2 list-decimal space-y-0.5 pl-4 text-xs text-[var(--muted-foreground-2)]">
+        <ol aria-label="Server review workflow" className="mt-2 list-decimal space-y-0.5 pl-4 text-xs text-(--muted-foreground-2)">
           <li>Import: register a server as a draft. It stays inactive.</li>
           <li>Review: discover its tools and set each tool’s reviewed effect.</li>
           <li>Activate: enable a reviewed tool. Employee access is granted separately in tool policy.</li>
         </ol>
-        <p className="mt-2 max-w-3xl text-xs text-[var(--muted-foreground-2)]">
+        <p className="mt-2 max-w-3xl text-xs text-(--muted-foreground-2)">
           Integrations and external MCP servers let agents use outside tools. The Shiba MCP gateway is separate: it lets external coding clients connect to this workspace. A queued run still waits for human approval.
         </p>
       </div>
       {error ? (
         <p
           role="alert"
-          className="border border-[var(--destructive)] p-2 text-xs text-[var(--destructive)]"
+          className="border border-(--destructive) p-2 text-xs text-(--destructive)"
         >
           {error}
         </p>
@@ -291,7 +307,7 @@ export function ExternalMcpManagement(): JSX.Element {
       {notice ? (
         <p
           role="status"
-          className="border border-[var(--success)] p-2 text-xs text-[var(--success-fg)]"
+          className="border border-(--success) p-2 text-xs text-(--success-fg)"
         >
           {notice}
         </p>
@@ -331,6 +347,10 @@ export function ExternalMcpManagement(): JSX.Element {
           onChange={(event) => setCredentialRef(event.target.value)}
           placeholder="MCP_CREDENTIAL_TEAM (optional)"
         /> : null}
+        <select className={inputClass} aria-label="MCP server visibility" value={visibility} onChange={(event) => setVisibility(event.target.value === "private" ? "private" : "workspace")}>
+          <option value="workspace">Workspace: every member can see and use it</option>
+          <option value="private">Private: only you</option>
+        </select>
         <button
           type="submit"
           className={buttonClass}
@@ -341,26 +361,28 @@ export function ExternalMcpManagement(): JSX.Element {
       </form>
 
       {!servers.length ? (
-        <div className="border border-dashed border-[var(--border-1)] p-4 text-center text-xs text-[var(--muted-foreground-2)]">
+        <div className="border border-dashed border-(--border-1) p-4 text-center text-xs text-(--muted-foreground-2)">
           No external MCP servers registered. The built-in Shiba gateway is separate.
         </div>
       ) : null}
       {servers.map((server) => (
-        <article key={server.id} className="space-y-3 border border-[var(--border-1)] p-4">
+        <article key={server.id} className="space-y-3 border border-(--border-1) p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h4 className="text-xs font-semibold text-[var(--fg)]">{server.name}</h4>
+              <h4 className="text-xs font-semibold text-(--fg)">{server.name}</h4>
               {server.catalogId ? (
-                <p className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                <p className="font-mono text-[12px] text-(--muted-foreground-2)">
                   {server.catalogId}
                   {server.connectionLabel ? `:${server.connectionLabel}` : ""} · {server.visibility ?? "private"} ·{" "}
                   {server.authMode ?? "bearer_ref"}
                 </p>
               ) : null}
-              <code className="break-all text-[12px] text-[var(--muted-foreground-2)]">
-                {server.endpoint}
-              </code>
-              <p className="mt-1 text-[12px] font-mono text-[var(--muted-foreground-2)]">
+              {server.endpoint ? (
+                <code className="break-all text-[12px] text-(--muted-foreground-2)">
+                  {server.endpoint}
+                </code>
+              ) : null}
+              <p className="mt-1 text-[12px] font-mono text-(--muted-foreground-2)">
                 {server.transport} · {server.status} · health {server.health}
                 {server.healthStale ? " (stale)" : ""}
                 {server.lastCheckedAt
@@ -368,12 +390,23 @@ export function ExternalMcpManagement(): JSX.Element {
                   : " · never tested"}
                 {server.lastErrorCode ? ` · ${server.lastErrorCode}` : ""}
               </p>
-              <p className="text-[12px] text-[var(--muted-foreground-2)]">
+              <p className="text-[12px] text-(--muted-foreground-2)">
                 Credential reference: {server.credentialRef ?? "none"}. Secret values are never
                 shown or stored in the catalog.
               </p>
+              {server.canManage === false ? (
+                <p className="text-[12px] text-(--muted-foreground-2)">
+                  Shared with this workspace. Its owner manages the connection, tool review, and grants;
+                  each call still needs a grant, and approval-required tools still need the owner&apos;s approval.
+                </p>
+              ) : null}
+              {detailErrors[server.id] ? (
+                <p role="alert" className="text-[12px] text-(--destructive)">
+                  Could not load this server&apos;s tools: {detailErrors[server.id]}
+                </p>
+              ) : null}
             </div>
-            <div className="flex gap-2">
+            {server.canManage !== false ? <div className="flex gap-2">
               <button
                 type="button"
                 className={buttonClass}
@@ -391,11 +424,11 @@ export function ExternalMcpManagement(): JSX.Element {
               >
                 Disable server
               </button>
-            </div>
+            </div> : null}
           </div>
-          {!server.catalogId && server.authMode === "oauth" && server.status === "draft" ?
+          {server.canManage !== false && !server.catalogId && server.authMode === "oauth" && server.status === "draft" ?
             <CustomOAuthConnect key={`${server.id}:${server.generation}:${server.endpoint}`} serverId={server.id} disabled={busy !== null} onRefresh={refresh} /> : null}
-          <form
+          {server.canManage !== false ? <form
             className="grid gap-2 sm:grid-cols-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -427,7 +460,7 @@ export function ExternalMcpManagement(): JSX.Element {
                 Save settings
               </button>
             </div>
-          </form>
+          </form> : null}
           {server.tools.map((tool) => {
             const recommendation = tool.recommendedEffect === "unreviewed" ? undefined : tool.recommendedEffect;
             const effectiveEffect = effectChoices[tool.id] ??
@@ -436,10 +469,10 @@ export function ExternalMcpManagement(): JSX.Element {
               .filter((grant) => grant.capabilityId === tool.capabilityId && grant.enabled)
               .map((grant) => grant.principal);
             return (
-              <div key={tool.id} className="space-y-2 border-t border-[var(--border-1)] pt-3">
+              <div key={tool.id} className="space-y-2 border-t border-(--border-1) pt-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <strong className="font-mono text-xs text-[var(--fg)]">{tool.gatewayName}</strong>
-                  <span className="font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                  <strong className="font-mono text-xs text-(--fg)">{tool.gatewayName}</strong>
+                  <span className="font-mono text-[12px] text-(--muted-foreground-2)">
                     → {tool.remoteName}
                   </span>
                   <span className="text-[12px]">
@@ -450,14 +483,14 @@ export function ExternalMcpManagement(): JSX.Element {
                         : "disabled"}
                   </span>
                 </div>
-                <p className="max-w-3xl whitespace-pre-wrap text-xs text-[var(--muted-foreground-2)]">
+                <p className="max-w-3xl whitespace-pre-wrap text-xs text-(--muted-foreground-2)">
                   Untrusted server description: {tool.description || "(none)"}
                 </p>
-                <p className="break-all font-mono text-[12px] text-[var(--muted-foreground-2)]">
+                <p className="break-all font-mono text-[12px] text-(--muted-foreground-2)">
                   {tool.capabilityId} · schema {tool.schemaVersion}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="text-[12px] text-[var(--muted-foreground-2)]">
+                {server.canManage !== false ? <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-[12px] text-(--muted-foreground-2)">
                     Reviewed effect{" "}
                     <select
                       aria-label={`Effect for ${tool.remoteName}`}
@@ -547,10 +580,10 @@ export function ExternalMcpManagement(): JSX.Element {
                       Disable
                     </button>
                   )}
-                </div>
-                {tool.enabled ? (
+                </div> : null}
+                {tool.enabled && server.canManage !== false ? (
                   <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-[12px]">
-                    <legend className="mb-1 text-[var(--muted-foreground-2)]">
+                    <legend className="mb-1 text-(--muted-foreground-2)">
                       Grant this capability to active MCP principals with the mcp:external scope:
                     </legend>
                     {principals
@@ -585,7 +618,7 @@ export function ExternalMcpManagement(): JSX.Element {
                     {!principals.some(
                       (principal) => principal.live && principal.scopes.includes("mcp:external"),
                     ) ? (
-                      <span className="text-[var(--muted-foreground-2)]">
+                      <span className="text-(--muted-foreground-2)">
                         Create an active MCP token with mcp:external scope first.
                       </span>
                     ) : null}
@@ -597,7 +630,7 @@ export function ExternalMcpManagement(): JSX.Element {
           {(approvals[server.id] ?? []).map((approval) => (
             <div
               key={approval.approvalId}
-              className="border-l-2 border-[var(--warning-fg)] pl-3 text-xs"
+              className="border-l-2 border-(--warning-fg) pl-3 text-xs"
             >
               <p>
                 {approval.action} · {approval.actorId} · expires{" "}

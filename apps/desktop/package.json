@@ -17,14 +17,14 @@
   },
   "dependencies": {
     "@shiba/shared": "workspace:*",
-    "electron-updater": "6.8.10"
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
     "@types/node": "^24.13.6",
-    "electron": "44.11.4",
-    "electron-builder": "26.18.0",
-    "eslint": "^9.39.5",
-    "playwright-core": "1.64.0",
+    "electron": "45.6.2",
+    "electron-builder": "26.18.1",
+    "eslint": "^10.16.0",
+    "playwright-core": "1.65.2",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

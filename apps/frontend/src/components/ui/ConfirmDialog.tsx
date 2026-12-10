@@ -13,7 +13,7 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
 }
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center rounded-button px-3.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] sm:min-h-9";
+  "inline-flex min-h-11 items-center justify-center rounded-button px-3.5 text-sm font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9";
 
 /** The single alert dialog that renders every `confirmAction()` question. */
 export function ConfirmHost(): JSX.Element {
@@ -26,13 +26,13 @@ export function ConfirmHost(): JSX.Element {
           return (
           <div className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1.5">
-              <AlertDialogTitle className="text-base text-balance break-words">{payload?.title}</AlertDialogTitle>
+              <AlertDialogTitle className="text-base text-balance wrap-break-word">{payload?.title}</AlertDialogTitle>
               {payload?.description ? (
-                <AlertDialogDescription className="text-sm text-pretty break-words">{payload.description}</AlertDialogDescription>
+                <AlertDialogDescription className="text-sm text-pretty wrap-break-word">{payload.description}</AlertDialogDescription>
               ) : null}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <AlertDialogClose className={`${buttonBase} border border-[var(--border-1)] bg-[var(--card)] text-[var(--fg)] hover:bg-[var(--card-hover)]`}>
+              <AlertDialogClose className={`${buttonBase} border border-(--border-1) bg-(--card) text-(--fg) hover:bg-(--card-hover)`}>
                 {payload?.cancelLabel ?? "Cancel"}
               </AlertDialogClose>
               <AlertDialogClose value="confirm" className={`${buttonBase} bg-[color-mix(in_oklch,var(--danger)_78%,black)] text-white hover:bg-[color-mix(in_oklch,var(--danger)_68%,black)]`}>

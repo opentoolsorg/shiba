@@ -6,6 +6,7 @@ export interface TeamMembershipGrant {
 }
 export interface TeamSkillGrant extends TeamMembershipGrant { role: "owner" | "admin" }
 export interface SkillMutationOptions { teamGrant?: TeamSkillGrant }
+export interface SkillDraftMutationOptions { teamGrant?: TeamMembershipGrant }
 
 /** The grant and mutation must be checked in one database statement. */
 export function teamSkillWriteGuard(orgId: string, userId: string, grant?: TeamSkillGrant): { sql: string; values: unknown[] } {

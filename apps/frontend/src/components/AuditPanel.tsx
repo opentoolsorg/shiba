@@ -21,9 +21,9 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** Muted default; non-ok outcomes get a quiet status tint. */
 function outcomeClass(outcome: string): string {
-  if (outcome === "error") return "text-[var(--destructive)]";
-  if (outcome === "denied" || outcome === "pending_approval") return "text-[var(--warning-fg)]";
-  return "text-[var(--muted-foreground-2)]";
+  if (outcome === "error") return "text-(--destructive)";
+  if (outcome === "denied" || outcome === "pending_approval") return "text-(--warning-fg)";
+  return "text-(--muted-foreground-2)";
 }
 
 export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.Element {
@@ -50,14 +50,14 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
 
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-[12px] font-bold text-[var(--muted-foreground-2)] border-t border-[var(--border-1)] pt-3 flex items-center justify-between">
+      <h4 className="text-[12px] font-bold text-(--muted-foreground-2) border-t border-(--border-1) pt-3 flex items-center justify-between">
         <span>Audit log</span>
         <span className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => void load()}
             title="Refresh audit log"
-            className="text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] font-normal normal-case tracking-normal transition-colors"
+            className="text-[12px] text-(--muted-foreground-2) hover:text-(--fg) font-normal normal-case tracking-normal transition-colors"
           >
             Refresh
           </button>
@@ -65,7 +65,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
             <button
               type="button"
               title="Export audit log (owner)"
-              className="text-[12px] text-[var(--muted-foreground-2)] hover:text-[var(--fg)] font-normal normal-case tracking-normal transition-colors"
+              className="text-[12px] text-(--muted-foreground-2) hover:text-(--fg) font-normal normal-case tracking-normal transition-colors"
               onClick={() => {
                 void fetch(`/api/governance/${workspaceId}/audit-export`, { method: "POST", headers: { "X-Shiba-Workspace": workspaceId } })
                   .then(async (response) => {
@@ -83,7 +83,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
       </h4>
 
       {error !== null ? (
-        <p className="text-[12px] text-[var(--destructive)] bg-[var(--destructive-soft)] border border-[color-mix(in_oklch,var(--destructive)_20%,transparent)] rounded-button px-2.5 py-2">
+        <p className="text-[12px] text-(--destructive) bg-(--destructive-soft) border border-[color-mix(in_oklch,var(--destructive)_20%,transparent)] rounded-button px-2.5 py-2">
           {error}
         </p>
       ) : null}
@@ -94,13 +94,13 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
         </div>
       ) : entries.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-5 text-center">
-          <p className="text-[var(--muted-foreground-2)] text-xs">No audited tool calls yet.</p>
+          <p className="text-(--muted-foreground-2) text-xs">No audited tool calls yet.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-[var(--border-1)] rounded-button bg-[var(--bg)]">
-          <table className="w-full text-[12px] font-mono text-[var(--muted-foreground-2)]">
+        <div className="overflow-x-auto border border-(--border-1) rounded-button bg-(--bg)">
+          <table className="w-full text-[12px] font-mono text-(--muted-foreground-2)">
             <thead>
-              <tr className="border-b border-[var(--border-1)] text-left">
+              <tr className="border-b border-(--border-1) text-left">
                 <th className="px-2 py-1.5 font-medium">ts</th>
                 <th className="px-2 py-1.5 font-medium">principal</th>
                 <th className="px-2 py-1.5 font-medium">tool</th>
@@ -110,7 +110,7 @@ export function AuditPanel({ workspaceId }: { workspaceId?: string } = {}): JSX.
             </thead>
             <tbody>
               {entries.map((entry) => (
-                <tr key={entry.id} className="border-b border-[var(--border-1)] last:border-b-0">
+                <tr key={entry.id} className="border-b border-(--border-1) last:border-b-0">
                   <td
                     className="px-2 py-1.5 whitespace-nowrap"
                     title={new Date(entry.ts).toISOString()}

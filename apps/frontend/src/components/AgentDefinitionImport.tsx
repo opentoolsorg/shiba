@@ -10,8 +10,8 @@ import {
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 
-const inputClass = "w-full border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-xs";
-const buttonClass = "min-h-11 border border-[var(--primary)] px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]";
+const inputClass = "w-full border border-(--border-1) bg-(--bg) p-2 font-mono text-xs";
+const buttonClass = "min-h-11 border border-(--primary) px-3 py-1.5 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--primary)";
 
 type PreviewResponse = EmployeeBundlePreview & { translation?: AgentDefinitionTranslationNotice; error?: string };
 
@@ -75,40 +75,40 @@ export function AgentDefinitionImport({ workspaceId, onTranslated }: {
     } finally { setBusy(false); }
   };
 
-  return <details className="mt-4 border-t border-[var(--border-1)] pt-3">
+  return <details className="mt-4 border-t border-(--border-1) pt-3">
     <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold">Import Claude Code, Codex, Cursor, or OpenClaw definition</summary>
-    <p className="my-2 text-xs text-[var(--muted-foreground-2)]">Add source configuration as text. Shiba parses static instructions, rules, tool entries, and remote MCP metadata only. Hooks, shell commands, stdio servers, scripts, package code, and secrets are never executed. Every imported tool grant remains approval-required.</p>
+    <p className="my-2 text-xs text-(--muted-foreground-2)">Add source configuration as text. Shiba parses static instructions, rules, tool entries, and remote MCP metadata only. Hooks, shell commands, stdio servers, scripts, package code, and secrets are never executed. Every imported tool grant remains approval-required.</p>
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="block text-xs font-medium">Source format
-        <select aria-label="Agent definition source format" value={sourceFormat} onChange={(event) => setSourceFormat(event.target.value as typeof sourceFormat)} className="mt-1 min-h-11 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 text-xs">
+        <select aria-label="Agent definition source format" value={sourceFormat} onChange={(event) => setSourceFormat(event.target.value as typeof sourceFormat)} className="mt-1 min-h-11 w-full border border-(--border-1) bg-(--bg) px-2 text-xs">
           <option value="auto">Detect from filenames</option>
           {AGENT_DEFINITION_SOURCE_FORMATS.map((format) => <option key={format} value={format}>{formatLabel(format)}</option>)}
         </select>
       </label>
       <label className="block text-xs font-medium">Employee name (optional)
-        <input aria-label="Imported employee name" value={name} onChange={(event) => setName(event.target.value)} className="mt-1 min-h-11 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 text-xs" placeholder="Imported reviewer" />
+        <input aria-label="Imported employee name" value={name} onChange={(event) => setName(event.target.value)} className="mt-1 min-h-11 w-full border border-(--border-1) bg-(--bg) px-2 text-xs" placeholder="Imported reviewer" />
       </label>
       <label className="block text-xs font-medium">OpenClaw agent id (optional)
-        <input aria-label="OpenClaw agent id" value={agentId} onChange={(event) => setAgentId(event.target.value)} className="mt-1 min-h-11 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 text-xs" placeholder="main" />
+        <input aria-label="OpenClaw agent id" value={agentId} onChange={(event) => setAgentId(event.target.value)} className="mt-1 min-h-11 w-full border border-(--border-1) bg-(--bg) px-2 text-xs" placeholder="main" />
       </label>
       <label className="block text-xs font-medium">Upload source files
-        <input aria-label="Upload agent definition files" type="file" multiple onChange={(event) => void addUploads(event.target.files)} className="mt-1 min-h-11 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 py-2 text-xs file:mr-2 file:border file:border-[var(--border-1)] file:bg-transparent file:px-2 file:py-1 file:text-xs" />
+        <input aria-label="Upload agent definition files" type="file" multiple onChange={(event) => void addUploads(event.target.files)} className="mt-1 min-h-11 w-full border border-(--border-1) bg-(--bg) px-2 py-2 text-xs file:mr-2 file:border file:border-(--border-1) file:bg-transparent file:px-2 file:py-1 file:text-xs" />
       </label>
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,15rem)_1fr]">
       <label className="block text-xs font-medium">Pasted file path
-        <input aria-label="Pasted source file path" value={pastePath} onChange={(event) => setPastePath(event.target.value)} className="mt-1 min-h-11 w-full border border-[var(--border-1)] bg-[var(--bg)] px-2 font-mono text-xs" placeholder="CLAUDE.md" />
+        <input aria-label="Pasted source file path" value={pastePath} onChange={(event) => setPastePath(event.target.value)} className="mt-1 min-h-11 w-full border border-(--border-1) bg-(--bg) px-2 font-mono text-xs" placeholder="CLAUDE.md" />
       </label>
       <label className="block text-xs font-medium">Pasted file content
         <textarea aria-label="Pasted agent definition content" value={pasteText} onChange={(event) => setPasteText(event.target.value)} rows={6} className={`${inputClass} mt-1`} placeholder="# Project instructions…" />
       </label>
     </div>
     <div className="mt-2 flex flex-wrap gap-2">
-      <button type="button" onClick={addPaste} className="min-h-11 border border-[var(--border-1)] px-3 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">Add pasted file</button>
-      {files.map((file) => <button type="button" key={file.path} onClick={() => setFiles((old) => old.filter((item) => item.path !== file.path))} className="min-h-11 border border-[var(--border-1)] px-3 py-1.5 font-mono text-xs" aria-label={`Remove ${file.path}`}>{file.path} ×</button>)}
+      <button type="button" onClick={addPaste} className="min-h-11 border border-(--border-1) px-3 py-1.5 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--primary)">Add pasted file</button>
+      {files.map((file) => <button type="button" key={file.path} onClick={() => setFiles((old) => old.filter((item) => item.path !== file.path))} className="min-h-11 border border-(--border-1) px-3 py-1.5 font-mono text-xs" aria-label={`Remove ${file.path}`}>{file.path} ×</button>)}
     </div>
     <button type="button" disabled={busy || !files.length} onClick={() => void translate()} className={`${buttonClass} mt-2`}>{busy ? "Translating…" : "Review parsed employee bundle"}</button>
-    {status ? <p role="status" className="mt-2 text-xs text-[var(--muted-foreground-2)]">{status}</p> : null}
-    {error ? <p role="alert" className="mt-2 text-xs text-[var(--danger,var(--primary))]">{error}</p> : null}
+    {status ? <p role="status" className="mt-2 text-xs text-(--muted-foreground-2)">{status}</p> : null}
+    {error ? <p role="alert" className="mt-2 text-xs text-(--danger,var(--primary))">{error}</p> : null}
   </details>;
 }

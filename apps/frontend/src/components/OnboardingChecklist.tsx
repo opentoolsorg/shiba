@@ -55,11 +55,11 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
   const row = (id: string, title: string, checked: boolean, openItem: () => void) => (
     <li key={id}>
       <button type="button" onClick={() => { setOpen(false); openItem(); }}
-        className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-[var(--fg)] hover:bg-[var(--secondary)]">
-        <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-transparent bg-[var(--fg)] text-[var(--bg)]" : "border-[var(--border-1)]"}`}>
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-(--fg) hover:bg-(--secondary)">
+        <span aria-hidden className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-transparent bg-(--fg) text-(--bg)" : "border-(--border-1)"}`}>
           {checked ? <Check className="size-2.5" strokeWidth={3} /> : null}
         </span>
-        <span className={checked ? "text-[var(--muted-foreground-2)] line-through" : ""}>{title}</span>
+        <span className={checked ? "text-(--muted-foreground-2) line-through" : ""}>{title}</span>
         {checked ? <span className="sr-only">(complete)</span> : null}
       </button>
     </li>
@@ -80,9 +80,9 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
         <ProgressRing value={total ? complete / total : 1} />
       </button>
       {open ? (
-        <div role="dialog" aria-label={showProgress ? "Get started checklist" : label} className="absolute bottom-full left-0 z-50 mb-2 max-h-[min(65dvh,32rem)] w-72 overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-2 shadow-lg">
+        <div role="dialog" aria-label={showProgress ? "Get started checklist" : label} className="absolute bottom-full left-0 z-50 mb-2 max-h-[min(65dvh,32rem)] w-72 overflow-y-auto rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-2 shadow-lg">
           <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
-            <p className="text-sm font-medium text-[var(--fg)]">{showProgress ? "Get started with Shiba" : label}</p>
+            <p className="text-sm font-medium text-(--fg)">{showProgress ? "Get started with Shiba" : label}</p>
             <button type="button" aria-label="Hide checklist" className="shiba-shell-icon"
               onClick={() => { update((current) => ({ ...current, dismissed: true })); setOpen(false); }}>
               <X className="size-3.5" />
@@ -93,17 +93,17 @@ export function OnboardingChecklist({ scope, derivedDone, onOpenItem, items = CH
               {firstRun.steps.map((step) => row(step.id, step.label, step.complete, () => firstRun.onOpenStep(step)))}
             </ul>
           ) : null}
-          {firstRun && showProgress ? <p className="border-t border-[var(--border-1)] px-2 pt-2 text-xs font-medium text-[var(--muted-foreground-1)]">Explore workspace tools</p> : null}
+          {firstRun && showProgress ? <p className="border-t border-(--border-1) px-2 pt-2 text-xs font-medium text-(--muted-foreground-1)">Explore workspace tools</p> : null}
           <ul aria-label={firstRun ? "Workspace tools" : undefined}>
             {options.map((item) => row(item.id, item.label, done.has(item.id), () => onOpenItem(item.id)))}
           </ul>
         </div>
       ) : null}
       {showTooltip ? (
-        <div role="status" className="pointer-events-none absolute bottom-0 left-full z-50 ml-3 w-60 rounded-[var(--radius-panel)] border border-[var(--border-1)] bg-[var(--card)] p-3 text-xs shadow-lg">
-          <p className="text-[13px] font-medium text-[var(--fg)]">Your setup checklist lives here</p>
-          <p className="mt-1 text-[var(--muted-foreground-2)]">Finish the remaining setup steps whenever you are ready.</p>
-          <button type="button" className="pointer-events-auto mt-2 rounded-md border border-[var(--border-1)] px-2 py-1 text-[var(--fg)]"
+        <div role="status" className="pointer-events-none absolute bottom-0 left-full z-50 ml-3 w-60 rounded-(--radius-panel) border border-(--border-1) bg-(--card) p-3 text-xs shadow-lg">
+          <p className="text-[13px] font-medium text-(--fg)">Your setup checklist lives here</p>
+          <p className="mt-1 text-(--muted-foreground-2)">Finish the remaining setup steps whenever you are ready.</p>
+          <button type="button" className="pointer-events-auto mt-2 rounded-md border border-(--border-1) px-2 py-1 text-(--fg)"
             onClick={() => update((current) => ({ ...current, tooltipSeen: true }))}>Got it</button>
         </div>
       ) : null}

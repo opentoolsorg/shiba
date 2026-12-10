@@ -44,7 +44,7 @@ export function DataTable<Row>({
   if (loading) {
     body = (
       <tr>
-        <td colSpan={columns.length} className="px-3 py-6 text-center text-[13px] text-[var(--muted-foreground-2)]">
+        <td colSpan={columns.length} className="px-3 py-6 text-center text-[13px] text-(--muted-foreground-2)">
           <span role="status">{loadingLabel}</span>
         </td>
       </tr>
@@ -52,12 +52,12 @@ export function DataTable<Row>({
   } else if (rows.length === 0) {
     body = (
       <tr>
-        <td colSpan={columns.length} className="px-3 py-6 text-center text-[13px] text-[var(--muted-foreground-2)]">{emptyMessage}</td>
+        <td colSpan={columns.length} className="px-3 py-6 text-center text-[13px] text-(--muted-foreground-2)">{emptyMessage}</td>
       </tr>
     );
   } else {
     body = rows.map((row) => (
-      <tr key={getRowKey(row)} className="border-b border-[var(--border-1)] last:border-b-0">
+      <tr key={getRowKey(row)} className="border-b border-(--border-1) last:border-b-0">
         {columns.map((column) => (
           <td key={column.key} className={`px-3 py-2.5 align-middle ${align(column)} ${column.className ?? ""}`.trim()}>{column.cell(row)}</td>
         ))}
@@ -65,13 +65,13 @@ export function DataTable<Row>({
     ));
   }
   return (
-    <div className={`min-w-0 rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] ${horizontalScroll ? "overflow-auto" : ""} ${className}`.replace(/\s+/g, " ").trim()}>
-      <table aria-label={naming["aria-label"]} aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-[13px] text-[var(--fg)]">
-        {naming.caption ? <caption className="px-3 pb-1 pt-3 text-left text-[13px] font-semibold text-[var(--fg)]">{naming.caption}</caption> : null}
+    <div className={`min-w-0 rounded-(--radius-card) border border-(--border-1) bg-(--card) ${horizontalScroll ? "overflow-auto" : ""} ${className}`.replace(/\s+/g, " ").trim()}>
+      <table aria-label={naming["aria-label"]} aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-[13px] text-(--fg)">
+        {naming.caption ? <caption className="px-3 pb-1 pt-3 text-left text-[13px] font-semibold text-(--fg)">{naming.caption}</caption> : null}
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={`sticky top-0 z-10 border-b border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-[12px] first:rounded-tl-[var(--radius-card)] last:rounded-tr-[var(--radius-card)] font-medium text-[var(--muted-foreground-2)] ${align(column)}`}>
+              <th key={column.key} scope="col" className={`sticky top-0 z-10 border-b border-(--border-1) bg-(--card) px-3 py-2 text-[12px] first:rounded-tl-(--radius-card) last:rounded-tr-(--radius-card) font-medium text-(--muted-foreground-2) ${align(column)}`}>
                 {column.header}
               </th>
             ))}

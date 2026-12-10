@@ -19,7 +19,7 @@
     "./registry": "./src/registry.ts"
   },
   "peerDependencies": {
-    "computesdk": "4.1.12"
+    "computesdk": "4.1.32"
   },
   "peerDependenciesMeta": {
     "computesdk": {
@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.6",
-    "computesdk": "4.1.12",
+    "computesdk": "4.1.32",
     "vitest": "catalog:"
   }
 }

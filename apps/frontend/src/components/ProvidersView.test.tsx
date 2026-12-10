@@ -134,7 +134,7 @@ describe("ProvidersView sign-in", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url === "/api/providers" ? snapshot({ phase: "disconnected", authMode: null, message, userCode: null, verificationUri: null, expiresAt: null }) : { connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 0 }, purposes: [] } })));
     render(<ProvidersView />);
     const notice = await screen.findByText(message);
-    expect(notice.className).toContain("text-[var(--muted-foreground-2)]");
+    expect(notice.className).toContain("text-(--muted-foreground-2)");
     expect(notice.getAttribute("role")).not.toBe("alert");
     expect(screen.getByTestId("provider-connect-oauth-codex")).toBeTruthy();
     expect(screen.getByTestId("provider-status-codex").textContent).not.toContain("failed");

@@ -45,7 +45,7 @@ export function PageShell({
           <div className={container}>{children}</div>
         </section>
         {aside ? (
-          <aside aria-label={asideLabel} className="hidden min-h-0 w-80 shrink-0 overflow-y-auto border-l border-[var(--border-1)] lg:block">
+          <aside aria-label={asideLabel} className="hidden min-h-0 w-80 shrink-0 overflow-y-auto border-l border-(--border-1) lg:block">
             {aside}
           </aside>
         ) : null}

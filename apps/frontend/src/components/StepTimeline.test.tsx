@@ -215,7 +215,7 @@ describe("finished run summary row", () => {
     render(timeline(runMessages(finishedParts)));
     const row = screen.getByRole("button", { name: "Worked through 2 steps" });
     expect(row.className).toContain("min-h-11");
-    expect(row.querySelector(".break-words")).not.toBeNull();
+    expect(row.querySelector(".wrap-break-word")).not.toBeNull();
   });
 
   it("keeps a generated deliverable visible outside the folded steps", () => {

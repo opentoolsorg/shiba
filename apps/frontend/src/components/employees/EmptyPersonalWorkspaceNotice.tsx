@@ -30,7 +30,7 @@ export function EmptyPersonalWorkspaceNotice(): JSX.Element | null {
   return (
     <aside
       aria-label="Empty personal workspace"
-      className="flex items-start gap-2 border border-[var(--border-1)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--muted-foreground-1)]"
+      className="flex items-start gap-2 border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--muted-foreground-1)"
     >
       <p className="min-w-0 flex-1 py-1">
         Your personal workspace has no employees. Hire one here, or get access from the Team members view.
@@ -39,7 +39,7 @@ export function EmptyPersonalWorkspaceNotice(): JSX.Element | null {
         type="button"
         aria-label="Dismiss notice"
         onClick={dismiss}
-        className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-button text-[var(--muted-foreground-1)] hover:bg-[var(--card-hover)] hover:text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:size-11"
+        className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-button text-(--muted-foreground-1) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) touch:size-11"
       >
         <X className="size-4" aria-hidden="true" />
       </button>

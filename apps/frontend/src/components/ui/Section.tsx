@@ -25,8 +25,8 @@ export function Section({
     <section aria-labelledby={headingId} className={`flex flex-col gap-3 ${className}`.trim()}>
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <Heading id={headingId} className="text-sm font-semibold text-[var(--fg)]">{title}</Heading>
-          {description ? <p className="mt-1 max-w-2xl text-[13px] leading-5 text-[var(--muted-foreground-2)]">{description}</p> : null}
+          <Heading id={headingId} className="text-sm font-semibold text-(--fg)">{title}</Heading>
+          {description ? <p className="mt-1 max-w-2xl text-[13px] leading-5 text-(--muted-foreground-2)">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

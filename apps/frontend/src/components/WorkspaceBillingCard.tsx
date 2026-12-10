@@ -42,11 +42,11 @@ export function WorkspaceBillingCard({ sessionId, sessionApiAvailable, workspace
 
 function BillingShell({ mode, children }: { mode?: WorkspaceBilling["mode"]; children: JSX.Element }): JSX.Element {
   return (
-    <section aria-labelledby="workspace-credits-title" className="rounded-xl border border-[var(--border-1)] bg-[var(--card)] overflow-hidden">
-      <header className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-3">
+    <section aria-labelledby="workspace-credits-title" className="rounded-xl border border-(--border-1) bg-(--card) overflow-hidden">
+      <header className="flex items-center justify-between gap-3 border-b border-(--border-1) px-4 py-3">
         <div>
-          <h3 id="workspace-credits-title" className="text-xs font-semibold text-[var(--fg)]">Workspace credits</h3>
-          <p className="text-[12px] text-[var(--muted-foreground-1)]">Prepaid balance that funds runs. Paid securely through Stripe.</p>
+          <h3 id="workspace-credits-title" className="text-xs font-semibold text-(--fg)">Workspace credits</h3>
+          <p className="text-[12px] text-(--muted-foreground-1)">Prepaid balance that funds runs. Paid securely through Stripe.</p>
         </div>
         {mode === "test" ? <ToneChip tone="pending" label="Stripe test mode" /> : null}
       </header>
@@ -58,11 +58,11 @@ function BillingShell({ mode, children }: { mode?: WorkspaceBilling["mode"]; chi
 function BillingOff({ missing }: { missing: string[] }): JSX.Element {
   return (
     <div className="px-4 py-4">
-      <p className="text-xs text-[var(--fg)]">Billing is off on this deployment, so runs are limited only by your spending limits.</p>
-      <details className="mt-2 text-[12px] text-[var(--muted-foreground-1)]">
-        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--text-link)]">Setup details for admins</summary>
-        <p className="border-l-2 border-[var(--border-1)] py-1 pl-3">
-          Set these Worker secrets to turn on prepaid credits: <span className="font-mono text-[var(--fg)]">{missing.join(", ")}</span>.
+      <p className="text-xs text-(--fg)">Billing is off on this deployment, so runs are limited only by your spending limits.</p>
+      <details className="mt-2 text-[12px] text-(--muted-foreground-1)">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-(--text-link)">Setup details for admins</summary>
+        <p className="border-l-2 border-(--border-1) py-1 pl-3">
+          Set these Worker secrets to turn on prepaid credits: <span className="font-mono text-(--fg)">{missing.join(", ")}</span>.
           Point a Stripe webhook for checkout.session events at <span className="font-mono">/api/billing/stripe/webhook</span>.
         </p>
       </details>
@@ -94,7 +94,7 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      {notice !== null ? <p role="status" className="rounded-md bg-[var(--panel)] px-3 py-2 text-[12px] text-[var(--fg)]">{notice}</p> : null}
+      {notice !== null ? <p role="status" className="rounded-md bg-(--panel) px-3 py-2 text-[12px] text-(--fg)">{notice}</p> : null}
       {billing.exhausted ? (
         <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-[12px] font-medium text-rose-700 dark:text-rose-300">
           Out of credits. New runs won&apos;t start, and running ones stop, until you add credits.
@@ -103,9 +103,9 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="text-[12px] text-[var(--muted-foreground-1)]">Balance</div>
-          <div className={`text-2xl font-semibold tabular-nums ${billing.exhausted ? "text-rose-600 dark:text-rose-400" : "text-[var(--fg)]"}`}>{usd(billing.balanceUsd)}</div>
-          <div className="text-[12px] tabular-nums text-[var(--muted-foreground-1)]">
+          <div className="text-[12px] text-(--muted-foreground-1)">Balance</div>
+          <div className={`text-2xl font-semibold tabular-nums ${billing.exhausted ? "text-rose-600 dark:text-rose-400" : "text-(--fg)"}`}>{usd(billing.balanceUsd)}</div>
+          <div className="text-[12px] tabular-nums text-(--muted-foreground-1)">
             {usd(billing.creditedUsd)} added · {usd(billing.spentUsd)} used{billing.since !== null ? ` since ${day(billing.since)}` : ""}
             {billing.pendingUsd > 0 ? ` · ${usd(billing.pendingUsd)} in flight` : ""}
           </div>
@@ -116,8 +116,8 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
         </button> : null}
       </div>
 
-      {canManage ? <fieldset className="flex flex-col gap-2 border-t border-[var(--border-1)] pt-3">
-        <legend className="text-xs font-semibold text-[var(--fg)]">Add credits</legend>
+      {canManage ? <fieldset className="flex flex-col gap-2 border-t border-(--border-1) pt-3">
+        <legend className="text-xs font-semibold text-(--fg)">Add credits</legend>
         <div className="flex flex-wrap items-center gap-2">
           {PRESETS.map((preset) => (
             <button key={preset} type="button" aria-pressed={amount === String(preset)} onClick={() => setAmount(String(preset))}
@@ -125,28 +125,28 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
               ${preset}
             </button>
           ))}
-          <label className="flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--border-1)] px-3 text-[13px] text-[var(--muted-foreground-1)] focus-within:border-[var(--border-3)]">
+          <label className="flex min-h-11 items-center gap-1.5 rounded-lg border border-(--border-1) px-3 text-[13px] text-(--muted-foreground-1) focus-within:border-(--border-3)">
             $
             <input aria-label="Custom amount in dollars" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9]/g, ""))}
-              className="w-16 bg-transparent tabular-nums text-[var(--fg)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]" />
+              className="w-16 bg-transparent tabular-nums text-(--fg) focus:outline-hidden focus:ring-1 focus:ring-(--ring)" />
           </label>
-          <button type="button" className={`${viewButtonClass} bg-[var(--fg)] text-[var(--bg)] hover:bg-zinc-800`} disabled={!amountValid || busy !== null} onClick={() => go("checkout")}>
+          <button type="button" className={`${viewButtonClass} bg-(--fg) text-(--bg) hover:bg-zinc-800`} disabled={!amountValid || busy !== null} onClick={() => go("checkout")}>
             {busy === "checkout" ? "Opening checkout…" : amountValid ? `Add $${parsed}` : "Add credits"}
           </button>
         </div>
-        <p className="text-[12px] text-[var(--muted-foreground-1)]">
+        <p className="text-[12px] text-(--muted-foreground-1)">
           Whole dollars from {usd(billing.limits.minUsd)} to {usd(billing.limits.maxUsd)}. Credits cover computer time and models this deployment pays for; your own provider keys and plan subscriptions aren&apos;t charged.
         </p>
         {error !== null ? <p className="text-[12px] text-rose-600 dark:text-rose-400">Couldn&apos;t open Stripe: {error}</p> : null}
-      </fieldset> : <p className="border-t border-[var(--border-1)] pt-3 text-[12px] text-[var(--muted-foreground-1)]">Only workspace owners and admins can add credits or manage billing.</p>}
+      </fieldset> : <p className="border-t border-(--border-1) pt-3 text-[12px] text-(--muted-foreground-1)">Only workspace owners and admins can add credits or manage billing.</p>}
 
       {billing.topUps.length > 0 ? (
-        <div className="border-t border-[var(--border-1)] pt-3">
-          <p className="text-xs font-medium text-[var(--muted-foreground-1)]">Recent top-ups</p>
+        <div className="border-t border-(--border-1) pt-3">
+          <p className="text-xs font-medium text-(--muted-foreground-1)">Recent top-ups</p>
           <ul className="mt-2 flex flex-col">
             {billing.topUps.map((topUp) => (
-              <li key={topUp.id} className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] py-2 last:border-b-0">
-                <span className="text-[12px] tabular-nums text-[var(--fg)]">{usd(topUp.amountUsd)} · {day(topUp.createdAt)}</span>
+              <li key={topUp.id} className="flex items-center justify-between gap-3 border-b border-(--border-1) py-2 last:border-b-0">
+                <span className="text-[12px] tabular-nums text-(--fg)">{usd(topUp.amountUsd)} · {day(topUp.createdAt)}</span>
                 <ToneChip tone={TOP_UP_TONE[topUp.status]} label={TOP_UP_LABEL[topUp.status]} />
               </li>
             ))}

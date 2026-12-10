@@ -60,12 +60,12 @@ function getEmployeeName(emp: OrganizationEmployee): string {
 }
 
 const CARD =
-  "rounded-card border border-[var(--border-1)] bg-[var(--card)] shadow-card";
-const MUTED = "text-[var(--muted-foreground-2)]";
+  "rounded-card border border-(--border-1) bg-(--card) shadow-card";
+const MUTED = "text-(--muted-foreground-2)";
 
 /** Vertical stem joining a parent card to the rail below it. */
 function Stem(): JSX.Element {
-  return <div aria-hidden="true" className="mx-auto h-6 w-px bg-[var(--border-3)]" />;
+  return <div aria-hidden="true" className="mx-auto h-6 w-px bg-(--border-3)" />;
 }
 
 /**
@@ -77,9 +77,9 @@ function RailSlot({ children }: { children: JSX.Element }): JSX.Element {
     <li
       className={
         "relative flex flex-col items-center px-2 pt-6 " +
-        "before:absolute before:left-1/2 before:top-0 before:h-6 before:w-px before:bg-[var(--border-3)] before:content-[''] " +
-        "after:absolute after:inset-x-0 after:top-0 after:hidden after:h-px after:bg-[var(--border-3)] after:content-[''] sm:after:block " +
-        "first:after:left-1/2 last:after:right-1/2 only:after:!hidden"
+        "before:absolute before:left-1/2 before:top-0 before:h-6 before:w-px before:bg-(--border-3) before:content-[''] " +
+        "after:absolute after:inset-x-0 after:top-0 after:hidden after:h-px after:bg-(--border-3) after:content-[''] sm:after:block " +
+        "first:after:left-1/2 last:after:right-1/2 only:after:hidden!"
       }
     >
       {children}
@@ -112,7 +112,7 @@ export function WorkOrganizationView({
     const label = employeeRoleLabel(employeeRole(employee.slug, employee.config?.roleTemplateId));
     roleGroups.set(label, [...(roleGroups.get(label) ?? []), employee]);
   }
-  const approvalsLinkClass = "mt-3 inline-flex min-h-11 items-center text-sm text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+  const approvalsLinkClass = "mt-3 inline-flex min-h-11 items-center text-sm text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 
   return (
     <div
@@ -121,7 +121,7 @@ export function WorkOrganizationView({
     >
       <div className="flex w-full max-w-4xl flex-col items-center">
         <header className="mb-8 text-center">
-          <h2 className="break-words font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--fg)] sm:text-3xl">
+          <h2 className="wrap-break-word font-(family-name:--font-display) text-2xl font-semibold text-(--fg) sm:text-3xl">
             {workspaceLabel}
           </h2>
           <p className={`mt-1.5 text-sm ${MUTED}`}>Workspace employees and member chiefs of staff.</p>
@@ -138,13 +138,13 @@ export function WorkOrganizationView({
           <AgentAvatar id="workspace-chief" name={chiefName} look={SHIBA_BRAND_LOOK} size={44} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h3 className="truncate text-sm font-semibold text-[var(--fg)]">{chiefName}</h3>
+              <h3 className="truncate text-sm font-semibold text-(--fg)">{chiefName}</h3>
               <Pin className={`size-3 shrink-0 ${MUTED}`} role="img" aria-label="Pinned" />
             </div>
             <p className={`truncate text-xs ${MUTED}`}>{workspaceLabel}</p>
             <p className={`truncate text-xs ${MUTED}`}>Workspace chief of staff</p>
-            {onOpenChief ? <button type="button" onClick={onOpenChief} className="mt-1 inline-flex min-h-11 items-center text-xs text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Open conversation</button> : null}
-            {onOpenChiefPage ? <button type="button" onClick={onOpenChiefPage} className="ml-3 mt-1 inline-flex min-h-11 items-center text-xs text-[var(--text-link)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Chief of Staff page</button> : null}
+            {onOpenChief ? <button type="button" onClick={onOpenChief} className="mt-1 inline-flex min-h-11 items-center text-xs text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Open conversation</button> : null}
+            {onOpenChiefPage ? <button type="button" onClick={onOpenChiefPage} className="ml-3 mt-1 inline-flex min-h-11 items-center text-xs text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Chief of Staff page</button> : null}
           </div>
         </div>
 
@@ -166,7 +166,7 @@ export function WorkOrganizationView({
                   size={44}
                 />
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-semibold text-[var(--fg)]">{memberLabel}</h3>
+                  <h3 className="truncate text-sm font-semibold text-(--fg)">{memberLabel}</h3>
                   <p className={`truncate text-xs ${MUTED}`}>
                     {userName ? `${userName} - You` : "You"}
                   </p>
@@ -174,7 +174,7 @@ export function WorkOrganizationView({
                 </div>
               </div>
               <p
-                className={`flex items-center gap-1.5 border-t border-[var(--border-1)] pt-2.5 text-[12px] ${MUTED}`}
+                className={`flex items-center gap-1.5 border-t border-(--border-1) pt-2.5 text-[12px] ${MUTED}`}
               >
                 <Lock className="size-3 shrink-0" aria-hidden="true" />
                 Personal agents are private
@@ -194,19 +194,19 @@ export function WorkOrganizationView({
             >
               Workspace employees{employees.length > 0 ? ` (${employees.length})` : ""}
             </h4>
-            {onHireEmployee && employees.length > 0 ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--border-2)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Hire employee</button> : null}
+            {onHireEmployee && employees.length > 0 ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-(--radius-control) border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
           </div>
           {employees.length === 0 ? (
             <div
               data-testid="organization-empty-state"
-              className="flex w-full max-w-md flex-col items-center gap-2 rounded-card border border-dashed border-[var(--border-2)] p-8 text-center"
+              className="flex w-full max-w-md flex-col items-center gap-2 rounded-card border border-dashed border-(--border-2) p-8 text-center"
             >
               <Users className={`size-5 ${MUTED}`} aria-hidden="true" />
-              <p className="text-sm font-semibold text-[var(--fg)]">No workspace employees yet</p>
+              <p className="text-sm font-semibold text-(--fg)">No workspace employees yet</p>
               <p className={`max-w-xs text-xs leading-relaxed ${MUTED}`}>
                 Agents you add to this workspace are listed here.
               </p>
-              {onHireEmployee ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-[var(--border-2)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">Hire employee</button> : null}
+              {onHireEmployee ? <button type="button" onClick={onHireEmployee} className="inline-flex min-h-11 items-center rounded-(--radius-control) border border-(--border-2) px-3 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Hire employee</button> : null}
             </div>
           ) : (
             <ul
@@ -223,12 +223,12 @@ export function WorkOrganizationView({
                       const meta = typeof taskCount === "number" ? `${taskCount} ${taskCount === 1 ? "task" : "tasks"}` : employee.status;
                       return (
                         <li key={employee.id} className="min-w-0">
-                          <button type="button" data-testid={`employee-card-${employee.id}`} onClick={() => onOpen?.(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-[var(--card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] motion-safe:transition-colors`}>
+                          <button type="button" data-testid={`employee-card-${employee.id}`} onClick={() => onOpen?.(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-(--card-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) motion-safe:transition-colors`}>
                             <AgentAvatar id={employee.slug ?? employee.id} name={name} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} role={employeeRole(employee.slug, employee.config?.roleTemplateId)} status={avatarStatusFromTask(employee.status)} size={36} decorative />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-[var(--fg)]">{name}</span>
+                              <span className="block truncate text-sm font-semibold text-(--fg)">{name}</span>
                               <span className={`block truncate text-xs ${MUTED}`}>{employee.role}</span>
-                              {meta ? <span data-testid={`employee-task-count-${employee.id}`} className="block text-[12px] capitalize text-[var(--muted-foreground-3)]">{meta}</span> : null}
+                              {meta ? <span data-testid={`employee-task-count-${employee.id}`} className="block text-[12px] capitalize text-(--muted-foreground-3)">{meta}</span> : null}
                             </span>
                           </button>
                         </li>

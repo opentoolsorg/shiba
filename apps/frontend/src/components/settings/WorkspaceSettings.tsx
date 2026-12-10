@@ -65,14 +65,14 @@ function PersonalWorkspaceFacts({ onSelectWorkspace }: { onSelectWorkspace?: (wo
         {(workspaces) => (
           <SettingsCard title="Team workspaces you belong to">
             {workspaces.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-[var(--muted-foreground-1)]">You do not belong to a team workspace yet.</p>
+              <p className="px-4 py-4 text-xs text-(--muted-foreground-1)">You do not belong to a team workspace yet.</p>
             ) : (
               <ul className="m-0 flex list-none flex-col p-0">
                 {workspaces.map((workspace) => (
-                  <li key={workspace.workspaceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-1)] px-4 py-3 last:border-b-0">
+                  <li key={workspace.workspaceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-(--border-1) px-4 py-3 last:border-b-0">
                     <div className="min-w-0">
-                      <p className="truncate text-sm text-[var(--fg)]">{workspace.name}</p>
-                      <p className="text-[12px] capitalize text-[var(--muted-foreground-2)]">{workspace.membership.role}</p>
+                      <p className="truncate text-sm text-(--fg)">{workspace.name}</p>
+                      <p className="text-[12px] capitalize text-(--muted-foreground-2)">{workspace.membership.role}</p>
                     </div>
                     {onSelectWorkspace ? (
                       <button type="button" className={settingsActionClass} aria-label={`Open ${workspace.name}`} onClick={() => onSelectWorkspace(workspace.workspaceId)}>Open</button>

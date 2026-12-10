@@ -20,14 +20,14 @@ export function RouterChip({
   onReassign: (actorId: string) => void;
 }): JSX.Element {
   return (
-    <section aria-label="Router decision" className="mt-2 border border-[var(--line)] px-3 py-2 text-sm">
+    <section aria-label="Router decision" className="mt-2 border border-(--line) px-3 py-2 text-sm">
       <p>because {reason}</p>
       {runActive ? (
-        <p className="mt-1 text-xs text-[var(--ink-2)]">
+        <p className="mt-1 text-xs text-(--ink-2)">
           This employee is working. Reassign creates a new handoff that still waits for approval.
         </p>
       ) : null}
-      <label className="mt-2 flex flex-col gap-1 text-xs text-[var(--ink-2)]">
+      <label className="mt-2 flex flex-col gap-1 text-xs text-(--ink-2)">
         Reassign
         <select
           aria-label="Reassign"
@@ -37,7 +37,7 @@ export function RouterChip({
             const actorId = event.target.value;
             if (actorId) onReassign(actorId);
           }}
-          className="min-h-11 border border-[var(--line)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
+          className="min-h-11 border border-(--line) bg-(--card) px-2 text-sm text-(--ink)"
         >
           <option value="">Choose an employee</option>
           {candidates.map((candidate) => (

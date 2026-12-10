@@ -11,10 +11,10 @@ type ExchangeState =
   | { phase: "error" };
 
 function tone(status: EmployeeRuntimeDelegation["status"]): string {
-  if (status === "completed") return "border-[var(--border-1)] bg-[var(--success-subtle)] text-[var(--success-fg)]";
-  if (status === "pending") return "border-[var(--accent-border)] bg-[var(--primary-soft)] text-[var(--text-link)]";
-  if (status === "failed") return "border-[var(--border-1)] bg-[var(--destructive-soft)] text-[var(--destructive-fg)]";
-  return "border-[var(--border-1)] bg-[var(--warning-subtle)] text-[var(--warning-fg)]";
+  if (status === "completed") return "border-(--border-1) bg-(--success-subtle) text-(--success-fg)";
+  if (status === "pending") return "border-(--accent-border) bg-(--primary-soft) text-(--text-link)";
+  if (status === "failed") return "border-(--border-1) bg-(--destructive-soft) text-(--destructive-fg)";
+  return "border-(--border-1) bg-(--warning-subtle) text-(--warning-fg)";
 }
 
 function preview(result: string | undefined): string | null {
@@ -70,32 +70,32 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
   };
 
   return (
-    <li className="rounded-lg border border-[var(--border-1)] bg-[var(--panel)] px-3 py-2.5">
+    <li className="rounded-lg border border-(--border-1) bg-(--panel) px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex size-6 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--text-link)]">
+        <span className="inline-flex size-6 items-center justify-center rounded-full bg-(--primary-soft) text-(--text-link)">
           <Network className="size-3.5" aria-hidden="true" />
         </span>
-        <p className="min-w-0 flex-1 text-xs text-[var(--fg)]">
+        <p className="min-w-0 flex-1 text-xs text-(--fg)">
           <span className="font-medium">{asker}</span> asked <span className="font-medium">{target}</span>
         </p>
         <span className={`rounded-full border px-2 py-0.5 font-mono text-[12px] ${tone(delegation.status)}`}>{delegation.status}</span>
       </div>
-      <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--fg)]">{delegation.task}</p>
-      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] text-[var(--muted-foreground-2)]">
-        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">{maxHops ? `hop ${delegation.lineage.hop} of ${maxHops}` : `hop ${delegation.lineage.hop}`}</span>
-        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">{delegation.permissionCeiling.length} inherited permission{delegation.permissionCeiling.length === 1 ? "" : "s"}</span>
-        <span className="rounded-full bg-[var(--card)] px-2 py-0.5">child cannot widen access</span>
+      <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-(--fg)">{delegation.task}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] text-(--muted-foreground-2)">
+        <span className="rounded-full bg-(--card) px-2 py-0.5">{maxHops ? `hop ${delegation.lineage.hop} of ${maxHops}` : `hop ${delegation.lineage.hop}`}</span>
+        <span className="rounded-full bg-(--card) px-2 py-0.5">{delegation.permissionCeiling.length} inherited permission{delegation.permissionCeiling.length === 1 ? "" : "s"}</span>
+        <span className="rounded-full bg-(--card) px-2 py-0.5">child cannot widen access</span>
       </div>
-      <p className="mt-1.5 text-[12px] text-[var(--muted-foreground-2)]">
+      <p className="mt-1.5 text-[12px] text-(--muted-foreground-2)">
         {delegation.permissionCeiling.length
-          ? <>Can use: <span className="break-words font-mono">{delegation.permissionCeiling.map(permissionLabel).join(", ")}</span></>
+          ? <>Can use: <span className="wrap-break-word font-mono">{delegation.permissionCeiling.map(permissionLabel).join(", ")}</span></>
           : "Conversation only: no tools inherited."}
       </p>
-      {result ? <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">{result}</p> : null}
+      {result ? <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-(--muted-foreground-2)">{result}</p> : null}
       {delegation.result || delegation.error ? (
-        <details className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
+        <details className="mt-2 text-[12px] text-(--muted-foreground-2)">
           <summary className="inline-flex min-h-11 cursor-pointer select-none items-center">Inspect delegated result</summary>
-          <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">{delegation.result ?? delegation.error}</p>
+          <p className="mt-1 whitespace-pre-wrap wrap-break-word leading-relaxed">{delegation.result ?? delegation.error}</p>
         </details>
       ) : null}
       <button
@@ -103,27 +103,27 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
         aria-expanded={state.phase === "error" ? false : open}
         aria-controls={state.phase === "ready" ? panelId : undefined}
         onClick={() => void toggle()}
-        className={`${QUIET_BUTTON} mt-1 inline-flex min-h-11 items-center gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs text-[var(--fg)]`}
+        className={`${QUIET_BUTTON} mt-1 inline-flex min-h-11 items-center gap-1.5 border border-(--border-1) bg-(--card) text-xs text-(--fg)`}
       >
         <MessagesSquare className="size-3.5" aria-hidden="true" />
         {state.phase === "error" ? "Try again" : open ? "Close exchange" : "Open exchange"}
       </button>
-      <p role="status" className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
+      <p role="status" className="mt-2 text-[12px] text-(--muted-foreground-2)">
         {state.phase === "loading" ? "Loading exchange…" : state.phase === "unavailable" ? "This exchange isn't available to you." : ""}
       </p>
-      <p role="alert" className="text-[12px] text-[var(--destructive-fg)]">{state.phase === "error" ? "The exchange couldn't be loaded. Try again." : ""}</p>
+      <p role="alert" className="text-[12px] text-(--destructive-fg)">{state.phase === "error" ? "The exchange couldn't be loaded. Try again." : ""}</p>
       {state.phase === "ready" ? (
-        <section ref={panelRef} id={panelId} aria-label={`Exchange between ${asker} and ${target}`} className="mt-2 border-t border-[var(--border-1)] pt-2 text-[12px]">
+        <section ref={panelRef} id={panelId} aria-label={`Exchange between ${asker} and ${target}`} className="mt-2 border-t border-(--border-1) pt-2 text-[12px]">
           {state.exchange.messages.length ? (
             <ol className="flex flex-col gap-2">
               {state.exchange.messages.map((message) => (
                 <li key={message.id}>
-                  <p className="font-medium text-[var(--fg)]">{message.role === "user" ? `${asker} asked` : `${target} answered`}</p>
-                  <p className="whitespace-pre-wrap break-words leading-relaxed text-[var(--muted-foreground-1)]">{message.content}</p>
+                  <p className="font-medium text-(--fg)">{message.role === "user" ? `${asker} asked` : `${target} answered`}</p>
+                  <p className="whitespace-pre-wrap wrap-break-word leading-relaxed text-(--muted-foreground-1)">{message.content}</p>
                 </li>
               ))}
             </ol>
-          ) : <p className="text-[var(--muted-foreground-2)]">No messages were recorded for this exchange.</p>}
+          ) : <p className="text-(--muted-foreground-2)">No messages were recorded for this exchange.</p>}
         </section>
       ) : null}
     </li>
