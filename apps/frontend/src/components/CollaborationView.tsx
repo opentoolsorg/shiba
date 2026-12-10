@@ -17,6 +17,7 @@ import {
 import { MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
 import { useCollaborationRoomRealtime } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
+import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
 import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCard";
 import { MessageCards } from "./collab/MessageCards";
 import { MessageList } from "./collab/MessageList";
@@ -184,6 +185,7 @@ interface EmployeeProfile {
   id: string;
   version: number;
   slug: string;
+  access?: "none" | "view" | "chat" | "manage";
   config: { name: string; emoji?: string; defaultRepoUrl?: string };
 }
 
@@ -1128,7 +1130,9 @@ function ScopedCollaborationView({
     (member) => member.role === "owner" && member.userId === detail?.currentUserId,
   );
 
-  const mutate = async (operation: () => Promise<unknown>) => {
+  const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
+
+  const mutate = async (operation: () => Promise<unknown>, refusal?: (cause: unknown) => string | null) => {
     const operationRoomId = activeRoomId;
     setBusy(true);
     setError("");
@@ -1137,7 +1141,11 @@ function ScopedCollaborationView({
       if (activeRoomRef.current === operationRoomId) await refresh(operationRoomId);
     } catch (cause) {
       if (activeRoomRef.current !== operationRoomId) return;
-      if (isMembershipLost(cause)) {
+      const refused = refusal?.(cause) ?? null;
+      if (refused) {
+        setError(refused);
+        setRetryableError(false);
+      } else if (isMembershipLost(cause)) {
         loseRoomAccess(operationRoomId);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -1217,12 +1225,18 @@ function ScopedCollaborationView({
     if (!activeRoomId || !selectedProfileId) return;
     const profile = profiles.find((item) => item.id === selectedProfileId);
     if (!profile) return;
-    void mutate(async () => {
-      await api(
-        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
-        request("POST", { profileId: profile.id, profileVersion: profile.version }),
-      );
-    });
+    void mutate(
+      async () => {
+        await api(
+          `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
+          request("POST", { profileId: profile.id, profileVersion: profile.version }),
+        );
+      },
+      (cause) =>
+        cause instanceof CollaborationApiError && (cause.status === 403 || cause.status === 404)
+          ? "You can't add this employee."
+          : null,
+    );
   };
 
   const linkSlackSource = () => {
@@ -2005,7 +2019,7 @@ function ScopedCollaborationView({
                             className="min-h-11 min-w-0 flex-1 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
                           >
                             <option value="">Select employee</option>
-                            {profiles.map((profile) => (
+                            {addableProfiles.map((profile) => (
                               <option key={profile.id} value={profile.id}>
                                 {profile.config.emoji ? `${profile.config.emoji} ` : ""}
                                 {profile.config.name} · v{profile.version}
@@ -2403,11 +2417,14 @@ function ScopedCollaborationView({
                         >
                           <option value="">New task handoff</option>
                           {parentUnavailable && <option value={parentHandoffId} disabled>Selected handoff can no longer be continued</option>}
-                          {parentHandoffs.map((handoff) => (
-                            <option key={handoff.handoffId} value={handoff.handoffId}>
-                              Continue {handoff.handoffId.slice(-8)} · depth {handoff.depth}
-                            </option>
-                          ))}
+                          {parentHandoffs.map((handoff) => {
+                            const chain = describeHandoffChain(detail?.handoffs ?? [], handoff.handoffId, members);
+                            return (
+                              <option key={handoff.handoffId} value={handoff.handoffId}>
+                                Continue {chainSummary(chain)} · {handoffsLeftLabel(chain.left)}
+                              </option>
+                            );
+                          })}
                         </select>
                         <select
                           aria-label="Handoff recipient"
@@ -2447,13 +2464,13 @@ function ScopedCollaborationView({
                               <span>{handoff.status}</span>
                             </div>
                             <p className="mt-1 break-words text-[var(--ink-2)]">
-                              {members.find((member) => member.actorId === handoff.senderActorId)?.displayName ?? handoff.senderActorId}
-                              {" handed to @"}{members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? handoff.recipientActorId}
+                              {members.find((member) => member.actorId === handoff.senderActorId)?.displayName ?? "Former member"}
+                              {" handed to @"}{members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}
                             </p>
                             {handoff.humanRequest && (
                               <div className="my-2 border-t border-[var(--line)] pt-2">
                                 <p className="font-semibold">Human assignment</p>
-                                <p className="mt-1 break-words">Assigned to {members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? handoff.recipientActorId}</p>
+                                <p className="mt-1 break-words">Assigned to {members.find((member) => member.actorId === handoff.recipientActorId)?.displayName ?? "Former member"}</p>
                                 <section aria-label="Assignment instructions"><p className="mt-1 whitespace-pre-wrap break-words">{handoff.humanRequest.instructions}</p></section>
                                 <p className="mt-1 break-words text-[var(--ink-2)]">Requested by {handoff.humanRequest.requestedByUserId} · {handoff.humanRequest.messageCount} messages · {handoff.humanRequest.noteCount} notes</p>
                                 {handoff.humanRequest.messageCount + handoff.humanRequest.noteCount > 0 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2">Frozen assignment context</summary><p className="whitespace-pre-wrap break-words">{handoff.humanRequest.task}</p></details>}
@@ -2461,9 +2478,22 @@ function ScopedCollaborationView({
                               </div>
                             )}
                             {handoff.execution?.unavailable && !handoff.approvalId && <p className="my-2 text-[var(--ink-2)]">Assignment context is unavailable. A source or membership changed.</p>}
-                            <p className="mt-1 text-[var(--ink-2)]">
-                              Depth {handoff.depth} · {handoff.currentRootBudget ?? 0} handoffs left in this chain
-                            </p>
+                            {(() => {
+                              const chain = describeHandoffChain(detail.handoffs, handoff.handoffId, members);
+                              return (
+                                <div className="mt-1 text-[var(--ink-2)]">
+                                  <ol aria-label="Handoff chain" className="flex flex-col gap-0.5">
+                                    {chain.earlierHopsHidden && <li className="text-[var(--ink-2)]">Earlier handoffs are not shown</li>}
+                                    {chain.hops.map((hop, index) => (
+                                      <li key={hop.handoffId} className="break-words">
+                                        {index + 1}. {hopParticipantLabel(hop.from)} → {hopParticipantLabel(hop.to)} · {hop.status}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  <p className="mt-0.5">{handoffsLeftLabel(chain.left)} · a person sends each handoff</p>
+                                </div>
+                              );
+                            })()}
                             {handoff.approvalId && (
                               <div className="mt-1 border-t border-[var(--line)] pt-1">
                                 <p>Approval: {handoff.execution?.approvalStatus ?? "unknown"}</p>

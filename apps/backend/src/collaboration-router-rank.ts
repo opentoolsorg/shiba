@@ -1,6 +1,6 @@
 import type { CustomAgentConfig } from "@shiba/shared";
 import { collaborationEmployeeOrgId, type CollaborationScope } from "./collaboration-store.js";
-import { listCustomAgents } from "./custom-agents-store.js";
+import { getCustomAgentById, getCustomAgentBySlug, listCustomAgents } from "./custom-agents-store.js";
 import { ensureCoordinationSchema } from "./coordination-schema.js";
 import type { Env } from "./env.js";
 import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
@@ -141,19 +141,39 @@ export async function classifyRoute(
   }
 }
 
-export async function primaryActorId(env: Env, scope: CollaborationScope): Promise<string | null> {
+export interface ResolvedPrimary {
+  actorId: string;
+  aliases: string[];
+}
+
+/** An employee's actor id is `agent:<profile id>`; a slug-form id from older saves resolves to it. */
+export async function canonicalAgentActorId(env: Env, scope: CollaborationScope, actorId: string): Promise<ResolvedPrimary> {
+  if (!actorId.startsWith("agent:")) return { actorId, aliases: [] };
+  const key = actorId.slice("agent:".length);
+  const orgId = collaborationEmployeeOrgId(scope);
+  const profile = await getCustomAgentById(env, orgId, key) ?? await getCustomAgentBySlug(env, orgId, key);
+  if (!profile) return { actorId, aliases: [] };
+  const canonical = `agent:${profile.id}`;
+  return { actorId: canonical, aliases: [...new Set([actorId, `agent:${profile.slug}`])].filter((alias) => alias !== canonical) };
+}
+
+export async function resolvePrimary(env: Env, scope: CollaborationScope): Promise<ResolvedPrimary | null> {
   await ensureCoordinationSchema(env);
   const saved = await env.AGENT_AUDIT.prepare(
     "SELECT actor_id FROM workspace_primary_bot WHERE tenant_id=? AND workspace_id=?",
   ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "chat", (row) => row.actor_id)).length) return saved.actor_id;
+  if (saved?.actor_id && (await filterEmployeesByAccess(env, scope, [saved], "chat", (row) => row.actor_id)).length) return canonicalAgentActorId(env, scope, saved.actor_id);
   const agents = await listCustomAgents(env, collaborationEmployeeOrgId(scope)).catch(() => []);
   const earliest = (await filterEmployeesByAccess(env, scope, agents, "chat", (agent) => agent.id)).sort((a, b) => a.createdAt - b.createdAt)[0];
-  if (earliest) return `agent:${earliest.id}`;
+  if (earliest) return { actorId: `agent:${earliest.id}`, aliases: [`agent:${earliest.slug}`] };
   const member = await env.AGENT_AUDIT.prepare(
     `SELECT actor_id FROM collaboration_memberships
      WHERE tenant_id=? AND workspace_id=? AND actor_kind='agent' AND status='active'
      ORDER BY created_at, actor_id LIMIT 1`,
   ).bind(scope.tenantId, scope.workspaceId).first<{ actor_id: string }>();
-  return member && (await filterEmployeesByAccess(env, scope, [member], "chat", (row) => row.actor_id)).length ? member.actor_id : null;
+  return member && (await filterEmployeesByAccess(env, scope, [member], "chat", (row) => row.actor_id)).length ? { actorId: member.actor_id, aliases: [] } : null;
+}
+
+export async function primaryActorId(env: Env, scope: CollaborationScope): Promise<string | null> {
+  return (await resolvePrimary(env, scope))?.actorId ?? null;
 }

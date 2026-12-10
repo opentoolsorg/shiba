@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PrimaryBotPicker } from "./PrimaryBotPicker";
 
-const agents = [{ slug: "fixer", name: "Fixer" }, { slug: "reviewer", name: "Reviewer" }];
+const agents = [{ id: "fixer", name: "Fixer" }, { id: "reviewer", name: "Reviewer" }];
 const response = (actorId: string, source = "saved") => Response.json({ actorId, source });
 const picker = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Primary employee" });
 
@@ -90,5 +90,29 @@ describe("PrimaryBotPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry loading primary employee" }));
     await waitFor(() => expect(picker().value).toBe("agent:fixer"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers employees by their profile id, so the default and a saved primary stay selected across a reload", async () => {
+    const employees = [{ id: "agt_01fixer", name: "Fixer" }, { id: "agt_02reviewer", name: "Reviewer" }];
+    let saved: string | null = null;
+    const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        saved = (JSON.parse(String(init.body)) as { actorId: string }).actorId;
+        return response(saved);
+      }
+      return saved ? response(saved) : response("agent:agt_01fixer", "default");
+    });
+    vi.stubGlobal("fetch", fetch);
+    const first = render(<PrimaryBotPicker workspaceId="ws_first" agents={employees} />);
+    await waitFor(() => expect(picker().value).toBe("agent:agt_01fixer"));
+    expect(screen.queryByText(/unavailable/)).toBeNull();
+    fireEvent.change(picker(), { target: { value: "agent:agt_02reviewer" } });
+    await waitFor(() => expect(saved).toBe("agent:agt_02reviewer"));
+    await waitFor(() => expect(picker().value).toBe("agent:agt_02reviewer"));
+    first.unmount();
+    render(<PrimaryBotPicker workspaceId="ws_first" agents={employees} />);
+    await waitFor(() => expect(picker().value).toBe("agent:agt_02reviewer"));
+    expect(screen.queryByText(/unavailable/)).toBeNull();
+    expect([...picker().options].map((option) => option.textContent)).toEqual(["Choose an employee", "Set Fixer as primary", "Set Reviewer as primary"]);
   });
 });

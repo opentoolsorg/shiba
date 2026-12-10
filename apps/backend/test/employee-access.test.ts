@@ -61,6 +61,20 @@ describe("employee access", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log").get()).toMatchObject({ n: 5 });
     await expect(set("everyone", "*", "inherit")).rejects.toThrow("Everyone requires an explicit level");
   });
+  it("resolves an exact employee id before a slug that spells the same text", async () => {
+    const { env, sqlite, workspaceId, employee, set, resolve } = await fixture();
+    await set("user", member, "view");
+    const original = sqlite.prepare("SELECT * FROM org_custom_agents WHERE id = ?").get(employee.id) as Record<string, unknown>;
+    sqlite.prepare("DELETE FROM org_custom_agents WHERE id = ?").run(employee.id);
+    const lookalike = await createCustomAgent({ AGENT_AUDIT: env.AGENT_AUDIT! }, `team:${workspaceId}`, "lookalike", { name: "Lookalike", instructions: "Other", harness: "opencode" });
+    sqlite.prepare("UPDATE org_custom_agents SET slug = ? WHERE id = ?").run(employee.id, lookalike.id);
+    const columns = Object.keys(original);
+    sqlite.prepare(`INSERT INTO org_custom_agents (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...columns.map((column) => original[column] as never));
+    await setEmployeeAccess(env, workspaceId, lookalike.id, owner, { principalKind: "user", principalId: member, level: "manage" });
+    expect(await resolve()).toBe("view");
+    expect(await resolveEmployeeAccess(env, workspaceId, lookalike.id, member)).toBe("manage");
+  });
+
   it("requires manage authority for employee runtime recovery", async () => {
     const { env, employee, workspaceId, set, auth } = await fixture(); auth();
     const request = () => new Request(`https://app.test/api/custom-agents/${employee.id}/runtime/recover`, { method: "POST", headers: { "X-Shiba-Workspace": workspaceId }, body: "{}" });

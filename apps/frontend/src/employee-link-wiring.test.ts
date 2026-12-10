@@ -13,4 +13,9 @@ describe("employee link and workspace pickers", () => {
     });
     expect(unpaired).toEqual([]);
   });
+
+  it("keeps the task brief on the shared lifetime hook", () => {
+    const text = source.join("\n");
+    expect(text).toContain("useTaskConversation(mainView, employeeLinkTarget.kind)");
+  });
 });

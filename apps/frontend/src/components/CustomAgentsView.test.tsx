@@ -78,6 +78,20 @@ describe("CustomAgentsView", () => {
     if (level === "manage") expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Finance");
     else expect(screen.queryByLabelText("Name")).toBeNull();
   });
+  it("shows each card's status from the owner and nothing it derives itself", async () => {
+    const agents: CustomAgentWire[] = [
+      { id: "reviewer-1", slug: "reviewer", version: 3, config: { name: "Release reviewer", instructions: "Inspect.", harness: "codex" } },
+      { id: "writer-1", slug: "writer", version: 1, config: { name: "Docs writer", instructions: "Write.", harness: "opencode" } },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents })));
+    const statusFor = vi.fn((employee: CustomAgentWire) => employee.id === "reviewer-1" ? { kind: "working" as const, count: 2 } : { kind: "unavailable" as const });
+    render(<CustomAgentsView onOpenEmployee={vi.fn()} statusFor={statusFor} />);
+    const roster = await screen.findByRole("list", { name: "Saved employees" });
+    const [first, second] = within(roster).getAllByRole("listitem");
+    expect(within(first!).getByText("Working · 2")).toBeTruthy();
+    expect(within(second!).getByText("Status unavailable")).toBeTruthy();
+    expect(screen.queryByText(/Last chat|No chats yet/)).toBeNull();
+  });
   it("searches persisted employee defaults and opens the employee page without mutating it", async () => {
     const agents: CustomAgentWire[] = [
       { id: "reviewer-1", slug: "reviewer", version: 3, config: { name: "Release reviewer", instructions: "Inspect changes before publication.", harness: "codex", codingModel: "gpt-review", defaultRepoUrl: "https://github.com/example/release" } },

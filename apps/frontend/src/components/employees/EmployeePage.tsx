@@ -14,7 +14,9 @@ import type { CustomAgentWire } from "../CustomAgentsView";
 import { EmployeeGoalsPanel } from "../EmployeeGoalsPanel";
 import { StatusNotice } from "../surface";
 import { ACTION, MUTED, PRIMARY } from "./employee-styles";
+import type { EmployeeStatus } from "../../agent-status";
 import { EmployeeAvatarEditor } from "./EmployeeAvatarEditor";
+import { EmployeeStatusChip } from "./EmployeeStatusChip";
 import { EmployeeAccessSection } from "./EmployeeAccessSection";
 import { EmployeeProfileSection } from "./EmployeeProfileSection";
 import { EmployeeToolsSection } from "./EmployeeToolsSection";
@@ -29,6 +31,8 @@ export interface EmployeePageProps {
   /** Active employees of the same scope: names the manager and fills reassign choices. */
   employees?: readonly CustomAgentWire[];
   section?: EmployeeSection;
+  /** Read from the one status owner; the page never derives it. */
+  status?: EmployeeStatus;
   actorId?: string;
   /** Tool policy is personal-only, so a team workspace passes its id and the policy is never fetched. */
   workspaceId?: string;
@@ -74,7 +78,7 @@ export function EmployeePage(props: EmployeePageProps): JSX.Element {
 
 /** The one page for an employee. Sections are addressable URLs; nothing here grants access, credentials or approval. */
 function EmployeePageBody({
-  employee, employees, section = "profile", actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onEdit, onRestored, onChanged,
+  employee, employees, section = "profile", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onEdit, onRestored, onChanged,
   onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
   sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs,
 }: EmployeePageProps): JSX.Element {
@@ -125,6 +129,7 @@ function EmployeePageBody({
           <p className={`text-xs ${MUTED}`}>{[config.title, employeeRoleLabel(role)].filter(Boolean).join(" · ")}</p>
           {department.toLowerCase() !== employeeRoleLabel(role).toLowerCase() ? <p className={`text-xs capitalize ${MUTED}`}>{department} department</p> : null}
           <p className={`mt-1 text-xs ${MUTED}`}>v{employee.version}{archived ? " · Archived, read-only" : ""}</p>
+          {status ? <div className="mt-1"><EmployeeStatusChip status={status} /></div> : null}
           {onChanged && !archived ? <button type="button" disabled={!canManage || busy !== null} onClick={() => setAvatarOpen(true)} className="mt-1 min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] px-2 text-[12px] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:opacity-50">Edit avatar</button> : null}
         </div>
       </div>
@@ -150,8 +155,9 @@ function EmployeePageBody({
     <div aria-label={SECTION_LABEL[section]} role="region" className="min-w-0">
       {section === "profile" ? <EmployeeProfileSection employee={employee} employees={employees} actorId={actorId} workspaceId={workspaceId}
         workspaceName={workspaceName} workspaceMembers={workspaceMembers} manageGrants={access.status === "ready" && access.level === "manage" ? access.grants : undefined}
-        onOpenEmployee={onOpenEmployee} onOpenToolPolicy={onOpenToolPolicy} /> : null}
-      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} readOnly={archived || !canChat}
+        onOpenEmployee={onOpenEmployee} onOpenToolPolicy={onOpenToolPolicy}
+        onEditInstructions={onEdit && !archived && canManage ? () => onEdit(employee) : undefined} /> : null}
+      {section === "work" ? <EmployeeWorkSection employee={employee} employees={employees} workspaceId={workspaceId} status={status} readOnly={archived || !canChat}
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
         sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}
         runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}

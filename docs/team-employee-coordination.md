@@ -46,6 +46,10 @@ no production path instantiates it.
   are server-owned and must be current in the same transaction as admission.
   Each source has a retained expiry; roots cannot outlive any dependency, and
   expiry is checked without relying on a scheduled invalidation writer.
+- Adding an employee to a room (`POST /api/collaboration/rooms/:id/agents`) needs
+  the room owner role and chat access to that employee for the person adding it
+  (404 with no access, 403 with view only). A room membership never grants access
+  to the employee, so the check cannot be skipped by adding the employee first.
 - The caller verifier must supply the authenticated root, parent, run, approval,
   employee, profile and original human. The model submits only a replay ID, exact
   target employee ID, bounded task and explicit context. Extra fields are rejected.

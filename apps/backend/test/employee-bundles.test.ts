@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { validateEmployeeBundle, type EmployeeBundle } from "@shiba/shared";
+import { sanitizeCustomAgentSlug, validateEmployeeBundle, type EmployeeBundle } from "@shiba/shared";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-store.js";
 import { activateSkill, createSkill, disableSkill, getSkill, reviewSkill } from "../src/skills-store.js";
@@ -32,6 +32,18 @@ const req = (action: string, body: unknown, origin = "https://shiba.test") => ne
 beforeEach(() => { auth.owner = "owner@example.test"; auth.principal = false; });
 
 describe("personal reviewed employee bundles", () => {
+  it("gives an imported employee a server-made slug that cannot take the employee id shape, whatever the bundle says", async () => {
+    const { env, sqlite } = bindings();
+    const idShaped = `cag-${"0".repeat(24)}`;
+    const named = { ...recipe(), profile: { ...recipe().profile, name: idShaped } };
+    const preview = await previewEmployeeBundle(env, "org-a", auth.owner, named);
+    const result = await importEmployeeBundle(env, "org-a", auth.owner, { ...preview, expectedDigest: preview.digest, importId: "import-slug-1" });
+    const stored = sqlite.prepare("SELECT slug FROM org_custom_agents WHERE id=?").get(result.employeeId) as { slug: string };
+    expect(stored.slug).toMatch(/^import-[0-9a-f]{20}$/);
+    expect(sanitizeCustomAgentSlug(stored.slug)).toBe(stored.slug);
+    expect(() => validateEmployeeBundle({ ...recipe(), profile: { ...recipe().profile, slug: idShaped } })).toThrow();
+  });
+
   it("atomically imports an archived profile and new draft skills without connections, grants or routines", async () => {
     const { env, sqlite } = bindings();
     const preview = await previewEmployeeBundle(env, "org-a", auth.owner, recipe());

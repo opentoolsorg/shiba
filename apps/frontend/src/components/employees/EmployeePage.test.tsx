@@ -150,6 +150,35 @@ describe("EmployeePage", () => {
     await screen.findByText("Pick a workspace first.");
   });
 
+  it("shows the status chip in the header and a plain explanation on Work", () => {
+    const status = { kind: "working" as const, count: 1 };
+    const view = render(<Page employee={agent} status={status} section="work" workspaceId={undefined} />);
+    expect(within(screen.getByRole("heading", { name: "Ledger" }).parentElement!).getAllByText("Working · 1")).toHaveLength(1);
+    const work = screen.getByRole("region", { name: "Work" });
+    expect(within(work).getByText("Working · 1")).toBeTruthy();
+    expect(work.textContent).toContain("It says what is in progress, not whether the employee is available.");
+    view.unmount();
+    render(<Page employee={agent} />);
+    expect(document.querySelector("[data-employee-status]")).toBeNull();
+  });
+
+  it("offers Edit instructions on Profile only to a person who may manage an active employee", async () => {
+    const onEdit = vi.fn();
+    const { unmount } = render(<Page employee={agent} onEdit={onEdit} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit instructions" }));
+    expect(onEdit).toHaveBeenCalledWith(agent);
+    unmount();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ level: "chat", grants: [] })));
+    const team = render(<Page employee={agent} workspaceId={teamWorkspace} onEdit={onEdit} />);
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
+    expect(screen.getByText("Review approved invoices.")).toBeTruthy();
+    team.unmount();
+    render(<Page employee={{ ...agent, archivedAt: 5 }} onEdit={onEdit} />);
+    expect(screen.queryByRole("button", { name: "Edit instructions" })).toBeNull();
+  });
+
   it("opens the editor only for a person who may manage the employee", async () => {
     const onEdit = vi.fn();
     render(<Page employee={agent} onEdit={onEdit} />);

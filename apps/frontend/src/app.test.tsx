@@ -2277,6 +2277,62 @@ describe("app Work and Threads routing", () => {
         expect(calls.filter((call) => call.path.includes("archived=true"))).toEqual([]);
       });
     });
+    describe("employee status", () => {
+      const teamId = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+      const stubStatus = (opts: { team: boolean; sessions?: unknown[] | "fail"; tasks?: unknown[] | "fail" }) => {
+        localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+        if (opts.team) localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, teamId);
+        const originalFetch = fetch;
+        vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+          const path = String(url);
+          if (path === "/api/whoami") return Response.json(opts.team ? { agent: actor, auth: "better-auth", teamMember: true } : { agent: "owner@example.com", auth: "access" });
+          if (path === "/api/workspaces") return Response.json({ workspaces: opts.team ? [{ workspaceId: teamId, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: teamId, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] : [] });
+          if (path === `/api/workspaces/${teamId}/work`) return opts.tasks === "fail" ? new Response("down", { status: 503 }) : Response.json({ workspaceId: teamId, currentActorId: `human:${actor}`, tasks: opts.tasks ?? [], truncated: false });
+          if (path.endsWith("/access")) return Response.json({ level: "manage", grants: [] });
+          if (path === "/api/sessions" && options?.method !== "POST") return opts.sessions === "fail" ? new Response("down", { status: 503 }) : Response.json({ sessions: opts.sessions ?? [] });
+          if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [employee] });
+          return originalFetch(url, options);
+        }));
+      };
+      const card = async () => within(await screen.findByRole("list", { name: "Saved employees" })).getAllByRole("listitem")[0]!;
+      it("reads a personal employee's threads for the card and the page, and shows no presence claim", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Working · 1")).toBeTruthy());
+        fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
+        const page = await screen.findByRole("region", { name: "Finance Auditor employee page" });
+        expect(within(page).getAllByText("Working · 1").length).toBeGreaterThan(0);
+        expect(within(page).queryByText(/idle|online|available for/i)).toBeNull();
+      });
+      it("says there is no active work, not idle, for a personal employee with no running thread", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: [{ id: "t1", name: "Audit", agentName: "web:x:t1", updatedAt: 5, metadata: { customAgentId: employee.id, status: "completed" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText(/^No active work · last active/)).toBeTruthy());
+      });
+      it("shows the status as unavailable, never quiet, when the thread list cannot be read", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: false, sessions: "fail" });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
+        expect(within(await card()).queryByText(/No active work/)).toBeNull();
+      });
+      it("reads shared tasks in a team workspace and never reads personal threads there", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        const task = (id: string, status: string) => ({ workspaceId: teamId, id, roomId: `room_${"b".repeat(24)}`, roomTitle: "Room", title: id, assigneeKind: "agent", assigneeActorId: `agent:${employee.id}`, status, updatedAt: 9 });
+        stubStatus({ team: true, tasks: [task("t-a", "needs-approval"), task("t-b", "running")], sessions: [{ id: "t1", name: "Personal", agentName: "x", updatedAt: 5, metadata: { customAgentId: employee.id, status: "running" } }] });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Needs you · 1")).toBeTruthy());
+        expect(within(await card()).queryByText(/Working/)).toBeNull();
+      });
+      it("shows a failed team task read as unavailable on the card", async () => {
+        window.history.replaceState(null, "", "/custom-agents/");
+        stubStatus({ team: true, tasks: "fail" });
+        render(<App />);
+        await waitFor(async () => expect(within(await card()).getByText("Status unavailable")).toBeTruthy());
+      });
+    });
     it("shows one unavailable state for an unknown id and opens no other employee", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=cag-${"0".repeat(24)}`);
       stub();
@@ -2370,6 +2426,33 @@ describe("app Work and Threads routing", () => {
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     render(<App />);
     await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
+  });
+
+  it("opens the Computers page inside a team workspace with workspace-scoped reads and an operator-only fleet note", async () => {
+    const id = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+    window.history.replaceState(null, "", "/remote/");
+    const originalFetch = fetch;
+    const reads: Array<{ path: string; workspace: string | null }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const requested = String(url);
+      const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
+      if (requested === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (requested === "/api/computers") return Response.json({ error: "Deployment operator required." }, { status: 403 });
+      if (requested === "/api/custom-agents" || requested === "/api/collaboration/rooms") {
+        reads.push({ path: requested, workspace: headers.get("X-Shiba-Workspace") });
+        return Response.json(requested === "/api/custom-agents" ? { agents: [] } : { rooms: [] });
+      }
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    expect(await screen.findByText(/Paired computers are managed by deployment operators/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add computer" })).toBeNull();
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.filter((read) => read.path === "/api/custom-agents" && read.workspace === id).length).toBeGreaterThan(0);
   });
 
   it("loads the Library inside a team workspace with the workspace selector", async () => {
