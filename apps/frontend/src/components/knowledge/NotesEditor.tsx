@@ -91,6 +91,7 @@ export function NotesEditor({ workspaceId = null, workspaceRole, actorId, onNavi
     extensions: noteEditorExtensions(),
     content: "<p></p>",
     editable: false,
+    shouldRerenderOnTransaction: true,
     onUpdate: () => { if (bodyReady.current) markDirty(); },
   });
 
