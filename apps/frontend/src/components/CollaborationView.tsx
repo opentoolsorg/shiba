@@ -9,6 +9,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -610,6 +611,12 @@ function ScopedCollaborationView({
   const [personalGrant, setPersonalGrant] = useState<PersonalExecutionGrant | null>(null);
   const personalGrantIntent = useRef("");
   const [selectedProfileId, setSelectedProfileId] = useState(initialEmployeeId ?? "");
+  const [addAgentRefused, setAddAgentRefused] = useState(false);
+  const addAgentRefusalId = useId();
+  const addAgentRefusalRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (addAgentRefused) addAgentRefusalRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [addAgentRefused]);
   const [detailTab, setDetailTab] = useState<DetailTab>("members");
   const consumedHandoffIntent = useRef<string | null>(null);
   const [selectedSlackSource, setSelectedSlackSource] = useState("");
@@ -671,6 +678,7 @@ function ScopedCollaborationView({
     setSelectedMessageIds([]);
     setInviteUserId("");
     setSelectedSlackSource("");
+    setAddAgentRefused(false);
   }, []);
 
   const isCurrentRoomRead = useCallback(
@@ -1132,7 +1140,7 @@ function ScopedCollaborationView({
 
   const addableProfiles = profiles.filter((profile) => profile.access === undefined || profile.access === "chat" || profile.access === "manage");
 
-  const mutate = async (operation: () => Promise<unknown>, refusal?: (cause: unknown) => string | null) => {
+  const mutate = async (operation: () => Promise<unknown>, onFailure?: (cause: unknown) => boolean) => {
     const operationRoomId = activeRoomId;
     setBusy(true);
     setError("");
@@ -1140,12 +1148,8 @@ function ScopedCollaborationView({
       await operation();
       if (activeRoomRef.current === operationRoomId) await refresh(operationRoomId);
     } catch (cause) {
-      if (activeRoomRef.current !== operationRoomId) return;
-      const refused = refusal?.(cause) ?? null;
-      if (refused) {
-        setError(refused);
-        setRetryableError(false);
-      } else if (isMembershipLost(cause)) {
+      if (activeRoomRef.current !== operationRoomId || onFailure?.(cause)) return;
+      if (isMembershipLost(cause)) {
         loseRoomAccess(operationRoomId);
       } else {
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -1225,18 +1229,17 @@ function ScopedCollaborationView({
     if (!activeRoomId || !selectedProfileId) return;
     const profile = profiles.find((item) => item.id === selectedProfileId);
     if (!profile) return;
-    void mutate(
-      async () => {
-        await api(
-          `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
-          request("POST", { profileId: profile.id, profileVersion: profile.version }),
-        );
-      },
-      (cause) =>
-        cause instanceof CollaborationApiError && (cause.status === 403 || cause.status === 404)
-          ? "You can't add this employee."
-          : null,
-    );
+    setAddAgentRefused(false);
+    void mutate(async () => {
+      await api(
+        `/api/collaboration/rooms/${encodeURIComponent(activeRoomId)}/agents`,
+        request("POST", { profileId: profile.id, profileVersion: profile.version }),
+      );
+    }, (cause) => {
+      if (!(cause instanceof CollaborationApiError) || (cause.status !== 403 && cause.status !== 404)) return false;
+      setAddAgentRefused(true);
+      return true;
+    });
   };
 
   const linkSlackSource = () => {
@@ -2015,7 +2018,10 @@ function ScopedCollaborationView({
                           <select
                             aria-label="Employee profile"
                             value={selectedProfileId}
-                            onChange={(event) => setSelectedProfileId(event.target.value)}
+                            onChange={(event) => {
+                              setSelectedProfileId(event.target.value);
+                              setAddAgentRefused(false);
+                            }}
                             className="min-h-11 min-w-0 flex-1 rounded-none border border-[var(--line)] bg-[var(--card)] px-2 py-2 text-xs"
                           >
                             <option value="">Select employee</option>
@@ -2028,6 +2034,7 @@ function ScopedCollaborationView({
                           </select>
                           <button
                             type="button"
+                            aria-describedby={addAgentRefused ? addAgentRefusalId : undefined}
                             disabled={busy || !selectedProfileId}
                             onClick={addAgent}
                             className="min-h-11 rounded-none border border-[var(--line)] px-2 py-2 text-xs disabled:opacity-50"
@@ -2035,6 +2042,11 @@ function ScopedCollaborationView({
                             Add
                           </button>
                         </div>
+                      )}
+                      {canManageMembers && (
+                        <p ref={addAgentRefusalRef} id={addAgentRefusalId} role="alert" className="mt-2 text-xs text-[var(--danger-fg)] empty:mt-0">
+                          {addAgentRefused ? "You can't add this employee." : null}
+                        </p>
                       )}
                     </TabsPanel>
 
