@@ -117,6 +117,24 @@ describe("CustomAgentsView", () => {
     expect(within(screen.getByRole("list", { name: "Saved employees" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("explains an empty personal workspace only there, never for a team workspace or the archived tab", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
+    const notice = () => screen.queryByRole("complementary", { name: "Empty personal workspace" });
+    const personal = render(<CustomAgentsView />);
+    await screen.findByText("No employees");
+    expect(notice()).toBeTruthy();
+    personal.unmount();
+    const team = render(<CustomAgentsView workspaceId={`ws_${"a".repeat(24)}`} />);
+    await screen.findByText("No employees");
+    expect(notice()).toBeNull();
+    team.unmount();
+    render(<CustomAgentsView />);
+    await screen.findByText("No employees");
+    fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    await screen.findByText("No archived employees");
+    expect(notice()).toBeNull();
+  });
+
   const pageEditorFixture = () => {
     const employee: CustomAgentWire = { id: "page-1", slug: "page-editor", version: 1, config: { name: "Page editor", instructions: "Edit me.", harness: "opencode" } };
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [employee] })));

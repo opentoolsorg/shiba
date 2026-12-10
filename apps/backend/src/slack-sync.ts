@@ -261,7 +261,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.message.ts);
     if (mapped && String(mapped.room_id) === link.roomId) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
-      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
         .bind(slackMrkdwnToCollaboration(event.message.text, identities), now, tenantId, workspaceId, String(mapped.message_id)).run();
     }
     return;
@@ -269,7 +269,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
   if (event.subtype === "message_deleted" && event.previous_message?.ts) {
     const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts);
     if (mapped && String(mapped.room_id) === link.roomId) {
-      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, tenantId, workspaceId, String(mapped.message_id)).run();
+      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, now, tenantId, workspaceId, String(mapped.message_id)).run();
       await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts, now);
     }
     return;

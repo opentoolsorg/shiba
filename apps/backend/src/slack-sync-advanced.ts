@@ -566,8 +566,8 @@ export async function ingestSlackDmMessage(env: Env, context: SlackDmIngestionCo
   if (message.deleted) {
     if (!existing) return { ...none, action: "ignored" };
     if (existing.deleted_at) return { ...none, action: "already-deleted", messageId: String(existing.message_id) };
-    await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='',edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
-      .bind(now, context.tenantId, context.workspaceId, String(existing.message_id)).run();
+    await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='',edited_at=?,deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      .bind(now, now, context.tenantId, context.workspaceId, String(existing.message_id)).run();
     await markMappedMessageDeleted(env, context.tenantId, context.workspaceId, mapChannel, message.ts, now, "slack");
     const reconciled = await reconcileSlackOutboundOperationsForMessage(env, {
       tenantId: context.tenantId, workspaceId: context.workspaceId, externalChannelId: context.externalConversationId, externalMessageId: message.ts, deleted: true, now,
@@ -584,7 +584,7 @@ export async function ingestSlackDmMessage(env: Env, context: SlackDmIngestionCo
       .bind(context.tenantId, context.workspaceId, messageId).first<{ body: string }>();
     let action: SlackDmIngestResult["action"] = "duplicate";
     if (current && current.body !== body) {
-      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?,edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?,edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
         .bind(body, now, context.tenantId, context.workspaceId, messageId).run();
       action = "updated";
     }
@@ -939,8 +939,8 @@ async function deleteAbsent(env: Env, context: SlackDmIngestionContext, scan: { 
     const externalMessageId = String(row.external_message_id);
     const numeric = Number(externalMessageId);
     if (!Number.isFinite(numeric) || numeric < scan.min || numeric > scan.max || scan.ts.has(externalMessageId)) continue;
-    await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='',edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
-      .bind(now, context.tenantId, context.workspaceId, String(row.message_id)).run();
+    await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='',edited_at=?,deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?")
+      .bind(now, now, context.tenantId, context.workspaceId, String(row.message_id)).run();
     await markMappedMessageDeleted(env, context.tenantId, context.workspaceId, mapChannel, externalMessageId, now, "slack");
     await reconcileSlackOutboundOperationsForMessage(env, { tenantId: context.tenantId, workspaceId: context.workspaceId, externalChannelId: context.externalConversationId, externalMessageId, deleted: true, now });
     count++;
