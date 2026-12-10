@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Decide whether the sandbox image inputs changed
@@ -100,7 +100,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
           tag="shiba-ai-coworker-sandbox-dogfood:sha-${GITHUB_SHA}"
-          npx --yes wrangler@4.140.0 containers build --push \
+          npx --yes wrangler@4.172.1 containers build --push \
             --tag "$tag" \
             apps/backend
           ref="registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/${tag}"

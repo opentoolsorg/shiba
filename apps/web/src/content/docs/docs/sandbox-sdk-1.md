@@ -34,6 +34,6 @@ When ready:
 
 | Component | Version |
 | --- | --- |
-| `@cloudflare/sandbox` | 1.0.1 |
-| `wrangler` | ≥ 4.136.0 (repo pins 4.140.0) |
-| `sandbox-shim` in Dockerfile | Copied from `cloudflare/sandbox:1.0.1` |
+| `@cloudflare/sandbox` | 1.0.3 |
+| `wrangler` | ≥ 4.136.0 (repo pins 4.172.1) |
+| `sandbox-shim` in Dockerfile | Copied from `cloudflare/sandbox:1.0.3` |
