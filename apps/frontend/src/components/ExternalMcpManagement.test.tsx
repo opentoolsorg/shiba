@@ -295,4 +295,81 @@ describe("ExternalMcpManagement persisted state", () => {
     expect(screen.getByText(/The Shiba MCP gateway is separate/)).toBeTruthy();
     await screen.findByText(/No external MCP servers registered/);
   });
+  it("keeps every other server on screen when one server's details fail to load", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [
+        { id: "healthy", name: "Healthy MCP", tools: [], endpoint: "https://mcp.example.com/a", status: "enabled", health: "healthy", canManage: true },
+        { id: "broken", name: "Broken MCP", tools: [], endpoint: "https://mcp.example.com/b", status: "enabled", health: "healthy", canManage: true },
+      ] });
+      if (path === "/api/agents") return Response.json({ principals: [] });
+      if (path.startsWith("/api/v1/mcp/servers/broken/")) return Response.json({ error: "mcp_server_not_found" }, { status: 404 });
+      if (path.endsWith("/tools")) return Response.json({ tools: [{
+        id: "healthy-tool", remoteName: "lookup", gatewayName: "ext_lookup", capabilityId: "cap-1",
+        description: "Lookup", schemaVersion: "schema-1", effect: "read", enabled: false,
+      }], access: [] });
+      if (path.endsWith("/approvals")) return Response.json({ approvals: [{
+        approvalId: "approval-1", action: "ext_lookup", actorId: "agent", payload: { q: 1 }, expiresAt: 1, status: "pending",
+      }] });
+      return Response.json({ error: "unexpected request" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ExternalMcpManagement />);
+    expect(await screen.findByLabelText("Effect for lookup")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve and dispatch exact call" })).toBeTruthy();
+    expect(screen.getByText("Broken MCP")).toBeTruthy();
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.textContent).toContain("mcp_server_not_found");
+  });
+
+  it("shows a workspace server to a teammate without owner controls", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [{
+        id: "shared", name: "Shared MCP", tools: [], endpoint: "https://mcp.example.com/mcp", status: "enabled",
+        health: "healthy", visibility: "workspace", canManage: false,
+      }] });
+      if (path === "/api/agents") return Response.json({ principals: [] });
+      if (path.endsWith("/tools")) return Response.json({ tools: [{
+        id: "shared-tool", remoteName: "lookup", gatewayName: "ext_lookup", capabilityId: "cap-1",
+        description: "Lookup", schemaVersion: "schema-1", effect: "read", enabled: true,
+      }], access: [] });
+      return Response.json({ error: "unexpected request" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ExternalMcpManagement />);
+    expect(await screen.findByText("ext_lookup")).toBeTruthy();
+    expect(screen.getByText(/Shared with this workspace/)).toBeTruthy();
+    for (const name of ["Discover / retry", "Disable server", "Save settings", "Review effect", "Disable"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByLabelText("Effect for lookup")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/approvals"))).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("creates a new server with workspace visibility unless the owner picks private", async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/v1/mcp/servers" && init?.method === "POST") { writes.push(JSON.parse(String(init.body))); return Response.json({ server: {} }, { status: 201 }); }
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [] });
+      return Response.json({ principals: [] });
+    }));
+    render(<ExternalMcpManagement />);
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText("MCP server name"), { target: { value: "Team MCP" } });
+      fireEvent.change(screen.getByLabelText("MCP server HTTPS endpoint"), { target: { value: "https://mcp.example.com/mcp" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    };
+    fill();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({ visibility: "workspace" });
+    await screen.findByRole("status");
+    fireEvent.change(screen.getByLabelText("MCP server visibility"), { target: { value: "private" } });
+    fill();
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toMatchObject({ visibility: "private" });
+  });
 });

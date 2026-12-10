@@ -59,7 +59,7 @@ const CAPABILITIES: CapabilityEntry[] = [
   { id: "send_email", group: "execute", label: "Send email", scope: "email:send", description: "Send using an explicitly granted mailbox. Requires exact-payload approval.", resource: "Mailbox ID" },
 ];
 const ROLES: Role[] = ["owner", "admin", "operator", "member", "viewer"];
-const FIELD = "w-full border border-(--border-1) bg-(--panel) px-3 py-2 text-xs text-(--fg) focus:border-(--accent-border) focus:outline-hidden";
+const FIELD = "w-full border border-(--border-1) bg-(--panel) px-3 py-2 text-xs text-(--fg) focus:border-(--accent-border) focus:outline-none";
 const BUTTON = "border border-(--border-1) bg-(--panel) px-3 py-2 text-xs font-mono text-(--fg) hover:border-(--accent-border) disabled:cursor-not-allowed disabled:opacity-50";
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -368,7 +368,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
             <RadioGroupRoot aria-label="Approval level for asking other employees" value={level.level} onValueChange={(next) => { if (next) void changeLevel(DELEGATION_TOOL, next as Level); }} className="items-center">
               <span className="text-[12px] font-mono text-(--muted-foreground-2)">Approval</span>
               {(["ask", "auto", "off"] as Level[]).map((value) => <RadioControl key={value} value={value} disabled={busy || !level.allowedLevels.includes(value)} title={DELEGATION_HINTS[value]}
-                className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-checked:border-(--accent-border) data-checked:text-(--text-link)`}>{LEVEL_LABELS[value]}</RadioControl>)}
+                className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-(--accent-border) data-[checked]:text-(--text-link)`}>{LEVEL_LABELS[value]}</RadioControl>)}
               <span className="text-[12px] text-(--muted-foreground-2)">{DELEGATION_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
             </RadioGroupRoot>
           </section>;
@@ -389,7 +389,7 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
                   const allowed = level.allowedLevels.includes(value);
                   return <RadioControl key={value} value={value} disabled={busy || !allowed}
                     title={allowed ? LEVEL_HINTS[value] : "Coding run requests and external writes always need a per-call approval."}
-                    className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-checked:border-(--accent-border) data-checked:text-(--text-link)`}>{LEVEL_LABELS[value]}</RadioControl>;
+                    className={`${BUTTON} min-h-11 min-w-14 rounded-none py-1 data-[checked]:border-(--accent-border) data-[checked]:text-(--text-link)`}>{LEVEL_LABELS[value]}</RadioControl>;
                 })}
                 <span className="text-[12px] text-(--muted-foreground-2)">{LEVEL_HINTS[level.level]}{level.level === level.defaultLevel ? " (default)" : ""}</span>
               </RadioGroupRoot>
