@@ -14,11 +14,11 @@
     "test:routes": "node scripts/verify-doc-routes.ts"
   },
   "dependencies": {
-    "@cloudflare/nimbus-docs": "0.19.2",
+    "@cloudflare/nimbus-docs": "0.20.2",
     "@hugeicons/core-free-icons": "^4.4.0",
     "@iconify-json/ph": "^1.2.2",
     "@readme/httpsnippet": "11.4.0",
-    "@scalar/openapi-parser": "0.28.12",
+    "@scalar/openapi-parser": "0.29.34",
     "@shiba/shared": "workspace:*",
     "@shiba/theme": "workspace:*",
     "astro": "^7.4.13",
