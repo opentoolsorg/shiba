@@ -30,7 +30,7 @@ import {
   resolveUserId,
 } from "./request-auth.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
-import { normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
+import { getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
 
 const PREFIX = "/api/governance";
 const json = (value: unknown, status = 200) =>
@@ -164,7 +164,9 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
       return json({ revoked: true });
     }
     if (rest === "policy" && request.method === "GET") {
-      return json({ policy: await getWorkspaceSharingPolicy(env, workspaceId, user) });
+      const policy = await getWorkspaceSharingPolicy(env, workspaceId, user);
+      const membership = await getTeamWorkspaceMembership(env, workspaceId, user);
+      return json({ policy, canManage: membership?.role === "owner" || membership?.role === "admin" });
     }
     if (rest === "policy" && request.method === "PATCH") {
       const contentError = requireJsonContentType(request);
@@ -176,6 +178,8 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
             typeof body.publicLinksAllowed === "boolean" ? body.publicLinksAllowed : undefined,
           guestInvitesAllowed:
             typeof body.guestInvitesAllowed === "boolean" ? body.guestInvitesAllowed : undefined,
+          membersCanShare:
+            typeof body.membersCanShare === "boolean" ? body.membersCanShare : undefined,
           defaultResourceAccess:
             body.defaultResourceAccess === null
               ? null
@@ -187,6 +191,7 @@ export async function handleGovernance(request: Request, env: Env): Promise<Resp
                 : undefined,
           expectedVersion: body.expectedVersion,
         }),
+        canManage: true,
       });
     }
     if (rest === "guests" && request.method === "POST") {

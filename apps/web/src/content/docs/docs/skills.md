@@ -29,6 +29,8 @@ Use **Run-attached skills** when a repository or artifact task needs a specific 
 4. In the task composer's **+** menu, choose **Skills** and select the active skills you need.
 5. Check the selected instructions with the rest of the task before approving the run.
 
+In a team workspace, a member can save and edit private run-attached drafts. Only that member can see them. A member cannot review, activate, disable, or publish skills, and cannot change workspace instruction skills; those steps need an owner or admin role.
+
 Editing creates a new version that needs review and activation again. A source URL records where instructions came from; it does not install a tool or grant access to that source.
 
 ## Save a completed run as a draft

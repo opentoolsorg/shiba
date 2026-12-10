@@ -1,12 +1,16 @@
 import { z } from "zod";
+import { connectionTestResultSchema } from "./integrations-provider.js";
 
 export const workspaceIntegrationConnectionSchema = z.object({
   id: z.string(), scope: z.literal("workspace"), workspaceId: z.string(), providerKey: z.string(),
   version: z.number().int().positive(), generation: z.number().int().positive(),
   state: z.enum(["pending", "active", "revoking", "revoked", "unknown", "error"]),
   identityLabel: z.string().nullable(), authorizationFingerprint: z.string().nullable(),
-  upstreamReady: z.boolean(), health: z.enum(["unknown", "error"]), grantCount: z.number().int().nonnegative(),
+  upstreamReady: z.boolean(), health: z.enum(["unknown", "healthy", "error"]), grantCount: z.number().int().nonnegative(),
+  healthCheckedAt: z.number().int().nonnegative().nullable().optional(), healthDetail: z.string().nullable().optional(),
 });
+export const workspaceIntegrationTestResponseSchema = connectionTestResultSchema.extend({ workspaceId: z.string(), connection: workspaceIntegrationConnectionSchema });
+export type WorkspaceIntegrationTestResponse = z.infer<typeof workspaceIntegrationTestResponseSchema>;
 export type WorkspaceIntegrationConnection = z.infer<typeof workspaceIntegrationConnectionSchema>;
 export const workspaceIntegrationConnectionsResponseSchema = z.object({
   ok: z.literal(true), workspaceId: z.string(), canManage: z.boolean(), connections: z.array(workspaceIntegrationConnectionSchema),

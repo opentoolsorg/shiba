@@ -10,6 +10,7 @@ import type { V1Context } from "./context.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "../dashboard-mutation.js";
 import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "../org-request-auth.js";
 import { skillTeamGrant, withCurrentSkillAuthority } from "../team-skill-authority.js";
+import { membersCanShareInWorkspace } from "../governance/governance-store.js";
 import {
   archiveExtensionSkill,
   createExtensionSkill,
@@ -131,6 +132,9 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
         return badRequest("name, description, and instructions are required");
       }
       const scope = scopes.includes(body.scope as ExtensionSkillScope) ? body.scope as ExtensionSkillScope : undefined;
+      if (scope === "workspace" && team?.role === "member" && !await membersCanShareInWorkspace(env, team.workspaceId)) {
+        return Response.json({ ok: false, error: "workspace_creation_restricted" }, { status: 403 });
+      }
       if (team && body.enabled === true) return badRequest("Create the team skill disabled, review its instructions, then enable it separately.");
       const id = await createExtensionSkill(env, orgId, userId, {
         name: body.name,
@@ -184,7 +188,9 @@ async function handleSkillRoutes(ctx: V1Context, teamAuth: ResolvedOrgAuth | nul
         archivedFromScope: current.archivedFromScope,
       } : null,
       body.to as ExtensionSkillScope,
-      { userId, role, policy: DEFAULT_EXTENSION_SCOPE_POLICY },
+      { userId, role, policy: team && !await membersCanShareInWorkspace(env, team.workspaceId)
+        ? { ...DEFAULT_EXTENSION_SCOPE_POLICY, workspaceExtensionsEditors: "admins" }
+        : DEFAULT_EXTENSION_SCOPE_POLICY },
     );
     if (!planned.ok) {
       const status = planned.reason === "not_found" ? 404 : planned.reason === "forbidden" || planned.reason === "not_creator" || planned.reason === "move_disabled" || planned.reason === "workspace_creation_restricted" ? 403 : 409;

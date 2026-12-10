@@ -83,6 +83,7 @@ export const workspaceSharingPolicySchema = z.object({
   workspaceId: z.string(),
   publicLinksAllowed: z.boolean(),
   guestInvitesAllowed: z.boolean(),
+  membersCanShare: z.boolean(),
   defaultResourceAccess: governanceAccessLevelSchema.nullable(),
   version: z.number().int().positive(),
 });
