@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { integrationOAuthTarget, ownedAppConnections } from "../integration-oauth";
+import { employeeToolPolicyHref } from "../employee-tool-policy-link";
 
 const buttonClass = "min-h-11 rounded border border-[var(--border-1)] px-3 py-1 text-sm disabled:opacity-50";
 
@@ -22,6 +23,7 @@ interface ConnectAppCardProps {
   runId: string;
   sessionId?: string;
   blockId: string;
+  employeeId: string;
   providerKey: string;
   prompt: string;
   actionLabel: string;
@@ -139,6 +141,7 @@ export function ConnectAppCard(props: ConnectAppCardProps) {
         </button>
       </fieldset>
       {!connected && !outcome ? <p className="mt-2 text-xs">Connect the account to enable resuming.</p> : null}
+      <p className="mt-2 text-xs"><a className="underline" href={employeeToolPolicyHref(props.employeeId)} target="_blank" rel="noopener noreferrer">Review this employee's app grants in Tool policy</a> (opens in a new tab; this run stays paused here).</p>
       {error ? <p role="alert" className="mt-2 text-sm text-[var(--destructive)]">{error}</p> : null}
       {outcome ? <p role="status" className="mt-3 whitespace-pre-wrap text-sm">{outcomeText(outcome)}</p> : props.cancelled ? <p role="status">Question cancelled.</p> : null}
     </section>

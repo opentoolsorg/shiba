@@ -26,8 +26,8 @@ interface Row {
   room_id?: string | null; thread_root_message_id?: string | null;
 }
 
-export type TeamWorkReviewDecision = { decision: "approve" } | { decision: "send-back"; reason: string };
-export interface TeamWorkReviewAuthority { admin: boolean }
+export type TeamWorkReviewDecision = ({ decision: "approve" } | { decision: "send-back"; reason: string }) & { expectedVersion?: number };
+export interface TeamWorkReviewAuthority { admin: boolean; userId: string; memberVersion: number }
 
 export class TeamWorkTaskError extends Error {
   constructor(message: string, readonly status = 400) { super(message); this.name = "TeamWorkTaskError"; }
@@ -103,14 +103,17 @@ const COLUMNS: Record<keyof TeamWorkTaskPatch, string> = {
   waitingOn: "waiting_on_json", context: "context_json", doneWhen: "done_when_json",
 };
 
-async function write(env: StoreEnv, task: TeamWorkTask, sets: Record<string, unknown>, entries: TeamWorkActivityEntry[], now: number): Promise<TeamWorkTask> {
+async function write(env: StoreEnv, task: TeamWorkTask, sets: Record<string, unknown>, entries: TeamWorkActivityEntry[], now: number, authority?: TeamWorkReviewAuthority): Promise<TeamWorkTask> {
   const db = await ensureSchema(env);
   const log = [...task.activity, ...entries].slice(-TEAM_WORK_TASK_LIMITS.activity);
   const columns = Object.keys(sets);
   const result = await db.prepare(`UPDATE team_work_tasks SET ${columns.map((column) => `${column}=?`).join(",")}${columns.length ? "," : ""}
-    activity_json=?,version=version+1,updated_at=? WHERE tenant_id=? AND workspace_id=? AND task_id=? AND version=?`)
-    .bind(...Object.values(sets), JSON.stringify(log), now, COLLAB_TENANT_ID, task.workspaceId, task.taskId, task.version).run();
-  if (!result.meta.changes) throw new TeamWorkTaskError("Task changed concurrently; reload and retry.", 409);
+    activity_json=?,version=version+1,updated_at=? WHERE tenant_id=? AND workspace_id=? AND task_id=? AND version=?${authority ?
+      ` AND EXISTS(SELECT 1 FROM team_workspace_memberships m WHERE m.tenant_id=team_work_tasks.tenant_id
+        AND m.workspace_id=team_work_tasks.workspace_id AND m.user_id=? AND m.status='active' AND m.version=?)` : ""}`)
+    .bind(...Object.values(sets), JSON.stringify(log), now, COLLAB_TENANT_ID, task.workspaceId, task.taskId, task.version,
+      ...(authority ? [authority.userId, authority.memberVersion] : [])).run();
+  if (!result.meta.changes) throw new TeamWorkTaskError("Task or workspace membership changed; reload and retry.", 409);
   const fresh = await getTeamWorkTask(env, task.workspaceId, task.taskId);
   if (!fresh) throw new TeamWorkTaskError("Task not found.", 404);
   return fresh;
@@ -131,15 +134,18 @@ const isReviewer = (task: Pick<TeamWorkTask, "reviewerId">, actorId: string, aut
  */
 export function teamWorkReviewAuthorityError(
   task: Pick<TeamWorkTask, "status" | "reviewerId">, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority,
-): string | null {
-  if (authority.admin) return null;
-  if (task.reviewerId && task.reviewerId !== actorId) {
-    if (task.status === "in-review" && patch.status === "cancelled") return "Only the reviewer or a workspace admin can close a task from review.";
-    if (patch.reviewerId !== undefined && patch.reviewerId !== task.reviewerId) return "Only the reviewer or a workspace admin can change the reviewer.";
+): TeamWorkTaskError | null {
+  if (task.reviewerId && !isReviewer(task, actorId, authority)) {
+    if (task.status === "in-review" && patch.status === "cancelled") return new TeamWorkTaskError("Only the reviewer or a workspace admin can close a task from review.", 403);
+    if (patch.reviewerId !== undefined && patch.reviewerId !== task.reviewerId) return new TeamWorkTaskError("Only the reviewer or a workspace admin can change the reviewer.", 403);
+  }
+  if (patch.status !== "done" || task.status === "done") return null;
+  if (patch.reviewerId === actorId && task.reviewerId !== actorId) {
+    return new TeamWorkTaskError("Assign a reviewer first, then mark the task done.", 409);
   }
   const reviewer = patch.reviewerId === undefined ? task.reviewerId : patch.reviewerId;
-  if (patch.status === "done" && task.status !== "done" && reviewer && reviewer !== actorId) {
-    return "Only the reviewer or a workspace admin can mark a reviewed task done.";
+  if (reviewer && !authority.admin && reviewer !== actorId) {
+    return new TeamWorkTaskError("Only the reviewer or a workspace admin can mark a reviewed task done.", 403);
   }
   return null;
 }
@@ -147,7 +153,7 @@ export function teamWorkReviewAuthorityError(
 export async function updateTeamWorkTask(env: StoreEnv, workspaceId: string, taskId: string, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority, now = Date.now()): Promise<TeamWorkTask> {
   const task = await current(env, workspaceId, taskId);
   const denied = teamWorkReviewAuthorityError(task, actorId, patch, authority);
-  if (denied) throw new TeamWorkTaskError(denied, 403);
+  if (denied) throw denied;
   if (patch.parentId) await assertParent(env, workspaceId, taskId, patch.parentId);
   const start = patch.startDate === undefined ? task.startDate : patch.startDate;
   const end = patch.endDate === undefined ? task.endDate : patch.endDate;
@@ -159,7 +165,7 @@ export async function updateTeamWorkTask(env: StoreEnv, workspaceId: string, tas
     sets[COLUMNS[key]] = Array.isArray(value) ? JSON.stringify(value) : typeof value === "boolean" ? Number(value) : value;
     entries.push(activity("change", actorId, describeChange(key, value), now));
   }
-  return write(env, task, sets, entries, now);
+  return write(env, task, sets, entries, now, authority);
 }
 
 export async function archiveTeamWorkTask(env: StoreEnv, workspaceId: string, taskId: string, actorId: string, now = Date.now()): Promise<TeamWorkTask> {
@@ -178,7 +184,10 @@ export async function decideTeamWorkTaskReview(env: StoreEnv, workspaceId: strin
   if (task.status !== "in-review") throw new TeamWorkTaskError("Task is not in review.", 409);
   if (!task.reviewerId) throw new TeamWorkTaskError("Task has no reviewer.", 409);
   if (!isReviewer(task, actorId, authority)) throw new TeamWorkTaskError("Only the reviewer or a workspace admin can decide this review.", 403);
+  if (input.expectedVersion !== undefined && task.version !== input.expectedVersion) {
+    throw new TeamWorkTaskError("Task changed since you opened it; review the latest version and retry.", 409);
+  }
   return input.decision === "approve"
-    ? write(env, task, { status: "done" }, [activity("change", actorId, "Approved the task", now)], now)
-    : write(env, task, { status: "in-progress" }, [activity("change", actorId, `Sent the task back: ${input.reason}`, now)], now);
+    ? write(env, task, { status: "done" }, [activity("change", actorId, "Approved the task", now)], now, authority)
+    : write(env, task, { status: "in-progress" }, [activity("change", actorId, `Sent the task back: ${input.reason}`, now)], now, authority);
 }

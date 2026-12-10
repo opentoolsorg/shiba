@@ -580,6 +580,80 @@ describe("grants listed by employee for the viewing actor", { timeout: 20_000 },
     spy.mockRestore();
   });
 
+  describe("single-grant revoke", () => {
+    const revokeAs = (f: Awaited<ReturnType<typeof fixture>>, email: string, grantId: string, expectedGrantVersion: number, space?: string) => {
+      actor.email = email;
+      return f.call(`/grants/${grantId}/revoke`, "POST", { expectedGrantVersion }, space);
+    };
+    const mine = async (f: Awaited<ReturnType<typeof fixture>>, email: string) => ((await listFor(f, email)).body as unknown as Listed & { canRevoke: boolean });
+
+    it("lets a manager revoke one grant by id and version, and the next call is refused", async () => {
+      const f = await fixture(), { connection } = await f.connect();
+      await grantFor(f, connection, ADMIN);
+      await grantFor(f, connection, MEMBER);
+      const listed = await mine(f, ADMIN);
+      expect(listed.canRevoke).toBe(true);
+      const target = listed.grants[0]!;
+      actor.email = ADMIN;
+      expect((await f.call(`/connections/${connection.id}/actions?employeeId=${f.employee.id}&employeeVersion=${f.employee.version}`)).response.status).toBe(200);
+      const revoked = await revokeAs(f, ADMIN, target.id, target.version);
+      expect(revoked.response.status, JSON.stringify(revoked.body)).toBe(200);
+      expect(revoked.body).toMatchObject({ grantId: target.id, version: target.version + 1 });
+      expect((await mine(f, ADMIN)).grants).toEqual([]);
+      expect((await f.call(`/connections/${connection.id}/actions?employeeId=${f.employee.id}&employeeVersion=${f.employee.version}`)).response.status).toBe(403);
+      const refused = await f.call(`/connections/${connection.id}/actions/request`, "POST", { employeeId: f.employee.id, employeeVersion: f.employee.version,
+        actionId: "github.create_issue", arguments: { title: "Refused after revoke" }, requestId: crypto.randomUUID() });
+      expect(refused.response.status).toBe(403);
+      expect((await mine(f, MEMBER)).grants).toHaveLength(1);
+      expect(f.effects).toHaveLength(0);
+    });
+
+    it("answers 409 to a stale version and to a grant that is already revoked", async () => {
+      const f = await fixture(), { connection } = await f.connect();
+      await grantFor(f, connection, ADMIN);
+      const target = (await mine(f, ADMIN)).grants[0]!;
+      expect((await revokeAs(f, ADMIN, target.id, target.version + 1)).response.status).toBe(409);
+      expect((await revokeAs(f, ADMIN, target.id, target.version)).response.status).toBe(200);
+      expect((await revokeAs(f, ADMIN, target.id, target.version)).response.status).toBe(409);
+      expect((await revokeAs(f, ADMIN, target.id, target.version + 1)).response.status).toBe(409);
+    });
+
+    it("refuses a member, who could not revoke in the grant editor, and leaves the grant working", async () => {
+      const f = await fixture(), { connection } = await f.connect();
+      await grantFor(f, connection, MEMBER);
+      const listed = await mine(f, MEMBER);
+      expect(listed.canRevoke).toBe(false);
+      const target = listed.grants[0]!;
+      expect((await revokeAs(f, MEMBER, target.id, target.version)).response.status).toBe(403);
+      expect((await mine(f, MEMBER)).grants).toHaveLength(1);
+    });
+
+    it("answers 404 for a grant id from another workspace and never reveals it", async () => {
+      const f = await fixture(), { connection } = await f.connect();
+      await grantFor(f, connection, ADMIN);
+      const target = (await mine(f, ADMIN)).grants[0]!;
+      actor.email = "other-owner@example.test";
+      const foreign = await f.call(`/grants/${target.id}/revoke`, "POST", { expectedGrantVersion: target.version }, f.other.workspaceId);
+      expect(foreign.response.status).toBe(404);
+      expect((await revokeAs(f, "outsider@example.test", target.id, target.version)).response.status).toBe(404);
+      expect((await mine(f, ADMIN)).grants).toHaveLength(1);
+    });
+
+    it("rejects a malformed grant id, a body with extra fields and a cross-origin request", async () => {
+      const f = await fixture(), { connection } = await f.connect();
+      await grantFor(f, connection, ADMIN);
+      const target = (await mine(f, ADMIN)).grants[0]!;
+      actor.email = ADMIN;
+      expect((await f.call("/grants/not-a-grant/revoke", "POST", { expectedGrantVersion: 1 })).response.status).toBe(404);
+      expect((await f.call(`/grants/${target.id}/revoke`, "POST", { expectedGrantVersion: target.version, permissions: [] })).response.status).toBe(400);
+      expect((await f.call(`/grants/${target.id}/revoke`, "GET")).response.status).toBe(404);
+      const crossOrigin = await handleWorkspaceIntegrations(new Request(`https://shiba.test/api/workspace-integrations/grants/${target.id}/revoke`, { method: "POST",
+        headers: { Origin: "https://evil.test", "Content-Type": "application/json", "X-Shiba-Workspace": f.workspace.workspaceId }, body: JSON.stringify({ expectedGrantVersion: target.version }) }), f.env);
+      expect(crossOrigin!.status).toBeGreaterThanOrEqual(400);
+      expect((await mine(f, ADMIN)).grants).toHaveLength(1);
+    });
+  });
+
   it("is read-only and refuses non-GET methods and malformed employee ids", async () => {
     const f = await fixture(), { connection } = await f.connect();
     await grantFor(f, connection, MEMBER);

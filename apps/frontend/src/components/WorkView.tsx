@@ -2,7 +2,8 @@ import { RoutinesList, useRoutines } from "./RoutinesView";
 import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, teamWorkNeedsYouReason, teamWorkViewerMayComplete } from "../team-work-items";
+import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkNeedsYouReason, teamWorkViewerMayComplete } from "../team-work-items";
+import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
 import type { StoredApprovalDecisions } from "../state/approvals";
 import { type PendingQuestion, usePendingQuestions } from "../state/pending-questions";
@@ -90,6 +91,9 @@ export interface WorkViewProps {
   sharedTasks?: readonly TeamWorkItem[];
   sharedTasksLoading?: boolean;
   sharedTasksError?: string;
+  sharedTaskMutationError?: string;
+  onDismissTaskMutationError?: () => void;
+  workspaceHumanReviewers?: readonly TeamWorkReviewerCandidate[];
   /** Reloads shared tasks after a failed load; the list shows Retry only when given. */
   onRetrySharedTasks?: () => void;
   onOpenSharedTask?: (task: TeamWorkItem) => void;
@@ -761,6 +765,9 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     sharedTasks = [],
     sharedTasksLoading = false,
     sharedTasksError,
+    sharedTaskMutationError,
+    onDismissTaskMutationError,
+    workspaceHumanReviewers = [],
     onRetrySharedTasks,
     view = "list",
     onViewChange = () => {},
@@ -793,11 +800,21 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const [decided, setDecided] = useState<ReadonlyMap<string, TeamWorkItem>>(new Map());
   const withDecisions = sharedTasks.map((task) => {
     const local = decided.get(task.id);
-    return local && local.updatedAt >= task.updatedAt ? { ...task, ...local } : task;
+    if (!local || local.updatedAt < task.updatedAt || (local.version ?? 0) < (task.version ?? 0)) return task;
+    return { ...task, ...local, viewerIsAdmin: task.viewerIsAdmin };
   });
-  const decideReview = async (id: string, decision: TaskReviewDecision) => {
-    const task = await decideTaskReviewRequest(workspaceId, id, decision);
-    setDecided((previous) => new Map(previous).set(task.id, task));
+  const decideReview = async (selected: TeamWorkItem, decision: TaskReviewDecision) => {
+    if (selected.version === undefined && onRetrySharedTasks) {
+      onRetrySharedTasks();
+      throw new Error("Task details are refreshing. Review the latest version and retry.");
+    }
+    try {
+      const task = await decideTaskReviewRequest(workspaceId, selected.id, decision, selected.version);
+      setDecided((previous) => new Map(previous).set(task.id, task));
+    } catch (error) {
+      if (error instanceof TeamWorkspaceRequestError && error.status === 409) onRetrySharedTasks?.();
+      throw error;
+    }
   };
   const all = selectTeamWorkItems(sharedTasksError ? [] : withDecisions, workspaceId, "all", currentActorId).map((task) => {
     const actorId = task.assigneeActorId ?? task.ownerId;
@@ -808,6 +825,16 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const tasks = all.filter((task) => !q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q));
   const open = all.filter((task) => workListGroup(task.status) !== "done");
   const selected = taskId ? all.find((task) => task.id === taskId) : undefined;
+  const reviewers = [...workspaceHumanReviewers, ...agents];
+  const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
+    <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--border-1)] px-3 text-sm text-[var(--destructive-fg)]">
+      <p role="alert" className="min-w-0 break-words py-2">{sharedTaskMutationError}</p>
+      <button type="button" onClick={onDismissTaskMutationError} aria-label="Dismiss task error"
+        className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
 
   const mayComplete = (task: TeamWorkItem) => teamWorkViewerMayComplete(task, currentActorId);
   const toggleDone = (id: string) => {
@@ -868,6 +895,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
         </div>
       ) : null}
       {/* The list view renders its own loading and error states. */}
+      {selected ? null : mutationNotice}
       {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-[var(--destructive-fg)]">{sharedTasksError}</p> : null}
       {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-[var(--muted-foreground-2)]">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -909,7 +937,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             <div ref={quickAddRef} className="shrink-0 px-4 pb-2 pt-2 sm:pb-4">
               <WorkQuickAdd
                 onSubmit={async (title, patch) => (onCreateTask ? (await (patch ? onCreateTask(title, patch) : onCreateTask(title))) !== null : false)}
-                fields={{ owners: agents, tasks: all.filter((task) => !task.archived) }}
+                fields={{ owners: agents, reviewers, tasks: all.filter((task) => !task.archived) }}
                 disabled={!onCreateTask}
                       failureMessage="Could not create the task. Your draft has been kept. Try again."
               />
@@ -928,6 +956,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
           <TaskDetailPanel
             task={selected}
             agents={agents}
+            reviewers={reviewers}
+            notice={mutationNotice}
             tasks={all}
             onChange={(patch) => onUpdateTask?.(selected.id, patch)}
             onComment={onCommentTask ? (text) => onCommentTask(selected.id, text) : undefined}
@@ -940,7 +970,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             canComplete={mayComplete(selected)}
             onDecideReview={
               selected.status === "in-review" && !!currentActorId && selected.reviewerId === currentActorId
-                ? (decision) => decideReview(selected.id, decision)
+                ? (decision) => decideReview(selected, decision)
                 : undefined
             }
             onOpenConversation={props.onOpenSharedTask && selected.roomId ? () => props.onOpenSharedTask?.(selected) : undefined}

@@ -8,7 +8,7 @@ import { isConnectorSetupError, connectorProviderGate, parseReadiness } from "./
 import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog } from "@shiba/shared";
 import {
   WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
-  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, saveWorkspaceGrant, workspaceEmployeeGrants, workspaceGrantDirectory,
+  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, revokeWorkspaceGrant, saveWorkspaceGrant, workspaceEmployeeGrants, workspaceGrantDirectory,
 } from "./workspace-integrations-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
@@ -24,6 +24,7 @@ const grant = z.object({ employeeId: z.string().min(1).max(120), employeeVersion
   permissions: z.array(z.enum(["discover", "execute"])).max(2) }).strict();
 const action = z.object({ employeeId: z.string().min(1).max(120), employeeVersion: positive, actionId: z.string().min(1).max(200),
   arguments: z.record(z.string(), z.unknown()), requestId: z.string().uuid() }).strict();
+const revoke = z.object({ expectedGrantVersion: positive }).strict();
 const decision = z.object({ approved: z.boolean() }).strict();
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store", "referrer-policy": "no-referrer" } });
 async function body(request: Request): Promise<unknown> {
@@ -117,6 +118,11 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
   }
   const employeeGrants = /^\/employees\/([A-Za-z0-9_-]{1,120})\/grants$/.exec(suffix);
   if (employeeGrants && request.method === "GET") return json(await workspaceEmployeeGrants(env, member, employeeGrants[1]!));
+  const revoked = /^\/grants\/(wcg_[a-f0-9]{32})\/revoke$/.exec(suffix);
+  if (revoked && request.method === "POST") {
+    const input = await parse(request, revoke);
+    return json(await revokeWorkspaceGrant(env, member, revoked[1]!, input.expectedGrantVersion));
+  }
   const connection = /^\/connections\/(wci_[a-f0-9]{32})\/(reconcile|disconnect|grants|actions(?:\/request)?)$/.exec(suffix);
   if (connection) {
     const connectionId = connection[1]!, operation = connection[2]!;

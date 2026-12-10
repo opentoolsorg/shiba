@@ -8,7 +8,7 @@ import { EmployeeBrowserProfiles } from "./EmployeeBrowserProfiles";
 import { integrationProviderConnectionsResponseSchema, type IntegrationProviderConnection } from "@shiba/shared";
 import { RadioControl, RadioGroupRoot } from "./ui/Controls";
 import { useRouter } from "@tanstack/react-router";
-import { readEmployeeToolPolicyRequest, withToolPolicyEmployee } from "../employee-tool-policy-link";
+import { readEmployeeToolPolicyRequest, withToolPolicyEmployee, type EmployeeToolPolicyRequest } from "../employee-tool-policy-link";
 
 type Capability = "browser_open" | "browser_read" | "browser_snapshot" | "browser_click" | "browser_type" | "browser_run_steps" | "browser_close" | "gmail_read" | "run_status" | "queue_run" | "send_email" | "knowledge_search" | "knowledge_read" | "integrations.search_actions" | "integrations.execute";
 type Role = "owner" | "admin" | "operator" | "member" | "viewer";
@@ -174,10 +174,10 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
         }
         setEmployees(listed); setPrincipals(registered);
         // A named bot wins over the first row, but only when it is still in the directory; an unavailable one selects no one.
-        const wanted = initialEmployeeId ?? readEmployeeToolPolicyRequest(window.location.search);
-        const requested = wanted && listed.some((item) => item.id === wanted) ? wanted : "";
-        setRequestUnavailable(Boolean(wanted) && !requested);
-        const firstEmployee = requested || (wanted ? "" : listed[0]?.id ?? "");
+        const asked: EmployeeToolPolicyRequest = initialEmployeeId ? { kind: "employee", id: initialEmployeeId } : readEmployeeToolPolicyRequest(window.location.search);
+        const requested = asked.kind === "employee" && listed.some((item) => item.id === asked.id) ? asked.id : "";
+        setRequestUnavailable(asked.kind !== "none" && !requested);
+        const firstEmployee = requested || (asked.kind === "none" ? listed[0]?.id ?? "" : "");
         const firstActor = currentIdentity ?? registered.find((item) => item.live)?.principal ?? registered[0]?.principal ?? "";
         setEmployeeId(firstEmployee); setActorId(firstActor);
         if (firstEmployee) showInUrl(firstEmployee, "replace");
@@ -203,8 +203,8 @@ export function EmployeeToolPolicyView({ initialEmployeeId }: { initialEmployeeI
   useEffect(() => {
     const follow = () => {
       const current = shown.current;
-      const wanted = readEmployeeToolPolicyRequest(window.location.search);
-      if (wanted && wanted !== current.employeeId && current.employees.some((item) => item.id === wanted)) void current.selectEmployee(wanted, current.actorId);
+      const asked = readEmployeeToolPolicyRequest(window.location.search);
+      if (asked.kind === "employee" && asked.id !== current.employeeId && current.employees.some((item) => item.id === asked.id)) void current.selectEmployee(asked.id, current.actorId);
     };
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
