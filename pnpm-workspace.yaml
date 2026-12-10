@@ -3,11 +3,10 @@
 # (the prior `chat: 4.40.0` entry here was silently dead). Keep all overrides in
 # one place to avoid the shadowing.
 #
-# E1: @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 — drops the
-# extract-zip@2.0.1 (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3; unpatched
-# upstream) and proxy-agent>get-uri>basic-ftp (GHSA-c475-qrg2-pj4r) trees.
-# The package's cloudflare entrypoint never imports the node launcher tree
-# that loads @puppeteer/browsers, so forcing 3.x is inert here.
+# E1: retired. @cloudflare/puppeteer@2 no longer depends on @puppeteer/browsers,
+# so the former @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 override (which
+# dropped the extract-zip@2.0.1 and proxy-agent>get-uri>basic-ftp trees) has
+# nothing left to pin. The label stays reserved so E2+ keep their numbers.
 # E2: http-cache-semantics@4.3.0 — first release outside the <=4.2.0
 # vulnerable range (GHSA-ch52-4w7c-c8xp), pulled by astro in apps/web.
 # E7: @modelcontextprotocol/sdk@1.32.2 and @modelcontextprotocol/client@2.5.0
