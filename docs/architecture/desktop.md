@@ -25,16 +25,26 @@ global shortcuts depend on the compositor portal.
   reach it. `test/user-actions.test.ts` pins this.
 - A page can only *request* a screenshot through `captureScreen()`. The preload
   refuses the request without transient user activation, which means a click or
-  key press in that frame, and answers `needs_user_action`. Main then opens the
-  bundled capture overlay (`capture.html`). No image exists until the person
-  drags a region, picks a window or chooses **Whole screen** there. Escape
-  cancels.
+  key press in that frame, and answers `needs_user_action`.
+- Main does not trust the renderer's activation check. `page-capture-gate.ts`
+  records trusted input on each window's contents (`input-event` for clicks,
+  `before-input-event` for keys); a page cannot produce these events. Main
+  refuses a page request with `needs_user_action` unless a click or key press
+  reached the asking window in the last 1 s, and spends that input on one
+  request. It allows one pending page request (`busy`) and one per 10 s across
+  windows (`rate_limited`). Shortcut, tray and menu captures skip the gate.
+- Main then opens the bundled capture overlay (`capture.html`). A page's
+  overlay names who asked ("Shiba dashboard is requesting a screenshot." or
+  the quick panel); the person's own shortcut, tray or menu capture shows no
+  label. No image exists until the person drags a region, picks a window or
+  chooses **Whole screen** there. Escape cancels.
 - Chromium's own `display-capture` and video `media` permissions stay denied
   (`session-permissions.ts`), so a page cannot read the screen another way.
 - Dictation is a panel intent. Main sends `{ kind: "dictate" }` only from the
   user actions above, and the panel toggles the dashboard's existing voice input
   (`/api/voice/transcribe`). Audio goes to the configured Shiba server as it
-  does in the browser. The desktop holds no provider key.
+  does in the browser, and the server transcribes it with a Workers AI
+  speech-to-text model. The desktop holds no provider key.
 
 ## Quick panel
 

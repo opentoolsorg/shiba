@@ -17,6 +17,8 @@ export interface CaptureSession {
   /** Where the overlay's content area starts, relative to the display, in DIPs. */
   offset: { x: number; y: number };
   windows: CaptureWindowChoice[];
+  /** Who asked, shown on the overlay; absent for the person's own shortcut, tray or menu capture. */
+  requesterLabel?: string;
 }
 
 export interface CaptureRect {

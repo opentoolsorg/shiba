@@ -151,6 +151,7 @@ test("Take Screenshot opens the overlay; the selected region or screen lands in 
     expect(await clickMenu(app, "Take Screenshot…")).toBe(true);
     const overlay = await pageAt(app, (url) => url.startsWith("file:") && url.endsWith("/capture.html"));
     await overlay.waitForSelector("#shot[src^='data:image/jpeg']");
+    expect(await overlay.isHidden("#requester")).toBe(true);
     await overlay.mouse.move(100, 120);
     await overlay.mouse.down();
     await overlay.mouse.move(300, 270, { steps: 4 });
@@ -194,9 +195,22 @@ test("a page cannot capture without a click, and a click still needs the person 
     });
     expect(app.windows().some((page) => page.url().endsWith("/capture.html"))).toBe(false);
 
+    // A renderer-side gesture with no input from the OS passes the preload but not main.
+    const cdp = await main.context().newCDPSession(main);
+    const forged = await cdp.send("Runtime.evaluate", {
+      expression: "window.shibaDesktop.captureScreen()",
+      userGesture: true,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    expect(forged.result.value).toEqual({ ok: false, code: "needs_user_action" });
+    expect(app.windows().some((page) => page.url().endsWith("/capture.html"))).toBe(false);
+
     await main.click("#shot");
     const overlay = await pageAt(app, (url) => url.startsWith("file:") && url.endsWith("/capture.html"));
     await overlay.waitForSelector("#shot[src^='data:image/jpeg']");
+    expect(await overlay.textContent("#requester")).toBe("Shiba dashboard is requesting a screenshot.");
+    expect(await overlay.isVisible("#requester")).toBe(true);
     // Escape closes the overlay, so the press can outlive its page.
     await overlay.keyboard.press("Escape").catch(() => {});
     await expect.poll(() => main.evaluate(() => (window as unknown as { __clicked: unknown }).__clicked)).toEqual({
@@ -206,6 +220,16 @@ test("a page cannot capture without a click, and a click still needs the person 
     await expect.poll(() =>
       app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().endsWith("/capture.html"))),
     ).toBe(false);
+
+    await main.evaluate(() => {
+      (window as unknown as { __clicked: unknown }).__clicked = null;
+    });
+    await main.click("#shot");
+    await expect.poll(() => main.evaluate(() => (window as unknown as { __clicked: unknown }).__clicked)).toEqual({
+      ok: false,
+      code: "rate_limited",
+    });
+    expect(app.windows().some((page) => page.url().endsWith("/capture.html"))).toBe(false);
   } finally {
     await app.close();
   }

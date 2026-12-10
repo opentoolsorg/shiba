@@ -40,6 +40,8 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 
 #hint { margin: 0; font-size: 13px; line-height: 1.4; color: #e5e7eb; }
 
+#requester { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; color: #c4a574; flex: none; }
+
 .actions { display: flex; gap: 8px; flex: none; }
 
 button {

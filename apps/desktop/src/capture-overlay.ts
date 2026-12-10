@@ -2,6 +2,8 @@ import type { DesktopCaptureResult } from "@shiba/shared";
 import type { DesktopCapturerSource, Display, IpcMain, IpcMainInvokeEvent, NativeImage } from "electron";
 import { BrowserWindow, desktopCapturer, dialog, screen, shell, systemPreferences } from "electron";
 import type { CaptureSelection, CaptureSession } from "./capture-contract.js";
+import type { CaptureRequester } from "./page-capture-gate.js";
+import { captureRequesterLabel } from "./page-capture-gate.js";
 import { CAPTURE_CHANNELS } from "./capture-contract.js";
 import {
   encodeScreenshot,
@@ -63,7 +65,8 @@ const jpegDataUrl = (image: NativeImage) => `data:image/jpeg;base64,${image.toJP
  * only after the person selects a region, a window, or the whole screen in it.
  */
 export function createCaptureOverlay(deps: CaptureOverlayDeps): {
-  capture(): Promise<DesktopCaptureResult>;
+  /** A page's request names its requester; the person's own shortcut, tray or menu capture passes none. */
+  capture(requester?: CaptureRequester): Promise<DesktopCaptureResult>;
 } {
   let running = false;
   let active: ActiveCapture | null = null;
@@ -133,7 +136,12 @@ export function createCaptureOverlay(deps: CaptureOverlayDeps): {
     if (response === 0) void shell.openExternal(MAC_SCREEN_RECORDING_SETTINGS_URL);
   }
 
-  function pick(display: Display, screenImage: NativeImage, windows: DesktopCapturerSource[]): Promise<CaptureSelection | null> {
+  function pick(
+    display: Display,
+    screenImage: NativeImage,
+    windows: DesktopCapturerSource[],
+    requester: CaptureRequester | undefined,
+  ): Promise<CaptureSelection | null> {
     const overlay = new BrowserWindow({
       ...display.bounds,
       frame: false,
@@ -171,6 +179,7 @@ export function createCaptureOverlay(deps: CaptureOverlayDeps): {
             name: source.name,
             preview: jpegDataUrl(source.thumbnail.resize({ width: WINDOW_PREVIEW_WIDTH })),
           })),
+          ...(requester ? { requesterLabel: captureRequesterLabel(requester) } : {}),
         },
         windowIds: new Set(windows.map((source) => source.id)),
         settle(selection) {
@@ -206,7 +215,7 @@ export function createCaptureOverlay(deps: CaptureOverlayDeps): {
     return rect ? screenImage.crop(rect) : null;
   }
 
-  async function captureNow(): Promise<DesktopCaptureResult> {
+  async function captureNow(requester: CaptureRequester | undefined): Promise<DesktopCaptureResult> {
     if (!(await screenAccessAllowed())) return { ok: false, code: "permission_denied" };
     await deps.beforeCapture();
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -230,7 +239,7 @@ export function createCaptureOverlay(deps: CaptureOverlayDeps): {
     const windows = windowSources.filter(
       (source) => !excluded.has(source.id) && source.name.trim().length > 0 && !source.thumbnail.isEmpty(),
     );
-    const selection = await pick(display, screenSource.thumbnail, windows);
+    const selection = await pick(display, screenSource.thumbnail, windows, requester);
     if (!selection) return { ok: false, code: "cancelled" };
     const image = imageFor(selection, display, screenSource.thumbnail, windows);
     if (!image || image.isEmpty()) return { ok: false, code: "unavailable" };
@@ -239,14 +248,14 @@ export function createCaptureOverlay(deps: CaptureOverlayDeps): {
   }
 
   return {
-    async capture() {
+    async capture(requester) {
       if (running) {
         if (active && !active.window.isDestroyed()) active.window.focus();
         return { ok: false, code: "busy" };
       }
       running = true;
       try {
-        const result = await captureNow();
+        const result = await captureNow(requester);
         deps.event({ event: "screenshot", state: result.ok ? "captured" : result.code });
         return result;
       } catch {

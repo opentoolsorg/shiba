@@ -49,6 +49,8 @@ import type { Logger } from "./logs.js";
 import { createLogger } from "./logs.js";
 import { DEFAULT_AUTH_HOSTS, isSafeAppPath, parseDeploymentUrl } from "./navigation.js";
 import type { DesktopSupervisor } from "./pairing.js";
+import type { CaptureRequester } from "./page-capture-gate.js";
+import { createPageCaptureGate } from "./page-capture-gate.js";
 import { createQuickPanel } from "./quick-panel.js";
 import { emitStatusChanged, registerDesktopIpc } from "./pairing.js";
 import { handleDaemonMessage } from "./run-notify.js";
@@ -609,6 +611,7 @@ const quickPanel = createQuickPanel({
 });
 
 let captureOverlay: ReturnType<typeof createCaptureOverlay> | null = null;
+const pageCaptureGate = createPageCaptureGate();
 let panelHiddenForCapture = false;
 
 async function screenshotToPanel(): Promise<void> {
@@ -1006,11 +1009,24 @@ function registerIpc(): void {
     },
     event: (fields) => logEvent(fields),
   });
-  ipcMain.handle(DESKTOP_CHANNELS.captureScreen, (event): Promise<DesktopCaptureResult> | DesktopCaptureResult =>
-    (isTrustedEvent(event) || isQuickPanelEvent(event)) && captureOverlay
-      ? captureOverlay.capture()
-      : { ok: false, code: "untrusted_sender" },
-  );
+  ipcMain.handle(DESKTOP_CHANNELS.captureScreen, async (event): Promise<DesktopCaptureResult> => {
+    const requester: CaptureRequester | null = isTrustedEvent(event)
+      ? "Shiba dashboard"
+      : isQuickPanelEvent(event)
+        ? "Shiba quick panel"
+        : null;
+    if (!requester || !captureOverlay) return { ok: false, code: "untrusted_sender" };
+    const refusal = pageCaptureGate.admit(event.sender, Date.now());
+    if (refusal) {
+      logEvent({ event: "screenshot", state: refusal });
+      return { ok: false, code: refusal };
+    }
+    try {
+      return await captureOverlay.capture(requester);
+    } finally {
+      pageCaptureGate.settle();
+    }
+  });
   ipcMain.handle(PANEL_CHANNELS.ready, (event) => {
     if (isQuickPanelEvent(event)) quickPanel.ready();
   });
@@ -1180,6 +1196,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on("web-contents-created", (_event, contents) => {
     if (contents.getType() !== "window") return;
     if (contents.session === localBrowserSession) return;
+    // Trusted input only: these events come from the OS, never from page script.
+    contents.on("before-input-event", (_e, input) => pageCaptureGate.noteInput(contents, input.type, Date.now()));
+    contents.on("input-event", (_e, input) => pageCaptureGate.noteInput(contents, input.type, Date.now()));
     guardWebContents(contents, {
       configuredOrigin,
       authHosts,

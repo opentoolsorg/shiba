@@ -67,7 +67,9 @@ describe("only a person starts capture or dictation", () => {
     expect(main).toMatch(/if \(isUserAction\(id\)\) \{\n {4}runUserAction\(id\);/);
     // Declaration plus the three entry points above.
     expect(calls).toBe(4);
-    expect([...main.matchAll(/captureOverlay\.capture\(\)|captureOverlay\?\.capture\(\)/g)].length).toBe(2);
+    expect([...main.matchAll(/captureOverlay\.capture\(\)|captureOverlay\?\.capture\(\)/g)].length).toBe(1);
+    expect([...main.matchAll(/captureOverlay\??\.capture\(/g)].length).toBe(2);
+    expect(main).toContain("return await captureOverlay.capture(requester);");
     expect([...main.matchAll(/kind: "dictate"/g)].length).toBe(1);
   });
 

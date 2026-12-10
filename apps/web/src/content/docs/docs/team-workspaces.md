@@ -54,7 +54,7 @@ Shiba Desktop can send a message to a team workspace's group chat without openin
 2. Choose the team workspace and the group chat.
 3. Type your message, then press **Enter** or select **Send**.
 
-To dictate, press **Alt+Shift+D** (**⌥⇧D** on macOS) or select **Dictate**. The quick panel opens and records until you press the shortcut again or select **Stop**. Shiba then sends the recording to your Shiba server and puts the transcript in the message box. Edit the transcript before you send it.
+To dictate, press **Alt+Shift+D** (**⌥⇧D** on macOS) or select **Dictate**. The quick panel opens and records until you press the shortcut again or select **Stop**. Shiba then sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model, and puts the transcript in the message box. Edit the transcript before you send it.
 
 To add a screenshot, press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take Screenshot…**, or select **Screenshot** in the quick panel or in a group chat's message box. Then drag to select an area, select **Window…** to choose a window, or select **Whole screen**. Press **Esc** to cancel. The screenshot is attached to your message, and nothing is sent until you select **Send**.
 

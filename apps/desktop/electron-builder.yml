@@ -74,7 +74,7 @@ nsis:
   shortcutName: Shiba
 mac:
   extendInfo:
-    NSMicrophoneUsageDescription: Shiba records from the microphone only while you dictate or use voice input, and sends the recording to your Shiba server to turn it into text.
+    NSMicrophoneUsageDescription: Shiba records from the microphone only while you dictate or use voice input, and sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model.
   icon: assets/icon.icns
   target:
     - target: dmg
