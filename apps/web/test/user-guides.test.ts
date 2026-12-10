@@ -34,3 +34,13 @@ test('header wordmark keeps the full title for wide screens and a short one for 
   assert.match(header, /\{config\.title\}<\/span>/);
   assert.match(header, /md:hidden[^>]*>\{config\.title\.split\(" "\)\[0\]\}/);
 });
+
+test('desktop guide names the shortcuts the app actually registers', async () => {
+  const guide = await readDoc('desktop.md');
+  const actions = await readFile(new URL('../../desktop/src/user-actions.ts', import.meta.url), 'utf8');
+  const accelerators = [...actions.matchAll(/"CommandOrControl\+Shift\+Space"|"Alt\+Shift\+[DS]"/g)].map((match) => match[0]);
+  assert.deepEqual(accelerators.sort(), ['"Alt+Shift+D"', '"Alt+Shift+S"', '"CommandOrControl+Shift+Space"']);
+  for (const keys of ['Ctrl+Shift+Space', 'Alt+Shift+D', 'Alt+Shift+S']) assert.ok(guide.includes(`**${keys}**`), keys);
+  assert.match(guide, /Quick Panel/);
+  assert.match(guide, /Take Screenshot…/);
+});
