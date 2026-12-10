@@ -16,6 +16,9 @@ describe("dedicated offline desktop image and approved bounds", () => {
     expect(docker).toContain("packages.tsv"); expect(docker).toContain("/usr/share/doc/$p/copyright");
     expect(docker).toContain("computer/NOTICE computer/LICENSE-sandbox");
     expect(file("../computer/LICENSE-sandbox")).toContain("Apache License");
+    const shim = /sandbox:[\d.]+@sha256:([a-f0-9]{64})/.exec(docker)?.[1];
+    expect(shim).toBeTruthy();
+    expect(file("../../../docs/shared-computers.md")).toContain(`shim image \`sha256:${shim}\``);
   });
   it("has no coding harness, host access, public desktop listener or remote download at runtime", () => {
     const entry = file("../computer/entrypoint.sh"), html = file("../computer/desktop.html");
