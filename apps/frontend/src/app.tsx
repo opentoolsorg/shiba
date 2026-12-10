@@ -117,7 +117,9 @@ import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
+import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
+import { contextForEmployee, taskConversationContext, type TaskConversationContext } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -727,6 +729,7 @@ export function App(): React.JSX.Element {
     setEmployeeOnboardingDismissed(true);
   };
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
+  const [taskConversation, setTaskConversation] = useState<TaskConversationContext | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
@@ -5748,6 +5751,11 @@ export function App(): React.JSX.Element {
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
+                    onOpenOwnerConversation={(item, employeeId) => {
+                      setTaskConversation(taskConversationContext(item, employeeId));
+                      openView("custom-agents");
+                      employeeRoute.open(employeeId);
+                    }}
                     onOpenSharedTask={(item) => {
                       if (!item.roomId) {
                         setMainView("work");
@@ -7215,6 +7223,11 @@ export function App(): React.JSX.Element {
                       Back to employees
                     </button>
                     {employeeLinkTarget.kind === "found" ? (
+                    <>
+                    {(() => {
+                      const brief = contextForEmployee(taskConversation, teamWorkspaceId, employeeLinkTarget.employee.id);
+                      return brief ? <TaskConversationCard context={brief} onDismiss={() => setTaskConversation(null)} /> : null;
+                    })()}
                     <EmployeeWorkspace
                       key={employeeLinkTarget.employee.id}
                       employee={employeeLinkTarget.employee}
@@ -7229,6 +7242,7 @@ export function App(): React.JSX.Element {
                       sharedTasks={sharedWork.tasks}
                       runs={retainedRuns}
                     />
+                    </>
                     ) : (
                       <EmployeeLinkStatus
                         state={employeeLinkTarget.kind}

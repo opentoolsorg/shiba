@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { humanActorId } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
 import { handleTeamWork, type TeamWorkItemDto } from "../src/team-work-routes.js";
+import { createCustomAgent, setCustomAgentArchived } from "../src/custom-agents-store.js";
+import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -43,7 +45,7 @@ async function fixture(withEvents = false) {
     expect(created.status).toBe(201);
     return created.body.task;
   };
-  return { send, create, frames, env };
+  return { send, create, frames, env, workspaceId: workspace.workspaceId };
 }
 
 describe("writable shared Work tasks", () => {
@@ -153,5 +155,67 @@ describe("writable shared Work tasks", () => {
     expect((await f.send("POST", `/${task.id}`, { patch: { status: "done" } })).status).toBe(405);
     expect((await f.send("POST", "", { title: "x" }, { Origin: "https://evil.test" })).status).toBe(403);
     expect((await f.send("POST", "", { title: "x" }, { "Content-Type": "text/plain" })).status).toBe(415);
+  });
+
+  describe("owner conversation projection", () => {
+    const hire = (f: Awaited<ReturnType<typeof fixture>>, workspaceId = f.workspaceId, slug = "writer") =>
+      createCustomAgent(f.env, `team:${workspaceId}`, slug, { name: "Writer", instructions: "Prepare reviewed work.", harness: "opencode" });
+    const listed = async (f: Awaited<ReturnType<typeof fixture>>) => (await f.send("GET")).body.tasks[0];
+
+    it("names the employee only for a viewer with chat access, and projects nothing that starts work", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const created = await f.send("POST", "", { title: "Draft", ownerId: `agent:${profile.id}` });
+      expect(created.body.task.ownerConversation).toEqual({ ownerId: `agent:${profile.id}`, employeeId: profile.id });
+      expect((await listed(f))?.ownerConversation).toEqual({ ownerId: `agent:${profile.id}`, employeeId: profile.id });
+      expect(created.body.task.runId).toBeUndefined();
+      expect(created.body.task.approvalRequired).toBeUndefined();
+    });
+
+    it("resolves a slug owner to the employee id", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const created = await f.send("POST", "", { title: "Draft", ownerId: "agent:writer" });
+      expect(created.body.task.ownerConversation).toEqual({ ownerId: "agent:writer", employeeId: profile.id });
+    });
+
+    it("omits the link for a member limited to view access, while an admin still gets it", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      await f.send("POST", "", { title: "Draft", ownerId: `agent:${profile.id}` });
+      await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "everyone", level: "view" });
+      expect((await listed(f))?.ownerConversation).toBeUndefined();
+      await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "user", principalId: MEMBER, level: "chat" });
+      expect((await listed(f))?.ownerConversation?.employeeId).toBe(profile.id);
+      await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "user", principalId: MEMBER, level: "none" });
+      expect((await listed(f))?.ownerConversation).toBeUndefined();
+      state.userId = OWNER;
+      expect((await listed(f))?.ownerConversation?.employeeId).toBe(profile.id);
+    });
+
+    it("omits the link for human owners, an unknown employee and an archived employee", async () => {
+      const f = await fixture();
+      const profile = await hire(f);
+      const human = (await f.send("POST", "", { title: "Mine", ownerId: humanActorId(MEMBER) })).body.task;
+      expect(human.ownerConversation).toBeUndefined();
+      const ghost = (await f.send("POST", "", { title: "Ghost", ownerId: "agent:nobody" })).body.task;
+      expect(ghost.ownerConversation).toBeUndefined();
+      const owned = (await f.send("POST", "", { title: "Draft", ownerId: `agent:${profile.id}` })).body.task;
+      expect(owned.ownerConversation).toBeDefined();
+      await setCustomAgentArchived(f.env, `team:${f.workspaceId}`, profile.id, true);
+      const after = (await f.send("GET")).body.tasks.find((task) => task.id === owned.id);
+      expect(after?.ownerConversation).toBeUndefined();
+    });
+
+    it("never resolves an employee of another workspace and hides the list from a non-member", async () => {
+      const f = await fixture();
+      const elsewhere = await createTeamWorkspace(f.env, OTHER, { name: "Elsewhere" }, 10);
+      const foreign = await hire(f, elsewhere.workspaceId, "outsider");
+      const created = await f.send("POST", "", { title: "Draft", ownerId: `agent:${foreign.id}` });
+      expect(created.body.task.ownerConversation).toBeUndefined();
+      expect((await listed(f))?.ownerConversation).toBeUndefined();
+      state.userId = OTHER;
+      expect((await f.send("GET")).status).toBe(404);
+    });
   });
 });

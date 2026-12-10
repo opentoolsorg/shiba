@@ -554,6 +554,37 @@ describe("WorkView", () => {
     expect(screen.queryByRole("button", { name: /^(approve|reject)/i })).toBeNull();
   });
 
+  describe("owner conversation", () => {
+    const owned = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+      ...sharedTask, id: "task_owned", title: "Draft launch notes", status: "in-progress", ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa",
+      assigneeKind: "agent", objective: "Write the notes", ...over,
+    });
+    const link = { ownerId: "agent:cag-aaaaaaaaaaaaaaaaaaaaaaaa", employeeId: "cag-aaaaaaaaaaaaaaaaaaaaaaaa" };
+    const open = (task: TeamWorkItem, onOpenOwnerConversation = vi.fn()) => {
+      window.history.replaceState(null, "", `/work?task=${task.id}`);
+      render(<WorkView workspaceId="workspace-1" sharedTasks={[task]} onOpenOwnerConversation={onOpenOwnerConversation} />);
+      return onOpenOwnerConversation;
+    };
+
+    it("opens the owner employee with the task when the server authorized chat", () => {
+      const task = owned({ ownerConversation: link });
+      const handler = open(task);
+      fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+      expect(handler).toHaveBeenCalledExactlyOnceWith(task, link.employeeId);
+    });
+
+    it("offers no link without server authorization, for a stale owner, or for a human owner", () => {
+      open(owned());
+      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      cleanup();
+      open(owned({ ownerConversation: { ...link, ownerId: "agent:someone-else" } }));
+      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+      cleanup();
+      open(owned({ ownerId: "human:me", assigneeKind: "human" }));
+      expect(screen.queryByRole("button", { name: "Open conversation" })).toBeNull();
+    });
+  });
+
   describe("reviewer decisions", () => {
     const reviewed = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
       ...sharedTask, id: "task_review", title: "Pricing page copy", status: "in-review", ownerId: "human:owner", assigneeActorId: "human:owner",

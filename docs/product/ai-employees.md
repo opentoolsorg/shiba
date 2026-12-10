@@ -86,6 +86,15 @@ without sending, posting, deploying or changing an external system.
   no run and grants no publication, access or sandbox. Needs you in the Work
   panel lists in-review tasks you review and blocked tasks you own or review. A
   person outside the workspace gets 404 from the decision route.
+- A workspace task owned by an employee shows "Open conversation" in the task
+  panel. The server decides who sees it: the task list and every task write
+  return the owner's employee id only when the member's access to that employee
+  is chat or manage and the employee exists and is not archived. The link opens
+  that employee's page (`?employee=<id>&workspace=<id>`) with a "Task brief"
+  card: the title, objective, done-when, context and blockers as plain text the
+  member can copy. The brief lives in browser memory only. Opening it creates no
+  run, approval, sandbox, room or message, and it grants no access. A member
+  without chat access, a human owner, or a task whose owner changed sees no link.
 
 Lane 1 now has a workspace-scoped goal/planning ledger at `/api/employee-goals`
 and in the employee workspace Goals tab. It records the human owner, exact

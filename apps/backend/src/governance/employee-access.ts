@@ -2,7 +2,7 @@ import { employeeAccessLevelSchema, type EmployeeAccessGrant, type EmployeeAcces
 import type { Env } from "../env.js";
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
-import { getCustomAgentById } from "../custom-agents-store.js";
+import { getCustomAgentById, getCustomAgentBySlug } from "../custom-agents-store.js";
 import { randomHex } from "../mailbox-store.js";
 import { GovernanceError, hashOpaqueToken, listActiveGroupIdsForUser } from "./governance-store.js";
 
@@ -104,4 +104,14 @@ export async function setEmployeeAccess(env: AccessEnv, workspaceId: string, emp
     env.AGENT_AUDIT.prepare(`INSERT INTO audit_log (id,ts,principal,tool,args_hash,outcome,detail) VALUES (?,?,?,?,?,?,?)`)
       .bind(`aud-${randomHex(16)}`, Date.now(), actorId, "employee.access.changed", await hashOpaqueToken(detail), "ok", detail),
   ]);
+}
+
+/** The employee id behind `agent:<id or slug>` when the member may chat with it; null for any other owner, a missing or archived employee, or lower access. */
+export async function resolveChatEmployeeId(env: AccessEnv, workspaceId: string, userId: string, ownerRef: string | null | undefined): Promise<string | null> {
+  if (!ownerRef?.startsWith("agent:") || !env.AGENT_AUDIT) return null;
+  const key = ownerRef.slice("agent:".length);
+  const orgId = `team:${workspaceId}`;
+  const employee = await getCustomAgentById({ AGENT_AUDIT: env.AGENT_AUDIT }, orgId, key) ?? await getCustomAgentBySlug({ AGENT_AUDIT: env.AGENT_AUDIT }, orgId, key);
+  if (!employee) return null;
+  return rank[await resolveEmployeeAccess(env, workspaceId, employee.id, userId)] >= rank.chat ? employee.id : null;
 }
