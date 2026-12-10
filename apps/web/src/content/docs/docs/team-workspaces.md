@@ -38,6 +38,14 @@ A workspace app account has its own owner/admin setup and consent. It does not r
 
 Grant access to the specific member, employee, and resources needed for the job. A connection, a grant, and an action approval each serve a different purpose. See [Connections and tools](/docs/connections/).
 
+An owner or admin can choose **Check connection** on a shared account. Shiba asks the connector service whether the account is still active and authorized. It runs no action in the app and changes nothing there. The card then shows **Connection works** or **Check failed**, with the time and reason. The result stays on the card until the account is reconnected or disconnected. If the manager who shared the account is no longer an owner or admin, the check reports that sharing is paused instead of passing. Checks are rate limited for each account and across the workspace. A check over the limit returns 429 and changes nothing. Members cannot run the check.
+
+### Decide who can share
+
+In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. When it is off, only owners and admins can share these items with the workspace: a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403. Members see the setting but cannot change it. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+
+Today an invited member cannot write instruction skills, register MCP servers, or consent to a workspace app account in a team workspace, so those actions need an owner or admin whether this setting is on or off.
+
 ## Review work together
 
 Keep the brief, result, and follow-up decisions in the right thread or room. An authorized person still needs to approve the specific workspace run or external action when required.

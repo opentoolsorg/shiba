@@ -10,6 +10,7 @@ import { setEmployeeAccess } from "../src/governance/employee-access.js";
 import { openConnectorConnectionName, openConnectorWorkspaceConnectionName } from "../src/integrations/openconnector-provider.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { CREDENTIAL_INPUT_UNAVAILABLE } from "../src/integrations/action-input-policy.js";
+import { resetConnectionTestCooldownForTests } from "../src/connection-test.js";
 
 const actor = vi.hoisted(() => ({ email: "owner@example.test", native: true, accounts: {} as Record<string, string>, nativeReads: 0, afterNativeRead: undefined as (() => void) | undefined }));
 vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<typeof import("@shiba/auth/better-auth")>(),
@@ -661,5 +662,84 @@ describe("grants listed by employee for the viewing actor", { timeout: 20_000 },
     expect((await f.call(`/employees/${f.employee.id}/grants`, "PUT", {})).response.status).toBe(404);
     expect((await f.call(`/employees/${f.employee.id}/grants`, "DELETE")).response.status).toBe(404);
     expect((await f.call("/employees/bad%20id/grants")).response.status).toBe(404);
+  });
+});
+
+describe("live check of a workspace-shared account", { timeout: 20_000 }, () => {
+  beforeEach(() => resetConnectionTestCooldownForTests());
+  const health = (f: Awaited<ReturnType<typeof fixture>>, id: string) =>
+    f.sqlite.prepare("SELECT * FROM workspace_app_connection_checks WHERE connection_id=?").get(id);
+  const nonReadCalls = (f: Awaited<ReturnType<typeof fixture>>) => f.transport.mock.calls.filter(([input, init]) =>
+    !(new URL(String(input)).pathname === "/api/connections" && (init?.method ?? "GET") === "GET"));
+
+  it("lets an owner confirm the account works with a time and reason, using only a read", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    const before = nonReadCalls(f).length;
+    actor.email = OWNER;
+    const tested = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(tested.response.status).toBe(200);
+    expect(tested.body).toMatchObject({ ok: true, status: "passed", workspaceId: f.workspace.workspaceId, detail: expect.stringContaining("No action was run"),
+      connection: { id: connection.id, health: "healthy", healthCheckedAt: tested.body.checkedAt, upstreamReady: true } });
+    expect(nonReadCalls(f).length).toBe(before);
+    expect(f.effects).toHaveLength(0);
+    const listed = (await f.call("/connections")).body.connections as Array<{ id: string; health: string; healthCheckedAt: number }>;
+    expect(listed.find((item) => item.id === connection.id)).toMatchObject({ health: "healthy", healthCheckedAt: tested.body.checkedAt });
+  });
+
+  it("refuses a second check inside the rate window with 429 and changes nothing", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    actor.email = OWNER;
+    expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).response.status).toBe(200);
+    const stored = health(f, connection.id);
+    const reads = f.transport.mock.calls.length;
+    actor.email = ADMIN;
+    const again = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(again.response.status).toBe(429);
+    expect(again.body).toMatchObject({ ok: false, code: "rate_limited" });
+    expect(health(f, connection.id)).toEqual(stored);
+    expect(f.transport.mock.calls.length).toBe(reads);
+  });
+
+  it("refuses a member, and answers 404 across workspaces, without contacting the connector service", async () => {
+    const f = await fixture(), { connection } = await f.connect(); await f.grant(connection);
+    const reads = f.transport.mock.calls.length;
+    actor.email = MEMBER;
+    const member = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(member.response.status).toBe(403);
+    expect(member.body).toMatchObject({ error: "workspace_manager_required" });
+    actor.email = "other-owner@example.test";
+    expect((await f.call(`/connections/${connection.id}/test`, "POST", {}, f.other.workspaceId)).response.status).toBe(404);
+    actor.email = "outsider@example.test";
+    expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).response.status).toBe(404);
+    expect(f.transport.mock.calls.length).toBe(reads);
+    expect(health(f, connection.id)).toBeUndefined();
+  });
+
+  it("reports the paused share, not a pass, when the consenting manager is no longer current", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    f.sqlite.prepare("UPDATE team_workspace_memberships SET version=version+1 WHERE workspace_id=? AND user_id=?").run(f.workspace.workspaceId, OWNER);
+    actor.email = ADMIN;
+    const tested = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(tested.response.status).toBe(200);
+    expect(tested.body).toMatchObject({ ok: false, status: "failed", code: "expired_or_revoked", detail: expect.stringContaining("no longer a current owner or admin"),
+      connection: { health: "error", upstreamReady: false } });
+    expect(health(f, connection.id)).toMatchObject({ status: "error", checked_by: ADMIN });
+  });
+
+  it("reports a replaced upstream account as not found instead of passing", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    const upstream = f.accounts.find((account) => account.id === "workspace-upstream-row")!;
+    upstream.oauthAuthorizationId = "replaced-consent";
+    actor.email = OWNER;
+    const tested = await f.call(`/connections/${connection.id}/test`, "POST", {});
+    expect(tested.body).toMatchObject({ ok: false, code: "not_connected", connection: { health: "error" } });
+  });
+
+  it("does not carry a pass over to a disconnected connection", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    actor.email = OWNER;
+    expect((await f.call(`/connections/${connection.id}/test`, "POST", {})).body).toMatchObject({ connection: { health: "healthy" } });
+    const disconnected = await f.call(`/connections/${connection.id}/disconnect`, "POST", { expectedVersion: connection.version });
+    expect(disconnected.body.connection).toMatchObject({ health: "unknown", healthCheckedAt: null });
   });
 });

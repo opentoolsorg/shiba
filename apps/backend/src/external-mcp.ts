@@ -369,12 +369,13 @@ async function toolsForServer(env: Env, serverId: string) {
   return (result.results ?? []).map((row) => toolRow(row, catalogId)).filter((row): row is ExternalMcpTool => row !== null);
 }
 
+const VIEWER_CAN_OPEN = "(owner_id = ? OR (scope = 'workspace' AND archived_at IS NULL AND status <> 'disabled'))";
+
 /** Lists owner servers plus workspace-scoped servers visible to org members (no credential material). */
 export async function listExternalMcpServers(env: Env, orgId: string, viewerId: string) {
   await ensure(env);
   const rows = await env.AGENT_AUDIT.prepare(`SELECT * FROM external_mcp_servers
-    WHERE org_id = ? AND status <> 'disabled'
-      AND (owner_id = ? OR (scope = 'workspace' AND archived_at IS NULL))
+    WHERE org_id = ? AND status <> 'disabled' AND ${VIEWER_CAN_OPEN}
     ORDER BY updated_at DESC LIMIT ?`)
     .bind(orgId, viewerId, MAX_EXTERNAL_MCP_SERVERS).all<Record<string, unknown>>();
   const result = await Promise.all((rows.results ?? []).map(async (row) => {
@@ -385,6 +386,14 @@ export async function listExternalMcpServers(env: Env, orgId: string, viewerId: 
     return { ...server, healthStale: lastChecked === null || Date.now() - lastChecked > 5 * 60_000, tools };
   }));
   return result.filter((server): server is NonNullable<(typeof result)[number]> => server !== null);
+}
+
+/** Opens one server with the same audience predicate as the list; the owner also opens their disabled servers. */
+export async function openExternalMcpServer(env: Env, orgId: string, viewerId: string, id: string) {
+  await ensure(env);
+  const row = await env.AGENT_AUDIT.prepare(`SELECT * FROM external_mcp_servers WHERE id = ? AND org_id = ? AND ${VIEWER_CAN_OPEN}`)
+    .bind(id, orgId, viewerId).first<Record<string, unknown>>();
+  return serverRow(row);
 }
 
 export async function getExternalMcpServer(env: Env, orgId: string, ownerId: string, id: string) {

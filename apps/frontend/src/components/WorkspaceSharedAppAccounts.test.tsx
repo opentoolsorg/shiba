@@ -40,6 +40,12 @@ function fixture() {
     }
     if (url.pathname.endsWith("/reconcile")) { connections = [account()]; return Response.json({ ok: true, workspaceId, connection: connections[0] }); }
     if (url.pathname.endsWith("/disconnect")) { connections = [account(workspaceA, { state: "revoked", upstreamReady: false, version: 3 })]; return Response.json({ ok: true, workspaceId, connection: connections[0] }); }
+    if (url.pathname.endsWith("/test")) {
+      if (actor !== owner) return Response.json({ error: "workspace_manager_required" }, { status: 403 });
+      const result = { ok: true, status: "passed", checkedAt: 1_700_000_000_000, detail: "OpenConnector confirmed the hubspot account is active just now. No action was run in hubspot." };
+      connections = [account(workspaceA, { health: "healthy", healthCheckedAt: result.checkedAt, healthDetail: result.detail })];
+      return Response.json({ ...result, workspaceId: workspace, connection: connections[0] });
+    }
     if (url.pathname.endsWith("/connections")) return Response.json({ ok: true, workspaceId: workspace, canManage: actor === owner, connections: actor === owner ? connections : connections.filter(() => grants.some((grant) => grant.actorId === actor && grant.state === "active")) });
     if (url.pathname.endsWith("/grants")) {
       if (actor !== owner) return Response.json({ error: "manager_required" }, { status: 403 });
@@ -154,6 +160,19 @@ describe("workspace-shared app fixture flows", () => {
     expect(f.calls.filter((call) => call.path.endsWith("/execute"))).toHaveLength(1);
     expect(f.calls.every((call) => call.workspace === workspaceA)).toBe(true);
     expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents" || call.path.startsWith("/api/skills/library"))).toBe(true);
+  });
+
+  it("lets an owner run a live check of a shared account and shows the stored result", async () => {
+    const f = fixture(); f.seed();
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    await screen.findByText("Shared CRM fixture");
+    expect(screen.getByText("Not checked yet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check shared hubspot account" }));
+    await screen.findByText("Connection works");
+    expect(screen.getByText(/No action was run in hubspot/)).toBeTruthy();
+    expect(f.calls.filter((call) => call.path.endsWith("/test"))).toEqual([
+      { path: "/api/workspace-integrations/connections/shared-hubspot/test", method: "POST", body: {}, workspace: workspaceA },
+    ]);
   });
 
   it("mounts the team integrations branch without personal hooks and clears rows when access is revoked", async () => {
