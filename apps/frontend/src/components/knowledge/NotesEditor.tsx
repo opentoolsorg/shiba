@@ -23,7 +23,7 @@ function editorMarkdown(editor: NonNullable<ReturnType<typeof useEditor>>): stri
 }
 
 function loadEditorBody(editor: NonNullable<ReturnType<typeof useEditor>>, markdown: string) {
-  editor.commands.setContent(parseNoteMarkdown(markdown), false);
+  editor.commands.setContent(parseNoteMarkdown(markdown), { emitUpdate: false });
   return { markdown, doc: editor.state.doc };
 }
 
