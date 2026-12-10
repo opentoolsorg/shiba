@@ -19,7 +19,7 @@ const nextHref = current < total ? pageHref(base, current + 1) : null;
 		{prevHref ? (
 			<a class="blog-page-step" href={prevHref} rel="prev"><span aria-hidden="true">←</span> Previous</a>
 		) : (
-			<span class="blog-page-step" aria-disabled="true"><span aria-hidden="true">←</span> Previous</span>
+			<span class="blog-page-step"><span aria-hidden="true">←</span> Previous</span>
 		)}
 		<ul class="blog-page-numbers">
 			{pages.map((p) =>
@@ -35,7 +35,7 @@ const nextHref = current < total ? pageHref(base, current + 1) : null;
 		{nextHref ? (
 			<a class="blog-page-step" href={nextHref} rel="next">Next <span aria-hidden="true">→</span></a>
 		) : (
-			<span class="blog-page-step" aria-disabled="true">Next <span aria-hidden="true">→</span></span>
+			<span class="blog-page-step">Next <span aria-hidden="true">→</span></span>
 		)}
 	</nav>
 )}

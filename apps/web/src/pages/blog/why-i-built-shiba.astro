@@ -4,15 +4,15 @@ import MarketingPage from '../../layouts/MarketingPage.astro';
 const description = 'Why I built Shiba: AI employees for the work behind a company, with human approval, reviewable results, and software you can self-host.';
 const articleSchema = {
   '@context': 'https://schema.org',
-  '@type': 'TechArticle',
-  headline: 'Why I Built Shiba: AI Employees for the Work Behind a Company',
+  '@type': 'BlogPosting',
+  headline: 'Why I built Shiba: AI employees for the work behind a company',
   description,
   author: { '@type': 'Person', name: 'Prince Pal', sameAs: ['https://github.com/princepal9120'] },
   publisher: { '@type': 'Organization', name: 'Shiba', logo: { '@type': 'ImageObject', url: 'https://tryshiba.dev/shiba-mark.svg' } },
   datePublished: '2026-09-26',
-  dateModified: '2026-11-01',
+  dateModified: '2026-12-10',
   mainEntityOfPage: 'https://tryshiba.dev/blog/why-i-built-shiba/',
-  image: 'https://tryshiba.dev/assets/og/shiba-og.png',
+  image: 'https://tryshiba.dev/assets/og/shiba-employees-v2.png',
 };
 const examples = [
   ['Engineering', 'Fix a bug, add a test, and explain the change.'],
@@ -25,19 +25,20 @@ const examples = [
 ---
 
 <MarketingPage
-  title="Why I built Shiba AI employees for company work"
+  title="Why I built Shiba: AI employees for the work behind a company"
   description={description}
   path="/blog/why-i-built-shiba/"
   type="article"
   publishedTime="2026-09-26T00:00:00Z"
-  modifiedTime="2026-11-01T00:00:00Z"
+  modifiedTime="2026-12-10T00:00:00Z"
   schema={articleSchema}
-  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Why I built Shiba', path: '/blog/why-i-built-shiba/' }]}
+  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Blog', path: '/blog/' }, { name: 'Why I built Shiba', path: '/blog/why-i-built-shiba/' }]}
 >
   <section class="shell hero">
-    <p class="eyebrow">A note from the founder</p>
+    <p class="eyebrow">Why I built Shiba: a note from the founder</p>
     <h1>More help with company work.<br /><em>The final say stays with you.</em></h1>
     <p class="lead">Shiba is an AI employee workspace for the work behind a company: engineering, design, marketing, sales, operations, finance, and research. Describe the task, approve the proposed work, and review what comes back.</p>
+    <p class="byline">By Prince Pal. Published <time datetime="2026-09-26">26 September 2026</time>, updated <time datetime="2026-12-10">10 December 2026</time>.</p>
     <div class="hero-actions">
       <a class="button" href="/docs/getting-started/">Start with one task <span aria-hidden="true">→</span></a>
       <a class="button button-outline" href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer">Explore the source <span aria-hidden="true">↗</span></a>
@@ -63,7 +64,7 @@ const examples = [
         <dl class="work-list">
           {examples.map(([role, task]) => <div><dt>{role}</dt><dd>{task}</dd></div>)}
         </dl>
-        <p>The built-in starting templates are Engineering, Marketing, Research, and Operations. Use custom instructions for other roles. A role does not connect your accounts or give permission to publish, send messages, update a CRM, or move money.</p>
+        <p>The built-in starting templates for <a href="/docs/employees/">AI employees</a> are Engineering, Marketing, Research, and Operations. Use custom instructions for other roles. A role does not connect your accounts or give permission to publish, send messages, update a CRM, or move money.</p>
         <p>Coding tasks use a GitHub repository. Document tasks can use a private workspace when artifact storage and signed downloads are configured. You approve the task and review the actual output before using it.</p>
       </div>
     </section>
@@ -77,7 +78,7 @@ const examples = [
           <li><strong>Approve the request.</strong> Read the repository, task, and publishing choices before standard repository execution starts.</li>
           <li><strong>Review the result.</strong> Inspect the files, changes, and reported checks. A finished task still needs your judgment.</li>
         </ul>
-        <p>The conversation stays in a thread, so you can discuss the result without starting the context again. Another execution still follows its approval flow.</p>
+        <p>The conversation stays in a thread, so you can discuss the result without starting the context again. Another execution still follows its approval flow, described in the <a href="/docs/approval-gates/">approval gates guide</a>.</p>
       </div>
     </section>
 
@@ -86,8 +87,8 @@ const examples = [
       <div class="prose-body">
         <h2 id="section-choosing">Choosing a tool</h2>
         <p>Shiba is not a claim of matching every feature elsewhere or a benchmark result. Choose the tool that fits the work and the responsibility your team wants to take on.</p>
-        <p>Shiba's source is available under <strong>AGPL-3.0-only</strong>, and you can run it on your own servers, on Cloudflare or anywhere you deploy. The software is free to self-host; hosting and model usage cost extra. You also take responsibility for setup, access, and operation.</p>
-        <p>Try a small task you can check, then judge the output, the review effort, and the actual cost.</p>
+        <p>Shiba's source is available under <strong>AGPL-3.0-only</strong>, and you can run it on your own servers, on Cloudflare or anywhere you deploy; the <a href="/docs/self-hosting/">self-hosting guide</a> covers the setup. The software is free to self-host; <a href="/docs/costs/">hosting and model usage cost extra</a>. You also take responsibility for setup, access, and operation.</p>
+        <p>Try a small task you can check, then judge the output, the review effort, and the actual cost. For the short buyer's version, read the <a href="/why-shiba/">Why Shiba page</a>.</p>
       </div>
     </section>
 
@@ -106,19 +107,20 @@ const examples = [
   .hero { padding-block: clamp(64px, 8vw, 104px); border-bottom: 1px solid var(--line); text-align: center; background-image: linear-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 4%, transparent) 1px, transparent 1px); background-size: 56px 56px; }
   .hero h1 { max-width: 1000px; margin-inline: auto; font-size: clamp(3rem, 6vw, 5.7rem); line-height: .96; letter-spacing: -.055em; font-weight: 500; }
   .hero .lead { max-width: 68ch; margin-inline: auto; font-size: 18px; line-height: 1.65; }
+  .byline { margin: 18px 0 0; color: var(--ink-2); font-size: .875rem; }
   .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
   .hero-actions .button { min-height: 44px; }
   .story-section { display: grid; grid-template-columns: minmax(120px, .7fr) minmax(0, 3fr); gap: clamp(28px, 5vw, 80px); padding-block: clamp(44px, 7vw, 80px); border-bottom: 1px solid var(--line); }
-  .section-label { margin: 8px 0 0; font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--ink-2); }
+  .section-label { margin: 8px 0 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--ink-2); }
   .prose-body { min-width: 0; max-width: 850px; }
   .prose-body h2, .closing-section h2 { font-size: clamp(1.8rem, 3.2vw, 2.8rem); text-wrap: balance; }
   .prose-body p, .closing-section p { max-width: 68ch; color: var(--ink-2); line-height: 1.75; }
-  .prose-body blockquote { margin: 28px 0; padding-left: 22px; border-left: 2px solid var(--navy); color: var(--ink); font-size: 1.2rem; line-height: 1.6; }
+  .prose-body blockquote { margin: 28px 0; padding-inline-start: 22px; border-inline-start: 2px solid var(--navy); color: var(--ink); font-size: 1.2rem; line-height: 1.6; }
   .work-list { margin-block: 28px; }
   .work-list > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 18px 20px; margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-soft); }
   .work-list dt { color: var(--ink); font-weight: 600; }
   .work-list dd { margin: 0; color: var(--ink-2); line-height: 1.65; }
-  .principles { padding-left: 1.2rem; color: var(--ink-2); }
+  .principles { padding-inline-start: 1.2rem; color: var(--ink-2); }
   .principles li { margin-block: 16px; line-height: 1.65; }
   .principles strong { color: var(--ink); }
   .closing-section { max-width: 760px; padding-block: clamp(44px, 7vw, 80px); }

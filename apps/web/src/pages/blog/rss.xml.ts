@@ -1,3 +1,4 @@
+import { BLOG_DESCRIPTION } from '../../lib/blog-listing';
 import { getPublishedPosts } from '../../lib/journal';
 
 const SITE = 'https://tryshiba.dev';
@@ -33,7 +34,7 @@ export async function GET() {
 		'  <channel>',
 		'    <title>Shiba Blog</title>',
 		`    <link>${SITE}/blog/</link>`,
-		'    <description>Practical guides to AI coding agents, human approvals, self-hosting, and reviewable work.</description>',
+		`    <description>${escape(BLOG_DESCRIPTION)}</description>`,
 		'    <language>en</language>',
 		`    <atom:link href="${SITE}/blog/rss.xml" rel="self" type="application/rss+xml" />`,
 		items,

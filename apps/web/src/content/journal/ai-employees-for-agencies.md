@@ -90,4 +90,4 @@ It fits agencies that already review everything before it ships and want the sep
 
 ## Try it
 
-Create a team workspace for one client in [the Shiba app](https://app.tryshiba.dev/tasks/), add a single employee with one granted connection, and run a draft task end to end. For a client that needs its own installation, start from the [self-hosting guide](/docs/self-hosting/).
+Create a team workspace for one client in [the Shiba app](https://app.tryshiba.dev/tasks/), add a single employee with one granted connection, and run a draft task end to end. For a client that needs its own installation, start from the [self-hosting guide](/docs/self-hosting/). The [AI employees for agencies](/industries/agencies/) page lists example agency workflows.

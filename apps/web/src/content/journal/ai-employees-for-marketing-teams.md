@@ -1,5 +1,5 @@
 ---
-title: AI employees for marketing teams
+title: "AI employees for marketing teams: drafts tied to your sources"
 description: How a marketing team can use AI employees for briefs and campaign drafts from supplied facts, with every claim traceable and nothing sent without review.
 pubDate: 2026-11-19
 category: guide
@@ -164,3 +164,5 @@ employee](/blog/write-a-brief-for-an-ai-employee/) covers the input side.
 Give a marketing employee the notes for a launch you have already shipped and
 compare its brief with your own, in [the app](https://app.tryshiba.dev/tasks/)
 or on an instance you run from the [self-hosting guide](/docs/self-hosting/).
+The [AI employees for marketing teams](/industries/marketing-teams/) page lists
+example marketing workflows.

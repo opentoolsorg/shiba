@@ -1,5 +1,5 @@
 ---
-title: How to roll back a bad AI change
+title: How to roll back a bad AI change, stage by stage
 description: A step-by-step guide to undoing AI employee work in Shiba, from an unpublished draft to a merged pull request or a sent message.
 pubDate: 2026-12-01
 category: guide

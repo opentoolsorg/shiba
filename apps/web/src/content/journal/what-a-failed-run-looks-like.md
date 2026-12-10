@@ -1,5 +1,5 @@
 ---
-title: What a failed run looks like
+title: What a failed AI coding run looks like, and what it records
 description: Shiba reports failures with a real exit code, a bounded stderr tail, and an error envelope, and never dresses a failure up as a success.
 pubDate: 2026-09-17
 category: journal
@@ -9,8 +9,10 @@ summary: A run is stopped mid-flight, and the record it leaves behind is an erro
 
 ![Glass console beneath a fractured holographic error panel](/blog/what-a-failed-run-looks-like.png)
 
-This is a build log entry, told as a story. A coding run is queued, it starts,
-and it does not finish. What matters is what the record looks like afterwards.
+A failed run in Shiba is reported as an error, with the real exit code, a
+bounded and redacted stderr tail, and any diff the run produced before it
+stopped. It is never shown as a success. This build log entry walks through the
+rules behind that record.
 
 Sources: `spec/GOAL.md`, `docs/plans/plan.md`, `docs/verification/verification.md`, and
 `apps/web/src/content/docs/docs/troubleshooting.md`. Shiba is a local
@@ -115,3 +117,6 @@ reported as failed, with the exit code it actually had, the stderr it actually
 produced, up to a documented limit, with secrets removed.
 
 Read next: [why the approval gate comes before the container](/blog/approval-gate/).
+When a failed run has already changed something, see [how to roll back a bad AI
+change](/blog/rolling-back-ai-changes/) and the [receipts Shiba keeps for each
+run](/blog/receipts-for-ai-work/).

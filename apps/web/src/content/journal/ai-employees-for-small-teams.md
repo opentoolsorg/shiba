@@ -82,4 +82,4 @@ It fits well when you want a draft-first workflow, you are comfortable reviewing
 
 ## Try it
 
-Create one employee in [the Shiba app](https://app.tryshiba.dev/tasks/), give it a single artifact-workspace task with a named output file, and review the result before trying a second task. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/).
+Create one employee in [the Shiba app](https://app.tryshiba.dev/tasks/), give it a single artifact-workspace task with a named output file, and review the result before trying a second task. To run your own installation, start with the [self-hosting guide](/docs/self-hosting/). The [AI employees for startups](/industries/startups/) page lists example tasks for a lean team.

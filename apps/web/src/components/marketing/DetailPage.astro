@@ -15,10 +15,14 @@ const { item, items, basePath, sectionName, breadcrumbs } = Astro.props;
 const playbook = sectionName === 'industries' ? INDUSTRY_PLAYBOOKS[item.slug] : undefined;
 const related = (item.relatedSlugs?.map((slug) => items.find((entry) => entry.slug === slug)).filter((entry): entry is MarketingItem => Boolean(entry)) ?? items.filter((entry) => entry.slug !== item.slug)).slice(0, 3);
 const isFeature = sectionName === 'features';
+const isResearch = basePath === '/research';
+// Fallbacks are built from the item's own fields so generated pages never share a title or description.
 const pageTitle = item.seoTitle ?? (isFeature
   ? `${item.name} — AI employee feature | Shiba`
-  : `AI employees for ${item.name} — Shiba`);
-const pageDescription = item.seoDescription ?? `${item.summary} Learn how Shiba keeps this work scoped, reviewable, and approval-first.`;
+  : isResearch
+    ? `${item.name}: ${item.eyebrow.toLowerCase()} | Shiba`
+    : `AI employees for ${item.name} — Shiba`);
+const pageDescription = item.seoDescription ?? `${item.summary} ${item.points[0]}`;
 const pageUrl = `https://tryshiba.dev${basePath}/${item.slug}/`;
 const workflowLabels = ['Brief', 'Approve', 'Review'];
 const weekSlots = [
@@ -37,20 +41,36 @@ const industryFeatures = [
   ['Self-hosted control', 'The workspace stays inside infrastructure you control instead of turning the workflow into a black-box automation service.'],
   ['Scoped access by design', 'The brief names the context the employee may use, and sensitive actions stay outside the prepared artifact.'],
 ] as const;
-const faqs = [
-  {
-    q: `What does ${item.name} help prepare?`,
-    a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
-  },
-  {
-    q: 'Does it act without a human decision?',
-    a: `No. Shiba prepares work for review, and the boundary stays explicit: ${item.boundary}`,
-  },
-  {
-    q: 'What should a team review first?',
-    a: `${item.points[1] ?? item.points[0]} Then compare the returned artifact, checks, and remaining uncertainty before using it.`,
-  },
-];
+// Questions name the item so no two generated pages publish the same FAQ; the FAQPage schema below reuses these exact strings.
+const faqs = isResearch
+  ? [
+      {
+        q: `What does “${item.name}” cover?`,
+        a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
+      },
+      {
+        q: `What are the limits of “${item.name}”?`,
+        a: item.boundary,
+      },
+      {
+        q: `What should a team do after reading “${item.name}”?`,
+        a: item.points.slice(1).join(' ') || item.points[0],
+      },
+    ]
+  : [
+      {
+        q: isFeature ? `What does “${item.name}” mean in Shiba?` : `What does Shiba prepare for ${item.name}?`,
+        a: `${item.summary} The first practical step is simple: ${item.points[0]}`,
+      },
+      {
+        q: isFeature ? `Does “${item.name}” let work run without a human decision?` : `For ${item.name}, does Shiba act without a human decision?`,
+        a: `No. Shiba prepares work for review, and the boundary stays explicit: ${item.boundary}`,
+      },
+      {
+        q: isFeature ? `What should a team review first when using “${item.name}”?` : `What should be reviewed first for ${item.name}?`,
+        a: `${item.points[1] ?? item.points[0]} Then compare the returned artifact, checks, and remaining uncertainty before using it.`,
+      },
+    ];
 const schemas = [
   {
     '@context': 'https://schema.org',
@@ -78,15 +98,15 @@ const schemas = [
         <h1>{item.headline ?? item.name}</h1>
         <p class="detail-lead">{item.summary}</p>
         <div class="detail-metrics"><span>{item.outcome}</span><span>{item.cadence}</span></div>
-        <div class="detail-flow" aria-label="Approval-first workflow">
+        <ol class="detail-flow" aria-label="Approval-first workflow">
           {workflowLabels.map((label, index) => (
-            <div class="detail-flow-step">
-              <span>{String(index + 1).padStart(2, '0')}</span>
+            <li class="detail-flow-step">
+              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <strong>{label}</strong>
               <small>{index === 0 ? 'Scope the output' : index === 1 ? 'Keep the decision' : 'Use the evidence'}</small>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
 
@@ -94,14 +114,16 @@ const schemas = [
       <div class="detail-copy">
         <h2>Clear scope. Reviewable output. Human control.</h2>
         <p class="detail-intro">
-          {item.useCase ?? (isFeature
+          {item.useCase ?? (isResearch
+            ? `A Shiba research note for teams that run AI employees with approval before execution. It sets out ${item.points.length} points to apply and states the limit of what the note claims.`
+            : isFeature
             ? `${item.name} is designed as a controlled Shiba workflow, not a background automation. Use it when you need ${item.outcome.toLowerCase()} with a visible approval boundary.`
             : `For ${item.name}, Shiba turns repeated team work into reviewable briefs and artifacts. Use it when you need ${item.outcome.toLowerCase()} without giving up ownership or the final decision.`)}
         </p>
         <div class="detail-points">
           {item.points.map((point, index) => (
             <article>
-              <span>{String(index + 1).padStart(2, '0')}</span>
+              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <div>
                 <h3>{index === 0 ? 'Set the working boundary' : index === 1 ? 'Keep execution reviewable' : 'Return evidence, not just output'}</h3>
                 <p>{point}</p>
@@ -143,7 +165,7 @@ const schemas = [
                   <div class="mock-toolbar">
                     <span class="mock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                     <strong>{card.art === 'briefing' ? 'Employee brief' : card.art === 'project' ? 'Workspace draft' : card.art === 'invoice' ? 'Invoice draft' : card.art === 'records' ? 'Evidence packet' : card.art === 'finance' ? 'Finance queue' : 'Campaign draft'}</strong>
-                    <span class="mock-sources" aria-label="Example context sources">
+                    <span class="mock-sources" role="group" aria-label="Example context sources">
                       {card.logos.map((itemLogo) => (
                         <span class="mock-source" title={itemLogo.label}>
                           <img src={itemLogo.src} alt={itemLogo.label} width="14" height="14" loading="lazy" decoding="async" />
@@ -181,7 +203,7 @@ const schemas = [
                         <ul class="mock-rows">
                           <li><span>Approved work</span><em>Itemised</em></li>
                           <li><span>Expenses</span><em>Itemised</em></li>
-                          <li><span>Payment link</span><em class="ok">Prepared, not sent</em></li>
+                          <li><span>Payment status</span><em class="ok">Supplied</em></li>
                         </ul>
                       </div>
                     )}
@@ -199,7 +221,7 @@ const schemas = [
                     {card.art === 'finance' && (
                       <div class="mock-stack">
                         <p class="mock-kicker">This week</p>
-                        <p class="mock-title">Payables to review</p>
+                        <p class="mock-title">Items to review</p>
                         <ul class="mock-rows">
                           <li><i class="mock-bar"></i><span>Current</span><em>Open</em></li>
                           <li><i class="mock-bar"></i><span>Due soon</span><em>Scheduled</em></li>
@@ -247,7 +269,7 @@ const schemas = [
                 <h3>{card.title}</h3>
                 <p>{card.caption}</p>
               </div>
-              <span class="week-index">{String(index + 1).padStart(2, '0')}</span>
+              <span class="week-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             </article>
           ))}
         </div>
@@ -262,7 +284,7 @@ const schemas = [
         <div class="pain-grid">
           {playbook.painPoints.map((pain, index) => (
             <article data-motion="reveal" style={`--lp-i:${index}`}>
-              <span>{String(index + 1).padStart(2, '0')}</span>
+              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <h3>{pain.title}</h3>
               <p>{pain.description}</p>
             </article>
@@ -303,8 +325,8 @@ const schemas = [
         <h2 id="example-brief-title">Start narrow enough to verify.</h2>
         <p>A useful first run names one artifact, the exact context it may use, and the decision a human still owns. For {item.name}, that means asking for {item.outcome.toLowerCase()} while keeping the boundary explicit: {item.boundary}</p>
       </div>
-      <div class="example-console" aria-label="Illustrative employee brief">
-        <div class="example-console-head"><span></span><span></span><span></span><strong>Shiba task brief</strong></div>
+      <div class="example-console" role="group" aria-label="Illustrative employee brief">
+        <div class="example-console-head"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><strong>Shiba task brief</strong></div>
         <ol>
           <li><b>Artifact</b><span>{item.example ?? item.outcome}</span></li>
           <li><b>Context</b><span>{isFeature ? 'Approved workspace, repository, and instructions' : 'Supplied team context and one clearly named responsibility'}</span></li>
@@ -314,9 +336,9 @@ const schemas = [
       </div>
     </section>
 
-    <section class="lp-shell proof-section" aria-label={`${item.name} review surface`} data-motion="reveal">
+    <section class="lp-shell proof-section" aria-labelledby="proof-title" data-motion="reveal">
       <div class="section-head">
-        <h2>Know what good output looks like before you approve it.</h2>
+        <h2 id="proof-title">Know what good output looks like before you approve it.</h2>
       </div>
       <div class="proof-grid">
         <article>
@@ -332,9 +354,9 @@ const schemas = [
       </div>
     </section>
 
-    <section class="lp-shell faq-section" aria-label={`${item.name} questions`} data-motion="reveal">
+    <section class="lp-shell faq-section" aria-labelledby="faq-title" data-motion="reveal">
       <div class="section-head">
-        <h2>Before you use {item.name}</h2>
+        <h2 id="faq-title">{isResearch ? `Questions about “${item.name}”` : isFeature ? `Before you use ${item.name}` : `Before you use Shiba for ${item.name}`}</h2>
       </div>
       <div class="faq-list">
         {faqs.map((faq) => (
@@ -347,7 +369,7 @@ const schemas = [
     </section>
 
     <section class="lp-shell detail-cta" data-motion="reveal">
-      <h2>Put {item.name} inside a workflow you own.</h2>
+      <h2>{isResearch ? 'Put this research note to work in a workspace you own.' : isFeature ? `Put ${item.name} inside a workflow you own.` : `Shiba for ${item.name}, inside a workflow you own.`}</h2>
       <p>Self-hosted AI employees for code, research, marketing, and operations — with approval before execution.</p>
       <div class="detail-cta-actions">
         <a class="lp-btn lp-btn-primary" href={item.ctaHref ?? 'https://app.tryshiba.dev/tasks/'}>{item.ctaLabel ?? 'Open the app'}</a>
@@ -355,8 +377,8 @@ const schemas = [
       </div>
     </section>
 
-    <section class="lp-shell related-section" aria-label={`Related ${sectionName}`}>
-      <div class="related-head"><h2>Related {sectionName}</h2></div>
+    <section class="lp-shell related-section" aria-labelledby="related-title">
+      <div class="related-head"><h2 id="related-title">Related {sectionName}</h2></div>
       <div class="related-grid">
         {related.map((entry) => <a href={`${basePath}/${entry.slug}/`} class="related-card lp-card-lift"><span>{entry.eyebrow}</span><h3>{entry.name}</h3><p>{entry.summary}</p></a>)}
       </div>
@@ -371,12 +393,12 @@ const schemas = [
   .detail-hero { padding: 68px 0 48px; border-bottom: 1px solid var(--lp-line); }
   .detail-hero-inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(320px,.78fr); align-items: center; gap: 14px 56px; }
   .detail-hero .lp-eyebrow { grid-column: 1 / -1; margin: 0; }
-  .detail-hero h1 { grid-column: 1; grid-row: 2; margin: 0; max-width: 660px; font-size: clamp(54px, 6.2vw, 82px); line-height: 1; letter-spacing: -.06em; font-weight: 500; text-wrap: balance; }
+  .detail-hero h1 { grid-column: 1; grid-row: 2; margin: 0; max-width: 660px; font-size: clamp(54px, 6.2vw, 82px); line-height: 1; letter-spacing: -.06em; font-weight: 500; text-wrap: balance; overflow-wrap: break-word; }
   .detail-lead { grid-column: 1; grid-row: 3; max-width: 640px; margin: 0; color: var(--lp-ink2); font-size: 17px; line-height: 1.6; text-wrap: pretty; }
   .detail-metrics { grid-column: 1; grid-row: 4; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 8px; }
   .detail-metrics span { color: var(--lp-ink2); font: 500 10px/1.5 var(--lp-font-mono); letter-spacing: .05em; text-transform: uppercase; }
   .detail-metrics span + span::before { content: '·'; margin-right: 8px; color: var(--lp-accent); }
-  .detail-flow { grid-column: 2; grid-row: 2 / 5; display: grid; grid-template-columns: 1fr; width: 100%; margin: 0; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); overflow: hidden; }
+  .detail-flow { grid-column: 2; grid-row: 2 / 5; display: grid; grid-template-columns: 1fr; width: 100%; margin: 0; padding: 0; list-style: none; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); overflow: hidden; }
   .detail-flow-step { position: relative; display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: start; gap: 2px 12px; min-height: 78px; padding: 15px 17px; text-align: left; }
   .detail-flow-step + .detail-flow-step { border-top: 1px solid var(--lp-line); }
   .detail-flow-step span { grid-row: 1 / span 2; }
@@ -515,7 +537,7 @@ const schemas = [
   .week-time span { font: 600 10px/1.3 var(--lp-font-mono); }
   .week-row h3 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.025em; }
   .week-row p { margin: 0; color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
-  .week-index { color: color-mix(in srgb, var(--lp-ink2) 62%, transparent); font: 600 11px/1 var(--lp-font-mono); text-align: right; }
+  .week-index { color: var(--lp-ink2); font: 600 11px/1 var(--lp-font-mono); text-align: right; }
   .pain-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
   .pain-grid article { min-height: 220px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 18px; background: var(--lp-card); }
   .pain-grid article > span { color: var(--lp-accent); font: 650 10px/1 var(--lp-font-mono); letter-spacing: .12em; }
@@ -552,13 +574,13 @@ const schemas = [
   .example-console-head span { width: 8px; height: 8px; border-radius: 999px; background: var(--lp-line2); }
   .example-console-head strong { margin-left: 7px; color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .1em; text-transform: uppercase; }
   .example-console ol { display: grid; margin: 0; padding: 0; list-style: none; }
-  .example-console li { display: grid; grid-template-columns: 92px 1fr; gap: 14px; padding: 15px 18px; }
+  .example-console li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; padding: 15px 18px; }
   .example-console li + li { border-top: 1px solid var(--lp-line); }
   .example-console b { color: var(--lp-accent); font: 600 10px/1.5 var(--lp-font-mono); letter-spacing: .09em; text-transform: uppercase; }
   .example-console li span { color: var(--lp-ink2); font-size: 13px; line-height: 1.5; }
   .proof-section, .faq-section { padding-block: 20px 64px; }
   .section-head { margin-bottom: 28px; }
-  .proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .proof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .proof-grid article { min-height: 190px; padding: 24px; border: 1px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); }
   .proof-grid article > span { color: var(--lp-ink2); font: 600 10px/1.4 var(--lp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
   .proof-grid h3 { margin: 34px 0 10px; font-size: 22px; letter-spacing: -.03em; }
@@ -589,7 +611,7 @@ const schemas = [
     .detail-body { grid-template-columns: 1fr; }
     .boundary-card { position: static; }
     .example-section { grid-template-columns: 1fr; }
-    .proof-grid, .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 620px) {
     .detail-hero { padding: 50px 0 34px; }
@@ -597,16 +619,14 @@ const schemas = [
     .detail-hero h1 { font-size: clamp(40px, 10.5vw, 50px); }
     .detail-lead { font-size: 15px; }
     .detail-metrics { justify-content: flex-start; gap: 6px; margin-top: 2px; }
-    .detail-metrics span { font-size: 8px; }
     .detail-metrics span + span::before { margin-right: 6px; }
     .detail-flow { grid-template-columns: 1fr; margin-top: 8px; }
     .detail-flow-step { display: grid; grid-template-columns: 24px 1fr; min-height: 66px; padding: 12px 14px; }
     .detail-flow-step + .detail-flow-step { border-left: 0; border-top: 1px solid var(--lp-line); }
     .detail-flow-step span { grid-row: 1 / span 2; }
     .detail-flow-step strong { font-size: 15px; }
-    .detail-flow-step small { font-size: 10px; }
     .detail-points article { grid-template-columns: 1fr; gap: 12px; }
-    .example-console li { grid-template-columns: 1fr; gap: 4px; }
+    .example-console li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
     .detail-cta { padding: 30px 20px; }
     .proof-grid, .related-grid { grid-template-columns: 1fr; }
   }

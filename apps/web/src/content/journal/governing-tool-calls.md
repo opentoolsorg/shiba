@@ -1,5 +1,5 @@
 ---
-title: Tool calling in AI agents, and how to govern it (Ask, Auto, Off)
+title: "Tool calling in AI agents: governing it with Ask, Auto, Off"
 description: How tool calls work in AI agents, why they need governing, and how Shiba's Ask, Auto, and Off levels control each employee tool.
 pubDate: 2026-11-26
 category: guide

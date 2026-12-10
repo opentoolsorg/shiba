@@ -1,27 +1,28 @@
 ---
 import SalesPage from '../components/marketing/SalesPage.astro';
 
-const description = 'Why teams choose Shiba AI employee workspace: owned infrastructure, approval before execution, inspectable source, and receipts for every run.';
+const description = 'Why self-host AI employees? Shiba is open source, runs on infrastructure you control, waits for your approval before it runs, and keeps a receipt of every run.';
+const title = 'Why self-host AI employees and agents? The case for Shiba';
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
-  name: 'Why choose Shiba AI employee workspace',
+  name: title,
   description,
   url: 'https://tryshiba.dev/why-shiba/',
 };
 ---
 <SalesPage
-  title="Why choose Shiba AI employee workspace"
+  title={title}
   description={description}
   path="/why-shiba/"
   eyebrow="Why Shiba"
   heading="AI employees without surrendering the company."
-  lead="Hosted agents ask you to trust a black box. Shiba gives you a workspace you can run, inspect, approve, and audit. It is for teams that want useful automation without giving up the final decision."
+  lead="Self-hosting AI employees keeps the workspace, credentials, and approval rules on infrastructure you control. Shiba is an open-source workspace you can run, inspect, approve, and audit. It is for teams that want useful automation without giving up the final decision."
   schema={schema}
 >
   <section aria-labelledby="problem-title">
     <h2 id="problem-title">The buying problem</h2>
-    <p>Most AI work tools make one of two tradeoffs. Chat tools wait for constant prompting. Hosted agents act in the background but make their control model hard to inspect. Shiba is built for the middle. Employees prepare work inside boundaries. People approve execution and judge the result.</p>
+    <p>Most AI work tools make one of two tradeoffs. Chat tools wait for constant prompting. Hosted agents act in the background, and you often cannot inspect how they are controlled. Shiba is built for the middle. Employees prepare work inside boundaries. People approve execution and judge the result.</p>
   </section>
 
   <section aria-labelledby="proof-title">
@@ -29,15 +30,15 @@ const schema = {
     <div class="sales-grid">
       <article class="sales-card">
         <h3>You own the workspace</h3>
-        <p>Shiba is open source under AGPL-3.0-only and can run in infrastructure you control. Your installation carries the credentials, state, artifacts, and operating decisions.</p>
+        <p>Shiba is open source under AGPL-3.0-only and can run in infrastructure you control. Start with the <a href="/docs/self-hosting/">self-hosting guide</a>. Your installation carries the credentials, state, artifacts, and operating decisions.</p>
       </article>
       <article class="sales-card">
         <h3>You approve every move</h3>
-        <p>No sandbox or employee task starts before a person approves the exact frozen input. Publication and external effects require separate authority.</p>
+        <p>No sandbox or employee task starts before a person approves the exact frozen input. Publication and external effects require separate authority. See <a href="/docs/approval-gates/">how approval gates work</a>.</p>
       </article>
       <article class="sales-card">
         <h3>Every run leaves a receipt</h3>
-        <p>Runs preserve evidence about what was approved, what executed, what was returned, and what remains unverified. Receipts support review. They do not replace it.</p>
+        <p>Runs preserve evidence about what was approved, what executed, what was returned, and what remains unverified. Receipts support review. They do not replace it. Read <a href="/docs/review/">how to review a run</a>.</p>
       </article>
     </div>
   </section>
@@ -69,7 +70,7 @@ const schema = {
   <section aria-labelledby="status-title">
     <h2 id="status-title">The honest status</h2>
     <p>Shiba is a deployed prototype, not a finished enterprise platform. Evaluate it as open infrastructure still under proof. The current gaps are listed on the <a href="/security/">security page</a>.</p>
-    <p class="sales-note">The first-person founder essay now lives at <a href="/blog/why-i-built-shiba/">Why I built Shiba</a>. This page is the buyer version.</p>
+    <p class="sales-note">This page is the buyer version. For the founder's first-person account, read <a href="/blog/why-i-built-shiba/">Why I built Shiba</a>.</p>
     <div class="sales-actions">
       <a href="/security/">Review security</a>
       <a href="/docs/costs/">See what it costs to run</a>

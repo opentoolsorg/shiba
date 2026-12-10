@@ -5,7 +5,7 @@ import MarketplaceCard from '../../../components/marketplace/MarketplaceCard.ast
 import StatusBadge from '../../../components/marketplace/StatusBadge.astro';
 import {
 	STATUS_ORDER,
-	TYPE_PLURAL,
+	TYPE_LABEL,
 	TYPE_ORDER,
 	byName,
 	categoriesByCount,
@@ -29,32 +29,94 @@ const items = itemsInCategory(catalog, slug).slice().sort(byName);
 // A category made only of planned (noindex) stubs is too thin to index.
 const noindex = items.every((item) => item.noindex);
 const groups = STATUS_ORDER.map((status) => ({ status, items: items.filter((i) => i.status === status) })).filter((g) => g.items.length > 0);
-const typeSummary = TYPE_ORDER.map((type) => ({ type, count: items.filter((i) => i.type === type).length }))
+const typeCounts = TYPE_ORDER.map((type) => ({ type, count: items.filter((i) => i.type === type).length }))
 	.filter((t) => t.count > 0)
-	.map((t) => `${t.count} ${TYPE_PLURAL[t.type].toLowerCase()}`);
+	.map((t) => ({ ...t, noun: `${TYPE_LABEL[t.type].toLowerCase().replace('mcp', 'MCP')}${t.count === 1 ? '' : 's'}` }));
+const typeSummary = typeCounts.map((t) => `${t.count} ${t.noun}`);
 const others = categoriesByCount(catalog).filter((c) => c.slug !== slug);
-const description = `${items.length} ${label} listings in the Shiba marketplace: ${typeSummary.join(', ')}. Grouped by status, with setup steps on every listing.`;
+const path = `/marketplace/category/${slug}/`;
+const breadcrumbs = [
+	{ name: 'Home', path: '/' },
+	{ name: 'Marketplace', path: '/marketplace/' },
+	{ name: label, path },
+];
+const listingWord = (count: number) => (count === 1 ? 'listing' : 'listings');
+const joinList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join(''));
+
+// The title names what the category holds (its listing types, largest first) so category pages do not share one pattern.
+const plurals = typeCounts
+	.slice()
+	.sort((a, b) => b.count - a.count)
+	.map((t) => `${TYPE_LABEL[t.type].toLowerCase().replace('mcp', 'MCP')}s`);
+// "Plugin packages plugin packages" would repeat itself.
+const titleHeads = slug === 'plugins' ? [label] : [`${label} ${joinList(plurals)}`, `${label} ${joinList(plurals.slice(0, 2))}`, `${label} ${plurals[0]}`];
+const titleOptions = [...titleHeads.flatMap((head) => [`${head} | Shiba marketplace`, `${head} | Shiba`]), `${label} listings | Shiba marketplace`];
+const title = titleOptions.find((option) => option.length <= 60) ?? titleOptions.at(-1)!;
+
+// Description: the counts, then real listing names when they fit in about 160 characters.
+const statusRank = (status: (typeof STATUS_ORDER)[number]) => STATUS_ORDER.indexOf(status);
+const examples = items
+	.slice()
+	.sort((a, b) => statusRank(a.status) - statusRank(b.status))
+	.slice(0, 3)
+	.map((item) => item.name);
+const descriptionParts = [
+	`${items.length} ${label} ${listingWord(items.length)} in the Shiba marketplace: ${typeSummary.join(', ')}.`,
+	items.length > 1 ? ` ${items.length > examples.length ? 'Includes' : 'Lists'} ${joinList(examples)}.` : '',
+	' Each listing shows its status and source.',
+];
+const description = descriptionParts.reduce((text, part) => (text.length + part.length <= 160 ? text + part : text), '');
+
+// Structured data lists only the cards this page shows.
+const schema = noindex
+	? undefined
+	: {
+			'@context': 'https://schema.org',
+			'@type': 'CollectionPage',
+			name: `${label} listings in the Shiba marketplace`,
+			description,
+			url: new URL(path, 'https://tryshiba.dev').href,
+			isPartOf: { '@type': 'CollectionPage', name: 'Shiba marketplace', url: 'https://tryshiba.dev/marketplace/' },
+			mainEntity: {
+				'@type': 'ItemList',
+				numberOfItems: items.length,
+				itemListElement: groups
+					.flatMap((group) => group.items)
+					.map((item, index) => ({
+						'@type': 'ListItem',
+						position: index + 1,
+						name: item.name,
+						url: new URL(`/marketplace/${item.slug}/`, 'https://tryshiba.dev').href,
+					})),
+			},
+		};
 ---
 <MarketingPage noindex={noindex}
-	title={`${label} listings | Shiba marketplace`}
+	title={title}
 	description={description}
-	path={`/marketplace/category/${slug}/`}
-	breadcrumbs={[
-		{ name: 'Home', path: '/' },
-		{ name: 'Marketplace', path: '/marketplace/' },
-		{ name: label, path: `/marketplace/category/${slug}/` },
-	]}
+	path={path}
+	breadcrumbs={breadcrumbs}
+	schema={schema}
 >
 	<div class="landing mpc">
 		<div class="lp-shell">
-			<a class="mpc-back" href="/marketplace/"><span aria-hidden="true">←</span> All listings</a>
+			<nav class="mpc-crumbs" aria-label="Breadcrumb">
+				<ol>
+					{breadcrumbs.map((crumb, index) => (
+						<li>
+							{index > 0 && <span aria-hidden="true">/</span>}
+							{index === breadcrumbs.length - 1 ? <span aria-current="page">{crumb.name}</span> : <a href={crumb.path}>{crumb.name}</a>}
+						</li>
+					))}
+				</ol>
+			</nav>
 			<header class="mpc-head">
 				<h1>{label}</h1>
-				<p class="mpc-meta"><span class="tabular">{items.length} {items.length === 1 ? 'listing' : 'listings'}</span> <span aria-hidden="true">·</span> {typeSummary.join(' · ')}</p>
+				<p class="mpc-meta"><span class="tabular">{items.length} {listingWord(items.length)}</span> <span aria-hidden="true">·</span> {typeSummary.join(' · ')}</p>
 				{groups.length > 1 && (
 					<nav class="mpc-jump" aria-label="Jump to status">
 						{groups.map((g) => (
-							<a href={`#status-${g.status.toLowerCase()}`}><StatusBadge status={g.status} /> <span class="tabular">{g.items.length}</span></a>
+							<a href={`#status-${g.status.toLowerCase()}`}><StatusBadge status={g.status} /> <span class="tabular">{g.items.length}</span><span class="sr-only"> {listingWord(g.items.length)}</span></a>
 						))}
 					</nav>
 				)}
@@ -64,7 +126,7 @@ const description = `${items.length} ${label} listings in the Shiba marketplace:
 				<section class="mpc-group" id={`status-${group.status.toLowerCase()}`} aria-labelledby={`status-${group.status.toLowerCase()}-title`}>
 					<div class="mpc-group-head">
 						<h2 id={`status-${group.status.toLowerCase()}-title`}>{group.status}</h2>
-						<span class="tabular">{group.items.length} {group.items.length === 1 ? 'item' : 'items'}</span>
+						<span class="tabular">{group.items.length} {listingWord(group.items.length)}</span>
 					</div>
 					<ul class="mpc-grid">
 						{group.items.map((item) => <MarketplaceCard item={item} categoryLabel={categoryLabel(catalog, item.categories[0]!)} />)}
@@ -76,7 +138,7 @@ const description = `${items.length} ${label} listings in the Shiba marketplace:
 				<h2 id="other-categories">Other categories</h2>
 				<ul>
 					{others.map((c) => (
-						<li><a href={`/marketplace/category/${c.slug}/`}>{c.label} <span class="tabular">{c.count}</span></a></li>
+						<li><a href={`/marketplace/category/${c.slug}/`}>{c.label} <span class="tabular">{c.count}</span><span class="sr-only"> {listingWord(c.count)}</span></a></li>
 					))}
 				</ul>
 			</nav>
@@ -86,8 +148,11 @@ const description = `${items.length} ${label} listings in the Shiba marketplace:
 
 <style>
 	.mpc { padding-top: 32px; }
-	.mpc-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; }
-	.mpc-back:hover { color: var(--foreground); }
+	.mpc-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+	.mpc-crumbs li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+	.mpc-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+	.mpc-crumbs a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+	.mpc-crumbs [aria-current] { color: var(--foreground); overflow-wrap: anywhere; }
 	.mpc-head { padding: 24px 0 40px; }
 	.mpc-head h1 { max-width: none; margin: 0; color: var(--foreground); font: 600 clamp(36px, 4.6vw, 56px)/1.02 var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.04em; }
 	.mpc-meta { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 24px; }

@@ -1,22 +1,22 @@
 ---
 import SalesPage from '../components/marketing/SalesPage.astro';
 
-const description = 'Shiba AI employee workspace licensing: what AGPL-3.0-only permits, what a commercial licence removes, and why both use the same code.';
+const description = 'Shiba is open source under AGPL-3.0-only. See what the license permits and requires when you self-host, and what a planned commercial license would change.';
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
-  name: 'Shiba AI employee workspace licensing',
+  name: 'Shiba open source license: AGPL-3.0 and commercial terms',
   description,
   url: 'https://tryshiba.dev/licensing/',
 };
 ---
 <SalesPage
-  title="Shiba AI employee workspace licensing"
+  title="Shiba open source license: AGPL-3.0 and commercial terms"
   description={description}
   path="/licensing/"
   eyebrow="Licensing"
-  heading="Open code. Clear boundaries."
-  lead="Shiba is AGPL-3.0-only. You can inspect, run, modify, and self-host it. A commercial licence is for organizations that need different terms. It is the same code, not a hidden edition."
+  heading="Open source license, clear boundaries."
+  lead="Shiba is AGPL-3.0-only. You can inspect, run, modify, and self-host it. A commercial license for organizations that need different terms is planned and not yet available. It would cover the same code, not a hidden edition."
   schema={schema}
 >
   <section aria-labelledby="agpl-title">
@@ -27,37 +27,37 @@ const schema = {
         <ul class="sales-list">
           <li>Run Shiba for yourself or your company.</li>
           <li>Inspect and modify the source code.</li>
-          <li>Self-host the workspace on your own infrastructure.</li>
-          <li>Share modifications under the same licence.</li>
+          <li><a href="/docs/self-hosting/">Self-host the workspace</a> on your own infrastructure.</li>
+          <li>Share modifications under the same license.</li>
         </ul>
       </article>
       <article class="sales-card">
         <h3>You must</h3>
         <ul class="sales-list">
-          <li>Keep the AGPL-3.0-only licence terms.</li>
-          <li>Make corresponding source available when required.</li>
-          <li>Preserve notices and licence information.</li>
-          <li>Follow the licence when offering a modified service.</li>
+          <li>Keep the AGPL-3.0-only license terms.</li>
+          <li>Offer the corresponding source to people who use your modified version over a network.</li>
+          <li>Preserve notices and license information.</li>
+          <li>Follow the license when offering a modified service.</li>
         </ul>
       </article>
     </div>
-    <p>This page is a product summary, not legal advice. The license text in the repository controls.</p>
+    <p>This page is a product summary, not legal advice. The license text in the repository controls. Third-party components keep their own licenses.</p>
   </section>
 
   <section aria-labelledby="commercial-title">
-    <h2 id="commercial-title">What a commercial licence removes</h2>
-    <div class="sales-table-wrap">
+    <h2 id="commercial-title">What a commercial license would change</h2>
+    <div class="sales-table-wrap" role="region" aria-labelledby="commercial-title" tabindex="0">
       <table>
         <thead>
-          <tr><th>Question</th><th>AGPL-3.0-only</th><th>Commercial licence</th></tr>
+          <tr><th scope="col">Question</th><th scope="col">AGPL-3.0-only</th><th scope="col">Commercial license (planned)</th></tr>
         </thead>
         <tbody>
           <tr><td>Code access</td><td>Open source in the public repository.</td><td>The same codebase under separate terms.</td></tr>
-          <tr><td>Copyleft duty</td><td>Applies when the licence requires it.</td><td>Removed under the commercial agreement.</td></tr>
+          <tr><td>Copyleft duty</td><td>Applies when the license requires it.</td><td>Replaced by the terms of the commercial agreement.</td></tr>
           <tr><td>Internal use</td><td>Permitted.</td><td>Permitted.</td></tr>
           <tr><td>Modified hosted service</td><td>Source obligations can apply.</td><td>Handled by the commercial agreement.</td></tr>
           <tr><td>White-label use</td><td>Not granted beyond AGPL rights.</td><td>Available only by agreement.</td></tr>
-          <tr><td>Price</td><td>Free software.</td><td>Pending. Contact the maintainer.</td></tr>
+          <tr><td>Price</td><td>No license fee. You pay your own hosting and model providers.</td><td>Not set. Contact the maintainer.</td></tr>
         </tbody>
       </table>
     </div>
@@ -65,11 +65,16 @@ const schema = {
 
   <section aria-labelledby="same-code-title">
     <h2 id="same-code-title">The same code, no feature split</h2>
-    <p>The commercial licence changes legal rights. It does not move approval controls, credential handling, sandbox isolation, or receipts behind a proprietary fork. Security behavior should remain inspectable in the same public codebase.</p>
-    <p class="sales-note">Commercial licence and white-label pricing are open decisions. Contact the maintainer before relying on either path.</p>
+    <p>A commercial license changes legal rights. It does not move approval controls, credential handling, sandbox isolation, or receipts behind a proprietary fork. Security behavior stays inspectable in the same public codebase. See <a href="/security/">how Shiba handles approvals and credentials</a>.</p>
+    <p class="sales-note">Commercial license and white-label pricing are open decisions. Contact the maintainer before relying on either path.</p>
     <div class="sales-actions">
-      <a href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Read AGPL-3.0-only</a>
+      <a href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Read the AGPL-3.0-only license text</a>
       <a href="/docs/costs/">See what it costs to run</a>
     </div>
   </section>
 </SalesPage>
+
+<style>
+  p a, li a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .sales-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+</style>
