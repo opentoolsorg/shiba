@@ -211,6 +211,7 @@ describe("BotRuntimeChat delegation exchange", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
     expect((await screen.findByRole("alert")).textContent).toContain("couldn't be loaded");
     expect(screen.queryByRole("button", { name: "Close exchange" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Research Analyst answered")).toBeTruthy();
     expect(attempts).toBe(2);

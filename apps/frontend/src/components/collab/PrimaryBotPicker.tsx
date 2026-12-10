@@ -6,17 +6,16 @@ interface PrimaryBotResponse {
   source: "saved" | "default";
 }
 
-export function PrimaryBotPicker(props: {
+interface PrimaryBotPickerProps {
   workspaceId: string;
-  agents: { id: string; name: string }[];
-}): JSX.Element {
+  agents: { id: string; name: string }[] | null;
+}
+
+export function PrimaryBotPicker(props: PrimaryBotPickerProps): JSX.Element {
   return <WorkspacePrimaryBotPicker key={props.workspaceId} {...props} />;
 }
 
-function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
-  workspaceId: string;
-  agents: { id: string; name: string }[];
-}): JSX.Element {
+function WorkspacePrimaryBotPicker({ workspaceId, agents }: PrimaryBotPickerProps): JSX.Element {
   const [actorId, setActorId] = useState("");
   const [source, setSource] = useState<"" | "saved" | "default">("");
   const [error, setError] = useState("");
@@ -26,6 +25,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   const pending = useRef(true);
   const controller = useRef<AbortController | null>(null);
   const path = `/api/workspaces/${encodeURIComponent(workspaceId)}/primary-bot`;
+  const loading = agents === null || (!loaded && busy);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries a failed load.
   useEffect(() => {
@@ -54,7 +54,7 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
   }, [path, workspaceId, attempt]);
 
   const save = async (next: string) => {
-    if (!loaded || pending.current || !next || next === actorId || !agents.some((agent) => `agent:${agent.id}` === next)) return;
+    if (!loaded || pending.current || !next || next === actorId || !agents?.some((agent) => `agent:${agent.id}` === next)) return;
     pending.current = true;
     setBusy(true);
     setError("");
@@ -86,25 +86,25 @@ function WorkspacePrimaryBotPicker({ workspaceId, agents }: {
         Primary employee
         <select
           aria-label="Primary employee"
-          aria-busy={busy}
-          disabled={!loaded || busy}
-          value={actorId}
+          aria-busy={busy || loading}
+          disabled={!loaded || busy || loading}
+          value={agents ? actorId : ""}
           onChange={(event) => void save(event.target.value)}
           className="min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-2 text-sm text-[var(--fg)]"
         >
           <option value="" disabled>Choose an employee</option>
-          {actorId && !agents.some((agent) => `agent:${agent.id}` === actorId) ? (
+          {agents && actorId && !agents.some((agent) => `agent:${agent.id}` === actorId) ? (
             <option value={actorId} disabled>Current primary employee (unavailable)</option>
           ) : null}
-          {agents.map((agent) => (
+          {agents?.map((agent) => (
             <option key={agent.id} value={`agent:${agent.id}`}>
               {`Set ${agent.name} as primary`}
             </option>
           ))}
         </select>
       </label>
-      {busy ? <p role="status" className="mt-2 text-xs">{loaded ? "Saving primary employee…" : "Loading primary employee…"}</p> : null}
-      {source === "default" ? (
+      {busy || loading ? <p role="status" className="mt-2 text-xs">{loading ? "Loading primary employee…" : "Saving primary employee…"}</p> : null}
+      {!loading && source === "default" ? (
         <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Using the earliest saved employee until you choose one.</p>
       ) : null}
       {error ? <p role="alert" className="mt-2 text-xs">{error}</p> : null}
