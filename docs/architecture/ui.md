@@ -98,6 +98,23 @@ The exact route names can change during implementation. The required property is
 that approvals, employees, goals, runs, deliverables, and publication receipts
 are independently addressable.
 
+Settings pages are addressable today as `/settings/?section=<id>`. Six sections read
+real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
+`connections`, `billing`, `usage` and `integrations`. Each page makes authorized GET
+reads only and holds no credential, grant or purchase control. `workspace` and
+`members` read `GET /api/workspaces/:id`; a record or member that names another
+workspace is refused. `connections` reads `GET /api/workspace-integrations/connections`
+for a team and `GET /api/integrations/provider/connections` for a personal scope; it
+shows state and the count of current grants, never an inferred permission.
+`billing` reads `GET /api/billing` (the ledger and top-up history; no checkout, portal
+or limit edit). `usage` reads `GET /api/usage` for a personal scope only. That report
+aggregates one account's run store, so a team workspace shows an unavailable state
+instead of personal numbers. A figure the report omits is shown as not reported, never
+zero. `integrations` reads connector readiness (`/api/workspace-integrations/catalog`
+for a team, `/api/integrations/provider/meta` for a personal scope). A 401, 403 or 404
+renders "not available to you", a 501 or 503 renders unavailable, and anything else
+renders a retryable error.
+
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
 for one section of the page (`employee-links.ts`; no `section` means Profile, an

@@ -102,7 +102,7 @@ import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
-import { normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
+import { isTeamScopeSection, normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaMark } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { StepTimeline } from "./components/StepTimeline";
@@ -1398,9 +1398,9 @@ export function App(): React.JSX.Element {
     // The personal task queue must never execute in a team workspace.
     if (teamWorkspaceId && mainView === "tasks") setMainView("work");
   }, [teamWorkspaceId, mainView]);
-  // Entering Settings inside a team workspace lands on its only team section, not a personal-only notice.
+  // Entering Settings inside a team workspace lands on Team unless the link names a page that reads team state, so it never shows a personal-only notice.
   useEffect(() => {
-    if (mainView === "settings" && teamWorkspaceId) setSettingsSection("team");
+    if (mainView === "settings" && teamWorkspaceId) setSettingsSection((section) => (isTeamScopeSection(section) ? section : "team"));
   }, [mainView, teamWorkspaceId]);
   // The directory forgets its selection when switching to Personal; keep the last team separately for the Workspace tab.
   useEffect(() => {
