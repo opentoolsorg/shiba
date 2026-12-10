@@ -1233,7 +1233,7 @@ function ScopedCustomAgentsView({
                                   <div className="min-w-0 flex-1">
                                     {/* Names and titles are user-entered: clamp them so one long value can't stretch the card; the employee page shows the full name. */}
                                     <EmployeeCardLink employee={agent} href={employeeHref} busy={busy} onOpen={onOpenEmployee} title={agent.config.name}
-                                      className="line-clamp-2 max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">{agent.config.name}</EmployeeCardLink>
+                                      className="line-clamp-2 max-w-full break-words text-left text-base font-semibold leading-snug text-[var(--fg)] hover:text-[var(--text-link)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] touch:py-3">{agent.config.name}</EmployeeCardLink>
                                     <p title={roleLine} className="line-clamp-2 break-words text-[13px] text-[var(--muted-foreground-1)]">{roleLine}</p>
                                   </div>
                                   <Menu>
