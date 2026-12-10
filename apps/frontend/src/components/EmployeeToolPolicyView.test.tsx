@@ -348,4 +348,34 @@ describe("EmployeeToolPolicyView", () => {
     expect(screen.getByText(/can retry the same call/)).toBeTruthy();
     expect(screen.getByText(/do not constrain shell\/CLI tools/)).toBeTruthy();
   });
+
+  it("grants the notes and task tools with the workspace resource and their own scopes", async () => {
+    const writes: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/v1/employees") return json({ agents: [{ id: "employee-1", slug: "writer", version: 1, config: { name: "Writer" } }] });
+      if (url === "/api/agents") return json({ principals: [] });
+      if (url === "/api/whoami") return json({ agent: "owner@example.test" });
+      if (url === "/api/employee-tools/approvals") return json({ approvals: [] });
+      if (url.startsWith("/api/integrations/provider/connections")) return json({ ok: true, provider: "openconnector", connections: [] });
+      if (url.endsWith("/policy") && init?.method === "PUT") { writes.push(JSON.parse(String(init.body))); return json({ ok: true }); }
+      if (url.endsWith("/policy")) return json({ employeeVersion: 1, toolScopes: [], grants: [], levels: [
+        { capabilityId: "mcp:shiba:notes_write", tool: "notes_write", level: "ask", allowedLevels: ["ask", "auto", "off"], defaultLevel: "ask", recentApprovals: 0, suggestStanding: false },
+      ] });
+      return json({ error: "unexpected" }, 500);
+    }));
+    render(<EmployeeToolPolicyView />);
+    expect(await screen.findByRole("checkbox", { name: /List workspace notes/ })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Read workspace notes/ })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Comment on workspace tasks/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Read workspace notes/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Edit workspace notes/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Create workspace tasks/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save grants" }));
+    await screen.findByText(/Policy saved/);
+    expect(writes).toEqual([{
+      expectedVersion: 1, actorId: "owner@example.test", role: "member",
+      resourcesByCapability: { "mcp:shiba:notes_read": ["workspace"], "mcp:shiba:notes_write": ["workspace"], "mcp:shiba:tasks_create": ["workspace"] },
+    }]);
+  });
 });

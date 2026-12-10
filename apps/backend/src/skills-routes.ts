@@ -1,6 +1,6 @@
 import type { Env } from "./env.js";
 import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
-import { skillTeamGrant, withCurrentSkillAuthority } from "./team-skill-authority.js";
+import { skillDraftGrant, skillManagerRequired, skillTeamGrant, withCurrentSkillAuthority } from "./team-skill-authority.js";
 import { resolveUserId } from "./request-auth.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 import { methodNotAllowed } from "./route-utils.js";
@@ -78,9 +78,10 @@ function parseSkillContent(body: Record<string, unknown>): { name: string; instr
 
 export async function handleSkills(request: Request, env: Env): Promise<Response | null> {
   if (!new URL(request.url).pathname.startsWith("/api/skills")) return null;
-  const auth = await resolveOrgForApiRequest(request, env);
+  const memberWrites = { allowMemberWrite: true };
+  const auth = await resolveOrgForApiRequest(request, env, memberWrites);
   if (auth instanceof Response) return auth;
-  return withCurrentSkillAuthority(request, env, auth, () => handleSkillRoutes(request, env, auth));
+  return withCurrentSkillAuthority(request, env, auth, () => handleSkillRoutes(request, env, auth), memberWrites);
 }
 
 async function handleSkillRoutes(request: Request, env: Env, auth: ResolvedOrgAuth): Promise<Response | null> {
@@ -104,6 +105,9 @@ async function handleSkillRoutes(request: Request, env: Env, auth: ResolvedOrgAu
     if (!id || /[/\\]/.test(id) || id.length > 100) return Response.json({ ok: false, error: "invalid_skill_id" }, { status: 400 });
   }
   const subroute = match[2];
+  const draftWrite = !id && request.method === "POST" || Boolean(id) && !subroute && request.method === "PATCH";
+  if (!isRead && auth.workspace?.role === "member" && !draftWrite) return skillManagerRequired();
+  const draftOptions = { teamGrant: skillDraftGrant(auth) };
 
   if (!id && request.method === "GET") {
     const limit = pageNumber(url.searchParams.get("limit"), 25, MAX_PAGE);
@@ -121,7 +125,7 @@ async function handleSkillRoutes(request: Request, env: Env, auth: ResolvedOrgAu
     const body = await parseJson(request);
     const content = body && parseSkillContent(body);
     if (!content) return Response.json({ ok: false, error: "invalid_skill" }, { status: 400 });
-    const skill = await createSkill(env, auth.orgId, ownerId, content, Date.now(), mutationOptions);
+    const skill = await createSkill(env, auth.orgId, ownerId, content, Date.now(), draftOptions);
     return Response.json({ ok: true, skill: publicSkill(skill, ownerId) }, { status: 201, headers: { "cache-control": "no-store" } });
   }
 
@@ -164,7 +168,7 @@ async function handleSkillRoutes(request: Request, env: Env, auth: ResolvedOrgAu
       return Response.json({ ok: false, error: "invalid_skill" }, { status: 400 });
     }
     try {
-      const skill = await updateSkill(env, auth.orgId, ownerId, id, Number(expectedVersion), content, Date.now(), mutationOptions);
+      const skill = await updateSkill(env, auth.orgId, ownerId, id, Number(expectedVersion), content, Date.now(), draftOptions);
       return skill
         ? Response.json({ ok: true, skill: publicSkill(skill, ownerId) }, { headers: { "cache-control": "no-store" } })
         : Response.json({ ok: false, error: "not_found" }, { status: 404 });
