@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { fakeSqlStorage } from "./fixtures/do-sql-storage.js";
+import PostalMime, { addressParser } from "postal-mime";
 import { describe, expect, it, vi } from "vitest";
 
 const emailTaskIntake = vi.hoisted(() => vi.fn(async () => ({ status: "queued", approvalId: "a1" })));
@@ -594,5 +595,124 @@ describe("handleInboundEmail task intake", () => {
     await handleInboundEmail(makeMessage(mail("<task4@example.com>"), { from: "other@example.com", headers: authHeaders }).message, env);
     expect(await listEmails(env)).toHaveLength(1);
     expect(emailTaskIntake).not.toHaveBeenCalled();
+  });
+});
+
+const FIXTURE_ATTACHMENT = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff]);
+
+function fixtureMessage(from: string, to: string): string {
+  const attachment = btoa(String.fromCharCode(...FIXTURE_ATTACHMENT));
+  return [
+    `From: ${from}`,
+    `To: ${to}`,
+    "Subject: Fixture report",
+    "Message-ID: <fixture@example.com>",
+    "MIME-Version: 1.0",
+    "Content-Type: multipart/mixed; boundary=outer",
+    "",
+    "--outer",
+    "Content-Type: multipart/alternative; boundary=inner",
+    "",
+    "--inner",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "plain body line",
+    "--inner",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    "<p>html body line</p>",
+    "--inner--",
+    "--outer",
+    'Content-Type: image/png; name="pixel.png"',
+    'Content-Disposition: attachment; filename="pixel.png"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    attachment,
+    "--outer--",
+    "",
+  ].join("\r\n");
+}
+
+describe("postal-mime fixture parsing as email-handler uses it", () => {
+  it("parses alternative bodies, a binary attachment, a group recipient and a display-name sender", async () => {
+    const raw = fixtureMessage('"Pal Example" <pal@example.com>', "Team: a@x.com, b@y.com;");
+    const parsed = await PostalMime.parse(new Blob([raw]).stream());
+
+    expect(parsed.subject).toBe("Fixture report");
+    expect(parsed.messageId).toBe("<fixture@example.com>");
+    expect(parsed.text?.trim()).toBe("plain body line");
+    expect(parsed.html).toContain("<p>html body line</p>");
+
+    expect(parsed.from).toEqual({ name: "Pal Example", address: "pal@example.com" });
+    expect(parsed.to).toEqual([
+      {
+        name: "Team",
+        group: [
+          { name: "", address: "a@x.com" },
+          { name: "", address: "b@y.com" },
+        ],
+      },
+    ]);
+
+    expect(parsed.attachments).toHaveLength(1);
+    const [attachment] = parsed.attachments;
+    expect(attachment?.filename).toBe("pixel.png");
+    expect(attachment?.mimeType).toBe("image/png");
+    expect(attachment?.disposition).toBe("attachment");
+    expect(new Uint8Array(attachment?.content as ArrayBuffer)).toEqual(FIXTURE_ATTACHMENT);
+
+    const fromHeaders = parsed.headers.filter((header) => header.key === "from");
+    expect(fromHeaders).toHaveLength(1);
+    expect(addressParser(fromHeaders[0]?.value ?? "")).toEqual([
+      { name: "Pal Example", address: "pal@example.com" },
+    ]);
+    expect(addressParser("Team: a@x.com, b@y.com;")).toEqual([
+      {
+        name: "Team",
+        group: [
+          { name: "", address: "a@x.com" },
+          { name: "", address: "b@y.com" },
+        ],
+      },
+    ]);
+  });
+
+  it("stores the fixture through handleInboundEmail with exact attachment bytes", async () => {
+    resetInboundEmailStats();
+    const env = makeEnv();
+    await registerMailbox(env);
+    const { message, rejectReason } = makeMessage(
+      fixtureMessage('"Pal Example" <pal@example.com>', `Team: ${REGISTERED}, b@y.com;`),
+    );
+    await handleInboundEmail(message, env);
+    expect(rejectReason()).toBeUndefined();
+
+    const [email] = await listEmails(env);
+    expect(email).toMatchObject({ from_addr: "pal@example.com", to_addr: REGISTERED, subject: "Fixture report" });
+    expect(email?.body_text?.trim()).toBe("plain body line");
+    expect(email?.body_html).toContain("<p>html body line</p>");
+
+    const stored = env.r2.get(`${email!.id}/part-0`);
+    expect(stored?.content).toEqual(FIXTURE_ATTACHMENT);
+    const { attachments } = await getEmailDetail(env, email!.id);
+    expect(attachments).toEqual([
+      {
+        part_id: "part-0",
+        filename: "pixel.png",
+        mime_type: "image/png",
+        size: FIXTURE_ATTACHMENT.byteLength,
+        content_id: null,
+        r2_key: `${email!.id}/part-0`,
+      },
+    ]);
+  });
+
+  it("takes the first group member as the stored sender when From is a group", async () => {
+    resetInboundEmailStats();
+    const env = makeEnv();
+    await registerMailbox(env);
+    await handleInboundEmail(makeMessage(fixtureMessage("Team: lead@x.com, b@y.com;", REGISTERED)).message, env);
+    const [email] = await listEmails(env);
+    expect(email?.from_addr).toBe("lead@x.com");
   });
 });
