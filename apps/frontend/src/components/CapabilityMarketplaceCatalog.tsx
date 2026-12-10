@@ -453,7 +453,7 @@ export function CapabilityMarketplaceCatalog({
         <SegmentedControlRoot aria-label="Marketplace views" value={tab} onValueChange={(next) => { if (next) setTab(next as typeof tab); }} className="-ml-0.5 mb-1.5">
           <SegmentedControlSelection />
           {(["browse", "added"] as const).map((id) => (
-            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-[13px] font-medium">
+            <SegmentedControlItem key={id} value={id} className="h-8 px-3.5 text-sm font-medium">
               {id === "browse" ? "Browse" : scopeLabel === "Workspace" ? "Workspace" : "Yours"}
             </SegmentedControlItem>
           ))}

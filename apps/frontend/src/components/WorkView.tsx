@@ -612,8 +612,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
       {props.routinesEnabled ? <div className="border-b border-(--border-1) px-4 py-1 sm:py-2">
         <SegmentedControlRoot aria-label="Tasks filter" value={showRoutines ? "routines" : "tasks"} onValueChange={(next) => setShowRoutines(next === "routines")}>
           <SegmentedControlSelection />
-          <SegmentedControlItem value="tasks" className={viewButtonClass}>Tasks</SegmentedControlItem>
-          <SegmentedControlItem value="routines" className={viewButtonClass}>Routines</SegmentedControlItem>
+          <SegmentedControlItem value="tasks" className={`${viewButtonClass} text-sm!`}>Tasks</SegmentedControlItem>
+          <SegmentedControlItem value="routines" className={`${viewButtonClass} text-sm!`}>Routines</SegmentedControlItem>
         </SegmentedControlRoot>
       </div> : null}
       {showRoutines ? <RoutinesList {...routineState} onChanged={routineState.refresh} /> : <>
