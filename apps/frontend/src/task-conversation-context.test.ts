@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { contextForEmployee, taskBrief, taskConversationContext, taskConversationStillShown } from "./task-conversation-context";
+import { contextForEmployee, taskBrief, taskConversationContext, taskConversationStillShown, useTaskConversation } from "./task-conversation-context";
 import { teamWorkOwnerConversationEmployeeId, type TeamWorkItem } from "./team-work-items";
 
 const task = (over: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
@@ -51,5 +53,45 @@ describe("brief lifetime", () => {
     expect(taskConversationStillShown("custom-agents", "none")).toBe(false);
     expect(taskConversationStillShown("work", "found")).toBe(false);
     expect(taskConversationStillShown("threads", "none")).toBe(false);
+  });
+});
+
+describe("useTaskConversation", () => {
+  const brief = taskConversationContext(task(), "cag-1");
+  const mount = (view: string, kind: string) =>
+    renderHook((props: { view: string; kind: string }) => useTaskConversation(props.view, props.kind), { initialProps: { view, kind } });
+
+  it("keeps a brief opened in the same batch as the employee page", () => {
+    const hook = mount("work", "none");
+    act(() => {
+      hook.result.current.open(brief);
+      hook.rerender({ view: "custom-agents", kind: "found" });
+    });
+    expect(hook.result.current.context).toBe(brief);
+  });
+
+  it("drops it when the employee link closes, when the view changes, and on dismiss", () => {
+    const hook = mount("custom-agents", "found");
+    act(() => hook.result.current.open(brief));
+    expect(hook.result.current.context).toBe(brief);
+    hook.rerender({ view: "custom-agents", kind: "none" });
+    expect(hook.result.current.context).toBeNull();
+    act(() => hook.result.current.open(brief));
+    hook.rerender({ view: "custom-agents", kind: "found" });
+    expect(hook.result.current.context).toBe(brief);
+    hook.rerender({ view: "threads", kind: "found" });
+    expect(hook.result.current.context).toBeNull();
+    hook.rerender({ view: "custom-agents", kind: "found" });
+    act(() => hook.result.current.open(brief));
+    act(() => hook.result.current.dismiss());
+    expect(hook.result.current.context).toBeNull();
+  });
+
+  it("does not bring an old brief back when the same employee is opened again", () => {
+    const hook = mount("custom-agents", "found");
+    act(() => hook.result.current.open(brief));
+    hook.rerender({ view: "custom-agents", kind: "none" });
+    hook.rerender({ view: "custom-agents", kind: "found" });
+    expect(hook.result.current.context).toBeNull();
   });
 });

@@ -119,7 +119,7 @@ import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
-import { contextForEmployee, taskConversationContext, taskConversationStillShown, type TaskConversationContext } from "./task-conversation-context";
+import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -729,7 +729,6 @@ export function App(): React.JSX.Element {
     setEmployeeOnboardingDismissed(true);
   };
   const [initialEmployeeId, setInitialEmployeeId] = useState<string | null>(null);
-  const [taskConversation, setTaskConversation] = useState<TaskConversationContext | null>(null);
   const [newAgentRequest, setNewAgentRequest] = useState(0);
   const [toolPolicyIntent, setToolPolicyIntent] = useState<{
     scope: string;
@@ -1775,9 +1774,7 @@ export function App(): React.JSX.Element {
       records: customAgentRecords,
     },
   });
-  useEffect(() => {
-    if (!taskConversationStillShown(mainView, employeeLinkTarget.kind)) setTaskConversation(null);
-  }, [mainView, employeeLinkTarget.kind]);
+  const taskConversation = useTaskConversation(mainView, employeeLinkTarget.kind);
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -5755,7 +5752,7 @@ export function App(): React.JSX.Element {
                     }
                     onOpenTeam={() => openView("team")}
                     onOpenOwnerConversation={(item, employeeId) => {
-                      setTaskConversation(taskConversationContext(item, employeeId));
+                      taskConversation.open(taskConversationContext(item, employeeId));
                       openView("custom-agents");
                       employeeRoute.open(employeeId);
                     }}
@@ -7228,11 +7225,11 @@ export function App(): React.JSX.Element {
                     {employeeLinkTarget.kind === "found" ? (
                     <>
                     {(() => {
-                      const brief = contextForEmployee(taskConversation, teamWorkspaceId, employeeLinkTarget.employee.id);
+                      const brief = contextForEmployee(taskConversation.context, teamWorkspaceId, employeeLinkTarget.employee.id);
                       return brief ? (
                         <TaskConversationCard
                           context={brief}
-                          onDismiss={() => setTaskConversation(null)}
+                          onDismiss={taskConversation.dismiss}
                           onStartConversation={
                             teamWorkspaceId ? () => handleStartAgentThread(employeeLinkTarget.employee).then(() => undefined) : undefined
                           }

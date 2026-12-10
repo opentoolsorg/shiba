@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from "react";
 import type { TeamWorkItem } from "./team-work-items";
 
 export interface TaskConversationContext {
@@ -41,4 +42,14 @@ export function contextForEmployee(
 /** The brief lives only while an employee page opened from a task is on screen: closing it, going back, or leaving the Employees view drops it. */
 export function taskConversationStillShown(view: string, employeeTargetKind: string): boolean {
   return view === "custom-agents" && employeeTargetKind !== "none";
+}
+
+export function useTaskConversation(view: string, employeeTargetKind: string) {
+  const [context, setContext] = useState<TaskConversationContext | null>(null);
+  const shown = taskConversationStillShown(view, employeeTargetKind);
+  useEffect(() => {
+    if (!shown) setContext(null);
+  }, [shown]);
+  const dismiss = useCallback(() => setContext(null), []);
+  return { context, open: setContext, dismiss };
 }

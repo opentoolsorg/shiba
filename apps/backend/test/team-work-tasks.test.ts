@@ -199,6 +199,29 @@ describe("writable shared Work tasks", () => {
       expect((await f.send("POST", `/${task.id}/comments`, { text: "hi" })).body.task.ownerConversation).toBeUndefined();
     });
 
+    it("degrades one owner whose access lookup fails instead of failing the list", async () => {
+      const f = await fixture();
+      const good = await hire(f);
+      await hire(f, f.workspaceId, "flaky");
+      await f.send("POST", "", { title: "Good", ownerId: `agent:${good.id}` });
+      await f.send("POST", "", { title: "Flaky", ownerId: "agent:flaky" });
+      const prepare = f.env.AGENT_AUDIT!.prepare.bind(f.env.AGENT_AUDIT);
+      f.env.AGENT_AUDIT!.prepare = ((sql: string) => {
+        const statement = prepare(sql);
+        const bind = statement.bind.bind(statement);
+        statement.bind = ((...args: unknown[]) => {
+          if (args.includes("flaky") && sql.includes("org_custom_agents")) throw new Error("D1 unavailable");
+          return bind(...args);
+        }) as typeof statement.bind;
+        return statement;
+      }) as typeof f.env.AGENT_AUDIT.prepare;
+      const listed = await f.send("GET");
+      expect(listed.status).toBe(200);
+      const byTitle = Object.fromEntries(listed.body.tasks.map((task) => [task.title, task]));
+      expect(byTitle.Good?.ownerConversation?.employeeId).toBe(good.id);
+      expect(byTitle.Flaky?.ownerConversation).toBeUndefined();
+    });
+
     it("resolves a slug owner to the employee id", async () => {
       const f = await fixture();
       const profile = await hire(f);
