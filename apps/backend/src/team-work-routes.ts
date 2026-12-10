@@ -18,6 +18,7 @@ import {
   archiveTeamWorkTask, commentTeamWorkTask, createTeamWorkTask, decideTeamWorkTaskReview, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, teamWorkReviewAuthorityError, updateTeamWorkTask,
   type TeamWorkActivityEntry, type TeamWorkTask, type TeamWorkTaskPriority, type TeamWorkTaskStatus,
 } from "./team-work-tasks-store.js";
+import { resolveChatEmployeeId } from "./governance/employee-access.js";
 import { getTeamWorkspace, getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
 import { upsertWorkspaceSearchDoc } from "./workspace-search-store.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
@@ -38,6 +39,8 @@ export interface TeamWorkItemDto {
   priority?: TeamWorkTaskPriority; ownerId?: string; reviewerId?: string; startDate?: string; endDate?: string; parentId?: string;
   blocked?: boolean; objective?: string; waitingOn?: string[]; context?: string[]; doneWhen?: string[];
   activity?: TeamWorkActivityEntry[]; archived?: boolean; viewerIsAdmin?: boolean; version?: number;
+  /** Set only when the owner is an employee this viewer may chat with; the client never infers chat access. */
+  ownerConversation?: { ownerId: string; employeeId: string };
 }
 
 export const TEAM_WORK_LIMITS = { rooms: 20, tasks: 100, concurrentReads: 4 } as const;
@@ -164,7 +167,7 @@ async function boundedMap<T, U>(items: readonly T[], limit: number, mapper: (ite
   return results;
 }
 
-function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean): TeamWorkItemDto {
+function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean, employeeId: string | null = null): TeamWorkItemDto {
   const owner = task.ownerId ?? undefined;
   return {
     id: task.taskId, workspaceId: task.workspaceId, roomId: "", roomTitle: "", title: task.title,
@@ -174,7 +177,14 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean): TeamWorkItemDto
     reviewerId: task.reviewerId ?? undefined, startDate: task.startDate ?? undefined, endDate: task.endDate ?? undefined,
     parentId: task.parentId ?? undefined, blocked: task.blocked, viewerIsAdmin, objective: task.objective ?? undefined,
     waitingOn: task.waitingOn, context: task.context, doneWhen: task.doneWhen, activity: task.activity, archived: task.archived,
+    ...(owner && employeeId ? { ownerConversation: { ownerId: owner, employeeId } } : {}),
   };
+}
+
+async function storedItems(env: Env, workspaceId: string, userId: string, tasks: readonly TeamWorkTask[], viewerIsAdmin: boolean): Promise<TeamWorkItemDto[]> {
+  const owners = [...new Set(tasks.flatMap((task) => task.ownerId?.startsWith("agent:") ? [task.ownerId] : []))];
+  const resolved = new Map(await boundedMap(owners, TEAM_WORK_LIMITS.concurrentReads, async (owner) => [owner, await resolveChatEmployeeId(env, workspaceId, userId, owner).catch(() => null)] as const));
+  return tasks.map((task) => storedItem(task, viewerIsAdmin, task.ownerId ? resolved.get(task.ownerId) ?? null : null));
 }
 
 /** Publish board metadata only after storage commits; HTTP remains authoritative. */
@@ -233,18 +243,18 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     if (action === "decision") {
       const task = await decideTeamWorkTaskReview(env, workspaceId, taskId ?? "", actorId, parse(DECISION_BODY, body), authority);
       await publishTask(env, workspaceId, task, "task.updated", userId);
-      return json({ task: storedItem(task, authority.admin) });
+      return json({ task: (await storedItems(env, workspaceId, userId, [task], authority.admin))[0] });
     }
     if (action === "archive") {
       const task = await archiveTeamWorkTask(env, workspaceId, taskId ?? "", actorId);
       await publishTask(env, workspaceId, task, "task.updated", userId);
-      return json({ task: storedItem(task, authority.admin) });
+      return json({ task: (await storedItems(env, workspaceId, userId, [task], authority.admin))[0] });
     }
     if (action === "comments") {
       const { text } = parse(COMMENT_BODY, body);
       const task = await commentTeamWorkTask(env, workspaceId, taskId ?? "", actorId, text);
       await publishTask(env, workspaceId, task, "task.updated", userId);
-      return json({ task: storedItem(task, authority.admin) });
+      return json({ task: (await storedItems(env, workspaceId, userId, [task], authority.admin))[0] });
     }
     const { title, ...fields } = taskId === undefined ? parse(CREATE_BODY, body) : { title: undefined, ...parse(PATCH_BODY, body).patch };
     for (const person of [fields.ownerId, fields.reviewerId]) {
@@ -256,7 +266,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
       const updated = await updateTeamWorkTask(env, workspaceId, taskId, actorId, { title, ...fields }, authority);
       void upsertWorkspaceSearchDoc(env, workspaceId, updated.taskId, "task", updated.title, updated.objective ?? "", updated.updatedAt);
       await publishTask(env, workspaceId, updated, "task.updated", userId);
-      return json({ task: storedItem(updated, authority.admin) });
+      return json({ task: (await storedItems(env, workspaceId, userId, [updated], authority.admin))[0] });
     }
     // Pre-check what the follow-up update would reject so a failed create leaves no half-made task.
     const denied = teamWorkReviewAuthorityError({ status: "todo", reviewerId: null }, actorId, fields, authority);
@@ -268,7 +278,7 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
     const task = Object.keys(fields).length ? await updateTeamWorkTask(env, workspaceId, created.taskId, actorId, fields, authority) : created;
     void upsertWorkspaceSearchDoc(env, workspaceId, task.taskId, "task", task.title, task.objective ?? "", task.updatedAt);
     await publishTask(env, workspaceId, task, "task.created", userId);
-    return json({ task: storedItem(task, authority.admin) }, 201);
+    return json({ task: (await storedItems(env, workspaceId, userId, [task], authority.admin))[0] }, 201);
   } catch (error) {
     if (error instanceof TeamWorkTaskError) return json({ error: error.message }, error.status);
     return json({ error: "Workspace work is temporarily unavailable." }, 503);
@@ -338,7 +348,7 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
     }
     const [stored, workspace] = await Promise.all([listTeamWorkTasks(env, workspaceId), getTeamWorkspace(env, workspaceId, userId)]);
     const viewerIsAdmin = membership.role === "owner" || membership.role === "admin";
-    tasks.push(...stored.tasks.map((task) => storedItem(task, viewerIsAdmin)));
+    tasks.push(...await storedItems(env, workspaceId, userId, stored.tasks, viewerIsAdmin));
     truncated ||= stored.truncated;
     const finalMembership = await getTeamWorkspaceMembership(env, workspaceId, userId);
     if (!workspace || !finalMembership || finalMembership.version !== membership.version) return missing();

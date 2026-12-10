@@ -117,7 +117,9 @@ import { MainCard, type Scope } from "./components/ui/ContextPanel";
 import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
+import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
+import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -1801,6 +1803,10 @@ export function App(): React.JSX.Element {
       records: archivedLookup ? [...customAgentRecords, ...archivedAgents.agents] : customAgentRecords,
     },
   });
+  const taskConversation = useTaskConversation(mainView, employeeLinkTarget.kind);
+  const taskConversationBrief = employeeLinkTarget.kind === "found"
+    ? contextForEmployee(taskConversation.context, teamWorkspaceId, employeeLinkTarget.employee.id)
+    : null;
   const firstRunSeed = useFirstRunSeed({
     actorId: orchestratorName,
     enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
@@ -5780,6 +5786,11 @@ export function App(): React.JSX.Element {
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
+                    onOpenOwnerConversation={(item, employeeId) => {
+                      taskConversation.open(taskConversationContext(item, employeeId));
+                      openView("custom-agents");
+                      employeeRoute.open(employeeId);
+                    }}
                     onOpenSharedTask={(item) => {
                       if (!item.roomId) {
                         setMainView("work");
@@ -7236,6 +7247,17 @@ export function App(): React.JSX.Element {
                 ) : null}
                 {employeeLinkTarget.kind === "found" ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    {taskConversationBrief ? (
+                      <TaskConversationCard
+                        context={taskConversationBrief}
+                        onDismiss={taskConversation.dismiss}
+                        onStartConversation={
+                          teamWorkspaceId
+                            ? () => handleStartAgentThread(employeeLinkTarget.employee).then(() => undefined)
+                            : undefined
+                        }
+                      />
+                    ) : null}
                     <EmployeePage
                       key={employeeLinkTarget.employee.id}
                       employee={employeeLinkTarget.employee}
