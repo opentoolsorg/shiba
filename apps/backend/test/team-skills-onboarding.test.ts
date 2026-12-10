@@ -275,3 +275,87 @@ describe("team onboarding drafts", () => {
     expect((await save(team.id, 2))?.status).toBe(200);
   });
 });
+
+describe("member private run-attached drafts", () => {
+  const draft = { name: "My checklist", instructions: "Private member notes" };
+  async function memberDraft(f: Awaited<ReturnType<typeof fixture>>) {
+    actor.email = "member@example.test";
+    const created = await handleSkills(f.request("/api/skills", "POST", draft), f.env);
+    expect(created?.status).toBe(201);
+    return (await created!.json() as { skill: { id: string; version: number; status: string; owned: boolean } }).skill;
+  }
+  async function invite(f: Awaited<ReturnType<typeof fixture>>, workspaceId: string, email: string) {
+    const token = (await createTeamWorkspaceInvitation(f.env, workspaceId, "owner@example.test", { email, role: "member" })).token;
+    await acceptTeamWorkspaceInvitation(f.env, email, token);
+  }
+
+  it("saves, edits, and reads back a draft that no other workspace person can see", async () => {
+    const f = await fixture();
+    await invite(f, f.workspaceId, "member2@example.test");
+    const skill = await memberDraft(f);
+    expect(skill).toMatchObject({ status: "draft", version: 1, owned: true });
+    const edited = await handleSkills(f.request(`/api/skills/${skill.id}`, "PATCH", { name: "My checklist", instructions: "Sharper notes", expectedVersion: 1 }), f.env);
+    expect(edited?.status).toBe(200);
+    expect(await (await handleSkills(f.request(`/api/skills/${skill.id}`), f.env))!.json()).toMatchObject({ skill: { version: 2, status: "draft", instructions: "Sharper notes" } });
+    expect(await (await handleSkills(f.request("/api/skills"), f.env))!.json()).toMatchObject({ skills: [{ id: skill.id, owned: true }] });
+    expect(await (await handleSkills(f.request(`/api/skills/${skill.id}/versions`), f.env))!.json()).toMatchObject({ versions: [{ version: 2 }, { version: 1 }] });
+    for (const email of ["member2@example.test", "admin@example.test", "owner@example.test"]) {
+      actor.email = email;
+      const list = await (await handleSkills(f.request("/api/skills"), f.env))!.text();
+      expect(list).not.toContain(skill.id); expect(list).not.toContain("Sharper notes");
+      expect((await handleSkills(f.request(`/api/skills/${skill.id}`), f.env))?.status).toBe(404);
+      expect((await handleSkills(f.request(`/api/skills/${skill.id}`, "PATCH", { ...draft, expectedVersion: 2 }), f.env))?.status).toBe(404);
+    }
+  });
+
+  it("refuses review, activation, disabling, publishing, and workspace skill writes with a manager-only reason", async () => {
+    const f = await fixture();
+    const skill = await memberDraft(f);
+    const before = managedSnapshot(f);
+    const review = { version: 1, reviewedInstructions: draft.instructions };
+    for (const [path, method, body] of [
+      [`/api/skills/${skill.id}/review`, "POST", review], [`/api/skills/${skill.id}/activate`, "POST", review],
+      [`/api/skills/${skill.id}/disable`, "POST", undefined], [`/api/skills/${skill.id}`, "DELETE", undefined],
+      [`/api/skills/${skill.id}/publish-extension`, "POST", undefined],
+    ] as const) {
+      const response = await handleSkills(f.request(path, method, body), f.env);
+      expect(response?.status).toBe(403);
+      expect(await response!.json()).toEqual({ ok: false, error: "workspace_manager_required", message: expect.stringContaining("Only workspace owners and admins") });
+    }
+    expect(managedSnapshot(f)).toEqual(before);
+    const workspaceSkill = await handleV1(f.request("/api/v1/extensions/skills", "POST", { name: "Team brief", description: "Shared", instructions: "Shared notes", scope: "workspace" }), f.env);
+    expect(workspaceSkill?.status).toBe(403);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS count FROM extension_skills").get()).toEqual({ count: 0 });
+  });
+
+  it.each(["create", "edit"])("refuses a member %s when the membership is removed at the exact database write", async (kind) => {
+    const f = await fixture();
+    const skill = await memberDraft(f);
+    const before = managedSnapshot(f);
+    const intercepted = interceptStorage(f, (sql) => /^(INSERT INTO|UPDATE) (skills|skill_versions)\b/.test(sql), () => removeActor(f));
+    const response = await handleSkills(kind === "create"
+      ? f.request("/api/skills", "POST", { name: "Late", instructions: "Late body" })
+      : f.request(`/api/skills/${skill.id}`, "PATCH", { name: "Late", instructions: "Late body", expectedVersion: 1 }), f.env);
+    expect(intercepted()).toBe(true); expect(response?.status).toBe(404);
+    expect(managedSnapshot(f)).toEqual(before);
+  });
+
+  it("keeps a member's drafts inside the workspace that created them", async () => {
+    const f = await fixture();
+    const skill = await memberDraft(f);
+    const before = managedSnapshot(f);
+    const underB = (path: string, method?: string, body?: unknown) => handleSkills(f.request(path, method, body, f.otherId), f.env);
+    expect((await underB("/api/skills"))?.status).toBe(404);
+    expect((await underB(`/api/skills/${skill.id}`))?.status).toBe(404);
+    expect((await underB("/api/skills", "POST", draft))?.status).toBe(404);
+    expect((await underB(`/api/skills/${skill.id}`, "PATCH", { ...draft, expectedVersion: 1 }))?.status).toBe(404);
+    expect(managedSnapshot(f)).toEqual(before);
+    await invite(f, f.otherId, "member@example.test");
+    actor.email = "member@example.test";
+    expect(await (await underB("/api/skills"))!.json()).toEqual({ ok: true, skills: [] });
+    expect((await underB(`/api/skills/${skill.id}`))?.status).toBe(404);
+    expect((await underB(`/api/skills/${skill.id}/versions`))?.status).toBe(404);
+    expect((await underB(`/api/skills/${skill.id}`, "PATCH", { ...draft, expectedVersion: 1 }))?.status).toBe(404);
+    expect(managedSnapshot(f)).toEqual(before);
+  });
+});
