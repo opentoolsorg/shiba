@@ -138,7 +138,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             <label className="flex flex-col gap-1 text-[12px]">
               Visibility
               <select
-                value={visibility[vendor.catalogId] ?? "private"}
+                value={visibility[vendor.catalogId] ?? "workspace"}
                 onChange={(event) =>
                   setVisibility((current) => ({
                     ...current,
@@ -183,7 +183,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                         url: vendor.endpoint,
                         catalogId: vendor.catalogId,
                         connectionLabel: label,
-                        visibility: visibility[vendor.catalogId] ?? "private",
+                        visibility: visibility[vendor.catalogId] ?? "workspace",
                         authMode: "oauth",
                         credentialRef: null,
                       }),
@@ -225,7 +225,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                         url: vendor.endpoint,
                         catalogId: vendor.catalogId,
                         connectionLabel: label,
-                        visibility: visibility[vendor.catalogId] ?? "private",
+                        visibility: visibility[vendor.catalogId] ?? "workspace",
                         authMode: "oauth",
                         credentialRef: null,
                       }),

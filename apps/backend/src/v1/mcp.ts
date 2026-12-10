@@ -2,7 +2,7 @@ import { listTokens, orgIdForRecord } from "../agent-tokens.js";
 import { searchMcpRegistry, McpRegistryError } from "../mcp-registry.js";
 import type { V1Context } from "./context.js";
 import { createExternalMcpServer, disableExternalMcpServer, discoverExternalMcpServer,
-  getExternalMcpServer, listExternalMcpAccess, listExternalMcpCatalogConnections, listExternalMcpServers, listExternalMcpTools, reviewExternalMcpTool,
+  getExternalMcpServer, listExternalMcpAccess, openExternalMcpServer, listExternalMcpCatalogConnections, listExternalMcpServers, listExternalMcpTools, reviewExternalMcpTool,
   setExternalMcpAccess, setExternalMcpToolEnabled, updateExternalMcpServer } from "../external-mcp.js";
 import {
   beginExternalMcpOAuthConnect,
@@ -133,6 +133,7 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
       const servers = (await listExternalMcpServers(ctx.env, ctx.principal.orgId, ctx.principal.principal))
         .map((server) => publicExternalMcpServer({
           ...server,
+          canManage: server.ownerId === ctx.principal.principal,
           tools: server.tools.map((tool) => ({ ...tool })),
         }));
       return response({
@@ -162,7 +163,7 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
         credentialRef: (input.credentialRef ?? null) as string | null,
         catalogId: typeof input.catalogId === "string" ? input.catalogId : null,
         connectionLabel: typeof input.connectionLabel === "string" ? input.connectionLabel : null,
-        visibility: input.visibility === "workspace" ? "workspace" : "private",
+        visibility: input.visibility === "private" ? "private" : "workspace",
         authMode: input.authMode === "oauth" || input.authMode === "none" ? input.authMode : "bearer_ref",
       });
       return response({ ok: true, server }, 201);
@@ -172,9 +173,13 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
   try { id = decodeURIComponent(part); } catch { return response({ ok: false, error: "invalid_server_id" }, 400); }
   if (id === BUILTIN_ID) return ctx.request.method === "DELETE" || ctx.request.method === "PATCH"
     ? response({ ok: false, error: "mcp_server_read_only" }, 409) : response({ ok: false, error: "mcp_server_not_found" }, 404);
-  const server = await getExternalMcpServer(ctx.env, ctx.principal.orgId, ctx.principal.principal, id);
+  const server = await openExternalMcpServer(ctx.env, ctx.principal.orgId, ctx.principal.principal, id);
   if (!server) return response({ ok: false, error: "mcp_server_not_found" }, 404);
   const action = match[2] ?? "";
+  const canManage = server.ownerId === ctx.principal.principal;
+  const viewerRead = ctx.request.method === "GET" && (action === "" || action === "tools");
+  if (!canManage && !viewerRead) return response({ ok: false, error: "mcp_server_owner_only" }, 403);
+  if (action === "" && ctx.request.method === "GET") return response({ ok: true, server: publicExternalMcpServer({ ...server, canManage }) });
   if (action === "" && ctx.request.method === "PATCH") {
     const input = await body(ctx); if (!input || !knownKeys(input, ["name", "url", "credentialRef"]) ||
       (input.name !== undefined && typeof input.name !== "string") || (input.url !== undefined && typeof input.url !== "string") ||

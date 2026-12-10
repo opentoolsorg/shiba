@@ -29,6 +29,7 @@ interface ExternalServer {
   connectionLabel?: string | null;
   visibility?: "private" | "workspace";
   authMode?: string;
+  canManage?: boolean;
   tools: ExternalTool[];
 }
 interface ExternalAccess {
@@ -120,6 +121,8 @@ export function ExternalMcpManagement(): JSX.Element {
   const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
   const [access, setAccess] = useState<Record<string, ExternalAccess[]>>({});
   const [approvals, setApprovals] = useState<Record<string, ExternalApproval[]>>({});
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
+  const [visibility, setVisibility] = useState<"workspace" | "private">("workspace");
   const [name, setName] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const [credentialRef, setCredentialRef] = useState("");
@@ -142,13 +145,15 @@ export function ExternalMcpManagement(): JSX.Element {
     const nextServers = Array.isArray(serverBody.servers) ? serverBody.servers : [];
     setPrincipals(Array.isArray(tokenBody.principals) ? tokenBody.principals : []);
     setServers(nextServers);
-    const details = await Promise.all(
+    const settled = await Promise.allSettled(
       nextServers.map(async (server) => {
         const [detail, pending] = await Promise.all([
           request<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(
             `${base}/${server.id}/tools`,
           ),
-          request<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
+          server.canManage === false
+            ? Promise.resolve<{ approvals?: ExternalApproval[] }>({ approvals: [] })
+            : request<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
         ]);
         return {
           id: server.id,
@@ -159,6 +164,16 @@ export function ExternalMcpManagement(): JSX.Element {
       }),
     );
     if (epoch !== refreshEpoch.current) return;
+    const details = settled.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+    setDetailErrors(
+      Object.fromEntries(
+        settled.flatMap((result, index) =>
+          result.status === "rejected"
+            ? [[nextServers[index]!.id, result.reason instanceof Error ? result.reason.message : String(result.reason)]]
+            : [],
+        ),
+      ),
+    );
     const detailsById = new Map(details.map((detail) => [detail.id, detail]));
     setServers(
       nextServers.map((server) => ({
@@ -215,6 +230,7 @@ export function ExternalMcpManagement(): JSX.Element {
             transport: "streamable_http",
             url: endpoint,
             credentialRef: authMode === "oauth" ? null : credentialRef || null,
+            visibility,
             ...(authMode === "oauth" ? { authMode } : {}),
           }),
         });
@@ -331,6 +347,10 @@ export function ExternalMcpManagement(): JSX.Element {
           onChange={(event) => setCredentialRef(event.target.value)}
           placeholder="MCP_CREDENTIAL_TEAM (optional)"
         /> : null}
+        <select className={inputClass} aria-label="MCP server visibility" value={visibility} onChange={(event) => setVisibility(event.target.value === "private" ? "private" : "workspace")}>
+          <option value="workspace">Workspace: every member can see and use it</option>
+          <option value="private">Private: only you</option>
+        </select>
         <button
           type="submit"
           className={buttonClass}
@@ -372,8 +392,19 @@ export function ExternalMcpManagement(): JSX.Element {
                 Credential reference: {server.credentialRef ?? "none"}. Secret values are never
                 shown or stored in the catalog.
               </p>
+              {server.canManage === false ? (
+                <p className="text-[12px] text-[var(--muted-foreground-2)]">
+                  Shared with this workspace. Its owner manages the connection, tool review, and grants;
+                  each call still needs a grant, and approval-required tools still need the owner&apos;s approval.
+                </p>
+              ) : null}
+              {detailErrors[server.id] ? (
+                <p role="alert" className="text-[12px] text-[var(--destructive)]">
+                  Could not load this server&apos;s tools: {detailErrors[server.id]}
+                </p>
+              ) : null}
             </div>
-            <div className="flex gap-2">
+            {server.canManage !== false ? <div className="flex gap-2">
               <button
                 type="button"
                 className={buttonClass}
@@ -391,11 +422,11 @@ export function ExternalMcpManagement(): JSX.Element {
               >
                 Disable server
               </button>
-            </div>
+            </div> : null}
           </div>
-          {!server.catalogId && server.authMode === "oauth" && server.status === "draft" ?
+          {server.canManage !== false && !server.catalogId && server.authMode === "oauth" && server.status === "draft" ?
             <CustomOAuthConnect key={`${server.id}:${server.generation}:${server.endpoint}`} serverId={server.id} disabled={busy !== null} onRefresh={refresh} /> : null}
-          <form
+          {server.canManage !== false ? <form
             className="grid gap-2 sm:grid-cols-3"
             onSubmit={(event) => {
               event.preventDefault();
@@ -427,7 +458,7 @@ export function ExternalMcpManagement(): JSX.Element {
                 Save settings
               </button>
             </div>
-          </form>
+          </form> : null}
           {server.tools.map((tool) => {
             const recommendation = tool.recommendedEffect === "unreviewed" ? undefined : tool.recommendedEffect;
             const effectiveEffect = effectChoices[tool.id] ??
@@ -456,7 +487,7 @@ export function ExternalMcpManagement(): JSX.Element {
                 <p className="break-all font-mono text-[12px] text-[var(--muted-foreground-2)]">
                   {tool.capabilityId} · schema {tool.schemaVersion}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
+                {server.canManage !== false ? <div className="flex flex-wrap items-center gap-2">
                   <label className="text-[12px] text-[var(--muted-foreground-2)]">
                     Reviewed effect{" "}
                     <select
@@ -547,8 +578,8 @@ export function ExternalMcpManagement(): JSX.Element {
                       Disable
                     </button>
                   )}
-                </div>
-                {tool.enabled ? (
+                </div> : null}
+                {tool.enabled && server.canManage !== false ? (
                   <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-[12px]">
                     <legend className="mb-1 text-[var(--muted-foreground-2)]">
                       Grant this capability to active MCP principals with the mcp:external scope:

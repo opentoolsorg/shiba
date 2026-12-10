@@ -81,7 +81,7 @@ describe("CuratedMcpConnections", () => {
     fireEvent.change(within(card).getByLabelText("Bearer token"), { target: { value: "restricted-fixture-token" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save bearer token" }));
     await waitFor(() => expect(writes).toHaveLength(3));
-    expect(writes[0]?.body).toMatchObject({ catalogId, connectionLabel: "review", visibility: "private", credentialRef: null, authMode: "oauth" });
+    expect(writes[0]?.body).toMatchObject({ catalogId, connectionLabel: "review", visibility: "workspace", credentialRef: null, authMode: "oauth" });
     expect(writes[0]?.body.url).toMatch(/\/mcp\/readonly$/);
     expect(writes[1]).toEqual({ path: "/api/v1/mcp/servers/bearer-draft/bearer", body: { token: "restricted-fixture-token" } });
     expect(writes[2]?.path).toBe("/api/v1/mcp/servers/bearer-draft/discover");
