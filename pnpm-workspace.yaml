@@ -1,7 +1,5 @@
-# Overrides live in package.json -> pnpm.overrides: when a root package.json
-# declares pnpm.overrides, pnpm 10 ignores this file's `overrides:` map entirely
-# (the prior `chat: 4.40.0` entry here was silently dead). Keep all overrides in
-# one place to avoid the shadowing.
+# Overrides, build-script approvals and every other pnpm setting live in this
+# file: pnpm 11+ no longer reads the `pnpm` field of package.json.
 #
 # E1: retired. @cloudflare/puppeteer@2 no longer depends on @puppeteer/browsers,
 # so the former @cloudflare/puppeteer>@puppeteer/browsers@3.2.2 override (which
@@ -52,6 +50,26 @@
 # @electron/rebuild) keeps its own tar 7 copy. Desktop packaging tooling only;
 # nothing here ships in the app, Worker, dashboard or docs bundles.
 
+overrides:
+  "jiti": "2.7.0"
+  "chat": "4.40.0"
+  "http-cache-semantics": "4.3.0"
+  "@modelcontextprotocol/server": "2.5.0"
+  "@modelcontextprotocol/client": "2.5.0"
+  "@modelcontextprotocol/sdk": "1.32.2"
+  "hono": "^4.13.16"
+  "@hono/node-server@1": "^1.19.18"
+  "@modelcontextprotocol/sdk>@hono/node-server": "^2.1.6"
+  "lodash": "^4.18.0"
+  "valibot": "^1.4.2"
+  "miniflare>undici": "7.30.2"
+  "miniflare>sharp": "0.35.5"
+  "@cloudflare/sandbox>zod": "4.6.6"
+  "cross-spawn@7": "^7.1.1"
+  "ws@8": "^8.23.0"
+  "minimatch@11": "^11.0.10"
+  "app-builder-lib>tar": "8.1.5"
+
 packages:
   - apps/*
   - packages/*
@@ -78,12 +96,13 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@shiba/*"
 
-onlyBuiltDependencies:
-  - "@mongodb-js/zstd"
-  - core-js-pure
-  - electron
-  - esbuild
-  - workerd
+allowBuilds:
+  "@mongodb-js/zstd": true
+  "core-js-pure": true
+  "electron": true
+  "esbuild": true
+  "workerd": true
+  "electron-winstaller": false
 
 # E3: node-liblzma is an OPTIONAL dep of just-bash (via @cloudflare/think) and
 # carries LGPL-3.0 — outside the repo's MIT/Apache/BSD/ISC bar. It only serves
