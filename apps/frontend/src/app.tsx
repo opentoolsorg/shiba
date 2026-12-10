@@ -827,6 +827,7 @@ export function App(): React.JSX.Element {
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
   const closeEmployeeLinkRef = useRef<() => void>(() => {});
+  const nonThreadNavigationSeq = useRef(0);
   const [analyticsRunId, setAnalyticsRunId] = useState<string | null>(() =>
     mainView === "analytics" && typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get(ANALYTICS_RUN_PARAM)
@@ -837,6 +838,7 @@ export function App(): React.JSX.Element {
   // to the area of the view on screen, so Chats is current when Chats was chosen.
   const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
   const openView = useCallback((view: AppNavView) => {
+    if (view !== "threads") nonThreadNavigationSeq.current += 1;
     setEmployeePageOpen(false);
     if (view !== "threads") clearRoomIntentRef.current();
     setShowFirstRun(false);
@@ -4137,6 +4139,7 @@ export function App(): React.JSX.Element {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
       const selectionTicket = ++sessionSelectionSeq.current;
+      const navigationAtSelection = nonThreadNavigationSeq.current;
       const session = visibleWebSessions.find((item) => item.id === id);
       if (!session && id !== "default") {
         // A run row is not a chat session: inspect it without disturbing the
@@ -4163,7 +4166,7 @@ export function App(): React.JSX.Element {
               writeRememberedSessionId("default");
               setMobileSessionsOpen(false);
               setSelectedRunId(null);
-              setMainView("threads");
+              if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
               if (intent === "bot") {
                 // The page keeps the bot it was opened from; only the thread it
                 // pointed at is gone, so the panel explains that and offers Start.
@@ -4204,7 +4207,7 @@ export function App(): React.JSX.Element {
       setSelectedRunId(null);
       setBotPage("chat");
       setBotPageMessage(null);
-      setMainView("threads");
+      if (navigationAtSelection === nonThreadNavigationSeq.current) setMainView("threads");
       return "ok";
     },
     [visibleWebSessions, privateDataEnabled, pushThreadUrl, openRunInAnalytics, updateWorkDraft],
