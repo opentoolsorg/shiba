@@ -8,7 +8,7 @@ import { isConnectorSetupError, connectorProviderGate, parseReadiness } from "./
 import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog } from "@shiba/shared";
 import {
   WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
-  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, revokeWorkspaceGrant, saveWorkspaceGrant, workspaceEmployeeGrants, workspaceGrantDirectory,
+  disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, revokeWorkspaceGrant, saveWorkspaceGrant, testWorkspaceConnection, workspaceEmployeeGrants, workspaceGrantDirectory,
 } from "./workspace-integrations-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
@@ -123,7 +123,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     const input = await parse(request, revoke);
     return json(await revokeWorkspaceGrant(env, member, revoked[1]!, input.expectedGrantVersion));
   }
-  const connection = /^\/connections\/(wci_[a-f0-9]{32})\/(reconcile|disconnect|grants|actions(?:\/request)?)$/.exec(suffix);
+  const connection = /^\/connections\/(wci_[a-f0-9]{32})\/(reconcile|disconnect|test|grants|actions(?:\/request)?)$/.exec(suffix);
   if (connection) {
     const connectionId = connection[1]!, operation = connection[2]!;
     if (operation === "reconcile" && request.method === "POST") {
@@ -134,6 +134,11 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     if (operation === "disconnect" && request.method === "POST") {
       const input = await parse(request, disconnect), row = await disconnectWorkspaceConnection(env, member, connectionId, input.expectedVersion);
       return json({ ok: true, workspaceId: member.workspaceId, connection: await connectionDto(env, row) });
+    }
+    if (operation === "test" && request.method === "POST") {
+      await parse(request, z.object({}).strict());
+      const { result, connection: tested } = await testWorkspaceConnection(env, member, connectionId);
+      return json({ ...result, workspaceId: member.workspaceId, connection: tested }, result.code === "rate_limited" ? 429 : 200);
     }
     if (operation === "grants" && request.method === "GET") return json(await workspaceGrantDirectory(env, member, connectionId));
     if (operation === "grants" && request.method === "PUT") return json(await saveWorkspaceGrant(env, member, connectionId, await parse(request, grant)));
