@@ -126,15 +126,21 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
             )}
           </ul>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="flex flex-col gap-1 text-[12px]">
-              Label
-              <input
-                value={labels[vendor.catalogId] ?? ""}
-                onChange={(event) => setLabels((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
-                placeholder="prod"
-                className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
-              />
-            </label>
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 text-[12px]">
+                Label
+                <input
+                  value={labels[vendor.catalogId] ?? ""}
+                  onChange={(event) => setLabels((current) => ({ ...current, [vendor.catalogId]: event.target.value }))}
+                  placeholder="prod"
+                  aria-describedby={`mcp-label-hint-${vendor.catalogId}`}
+                  className="border border-[var(--border-1)] bg-[var(--panel)] px-2 py-1 font-mono text-xs"
+                />
+              </label>
+              <span id={`mcp-label-hint-${vendor.catalogId}`} className="text-[12px] text-[var(--muted-foreground-2)]">
+                Workspace members can see this label when the connection is visible to the workspace.
+              </span>
+            </div>
             <label className="flex flex-col gap-1 text-[12px]">
               Visibility
               <select
