@@ -77,6 +77,8 @@ describe("CuratedMcpConnections", () => {
     const card = document.getElementById(`mcp-preset-${catalogId}`)!;
     expect(within(card).queryByRole("button", { name: "Connect with OAuth" })).toBeNull();
     expect(writes).toEqual([]);
+    expect(within(card).getByLabelText("Label").getAttribute("aria-describedby")).toBe(`mcp-label-hint-${catalogId}`);
+    expect(within(card).getByText("Workspace members can see this label when the connection is visible to the workspace.")).toBeTruthy();
     fireEvent.change(within(card).getByLabelText("Label"), { target: { value: "review" } });
     fireEvent.change(within(card).getByLabelText("Bearer token"), { target: { value: "restricted-fixture-token" } });
     fireEvent.click(within(card).getByRole("button", { name: "Save bearer token" }));

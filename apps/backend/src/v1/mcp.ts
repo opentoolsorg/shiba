@@ -260,7 +260,11 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
     try { const result = await discoverExternalMcpServer(ctx.env, server); return response({ ok: true, schemaVersion: result.schemaVersion, tools: result.tools }); }
     catch (error) { return safeError(error); }
   }
-  if (action === "tools" && ctx.request.method === "GET") return response({ ok: true, tools: await listExternalMcpTools(ctx.env, id), access: await listExternalMcpAccess(ctx.env, server.orgId, id) });
+  if (action === "tools" && ctx.request.method === "GET") {
+    const access = await listExternalMcpAccess(ctx.env, server.orgId, id);
+    return response({ ok: true, tools: await listExternalMcpTools(ctx.env, id),
+      access: canManage ? access : access.filter((grant) => grant.principal === ctx.principal.principal) });
+  }
 
   const toolRoute = action.match(/^tools\/([^/]+)\/(review|enable|disable|grant)$/);
   if (toolRoute && ctx.request.method === "POST") {
