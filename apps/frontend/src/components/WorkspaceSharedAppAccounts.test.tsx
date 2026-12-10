@@ -40,6 +40,12 @@ function fixture() {
     }
     if (url.pathname.endsWith("/reconcile")) { connections = [account()]; return Response.json({ ok: true, workspaceId, connection: connections[0] }); }
     if (url.pathname.endsWith("/disconnect")) { connections = [account(workspaceA, { state: "revoked", upstreamReady: false, version: 3 })]; return Response.json({ ok: true, workspaceId, connection: connections[0] }); }
+    if (url.pathname.endsWith("/test")) {
+      if (actor !== owner) return Response.json({ error: "workspace_manager_required" }, { status: 403 });
+      const result = { ok: true, status: "passed", checkedAt: Date.now(), detail: "OpenConnector confirmed the hubspot account is active just now. No action was run in hubspot." };
+      connections = [account(workspaceA, { health: "healthy", healthCheckedAt: result.checkedAt, healthDetail: result.detail })];
+      return Response.json({ ...result, workspaceId: workspace, connection: connections[0] });
+    }
     if (url.pathname.endsWith("/connections")) return Response.json({ ok: true, workspaceId: workspace, canManage: actor === owner, connections: actor === owner ? connections : connections.filter(() => grants.some((grant) => grant.actorId === actor && grant.state === "active")) });
     if (url.pathname.endsWith("/grants")) {
       if (actor !== owner) return Response.json({ error: "manager_required" }, { status: 403 });
@@ -61,7 +67,7 @@ function fixture() {
   });
   const workspaceId = workspaceA;
   vi.stubGlobal("fetch", fetcher);
-  return { calls, fetcher, actor: (value: string) => { actor = value; }, remove: () => { removed = true; }, seed: () => { connections = [account()]; } };
+  return { calls, fetcher, actor: (value: string) => { actor = value; }, remove: () => { removed = true; }, seed: (overrides: Record<string, unknown> = {}) => { connections = [account(workspaceA, overrides)]; } };
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -154,6 +160,36 @@ describe("workspace-shared app fixture flows", () => {
     expect(f.calls.filter((call) => call.path.endsWith("/execute"))).toHaveLength(1);
     expect(f.calls.every((call) => call.workspace === workspaceA)).toBe(true);
     expect(f.calls.every((call) => call.path.startsWith("/api/workspace-integrations/") || call.path === "/api/custom-agents" || call.path.startsWith("/api/skills/library"))).toBe(true);
+  });
+
+  it("lets an owner run a live check of a shared account and shows the stored result", async () => {
+    const f = fixture(); f.seed();
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    await screen.findByText("Shared CRM fixture");
+    expect(screen.getByText("Not checked yet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check shared hubspot account" }));
+    await screen.findByText("Connection works");
+    expect(screen.getByText(/No action was run in hubspot/)).toBeTruthy();
+    expect(screen.getByText("checked just now")).toBeTruthy();
+    expect(f.calls.filter((call) => call.path.endsWith("/test"))).toEqual([
+      { path: "/api/workspace-integrations/connections/shared-hubspot/test", method: "POST", body: {}, workspace: workspaceA },
+    ]);
+  });
+
+  it("shows a stale pass as a prompt to check again", async () => {
+    const f = fixture(); f.seed({ health: "unknown", healthCheckedAt: Date.now() - 26 * 3_600_000, healthDetail: "Old pass" });
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    expect(await screen.findByText(/Last pass is over a day old/)).toBeTruthy();
+    expect(screen.getByText("checked 1 d ago")).toBeTruthy();
+    expect(screen.queryByText("Connection works")).toBeNull();
+  });
+
+  it("shows a pass that lost live readiness as a failed check", async () => {
+    const f = fixture(); f.seed({ health: "error", upstreamReady: false, healthCheckedAt: Date.now() - 60_000, healthDetail: "The integration service does not currently report this account as ready." });
+    render(<WorkspaceConnectorsPanel bindingInputs={bindings} workspaceId={workspaceA} actorId={owner} workspaceRole="owner" />);
+    expect(await screen.findByText("Check failed")).toBeTruthy();
+    expect(screen.getByText(/does not currently report this account as ready/)).toBeTruthy();
+    expect(screen.queryByText("Connection works")).toBeNull();
   });
 
   it("mounts the team integrations branch without personal hooks and clears rows when access is revoked", async () => {
