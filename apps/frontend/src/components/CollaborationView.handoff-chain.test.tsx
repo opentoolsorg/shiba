@@ -48,15 +48,15 @@ it("shows each handoff's chain as people and employees in the order they were se
     "1. Ana (person) → Scout (employee) · active",
     "2. Maya (person) → Writer (employee) · active",
   ]);
-  expect(screen.getAllByText("2 handoffs left in this chain · a person sends each handoff").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("2 handoffs left in this room task · a person sends each handoff").length).toBeGreaterThan(0);
 });
 
-it("offers a continuation by who it involves and how many handoffs are left, never by the handoff id", async () => {
+it("offers a continuation by who it involves and who sent each hop and how many handoffs are left, never by the handoff id", async () => {
   await openWork();
   fireEvent.change(screen.getByLabelText("Task ID"), { target: { value: "Review" } });
   const parent = screen.getByLabelText("Parent handoff") as HTMLSelectElement;
   const labels = [...parent.options].map((option) => option.textContent);
-  expect(labels).toContain("Continue Ana → Scout → Writer · 2 handoffs left");
+  expect(labels).toContain("Continue Ana → Scout, Maya → Writer · 2 handoffs left in this room task");
   expect(labels.join("|")).not.toMatch(/00001111|00002222/);
 });
 

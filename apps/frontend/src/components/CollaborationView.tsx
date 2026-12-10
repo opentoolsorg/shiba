@@ -2470,13 +2470,14 @@ function ScopedCollaborationView({
                               return (
                                 <div className="mt-1 text-[var(--ink-2)]">
                                   <ol aria-label="Handoff chain" className="flex flex-col gap-0.5">
+                                    {chain.earlierHopsHidden && <li className="text-[var(--ink-2)]">Earlier handoffs are not shown</li>}
                                     {chain.hops.map((hop, index) => (
                                       <li key={hop.handoffId} className="break-words">
                                         {index + 1}. {hop.from.name} ({hop.from.kind}) → {hop.to.name} ({hop.to.kind}) · {hop.status}
                                       </li>
                                     ))}
                                   </ol>
-                                  <p className="mt-0.5">{handoffsLeftLabel(chain.left)} in this chain · a person sends each handoff</p>
+                                  <p className="mt-0.5">{handoffsLeftLabel(chain.left)} · a person sends each handoff</p>
                                 </div>
                               );
                             })()}

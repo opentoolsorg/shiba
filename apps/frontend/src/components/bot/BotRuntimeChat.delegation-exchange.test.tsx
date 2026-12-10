@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange } from "@shiba/shared";
 import { BotRuntimeChat } from "./BotRuntimeChat";
+import { DelegationExchangeCard } from "./DelegationExchangeCard";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -37,6 +38,7 @@ function stubFetch(exchangeResponse: () => Response) {
   return calls;
 }
 
+const cardStatus = () => within(screen.getByLabelText("Employee delegation activity")).getByRole("status");
 const mount = () => render(<BotRuntimeChat agentId="agent-1" workspaceId={workspaceId} conversationId="thread-1" employee={{ id: "agent-1", name: "Workspace Chief" }} employeeNames={{ "child-1": "Research Analyst" }} />);
 
 describe("BotRuntimeChat delegation exchange", () => {
@@ -88,6 +90,120 @@ describe("BotRuntimeChat delegation exchange", () => {
     expect(screen.queryByText("Research Analyst answered")).toBeNull();
   });
 
+  it("shows nothing from an unavailable exchange: no section, body, task or ids", async () => {
+    stubFetch(() => Response.json({ ok: false, error: "not_found", task: "SECRET-TASK", childConversationId: "SECRET-CHILD" }, { status: 404 }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    await screen.findByText("This exchange isn't available to you.");
+    expect(screen.queryByLabelText(/^Exchange between/)).toBeNull();
+    const card = screen.getByLabelText("Employee delegation activity");
+    expect(card.textContent).not.toContain("SECRET");
+    expect(card.textContent).not.toContain(delegation.childConversationId);
+    expect(cardStatus().textContent).toBe("This exchange isn't available to you.");
+  });
+
+  it("treats a 403 as a failed read, with no status code or body shown", async () => {
+    stubFetch(() => Response.json({ error: "forbidden", detail: "SECRET-DETAIL" }, { status: 403 }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("The exchange couldn't be loaded. Try again.");
+    expect(screen.getByLabelText("Employee delegation activity").textContent).not.toMatch(/403|SECRET/);
+    expect(screen.queryByLabelText(/^Exchange between/)).toBeNull();
+  });
+
+  it("prefers the names the server returns and marks an archived target", async () => {
+    stubFetch(() => Response.json({ ...exchange, delegation: { ...exchange.delegation, asker: { employeeId: "agent-1", name: "Chief of Staff" }, target: { employeeId: "child-1", name: "Retired Analyst", archived: true } } }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    const section = await screen.findByLabelText("Exchange between Chief of Staff and Retired Analyst (archived)");
+    expect(section.textContent).toContain("Chief of Staff asked");
+    expect(section.textContent).toContain("Retired Analyst (archived) answered");
+    expect(screen.getByLabelText("Employee delegation activity").textContent).toContain("Chief of Staff asked Retired Analyst (archived)");
+  });
+
+  it("points the toggle at the open exchange and announces loading through a live region that is already mounted", async () => {
+    let release: (response: Response) => void = () => undefined;
+    stubFetch(() => { throw new Error("unused"); });
+    const calls = vi.mocked(fetch);
+    calls.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/runtime/state")) return Response.json({ conversationId: "thread-1", messages: [], memories: [], executions: [], delegations: [delegation] });
+      return new Promise<Response>((resolve) => { release = resolve; });
+    });
+    mount();
+    const toggle = await screen.findByRole("button", { name: "Open exchange" });
+    const status = cardStatus();
+    expect(status.textContent).toBe("");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(cardStatus()).toBe(status));
+    expect(status.textContent).toBe("Loading exchange…");
+    release(Response.json(exchange));
+    const section = await screen.findByLabelText("Exchange between Workspace Chief and Research Analyst");
+    expect(screen.getByRole("button", { name: "Close exchange" }).getAttribute("aria-controls")).toBe(section.id);
+  });
+
+  it("stays closed when the exchange arrives after the person closed it", async () => {
+    let release: (response: Response) => void = () => undefined;
+    stubFetch(() => { throw new Error("unused"); });
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/runtime/state")) return Response.json({ conversationId: "thread-1", messages: [], memories: [], executions: [], delegations: [delegation] });
+      return new Promise<Response>((resolve) => { release = resolve; });
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close exchange" }));
+    release(Response.json(exchange));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByLabelText(/^Exchange between/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Open exchange" })).toBeTruthy();
+  });
+
+  it("shows the newest answer when an earlier open resolves after a later one (open, close, open)", async () => {
+    const pending: Array<(response: Response) => void> = [];
+    stubFetch(() => { throw new Error("unused"); });
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/runtime/state")) return Response.json({ conversationId: "thread-1", messages: [], memories: [], executions: [], delegations: [delegation] });
+      return new Promise<Response>((resolve) => { pending.push(resolve); });
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close exchange" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open exchange" }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    const newer = { ...exchange, messages: [{ id: "m9", role: "assistant" as const, content: "NEWER ANSWER", createdAt: 9 }] };
+    const older = { ...exchange, messages: [{ id: "m8", role: "assistant" as const, content: "OLDER ANSWER", createdAt: 8 }] };
+    pending[1]?.(Response.json(newer));
+    await screen.findByText("NEWER ANSWER");
+    pending[0]?.(Response.json(older));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("OLDER ANSWER")).toBeNull();
+    expect(screen.getByText("NEWER ANSWER")).toBeTruthy();
+  });
+
+  it.each([
+    ["conversation", { conversationId: "thread-2" }],
+    ["workspace", { workspaceId: `ws_${"c".repeat(24)}` }],
+    ["employee", { agentId: "agent-2", employee: { id: "agent-2", name: "Other Chief" } }],
+  ])("closes the card and drops a pending read when the %s changes", async (_label, change) => {
+    let release: (response: Response) => void = () => undefined;
+    stubFetch(() => { throw new Error("unused"); });
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/runtime/state")) return Response.json({ conversationId: "thread-1", messages: [], memories: [], executions: [], delegations: [delegation] });
+      return new Promise<Response>((resolve) => { release = resolve; });
+    });
+    const props = { agentId: "agent-1", workspaceId, conversationId: "thread-1", employee: { id: "agent-1", name: "Workspace Chief" }, employeeNames: { "child-1": "Research Analyst" } };
+    const view = render(<BotRuntimeChat {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
+    await waitFor(() => expect(cardStatus().textContent).toBe("Loading exchange…"));
+    view.rerender(<BotRuntimeChat {...props} {...change} />);
+    release(Response.json(exchange));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByLabelText(/^Exchange between/)).toBeNull();
+    expect(screen.queryByText("Research Analyst answered")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close exchange" })).toBeNull();
+  });
+
   it("reports a failed read and lets the person try again", async () => {
     let attempts = 0;
     stubFetch(() => (++attempts === 1 ? Response.json({ error: "boom" }, { status: 500 }) : Response.json(exchange)));
@@ -104,5 +220,21 @@ describe("BotRuntimeChat delegation exchange", () => {
     mount();
     const activity = await screen.findByLabelText("Employee delegation activity");
     expect(activity.textContent).toContain("Conversation only: no tools inherited.");
+  });
+
+  it("closes a card that stays mounted and drops its pending read when the read context changes", async () => {
+    let release: (value: EmployeeRuntimeDelegationExchange | null) => void = () => undefined;
+    const first = vi.fn(() => new Promise<EmployeeRuntimeDelegationExchange | null>((resolve) => { release = resolve; }));
+    const second = vi.fn(async () => null);
+    const card = (readExchange: typeof first) => <ol><DelegationExchangeCard delegation={delegation} askerName="Workspace Chief" targetName="Research Analyst" readExchange={readExchange} /></ol>;
+    const view = render(card(first));
+    fireEvent.click(screen.getByRole("button", { name: "Open exchange" }));
+    expect(screen.getByRole("status").textContent).toBe("Loading exchange…");
+    view.rerender(card(second));
+    expect(screen.getByRole("button", { name: "Open exchange" })).toBeTruthy();
+    release(exchange);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByLabelText(/^Exchange between/)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 });

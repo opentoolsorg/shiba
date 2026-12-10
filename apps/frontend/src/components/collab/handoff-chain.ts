@@ -1,9 +1,12 @@
+import { MAX_HANDOFF_DEPTH } from "@shiba/shared";
+
 export interface ChainHandoff {
   handoffId: string;
   parentHandoffId: string | null;
   senderActorId: string;
   recipientActorId: string;
   status: "active" | "cancelled";
+  depth: number;
   currentRootBudget?: number;
 }
 
@@ -24,6 +27,7 @@ export interface ChainHop {
 export interface HandoffChain {
   hops: ChainHop[];
   left: number;
+  earlierHopsHidden: boolean;
 }
 
 function participant(members: readonly ChainMember[], actorId: string): ChainHop["from"] {
@@ -43,6 +47,7 @@ export function describeHandoffChain(handoffs: readonly ChainHandoff[], handoffI
     seen.add(current.handoffId);
     path.unshift(current);
   }
+  const first = path[0];
   const last = path.at(-1);
   return {
     hops: path.map((handoff) => ({
@@ -51,15 +56,16 @@ export function describeHandoffChain(handoffs: readonly ChainHandoff[], handoffI
       to: participant(members, handoff.recipientActorId),
       status: handoff.status,
     })),
-    left: Math.max(0, last?.currentRootBudget ?? 0),
+    left: last ? Math.max(0, Math.min(last.currentRootBudget ?? 0, MAX_HANDOFF_DEPTH - last.depth)) : 0,
+    earlierHopsHidden: !!first?.parentHandoffId,
   };
 }
 
 export function chainSummary(chain: HandoffChain): string {
-  const names = chain.hops.flatMap((hop, index) => index === 0 ? [hop.from.name, hop.to.name] : [hop.to.name]);
-  return names.join(" → ");
+  const hops = chain.hops.map((hop) => `${hop.from.name} → ${hop.to.name}`).join(", ");
+  return chain.earlierHopsHidden ? `… ${hops}` : hops;
 }
 
 export function handoffsLeftLabel(left: number): string {
-  return `${left} ${left === 1 ? "handoff" : "handoffs"} left`;
+  return `${left} ${left === 1 ? "handoff" : "handoffs"} left in this room task`;
 }

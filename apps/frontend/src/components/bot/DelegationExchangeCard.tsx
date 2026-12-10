@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MessagesSquare, Network } from "lucide-react";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange } from "@shiba/shared";
 import { QUIET_BUTTON } from "./BotPanel";
@@ -34,21 +34,33 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
   readExchange: (delegationId: string) => Promise<EmployeeRuntimeDelegationExchange | null>;
 }) {
   const [state, setState] = useState<ExchangeState>({ phase: "closed" });
+  const latestRequest = useRef(0);
+  const panelId = useId();
   const open = state.phase !== "closed";
   const result = preview(delegation.result);
-  const maxHops = state.phase === "ready" ? state.exchange.delegation.maxHops : null;
+  const exchangeDelegation = state.phase === "ready" ? state.exchange.delegation : null;
+  const maxHops = exchangeDelegation?.maxHops ?? null;
+  const asker = exchangeDelegation?.asker.name || askerName;
+  const target = exchangeDelegation ? `${exchangeDelegation.target.name || targetName}${exchangeDelegation.target.archived ? " (archived)" : ""}` : targetName;
+
+  useEffect(() => {
+    setState({ phase: "closed" });
+    return () => { latestRequest.current += 1; };
+  }, [readExchange]);
 
   const toggle = async () => {
     if (open) {
+      latestRequest.current += 1;
       setState({ phase: "closed" });
       return;
     }
+    const request = ++latestRequest.current;
     setState({ phase: "loading" });
     try {
       const exchange = await readExchange(delegation.id);
-      setState(exchange ? { phase: "ready", exchange } : { phase: "unavailable" });
+      if (request === latestRequest.current) setState(exchange ? { phase: "ready", exchange } : { phase: "unavailable" });
     } catch {
-      setState({ phase: "error" });
+      if (request === latestRequest.current) setState({ phase: "error" });
     }
   };
 
@@ -59,7 +71,7 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
           <Network className="size-3.5" aria-hidden="true" />
         </span>
         <p className="min-w-0 flex-1 text-xs text-[var(--fg)]">
-          <span className="font-medium">{askerName}</span> asked <span className="font-medium">{targetName}</span>
+          <span className="font-medium">{asker}</span> asked <span className="font-medium">{target}</span>
         </p>
         <span className={`rounded-full border px-2 py-0.5 font-mono text-[12px] ${tone(delegation.status)}`}>{delegation.status}</span>
       </div>
@@ -84,29 +96,29 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
       <button
         type="button"
         aria-expanded={open}
+        aria-controls={state.phase === "ready" ? panelId : undefined}
         onClick={() => void toggle()}
         className={`${QUIET_BUTTON} mt-1 inline-flex min-h-11 items-center gap-1.5 border border-[var(--border-1)] bg-[var(--card)] text-xs text-[var(--fg)]`}
       >
         <MessagesSquare className="size-3.5" aria-hidden="true" />
         {open ? "Close exchange" : "Open exchange"}
       </button>
-      {open ? (
-        <section aria-label={`Exchange between ${askerName} and ${targetName}`} className="mt-2 border-t border-[var(--border-1)] pt-2 text-[12px]">
-          {state.phase === "loading" ? <p role="status" className="text-[var(--muted-foreground-2)]">Loading exchange…</p> : null}
-          {state.phase === "unavailable" ? <p role="status" className="text-[var(--muted-foreground-2)]">This exchange isn't available to you.</p> : null}
-          {state.phase === "error" ? <p role="alert" className="text-[var(--destructive-fg)]">The exchange couldn't be loaded. Try again.</p> : null}
-          {state.phase === "ready" ? (
-            state.exchange.messages.length ? (
-              <ol className="flex flex-col gap-2">
-                {state.exchange.messages.map((message) => (
-                  <li key={message.id}>
-                    <p className="font-medium text-[var(--fg)]">{message.role === "user" ? `${askerName} asked` : `${targetName} answered`}</p>
-                    <p className="whitespace-pre-wrap break-words leading-relaxed text-[var(--muted-foreground-1)]">{message.content}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : <p className="text-[var(--muted-foreground-2)]">No messages were recorded for this exchange.</p>
-          ) : null}
+      <p role="status" className="mt-2 text-[12px] text-[var(--muted-foreground-2)]">
+        {state.phase === "loading" ? "Loading exchange…" : state.phase === "unavailable" ? "This exchange isn't available to you." : ""}
+      </p>
+      <p role="alert" className="text-[12px] text-[var(--destructive-fg)]">{state.phase === "error" ? "The exchange couldn't be loaded. Try again." : ""}</p>
+      {state.phase === "ready" ? (
+        <section id={panelId} aria-label={`Exchange between ${asker} and ${target}`} className="mt-2 border-t border-[var(--border-1)] pt-2 text-[12px]">
+          {state.exchange.messages.length ? (
+            <ol className="flex flex-col gap-2">
+              {state.exchange.messages.map((message) => (
+                <li key={message.id}>
+                  <p className="font-medium text-[var(--fg)]">{message.role === "user" ? `${asker} asked` : `${target} answered`}</p>
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-[var(--muted-foreground-1)]">{message.content}</p>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="text-[var(--muted-foreground-2)]">No messages were recorded for this exchange.</p>}
         </section>
       ) : null}
     </li>
