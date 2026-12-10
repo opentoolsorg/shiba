@@ -16,6 +16,7 @@ export const employeeRouteAuth: readonly Route[] = [
   { path: /^\/api\/v1\/employees\/([^/]+)\/runtime\/recover\/?$/, required: () => "manage", source: "path" },
   { path: /^\/api\/v1\/org-agents\/([^/]+)\/runtime\/recover\/?$/, required: () => "manage", source: "path" },
   { path: /^\/api\/v1\/org-agents\/([^/]+)\/runtime\/(chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|memory\/undo|cancel|clear)\/?$/, required: (method) => method === "GET" ? "view" : "chat", source: "path" },
+  { path: /^\/api\/v1\/org-agents\/([^/]+)(?:\/.*)?$/, required: settings, source: "path" },
   { path: /^\/api\/v1\/employees\/([^/]+)\/runtime\/(chat\/stream|chat|state|memory|memory\/search|memory\/update|memory\/delete|cancel|clear)\/?$/, required: (method) => method === "GET" ? "view" : "chat", source: "path" },
   { path: /^\/api\/custom-agents\/([^/]+)(?:\/.*)?$/, required: settings, source: "path" },
   { path: /^\/api\/v1\/employees\/([^/]+)(?:\/.*)?$/, required: settings, source: "path" },
