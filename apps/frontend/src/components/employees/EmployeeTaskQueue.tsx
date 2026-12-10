@@ -1,24 +1,9 @@
 import { useEffect, useState, type FormEvent, type JSX } from "react";
+import { canCancelBoardTask, employeeQueueTasks } from "../../employee-tasks";
 import type { TeamWorkItem } from "../../team-work-items";
 import type { WorkTaskPatch } from "../../work-mutations";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { FIELD, MUTED, PRIMARY } from "./employee-styles";
-
-const ACTIVE_QUEUE_STATUSES = new Set<TeamWorkItem["status"]>(["backlog", "todo", "queued", "in-progress", "running", "in-review", "needs-approval", "unknown"]);
-
-function actorMatchesEmployee(task: TeamWorkItem, employeeId: string): boolean {
-  const actorId = task.assigneeActorId ?? task.ownerId;
-  const normalized = actorId?.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
-  return task.assigneeKind === "agent" && normalized === employeeId;
-}
-
-export function employeeQueueTasks(tasks: readonly TeamWorkItem[], employeeId: string): TeamWorkItem[] {
-  return tasks
-    .filter((task) => actorMatchesEmployee(task, employeeId) && ACTIVE_QUEUE_STATUSES.has(task.status))
-    .sort((a, b) => (a.createdAt ?? a.updatedAt) - (b.createdAt ?? b.updatedAt) || a.id.localeCompare(b.id));
-}
-
-const canCancelBoardTask = (task: TeamWorkItem): boolean => task.id.startsWith("task_") && ACTIVE_QUEUE_STATUSES.has(task.status);
 
 export interface EmployeeTaskQueueProps {
   employee: CustomAgentWire;

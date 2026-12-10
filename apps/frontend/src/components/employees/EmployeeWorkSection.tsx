@@ -6,13 +6,16 @@ import type { WorkTaskPatch } from "../../work-mutations";
 import { formatTimeAgo, statusLabel } from "../../ui-helpers";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { EmployeeRoutines } from "../RoutinesView";
+import type { EmployeeStatus } from "../../agent-status";
 import { ACTION, MUTED } from "./employee-styles";
+import { EmployeeStatusChip } from "./EmployeeStatusChip";
 import { EmployeeTaskQueue } from "./EmployeeTaskQueue";
 
 export interface EmployeeWorkSectionProps {
   employee: CustomAgentWire;
   employees?: readonly CustomAgentWire[];
   workspaceId?: string;
+  status?: EmployeeStatus;
   /** Archived employees queue nothing new; their open work can still move to an active employee. */
   readOnly?: boolean;
   threads?: readonly WebThread[];
@@ -31,7 +34,7 @@ export interface EmployeeWorkSectionProps {
 }
 
 export function EmployeeWorkSection({
-  employee, employees = [], workspaceId, readOnly = false, threads, threadsLoading = false, threadsUnavailable = false, onOpenThread,
+  employee, employees = [], workspaceId, status, readOnly = false, threads, threadsLoading = false, threadsUnavailable = false, onOpenThread,
   sharedTasks = [], sharedTasksLoading = false, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs = [], onInspectRun, onOpenOutputs, onOpenMemory,
 }: EmployeeWorkSectionProps): JSX.Element {
   const actorKey = `agent:${employee.id}`;
@@ -45,6 +48,11 @@ export function EmployeeWorkSection({
     .slice(0, 5);
   const employeeThreads = threads ? agentThreads([...threads], employee.id) : [];
   return <div className="flex flex-col gap-5 text-sm">
+    {status ? <div>
+      <h3 className="text-xs font-medium">Status</h3>
+      <div className="mt-1"><EmployeeStatusChip status={status} /></div>
+      <p className={`mt-1 text-xs ${MUTED}`}>{workspaceId ? "Read from this workspace's shared tasks." : "Read from this employee's threads and runs."} It says what is in progress, not whether the employee is available.</p>
+    </div> : null}
     {onOpenThread ? <div>
       <h3 className="text-xs font-medium">Recent threads</h3>
       {threadsLoading ? <p className={`mt-1 text-xs ${MUTED}`}>Loading threads…</p>
