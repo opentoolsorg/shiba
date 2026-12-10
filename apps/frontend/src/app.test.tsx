@@ -2086,6 +2086,102 @@ describe("app Work and Threads routing", () => {
         return originalFetch(url, options);
       }));
     };
+    const workUrl = `/custom-agents/?employee=${employee.id}&section=work`;
+    const stubEmployeeEdit = (error?: string) => {
+      let saved = employee;
+      const write = vi.fn((options: RequestInit) => {
+        if (error) return Response.json({ error }, { status: 400 });
+        const { config } = JSON.parse(String(options.body)) as { config: typeof employee.config };
+        saved = { ...saved, config, version: saved.version + 1 };
+        return Response.json({ agent: saved });
+      });
+      const originalFetch = fetch;
+      localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        const path = String(url);
+        if (path === "/api/whoami") return Response.json({ agent: "owner@example.com", auth: "access" });
+        if (path === "/api/workspaces") return Response.json({ workspaces: [] });
+        if (path === `/api/custom-agents/${employee.id}` && options?.method === "PATCH") return write(options);
+        if (path.startsWith("/api/custom-agents")) return Response.json({ agents: [saved] });
+        return originalFetch(url, options);
+      }));
+      return write;
+    };
+    const openEmployeeEditor = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+      return await screen.findByRole("textbox", { name: "Name" }) as HTMLInputElement;
+    };
+    const currentAddress = () => window.location.pathname + window.location.search;
+    it("keeps the Work address while editing, returns to it with the saved version, and reloads it", async () => {
+      window.history.replaceState(null, "", workUrl);
+      const write = stubEmployeeEdit();
+      const view = render(<App />);
+      const input = await openEmployeeEditor();
+      expect(currentAddress()).toBe(workUrl);
+      fireEvent.change(input, { target: { value: "Updated Auditor" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await screen.findByRole("heading", { name: "Updated Auditor" });
+      expect(write).toHaveBeenCalledOnce();
+      expect(JSON.parse(String(write.mock.calls[0]?.[0].body)).expectedVersion).toBe(employee.version);
+      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+      expect(currentAddress()).toBe(workUrl);
+      view.unmount();
+      render(<App />);
+      await screen.findByRole("heading", { name: "Updated Auditor" });
+      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+    });
+    it("returns to the same section on Cancel and discards only the unsaved edit", async () => {
+      window.history.replaceState(null, "", workUrl);
+      const write = stubEmployeeEdit();
+      render(<App />);
+      const input = await openEmployeeEditor();
+      fireEvent.change(input, { target: { value: "Discard this name" } });
+      fireEvent.click(screen.getByRole("button", { name: /^Cancel$/ }));
+      await screen.findByRole("heading", { name: "Finance Auditor" });
+      expect(currentAddress()).toBe(workUrl);
+      expect(screen.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+      expect((await openEmployeeEditor()).value).toBe("Finance Auditor");
+      expect(write).not.toHaveBeenCalled();
+    });
+    it("keeps validation errors and the draft in the form at the same address", async () => {
+      window.history.replaceState(null, "", workUrl);
+      const write = stubEmployeeEdit("Choose an active reporting manager.");
+      render(<App />);
+      const input = await openEmployeeEditor();
+      fireEvent.change(input, { target: { value: "Draft Auditor" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await screen.findByText("Choose an active reporting manager.");
+      expect(input.value).toBe("Draft Auditor");
+      expect(currentAddress()).toBe(workUrl);
+      expect(write).toHaveBeenCalledOnce();
+    });
+    it("uses Back to dismiss the editor before going back to the roster", async () => {
+      window.history.replaceState(null, "", "/custom-agents/");
+      stubEmployeeEdit();
+      render(<App />);
+      fireEvent.click(await screen.findByRole("link", { name: "Open Finance Auditor" }));
+      fireEvent.click(await screen.findByRole("link", { name: "Work" }));
+      await openEmployeeEditor();
+      expect(currentAddress()).toBe(workUrl);
+      await act(async () => { window.history.back(); });
+      await screen.findByRole("heading", { name: "Finance Auditor" });
+      expect(currentAddress()).toBe(workUrl);
+      await act(async () => { window.history.back(); });
+      await screen.findByRole("link", { name: "Open Finance Auditor" });
+      expect(window.location.search).toBe("");
+    });
+    it("keeps the roster address during Hire and clears the cancelled hire draft", async () => {
+      window.history.replaceState(null, "", "/custom-agents/");
+      const write = stubEmployeeEdit();
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Unsaved hire" } });
+      expect(currentAddress()).toBe("/custom-agents/");
+      fireEvent.click(screen.getByRole("button", { name: "Back to Employees" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Hire employee" }));
+      expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
+      expect(write).not.toHaveBeenCalled();
+    });
     it("opens an employee workspace from the directory and Back returns", async () => {
       window.history.replaceState(null, "", "/custom-agents/");
       stub();

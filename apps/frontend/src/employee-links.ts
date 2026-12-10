@@ -97,10 +97,19 @@ export function resolveEmployeeLink(link: EmployeeLinkIntent, context: EmployeeL
 
 const linkKey = (link: EmployeeLink) => `${link.employeeId}|${link.workspaceId ?? ""}`;
 
+const EDIT_ENTRY = "shibaEmployeeEdit";
+const currentAddress = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+const readEditEntry = () => {
+  const entry: unknown = typeof window === "undefined" ? null : window.history.state?.[EDIT_ENTRY];
+  return typeof entry === "string" ? entry : null;
+};
+
 function writeLocation(path: string, mode: "push" | "replace") {
-  if (window.location.pathname + window.location.search + window.location.hash === path) return;
+  if (currentAddress() === path) return;
+  const state = { ...window.history.state };
+  delete state[EDIT_ENTRY];
   (mode === "push" ? window.history.pushState : window.history.replaceState)
-    .call(window.history, window.history.state, "", path);
+    .call(window.history, state, "", path);
 }
 
 /** The selector belongs to the Employees view; any other route ignores it. */
@@ -126,18 +135,38 @@ export function useEmployeeLinkRoute(
   personalAllowed = true,
 ) {
   const [link, setLink] = useState<EmployeeLinkIntent>(readCurrentLink);
+  const [editEntry, setEditEntry] = useState(readEditEntry);
+  const editKey = link && link !== "invalid" && typeof window !== "undefined"
+    ? JSON.stringify([actorId, currentAddress()]) : null;
+  const editing = Boolean(editKey && editKey === editEntry);
   const settled = useRef<string | null>(null);
   const requested = useRef<{ key: string; from: string } | null>(null);
   const reset = useCallback((next: EmployeeLinkIntent) => {
     settled.current = null;
     requested.current = null;
+    setEditEntry(null);
     setLink(next);
   }, []);
   useEffect(() => {
-    const onPop = () => reset(readCurrentLink());
+    const onPop = () => {
+      reset(readCurrentLink());
+      setEditEntry(readEditEntry());
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [reset]);
+
+  const startEdit = useCallback(() => {
+    if (!editKey || readEditEntry() === editKey) return;
+    window.history.pushState({ ...window.history.state, [EDIT_ENTRY]: editKey }, "", currentAddress());
+    setEditEntry(editKey);
+  }, [editKey]);
+
+  const finishEdit = useCallback(() => {
+    if (!editKey || readEditEntry() !== editKey) return false;
+    window.history.back();
+    return true;
+  }, [editKey]);
 
   const open = useCallback((employeeId: string) => {
     const next = { employeeId, workspaceId: directory.selectedWorkspaceId || null };
@@ -202,5 +231,5 @@ export function useEmployeeLinkRoute(
   }, [link, actorId, personalAllowed, directory.loading, directory.error, directory.verified, directory.workspaces,
     directory.selectedWorkspaceId, directory.selectWorkspace, close]);
 
-  return { link, open, close, clearIntent, selectSection, clearForWorkspaceSelection };
+  return { link, open, close, clearIntent, selectSection, clearForWorkspaceSelection, editing, startEdit, finishEdit };
 }
