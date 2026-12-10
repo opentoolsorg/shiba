@@ -13,7 +13,7 @@ import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 import { type JSX, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { EmployeeRole } from "../employee-templates";
-import type { TeamWorkItem, TeamWorkPriority } from "../team-work-items";
+import type { TeamWorkItem, TeamWorkPriority, TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskReviewDecision, WorkTaskPatch } from "../work-mutations";
 import { AgentAvatar } from "./AgentAvatar";
 import { TaskActivity } from "./TaskActivity";
@@ -31,6 +31,8 @@ export interface TaskDetailAgent {
 export interface TaskDetailPanelProps {
   task: TeamWorkItem;
   agents: readonly TaskDetailAgent[];
+  reviewers?: readonly TeamWorkReviewerCandidate[];
+  notice?: ReactNode;
   /** Candidate parents for "Inside"; the task itself is excluded. */
   tasks?: readonly TeamWorkItem[];
   onChange(patch: WorkTaskPatch): void;
@@ -62,7 +64,7 @@ function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskR
     }
     setBusy(false);
   };
-  const trimmed = reason.trim();
+  const trimmed = reason.replace(/\r\n?|\n/g, " ").trim();
   const buttonClass = `${viewButtonClass} flex-1 disabled:opacity-50 sm:flex-none`;
   const approveClass = `${primaryButtonClass} flex-1 sm:flex-none`;
   return (
@@ -181,6 +183,8 @@ function PropertyRow({
 export function TaskDetailPanel({
   task,
   agents,
+  reviewers = agents,
+  notice,
   tasks = [],
   onChange,
   onComment,
@@ -273,6 +277,7 @@ export function TaskDetailPanel({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+        {notice}
         <textarea
           aria-label="Task title"
           value={title}
@@ -354,13 +359,17 @@ export function TaskDetailPanel({
             <select
               id={id("reviewer")}
               value={task.reviewerId ?? ""}
-              onChange={(event) => onChange({ reviewerId: event.target.value || undefined })}
+              disabled={Boolean(task.reviewerId) && !canComplete}
+              onChange={(event) => onChange({ reviewerId: event.target.value || null })}
               className={fieldClass}
             >
               <option value="">None</option>
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
+              {task.reviewerId && !reviewers.some((candidate) => candidate.id === task.reviewerId) ? (
+                <option value={task.reviewerId}>Unavailable reviewer</option>
+              ) : null}
+              {reviewers.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
                 </option>
               ))}
             </select>

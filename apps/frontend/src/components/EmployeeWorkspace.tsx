@@ -54,7 +54,7 @@ function useActiveTools(employeeId: string, enabled: boolean): PolicyState {
           const active = grants.filter((grant) => grant.lifecycle === "active" && toolScopes.includes(grant.capabilityId));
           const native = active.filter((grant) => !isEmployeeMcpGrant(grant.capabilityId) && !grant.capabilityId.startsWith("mcp:shiba:integrations."));
           setResult({ employeeId, state: { status: "ready", mcp: { ...body, toolScopes, grants }, granted: active.length,
-            tools: native.map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}`) } });
+            tools: native.map((grant) => `${grant.capabilityId.replace(/^mcp:shiba:/, "")} · ${grant.resourceId}${body.levels?.some((item) => item.capabilityId === grant.capabilityId && item.level === "off") ? " · Off" : ""}`) } });
         } else setResult({ employeeId, state: { status: "failed" } });
       }).catch(() => { if (!controller.signal.aborted) setResult({ employeeId, state: { status: "failed" } }); });
     return () => controller.abort();

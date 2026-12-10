@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import type { WorkspaceIntegrationConnection, WorkspaceIntegrationGrantsResponse } from "@shiba/shared";
 import { saveWorkspaceAppGrant, workspaceAppGrants, workspaceAccessChanged } from "../workspace-integrations-client";
 
-const BUTTON = "min-h-11 border border-[var(--line)] bg-[var(--card)] px-3 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]";
-const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-[var(--input-line)] bg-[var(--paper)] px-3 text-sm";
+const BUTTON = "min-h-11 border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const FIELD = "mt-1 min-h-11 min-w-0 w-full border border-[var(--input-line)] bg-[var(--bg)] px-3 text-sm";
 
 export function WorkspaceAppGrantEditor({ workspaceId, connection, isCurrent, onClose, onChanged, onAccessLost }: {
   workspaceId: string; connection: WorkspaceIntegrationConnection; isCurrent: () => boolean;
@@ -57,16 +57,16 @@ export function WorkspaceAppGrantEditor({ workspaceId, connection, isCurrent, on
     } catch (cause) { fail(cause); }
     finally { if (active()) { pending.current = false; setBusy(false); } }
   };
-  return <section aria-label={`Workspace permissions for ${connection.providerKey}`} className="mt-4 border border-[var(--line)] bg-[var(--paper)] p-4">
+  return <section aria-label={`Workspace permissions for ${connection.providerKey}`} className="mt-4 border border-[var(--border-1)] bg-[var(--bg)] p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Exact employee permissions</h4><button type="button" className={BUTTON} onClick={onClose}>Close permissions</button></div>
-    <p className="mt-2 text-xs text-[var(--ink-2)]">Choose one saved employee version and one current workspace member. Their membership role controls authority; an employee job title grants none. No permissions are selected automatically for a new grant.</p>
+    <p className="mt-2 text-xs text-[var(--muted-foreground-2)]">Choose one saved employee version and one current workspace member. Their membership role controls authority; an employee job title grants none. No permissions are selected automatically for a new grant.</p>
     {loading ? <p role="status" className="mt-3 text-xs">Loading current grant candidates…</p> : null}
     {error && <p role="alert" className="mt-3 text-xs text-[var(--danger-fg)]">{error}</p>}{notice && <p role="status" className="mt-3 text-xs">{notice}</p>}
     {directory && <div className="mt-3 grid gap-3">
       <label className="text-xs">Employee<select className={FIELD} value={employeeId} disabled={busy} onChange={(event) => choose(event.target.value, actorId)}><option value="">Choose a saved employee</option>{directory.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · v{employee.version}</option>)}</select></label>
       <label className="text-xs">Workspace member<select className={FIELD} value={actorId} disabled={busy} onChange={(event) => choose(employeeId, event.target.value)}><option value="">Choose a current member</option>{directory.actors.map((actor) => <option key={actor.userId} value={actor.userId}>{actor.userId} · {actor.role} · grant v{actor.version}</option>)}</select></label>
-      <fieldset className="grid gap-2 border border-[var(--line)] p-3"><legend className="px-1 text-xs">Allowed use of this exact app account</legend>{([['discover', 'Discover available app actions'], ['execute', 'Request approved actions']] as const).map(([permission, label]) => <label key={permission} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={permissions.includes(permission)} disabled={busy || !employeeId || !actorId} onChange={(event) => setPermissions((previous) => event.target.checked ? [...previous.filter((item) => item !== permission), permission] : previous.filter((item) => item !== permission))} />{label}</label>)}</fieldset>
-      <p className="text-xs text-[var(--ink-2)]">Execute permission does not approve an action or its arguments. A human must review each external write separately. This form starts no model or employee run.</p>
+      <fieldset className="grid gap-2 border border-[var(--border-1)] p-3"><legend className="px-1 text-xs">Allowed use of this exact app account</legend>{([['discover', 'Discover available app actions'], ['execute', 'Request approved actions']] as const).map(([permission, label]) => <label key={permission} className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={permissions.includes(permission)} disabled={busy || !employeeId || !actorId} onChange={(event) => setPermissions((previous) => event.target.checked ? [...previous.filter((item) => item !== permission), permission] : previous.filter((item) => item !== permission))} />{label}</label>)}</fieldset>
+      <p className="text-xs text-[var(--muted-foreground-2)]">Execute permission does not approve an action or its arguments. A human must review each external write separately. This form starts no model or employee run.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={BUTTON} disabled={busy || !employeeId || !actorId || !permissions.length || Boolean(error)} onClick={() => { void save(permissions); }}>Save exact grant</button><button type="button" className={BUTTON} disabled={busy || !employeeId || !actorId} onClick={() => { void save([]); }}>Revoke selected grant</button></div>
     </div>}
   </section>;

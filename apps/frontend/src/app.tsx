@@ -5728,6 +5728,10 @@ export function App(): React.JSX.Element {
                     sharedTasks={sharedWork.tasks}
                     sharedTasksLoading={sharedWork.loading}
                     sharedTasksError={sharedWork.error ?? undefined}
+                    sharedTaskMutationError={sharedWork.mutationError ?? undefined}
+                    onDismissTaskMutationError={sharedWork.dismissError}
+                    onRetrySharedTasks={sharedWork.reload}
+                    workspaceHumanReviewers={sharedWork.reviewerCandidates}
                     onCreateTask={(title, patch) => sharedWork.create(title, patch)}
                     onUpdateTask={(id, patch) => {
                       void sharedWork.update(id, patch);

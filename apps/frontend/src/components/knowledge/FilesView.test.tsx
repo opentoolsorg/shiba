@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmHost } from "../ui/ConfirmDialog";
+import { injectTailwindUtilities, pointerClick, removeInjectedStyles } from "../ui/pointer-test-utils";
 import { FilesView } from "./FilesView";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); removeInjectedStyles(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function mockApi(failFirst = false) {
   const uploaded: Array<{ id: string; name: string; mime: string; size: number; version: number; folderId?: string | null; ingestion: { state: string } }> = [];
@@ -300,6 +301,19 @@ describe("FilesView", () => {
       expect(copyCalls(api)[0]![1]).toMatchObject({ method: "POST", headers: { "X-Shiba-Workspace": "ws_aaaaaaaaaaaaaaaaaaaaaaaa" } });
       expect(api.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
       expect(screen.getByText("notes.md", { selector: "span" })).toBeTruthy();
+    });
+
+    it("opens the confirmation from a real pointer sequence on the row menu", async () => {
+      const api = stubCopyApi();
+      render(<><FilesView /><ConfirmHost /></>);
+      await screen.findByText("notes.md", { selector: "span" });
+      await act(async () => { pointerClick(screen.getByRole("button", { name: "More actions for notes.md" })); });
+      const menu = await screen.findByRole("menu");
+      await injectTailwindUtilities(document.body.innerHTML);
+      expect(getComputedStyle(menu).pointerEvents).toBe("auto");
+      await act(async () => { pointerClick(screen.getByRole("menuitem", { name: "Copy to workspace" })); });
+      expect(await screen.findByRole("alertdialog")).toBeTruthy();
+      expect(copyCalls(api)).toHaveLength(0);
     });
 
     it("sends nothing when the confirmation is cancelled", async () => {

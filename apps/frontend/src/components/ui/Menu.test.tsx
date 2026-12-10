@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { injectTailwindUtilities, pointerClick, removeInjectedStyles } from "./pointer-test-utils";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./Menu";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); removeInjectedStyles(); });
 
 const press = async (key: string) => {
   await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key }); });
@@ -75,5 +76,26 @@ describe("Menu", () => {
     await act(async () => { screen.getByRole("menuitemradio", { name: "Video" }).focus(); });
     await press("Enter");
     expect(onCreate).toHaveBeenCalledWith("video", expect.anything());
+  });
+
+  it("selects with a real pointer sequence even when an ancestor disables pointer events", async () => {
+    const onSelect = vi.fn();
+    render(
+      <div className="pointer-events-none">
+        <Menu>
+          <MenuTrigger className="pointer-events-auto">Actions</MenuTrigger>
+          <MenuContent>
+            <MenuItem value="copy" onSelect={onSelect}>Copy</MenuItem>
+          </MenuContent>
+        </Menu>
+      </div>,
+    );
+    await act(async () => { pointerClick(screen.getByRole("button", { name: "Actions" })); });
+    const menu = screen.getByRole("menu");
+    await injectTailwindUtilities(document.body.innerHTML);
+    expect(getComputedStyle(menu).pointerEvents).toBe("auto");
+    await act(async () => { pointerClick(screen.getByRole("menuitem", { name: "Copy" })); });
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

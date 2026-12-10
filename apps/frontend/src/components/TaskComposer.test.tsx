@@ -1,10 +1,24 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { type ComposerDraft, createComposerDraft } from "../state/composer-draft";
 import { TaskComposer, type TaskComposerProps } from "./TaskComposer";
 
-afterEach(() => cleanup());
+const whoami = vi.hoisted(() => ({ agent: "ada@example.test" as string | undefined }));
+
+vi.mock("../live-status", () => ({
+  useWhoami: () => ({
+    state: whoami.agent === undefined ? { kind: "loading" } : { kind: "data", data: { agent: whoami.agent } },
+    reload: () => {},
+    inFlight: false,
+  }),
+}));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  whoami.agent = "ada@example.test";
+});
 
 function renderComposer(
   variant: "hero" | "docked",
@@ -28,6 +42,68 @@ function renderComposer(
 }
 
 describe("TaskComposer", () => {
+  it("pins a route without selecting it and shows it under Favorites after remount", () => {
+    const onDraftChange = vi.fn();
+    const id = "openai/gpt-5.3-codex";
+    const options = { modelSuggestions: [id, "custom/connection/gpt-5.3-codex"], onDraftChange };
+    const openPicker = () => fireEvent.click(screen.getByRole("button", { name: "Model: Auto" }));
+    renderComposer("docked", options);
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: `Favorite ${id}` }));
+    expect(onDraftChange).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("group", { name: "Favorites" })).getByRole("button", { name: id })).toBeTruthy();
+    cleanup();
+    renderComposer("docked", options);
+    openPicker();
+    const favorite = within(screen.getByRole("group", { name: "Favorites" }));
+    expect(favorite.getByRole("button", { name: `Favorite ${id}` }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(favorite.getByRole("button", { name: id }));
+    expect(onDraftChange).toHaveBeenCalledWith({ codingModel: id });
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: `Favorite ${id}` }));
+    expect(screen.queryByRole("group", { name: "Favorites" })).toBeNull();
+  });
+
+  it("keeps favorites per signed-in actor and disables the star until the actor is known", () => {
+    const id = "openai/gpt-5.3-codex";
+    const options = { modelSuggestions: [id] };
+    const openPicker = () => fireEvent.click(screen.getByRole("button", { name: "Model: Auto" }));
+    renderComposer("docked", options);
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: `Favorite ${id}` }));
+    expect(screen.getByRole("group", { name: "Favorites" })).toBeTruthy();
+    cleanup();
+    whoami.agent = "bo@example.test";
+    renderComposer("docked", options);
+    openPicker();
+    expect(screen.queryByRole("group", { name: "Favorites" })).toBeNull();
+    cleanup();
+    whoami.agent = undefined;
+    renderComposer("docked", options);
+    openPicker();
+    expect((screen.getByRole("button", { name: `Favorite ${id}` }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("honors search and current suggestions without giving unknown IDs capability badges", () => {
+    const id = "openai/gpt-5.3-codex";
+    const custom = "custom/connection/gpt-5.3-codex";
+    renderComposer("docked", { modelSuggestions: [id, custom] });
+    fireEvent.click(screen.getByRole("button", { name: "Model: Auto" }));
+    fireEvent.click(screen.getByRole("button", { name: `Favorite ${id}` }));
+    expect(screen.getByText("Image input")).toBeTruthy();
+    expect(screen.getByText("Reasoning")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search models" }), { target: { value: "custom" } });
+    expect(screen.queryByRole("group", { name: "Favorites" })).toBeNull();
+    expect(screen.getByRole("button", { name: custom })).toBeTruthy();
+    expect(screen.queryByText("Image input")).toBeNull();
+    expect(screen.queryByText("Reasoning")).toBeNull();
+    cleanup();
+    renderComposer("docked", { modelSuggestions: [custom] });
+    fireEvent.click(screen.getByRole("button", { name: "Model: Auto" }));
+    expect(screen.queryByRole("group", { name: "Favorites" })).toBeNull();
+    expect(screen.queryByRole("button", { name: id })).toBeNull();
+  });
+
   it("normalizes repository shorthand and keeps invalid input errors in the picker", () => {
     const change = vi.fn();
     renderComposer("hero", { onDraftChange: change });

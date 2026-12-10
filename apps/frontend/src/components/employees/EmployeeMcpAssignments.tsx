@@ -1,11 +1,11 @@
 import type { JSX, MouseEvent } from "react";
-import { employeeMcpAssignments, MCP_STATE_COPY, type McpAssignmentState, type McpPolicySnapshot } from "../../employee-mcp-assignments";
+import { employeeMcpAssignments, isNotOffered, MCP_STATE_COPY, type McpAssignmentState, type McpPolicySnapshot } from "../../employee-mcp-assignments";
 import { employeeToolPolicyHref, isPlainClick } from "../../employee-tool-policy-link";
 
 const MUTED = "text-[var(--muted-foreground-2)]";
 const ACTION = "inline-flex min-h-11 items-center justify-center rounded-button border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const STATE_LABEL: Record<McpAssignmentState, string> = { ready: "Ready", inactive: "Not in profile", stale: "Needs review", unavailable: "Unavailable" };
-const STATE_TONE: Record<McpAssignmentState, string> = { ready: "text-[var(--success-fg)]", inactive: "text-[var(--warning-fg)]", stale: "text-[var(--warning-fg)]", unavailable: "text-[var(--danger-fg)]" };
+const STATE_LABEL: Record<McpAssignmentState, string> = { ready: "Ready", inactive: "Not in profile", stale: "Needs review", unavailable: "Unavailable", server_unhealthy: "Server unhealthy", tool_unreviewed: "Tool unreviewed", off: "Off" };
+const STATE_TONE: Record<McpAssignmentState, string> = { ready: "text-[var(--success-fg)]", inactive: "text-[var(--warning-fg)]", stale: "text-[var(--warning-fg)]", unavailable: "text-[var(--danger-fg)]", server_unhealthy: "text-[var(--danger-fg)]", tool_unreviewed: "text-[var(--warning-fg)]", off: "text-[var(--muted-foreground-2)]" };
 
 export interface EmployeeMcpAssignmentsProps {
   employeeId: string;
@@ -32,7 +32,7 @@ export function EmployeeMcpAssignments({ employeeId, policy, onOpenToolPolicy }:
         </div>
         <dl className="mt-2 grid gap-2 sm:grid-cols-3">
           <div><dt className={MUTED}>Level</dt><dd>{assignment.level ? assignment.level === "Ask" ? "Ask · each call waits for exact-payload approval" : "Read · reads only" : "Unknown while unavailable"}</dd></div>
-          <div><dt className={MUTED}>Resource field</dt><dd className="break-all font-mono">{assignment.resourceArgument ?? (assignment.state === "unavailable" ? "Unknown while unavailable" : "Not bound to the current schema")}</dd></div>
+          <div><dt className={MUTED}>Resource field</dt><dd className="break-all font-mono">{assignment.resourceArgument ?? (isNotOffered(assignment.state) ? "Unknown while unavailable" : "Not bound to the current schema")}</dd></div>
           <div><dt className={MUTED}>Resources</dt><dd className="break-all font-mono">{assignment.resources.join(", ")}</dd></div>
         </dl>
         <p className={`mt-2 ${MUTED}`}>{MCP_STATE_COPY[assignment.state]}</p>
