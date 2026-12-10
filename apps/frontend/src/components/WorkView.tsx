@@ -197,13 +197,13 @@ function workShell(props: WorkViewProps, lists: PanelLists, card: JSX.Element, d
 }
 
 const STATUS_GROUPS = [
-  { id: "ready", name: "Ready", dotClass: "bg-[var(--muted-foreground-3)]" },
-  { id: "needs-approval", name: "Needs approval", dotClass: "bg-[var(--warning-fg)]" },
-  { id: "queued", name: "Queued", dotClass: "bg-[var(--muted-foreground-2)]" },
-  { id: "running", name: "Running", dotClass: "bg-[var(--primary)] animate-pulse-subtle" },
-  { id: "pr-open", name: "PR linked", dotClass: "bg-[var(--success)]" },
-  { id: "attention", name: "Needs attention", dotClass: "bg-[var(--destructive)]" },
-  { id: "done", name: "Completed", dotClass: "bg-[var(--muted-foreground-3)]" },
+  { id: "ready", name: "Ready", dotClass: "bg-(--muted-foreground-3)" },
+  { id: "needs-approval", name: "Needs approval", dotClass: "bg-(--warning-fg)" },
+  { id: "queued", name: "Queued", dotClass: "bg-(--muted-foreground-2)" },
+  { id: "running", name: "Running", dotClass: "bg-(--primary) animate-pulse-subtle" },
+  { id: "pr-open", name: "PR linked", dotClass: "bg-(--success)" },
+  { id: "attention", name: "Needs attention", dotClass: "bg-(--destructive)" },
+  { id: "done", name: "Completed", dotClass: "bg-(--muted-foreground-3)" },
 ] as const;
 
 /** One status mapping for Board and Timeline so cancelled, PR open and needs-provider read the same in both. */
@@ -314,8 +314,8 @@ interface PersonalWorkViewProps extends WorkViewProps {
 function TasksLoadFailed(): JSX.Element {
   return (
     <div role="alert" className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center">
-      <h3 className="text-sm font-bold text-[var(--fg)]">Tasks couldn't load</h3>
-      <p className="mt-1 max-w-sm break-words text-sm text-[var(--muted-foreground-1)]">
+      <h3 className="text-sm font-bold text-(--fg)">Tasks couldn't load</h3>
+      <p className="mt-1 max-w-sm wrap-break-word text-sm text-(--muted-foreground-1)">
         Reload the page to try again.
       </p>
     </div>
@@ -512,20 +512,20 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
 
   const taskRow = (task: WorkTask) => {
     return (
-      <div key={`${task.kind}-${task.id}`} className="border-b border-[var(--border-1)] last:border-b-0">
+      <div key={`${task.kind}-${task.id}`} className="border-b border-(--border-1) last:border-b-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => props.onOpenPeek(task)}
             aria-haspopup="dialog"
-            className="grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded px-3 py-2 text-left hover:bg-[var(--card-hover)] focus-visible:outline-2 focus-visible:outline-[var(--ring)] sm:flex"
+            className="grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded px-3 py-2 text-left hover:bg-(--card-hover) focus-visible:outline-2 focus-visible:outline-(--ring) sm:flex"
           >
             <WorkStatusIcon group={personalListGroup(task)} className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1 text-[13px] text-[var(--fg)] [overflow-wrap:anywhere]">{task.title}</span>
+            <span className="min-w-0 flex-1 text-[13px] text-(--fg) wrap-anywhere">{task.title}</span>
             <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-              {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-[var(--border-1)] px-2 py-0.5 text-[12px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
-              {task.repo ? <span className="min-w-0 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">{task.repo}</span> : null}
-              <span className="rounded-full bg-[var(--section)] px-2 py-0.5 text-[12px] text-[var(--muted-foreground-1)]">{task.stateLabel}</span>
+              {task.routine ? <span title={`Routine: ${task.routine.name}`} className="rounded border border-(--border-1) px-2 py-0.5 text-[12px]">Routine · {routineCadence(task.routine.schedule, task.routine.timezone)}</span> : null}
+              {task.repo ? <span className="min-w-0 text-xs text-(--muted) wrap-anywhere">{task.repo}</span> : null}
+              <span className="rounded-full bg-(--section) px-2 py-0.5 text-[12px] text-(--muted-foreground-1)">{task.stateLabel}</span>
             </span>
           </button>
           {task.group === "needs-approval" && task.rawStatus !== "needs-provider" && onReviewApproval ? (
@@ -554,7 +554,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   };
 
   const card = (
-    <div className="shiba-main-card h-full text-[var(--fg)]">
+    <div className="shiba-main-card h-full text-(--fg)">
       <WorkHeader
         crumbs={crumbs}
         countLabel={tasksLoadFailed ? undefined : `${openCount} open`}
@@ -570,21 +570,21 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
         newTaskDisabledReason={props.newTaskBlockedReason}
         activeView={activeView}
         onViewChange={setView}
-        className="border-b border-[var(--border-1)]"
+        className="border-b border-(--border-1)"
       />
-      {ambiguousRun && !selected ? <div role="status" className="border-b border-[var(--border-1)] px-4 py-2 text-xs">{ambiguityNotice}</div> : null}
-      {unavailable ? <div role="status" className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2 text-xs">
+      {ambiguousRun && !selected ? <div role="status" className="border-b border-(--border-1) px-4 py-2 text-xs">{ambiguityNotice}</div> : null}
+      {unavailable ? <div role="status" className="flex items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2 text-xs">
         <p>That item isn't available in this workspace. It may belong to another workspace or have been removed.</p>
         <button type="button" className={viewButtonClass} onClick={() => setUnavailable(false)}>Dismiss</button>
       </div> : null}
-      {props.selection.task && !selectionKnown ? <div role="status" className="flex items-center justify-between gap-3 border-b border-[var(--border-1)] px-4 py-2 text-xs">
+      {props.selection.task && !selectionKnown ? <div role="status" className="flex items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2 text-xs">
         <p>The selected item is not in the currently loaded work list.</p>
         <button type="button" className={viewButtonClass} onClick={props.onClosePeek}>Clear selection</button>
       </div> : null}
 
       {searchOpen ? (
-        <div className="px-4 py-2 border-b border-[var(--border-1)] flex items-center gap-2 shrink-0 bg-zinc-50/50 dark:bg-zinc-800/40">
-          <Search className="size-4 text-[var(--muted-foreground-3)] shrink-0" aria-hidden="true" />
+        <div className="px-4 py-2 border-b border-(--border-1) flex items-center gap-2 shrink-0 bg-zinc-50/50 dark:bg-zinc-800/40">
+          <Search className="size-4 text-(--muted-foreground-3) shrink-0" aria-hidden="true" />
           <input
             id="work-search"
             type="search"
@@ -593,7 +593,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             ref={focusSearch}
-            className="min-h-11 lg:min-h-8 w-full bg-transparent text-base sm:text-sm outline-none placeholder:text-[var(--muted-foreground-3)] text-[var(--fg)]"
+            className="min-h-11 lg:min-h-8 w-full bg-transparent text-base sm:text-sm outline-hidden placeholder:text-(--muted-foreground-3) text-(--fg)"
           />
           <button
             type="button"
@@ -602,14 +602,14 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
               setSearchOpen(false);
               setFilterQuery("");
             }}
-            className="size-11 lg:size-7 rounded-md flex items-center justify-center text-[var(--muted-foreground-3)] hover:text-[var(--muted-foreground-1)]"
+            className="size-11 lg:size-7 rounded-md flex items-center justify-center text-(--muted-foreground-3) hover:text-(--muted-foreground-1)"
           >
             <X className="size-4" />
           </button>
         </div>
       ) : null}
 
-      {props.routinesEnabled ? <div className="border-b border-[var(--border-1)] px-4 py-1 sm:py-2">
+      {props.routinesEnabled ? <div className="border-b border-(--border-1) px-4 py-1 sm:py-2">
         <SegmentedControlRoot aria-label="Tasks filter" value={showRoutines ? "routines" : "tasks"} onValueChange={(next) => setShowRoutines(next === "routines")}>
           <SegmentedControlSelection />
           <SegmentedControlItem value="tasks" className={viewButtonClass}>Tasks</SegmentedControlItem>
@@ -625,15 +625,15 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
           ) : tasks.length === 0 ? (
             <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center p-8 text-center select-none">
               <ListChecks
-                className="mb-2 h-8 w-8 stroke-[1.5] text-[var(--muted-foreground-3)]"
+                className="mb-2 h-8 w-8 stroke-[1.5] text-(--muted-foreground-3)"
                 aria-hidden="true"
               />
-              <h3 className="text-sm font-bold text-[var(--fg)]">
+              <h3 className="text-sm font-bold text-(--fg)">
                 No tasks yet
               </h3>
               {onNewTask ? (
                 <>
-                  <p className="mt-1 text-sm text-[var(--muted-foreground-1)]">
+                  <p className="mt-1 text-sm text-(--muted-foreground-1)">
                     Each task starts its own thread.
                   </p>
                   <button type="button" onClick={onNewTask} className={`mt-3 ${viewButtonClass}`}>
@@ -653,7 +653,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
                       {grouped.length ? (
                         grouped.map(taskRow)
                       ) : (
-                        <p className="px-3 py-3 text-xs text-[var(--muted-foreground-3)]">
+                        <p className="px-3 py-3 text-xs text-(--muted-foreground-3)">
                           {group.id === "in_review" ? "Nothing waiting" : `No tasks in ${group.label}`}
                         </p>
                       )}
@@ -686,7 +686,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
             <TasksLoadFailed />
           ) : (
             <>
-              <p className="py-2 text-xs text-[var(--muted-foreground-2)]">Recorded activity dates, from creation to last update. Bars do not indicate scheduled duration or progress.</p>
+              <p className="py-2 text-xs text-(--muted-foreground-2)">Recorded activity dates, from creation to last update. Bars do not indicate scheduled duration or progress.</p>
               <WorkTimelineView
                 tasks={timelineTasks}
                 onOpen={handleOpenTask}
@@ -829,10 +829,10 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const selected = taskId ? all.find((task) => task.id === taskId) : undefined;
   const reviewers = [...workspaceHumanReviewers, ...agents];
   const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
-    <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--border-1)] px-3 text-sm text-[var(--destructive-fg)]">
-      <p role="alert" className="min-w-0 break-words py-2">{sharedTaskMutationError}</p>
+    <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-(--border-1) px-3 text-sm text-(--destructive-fg)">
+      <p role="alert" className="min-w-0 wrap-break-word py-2">{sharedTaskMutationError}</p>
       <button type="button" onClick={onDismissTaskMutationError} aria-label="Dismiss task error"
-        className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
+        className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-(--secondary) focus-visible:outline-2 focus-visible:outline-(--ring)">
         <X className="size-4" aria-hidden="true" />
       </button>
     </div>
@@ -854,7 +854,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const viewTitle = view.charAt(0).toUpperCase() + view.slice(1);
 
   const card = (
-    <div className="shiba-main-card h-full text-[var(--fg)]">
+    <div className="shiba-main-card h-full text-(--fg)">
       <WorkHeader
         crumbs={selected ? ["Workspace", "Work", viewTitle, selected.title || "Untitled task"] : ["Workspace", "Work", viewTitle]}
         countLabel={`${open.length} open`}
@@ -868,11 +868,11 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
         onNewTask={newTask}
         activeView={view}
         onViewChange={onViewChange}
-        className="border-b border-[var(--border-1)]"
+        className="border-b border-(--border-1)"
       />
       {searchOpen ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border-1)] bg-zinc-50/50 px-4 py-2 dark:bg-zinc-800/40">
-          <Search className="size-4 shrink-0 text-[var(--muted-foreground-3)]" aria-hidden="true" />
+        <div className="flex shrink-0 items-center gap-2 border-b border-(--border-1) bg-zinc-50/50 px-4 py-2 dark:bg-zinc-800/40">
+          <Search className="size-4 shrink-0 text-(--muted-foreground-3)" aria-hidden="true" />
           <input
             id="work-search"
             type="search"
@@ -881,7 +881,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             ref={focusSearch}
-            className="min-h-11 w-full bg-transparent text-base sm:text-sm text-[var(--fg)] outline-none placeholder:text-[var(--muted-foreground-3)] lg:min-h-8"
+            className="min-h-11 w-full bg-transparent text-base sm:text-sm text-(--fg) outline-hidden placeholder:text-(--muted-foreground-3) lg:min-h-8"
           />
           <button
             type="button"
@@ -890,7 +890,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
               setSearchOpen(false);
               setQuery("");
             }}
-            className="flex size-11 items-center justify-center rounded-md text-[var(--muted-foreground-3)] hover:text-[var(--muted-foreground-1)] lg:size-7"
+            className="flex size-11 items-center justify-center rounded-md text-(--muted-foreground-3) hover:text-(--muted-foreground-1) lg:size-7"
           >
             <X className="size-4" />
           </button>
@@ -898,8 +898,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       ) : null}
       {/* The list view renders its own loading and error states. */}
       {selected ? null : mutationNotice}
-      {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-[var(--destructive-fg)]">{sharedTasksError}</p> : null}
-      {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-[var(--muted-foreground-2)]">Loading work…</p> : null}
+      {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-(--destructive-fg)">{sharedTasksError}</p> : null}
+      {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {view === "list" ? (
             <section aria-label="List view" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -911,7 +911,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             null
           ) : view === "board" ? (
             <section aria-label="Board view" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              {onUpdateTask ? <p className="shrink-0 px-4 pt-2 text-xs text-[var(--muted-foreground-2)]">Moving a card changes planning status only; execution approval stays separate.</p> : null}
+              {onUpdateTask ? <p className="shrink-0 px-4 pt-2 text-xs text-(--muted-foreground-2)">Moving a card changes planning status only; execution approval stays separate.</p> : null}
               <WorkBoardView
                 agents={agents}
                 tasks={tasks}

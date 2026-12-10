@@ -3,10 +3,10 @@ import { ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTab } from "../ui/Tabs";
 
 export const QUIET_BUTTON =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-[var(--muted-foreground-2)] hover:bg-[var(--secondary)] hover:text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-(--muted-foreground-2) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 export const FIELD_CLASS =
-  "min-h-9 w-full border border-[var(--border-1)] bg-[var(--card)] px-2 text-xs text-[var(--fg)] placeholder:text-[var(--muted-foreground-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
+  "min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
 
 /**
  * One settings row that expands in place, like the profile drawer it mirrors.
@@ -30,15 +30,15 @@ export function Disclosure({ label, summary, id, open, onOpenChange, children }:
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenChange(!open)}
-        className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-(--secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
       >
-        <span className="shrink-0 text-xs font-medium text-[var(--muted-foreground-1)] transition-colors group-hover:text-[var(--fg)]">{label}</span>
+        <span className="shrink-0 text-xs font-medium text-(--muted-foreground-1) transition-colors group-hover:text-(--fg)">{label}</span>
         {summary && !open ? (
-          <span className="ml-auto min-w-0 flex-1 truncate text-right text-[12px] text-[var(--muted-foreground-2)]">{summary}</span>
+          <span className="ml-auto min-w-0 flex-1 truncate text-right text-[12px] text-(--muted-foreground-2)">{summary}</span>
         ) : null}
         <ChevronRight
           aria-hidden="true"
-          className={`ml-auto size-3.5 shrink-0 text-[var(--icon-muted)] motion-safe:transition-transform motion-safe:duration-150 ${open ? "rotate-90" : ""}`}
+          className={`ml-auto size-3.5 shrink-0 text-(--icon-muted) motion-safe:transition-transform motion-safe:duration-150 ${open ? "rotate-90" : ""}`}
         />
       </button>
       <div id={panelId} hidden={!open} className="px-2 pb-3 pt-1">
@@ -83,7 +83,7 @@ export function BotTabList({ active, onChange, children }: { active: BotPanelTab
           <TabsTab
             key={tab.id}
             value={tab.id}
-            className="min-h-11 rounded-md border-b-0 px-2.5 text-xs font-medium data-[selected]:shadow-[inset_0_-1px_0_var(--fg)]"
+            className="min-h-11 rounded-md border-b-0 px-2.5 text-xs font-medium data-selected:shadow-[inset_0_-1px_0_var(--fg)]"
           >
             {tab.label}
           </TabsTab>
@@ -102,7 +102,7 @@ export function BotNotice({ notice }: { notice: { tone: BotNoticeTone; text: str
   return (
     <p
       role={notice.tone === "err" ? "alert" : "status"}
-      className={`px-1 text-[12px] leading-relaxed ${notice.tone === "err" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}
+      className={`px-1 text-[12px] leading-relaxed ${notice.tone === "err" ? "text-(--destructive)" : "text-(--muted-foreground-2)"}`}
     >
       {notice.text}
     </p>
@@ -112,9 +112,9 @@ export function BotNotice({ notice }: { notice: { tone: BotNoticeTone; text: str
 /** A load or empty state that says which one it is, so an empty list is never a mystery. */
 export function BotSectionState({ tone = "info", children, retry }: { tone?: "info" | "error"; children: ReactNode; retry?: () => void }) {
   return (
-    <div className={`flex flex-wrap items-center gap-2 border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] ${tone === "error" ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}>
+    <div className={`flex flex-wrap items-center gap-2 border border-dashed border-(--border-1) px-3 py-4 text-[12px] ${tone === "error" ? "text-(--destructive)" : "text-(--muted-foreground-2)"}`}>
       <p role={tone === "error" ? "alert" : "status"} className="min-w-0 flex-1">{children}</p>
-      {retry ? <button type="button" onClick={retry} className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">Retry</button> : null}
+      {retry ? <button type="button" onClick={retry} className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">Retry</button> : null}
     </div>
   );
 }

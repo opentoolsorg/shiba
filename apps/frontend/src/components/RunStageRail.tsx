@@ -11,10 +11,10 @@ export interface RunStage {
 export type StageApproval = "approved" | "rejected" | "waiting";
 
 const DOT: Record<StageState, string> = {
-  done: "bg-[var(--success)]",
-  current: "bg-[var(--warning-fg)]",
-  upcoming: "bg-[var(--muted-foreground-3)]",
-  blocked: "bg-[var(--destructive)]",
+  done: "bg-(--success)",
+  current: "bg-(--warning-fg)",
+  upcoming: "bg-(--muted-foreground-3)",
+  blocked: "bg-(--destructive)",
 };
 
 /** Maps recorded approval and run status to the Request → Approval → Execution → Evidence rail. */
@@ -44,10 +44,10 @@ export function RunStageRail({ stages, className = "" }: { stages: readonly RunS
     <ol aria-label="Request progress" className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] ${className}`.trim()}>
       {stages.map((stage, index) => (
         <li key={stage.label} aria-current={stage.state === "current" ? "step" : undefined} className="flex items-center gap-1.5">
-          {index ? <span aria-hidden="true" className="text-[var(--muted-foreground-3)]">→</span> : null}
+          {index ? <span aria-hidden="true" className="text-(--muted-foreground-3)">→</span> : null}
           <span aria-hidden="true" className={`size-1.5 rounded-full ${DOT[stage.state]}`} />
           <span className="font-medium">{stage.label}</span>
-          <span className="text-[var(--muted-foreground-2)]">{stage.note}</span>
+          <span className="text-(--muted-foreground-2)">{stage.note}</span>
         </li>
       ))}
     </ol>

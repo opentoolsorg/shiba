@@ -94,13 +94,13 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
     <div className={`relative ${className}`.trim()}>
       <DialogTrigger
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-        className="relative flex min-h-11 min-w-11 items-center justify-center border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--panel-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--navy)]"
+        className="relative flex min-h-11 min-w-11 items-center justify-center border border-(--line) bg-(--card) text-(--ink) hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
       >
         <Bell className="size-4" strokeWidth={1.75} aria-hidden="true" />
         {unreadCount > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex size-4 items-center justify-center bg-[var(--navy)] font-mono text-[12px] font-bold text-[var(--paper-title-fg)]"
+            className="absolute -right-1 -top-1 flex size-4 items-center justify-center bg-(--navy) font-mono text-[12px] font-bold text-(--paper-title-fg)"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -112,26 +112,26 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           inline
           position="none"
           aria-label="Workspace notifications"
-          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-card"
+          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-(--line) bg-(--paper) text-(--ink) shadow-card"
         >
-          <header className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
-            <p className="font-mono text-[12px] text-[var(--ink-2)]">Notifications</p>
+          <header className="flex items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
+            <p className="font-mono text-[12px] text-(--ink-2)">Notifications</p>
             <DialogClose
               aria-label="Close notifications"
-              className="min-h-11 min-w-11 flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink)]"
+              className="min-h-11 min-w-11 flex items-center justify-center text-(--ink-2) hover:text-(--ink)"
             >
               <X className="size-4" aria-hidden="true" />
             </DialogClose>
           </header>
           {error ? (
-            <p role="alert" className="px-3 py-2 text-xs text-[var(--danger-fg)]">
+            <p role="alert" className="px-3 py-2 text-xs text-(--danger-fg)">
               {error}
             </p>
           ) : null}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
             <div className="flex gap-1" role="group" aria-label="Filter notifications">
               {[false, true].map((needsOnly) => (
-                <button key={String(needsOnly)} type="button" aria-pressed={needsYouOnly === needsOnly} onClick={() => setNeedsYouOnly(needsOnly)} className={`min-h-11 px-2 text-[12px] font-semibold uppercase ${needsYouOnly === needsOnly ? "text-[var(--ink)]" : "text-[var(--ink-2)]"}`}>
+                <button key={String(needsOnly)} type="button" aria-pressed={needsYouOnly === needsOnly} onClick={() => setNeedsYouOnly(needsOnly)} className={`min-h-11 px-2 text-[12px] font-semibold uppercase ${needsYouOnly === needsOnly ? "text-(--ink)" : "text-(--ink-2)"}`}>
                   {needsOnly ? "Needs you" : "All"}
                 </button>
               ))}
@@ -140,27 +140,27 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           </div>
           <ul className="max-h-80 overflow-y-auto">
             {loading && items.length === 0 ? (
-              <li className="px-3 py-4 text-xs text-[var(--ink-2)]">Loading…</li>
+              <li className="px-3 py-4 text-xs text-(--ink-2)">Loading…</li>
             ) : items.filter((item) => !needsYouOnly || item.kind === "needs_you" || item.kind === "approval" || item.kind === "ask_user").length === 0 ? (
-              <li className="px-3 py-4 text-xs text-[var(--ink-2)]">No notifications yet.</li>
+              <li className="px-3 py-4 text-xs text-(--ink-2)">No notifications yet.</li>
             ) : (
               items.filter((item) => !needsYouOnly || item.kind === "needs_you" || item.kind === "approval" || item.kind === "ask_user").map((item) => (
-                <li key={item.notificationId} className="border-b border-[var(--line)] last:border-b-0">
+                <li key={item.notificationId} className="border-b border-(--line) last:border-b-0">
                   <div className="px-3 py-3">
-                    <button type="button" onClick={() => void markRead(item.notificationId)} className={`w-full text-left hover:bg-[var(--panel-2)] ${item.readAt == null ? "bg-[color-mix(in_oklch,var(--panel-2)_60%,transparent)]" : ""}`}>
+                    <button type="button" onClick={() => void markRead(item.notificationId)} className={`w-full text-left hover:bg-(--panel-2) ${item.readAt == null ? "bg-[color-mix(in_oklch,var(--panel-2)_60%,transparent)]" : ""}`}>
 
                     <div className="flex items-start gap-2">
                       {item.readAt == null ? (
-                        <span aria-hidden="true" className="mt-1 size-1.5 shrink-0 rounded-full bg-[var(--navy)]" />
+                        <span aria-hidden="true" className="mt-1 size-1.5 shrink-0 rounded-full bg-(--navy)" />
                       ) : (
                         <span aria-hidden="true" className="mt-1 size-1.5 shrink-0" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-[var(--ink)]">{item.title}</p>
+                        <p className="text-sm font-medium text-(--ink)">{item.title}</p>
                         {item.body ? (
-                          <p className="mt-0.5 line-clamp-2 text-xs text-[var(--ink-2)]">{item.body}</p>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-(--ink-2)">{item.body}</p>
                         ) : null}
-                        <p className="mt-1 font-mono text-[12px] text-[var(--ink-2)]">
+                        <p className="mt-1 font-mono text-[12px] text-(--ink-2)">
                           {new Date(item.createdAt).toLocaleString()}
                         </p>
                       </div>

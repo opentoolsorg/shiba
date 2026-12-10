@@ -56,7 +56,7 @@ export function GroupsSettings({ workspaceId }: { workspaceId?: string }): JSX.E
 
   if (!workspaceId)
     return (
-      <p className="text-sm text-[var(--muted-foreground-2)]">
+      <p className="text-sm text-(--muted-foreground-2)">
         Select a team workspace to manage groups.
       </p>
     );
@@ -67,7 +67,7 @@ export function GroupsSettings({ workspaceId }: { workspaceId?: string }): JSX.E
     <section className="flex flex-col gap-4">
       <form onSubmit={(e) => void onCreate(e)} className="flex gap-2">
         <input
-          className="h-9 flex-1 rounded-lg border border-[var(--border-1)] px-3 text-sm"
+          className="h-9 flex-1 rounded-lg border border-(--border-1) px-3 text-sm"
           placeholder="Group name"
           aria-label="Group name"
           value={name}
@@ -76,19 +76,19 @@ export function GroupsSettings({ workspaceId }: { workspaceId?: string }): JSX.E
         <button
           type="submit"
           disabled={busy}
-          className="h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-medium text-white disabled:opacity-50"
+          className="h-9 rounded-lg bg-(--primary) px-3 text-xs font-medium text-white disabled:opacity-50"
         >
           Create
         </button>
       </form>
-      <ul className="divide-y divide-[var(--border-1)] rounded-lg border border-[var(--border-1)]">
+      <ul className="divide-y divide-(--border-1) rounded-lg border border-(--border-1)">
         {groups.length === 0 ? (
-          <li className="p-4 text-sm text-[var(--muted-foreground-2)]">No groups yet.</li>
+          <li className="p-4 text-sm text-(--muted-foreground-2)">No groups yet.</li>
         ) : null}
         {groups.map((group) => (
           <li key={group.groupId} className="flex items-center justify-between px-4 py-3 text-sm">
             <span className="font-medium">{group.name}</span>
-            <span className="text-[var(--muted-foreground-2)]">{group.groupId}</span>
+            <span className="text-(--muted-foreground-2)">{group.groupId}</span>
           </li>
         ))}
       </ul>

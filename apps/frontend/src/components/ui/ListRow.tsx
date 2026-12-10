@@ -6,14 +6,14 @@ import type { JSX, MouseEventHandler, ReactNode } from "react";
  */
 export function ListGroup({ children, className = "", "aria-label": ariaLabel }: { children: ReactNode; className?: string; "aria-label"?: string }): JSX.Element {
   return (
-    <ul aria-label={ariaLabel} className={`min-w-0 divide-y divide-[var(--border-1)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-1)] bg-[var(--card)] ${className}`.trim()}>
+    <ul aria-label={ariaLabel} className={`min-w-0 divide-y divide-(--border-1) overflow-hidden rounded-(--radius-card) border border-(--border-1) bg-(--card) ${className}`.trim()}>
       {children}
     </ul>
   );
 }
 
 const ROW = "flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left";
-const INTERACTIVE = "transition-colors hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+const INTERACTIVE = "transition-colors hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
  * One row of a `ListGroup`: media, title, description, meta and actions slots.
@@ -45,12 +45,12 @@ export function ListRow({
 }): JSX.Element {
   const body = (
     <>
-      {media ? <span className="flex shrink-0 items-center text-[var(--icon-muted)]">{media}</span> : null}
+      {media ? <span className="flex shrink-0 items-center text-(--icon-muted)">{media}</span> : null}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-medium text-[var(--fg)]">{title}</span>
-        {description ? <span className="truncate text-[12px] leading-5 text-[var(--muted-foreground-2)]">{description}</span> : null}
+        <span className="truncate text-[13px] font-medium text-(--fg)">{title}</span>
+        {description ? <span className="truncate text-[12px] leading-5 text-(--muted-foreground-2)">{description}</span> : null}
       </span>
-      {meta ? <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted-foreground-2)]">{meta}</span> : null}
+      {meta ? <span className="shrink-0 text-[12px] tabular-nums text-(--muted-foreground-2)">{meta}</span> : null}
     </>
   );
   const current = selected ? "true" : undefined;
@@ -63,7 +63,7 @@ export function ListRow({
     main = <div className={ROW}>{body}</div>;
   }
   return (
-    <li data-selected={selected ? "" : undefined} className={`flex min-w-0 items-center ${selected ? "bg-[var(--secondary)]" : ""} ${className}`.replace(/\s+/g, " ").trim()}>
+    <li data-selected={selected ? "" : undefined} className={`flex min-w-0 items-center ${selected ? "bg-(--secondary)" : ""} ${className}`.replace(/\s+/g, " ").trim()}>
       {main}
       {actions ? <div className="flex shrink-0 items-center gap-1 pr-3">{actions}</div> : null}
     </li>

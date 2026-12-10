@@ -150,20 +150,20 @@ export const ERROR_FAMILY_STATUSES: ReadonlySet<string> = new Set([
 // Status chip classes — single source for app.tsx, WorkspacePanel, and any
 // future pane that renders run/session status pills.
 export const STATUS_CHIP_CLASSES: Record<string, string> = {
-  completed: "text-[var(--success-fg)] border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
-  ready: "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--card)]",
-  running: "text-[var(--text-link)] border-[var(--accent-border)]/30 bg-[var(--primary-soft)]",
-  pending: "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)]",
-  "waiting-approval": "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-[var(--warning-subtle)]",
-  error: "text-[var(--destructive)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)]",
-  aborted: "text-[var(--destructive)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)]",
-  cancelled: "text-[var(--destructive)] border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)]",
+  completed: "text-(--success-fg) border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
+  ready: "text-(--muted-foreground-2) border-(--border-1) bg-(--card)",
+  running: "text-(--text-link) border-(--accent-border)/30 bg-(--primary-soft)",
+  pending: "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle)",
+  "waiting-approval": "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning)_40%,transparent)] bg-(--warning-subtle)",
+  error: "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)",
+  aborted: "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)",
+  cancelled: "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)",
   // Amber, not error red: ambiguous outcome is not a known failure.
-  unknown: "text-[var(--warning-fg)] border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)]",
+  unknown: "text-(--warning-fg) border-[color-mix(in_oklch,var(--warning-fg)_30%,transparent)] bg-[color-mix(in_oklch,var(--warning-fg)_10%,transparent)]",
 };
 
 export function statusChipClass(status: string): string {
-  return STATUS_CHIP_CLASSES[status] ?? "text-[var(--muted-foreground-2)] border-[var(--border-1)] bg-[var(--card)]";
+  return STATUS_CHIP_CLASSES[status] ?? "text-(--muted-foreground-2) border-(--border-1) bg-(--card)";
 }
 
 // Diff output for completed live runs. The orchestrator surfaces the unified

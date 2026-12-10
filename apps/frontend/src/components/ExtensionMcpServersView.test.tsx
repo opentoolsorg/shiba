@@ -6,7 +6,7 @@ import { ExtensionMcpServersView } from "./ExtensionMcpServersView";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Extension MCP uses the canonical reviewed registry", () => {
-  it("uses normal HTTP and shows all eight presets without shadow fixtures or unsupported controls", async () => {
+  it("uses normal HTTP and shows all eight presets without shadow-sm fixtures or unsupported controls", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const path=String(input); calls.push(path);

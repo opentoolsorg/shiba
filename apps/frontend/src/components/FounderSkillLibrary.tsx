@@ -22,7 +22,7 @@ interface LibrarySkill {
   installedStatus?: "draft" | "review" | "active" | "disabled";
   installedVersion?: number;
 }
-const button = "min-h-11 border border-[var(--border-1)] rounded px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
+const button = "min-h-11 border border-(--border-1) rounded px-3 py-2 text-xs disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
 function librarySkill(value: unknown): value is LibrarySkill {
   if (!value || typeof value !== "object") return false;
   const row = value as LibrarySkill;
@@ -123,23 +123,23 @@ function FounderLibraryContent({ workspaceId, actorId, canManage, savedSkills, o
   };
 
   return (
-    <section aria-labelledby="founder-skill-library-heading" className="rounded-button border border-[var(--border-2)] bg-[var(--section)] p-4 flex flex-col gap-3">
+    <section aria-labelledby="founder-skill-library-heading" className="rounded-button border border-(--border-2) bg-(--section) p-4 flex flex-col gap-3">
       <div>
-        <h3 id="founder-skill-library-heading" className="text-sm font-semibold text-[var(--fg)]">Founder skill library</h3>
-        <p className="text-xs text-[var(--muted-foreground-2)] mt-1">Six setup templates. Install draft instructions and review current versions. Private review drafts never execute work. Workspace app action plans schedule one fixed action for separate human review and requester execution; they do not generate the template's full report or Slack digest. Audited scheduled reads and future Slack delivery use separate opt-in setup and consent.</p>
+        <h3 id="founder-skill-library-heading" className="text-sm font-semibold text-(--fg)">Founder skill library</h3>
+        <p className="text-xs text-(--muted-foreground-2) mt-1">Six setup templates. Install draft instructions and review current versions. Private review drafts never execute work. Workspace app action plans schedule one fixed action for separate human review and requester execution; they do not generate the template's full report or Slack digest. Audited scheduled reads and future Slack delivery use separate opt-in setup and consent.</p>
       </div>
-      {error ? <p role="alert" className="text-xs text-[var(--destructive)]">{error}</p> : null}
+      {error ? <p role="alert" className="text-xs text-(--destructive)">{error}</p> : null}
       {error && controller.current ? <button type="button" className={button} disabled={busyId !== null} onClick={() => { const signal = controller.current?.signal; if (signal) void load(signal); }}>Retry founder library</button> : null}
-      {notice ? <p role="status" className="text-xs text-[var(--text-link)]">{notice}</p> : null}
-      {skills === null ? <p className="text-xs text-[var(--muted-foreground-2)]">Loading library…</p> : (
+      {notice ? <p role="status" className="text-xs text-(--text-link)">{notice}</p> : null}
+      {skills === null ? <p className="text-xs text-(--muted-foreground-2)">Loading library…</p> : (
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {visibleSkills?.map((skill) => (
-            <li key={skill.id} className="rounded-button border border-[var(--border-1)] bg-[var(--card)] p-3 flex flex-col gap-2">
-              <span className="text-xs font-semibold text-[var(--fg)]">{skill.name}</span>
-              <p className="text-[12px] text-[var(--muted-foreground-2)] leading-relaxed flex-1">{skill.description}</p>
-              <p className="text-[12px] font-mono text-[var(--muted-foreground-2)]">Suggested cadence: {skill.schedule.label} · configure separately</p>
-              {skill.integrationCatalogIds.length ? <p className="text-[12px] text-[var(--muted-foreground-2)]">Required sources: {skill.integrationCatalogIds.join(", ")} · verify supported actions and connect separately</p> : null}
-              {skill.requiresSensitiveApproval ? <p className="text-[12px] text-[var(--warning-fg)]">Sensitive updates stay drafts until separately approved.</p> : null}
+            <li key={skill.id} className="rounded-button border border-(--border-1) bg-(--card) p-3 flex flex-col gap-2">
+              <span className="text-xs font-semibold text-(--fg)">{skill.name}</span>
+              <p className="text-[12px] text-(--muted-foreground-2) leading-relaxed flex-1">{skill.description}</p>
+              <p className="text-[12px] font-mono text-(--muted-foreground-2)">Suggested cadence: {skill.schedule.label} · configure separately</p>
+              {skill.integrationCatalogIds.length ? <p className="text-[12px] text-(--muted-foreground-2)">Required sources: {skill.integrationCatalogIds.join(", ")} · verify supported actions and connect separately</p> : null}
+              {skill.requiresSensitiveApproval ? <p className="text-[12px] text-(--warning-fg)">Sensitive updates stay drafts until separately approved.</p> : null}
               {skill.installed ? <p className="text-xs">Installed instructions: {skill.installedStatus ?? "review required"}{skill.installedVersion ? ` · v${skill.installedVersion}` : ""}</p> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={!canManage || busyId !== null || skill.installed} onClick={() => void install(skill.id)} className={button}>{skill.installed ? "Instructions installed" : "Install draft"}</button>

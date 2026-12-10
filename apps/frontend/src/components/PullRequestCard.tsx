@@ -108,7 +108,7 @@ export function PullRequestCard({
   };
 
   const panelClass =
-    "border border-[var(--border-1)] rounded-lg bg-[var(--bg)] p-4 flex flex-col gap-3";
+    "border border-(--border-1) rounded-lg bg-(--bg) p-4 flex flex-col gap-3";
 
   if (fetchState.kind === "loading") {
     return (
@@ -123,7 +123,7 @@ export function PullRequestCard({
       <section data-testid="pr-card" data-state="error" className={panelClass}>
         <LoadErrorState message={`Pull request status: ${fetchState.message}`} onRetry={load} />
         {fallbackPullUrl ? (
-          <a className="min-h-11 inline-flex items-center text-xs font-medium text-[var(--text-link)] underline break-all rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" href={fallbackPullUrl}>
+          <a className="min-h-11 inline-flex items-center text-xs font-medium text-(--text-link) underline break-all rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" href={fallbackPullUrl}>
             Open pull request (from run record)
           </a>
         ) : null}
@@ -138,9 +138,9 @@ export function PullRequestCard({
     if (!publishRequested && !fallbackPullUrl) return null;
     return (
       <section data-testid="pr-card" data-state="waiting" className={panelClass}>
-        <h3 className="text-sm font-semibold text-[var(--fg)]">Pull request</h3>
-        <p className="text-xs text-[var(--muted-foreground-2)] flex items-center gap-2">
-          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-[var(--text-link)]" aria-hidden="true" />
+        <h3 className="text-sm font-semibold text-(--fg)">Pull request</h3>
+        <p className="text-xs text-(--muted-foreground-2) flex items-center gap-2">
+          <LoaderCircle className="w-3.5 h-3.5 animate-spin text-(--text-link)" aria-hidden="true" />
           {publishRequested
             ? "Opening pull request after the coding run completes…"
             : "No pull request on this thread yet."}
@@ -154,8 +154,8 @@ export function PullRequestCard({
   return (
     <section data-testid="pr-card" data-state="ready" className={panelClass}>
       <div className="flex items-center justify-between gap-2">
-        <a className="min-h-11 inline-flex items-center text-sm font-medium text-[var(--fg)] underline underline-offset-4 break-words min-w-0 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" href={url}>{title}</a>
-        <span className="text-xs font-medium border border-[var(--border-1)] px-2 py-0.5 rounded-button shrink-0">
+        <a className="min-h-11 inline-flex items-center text-sm font-medium text-(--fg) underline underline-offset-4 wrap-break-word min-w-0 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" href={url}>{title}</a>
+        <span className="text-xs font-medium border border-(--border-1) px-2 py-0.5 rounded-button shrink-0">
           {status?.state ?? "linked"}
         </span>
       </div>
@@ -163,7 +163,7 @@ export function PullRequestCard({
         <button
           type="button"
           data-testid="pr-merge-request"
-          className="min-h-11 min-w-11 text-xs font-medium bg-[var(--secondary)] hover:bg-[var(--secondary-hover)] text-[var(--fg)] rounded-lg px-3 self-start disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+          className="min-h-11 min-w-11 text-xs font-medium bg-(--secondary) hover:bg-(--secondary-hover) text-(--fg) rounded-lg px-3 self-start disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
           disabled={mergePending}
           onClick={requestMerge}
         >
@@ -171,13 +171,13 @@ export function PullRequestCard({
         </button>
       ) : null}
       {status?.checks ? (
-        <ul className="text-[12px] font-mono text-[var(--muted-foreground-2)]">
+        <ul className="text-[12px] font-mono text-(--muted-foreground-2)">
           {status.checks.length === 0 ? <li>No checks reported</li> : status.checks.map((check) => (
             <li key={check.id}>{check.name}: {check.conclusion ?? check.status}</li>
           ))}
         </ul>
       ) : fetchState.notFound && fallbackPullUrl ? (
-        <p className="text-[12px] text-[var(--muted-foreground-2)]">
+        <p className="text-[12px] text-(--muted-foreground-2)">
           Live GitHub checks unavailable — link is from the run record.
         </p>
       ) : null}

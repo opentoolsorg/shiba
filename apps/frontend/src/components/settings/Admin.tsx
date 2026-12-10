@@ -52,13 +52,13 @@ export function AdminSettings({ onOpenTeam }: { onOpenTeam?: () => void }): JSX.
 
   return (
     <section className="flex flex-col gap-6 text-sm">
-      <p className="text-xs text-[var(--muted-foreground-2)]">A read-only view of workspaces and database table sizes.</p>
+      <p className="text-xs text-(--muted-foreground-2)">A read-only view of workspaces and database table sizes.</p>
       <AdminTable
         title="Workspaces"
         columns={["Name", "Members"]}
         empty="No workspaces reported."
         rows={workspaces.map((row) => ({ key: row.workspaceId, cells: [row.name, `${row.memberCount} members`] }))}
-        footer={onOpenTeam ? <button type="button" onClick={onOpenTeam} className="min-h-11 text-xs font-semibold text-[var(--text-link)]">Manage team →</button> : null}
+        footer={onOpenTeam ? <button type="button" onClick={onOpenTeam} className="min-h-11 text-xs font-semibold text-(--text-link)">Manage team →</button> : null}
       />
       <AdminTable
         title="D1 table sizes"
@@ -85,21 +85,21 @@ function AdminTable({
 }): JSX.Element {
   return (
     <div>
-      <h4 className="mb-2 text-xs font-bold text-[var(--muted-foreground-2)]">{title}</h4>
+      <h4 className="mb-2 text-xs font-bold text-(--muted-foreground-2)">{title}</h4>
       <Card>
-        <div className="flex justify-between border-b border-[var(--border-1)] px-4 py-2 text-[12px] font-semibold text-[var(--muted-foreground-2)]">
+        <div className="flex justify-between border-b border-(--border-1) px-4 py-2 text-[12px] font-semibold text-(--muted-foreground-2)">
           <span>{columns[0]}</span>
           <span>{columns[1]}</span>
         </div>
-        <ul className="divide-y divide-[var(--border-1)]">
+        <ul className="divide-y divide-(--border-1)">
           {rows.map((row) => (
             <li key={row.key} className="flex justify-between px-4 py-2">
               <span>{row.cells[0]}</span>
-              <span className="text-[var(--muted-foreground-2)]">{row.cells[1]}</span>
+              <span className="text-(--muted-foreground-2)">{row.cells[1]}</span>
             </li>
           ))}
         </ul>
-        {rows.length === 0 ? <p className="px-4 py-3 text-xs text-[var(--muted-foreground-2)]">{empty}</p> : null}
+        {rows.length === 0 ? <p className="px-4 py-3 text-xs text-(--muted-foreground-2)">{empty}</p> : null}
       </Card>
       {footer}
     </div>

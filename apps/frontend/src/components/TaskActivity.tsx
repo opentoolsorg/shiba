@@ -90,7 +90,7 @@ export function TaskActivity({
                   <span className="font-medium text-slate-900 dark:text-slate-100">{who}</span>
                   <When at={entry.at} />
                 </div>
-                <p className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">
+                <p className="whitespace-pre-wrap wrap-break-word text-sm text-slate-700 dark:text-slate-300">
                   {entry.text}
                 </p>
               </div>
@@ -99,7 +99,7 @@ export function TaskActivity({
             <li key={entry.id} className="relative mb-4 pl-5 text-sm last:mb-0">
               <span
                 aria-hidden="true"
-                className="absolute -left-[5px] top-1.5 size-2.5 rounded-full border-2 border-white bg-slate-400 dark:border-slate-900 dark:bg-slate-500"
+                className="absolute left-[-5px] top-1.5 size-2.5 rounded-full border-2 border-white bg-slate-400 dark:border-slate-900 dark:bg-slate-500"
               />
               <span className="font-medium text-slate-900 dark:text-slate-100">{who}</span>{" "}
               <span className="text-slate-600 dark:text-slate-300">{entry.text}</span>{" "}
@@ -128,12 +128,12 @@ export function TaskActivity({
               send();
             }
           }}
-          className="min-h-9 flex-1 resize-none rounded-lg border border-slate-200 bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700 dark:text-slate-100"
+          className="min-h-9 flex-1 resize-none rounded-lg border border-slate-200 bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-700 dark:text-slate-100"
         />
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
+          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
         >
           Comment
         </button>

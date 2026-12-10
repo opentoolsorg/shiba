@@ -64,9 +64,9 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const FOCUS_RING = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const QUIET = `inline-flex min-h-11 items-center justify-center border border-[var(--border-1)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg)] hover:bg-[var(--secondary)] disabled:opacity-40 ${FOCUS_RING}`;
-const PRIMARY = `inline-flex min-h-11 items-center justify-center bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-text)] hover:bg-[var(--primary-soft-hover)] disabled:opacity-40 ${FOCUS_RING}`;
+const FOCUS_RING = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const QUIET = `inline-flex min-h-11 items-center justify-center border border-(--border-1) bg-(--card) px-3 text-xs font-medium text-(--fg) hover:bg-(--secondary) disabled:opacity-40 ${FOCUS_RING}`;
+const PRIMARY = `inline-flex min-h-11 items-center justify-center bg-(--primary) px-3.5 text-xs font-semibold text-(--primary-text) hover:bg-(--primary-soft-hover) disabled:opacity-40 ${FOCUS_RING}`;
 
 export interface BotAvatarEditorProps {
   name: string;
@@ -100,12 +100,12 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
 
   return (
     <Dialog defaultOpen onOpenChange={(next) => { if (!next) onCancel(); }} dismissible={!busy}>
-      <DialogBackdrop className="bg-[var(--overlay)]" />
+      <DialogBackdrop className="bg-(--overlay)" />
       <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-none shadow-sheet">
         <DialogHeader className="px-4 py-3">
           <div className="min-w-0">
             <DialogTitle className="text-balance text-[15px] leading-tight">Edit avatar</DialogTitle>
-            <DialogDescription className="mt-1 text-pretty text-[12px] leading-snug [overflow-wrap:anywhere]">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
+            <DialogDescription className="mt-1 text-pretty text-[12px] leading-snug wrap-anywhere">Choose how {name || "this employee"} looks everywhere it appears.</DialogDescription>
           </div>
           <DialogClose className={QUIET} disabled={busy}>Cancel</DialogClose>
         </DialogHeader>
@@ -119,7 +119,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
               <span className="inline-flex max-w-full items-center px-3 py-1.5 text-xs font-semibold" style={{ background: pill.background, color: pill.color }}>
                 <span className="truncate">{name || "Untitled employee"}</span>
               </span>
-              <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
+              <p className="mt-2 text-[12px] leading-relaxed text-(--muted-foreground-2)">
                 {variantChoice ? ACC_LABEL[avatarVariant(variantChoice.variant)?.acc ?? "none"] ?? "Mark" : "Uploaded portrait"}
                 {" · "}
                 {AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) >= 0 ? `Shell ${AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) + 1} of ${AGENT_AVATAR_COATS.length}` : "Custom colour"}
@@ -130,7 +130,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
           <Tabs value={tab} onValueChange={(next) => { if (next) setTab(next as TabId); }}>
           <TabsList aria-label="Avatar sources" className="gap-1 pb-1">
             {TABS.map((entry) => (
-              <TabsTab key={entry.id} value={entry.id} className={`min-h-11 px-3 text-xs font-medium data-[selected]:bg-[var(--secondary)] ${FOCUS_RING}`}>
+              <TabsTab key={entry.id} value={entry.id} className={`min-h-11 px-3 text-xs font-medium data-selected:bg-(--secondary) ${FOCUS_RING}`}>
                 {entry.label}
               </TabsTab>
             ))}
@@ -146,7 +146,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     title={variant.label}
                     onClick={() => pickVariant(variant.id)}
-                    className={`flex min-h-11 items-center justify-center border p-1 ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
+                    className={`flex min-h-11 items-center justify-center border p-1 ${selected ? "border-(--accent-border) bg-(--secondary)" : "border-(--border-1) bg-(--card) hover:bg-(--secondary)"} ${FOCUS_RING}`}
                   >
                     <span className="flex size-9 items-center justify-center">
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
@@ -167,25 +167,25 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     title={`${ACC_LABEL[variant.acc] ?? variant.label} glyph`}
                     onClick={() => pickVariant(variant.id)}
-                    className={`flex min-h-11 flex-col items-center justify-center gap-1 border p-1 ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-[var(--border-1)] bg-[var(--card)] hover:bg-[var(--secondary)]"} ${FOCUS_RING}`}
+                    className={`flex min-h-11 flex-col items-center justify-center gap-1 border p-1 ${selected ? "border-(--accent-border) bg-(--secondary)" : "border-(--border-1) bg-(--card) hover:bg-(--secondary)"} ${FOCUS_RING}`}
                   >
                     <span className="flex size-7 items-center justify-center" style={{ background: coat }}>
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
                     </span>
-                    <span className="text-[12px] text-[var(--muted-foreground-2)]">{ACC_LABEL[variant.acc]}</span>
+                    <span className="text-[12px] text-(--muted-foreground-2)">{ACC_LABEL[variant.acc]}</span>
                   </button>
                 );
               })}
           </TabsPanel>
 
-          <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-[var(--border-1)] px-3 py-4 text-[12px] leading-relaxed text-[var(--muted-foreground-2)]">
-              <p className="font-medium text-[var(--fg)]">Uploaded portraits are not available yet.</p>
+          <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] leading-relaxed text-(--muted-foreground-2)">
+              <p className="font-medium text-(--fg)">Uploaded portraits are not available yet.</p>
               <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
           </TabsPanel>
           </Tabs>
 
           <div>
-            <p className="mb-1.5 text-[12px] font-medium text-[var(--muted-foreground-2)]">Shell</p>
+            <p className="mb-1.5 text-[12px] font-medium text-(--muted-foreground-2)">Shell</p>
             <div role="group" aria-label="Shell" className="flex flex-wrap gap-1.5">
               {AGENT_AVATAR_COATS.map((color, index) => {
                 const selected = coat === color;
@@ -196,19 +196,19 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                     aria-pressed={selected}
                     aria-label={`Shell ${index + 1}`}
                     onClick={() => pickCoat(color)}
-                    className={`flex size-11 items-center justify-center border ${selected ? "border-[var(--accent-border)] bg-[var(--secondary)]" : "border-transparent hover:border-[var(--border-1)]"} ${FOCUS_RING}`}
+                    className={`flex size-11 items-center justify-center border ${selected ? "border-(--accent-border) bg-(--secondary)" : "border-transparent hover:border-(--border-1)"} ${FOCUS_RING}`}
                   >
-                    <span className="size-[26px] border border-[var(--border-1)]" style={{ background: color }} />
+                    <span className="size-[26px] border border-(--border-1)" style={{ background: color }} />
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {error ? <p role="alert" className="text-[12px] text-[var(--destructive)]">{error}</p> : null}
+          {error ? <p role="alert" className="text-[12px] text-(--destructive)">{error}</p> : null}
         </DialogBody>
 
-        <DialogFooter className="sticky bottom-0 justify-between bg-[var(--card)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DialogFooter className="sticky bottom-0 justify-between bg-(--card) px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             className={QUIET}

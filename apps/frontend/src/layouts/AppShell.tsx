@@ -46,7 +46,7 @@ export function AppShell({ children, ...navigation }: ShellNavigation & { childr
       {/* `relative` makes the shell the containing block for absolutely positioned descendants without a
           closer positioned ancestor (sr-only text, for one). Otherwise they extend the document, which then
           scrolls under scrollIntoView/focus and shifts the whole app up. Only content areas scroll. */}
-      <div className="shiba-app-shell relative h-dvh overflow-hidden bg-[var(--bg)] text-[var(--fg)] font-sans selection:bg-[var(--primary)] selection:text-[var(--primary-text)] flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <div className="shiba-app-shell relative h-dvh overflow-hidden bg-(--bg) text-(--fg) font-sans selection:bg-(--primary) selection:text-(--primary-text) flex pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         {children}
       </div>
     </ShellNavigationContext.Provider>
@@ -114,7 +114,7 @@ export function AppAreaNavigation() {
                 >
                   {Icon ? (
                     <Icon
-                      className="size-4 shrink-0 text-[var(--muted-foreground-2)]"
+                      className="size-4 shrink-0 text-(--muted-foreground-2)"
                       aria-hidden="true"
                     />
                   ) : null}

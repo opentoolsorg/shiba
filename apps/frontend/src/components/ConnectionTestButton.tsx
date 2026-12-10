@@ -67,7 +67,7 @@ export function ConnectionTestButton({
       >
         {state.kind === "pending" ? "Testing…" : "Test connection"}
       </button>
-      <p role="status" className={`max-w-sm break-words text-[12px] ${result && !result.ok ? "text-[var(--destructive)]" : "text-[var(--muted-foreground-2)]"}`}>
+      <p role="status" className={`max-w-sm wrap-break-word text-[12px] ${result && !result.ok ? "text-(--destructive)" : "text-(--muted-foreground-2)"}`}>
         {state.kind === "pending" ? `Testing ${name}…` : null}
         {result ? (
           <>

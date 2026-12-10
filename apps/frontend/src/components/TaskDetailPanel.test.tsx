@@ -121,7 +121,7 @@ describe("TaskDetailPanel", () => {
     expect(document.querySelector('.shiba-agent-mascot[data-shape="pointed"][data-eyes="happy"]')).not.toBeNull();
   });
 
-  it("debounces title edits into a single patch and flushes on blur", () => {
+  it("debounces title edits into a single patch and flushes on blur-sm", () => {
     vi.useFakeTimers();
     const { onChange } = setup();
     const title = screen.getByLabelText("Task title");

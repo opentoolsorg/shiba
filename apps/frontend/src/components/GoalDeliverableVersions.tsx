@@ -2,9 +2,9 @@ import { useEffect, useState, type JSX } from "react";
 import type { EmployeeGoalDeliverableHistory, EmployeeGoalDeliverableVersionsResponse } from "@shiba/shared";
 import { diffTextLines, type TextDiffLine } from "../text-diff";
 
-const MUTED = "text-[var(--muted-foreground-2)]";
-const SELECT = "min-h-11 rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-2 text-xs text-[var(--fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]";
-const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--border-1)] bg-[var(--card)] px-4 text-xs font-medium text-[var(--fg)] hover:bg-[var(--card-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50";
+const MUTED = "text-(--muted-foreground-2)";
+const SELECT = "min-h-11 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)";
+const ACTION = "inline-flex min-h-11 items-center justify-center rounded-(--radius-button) border border-(--border-1) bg-(--card) px-4 text-xs font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:cursor-not-allowed disabled:opacity-50";
 
 type LoadState = "loading" | "error" | "ready";
 
@@ -32,8 +32,8 @@ export function GoalDeliverableVersions({ goalId, refreshKey }: { goalId: string
   const withVersions = deliverables.filter((item) => item.versions.length > 0);
   if (withVersions.length === 0) return null;
   return (
-    <section aria-label="Deliverable versions" className="grid gap-2 border-t border-[var(--border-1)] pt-3">
-      <h4 className="text-xs font-semibold text-[var(--fg)]">Deliverable versions</h4>
+    <section aria-label="Deliverable versions" className="grid gap-2 border-t border-(--border-1) pt-3">
+      <h4 className="text-xs font-semibold text-(--fg)">Deliverable versions</h4>
       <p className={`text-xs ${MUTED}`}>Versions are numbered across this goal and its follow-ups, oldest first.</p>
       <ul className="grid gap-3">
         {withVersions.map((item) => <DeliverableVersionHistory key={`${item.path}:${item.versions.length}`} item={item} />)}
@@ -79,7 +79,7 @@ function DeliverableVersionHistory({ item }: { item: EmployeeGoalDeliverableHist
   };
   return (
     <li className="grid gap-2 text-xs">
-      <code className="break-all text-[var(--fg)]">{item.path}</code>
+      <code className="break-all text-(--fg)">{item.path}</code>
       <label className={`flex flex-wrap items-center gap-2 ${MUTED}`}>
         Version
         <select aria-label={`Version of ${item.path}`} className={SELECT} value={selected} disabled={comparing} onChange={(event) => { setSelected(Number(event.target.value)); setDiff(null); setDiffMessage(""); }}>
@@ -94,7 +94,7 @@ function DeliverableVersionHistory({ item }: { item: EmployeeGoalDeliverableHist
         v{current.version} · {current.bytes.toLocaleString()} bytes · {new Date(current.createdAt).toLocaleString()} · run {current.runId}
       </span>
       <code className={`text-[12px] break-all ${MUTED}`}>SHA-256: {current.sha256}</code>
-      <a href={current.downloadPath} download={fileName} className="w-fit text-[var(--text-link)] underline">
+      <a href={current.downloadPath} download={fileName} className="w-fit text-(--text-link) underline">
         Download {fileName} v{current.version}
       </a>
       {item.textDiffable && item.versions.length > 1 ? (
@@ -115,16 +115,16 @@ function DeliverableVersionHistory({ item }: { item: EmployeeGoalDeliverableHist
           {diffMessage ? <p role="status" className={`text-xs ${MUTED}`}>{diffMessage}</p> : null}
           {diff?.some((line) => line.kind !== "same") ? (
             <section aria-label={`Changes in ${item.path} from v${base} to v${current.version}`}>
-            <pre className="max-h-80 overflow-auto rounded-[var(--radius-card-sm)] border border-[var(--border-1)] bg-[var(--bg)] p-2 font-mono text-[12px] leading-5">
+            <pre className="max-h-80 overflow-auto rounded-(--radius-card-sm) border border-(--border-1) bg-(--bg) p-2 font-mono text-[12px] leading-5">
               {diff.map((line, position) => (
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are positional and have no other identity.
                   key={position}
                   className={line.kind === "added"
-                    ? "bg-[var(--diff-add-wash)] text-[var(--diff-add)]"
+                    ? "bg-(--diff-add-wash) text-(--diff-add)"
                     : line.kind === "removed"
-                      ? "bg-[var(--diff-del-wash)] text-[var(--diff-del)]"
-                      : "text-[var(--fg)]"}
+                      ? "bg-(--diff-del-wash) text-(--diff-del)"
+                      : "text-(--fg)"}
                 >
                   {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}{line.text}
                 </div>
