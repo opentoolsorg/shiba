@@ -8,6 +8,7 @@ import {
 } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const state = vi.hoisted(() => ({ userId: "owner@example.test", authorized: true }));
@@ -124,6 +125,34 @@ describe("editing and deleting your own room messages", () => {
     expect((await f.send(OWNER, "/attachments/att_1/content")).status).toBe(404);
   });
 
+  it("keeps search and bot activity in step: an edit updates the search text, a delete removes it", async () => {
+    const f = await fixture();
+    const id = await f.post(OWNER, "searchable original");
+    const doc = (term: string) => f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id=? AND body LIKE ?").get(`${f.roomId}:${id}`, `%${term}%`) as { n: number };
+    expect(doc("original").n).toBe(1);
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "searchable revised" });
+    expect(doc("original").n).toBe(0);
+    expect(doc("revised").n).toBe(1);
+    f.sqlite.prepare("INSERT INTO bot_room_activity (tenant_id,workspace_id,actor_id,room_id,last_message_id,preview,last_speaker_actor_id,last_at) VALUES ('self-hosted',?,'agent:x',?,?,'searchable revised',?,1)")
+      .run(f.workspace.workspaceId, f.roomId, id, humanActorId(OWNER));
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "DELETE");
+    expect((f.sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id=?").get(`${f.roomId}:${id}`) as { n: number }).n).toBe(0);
+    expect((f.sqlite.prepare("SELECT COUNT(*) AS n FROM bot_room_activity WHERE last_message_id=?").get(id) as { n: number }).n).toBe(0);
+  });
+
+  it("keeps mention notifications in step: an edit updates the snippet, a delete clears it", async () => {
+    const f = await fixture();
+    const id = await f.post(OWNER, "ping @peer about the launch");
+    const note = (kind: string) => f.sqlite.prepare("SELECT body FROM workspace_notifications WHERE message_id=? AND kind=?").get(id, kind) as { body: string } | undefined;
+    f.sqlite.prepare("INSERT INTO workspace_notifications (notification_id,tenant_id,workspace_id,user_id,kind,title,body,room_id,message_id,created_at) VALUES ('n1','self-hosted',?,?,'mention','You were mentioned','ping @peer about the launch',?,?,1), ('n2','self-hosted',?,?,'needs_you','Approve agent','Approve agent:x before any run starts.',?,?,1)")
+      .run(f.workspace.workspaceId, MEMBER, f.roomId, id, f.workspace.workspaceId, OWNER, f.roomId, id);
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "ping @peer about the rollout" });
+    expect(note("mention")?.body).toBe("ping @peer about the rollout");
+    await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "DELETE");
+    expect(note("mention")?.body).toBe("");
+    expect(note("needs_you")?.body).toBe("Approve agent:x before any run starts.");
+  });
+
   it("answers 403 to another member and leaves the message untouched", async () => {
     const f = await fixture();
     const id = await f.post(OWNER, "mine");
@@ -201,16 +230,22 @@ describe("editing and deleting your own room messages", () => {
     expect((await f.detail()).messages.find((m) => m.messageId === id)?.mirroredFrom).toBeUndefined();
   });
 
-  it("only changes plain text messages the caller wrote, never cards, runs or handoffs", async () => {
+  it("never lets a member edit or delete cards, run results, handoffs or shared artifacts", async () => {
     const f = await fixture();
     f.insertForeign("card_1", OWNER, "handoff");
     f.insertForeign("run_1", OWNER);
     f.sqlite.prepare("UPDATE collaboration_messages SET source_run_id='run_x' WHERE message_id='run_1'").run();
-    for (const id of ["card_1", "run_1"]) {
-      const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, "PATCH", { body: "rewrite" });
-      expect(response.status).toBe(403);
-      expect(((await response.json()) as { code: string }).code).toBe("not-editable");
-      expect(f.row(id).body).toBe("original");
+    f.insertForeign("handoff_msg", OWNER);
+    f.sqlite.prepare("UPDATE collaboration_messages SET source_handoff_id='h_x' WHERE message_id='handoff_msg'").run();
+    f.insertForeign("artifact_1", OWNER);
+    f.sqlite.prepare("UPDATE collaboration_messages SET source_artifact_refs_json='[{\"index\":0,\"path\":\"out/a.md\"}]' WHERE message_id='artifact_1'").run();
+    for (const id of ["card_1", "run_1", "handoff_msg", "artifact_1"]) {
+      for (const method of ["PATCH", "DELETE"]) {
+        const response = await f.send(OWNER, `/rooms/${f.roomId}/messages/${id}`, method, method === "PATCH" ? { body: "rewrite" } : undefined);
+        expect(response.status).toBe(403);
+        expect(((await response.json()) as { code: string }).code).toBe("not-editable");
+      }
+      expect(f.row(id)).toMatchObject({ body: "original", deleted_at: null, edited_at: null });
     }
     expect((await f.send(OWNER, `/rooms/${f.roomId}/messages/missing`, "PATCH", { body: "x" })).status).toBe(404);
   });
@@ -257,5 +292,33 @@ describe("a handoff that froze a message as context", () => {
       : await deleteOwnCollaborationMessage(env, scope, roomId, "msg_frozen", 9);
     expect(result.ok).toBe(true);
     expect(await dispatchable()).toBe(false);
+  });
+});
+
+describe("migration 0092 backfill", () => {
+  it("turns messages deleted before the column existed into tombstones and drops their search documents", () => {
+    const { sqlite } = customAgentD1({ bare: true });
+    try {
+      applyAllMigrations(sqlite, 91);
+      sqlite.exec(`INSERT INTO collaboration_rooms (room_id,tenant_id,workspace_id,title,visibility,created_by_user_id,created_at) VALUES ('r','self-hosted','default','Room','shared','${OWNER}',1);
+        INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
+          VALUES ('self-hosted','default','r','${OWNER}','Owner','${humanActorId(OWNER)}','human','owner','active','[]',1);
+        INSERT INTO collaboration_messages (message_id,tenant_id,workspace_id,room_id,sender_user_id,sender_actor_id,sender_kind,body,created_at,edited_at)
+          VALUES ('legacy_deleted','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','',2,50),
+                 ('edited_only','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','kept',3,60),
+                 ('plain','self-hosted','default','r','${OWNER}','${humanActorId(OWNER)}','human','plain',4,NULL);`);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:legacy_deleted'").get()).toEqual({ n: 1 });
+      applyAllMigrations(sqlite);
+      const rows = sqlite.prepare("SELECT message_id, deleted_at FROM collaboration_messages ORDER BY message_id").all();
+      expect(rows).toEqual([
+        { message_id: "edited_only", deleted_at: null },
+        { message_id: "legacy_deleted", deleted_at: 50 },
+        { message_id: "plain", deleted_at: null },
+      ]);
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:legacy_deleted'").get()).toEqual({ n: 0 });
+      expect(sqlite.prepare("SELECT COUNT(*) AS n FROM workspace_search_docs WHERE doc_id='r:edited_only'").get()).toEqual({ n: 1 });
+    } finally {
+      sqlite.close();
+    }
   });
 });
