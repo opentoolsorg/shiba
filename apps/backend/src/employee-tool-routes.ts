@@ -1,4 +1,4 @@
-import { knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
+import { isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
 import { registerIntegrationTools, integrationToolInput } from "./mcp-integration-tools.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, CREDENTIAL_INPUT_UNAVAILABLE } from "./integrations/action-input-policy.js";
@@ -15,6 +15,7 @@ import { parseSlackThreadName } from "./slack-thread.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import { isGmailConnectionActive, readGmailForEmployee, resolveGmailResourceCandidates } from "./gmail.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
+import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { getCustomAgentById, updateCustomAgent } from "./custom-agents-store.js";
 import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gateway.js";
 
@@ -27,7 +28,7 @@ import { registerAllMcpTools } from "./mcp-tool-registration.js";
 import { explainEmployeeExternalMcpGaps, isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
-import { EMPLOYEE_TOOL_CONFLICT_META, NOTES_TOOL_INPUTS } from "./mcp-notes-tools.js";
+import { EMPLOYEE_TOOL_CONFLICT_META, NOTES_TOOL_INPUTS, workspaceIdForOrg } from "./mcp-notes-tools.js";
 import { TASK_TOOL_INPUTS } from "./mcp-task-tools.js";
 import {
   EMPLOYEE_TOOL_POLICY_VERSION,
@@ -642,6 +643,14 @@ export async function dispatchEmployeeToolForPrincipal(
   if (toolName === "knowledge_search" || workspaceToolInput) {
     // Notes and tasks are workspace-scoped resources: the exact resource is the
     // acting workspace, and the tool itself re-checks per-note and per-task access.
+    if (workspaceToolInput) {
+      // A removed member is refused before an approval is queued, so a stale
+      // membership cannot even leave a pending note or task write behind.
+      const actingWorkspace = workspaceIdForOrg(orgId);
+      if (isTeamWorkspaceId(actingWorkspace) && !await getTeamWorkspaceMembership(env, actingWorkspace, actorId)) {
+        return jsonError("employee_workspace_membership_required", 403);
+      }
+    }
     resourceId = "workspace";
     connection = await resolveEmployeeConnectionGrant(env, {
       orgId, employeeId, employeeVersion: employee.version, actorId,
