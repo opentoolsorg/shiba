@@ -133,8 +133,8 @@ There is no available API or delivery date.</pre></div></div>
   .network { color: var(--ink); }
   .network :is(h1, h2, h3) { text-wrap: balance; }
   .network p { text-wrap: pretty; }
-  .network-map, .team-note, .planned, .preview-terminal { border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-soft); }
-  .map-node, .surface, .security-grid article { border-radius: var(--r-md); box-shadow: var(--shadow-soft); }
+  .network-map, .team-note, .planned, .preview-terminal { border-radius: var(--r-lg); overflow: hidden; }
+  .map-node, .surface, .security-grid article { border-radius: var(--r-md); }
   .surfaces, .security-grid { gap: 16px; border: 0; }
   .surface, .security-grid article { border: 1px solid var(--line-2); }
   .badge, .agent-mark, .harness-nodes span, .gate-stamp, details { border-radius: var(--r-sm); }
@@ -143,27 +143,28 @@ There is no available API or delivery date.</pre></div></div>
   .network-hero { padding: 76px 0 0; }
   .eyebrow, .chapter-meta, .hero-index, .node-id, .map-topline, .agent-lane, .surface-index, .terminal-label { font-family: 'Geist Mono', monospace; font-size: 12px; letter-spacing: .09em; line-height: 1.6; text-transform: uppercase; color: var(--ink-2); }
   .eyebrow { display: flex; gap: 9px; align-items: center; }
-  .signal { width: 7px; height: 7px; background: var(--ok); }
+  .signal { width: 7px; height: 7px; background: var(--muted); }
   h1, h2, h3, p { margin: 0; }
   h1 { max-width: 1050px; font-family: 'Geist', system-ui, sans-serif; font-size: clamp(54px, 6.8vw, 90px); font-weight: 400; letter-spacing: -.035em; line-height: 1.02; margin: 26px 0 32px; }
-  h1 em, .closing em { color: var(--navy); font-weight: 400; }
+  h1 em, .closing em { color: var(--muted); font-weight: 400; }
   h2 { font-family: 'Geist', system-ui, sans-serif; font-size: clamp(35px, 4vw, 51px); line-height: 1.08; font-weight: 400; letter-spacing: -.025em; }
   h3 { font-size: 18px; font-weight: 500; line-height: 1.35; }
   p { font-size: 14px; line-height: 1.75; color: var(--ink-2); }
   .hero-bottom { display: flex; justify-content: space-between; align-items: end; gap: 40px; }
   .hero-bottom p { max-width: 570px; font-size: 17px; }
-  .button { display: inline-flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px; padding: 12px 19px; text-decoration: none; font-size: 12px; font-weight: 500; border: 1px solid var(--navy); }
-  .primary { background: var(--navy); color: var(--on-accent); }
-  .secondary { color: var(--ink); background: var(--paper); border-color: var(--line-2); }
+  .button { display: inline-flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 48px; padding: 12px 19px; text-decoration: none; font-size: 12px; font-weight: 500; border: 1px solid var(--foreground); }
+  .primary { background: var(--foreground); color: var(--background); }
+  .secondary { color: var(--foreground); background: var(--surface-elevated); border-color: var(--border); }
   a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  .button:hover { background: var(--navy-2); color: var(--on-accent); }
+  .primary:hover { opacity: .88; }
+  .secondary:hover { background: var(--surface-muted); }
   .hero-index { display: flex; justify-content: space-between; border-top: 1px solid var(--line-2); margin-top: 45px; padding: 10px 0; }
-  .hero-index a { display: inline-flex; min-height: 44px; gap: 28px; align-items: center; color: var(--navy); text-decoration: none; }
+  .hero-index a { display: inline-flex; min-height: 44px; gap: 28px; align-items: center; color: var(--accent); text-decoration: none; }
   .hero-index > span { align-self: center; }
   .chapter { border-top: 1px solid var(--line-2); padding: 30px 0 64px; }
   .chapter-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 34px; }
   .badge { border: 1px solid var(--input-line); color: var(--ink); padding: 3px 8px; white-space: nowrap; }
-  .today { color: var(--ok); border-color: var(--ok); }
+  .today { color: var(--foreground); border-color: var(--border-strong); }
   .section-heading { display: grid; grid-template-columns: 1.2fr 1fr; gap: 80px; margin-bottom: 34px; align-items: end; }
   .section-heading > p { max-width: 420px; }
   .network-map { margin: 0; border: 1px solid var(--line-2); background: var(--panel-2); }
@@ -172,9 +173,9 @@ There is no available API or delivery date.</pre></div></div>
   .map-node { background: var(--card); border: 1px solid var(--input-line); min-height: 130px; display: flex; flex-direction: column; padding: 20px; gap: 9px; }
   .map-node strong { font-size: 17px; font-weight: 500; }
   .map-node > span:not(.node-id):not(.gate-stamp) { font-size: 12px; color: var(--ink-2); }
-  .map-link { text-align: center; color: var(--navy); font-size: 23px; }
-  .gate { border: 1px solid var(--navy); }
-  .gate-stamp { font-family: 'Geist Mono', monospace; color: var(--navy); font-size: 12px; letter-spacing: .09em; }
+  .map-link { text-align: center; color: var(--muted); font-size: 23px; }
+  .gate { border: 1px solid var(--border-strong); }
+  .gate-stamp { font-family: 'Geist Mono', monospace; color: var(--muted); font-size: 12px; letter-spacing: .09em; }
   .link-three { grid-column: 5; grid-row: 2; }
   .sandbox { grid-column: 3 / 6; grid-row: 3; border-style: dashed; min-height: 155px; }
   .sandbox-title { display: flex; justify-content: space-between; gap: 16px; }
@@ -185,25 +186,25 @@ There is no available API or delivery date.</pre></div></div>
   .result { grid-column: 1; grid-row: 3; }
   figcaption { padding: 15px 20px; border-top: 1px solid var(--line-2); font-size: 12px; line-height: 1.8; color: var(--ink-2); }
   .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 35px; margin: 30px 0; }
-  .step { font-family: 'Geist Mono', monospace; display: block; color: var(--navy); font-size: 12px; margin-bottom: 12px; }
+  .step { font-family: 'Geist Mono', monospace; display: block; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
   .how-grid h3 { margin-bottom: 9px; }
   code { font-family: 'Geist Mono', monospace; font-size: max(12px, .88em); overflow-wrap: anywhere; }
   .readiness { border-left: 2px solid var(--input-line); padding: 9px 18px; color: var(--ink-2); font-size: 12px; line-height: 1.9; }
   .readiness strong { color: var(--ink); font-weight: 500; }
-  .readiness a { color: var(--navy); display: inline-flex; align-items: center; gap: .35em; min-height: 44px; text-decoration: underline; text-underline-offset: .2em; }
+  .readiness a { color: var(--accent); display: inline-flex; align-items: center; gap: .35em; min-height: 44px; text-decoration: underline; text-underline-offset: .2em; }
   .agent-list { border-top: 1px solid var(--line-2); }
   .agent-row { display: grid; grid-template-columns: 48px 1fr 1.7fr 120px; gap: 24px; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--line-2); }
-  .agent-mark { border: 1px solid var(--input-line); width: 44px; height: 44px; display: grid; place-items: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--navy); background: var(--card); }
+  .agent-mark { border: 1px solid var(--input-line); width: 44px; height: 44px; display: grid; place-items: center; font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--muted); background: var(--card); }
   .agent-mark.brand-chip, .brand-chip { background: #ffffff !important; }
   .agent-logo { width: 26px; height: 26px; object-fit: contain; }
-  .agent-row a { min-height: 44px; display: inline-flex; gap: 8px; align-items: center; font-size: 12px; color: var(--navy); text-decoration: none; }
+  .agent-row a { min-height: 44px; display: inline-flex; gap: 8px; align-items: center; font-size: 12px; color: var(--accent); text-decoration: none; }
   .agent-row p { font-size: 13px; }
   .agent-lane { font-size: 12px; }
   .team-note { margin-top: 30px; padding: 28px; background: var(--panel-2); display: grid; grid-template-columns: 1fr 1.5fr; column-gap: 60px; }
   .team-note .eyebrow { grid-column: 1 / -1; margin-bottom: 12px; }
   .team-note h3 { font-family: 'Geist', system-ui, sans-serif; font-size: 30px; font-weight: 400; }
   .team-links { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 24px; }
-  .text-link { display: inline-flex; align-items: center; gap: .35em; min-height: 44px; font-size: 12px; color: var(--navy); }
+  .text-link { display: inline-flex; align-items: center; gap: .35em; min-height: 44px; font-size: 12px; color: var(--accent); }
   .surfaces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
   .surface { padding: 20px; border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); text-decoration: none; background: var(--card); }
   .surface:hover { background: var(--panel-2); }
@@ -212,12 +213,12 @@ There is no available API or delivery date.</pre></div></div>
   .surface-chip.brand-chip { background: #ffffff !important; }
   .surface-logo { width: 16px; height: 16px; object-fit: contain; }
   .surface h3 { display: flex; justify-content: space-between; margin: 16px 0 8px; }
-  .surface h3 span { color: var(--navy); font-size: 15px; }
+  .surface h3 span { color: var(--muted); font-size: 15px; }
   .surface p { font-size: 12px; }
   .tool-strip { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 14px 0; }
   .tool-strip > div { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; }
   .tool-strip > div span { color: var(--ink-2); }
-  .tool-strip > a { min-height: 44px; display: inline-flex; align-items: center; font-size: 12px; color: var(--navy); }
+  .tool-strip > a { min-height: 44px; display: inline-flex; align-items: center; font-size: 12px; color: var(--accent); }
   .security-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .security-grid article { padding: 28px; border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
   .security-grid h3 { margin: 16px 0 9px; }
@@ -235,7 +236,7 @@ There is no available API or delivery date.</pre></div></div>
   details:last-child { border-bottom: 1px solid var(--line-2); }
   summary { min-height: 64px; list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 0; font-size: 14px; }
   summary::-webkit-details-marker { display: none; }
-  summary span { font-size: 20px; color: var(--navy); }
+  summary span { font-size: 20px; color: var(--muted); }
   details[open] summary span { transform: rotate(45deg); }
   details > p { padding: 0 25px 22px 0; font-size: 13px; }
   .closing { border-top: 1px solid var(--line-2); text-align: center; padding: 64px 0 84px; }

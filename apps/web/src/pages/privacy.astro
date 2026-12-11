@@ -22,8 +22,8 @@ const privacySchema = {
   ]}
 >
   <section class="shell hero">
-    <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--card)] border border-[var(--line-2)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--navy)] mb-6 shadow-[var(--shadow-card)]">
-      <span class="w-2 h-2 bg-[var(--navy)]"></span>
+    <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--surface-muted)] border border-[var(--border)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--muted)] mb-6">
+      <span class="w-2 h-2 bg-[var(--muted)]"></span>
       <span>LEGAL · LAST UPDATED OCTOBER 2026</span>
     </div>
     <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-[var(--ink)] leading-[1.08] mb-6">
@@ -33,7 +33,7 @@ const privacySchema = {
       Shiba is a one-person open-source project. This page describes what this website collects and what the software stores when you deploy it yourself. No law firm wrote it, so it says exactly what the code does and nothing more.
     </p>
     <div class="truth-box">
-      <div class="text-[var(--navy)] text-xl font-bold" aria-hidden="true">✦</div>
+      <div class="text-[var(--muted)] text-xl font-bold" aria-hidden="true">✦</div>
       <div>
         <h2 class="text-[var(--ink)] font-bold text-sm mb-1">The short version</h2>
         <p class="text-[var(--ink-2)] text-xs leading-relaxed">
@@ -49,7 +49,7 @@ const privacySchema = {
       <div class="prose-body">
         <h2 id="collect-title" class="text-[var(--ink)]">What the waitlist collects</h2>
         <p class="text-[var(--ink-2)]">
-          The form at <a class="text-[var(--navy)] underline" href="/waitlist/">/waitlist/</a> is the only place this site asks you for anything, and it only submits when you tick the consent checkbox:
+          The form at <a class="text-[var(--accent)] underline" href="/waitlist/">/waitlist/</a> is the only place this site asks you for anything, and it only submits when you tick the consent checkbox:
         </p>
         <ul class="data-list">
           <li><span class="data-key">email</span><span class="data-val">Required. Used to send release updates and contributor notices you asked for.</span></li>
@@ -71,7 +71,7 @@ const privacySchema = {
           Submissions go to a dedicated SQLite-backed Cloudflare Durable Object on the project's Cloudflare account. It is not published, indexed, or shared with any third party. Responses are sent with <code>Cache-Control: no-store</code>.
         </p>
         <p class="text-[var(--ink-2)]">
-          Cloudflare processes the request itself to serve the site and API; Cloudflare's own <a class="text-[var(--navy)] underline" href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">privacy policy ↗</a> applies to that edge handling.
+          Cloudflare processes the request itself to serve the site and API; Cloudflare's own <a class="text-[var(--accent)] underline" href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">privacy policy ↗</a> applies to that edge handling.
         </p>
       </div>
     </section>
@@ -97,7 +97,7 @@ const privacySchema = {
           Shiba is self-hosted software. When you deploy it, every byte of your installation (run logs, task history, repository checkouts, sandbox output, secrets) lives on <em>your</em> servers. The project never receives telemetry from your deployment. You are the controller of that data, not us.
         </p>
         <p class="text-[var(--ink-2)]">
-          Provider credentials are deliberately kept out of the container: sandboxed runs receive a dummy key and provider requests are forwarded at the Worker's egress layer, and your <code>GITHUB_TOKEN</code> is attached in the Worker, never inside the container. Details and limitations are in <a class="text-[var(--navy)] underline" href="/docs/security/">Security &amp; credential boundaries</a>.
+          Provider credentials are deliberately kept out of the container: sandboxed runs receive a dummy key and provider requests are forwarded at the Worker's egress layer, and your <code>GITHUB_TOKEN</code> is attached in the Worker, never inside the container. Details and limitations are in <a class="text-[var(--accent)] underline" href="/docs/security/">Security &amp; credential boundaries</a>.
         </p>
       </div>
     </section>
@@ -107,7 +107,7 @@ const privacySchema = {
       <div class="prose-body">
         <h2 id="rights-title" class="text-[var(--ink)]">Access, correction, deletion</h2>
         <p class="text-[var(--ink-2)]">
-          To see, fix, or delete your waitlist entry, open an issue on <a class="text-[var(--navy)] underline" href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">GitHub ↗</a> or contact the maintainer through the repository. Include the email address you signed up with. Removal is an admin delete against the Durable Object and is permanent.
+          To see, fix, or delete your waitlist entry, open an issue on <a class="text-[var(--accent)] underline" href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">GitHub ↗</a> or contact the maintainer through the repository. Include the email address you signed up with. Removal is an admin delete against the Durable Object and is permanent.
         </p>
         <p class="text-[var(--ink-2)]">
           The only change that will ever happen to this page is that it gets more specific as the project does. It will not get vaguer.
@@ -127,10 +127,9 @@ const privacySchema = {
     gap: 16px;
     align-items: flex-start;
     padding: 18px 20px;
-    background: var(--card);
-    border: 1px solid var(--line-2);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
-    box-shadow: var(--shadow-soft);
     max-width: 620px;
   }
   /* Second-level heading that keeps the compact size of the note it titles. */
@@ -206,7 +205,7 @@ const privacySchema = {
     font-family: 'Geist Mono', monospace;
     font-size: 12px;
     font-weight: 600;
-    color: var(--navy);
+    color: var(--muted);
     padding-top: 2px;
   }
   .data-val {
@@ -239,7 +238,7 @@ const privacySchema = {
     font-family: 'Geist Mono', monospace;
     font-size: 12px;
     font-weight: 600;
-    color: var(--ok);
+    color: var(--muted);
   }
   .prose-body h2 { text-wrap: balance; }
   @media (max-width: 900px) {
