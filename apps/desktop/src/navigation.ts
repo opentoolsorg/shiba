@@ -1,4 +1,6 @@
-import { CANONICAL_DASHBOARD_VIEWS, DESKTOP_VIEW_NAMES } from "@shiba/shared";
+import { CANONICAL_DASHBOARD_VIEWS } from "@shiba/shared/dashboard-routes";
+import { DESKTOP_VIEW_NAMES } from "@shiba/shared/desktop-bridge";
+import { sameSitePath } from "@shiba/shared/same-site-path";
 import { hasControlChars } from "./safe-text.js";
 
 export type NavigationDecision = "allow" | "external" | "deny";
@@ -14,6 +16,7 @@ export const DEFAULT_AUTH_HOSTS = [
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 const MAX_URL_CHARS = 2048;
+const APP_PATH_ORIGIN = "https://app.shiba.invalid";
 /** Dashboard tabs a native surface may load — the same set the tray and deep links use. */
 const APP_TABS = new Set<string>(DESKTOP_VIEW_NAMES);
 
@@ -109,6 +112,7 @@ export function isSubframeNavigationAllowed(target: string, configuredOrigin: st
 export function isSafeAppPath(value: string): boolean {
   if (value.length === 0 || value.length > 256) return false;
   if (hasControlChars(value) || /\s|\\/.test(value)) return false;
+  if (sameSitePath(value, APP_PATH_ORIGIN) !== value) return false;
   if (value === "/app/") return true;
   if (value.startsWith("/app/?tab=")) return APP_TABS.has(value.slice("/app/?tab=".length));
   const match = /^\/([a-z][a-z0-9-]*)\/(?:\?(.*))?$/.exec(value);

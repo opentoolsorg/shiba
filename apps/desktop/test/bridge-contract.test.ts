@@ -9,7 +9,9 @@ import {
   encodeHandshake,
   HANDSHAKE_ARG,
   MAX_DEPLOYMENT_URL_CHARS,
+  PANEL_CHANNELS,
   parseHandshake,
+  QUICK_PANEL_PATH,
   SETUP_CHANNELS,
 } from "../src/bridge-contract.js";
 
@@ -49,6 +51,10 @@ describe("handshake", () => {
       [encodeHandshake(handshake), encodeHandshake(handshake)],
     ];
     for (const argv of cases) expect(parseHandshake(argv)).toBeNull();
+  });
+
+  it("accepts the quick panel surface", () => {
+    expect(parseHandshake([encodeHandshake({ ...handshake, surface: "quick-panel" })])?.surface).toBe("quick-panel");
   });
 
   it("reduces a full URL to its origin", () => {
@@ -91,7 +97,11 @@ describe("preload contract", () => {
         DESKTOP_CHANNELS.unpair,
         DESKTOP_CHANNELS.claudeLogin,
         DESKTOP_CHANNELS.retiredCodexCallback,
+        DESKTOP_CHANNELS.captureScreen,
         SETUP_CHANNELS.setUrl,
+        PANEL_CHANNELS.ready,
+        PANEL_CHANNELS.hide,
+        PANEL_CHANNELS.openApp,
       ]),
     );
   });
@@ -112,6 +122,7 @@ describe("preload contract", () => {
         "unpair",
         "onStatus",
         "startClaudeLogin",
+        "captureScreen",
       ]),
     );
     expect(preload).toContain(`HANDSHAKE_PREFIX = "${HANDSHAKE_ARG}"`);
@@ -120,5 +131,15 @@ describe("preload contract", () => {
     expect(preload).toContain("surface: handshake.surface");
     expect(preload).toContain('surface: "setup"');
     expect(preload).toContain("matches.length !== 1");
+  });
+
+  it("exposes the panel bridge only to a quick-panel handshake on the panel path of its origin", () => {
+    expect(preload).toContain(`QUICK_PANEL_PATH = "${QUICK_PANEL_PATH}"`);
+    const panelBranch = preload.slice(preload.indexOf('handshake.surface === "quick-panel"'));
+    expect(panelBranch).toContain("location.origin === handshake.origin");
+    expect(panelBranch).toContain("location.pathname === QUICK_PANEL_PATH");
+    expect(panelBranch).toContain('exposeInMainWorld("shibaQuickPanel"');
+    const dashboardBranch = preload.slice(preload.indexOf('handshake.surface === "dashboard"'), preload.indexOf('handshake.surface === "quick-panel"'));
+    expect(dashboardBranch).not.toContain("desktop:panel-");
   });
 });

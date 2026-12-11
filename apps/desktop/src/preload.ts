@@ -7,10 +7,11 @@ import { contextBridge, ipcRenderer } from "electron";
 
 const HANDSHAKE_PREFIX = "--shiba-bridge=";
 const BRIDGE_VERSION = 1;
-const DESKTOP_CAPABILITIES = ["status", "unpair", "onStatus", "claudeLogin"];
+const DESKTOP_CAPABILITIES = ["status", "unpair", "onStatus", "claudeLogin", "captureScreen"];
 const SETUP_PAGE = /\/setup\.html$/;
+const QUICK_PANEL_PATH = "/quick-panel/";
 
-type Surface = "dashboard" | "setup";
+type Surface = "dashboard" | "setup" | "quick-panel";
 
 type Handshake = {
   origin: string;
@@ -65,8 +66,19 @@ function readHandshake(): Handshake | null {
   const appVersion = boundedText(value.appVersion, 64);
   const platform = boundedText(value.platform, 32);
   if (!appVersion || !platform) return null;
-  if (value.surface !== "dashboard" && value.surface !== "setup") return null;
+  if (value.surface !== "dashboard" && value.surface !== "setup" && value.surface !== "quick-panel") return null;
   return { origin, bridgeVersion: value.bridgeVersion, appVersion, platform, surface: value.surface };
+}
+
+/**
+ * A capture opens only from a click or key press in this frame. Main still
+ * shows its own overlay, so no image leaves the shell until the user selects one.
+ */
+function requestCapture(): Promise<unknown> {
+  if (!navigator.userActivation?.isActive) {
+    return Promise.resolve({ ok: false, code: "needs_user_action" });
+  }
+  return ipcRenderer.invoke("desktop:capture-screen");
 }
 
 const handshake = readHandshake();
@@ -109,5 +121,28 @@ if (isBundledSetupPage) {
     // instruction instead of a broken promise.
     receiveCodexCallback: (_authorizationUrl: string) =>
       ipcRenderer.invoke("desktop:codex-callback"),
+    captureScreen: requestCapture,
+  });
+} else if (
+  handshake &&
+  handshake.surface === "quick-panel" &&
+  location.origin === handshake.origin &&
+  location.pathname === QUICK_PANEL_PATH
+) {
+  contextBridge.exposeInMainWorld("shibaQuickPanel", {
+    surface: handshake.surface,
+    appVersion: handshake.appVersion,
+    platform: handshake.platform,
+    captureScreen: requestCapture,
+    onIntent: (listener: (intent: unknown) => void) => {
+      const handler = (_e: unknown, intent: unknown) => listener(intent);
+      ipcRenderer.on("desktop:panel-intent", handler);
+      void ipcRenderer.invoke("desktop:panel-ready");
+      return () => {
+        ipcRenderer.removeListener("desktop:panel-intent", handler);
+      };
+    },
+    hide: () => ipcRenderer.invoke("desktop:panel-hide"),
+    openApp: () => ipcRenderer.invoke("desktop:panel-open-app"),
   });
 }

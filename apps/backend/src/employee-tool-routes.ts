@@ -1,4 +1,4 @@
-import { knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
+import { isTeamWorkspaceId, knowledgeReadToolArgsSchema, knowledgeSearchToolArgsSchema, parseChatThreadName, type IntegrationProviderConnection } from "@shiba/shared";
 import { registerIntegrationTools, integrationToolInput } from "./mcp-integration-tools.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 import { assertActionArgumentsAllowed, assertActionInputAllowed, IntegrationActionInputPolicyError, CREDENTIAL_INPUT_UNAVAILABLE } from "./integrations/action-input-policy.js";
@@ -15,6 +15,7 @@ import { parseSlackThreadName } from "./slack-thread.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approval.js";
 import { isGmailConnectionActive, readGmailForEmployee, resolveGmailResourceCandidates } from "./gmail.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
+import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { getCustomAgentById, updateCustomAgent } from "./custom-agents-store.js";
 import { createToolRegistry, hashToolArgs, type ToolRegistry } from "./mcp-gateway.js";
 
@@ -27,6 +28,8 @@ import { registerAllMcpTools } from "./mcp-tool-registration.js";
 import { explainEmployeeExternalMcpGaps, isEmployeeExternalMcpScope, listEmployeeExternalMcpChoices } from "./employee-external-mcp.js";
 import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
+import { EMPLOYEE_TOOL_CONFLICT_META, NOTES_TOOL_INPUTS, workspaceIdForOrg } from "./mcp-notes-tools.js";
+import { TASK_TOOL_INPUTS } from "./mcp-task-tools.js";
 import {
   EMPLOYEE_TOOL_POLICY_VERSION,
   capabilityId,
@@ -70,6 +73,8 @@ import {
 
 const MAX_TOOLS = 50;
 const APPROVAL_TTL_MS = 15 * 60_000;
+/** Notes and task inputs are validated here before dispatch; each rejects unknown fields. */
+const WORKSPACE_SCOPED_TOOL_INPUTS = { ...NOTES_TOOL_INPUTS, ...TASK_TOOL_INPUTS };
 const EMPLOYEE_CLAIM_META = "com.shiba/employee-action-claim";
 const ROLES: readonly EmployeeRole[] = ["owner", "admin", "operator", "member", "viewer"];
 type EmployeeToolResult = Awaited<ReturnType<ToolRegistry["invoke"]>>;
@@ -151,6 +156,13 @@ export const EMPLOYEE_TOOL_ACTIONS = {
   send_email: { risk: "external_write", requiredScope: "email:send", resourceArgument: "mailbox", resourceRequired: true, requiresLiveVerification: false },
   knowledge_search: { risk: "read", requiredScope: "knowledge:read", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   knowledge_read: { risk: "read", requiredScope: "knowledge:read", resourceArgument: "sourceId", resourceRequired: true, requiresLiveVerification: false },
+  notes_list: { risk: "read", requiredScope: "knowledge:read", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  notes_read: { risk: "read", requiredScope: "knowledge:read", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  notes_write: { risk: "external_write", requiredScope: "knowledge:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  tasks_list: { risk: "read", requiredScope: "tasks:read", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  tasks_create: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  tasks_update: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  tasks_comment: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   browser_open: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_read: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_snapshot: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
@@ -622,7 +634,23 @@ export async function dispatchEmployeeToolForPrincipal(
     if (!parsed.success || Object.keys(args).some((key) => !allowedKeys.includes(key))) return jsonError("invalid_knowledge_tool_input", 400);
     args = parsed.data as Record<string, unknown>;
   }
-  if (toolName === "knowledge_search") {
+  const workspaceToolInput = WORKSPACE_SCOPED_TOOL_INPUTS[toolName as keyof typeof WORKSPACE_SCOPED_TOOL_INPUTS];
+  if (workspaceToolInput) {
+    const parsed = workspaceToolInput.safeParse(args);
+    if (!parsed.success) return jsonError("invalid_employee_tool_input", 400);
+    args = parsed.data as Record<string, unknown>;
+  }
+  if (toolName === "knowledge_search" || workspaceToolInput) {
+    // Notes and tasks are workspace-scoped resources: the exact resource is the
+    // acting workspace, and the tool itself re-checks per-note and per-task access.
+    if (workspaceToolInput) {
+      // A removed member is refused before an approval is queued, so a stale
+      // membership cannot even leave a pending note or task write behind.
+      const actingWorkspace = workspaceIdForOrg(orgId);
+      if (isTeamWorkspaceId(actingWorkspace) && !await getTeamWorkspaceMembership(env, actingWorkspace, actorId)) {
+        return jsonError("employee_workspace_membership_required", 403);
+      }
+    }
     resourceId = "workspace";
     connection = await resolveEmployeeConnectionGrant(env, {
       orgId, employeeId, employeeVersion: employee.version, actorId,
@@ -828,6 +856,13 @@ export async function dispatchEmployeeToolForPrincipal(
   const claimMeta = result.result._meta && typeof result.result._meta === "object"
     ? (result.result._meta as Record<string, unknown>)[EMPLOYEE_CLAIM_META]
     : undefined;
+  const conflictMeta = result.result._meta && typeof result.result._meta === "object"
+    ? (result.result._meta as Record<string, unknown>)[EMPLOYEE_TOOL_CONFLICT_META]
+    : undefined;
+  if (conflictMeta && typeof conflictMeta === "object") {
+    // The notes store's stale-version 409 keeps its own status: nothing was written.
+    return Response.json({ ok: false, error: "note_version_conflict", ...conflictMeta }, { status: 409, headers: { "cache-control": "no-store" } });
+  }
   if (claimMeta && typeof claimMeta === "object" && "reason" in claimMeta && typeof claimMeta.reason === "string") {
     const reason = claimMeta.reason;
     return jsonError(reason === "expired" ? "employee_action_approval_expired"

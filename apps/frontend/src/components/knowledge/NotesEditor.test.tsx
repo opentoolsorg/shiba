@@ -79,6 +79,35 @@ async function typeTrigger(text: string) {
 }
 
 describe("NotesEditor", () => {
+  it("re-renders the word count on every edit, not only on save", async () => {
+    await openNote();
+    const wordCount = () => current.editor!.getText().trim().split(/\s+/).filter(Boolean).length;
+    for (const word of [" one", " two", " three"]) {
+      await act(async () => {
+        current.editor!.commands.focus("end");
+        current.editor!.commands.insertContent(word);
+      });
+      expect(screen.getByText(`${wordCount()} words`)).toBeTruthy();
+    }
+  });
+
+  it("does not append an empty paragraph after a trailing block", async () => {
+    await openNote();
+    await act(async () => {
+      current.editor!.commands.setContent("<h2>T</h2>", { emitUpdate: true });
+    });
+    expect(current.editor!.getJSON().content?.map((node) => node.type)).toEqual(["heading"]);
+  });
+
+  it("shows the empty-block hint inside lists", async () => {
+    await openNote();
+    await act(async () => {
+      current.editor!.commands.setContent("<ul><li><p></p></li></ul>", { emitUpdate: false });
+      current.editor!.commands.focus("end");
+    });
+    expect(current.editor!.view.dom.querySelector("li p[data-placeholder]")).not.toBeNull();
+  });
+
   it("creates a note queued by Files navigation", async () => {
     window.sessionStorage.setItem(NEW_NOTE_INTENT_KEY, "personal");
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => init?.method === "POST" ? Response.json({ note: { ...note, id: "queued-note", title: "Untitled" } }) : _url.endsWith("/body") ? new Response("") : Response.json({ notes: [] }));

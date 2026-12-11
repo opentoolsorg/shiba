@@ -206,6 +206,7 @@ Open the row that matches the task. Do not preload the full set.
 | Goal, plan, approval, run, deliverable, or review lifecycle | [Employee work lifecycle](docs/architecture/request-lifecycle.md) | End-to-end employee work state transitions |
 | Human-in-the-loop browser work | [Browser use](docs/architecture/browser.md) | Browser tools, sessions, and authority boundaries |
 | Cloud computer, desktop, preview, or shared computer work | [Computer use](docs/architecture/computer-use.md) | Computer sessions, preview links, and control boundaries |
+| Shiba Desktop quick panel, dictation, or screenshots | [Desktop shell actions](docs/architecture/desktop.md) | User-started shell actions, panel bridge, capture overlay, macOS permissions |
 | Harness selection, provider transport, or coding CLI behavior | [Harnesses](docs/architecture/harnesses.md) | Harness catalog, transport, model, and runtime adapters |
 | Replacing CLI harnesses with providers, the built-in harness, or account machines for subscriptions | [Provider runtime (design)](docs/architecture/provider-runtime.md) | Proposed provider interface, execution paths, and phases |
 | Architecture migration, compatibility rule, or known gap | [Change rules and known gaps](docs/architecture/change-rules.md) | How architecture may change and what remains incomplete |

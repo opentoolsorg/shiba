@@ -1865,3 +1865,38 @@ it("keeps a member's last-seen time after their live presence expires", async ()
   act(() => sockets[0]!.close(1008));
   expect(screen.queryByText(/Last seen/)).toBeNull();
 });
+
+describe("CollaborationView desktop screenshot", () => {
+  const mockRoom = () =>
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") return Response.json(roomDetail);
+      return Response.json({ agents: [], computers: [], notifications: [] });
+    }));
+
+  afterEach(() => {
+    delete window.shibaDesktop;
+  });
+
+  it("attaches a screenshot the person takes from the composer like an uploaded file", async () => {
+    mockRoom();
+    const captureScreen = vi.fn(async () => ({
+      ok: true as const,
+      screenshot: { name: "screenshot-20261210-090507.png", type: "image/png" as const, bytes: new Uint8Array([137, 80]) },
+    }));
+    window.shibaDesktop = { capabilities: ["status", "captureScreen"], captureScreen } as unknown as NonNullable<Window["shibaDesktop"]>;
+    render(<CollaborationView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Screenshot" }));
+    expect(await screen.findByText("screenshot-20261210-090507.png")).toBeTruthy();
+    expect(captureScreen).toHaveBeenCalledOnce();
+  });
+
+  it("shows no screenshot control in a browser or an older desktop shell", async () => {
+    mockRoom();
+    window.shibaDesktop = { capabilities: ["status"] } as unknown as NonNullable<Window["shibaDesktop"]>;
+    render(<CollaborationView />);
+    await screen.findByText("Confidential room note");
+    expect(screen.queryByRole("button", { name: "Screenshot" })).toBeNull();
+  });
+});

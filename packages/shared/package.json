@@ -10,7 +10,10 @@
     ".": "./src/index.ts",
     "./api/v1": "./src/api/v1/index.ts",
     "./curated-mcp-vendors": "./src/curated-mcp-vendors.ts",
-    "./integration-catalog": "./src/integration-catalog.ts"
+    "./integration-catalog": "./src/integration-catalog.ts",
+    "./dashboard-routes": "./src/dashboard-routes.ts",
+    "./desktop-bridge": "./src/desktop-bridge.ts",
+    "./same-site-path": "./src/same-site-path.ts"
   },
   "dependencies": {
     "effect": "catalog:",

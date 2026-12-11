@@ -20,6 +20,9 @@ asarUnpack:
   - dist/local-browser.html
   - dist/local-browser.css
   - dist/local-browser-ui.js
+  - dist/capture.html
+  - dist/capture.css
+  - dist/capture-ui.js
   - dist/fonts/**
 protocols:
   - name: Shiba
@@ -71,7 +74,7 @@ nsis:
   shortcutName: Shiba
 mac:
   extendInfo:
-    NSMicrophoneUsageDescription: Shiba uses the microphone for voice input in the app.
+    NSMicrophoneUsageDescription: Shiba records from the microphone only while you dictate or use voice input, and sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model.
   icon: assets/icon.icns
   target:
     - target: dmg
@@ -79,6 +82,9 @@ mac:
     - target: zip
       arch: [arm64, x64]
   hardenedRuntime: true
+  # The hardened runtime blocks the microphone unless the app declares audio input.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   # Notarization creds come from env only: APPLE_API_KEY/APPLE_API_KEY_ID/
   # APPLE_API_ISSUER or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID.
   notarize: true

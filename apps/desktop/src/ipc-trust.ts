@@ -46,9 +46,9 @@ export function createSetupTrust(
   };
 }
 
-/** Local browser controls belong only to its bundled chrome, never the dashboard. */
-export function createLocalBrowserTrust(
-  options: TrustOptions & { localBrowserFileUrl: string },
+/** A bundled page's controls belong only to that page in its own window, never the dashboard. */
+export function createBundledPageTrust(
+  options: TrustOptions & { pageFileUrl: string },
 ): (event: IpcSenderEvent) => boolean {
   return (event) => {
     if (!isMainFrameOfOwnWindow(event, options.ownedContents())) return false;
@@ -56,9 +56,31 @@ export function createLocalBrowserTrust(
     if (!actual) return false;
     try {
       const actualUrl = new URL(actual);
-      const expectedUrl = new URL(options.localBrowserFileUrl);
+      const expectedUrl = new URL(options.pageFileUrl);
       return actualUrl.protocol === "file:" && expectedUrl.protocol === "file:" &&
         actualUrl.pathname === expectedUrl.pathname;
+    } catch {
+      return false;
+    }
+  };
+}
+
+export function createLocalBrowserTrust(
+  options: TrustOptions & { localBrowserFileUrl: string },
+): (event: IpcSenderEvent) => boolean {
+  return createBundledPageTrust({ ownedContents: options.ownedContents, pageFileUrl: options.localBrowserFileUrl });
+}
+
+/** Quick panel call: the panel window, its main frame, the configured origin, the panel path. */
+export function createQuickPanelTrust(
+  options: TrustOptions & { configuredOrigin(): string; panelPath: string },
+): (event: IpcSenderEvent) => boolean {
+  return (event) => {
+    if (!isMainFrameOfOwnWindow(event, options.ownedContents())) return false;
+    const actual = event.senderFrame?.url;
+    if (!isTrustedSender(actual, options.configuredOrigin())) return false;
+    try {
+      return new URL(actual as string).pathname === options.panelPath;
     } catch {
       return false;
     }

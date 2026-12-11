@@ -19,6 +19,7 @@
  */
 // better-auth loads on first use (see createBetterAuth): evaluating it at
 // Worker startup pushed deploys past the startup CPU limit.
+import { sameSitePath } from "@shiba/shared";
 import { getSsoConfig, isSsoEmailAllowed, type SsoEnv } from "./sso.js";
 export { getSsoConfig, isSsoEmailAllowed } from "./sso.js";
 import { handleBootstrapVerification, sendBootstrapVerificationLink, type BootstrapVerificationAdapter } from "./bootstrap-verification.js";
@@ -68,6 +69,9 @@ export const BETTER_AUTH_MIN_SECRET_LENGTH = 32;
 export const BETTER_AUTH_BOOTSTRAP_HEADER = "x-shiba-bootstrap-token";
 /** Bound on the auth handler so a stuck D1 call cannot leave the button spinning. */
 export const AUTH_HANDLER_DEADLINE_MS = 12_000;
+
+const AUTH_REDIRECT_KEYS = ["callbackURL", "errorCallbackURL", "newUserCallbackURL", "redirectTo"] as const;
+const JSON_CONTENT_TYPE = /^application\/([a-z0-9.+-]*\+)?json/i;
 
 /** `/api/auth/<provider>-subscription*` belongs to the T47–T50 connect lanes. */
 const SUBSCRIPTION_AUTH_PATH =
@@ -528,6 +532,10 @@ export async function handleBetterAuth(
       { status: 503 },
     );
   }
+  if (!(await hasSameSiteRedirectTargets(request, env))) {
+    return Response.json({ code: "INVALID_REDIRECT_TARGET", message: "Redirect targets must stay on this site." },
+      { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const isVerificationResend = request.method === "POST" &&
     url.pathname.replace(/\/$/, "") === `${BETTER_AUTH_BASE_PATH}/send-verification-email`;
   const operationId = crypto.randomUUID(), delivery: { failed: boolean; bootstrapVerification?: BootstrapVerificationAdapter } = { failed: false, bootstrapVerification };
@@ -575,6 +583,33 @@ export async function handleBetterAuth(
   } finally {
     deliveryOperations.delete(operationId);
   }
+}
+
+/**
+ * Better Auth trusts the loopback dev origins on every deployment, so it would
+ * redirect to them. A return target must stay on the request's own site or
+ * BETTER_AUTH_URL; an unreadable body is left for Better Auth to reject.
+ */
+async function hasSameSiteRedirectTargets(request: Request, env: BetterAuthLaneEnv): Promise<boolean> {
+  const url = new URL(request.url);
+  const sites = [url.origin, ...(env.BETTER_AUTH_URL ? [env.BETTER_AUTH_URL] : [])];
+  const targets: unknown[] = AUTH_REDIRECT_KEYS.flatMap((key) => url.searchParams.getAll(key));
+  const type = request.headers.get("content-type") ?? "";
+  try {
+    if (request.body && JSON_CONTENT_TYPE.test(type)) {
+      const body: unknown = await request.clone().json();
+      if (typeof body === "object" && body !== null) {
+        targets.push(...AUTH_REDIRECT_KEYS.map((key) => (body as Record<string, unknown>)[key]));
+      }
+    } else if (request.body && /application\/x-www-form-urlencoded|multipart\/form-data/i.test(type)) {
+      const form = await request.clone().formData();
+      targets.push(...AUTH_REDIRECT_KEYS.flatMap((key) => form.getAll(key)));
+    }
+  } catch {
+    return true;
+  }
+  return targets.every((target) => target === undefined || target === null || target === "" ||
+    sites.some((site) => sameSitePath(target, site) !== null));
 }
 
 /**

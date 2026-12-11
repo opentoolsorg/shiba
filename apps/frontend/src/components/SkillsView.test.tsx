@@ -174,14 +174,51 @@ describe("team-scoped skill review", () => {
     expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ expectedVersion: 1, sourceUrl: "https://example.test/provenance" });
   });
 
-  it("keeps member configuration controls disabled and opens instruction skills in the same workspace", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/v1/extensions/skills") ? json([]) : json({ skills: [] }));
+  it("keeps member configuration controls hidden and opens instruction skills in the same workspace", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/v1/extensions/skills") ? json([]) : json({ skills: [serverSkill({ name: "Shared active", status: "active", activeVersion: 1, owned: false })] }));
     vi.stubGlobal("fetch", fetcher); render(<SkillsView workspaceRole="member" workspaceId={workspaceA} />);
-    expect((screen.getByRole("button", { name: "Save draft" }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByText("Shared active");
+    for (const name of ["Browse team skill templates", "Founder review drafts", "Edit version", "Mark reviewed", "Activate reviewed version", "Disable"]) expect(screen.queryByRole("button", { name })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Team instruction skills" }));
     await waitFor(() => expect(fetcher.mock.calls.some((call) => String(call[0]).includes("/api/v1/extensions/skills?view=workspace"))).toBe(true));
     expect(screen.queryByRole("button", { name: "New Skill" })).toBeNull();
     for (const [, init] of fetcher.mock.calls as unknown as Array<[RequestInfo | URL, RequestInit]>) expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceA);
+  });
+
+  it("lets a member save and edit private drafts without review, activation, or disable controls", async () => {
+    let saved: Record<string, unknown> | null = null;
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") { saved = serverSkill({ name: "My checklist", instructions: "Private notes" }); return json({ skill: saved }, 201); }
+      if (init?.method === "PATCH") return json({ skill: serverSkill({ name: "My checklist", instructions: "Sharper notes", version: 2 }) });
+      return json({ skills: saved ? [saved] : [] });
+    }); vi.stubGlobal("fetch", fetcher);
+    render(<SkillsView workspaceRole="member" workspaceId={workspaceA} actorId="member@example.com" />);
+    expect(await screen.findByRole("heading", { name: "Add a private draft" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "My checklist" } });
+    fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Private notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Only you can see it");
+    expect(screen.getByText("Private notes")).toBeTruthy();
+    for (const name of ["Mark reviewed", "Activate reviewed version", "Disable"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit version" }));
+    fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Sharper notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save new draft version" }));
+    await screen.findByText("Sharper notes");
+    const writes = fetcher.mock.calls.filter((call) => call[1]?.method && call[1].method !== "GET");
+    expect(writes.map(([url, init]) => [String(url), init?.method])).toEqual([["/api/skills", "POST"], ["/api/skills/skill-aaaaaaaaaaaaaaaaaaaaaaaa", "PATCH"]]);
+    expect(JSON.parse(String(writes[1]?.[1]?.body))).toMatchObject({ expectedVersion: 1, instructions: "Sharper notes" });
+    for (const [, init] of fetcher.mock.calls) expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceA);
+  });
+
+  it("shows the server's manager-only reason instead of a raw refusal code", async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === "POST"
+      ? json({ ok: false, error: "workspace_manager_required", message: "Only workspace owners and admins can review, activate, disable, or publish skills." }, 403)
+      : json({ skills: [] }));
+    vi.stubGlobal("fetch", fetcher); render(<SkillsView workspaceRole="admin" workspaceId={workspaceA} />);
+    fireEvent.change(await screen.findByLabelText("Skill name"), { target: { value: "Checklist" } });
+    fireEvent.change(screen.getByLabelText("Skill instructions"), { target: { value: "Notes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Only workspace owners and admins can review, activate, disable, or publish skills.");
   });
 
   it("loads team bundle drafts with explicit scope and requires separate review and activation clicks", async () => {

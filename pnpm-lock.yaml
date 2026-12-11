@@ -328,8 +328,8 @@ importers:
         specifier: 2.0.1
         version: 2.0.1
       '@cloudflare/sandbox':
-        specifier: 1.0.1
-        version: 1.0.1
+        specifier: 1.0.3
+        version: 1.0.3
       '@cloudflare/think':
         specifier: 0.18.0
         version: 0.18.0(274d439b75a0eb1f829e00abb4daf25d)
@@ -415,13 +415,13 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@shiba/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@10.2.2)
     devDependencies:
+      '@shiba/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@types/node':
         specifier: ^24.13.6
         version: 24.19.4
@@ -431,6 +431,9 @@ importers:
       electron-builder:
         specifier: 26.18.1
         version: 26.18.1(electron-builder-squirrel-windows@26.18.1)(supports-color@10.2.2)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1818,8 +1821,8 @@ packages:
   '@cloudflare/puppeteer@2.0.1':
     resolution: {integrity: sha512-u3rr+2iQzpA+l+LyzFO5aY0ssJyN+V1pm9xqmJXcSMldk6Uepr+hp4wunP5W0gYfuvo1N+J16xuyVIjcNpqV6Q==}
 
-  '@cloudflare/sandbox@1.0.1':
-    resolution: {integrity: sha512-8Qvv2SbMGfDW+zo0AkwaDna+b+IbXPgMKjelu6UZla1jyTwt1Ye0Z4LEahwoXtIMbpQvopr9NvXtLm+abA7+Tw==}
+  '@cloudflare/sandbox@1.0.3':
+    resolution: {integrity: sha512-QbpiKDVztiRSG3CETxsocYc16CviM0tV2DzPU9MIcAX09Ee+j7MDS5ec6gJfMCv+rDd1hOGvOJOQ4ztCTuZj2Q==}
 
   '@cloudflare/shell@0.4.3':
     resolution: {integrity: sha512-6ZMKQZqdZeommh8LGFK5C2rep4byJfCuyjR4NBdMqn2wW9tbeDJORfDhP/No75MLx8nJeWdgeXvq3D2Ijpa0XA==}
@@ -10872,7 +10875,7 @@ snapshots:
       typed-query-selector: 2.12.4
       urlpattern-polyfill: 10.1.0
 
-  '@cloudflare/sandbox@1.0.1':
+  '@cloudflare/sandbox@1.0.3':
     dependencies:
       aws4fetch: 1.0.20
       zod: 4.6.6
