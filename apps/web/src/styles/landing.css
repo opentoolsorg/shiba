@@ -17,13 +17,13 @@
   --lp-shadow: var(--shadow-card);
   --lp-accent: var(--accent);
   --lp-onaccent: var(--accent-contrast);
-  --lp-ctabg: var(--accent);
-  --lp-ctafg: var(--accent-contrast);
+  --lp-ctabg: var(--foreground);
+  --lp-ctafg: var(--background);
   --lp-logowell: var(--surface-subtle);
 
-  /* Elevation: a hairline ring for structure plus two soft, layered shadows. */
-  --lp-elev: 0 1px 1px color-mix(in srgb, var(--foreground) 3%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--foreground) 5%, transparent), 0 24px 48px -32px color-mix(in srgb, var(--foreground) 20%, transparent);
-  --lp-elev-hover: 0 1px 1px color-mix(in srgb, var(--foreground) 3%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--foreground) 7%, transparent), 0 30px 56px -34px color-mix(in srgb, var(--foreground) 26%, transparent);
+  /* Elevation: the canonical card and overlay shadows. */
+  --lp-elev: var(--shadow-card);
+  --lp-elev-hover: var(--shadow-overlay);
   /* Concentric radii: an inner radius is the outer radius minus the padding. */
   --lp-radius-outer: var(--radius-card-lg);
   --lp-radius-inner: var(--radius-card);
@@ -44,13 +44,11 @@
 
 html[data-theme='dark'] .landing {
   color-scheme: dark;
-  --lp-elev: 0 1px 1px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 24px 48px -28px color-mix(in srgb, var(--canvas-deep) 70%, transparent);
-  --lp-elev-hover: 0 1px 1px color-mix(in srgb, var(--canvas-deep) 40%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--canvas-deep) 50%, transparent), 0 30px 56px -28px color-mix(in srgb, var(--canvas-deep) 80%, transparent);
 }
 
 
-.catalog-card-top span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line2)); }
-.detail-metrics span:first-child, .catalog-metrics span:first-child { color: var(--lp-accent); border-color: color-mix(in srgb, var(--lp-accent) 34%, var(--lp-line)); }
+.catalog-card-top span:first-child { color: var(--lp-ink2); border-color: var(--lp-line2); }
+.detail-metrics span:first-child, .catalog-metrics span:first-child { color: var(--lp-ink2); border-color: var(--lp-line); }
 
 /* Layout */
 
@@ -87,7 +85,7 @@ html[data-theme='dark'] .landing {
 
 .lp-eyebrow {
   margin: 0 0 12px;
-  color: var(--lp-accent);
+  color: var(--lp-ink2);
   font: 500 11px/1.5 var(--lp-font-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -133,32 +131,28 @@ html[data-theme='dark'] .landing {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), filter 0.15s var(--ease-out), transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+  transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), opacity 0.15s var(--ease-out), transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
 }
 
 .lp-btn-primary {
-  background: var(--lp-accent);
-  color: var(--lp-onaccent);
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.06), 0 6px 16px -10px color-mix(in srgb, var(--lp-accent) 40%, transparent);
+  background: var(--lp-ctabg);
+  color: var(--lp-ctafg);
+  border-color: var(--lp-ctabg);
 }
 
 .lp-btn-secondary {
   background: var(--lp-raised);
   color: var(--lp-ink);
-  border-color: var(--lp-line2);
+  border-color: var(--lp-line);
 }
 
 @media (hover: hover) {
-  .lp-btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
-  .lp-btn-secondary:hover { border-color: var(--lp-ink); transform: translateY(-1px); }
+  .lp-btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+  .lp-btn-secondary:hover { background: var(--lp-panel); transform: translateY(-1px); }
 }
 
-.lp-workspace-grid {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--lp-ink) 5%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
-}
+/* Decorative grid removed; the class stays as a hook. */
+.lp-workspace-grid {}
 
 .lp-card-lift {
   transition: transform 150ms var(--lp-motion-ease), box-shadow 150ms var(--lp-motion-ease), border-color 150ms var(--lp-motion-ease);
@@ -167,7 +161,7 @@ html[data-theme='dark'] .landing {
 @media (hover: hover) {
   .lp-card-lift:hover {
     transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--lp-accent) 22%, var(--lp-line));
+    border-color: var(--border-strong);
     box-shadow: var(--lp-elev-hover);
   }
 }

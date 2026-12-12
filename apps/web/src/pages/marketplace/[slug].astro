@@ -370,9 +370,8 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 		padding: 24px;
 		border-radius: 20px;
 		background: var(--surface-elevated);
-		box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent), var(--lp-elev);
+		border: 1px solid var(--border);
 	}
-	:global(html[data-theme='dark']) .mpd-card { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 8%, transparent), var(--lp-elev); }
 	.mpd-primary { width: 100%; margin-bottom: 20px; }
 	.mpd-steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 	.mpd-steps li { position: relative; padding-left: 32px; color: var(--muted); font-size: 14px; line-height: 21px; counter-increment: step; text-wrap: pretty; }

@@ -37,22 +37,24 @@ const { title, description, path, eyebrow, heading, lead, schema } = Astro.props
   .sales-body :global(p) { color: var(--ink-2); line-height: 1.7; max-width: 68ch; text-wrap: pretty; }
   .sales-body :global(.sales-grid) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .sales-body :global(.sales-grid.two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sales-body :global(.sales-card) { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow-soft); }
-  .sales-body :global(.sales-card.featured) { border-color: color-mix(in srgb, var(--navy) 42%, var(--line)); box-shadow: 0 20px 50px color-mix(in srgb, var(--navy) 10%, transparent); }
+  .sales-body :global(.sales-card) { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+  .sales-body :global(.sales-card.featured) { border-color: var(--border-strong); }
   .sales-body :global(.sales-price) { margin: 18px 0 12px; color: var(--ink); font-size: 1.7rem; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sales-body :global(.sales-list) { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--ink-2); line-height: 1.55; }
   .sales-body :global(.sales-list li) { padding-left: 20px; position: relative; }
-  .sales-body :global(.sales-list li::before) { content: ''; position: absolute; left: 0; top: .68em; width: 7px; height: 7px; border-radius: 99px; background: var(--navy); }
-  .sales-body :global(.sales-table-wrap) { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow-soft); }
+  .sales-body :global(.sales-list li::before) { content: ''; position: absolute; left: 0; top: .68em; width: 7px; height: 7px; border-radius: 99px; background: var(--muted); }
+  .sales-body :global(.sales-table-wrap) { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
   .sales-body :global(table) { width: 100%; border-collapse: collapse; min-width: 680px; }
   .sales-body :global(th), .sales-body :global(td) { padding: 17px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.55; }
   .sales-body :global(th) { color: var(--ink); font-size: .82rem; letter-spacing: .05em; text-transform: uppercase; }
   .sales-body :global(td) { color: var(--ink-2); font-size: .95rem; }
   .sales-body :global(tr:last-child td) { border-bottom: 0; }
-  .sales-body :global(.sales-note) { padding: 18px 20px; border-left: 3px solid var(--navy); background: color-mix(in srgb, var(--navy) 6%, transparent); border-radius: 0 14px 14px 0; }
+  .sales-body :global(.sales-note) { padding: 18px 20px; border-left: 3px solid var(--border-strong); background: var(--surface-muted); border-radius: 0 14px 14px 0; }
   .sales-body :global(.sales-actions) { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-  .sales-body :global(.sales-actions a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
-  .sales-body :global(.sales-actions a:first-child) { border-color: var(--navy); background: var(--navy); color: var(--paper); }
+  .sales-body :global(.sales-actions a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-elevated); color: var(--foreground); text-decoration: none; font-weight: 600; }
+  .sales-body :global(.sales-actions a:hover) { background: var(--surface-muted); }
+  .sales-body :global(.sales-actions a:first-child) { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+  .sales-body :global(.sales-actions a:first-child:hover) { background: var(--foreground); opacity: .88; }
   @media (max-width: 850px) {
     .sales-body :global(.sales-grid), .sales-body :global(.sales-grid.two) { grid-template-columns: 1fr; }
   }
