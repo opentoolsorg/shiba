@@ -212,6 +212,29 @@ Worker. MV3 termination during a long approval can still lose the in-flight
 continuation promise; the command expiry remains the safe failure boundary and
 browser-restart durability is not claimed.
 
+## Workspace surface in the panel
+
+The same extension also puts the workspace beside the page. The panel loads the
+dashboard itself in a frame on its `/threads/` route from one configured
+origin, so the agent rail, context panel, threads, tasks and approvals in the
+panel are the deployed app and not a second implementation. The origin is
+either the active Shiba tab the person connects or an address they type; both
+go through `normalizeDashboardOrigin` in `extensions/chrome-sidepanel-browser/policy.ts`,
+which accepts an origin only (https, or http on loopback) and refuses a path,
+query, fragment or embedded credentials. The background worker validates the
+same message again before persisting it.
+
+Framing works without a cookie change because Chrome exempts an extension page
+that holds host permission for a site from third-party `SameSite` treatment, so
+the frame receives this profile's ordinary Shiba session. The extension never
+reads or copies that cookie; the frame talks to the origin directly and the
+dashboard's own auth and workspace-membership checks decide what it may show.
+No permission, host match, or API route was added for this surface. A browser
+profile with no Shiba session shows the app's sign-in form inside the frame,
+which is a third-party context and cannot set the session cookie; the panel
+therefore points at a normal tab for the first sign-in and reloads the frame
+afterwards.
+
 Product decision: this Chrome side-panel lane is the supported browser-control
 surface for signed-in human Chat requests. The desktop click-a-button-only
 local browser is retained only as a local operator/trusted-window surface. It

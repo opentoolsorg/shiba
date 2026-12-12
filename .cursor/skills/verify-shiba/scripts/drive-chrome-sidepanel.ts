@@ -21,7 +21,7 @@ const executablePath = process.env.VERIFY_BROWSER_EXECUTABLE_PATH || undefined;
 mkdirSync(outDir, { recursive: true });
 rmSync(profileDir, { recursive: true, force: true });
 
-const evidence = { feature: "chrome-sidepanel-real-browser", base, extensionId, executablePath: executablePath || "playwright-chromium", checks: [], screenshots: [], limitations: [] };
+const evidence = { feature: "chrome-sidepanel-real-browser", base, extensionId, executablePath: executablePath || "playwright-chromium", checks: [], screenshots: [], limitations: [], workspace: null as { url: string; text: string } | null };
 function check(name, detail = true) {
   evidence.checks.push({ name, passed: detail === true, detail });
   if (detail !== true) throw new Error(`${name}: ${detail}`);
@@ -87,11 +87,53 @@ try {
   const chromeApi = await dashboard.evaluate(() => Boolean(globalThis.chrome?.runtime?.sendMessage));
   check("dashboard sees externally connectable Chrome runtime", chromeApi ? true : "chrome.runtime.sendMessage unavailable");
 
+  const workspacePanel = await context.newPage();
+  // Configured through the panel's own address field, before any storage write from this harness.
+  await workspacePanel.setViewportSize({ width: 460, height: 900 });
+  await workspacePanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await workspacePanel.locator("#origin").fill(base);
+  await workspacePanel.getByRole("button", { name: "Use this address" }).click();
+  const workspaceFrame = await (async () => {
+    const deadline = Date.now() + 30_000;
+    for (;;) {
+      const frame = workspacePanel.frames().find((candidate) => candidate.url().startsWith(`${base}/threads/`));
+      if (frame) return frame;
+      if (Date.now() > deadline) return null;
+      await workspacePanel.waitForTimeout(100);
+    }
+  })();
+  check("side panel frames the dashboard on its own threads route", workspaceFrame ? true : workspacePanel.frames().map((frame) => frame.url()).join(", "));
+  if (workspaceFrame) {
+    const session = await workspaceFrame.evaluate(async () => {
+      const response = await fetch("/api/whoami", { cache: "no-store" });
+      return { status: response.status, body: (await response.text()).slice(0, 200) };
+    });
+    check("workspace frame carries the browser's signed-in session", session.status === 200 ? true : JSON.stringify(session));
+    const shell = await (async () => {
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const rendered = await workspaceFrame.evaluate(() => ({
+          rail: document.querySelector('nav[aria-label="Workspace areas"]') !== null,
+          text: (document.body?.textContent ?? "").slice(0, 400),
+        })).catch(() => null);
+        if (rendered?.rail) return rendered;
+        if (Date.now() > deadline) return rendered;
+        await workspacePanel.waitForTimeout(250);
+      }
+    })();
+    check("workspace frame renders the dashboard's own navigation rail", shell?.rail === true ? true : JSON.stringify(shell).slice(0, 300));
+    check("workspace frame is not a sign-in form", /sign in|sign-in required/i.test(shell?.text ?? "") ? shell?.text.slice(0, 300) : Boolean(shell?.text?.trim()));
+    evidence.workspace = { url: workspaceFrame.url(), text: shell?.text ?? "" };
+  }
+  await shot(workspacePanel, "05-workspace-panel");
+  await workspacePanel.close();
+
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/panel.html`);
   await panel.evaluate(async (origin) => chrome.storage.local.set({ dashboardOrigin: origin }), base);
   await panel.close();
   check("extension dashboard origin pinned for loopback verification");
+
   const connectProbe = await dashboard.evaluate(async (id) => new Promise((resolve) => {
     chrome.runtime.sendMessage(id, { version: 1, type: "shiba.connect", backendStopped: false }, (response) => {
       resolve({ response, lastError: chrome.runtime.lastError?.message ?? null });

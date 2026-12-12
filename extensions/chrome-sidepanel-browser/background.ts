@@ -1,4 +1,4 @@
-import { type BrowserCommand, GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
+import { type BrowserCommand, GROUP_TITLE, PROTOCOL_VERSION, approvalKey, exactHost, normalizeDashboardOrigin, parsePageUrl, senderUrlAllowed, validCommand } from "./policy.js";
 
 type State = {
   dashboardOrigin: string | null;
@@ -372,7 +372,9 @@ chrome.runtime.onMessage.addListener(((message: InternalMessage | null, sender, 
       return;
     }
     if (message.type === "shiba.panel.configure") {
-      state.dashboardOrigin = message.origin;
+      const configured = normalizeDashboardOrigin(message.origin);
+      if (!configured.ok) throw new Error("Unsupported Shiba address.");
+      state.dashboardOrigin = configured.origin;
       await saveDashboardOrigin();
       sendResponse({ ok: true });
       return;

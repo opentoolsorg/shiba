@@ -29,6 +29,13 @@ export function normalizeDashboardOrigin(value: unknown) {
   } catch { return { ok: false, reason: "malformed" }; }
 }
 
+export const WORKSPACE_PATH = "/threads/";
+
+export function workspaceFrameUrl(origin: unknown) {
+  const normalized = normalizeDashboardOrigin(origin);
+  return normalized.ok ? `${normalized.origin}${WORKSPACE_PATH}` : null;
+}
+
 export function senderUrlAllowed(senderUrl: unknown, dashboardOrigin: string | null) {
   if (typeof senderUrl !== "string" || !dashboardOrigin) return false;
   try {
