@@ -57,6 +57,7 @@ import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
+import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
@@ -254,7 +255,6 @@ const BrowserPanel = lazyView(() => import("./components/BrowserPanel").then((m)
 const EmployeePage = lazyView(() => import("./components/employees/EmployeePage").then((m) => ({ default: m.EmployeePage })));
 const FirstRunWizard = lazyView(() => import("./components/FirstRunWizard").then((m) => ({ default: m.FirstRunWizard })));
 const OnboardingModal = lazyView(() => import("./components/OnboardingModal").then((m) => ({ default: m.OnboardingModal })));
-const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
 const CommandPalette = lazyView(() => import("./components/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })));
 const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
 const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
