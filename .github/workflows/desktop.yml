@@ -56,25 +56,23 @@ jobs:
           CI: true
           VERIFY_DESKTOP: 1
         run: node .cursor/skills/verify-shiba/scripts/run-employee-ci.ts
-      # Unsigned build: signing secrets are never present on PRs.
-      # dist/ is gitignored — compile main.js before packaging (REVIEW3 F4).
+      # The release channel's packaging path, so a pull request proves the same
+      # ad-hoc, credential-free macOS build the release attaches. dist/ is
+      # gitignored — compile main.js before packaging (REVIEW3 F4).
       - run: pnpm --filter @shiba/desktop build
       - name: Test pinned packaging preflight
         run: node --test apps/desktop/scripts/prepare-packaging-tools.test.cts
       - name: Prepare checksum-verified packaging tools before parallel targets
         run: node apps/desktop/scripts/prepare-packaging-tools.cts
-      - run: pnpm --filter @shiba/desktop exec electron-builder --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Package the unsigned macOS app for both architectures
+        run: apps/desktop/scripts/package-macos.sh
       - name: Install the DMG and verify first-run setup on macOS
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$(uname -m)" == "arm64" ]]; then
-            dmg="apps/desktop/release/Shiba-0.1.0-arm64.dmg"
-          else
-            dmg="apps/desktop/release/Shiba-0.1.0.dmg"
-          fi
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [[ "$(uname -m)" == "arm64" ]]; then arch=arm64; else arch=x64; fi
+          dmg="apps/desktop/release/Shiba-$version-$arch.dmg"
           [[ -f "$dmg" ]] || { echo "Expected DMG missing: $dmg" >&2; exit 1; }
           mount_point="$RUNNER_TEMP/shiba-dmg"
           install_root="$HOME/Applications"
@@ -324,38 +322,6 @@ jobs:
     concurrency:
       group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-computer-image
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-  desktop-release:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/desktop-v') }}
-
-    needs: desktop-pr
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @shiba/desktop typecheck
-      - run: pnpm --filter @shiba/desktop test
-      # Signing + notarization secrets are added by a human in repo settings.
-      - run: pnpm --filter @shiba/desktop build
-      # Tag builds are the electron-updater channel. Publish the GitHub release.
-      - run: pnpm --filter @shiba/desktop exec electron-builder --publish always
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    timeout-minutes: 60
-    concurrency:
-      group: desktop-release-${{ github.ref }}
-      cancel-in-progress: false
   changes:
     if: ${{ github.event_name == 'workflow_dispatch' || ((contains(github.event.pull_request.labels.*.name, 'desktop:validate') || contains(github.event.pull_request.labels.*.name, 'image:validate')) && !contains(github.event.pull_request.labels.*.name, 'skip:check')) }}
     runs-on: ubuntu-latest

@@ -78,9 +78,9 @@ directly, and a never-asked app reads as `denied`. Before capturing, the shell
 explains when it captures and what leaves the computer. The first capture then
 lets macOS ask. If access is still off afterwards, a second dialog offers
 **Open System Settings** and says that Shiba must be reopened. The microphone
-prompt uses `NSMicrophoneUsageDescription`. Signed builds carry
-`com.apple.security.device.audio-input`, because the hardened runtime otherwise
-blocks the microphone (`build/entitlements.mac.plist`).
+prompt uses `NSMicrophoneUsageDescription`, which the release bundle carries. The
+shipped macOS build is unsigned (ad-hoc signature only, no Developer ID, no
+notarization), so it declares no hardened-runtime entitlements.
 
 ## Limits
 

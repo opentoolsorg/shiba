@@ -43,7 +43,7 @@ An operator must check the exact configuration, consent, and implementation limi
 
 Try the exact workflow you plan to use: sign in, select the model and work target, check an approval, and inspect a real result. Test connected channels and vendor actions separately.
 
-Source tests, fixtures, and production builds do not prove live provider compatibility or an end-to-end deployment. The desktop app also should not be treated as a signed public release based on a local build.
+Source tests, fixtures, and production builds do not prove live provider compatibility or an end-to-end deployment. The desktop app ships as an unsigned GitHub release: no Apple Developer ID signed it and Apple did not notarize it, so macOS blocks the first launch until you allow the app. [Desktop app](/docs/desktop/) shows what you will see and how to open it.
 
 For operators, the [readiness checklist](/docs/readiness/) and [implementation status](/docs/implementation-status/) contain dated evidence and limits. The [repository's verification records](https://github.com/opentoolsorg/shiba/tree/main/docs/verification) include newer, feature-specific results. Read each record's date and scope rather than treating an older test count as current production acceptance.
 

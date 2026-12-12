@@ -27,4 +27,4 @@ This page is the short version of the repo file `docs/plans/roadmap.md` (2026-10
 
 ## Next
 
-Live end-to-end on the owner’s machine, a signed desktop build, a reviewer re-run that is more than posting the same round, and a real review-loop endpoint.
+Live end-to-end on the owner’s machine, a signed and notarized desktop build (the macOS release is unsigned), a reviewer re-run that is more than posting the same round, and a real review-loop endpoint.
