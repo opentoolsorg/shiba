@@ -99,14 +99,34 @@ State enters the projection two ways:
 2. **Lazy read.** Serving a run schedules one credential-scoped
    `GET /pulls/:n` for its pull request, resolved with
    `resolveGitHubCredential` for that exact repository. At most one read per
-   pull request is in flight, at most four per orchestrator, and each result
-   sets a throttle: 5 minutes for an open pull request, 24 hours for a merged
-   or closed one, 1 minute after a failure. Reads are never issued on a timer
-   or from the browser.
+   pull request is in flight and at most four per orchestrator. The next-read
+   deadline is held in memory, not in persisted state, and is set by the last
+   known state: 5 minutes for an open pull request, 24 hours for a merged or
+   closed one, 1 minute when nothing was ever observed. A failed read backs
+   off by the same interval. Reads are never issued on a timer or from the
+   browser; after a restart the first serve reads once.
+
+Commits are the expensive part: every `setState` broadcasts the whole
+orchestrator state and every connected client refetches runs. So the
+projection commits only when state or draft changes, or when an unchanged
+observation is more than 30 minutes old, so that a healthy pull request is
+re-persisted at most twice an hour. Failed and unchanged reads commit nothing.
+An open state not re-confirmed for an hour is no longer served as fact (a
+revoked credential with no webhook would otherwise leave "PR open" forever),
+so the row reads "PR linked" until a read or delivery lands; merged and closed
+states do not expire. Entries for pull requests no run names are pruned on
+each commit.
 
 The projection is trusted only for a pull request inside the run's own
 repository, because `pullUrl` can come from agent-influenced output; a foreign
-URL gets no `pullRequest` and no read. The dashboard refetches runs when the
+URL gets no `pullRequest` and no read. A webhook binds to a run only by exact
+`owner/repo#n` identity, never by substring of `pullUrl`.
+
+Known limit: the PR owner index that routes a webhook to its orchestrator is
+global and last-writer-wins, so a second workspace claiming the same pull
+request takes over routing. Projection state itself never crosses workspaces.
+
+The dashboard refetches runs when the
 orchestrator state changes, so a webhook-recorded move reaches open run rows
 without polling. `PullRequestCard` still reads live `/pr/status` for the
 selected thread and remains the authority when the two differ.

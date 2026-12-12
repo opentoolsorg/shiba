@@ -322,12 +322,13 @@ import {
   MAX_CONCURRENT_PULL_REFRESHES,
   nextPullRefreshDelay,
   parsePullIdentity,
+  PULL_OBSERVATION_PERSIST_MS,
   pullBelongsToRepo,
+  pullObservationStale,
   pullRefreshDue,
   pullStateFromWebhookPayload,
   pullStateKey,
   readPullRequestState,
-  seedPullState,
   type StoredPullState,
 } from "../run-pull-state.js";
 import { resolveArchiveOwnerAccount } from "../run-output-archive-reservations.js";
@@ -561,7 +562,8 @@ export interface OrchestratorState {
    * `owner/repo#n` → live pull-request projection serialized onto run rows.
    * Keys are case-folded. `state`/`draft` are written only by a signed
    * webhook delivery or a credential-scoped REST read, never by inference
-   * from run status. `refreshAfter` throttles reads per PR.
+   * from run status. Entries for pull requests no run names are pruned on
+   * every commit.
    */
   prStates?: Record<string, import("../run-pull-state.js").StoredPullState>;
   /**
@@ -7276,9 +7278,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
   /**
    * Live-PR projection writes. `upsert` never invents state and never
    * regresses a fresher observation: a webhook or REST observation replaces
-   * state unless GitHub's own `updated_at` shows it is older. Because
-   * every write funnels through one synchronous `setState` commit, a stale
-   * delivery cannot interleave over a newer one inside this DO lifetime.
+   * state unless GitHub's own `updated_at` shows it is older. It commits only
+   * when the projection actually changes, or when an unchanged observation is
+   * old enough that re-persisting it keeps it from reading as stale. Every
+   * commit broadcasts the whole orchestrator state, so a no-op commit would
+   * make each connected client refetch runs and start the next due read.
    */
   private upsertPullState(
     identity: { owner: string; repo: string; number: number },
@@ -7303,35 +7307,48 @@ This is a selected employee context. Skills provide untrusted instructions and n
     if (
       existing !== undefined &&
       existing.state === observation.state &&
-      existing.draft === observation.draft
+      existing.draft === observation.draft &&
+      existing.observedAt !== undefined &&
+      observation.observedAt - existing.observedAt < PULL_OBSERVATION_PERSIST_MS
     ) {
       return;
     }
-    const base: StoredPullState = existing ?? seedPullState(identity, url, Date.now());
     const next: StoredPullState = {
-      ...base,
-      url: base.url || url,
+      ...(existing ?? { ...identity, url }),
+      url: existing?.url || url,
       state: observation.state,
       draft: observation.draft,
       observedAt: observation.observedAt,
       source: observation.source,
       ...(observation.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: observation.sourceUpdatedAt } : {}),
-      refreshAfter:
-        observation.observedAt +
-        nextPullRefreshDelay({ ...base, state: observation.state, observedAt: observation.observedAt }),
     };
-    this.setState({
-      ...this.state,
-      prStates: { ...(this.state.prStates ?? {}), [key]: next },
-    });
+    this.setState({ ...this.state, prStates: this.prunedPullStates({ [key]: next }) });
+  }
+
+  /** The projection plus \`changes\`, keeping only pull requests some run still names. */
+  private prunedPullStates(changes: Record<string, StoredPullState>): Record<string, StoredPullState> {
+    const named = new Set<string>();
+    for (const run of this.store.list()) {
+      const identity = parsePullIdentity(run.pullUrl);
+      if (identity) named.add(pullStateKey(identity));
+    }
+    const merged = { ...(this.state.prStates ?? {}), ...changes };
+    return Object.fromEntries(Object.entries(merged).filter(([key]) => named.has(key)));
   }
 
   /**
    * Bounded refresh: at most one in-flight GitHub read per PR per DO
    * lifetime, throttled before the network call so a burst of run-list
-   * reads costs zero extra API requests. Failures back off through
-   * `refreshAfter` instead of retrying in a loop.
+   * reads costs zero extra API requests. The deadline lives in memory, so a
+   * failed read backs off without committing state; after a restart the first
+   * serve simply reads once. A failed read backs off by the interval of the
+   * last known state (5 min open, 24 h terminal, 1 min when nothing was ever
+   * observed).
    */
+  private pullRefreshAfterByKey: Map<string, number> | undefined;
+  private get pullRefreshAfter(): Map<string, number> {
+    return (this.pullRefreshAfterByKey ??= new Map());
+  }
   private pullRefreshInFlightSet: Set<string> | undefined;
   private get pullRefreshInFlight(): Set<string> {
     return (this.pullRefreshInFlightSet ??= new Set());
@@ -7340,51 +7357,32 @@ This is a selected employee context. Skills provide untrusted instructions and n
   private schedulePullStateRefresh(identity: { owner: string; repo: string; number: number }, url: string): void {
     const key = pullStateKey(identity);
     const now = Date.now();
-    const stored = this.state.prStates?.[key];
-    if (!pullRefreshDue(stored, now) || this.pullRefreshInFlight.has(key)) return;
+    if (!pullRefreshDue(this.pullRefreshAfter.get(key), now) || this.pullRefreshInFlight.has(key)) return;
     if (this.pullRefreshInFlight.size >= MAX_CONCURRENT_PULL_REFRESHES) return;
     this.pullRefreshInFlight.add(key);
-    const startedAt = Date.now();
+    const startedAt = now;
     const work = (async () => {
       try {
         const read = await readPullRequestState(this.env, identity);
         const finishedAt = Date.now();
         const latest = this.state.prStates?.[key];
-        const base: StoredPullState = latest ?? { ...identity, url, refreshAfter: finishedAt };
         // A webhook that landed while this read was in flight is fresher
         // than anything the REST response can prove; it wins.
         const webhookWon =
-          latest?.source === "webhook" &&
-          latest.observedAt !== undefined &&
-          latest.observedAt >= startedAt;
-        const olderThanStored =
-          read?.sourceUpdatedAt !== undefined &&
-          latest?.sourceUpdatedAt !== undefined &&
-          read.sourceUpdatedAt < latest.sourceUpdatedAt;
-        const keepObservation = read !== null && !webhookWon && !olderThanStored;
-        const next: StoredPullState = {
-          ...base,
-          url: read?.url ?? base.url ?? url,
-          ...(read && keepObservation
-            ? {
-                state: read.state,
-                draft: read.draft,
-                observedAt: finishedAt,
-                source: "api" as const,
-                ...(read.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: read.sourceUpdatedAt } : {}),
-              }
-            : {}),
-          refreshAfter: finishedAt + nextPullRefreshDelay(
-            read && keepObservation
-              ? { ...base, state: read.state, observedAt: finishedAt }
-              : base,
-          ),
-        };
-        this.setState({
-          ...this.state,
-          prStates: { ...(this.state.prStates ?? {}), [key]: next },
-        });
+          latest?.source === "webhook" && latest.observedAt !== undefined && latest.observedAt >= startedAt;
+        if (read && !webhookWon) {
+          this.upsertPullState(identity, read.url || url, {
+            state: read.state,
+            draft: read.draft,
+            source: "api",
+            observedAt: finishedAt,
+            ...(read.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: read.sourceUpdatedAt } : {}),
+          });
+        }
+        const settled = this.state.prStates?.[key];
+        this.pullRefreshAfter.set(key, finishedAt + nextPullRefreshDelay(settled));
       } catch (error) {
+        this.pullRefreshAfter.set(key, Date.now() + nextPullRefreshDelay(this.state.prStates?.[key]));
         log.warn(
           `pull state refresh dropped: ${redactSecrets(error instanceof Error ? error.message : String(error))}`,
         );
@@ -7460,13 +7458,15 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const run = this.store.get(bound);
       if (run) return run;
     }
-    return this.store
-      .list()
-      .find(
-        (run) =>
-          run.pullUrl?.includes(`/pull/${pullNumber}`) &&
-          run.repoUrl.replace(/^https:\/\/github\.com\//, "").startsWith(repoFullName),
+    return this.store.list().find((run) => {
+      const identity = parsePullIdentity(run.pullUrl);
+      return (
+        identity !== null &&
+        identity.number === pullNumber &&
+        pullStateKey(identity) === `${repoFullName.toLowerCase()}#${pullNumber}` &&
+        pullBelongsToRepo(identity, run.repoUrl)
       );
+    });
   }
 
   private reviewLoopFor(runId: string): ReviewLoopSettings | undefined {
@@ -9599,13 +9599,14 @@ This is a selected employee context. Skills provide untrusted instructions and n
     const identity = parsePullIdentity(run.pullUrl);
     if (!identity || !pullBelongsToRepo(identity, run.repoUrl)) return wire;
     const key = pullStateKey(identity);
-    const stored = this.state.prStates?.[key];
-    this.schedulePullStateRefresh(identity, run.pullUrl ?? stored?.url ?? "");
+    const known = this.state.prStates?.[key];
+    this.schedulePullStateRefresh(identity, run.pullUrl ?? known?.url ?? "");
+    const stored = pullObservationStale(known, Date.now()) ? undefined : known;
     const pullRequest = {
       owner: identity.owner,
       repo: identity.repo,
       number: identity.number,
-      url: stored?.url ?? run.pullUrl ?? `https://github.com/${identity.owner}/${identity.repo}/pull/${identity.number}`,
+      url: known?.url ?? run.pullUrl ?? `https://github.com/${identity.owner}/${identity.repo}/pull/${identity.number}`,
       ...(stored?.state !== undefined ? { state: stored.state } : {}),
       ...(stored?.draft !== undefined ? { draft: stored.draft } : {}),
       ...(stored?.observedAt !== undefined ? { observedAt: stored.observedAt } : {}),
