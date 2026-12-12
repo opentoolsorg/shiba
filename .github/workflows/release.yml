@@ -27,6 +27,8 @@ jobs:
     # Only ever release from main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish_release.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,6 +71,7 @@ jobs:
           git push origin HEAD:main
           git push origin "$RELEASE_TAG"
       - name: Verify and publish the GitHub release
+        id: publish_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ inputs.version }}
@@ -78,9 +81,11 @@ jobs:
           release_flags=(--latest)
           if [ "$RELEASE_PRERELEASE" = "true" ]; then release_flags=(--prerelease); fi
           gh release create "$RELEASE_TAG" \
+            --verify-tag \
             --title "$RELEASE_TITLE" \
             --notes-file /tmp/notes.md \
             "${release_flags[@]}"
+          printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
       - name: Build and attach the verified source artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -127,3 +132,53 @@ jobs:
           if [ "$RELEASE_CHANNEL" = "edge" ]; then npm_tag=edge; fi
           npm publish --access public --provenance --tag "$npm_tag"
           rm lib/release-manifest.json
+
+  desktop-macos:
+    # Unsigned macOS artifacts for the release just tagged. No Developer ID
+    # identity, Apple account, or signing secret is used or required; a
+    # missing artifact fails this job instead of leaving the release without a
+    # download.
+    # Attach only to a release created by this run, even if npm publishing fails.
+    if: ${{ !cancelled() && needs.release.outputs.tag != '' }}
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @shiba/desktop build
+      - name: Test pinned packaging preflight
+        run: node --test apps/desktop/scripts/prepare-packaging-tools.test.cts
+      - name: Prepare checksum-verified packaging tools before parallel targets
+        run: node apps/desktop/scripts/prepare-packaging-tools.cts
+      - name: Package the unsigned macOS app for both architectures
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: apps/desktop/scripts/package-macos.sh "$RELEASE_VERSION"
+      - name: Attach the macOS artifacts to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json tagName >/dev/null
+          assets=""
+          for arch in arm64 x64; do
+            for ext in dmg zip; do
+              artifact="apps/desktop/release/Shiba-$RELEASE_VERSION-$arch.$ext"
+              test -f "$artifact"
+              assets="$assets $artifact"
+            done
+          done
+          gh release upload "$RELEASE_TAG" $assets
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
