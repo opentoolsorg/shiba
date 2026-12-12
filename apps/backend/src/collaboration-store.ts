@@ -101,7 +101,7 @@ export async function ensureCollaborationScopeSchema(env: Pick<Env, "AGENT_AUDIT
 }
 
 /** These predicates are inside the same statement as the existing room/source authorization. */
-function teamMemberSql(scope: Pick<CollaborationScope, "workspaceId">, alias: string): string {
+export function teamMemberSql(scope: Pick<CollaborationScope, "workspaceId">, alias: string): string {
   if (!isTeamWorkspaceId(scope.workspaceId)) return scope.workspaceId === COLLAB_WORKSPACE_ID ? "1=1" : "0=1";
   return `EXISTS (SELECT 1 FROM team_workspace_memberships team_member
     WHERE team_member.tenant_id=${alias}.tenant_id AND team_member.workspace_id=${alias}.workspace_id
