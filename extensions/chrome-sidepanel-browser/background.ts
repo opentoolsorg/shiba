@@ -110,11 +110,13 @@ function approvalSender(senderUrl: string | undefined) {
 
 async function changeDashboardOrigin(origin: string | null) {
   if (origin === state.dashboardOrigin) return;
+  const prefix = approvalKey(state.dashboardOrigin, "");
+  for (const key of Object.keys(state.hostApprovals)) if (key.startsWith(prefix)) delete state.hostApprovals[key];
   state.dashboardOrigin = origin;
   workspaceRevision++;
   state.reconnectNonce = null;
   state.activeReconnectNonce = null;
-  await closeOwnedTabs();
+  await Promise.all([closeOwnedTabs(), saveHostApprovals()]);
 }
 
 function commandError(command: BrowserCommand, error: string) {

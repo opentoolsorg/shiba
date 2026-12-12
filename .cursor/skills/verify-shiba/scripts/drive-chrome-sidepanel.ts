@@ -233,6 +233,32 @@ try {
   const passwordRefused = password.status === 400 && /never interacts with password/i.test(password.body.error ?? "");
   check("password field automation refused before transport", passwordRefused ? true : JSON.stringify({ status: password.status, body: password.body }).slice(0, 300));
 
+  const resetPanel = await context.newPage();
+  await resetPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await resetPanel.getByRole("button", { name: "Clear workspace" }).click();
+  await resetPanel.getByLabel("Shiba address").waitFor();
+  const approvalKey = `host:${base}:${new URL(targetUrl).host}`;
+  check("clear removes the previously granted host approval from storage",
+    await resetPanel.evaluate(async (key) => {
+      const { hostApprovals } = await chrome.storage.local.get("hostApprovals");
+      return !Object.hasOwn(hostApprovals ?? {}, key);
+    }, approvalKey));
+  await resetPanel.getByLabel("Shiba address").fill(base);
+  await resetPanel.getByRole("button", { name: "Use this address" }).click();
+  await resetPanel.getByRole("button", { name: "Confirm address" }).click();
+  await resetPanel.getByRole("button", { name: "Clear workspace" }).waitFor();
+  const freshHostApproval = context.waitForEvent("page", {
+    predicate: (page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`),
+    timeout: 15_000,
+  });
+  const reopened = sendCommand({ action: "open", url: targetUrl });
+  const freshPrompt = await Promise.race([freshHostApproval, reopened.then(() => null)]);
+  check("reconnecting the cleared workspace requires fresh approval for a previously approved host",
+    freshPrompt ? true : "the browser command finished before an approval tab appeared");
+  await freshPrompt?.getByRole("button", { name: "Approve this exact host" }).click();
+  check("the previously approved host opens again only after fresh approval", (await reopened).body.result?.ok === true);
+  await resetPanel.close();
+
   const revocationPanel = await context.newPage();
   await revocationPanel.goto(`chrome-extension://${extensionId}/panel.html`);
   const revoke = revocationPanel.getByRole("button", { name: "Revoke" });
