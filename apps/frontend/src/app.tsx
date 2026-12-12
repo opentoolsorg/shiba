@@ -109,7 +109,7 @@ import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
-import type { WorkViewMode } from "./components/WorkView";
+import { WorkView, type WorkViewMode } from "./components/WorkView";
 import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
@@ -254,7 +254,6 @@ const BrowserPanel = lazyView(() => import("./components/BrowserPanel").then((m)
 const EmployeePage = lazyView(() => import("./components/employees/EmployeePage").then((m) => ({ default: m.EmployeePage })));
 const FirstRunWizard = lazyView(() => import("./components/FirstRunWizard").then((m) => ({ default: m.FirstRunWizard })));
 const OnboardingModal = lazyView(() => import("./components/OnboardingModal").then((m) => ({ default: m.OnboardingModal })));
-const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
 const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
 const CommandPalette = lazyView(() => import("./components/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })));
 const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
