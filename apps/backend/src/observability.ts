@@ -2,6 +2,7 @@ import type { DashboardObservation } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { runTraceId, runTraceSpanId, type RunTraceKind } from "./run-trace.js";
 import { redactSecrets } from "./security.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 
 type ErrorSource = "worker" | "queue" | "scheduled" | "email";
 type RunOutcome = "completed" | "failed" | "cancelled";
@@ -120,8 +121,8 @@ function otlpHeaders(value: string | undefined): Headers {
 
 async function deliver(provider: "sentry" | "posthog" | "otlp", endpoint: URL, body: string, headers: HeadersInit): Promise<void> {
   try {
-    const response = await fetch(endpoint, {
-      method: "POST", headers, body, redirect: "error", signal: AbortSignal.timeout(2000),
+    const response = await fetchNoRedirect(fetch, endpoint, {
+      method: "POST", headers, body, signal: AbortSignal.timeout(2000),
     });
     if (!response.ok) console.warn(`Optional ${provider} delivery failed.`);
     await response.body?.cancel();

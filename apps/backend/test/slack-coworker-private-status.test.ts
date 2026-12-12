@@ -290,13 +290,14 @@ describe("private Slack status outbox", () => {
   });
   it("posts only the bound private target once under concurrent ticks", async () => {
     const f = await readyStatus(),
-      calls: Array<{ url: string; auth: string | null; body: string }> = [];
+      calls: Array<{ url: string; auth: string | null; body: string; redirect: RequestRedirect | undefined }> = [];
     const http: typeof fetch = async (input, init) => {
       const url = String(input);
       calls.push({
         url,
         auth: new Headers(init?.headers).get("Authorization"),
         body: String(init?.body ?? ""),
+        redirect: init?.redirect,
       });
       return url.endsWith("auth.test") ? auth() : Response.json({ ok: true, message_ts: "1.2" });
     };
@@ -306,6 +307,8 @@ describe("private Slack status outbox", () => {
     ]);
     const posts = calls.filter((c) => c.url.endsWith("chat.postEphemeral"));
     expect(posts).toHaveLength(1);
+    expect(calls.filter((c) => c.url.endsWith("auth.test")).length).toBeGreaterThan(0);
+    expect(calls.map((c) => c.redirect)).toEqual(calls.map(() => "manual"));
     expect(posts[0]!.auth).toBe("Bearer managed-fixture-only");
     expect(JSON.parse(posts[0]!.body)).toMatchObject({
       channel: "C1",

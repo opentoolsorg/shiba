@@ -3,6 +3,7 @@ import type { Env } from "../env.js";
 import { readUserProviderSecret } from "../user-provider-keys.js";
 import { getFile, insertFileRecord } from "../files/files-store.js";
 import { insertMediaGeneration } from "./media-store.js";
+import { fetchNoRedirect } from "../no-redirect-fetch.js";
 
 export const videoModes = ["text-to-video", "image-to-video", "reference-to-video", "motion-control", "video-editing"] as const;
 const artifactIdSchema = z.string().regex(/^file_[a-f0-9]{24}$/);
@@ -65,12 +66,11 @@ export class GoogleVideoBackend implements VideoGenerationBackend {
   readonly supportedModes = videoModes;
   constructor(private readonly key: string, private readonly request: typeof fetch = fetch) {}
   private async json(url: string, body?: unknown): Promise<Record<string, unknown>> {
-    const response = await this.request(url, {
+    const response = await fetchNoRedirect(this.request, url, {
       method: body === undefined ? "GET" : "POST",
       headers: { "x-goog-api-key": this.key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(30_000),
-      redirect: "error",
     });
     if (!response.ok) throw new Error("Video provider request failed.");
     return await response.json() as Record<string, unknown>;

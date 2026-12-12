@@ -64,9 +64,12 @@ const menu = () => {
 };
 const choose = (name: string) => fireEvent.click(menu().getByRole("menuitemradio", { name }));
 const activeCreate = () => composer().queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
-const edit = (text: string) => fireEvent.change(composer().getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
+const edit = async (text: string) => {
+  fireEvent.change(composer().getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
+  await waitFor(() => expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", text));
+};
 const send = async (text: string) => {
-  edit(text);
+  await edit(text);
   const count = mocks.chat.sendMessage.mock.calls.length;
   fireEvent.click(composer().getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledTimes(count + 1));
@@ -125,15 +128,15 @@ it("turns a Create choice off when it is chosen again and keeps lookup choices",
 it("drops the unsent grant when clearing a draft or reviewing it as Work", async () => {
   render(<App />);
   await create();
-  edit("First draft");
+  await edit("First draft");
   choose("Report");
   expect(activeCreate()).toBe("Turn off Create report");
-  edit("");
+  await edit("");
   expect(activeCreate()).toBe("");
   choose("Report");
   fireEvent.click(await screen.findByRole("button", { name: "Discuss the agenda" }));
   expect(activeCreate()).toBe("");
-  edit("Next draft");
+  await edit("Next draft");
   choose("Image");
   expect(activeCreate()).toBe("Turn off Create image");
   fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
@@ -150,7 +153,7 @@ it("keeps the choice with a rejected draft and consumes it on the successful ret
   render(<App />);
   await create();
   const draft = "Make a report";
-  edit(draft);
+  await edit(draft);
   choose("Report");
   let reject!: (error: Error) => void;
   mocks.chat.sendMessage.mockImplementationOnce(() => new Promise((_resolve, failure) => { reject = failure; }));
@@ -167,7 +170,7 @@ it("keeps the choice with a rejected draft and consumes it on the successful ret
 it("does not take an unsent Create choice into another conversation", async () => {
   render(<App />);
   await create();
-  edit("Keep this draft");
+  await edit("Keep this draft");
   choose("Video");
   fireEvent.click(await screen.findByRole("button", { name: /Another conversation/ }));
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(thread.id));

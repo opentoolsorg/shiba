@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { StrictMode, Suspense, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
+import { fetchSharedGet } from "./live-status";
 import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
@@ -20,16 +21,19 @@ const mocks = vi.hoisted(() => ({
   agentName: undefined as string | undefined,
   socketAgentName: undefined as string | undefined,
   onIdentityChange: undefined as (() => void) | undefined,
+  onStateUpdate: undefined as (() => void) | undefined,
+  workspaceEvents: undefined as undefined | import("./state/workspace-events").UseWorkspaceEventsOptions,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({
-  useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
+  useAgent: (options?: { name?: string; onIdentityChange?: () => void; onStateUpdate?: () => void }) => {
     if (mocks.suspension) throw mocks.suspension;
     mocks.agentName = options?.name;
     mocks.agent.name = mocks.socketAgentName;
     mocks.onIdentityChange = options?.onIdentityChange;
+    mocks.onStateUpdate = options?.onStateUpdate;
     return mocks.agent;
   },
   useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
@@ -46,6 +50,16 @@ vi.mock("./conversation-room-realtime", () => ({
   }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => mocks.router }));
+vi.mock("./state/workspace-events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./state/workspace-events")>();
+  return {
+    ...actual,
+    useWorkspaceEvents: (options: Parameters<typeof actual.useWorkspaceEvents>[0]) => {
+      if (String(options.onEvent).includes("ask_user.")) mocks.workspaceEvents = options;
+      return actual.useWorkspaceEvents(options);
+    },
+  };
+});
 vi.mock("./socket-liveness", () => ({ useSocketLiveness: vi.fn() }));
 vi.mock("./auth-client", () => ({ authClient: { signOut: vi.fn() } }));
 vi.mock("./components/FirstRunWizard", () => ({ FirstRunWizard: () => null, ONBOARDING_STORAGE_KEY: "onboarding" }));
@@ -4411,5 +4425,150 @@ describe("Work approval receipts survive refresh and Back", () => {
     expect(await screen.findByText(/That item isn't available in this workspace/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(posted()).toHaveLength(0);
+  });
+});
+
+describe("boot reads shared between loaders", () => {
+  const fetched = (match: (path: string) => boolean) =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => match(String(url))).length;
+  const isRuns = (path: string) => path === "/api/runs" || path.startsWith("/api/runs?");
+  const isTasks = (path: string) => path.startsWith("/api/tasks");
+  const isApprovals = (path: string) => path === "/api/approvals";
+  const isAgents = (path: string) => path === "/api/agents";
+  const settleBoot = async () => {
+    render(<App />);
+    await waitFor(() => expect(fetched(isRuns)).toBeGreaterThan(0));
+    await waitFor(() => expect(fetched(isApprovals)).toBeGreaterThan(0));
+    await waitFor(() => expect(fetched(isTasks)).toBeGreaterThan(0));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  };
+
+  it("loads each boot resource once", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    expect(fetched((path) => path === "/api/setup/status")).toBe(1);
+    expect(fetched((path) => path === "/api/custom-agents")).toBe(1);
+    expect(fetched(isApprovals)).toBe(1);
+    expect(fetched(isTasks)).toBe(1);
+  }, 20_000);
+
+  it("reads runs, tasks and approvals again when a socket hint lands right after they settled", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals), agents: fetched(isAgents) };
+    await act(async () => { mocks.onStateUpdate?.(); });
+    await waitFor(() => {
+      expect(fetched(isRuns)).toBeGreaterThan(before.runs);
+      expect(fetched(isTasks)).toBeGreaterThan(before.tasks);
+      expect(fetched(isApprovals)).toBeGreaterThan(before.approvals);
+      expect(fetched(isAgents)).toBeGreaterThan(before.agents);
+    });
+  }, 20_000);
+
+  it("rechecks setup status and providers when the window regains focus right after boot", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    const providers = () => fetched((path) => path === "/api/providers");
+    const before = { providers: providers(), setup: fetched((path) => path === "/api/setup/status") };
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => {
+      expect(providers()).toBeGreaterThan(before.providers);
+      expect(fetched((path) => path === "/api/setup/status")).toBeGreaterThan(before.setup);
+    });
+  }, 20_000);
+  it("reads the unscoped runs list again after a hint when the session-scoped read falls back to it", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    localStorage.setItem("shiba:selected-session", "thread-two");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/sessions" && !options?.method) return Response.json({ sessions: [{ id: "thread-two", name: "Thread two", agentName: "agent-two", updatedAt: 1 }] });
+      if (path.startsWith("/api/runs?session=thread-two")) return new Response("not found", { status: 404 });
+      return originalFetch(url, options);
+    }));
+    const unscoped = () => fetched((path) => path === "/api/runs?view=summary");
+    render(<App />);
+    await waitFor(() => expect(unscoped()).toBeGreaterThan(0));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const before = unscoped();
+    await act(async () => { mocks.onStateUpdate?.(); });
+    await waitFor(() => expect(unscoped()).toBeGreaterThan(before));
+  }, 20_000);
+
+  describe("workspace push channel", () => {
+    const runsRead = () => fetched(isRuns);
+    const settleWithChannel = async () => {
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      expect(mocks.workspaceEvents).toBeDefined();
+      return runsRead();
+    };
+
+    it("reads runs again on a reconnect", async () => {
+      const before = await settleWithChannel();
+      await act(async () => { mocks.workspaceEvents?.onReconnect?.(); });
+      await waitFor(() => expect(runsRead()).toBeGreaterThan(before));
+    }, 20_000);
+
+    it.each(["run.updated", "approval.decided", "ask_user.answered"])("reads runs again on a %s event", async (kind) => {
+      const before = await settleWithChannel();
+      await act(async () => { mocks.workspaceEvents?.onEvent?.({ kind } as never); });
+      await waitFor(() => expect(runsRead()).toBeGreaterThan(before));
+    }, 20_000);
+
+    it("ignores events that do not touch runs or approvals", async () => {
+      const before = await settleWithChannel();
+      await act(async () => { mocks.workspaceEvents?.onEvent?.({ kind: "note.updated" } as never); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+      expect(runsRead()).toBe(before);
+    }, 20_000);
+  });
+
+  describe("account boundary", () => {
+    const probeReads = () => fetched((path) => path === "/api/probe");
+    const stubWhoami = (current: () => string) => {
+      const originalFetch = fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+        if (String(url) === "/api/whoami") return Response.json({ agent: current(), auth: "better-auth" });
+        if (String(url) === "/api/probe") return new Promise<Response>(() => {});
+        return originalFetch(url, options);
+      }));
+    };
+    const seedProbe = async () => {
+      void fetchSharedGet("/api/probe");
+      void fetchSharedGet("/api/probe");
+      expect(probeReads()).toBe(1);
+    };
+
+    it("drops shared reads before a different verified account can join them", async () => {
+      let actor = "a@example.com";
+      const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+      stubWhoami(() => actor);
+      try {
+        window.history.replaceState(null, "", "/threads/");
+        await settleBoot();
+        await seedProbe();
+        actor = "b@example.com";
+        await act(async () => { window.dispatchEvent(new Event("online")); });
+        await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+        void fetchSharedGet("/api/probe");
+        expect(probeReads()).toBe(2);
+      } finally { reload.mockRestore(); }
+    }, 20_000);
+
+    it("drops shared reads on sign-out, so signing in again never reuses the old read", async () => {
+      const { authClient } = await import("./auth-client");
+      vi.mocked(authClient.signOut).mockResolvedValue({} as never);
+      stubWhoami(() => "a@example.com");
+      window.history.replaceState(null, "", "/threads/");
+      await settleBoot();
+      await seedProbe();
+      fireEvent.click((await screen.findAllByRole("button", { name: /a@example\.com · workspace|Workspace profile/ }))[0]!);
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      await waitFor(() => expect(authClient.signOut).toHaveBeenCalled());
+      await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/whoami").length).toBeGreaterThan(1));
+      void fetchSharedGet("/api/probe");
+      expect(probeReads()).toBe(2);
+    }, 20_000);
   });
 });
