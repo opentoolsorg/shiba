@@ -146,6 +146,7 @@ import { lazyView } from "./lazy-view";
 import {
   codingModelOptions,
   fetchSharedGet,
+  invalidateSharedGet,
   readyConnectionOptions,
   type SetupStatus,
   useAgentsDirectory,
@@ -266,6 +267,10 @@ const CollaborationView = lazyView(() => import("./components/CollaborationView"
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
+// A write evicts the in-flight read of what it changes, so the reload it
+// triggers starts after the write instead of joining a request sent before it.
+const invalidateRunFamilies = () => invalidateSharedGet("/api/runs", "/api/tasks", "/api/approvals");
+
 const SESSION_REQUEST_TIMEOUT_MS = 20_000;
 
 // Guard for single-key shortcuts: never fire while the user is typing.
@@ -318,7 +323,7 @@ function useRetainedRuns(
     let url = runsListUrl(sessionId, sessionScoped, fullDetail);
     const load = async () => {
       try {
-        let response = await fetch(url);
+        let response = await fetchSharedGet(url);
         // Backends without session-scoped runs answer 404/405; fall back to the
         // unscoped list rather than leaving the registry empty. A 404 JSON
         // {error:"Session not found."} is different — the session itself is
@@ -339,7 +344,7 @@ function useRetainedRuns(
           if (cancelled) return;
           sessionScoped = false;
           url = runsListUrl(sessionId, false, fullDetail);
-          response = await fetch(url);
+          response = await fetchSharedGet(url);
         }
         if (!response.ok) throw new Error(`Runs request failed: ${response.status}`);
         const body = (await response.json()) as { runs?: RetainedRun[] };
@@ -1777,6 +1782,7 @@ export function App(): React.JSX.Element {
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
+    revalidate: revalidateCustomAgents,
     applyAgent: applyCustomAgentRecord,
     loading: customAgentsLoading,
     error: customAgentsError,
@@ -1937,8 +1943,9 @@ export function App(): React.JSX.Element {
       return;
     }
     let cancelled = false;
+    if (providerReadinessRevision > 0) invalidateSharedGet("/api/setup/status", "/api/providers");
     const read = (path: string) =>
-      fetch(path, { credentials: "same-origin", cache: "no-store" }).then((response) => {
+      fetchSharedGet(path).then((response) => {
         if (!response.ok) throw new Error(`${path} answered ${response.status}`);
         return response.json() as Promise<unknown>;
       });
@@ -2288,6 +2295,7 @@ export function App(): React.JSX.Element {
     setAutomationDraft(null);
     setWebSessions([]);
     setSessionRegistryOwner(null);
+    invalidateSharedGet("");
     setOrchestratorName(null);
     setAuthMode(null);
     setIdentityIssue("signin");
@@ -2678,7 +2686,7 @@ export function App(): React.JSX.Element {
         const refreshQuery = scopeQuery
           ? `${scopeQuery}&refresh=${refreshToken}`
           : `?refresh=${refreshToken}`;
-        const response = await fetch(`/api/tasks${refreshQuery}`);
+        const response = await fetchSharedGet(`/api/tasks${refreshQuery}`);
         const body = (await response.json().catch(() => ({}))) as {
           tasks?: TaskHistoryItem[];
           error?: string;
@@ -2723,8 +2731,10 @@ export function App(): React.JSX.Element {
         event.kind.startsWith("run.") ||
         event.kind.startsWith("approval.") ||
         event.kind.startsWith("ask_user.")
-      )
+      ) {
+        invalidateRunFamilies();
         refreshRuns();
+      }
     },
     onReconnect: refreshRuns,
   });
@@ -3261,6 +3271,7 @@ export function App(): React.JSX.Element {
         submitInFlight.current = true;
         setIsSubmitting(true);
         try {
+          invalidateRunFamilies();
           const res = await fetch(
             sessionApiAvailable
               ? `/api/runs?session=${encodeURIComponent(selectedSessionId)}`
@@ -3571,6 +3582,7 @@ export function App(): React.JSX.Element {
         );
         return;
       }
+      invalidateRunFamilies();
       const response = await fetch(
         sessionApiAvailable
           ? `/api/runs?session=${encodeURIComponent(selectedSessionId)}`
@@ -3627,6 +3639,7 @@ export function App(): React.JSX.Element {
       cancellingRunRef.current = runId;
       setCancellingRunId(runId);
       try {
+        invalidateRunFamilies();
         let url = sessionApiAvailable
           ? `/api/runs/${encodeURIComponent(runId)}?session=${encodeURIComponent(selectedSessionId)}`
           : `/api/runs/${encodeURIComponent(runId)}`;
@@ -3673,6 +3686,7 @@ export function App(): React.JSX.Element {
           ? `?session=${encodeURIComponent(selectedSessionId)}`
           : "";
       try {
+        invalidateRunFamilies();
         const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/retry${query}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -3698,6 +3712,7 @@ export function App(): React.JSX.Element {
           ? `?session=${encodeURIComponent(selectedSessionId)}`
           : "";
       try {
+        invalidateRunFamilies();
         const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel${query}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -4029,8 +4044,8 @@ export function App(): React.JSX.Element {
       mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
-      refreshCustomAgents();
-  }, [mainView, refreshCustomAgents]);
+      revalidateCustomAgents();
+  }, [mainView, revalidateCustomAgents]);
 
   const repoSuggestions = useMemo(() => {
     const merged = [...savedRepos, ...allRuns.map((run) => run.repoUrl)];
@@ -7114,6 +7129,7 @@ export function App(): React.JSX.Element {
                 onResolve={async (runId) => {
                   const params = new URLSearchParams();
                   if (selectedSessionId) params.set("session", selectedSessionId);
+                  invalidateRunFamilies();
                   const response = await fetch(
                     `/api/runs/${encodeURIComponent(runId)}/archive?${params}`,
                     { method: "POST" },
