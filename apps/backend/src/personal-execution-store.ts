@@ -1,4 +1,5 @@
 import { personalExecutionSnapshotSchema, personalPairingScopeSchema, PERSONAL_ACCOUNT_MAX_AGE_MS, type PersonalExecutionSnapshot, type PersonalPairingScope, type ConnectedComputer } from "@shiba/shared";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import { resolveBetterAuthSessionAccount } from "@shiba/auth/better-auth";
 import type { Env } from "./env.js";
 import { flag } from "./config/flags.js";

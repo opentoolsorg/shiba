@@ -3,7 +3,7 @@ import { externalMcpErrorMessage } from "./external-mcp-errors";
 
 describe("externalMcpErrorMessage", () => {
   it("explains known gateway error codes instead of showing the raw code", () => {
-    expect(externalMcpErrorMessage("schema_invalid", "x")).toMatch(/input schema/);
+    expect(externalMcpErrorMessage("schema_invalid", "x")).toMatch(/tool schema/);
     expect(externalMcpErrorMessage("external_mcp_unavailable", "x")).toMatch(/could not be reached/);
   });
 

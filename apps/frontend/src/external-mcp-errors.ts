@@ -1,7 +1,7 @@
 const MESSAGES: Record<string, string> = {
   destination_not_trusted: "This server's host is not on the operator's trusted list. Ask the deployment operator to add its exact hostname.",
   invalid_endpoint: "Enter a public HTTPS endpoint on the default port, without credentials or a query string.",
-  schema_invalid: "The server lists a tool whose input schema uses features Shiba cannot review safely (for example anyOf or pattern). Nothing was enabled.",
+  schema_invalid: "A tool schema from this server is outside what Shiba can review safely: an unsupported keyword such as anyOf or pattern, an unrecognised $schema dialect, or an oversized schema. Nothing was enabled.",
   redirect_rejected: "The server redirected the request. Shiba never follows redirects; register the final endpoint instead.",
   auth_reference_missing: "The named Worker credential reference has no value on this deployment. The operator must provision it.",
   invalid_credential_reference: "Credential references look like MCP_CREDENTIAL_NAME and name a Worker secret.",
