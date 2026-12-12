@@ -53,10 +53,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 // Scanning only the composer form instead of the whole App keeps the dozens of
 // polled lookups below from dominating the test's CPU time on a loaded worker.
 const composer = () => within(screen.getByRole("form", { name: "Chat composer" }));
-const create = () => waitFor(() => {
-  const trigger = composer().getByRole("button", { name: "Add to message" });
-  expect(trigger).toHaveProperty("disabled", false);
-  return trigger;
+const waitForComposerReady = () => waitFor(() => {
+  const form = composer();
+  expect(form.getByRole("button", { name: "Add to message" })).toBeEnabled();
+  expect(form.getByRole("textbox", { name: "Message Shiba" })).toBeEnabled();
 });
 const menu = () => {
   if (!screen.queryByRole("menu", { name: "Add to message" })) fireEvent.click(composer().getByRole("button", { name: "Add to message" }));
@@ -65,7 +65,6 @@ const menu = () => {
 const choose = (name: string) => fireEvent.click(menu().getByRole("menuitemradio", { name }));
 const activeCreate = () => composer().queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
 const edit = async (text: string) => {
-  await waitFor(() => expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("disabled", false));
   fireEvent.change(composer().getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
   await waitFor(() => expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", text));
 };
@@ -100,14 +99,14 @@ const turnOnLookups = () => {
 // on a loaded CI worker even though every step is synchronous CPU work.
 it("leaves the Create choice out by default and offers one choice per output kind", async () => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
   await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
 });
 
 it.each(["image", "video", "report", "page"])("sends exactly one Create choice (%s) for one message and keeps lookup choices independent", async (choice) => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   turnOnLookups();
   choose(choice.charAt(0).toUpperCase() + choice.slice(1));
   expect(activeCreate()).toBe(`Turn off Create ${choice}`);
@@ -118,7 +117,7 @@ it.each(["image", "video", "report", "page"])("sends exactly one Create choice (
 
 it("turns a Create choice off when it is chosen again and keeps lookup choices", async () => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   turnOnLookups();
   choose("Page");
   choose("Page");
@@ -128,7 +127,7 @@ it("turns a Create choice off when it is chosen again and keeps lookup choices",
 
 it("drops the unsent grant when clearing a draft or reviewing it as Work", async () => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   await edit("First draft");
   choose("Report");
   expect(activeCreate()).toBe("Turn off Create report");
@@ -144,7 +143,7 @@ it("drops the unsent grant when clearing a draft or reviewing it as Work", async
   expect(screen.queryByRole("button", { name: /^Turn off Create / })).toBeNull();
   expect(screen.queryByRole("group", { name: "Create one output, this message only" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
-  await create();
+  await waitForComposerReady();
   expect(activeCreate()).toBe("");
   expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
   expect((await send("Next draft")).metadata).not.toHaveProperty("shibaChatCreate");
@@ -152,7 +151,7 @@ it("drops the unsent grant when clearing a draft or reviewing it as Work", async
 
 it("keeps the choice with a rejected draft and consumes it on the successful retry", async () => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   const draft = "Make a report";
   await edit(draft);
   choose("Report");
@@ -170,12 +169,12 @@ it("keeps the choice with a rejected draft and consumes it on the successful ret
 
 it("does not take an unsent Create choice into another conversation", async () => {
   render(<App />);
-  await create();
+  await waitForComposerReady();
   await edit("Keep this draft");
   choose("Video");
   fireEvent.click(await screen.findByRole("button", { name: /Another conversation/ }));
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("session")).toBe(thread.id));
-  await create();
+  await waitForComposerReady();
   expect(activeCreate()).toBe("");
   expect((await send("Different conversation")).metadata).not.toHaveProperty("shibaChatCreate");
 });
