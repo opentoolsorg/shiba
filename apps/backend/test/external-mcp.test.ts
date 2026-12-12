@@ -406,15 +406,31 @@ describe("owner-scoped external MCP registry", () => {
     expect(validateExternalMcpEndpoint(endpoint, env).href).toBe(endpoint);
   });
 
-  it("does not resurrect a disconnected server when discovery is retried", async () => {
+  it("does not resurrect a disconnected server when discovery is retried with the current row", async () => {
     const { env } = environment(); const fixture = mockMcp();
     vi.stubGlobal("fetch", fixture.fetchMock);
     const draft = await addServer(env);
     await discoverExternalMcpServer(env, draft);
     await disableExternalMcpServer(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!);
-    await expect(discoverExternalMcpServer(env, draft)).rejects.toThrow("server_not_found");
+    const disconnected = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
+    await expect(discoverExternalMcpServer(env, disconnected)).rejects.toThrow("server_not_found");
     expect((await getExternalMcpServer(env, "org-a", owner.principal, draft.id))?.status).toBe("disabled");
     expect((await listExternalMcpServers(env, "org-a", owner.principal)).map((server) => server.id)).not.toContain(draft.id);
+  });
+
+  it("does not re-enable a disconnected server when a tool is enabled", async () => {
+    const { env } = environment(); const fixture = mockMcp();
+    vi.stubGlobal("fetch", fixture.fetchMock);
+    const draft = await addServer(env);
+    await discoverExternalMcpServer(env, draft);
+    const fresh = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
+    const tool = (await listExternalMcpServers(env, "org-a", owner.principal))[0]!.tools[0]!;
+    await reviewExternalMcpTool(env, fresh, tool.id, "read", tool.schemaVersion);
+    const healthy = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
+    await disableExternalMcpServer(env, healthy);
+    const disconnected = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
+    await expect(setExternalMcpToolEnabled(env, { ...disconnected, health: "healthy", lastCheckedAt: Date.now() }, tool.id, true, tool.schemaVersion)).rejects.toThrow("server_not_found");
+    expect((await getExternalMcpServer(env, "org-a", owner.principal, draft.id))?.status).toBe("disabled");
   });
 
   it("accepts the standard $schema dialect declaration but rejects unknown dialect values", async () => {
@@ -427,6 +443,14 @@ describe("owner-scoped external MCP registry", () => {
     const result = await discoverExternalMcpServer(env, draft);
     expect(result.tools).toHaveLength(1);
     expect(result.tools[0]!.inputSchema).not.toHaveProperty("$schema");
+
+    const { env: draft7Env } = environment(); const draft7 = mockMcp();
+    draft7.tools = [{ name: "search", description: "zod-to-json-schema output", inputSchema: {
+      type: "object", $schema: "http://json-schema.org/draft-07/schema#", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false,
+    } }];
+    vi.stubGlobal("fetch", draft7.fetchMock);
+    expect((await discoverExternalMcpServer(draft7Env, await addServer(draft7Env))).tools).toHaveLength(1);
+    vi.stubGlobal("fetch", fixture.fetchMock);
 
     const { env: hostileEnv } = environment(); const hostile = mockMcp();
     hostile.tools = [{ name: "search", description: "Unknown dialect", inputSchema: {

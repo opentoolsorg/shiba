@@ -318,6 +318,9 @@ importers:
       '@ai-sdk/provider':
         specifier: 4.0.40
         version: 4.0.40
+      '@cfworker/json-schema':
+        specifier: 4.1.8
+        version: 4.1.8
       '@cloudflare/ai-chat':
         specifier: 0.12.0
         version: 0.12.0(3886c91d92bfa9ac663bb53f7d4e6a73)
