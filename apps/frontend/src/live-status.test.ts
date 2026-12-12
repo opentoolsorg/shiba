@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchSharedGet, invalidateSharedGet, mergeSpineEvents, type SpineEventWire } from "./live-status";
+import { clearSharedGets, fetchSharedGet, mergeSpineEvents, type SpineEventWire, useSetupStatus } from "./live-status";
 
 const event = (seq: number, at: number, kind = "run.progress", status?: string): SpineEventWire => ({
   seq,
@@ -36,18 +37,34 @@ describe("shared GET coalescing", () => {
   });
   afterEach(async () => {
     await vi.advanceTimersByTimeAsync(2_000);
-    invalidateSharedGet("/api");
+    clearSharedGets();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
   it("joins concurrent calls and calls that land just after the read settled", async () => {
-    const [a, b] = await Promise.all([fetchSharedGet("/api/tasks?refresh=0"), fetchSharedGet("/api/tasks?refresh=1")]);
+    const [a, b] = await Promise.all([fetchSharedGet("/api/tasks"), fetchSharedGet("/api/tasks")]);
     await vi.advanceTimersByTimeAsync(100);
-    const c = await fetchSharedGet("/api/tasks?refresh=2");
+    const c = await fetchSharedGet("/api/tasks");
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(await a.json()).toEqual(await b.json());
     expect(await c.json()).toEqual({ ok: true });
+  });
+
+  it("never serves a new generation from an older read, even right after it settled", async () => {
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:0" });
+    await vi.advanceTimersByTimeAsync(50);
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:1" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:1" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats an explicit refresh query as a different read", async () => {
+    await fetchSharedGet("/api/tasks?refresh=0");
+    await vi.advanceTimersByTimeAsync(300);
+    await fetchSharedGet("/api/tasks?refresh=1");
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("treats session=default as the unscoped read but keeps other sessions and workspaces apart", async () => {
@@ -55,7 +72,7 @@ describe("shared GET coalescing", () => {
     await fetchSharedGet("/api/runs?session=default&view=summary");
     expect(fetcher).toHaveBeenCalledTimes(1);
     await fetchSharedGet("/api/runs?session=abc&view=summary");
-    await fetchSharedGet("/api/runs?view=summary", undefined, { "X-Shiba-Workspace": "ws_1" });
+    await fetchSharedGet("/api/runs?view=summary", undefined, { headers: { "X-Shiba-Workspace": "ws_1" } });
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(fetcher.mock.calls[2]?.[1]).toMatchObject({ headers: { "X-Shiba-Workspace": "ws_1" } });
   });
@@ -74,15 +91,6 @@ describe("shared GET coalescing", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("evicts by path prefix so a reload after a write starts a new request", async () => {
-    await fetchSharedGet("/api/tasks");
-    await fetchSharedGet("/api/runs?view=summary");
-    invalidateSharedGet("/api/tasks");
-    await fetchSharedGet("/api/tasks");
-    await fetchSharedGet("/api/runs?view=summary");
-    expect(fetcher).toHaveBeenCalledTimes(3);
-  });
-
   it("a caller's abort detaches only that caller", async () => {
     const controller = new AbortController();
     const aborted = fetchSharedGet("/api/agents", controller.signal);
@@ -91,5 +99,20 @@ describe("shared GET coalescing", () => {
     await expect(aborted).rejects.toMatchObject({ name: "AbortError" });
     expect((await other).ok).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("setup status hook sharing", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shares the mount read between hooks and reads again on an explicit reload right after", async () => {
+    const fetcher = vi.fn(async () => Response.json({ ready: true }));
+    vi.stubGlobal("fetch", fetcher);
+    const first = renderHook(() => useSetupStatus());
+    const second = renderHook(() => useSetupStatus());
+    await waitFor(() => expect(first.result.current.state.kind === "data" && second.result.current.state.kind === "data").toBe(true));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    act(() => first.result.current.reload());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });
 });

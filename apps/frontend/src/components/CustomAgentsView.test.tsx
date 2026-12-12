@@ -387,6 +387,17 @@ describe("CustomAgentsView", () => {
     expect(result.current.agents[0]?.id).toBe("ag-1");
   });
 
+  it("joins a view-entry reload behind the load that just started, but never a reload after a write", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ agents: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useCustomAgentOptions(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.revalidate());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    act(() => result.current.refresh());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
   it("does not resurrect a removed bot from a stale directory request", async () => {
     let finishFirst!: (response: Response) => void;
     const request = vi.fn()

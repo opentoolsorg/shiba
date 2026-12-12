@@ -102,26 +102,35 @@ export type LoadState<T> =
 const inflightGets = new Map<string, Promise<Response>>();
 
 /**
- * The key ignores what never changes the server's answer: the dashboard's own
- * `refresh` re-fetch nonce, and `session=default` (the backend resolves an
+ * `generation` is the caller's own "my data may have changed" counter (a
+ * refresh token, a reload attempt), prefixed with the caller's name so two
+ * callers of one path never share a generation by coincidence. Reads only ever
+ * join reads of the same generation, so a refresh, a socket hint or a reload after a write always
+ * issues a request and never reuses an older answer. The key ignores only what
+ * never changes the server's answer: `session=default` (the backend resolves an
  * absent session and the default session to the same store). The workspace
  * selector header does change the answer, so it is part of the key.
  */
-function sharedGetKey(path: string, headers: Record<string, string> | undefined): string {
+function sharedGetKey(path: string, options: SharedGetOptions): string {
   const [pathname, query = ""] = path.split("?", 2);
   const params = new URLSearchParams(query);
-  params.delete("refresh");
   if (params.get("session") === "default") params.delete("session");
   params.sort();
   const rest = params.toString();
-  return `${headers?.["X-Shiba-Workspace"] ?? ""} ${pathname}${rest ? `?${rest}` : ""}`;
+  return `${options.headers?.["X-Shiba-Workspace"] ?? ""}|${options.generation ?? ""}|${pathname}${rest ? `?${rest}` : ""}`;
+}
+
+export interface SharedGetOptions {
+  headers?: Record<string, string>;
+  generation?: number | string;
 }
 
 /**
- * A successful read stays joinable this long after it answers. First-paint
- * loaders mount a render pass apart and re-run when a dependency flips, so
- * the second caller often lands just after the first has settled. Failures
- * are never reused.
+ * A successful read stays joinable this long after it answers, for the same
+ * generation only: first-paint loaders re-run when a dependency flips (the
+ * session API becomes available, a flag settles) without anything having
+ * changed, so the second caller often lands just after the first has settled.
+ * Failures are never reused.
  */
 const SHARED_GET_REUSE_MS = 500;
 
@@ -129,17 +138,15 @@ const SHARED_GET_REUSE_MS = 500;
  * Concurrent identical read-only GETs share one network request; every caller
  * still reads its own cloned body, and its own abort signal only detaches that
  * caller. Used where several hooks load the same resource on first paint.
- * Writes and push events call `invalidateSharedGet` so the reload they cause
- * never joins a read that predates the change.
  */
-export function fetchSharedGet(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<Response> {
-  const key = sharedGetKey(path, headers);
+export function fetchSharedGet(path: string, signal?: AbortSignal, options: SharedGetOptions = {}): Promise<Response> {
+  const key = sharedGetKey(path, options);
   let shared = inflightGets.get(key);
   if (!shared) {
     const request = fetch(path, {
       credentials: "same-origin",
       cache: "no-store",
-      ...(headers ? { headers } : {}),
+      ...(options.headers ? { headers: options.headers } : {}),
     });
     shared = request;
     inflightGets.set(key, request);
@@ -164,12 +171,9 @@ export function fetchSharedGet(path: string, signal?: AbortSignal, headers?: Rec
   });
 }
 
-/** Writes call this so the reload they trigger starts a request after the write instead of joining one sent before it. */
-export function invalidateSharedGet(...pathPrefixes: string[]): void {
-  for (const key of Array.from(inflightGets.keys())) {
-    const path = key.slice(key.indexOf(" ") + 1);
-    if (pathPrefixes.some((prefix) => path.startsWith(prefix))) inflightGets.delete(key);
-  }
+/** Forget every shared read, so a test that stubs fetch never joins the previous test's answer. */
+export function clearSharedGets(): void {
+  inflightGets.clear();
 }
 
 const SHARED_USE_API_JSON_PATHS = new Set(["/api/agents", "/api/setup/status"]);
@@ -194,7 +198,7 @@ function useApiJson<T>(path: string, enabled = true): {
     let cancelled = false;
     setInFlight(true);
     void (SHARED_USE_API_JSON_PATHS.has(path)
-      ? fetchSharedGet(path, controller.signal)
+      ? fetchSharedGet(path, controller.signal, { generation: `reload:${attempt}` })
       : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
     )
       .then(async (response) => {
@@ -228,10 +232,9 @@ function useApiJson<T>(path: string, enabled = true): {
     };
   }, [path, attempt, enabled]);
   const reload = useCallback(() => {
-    invalidateSharedGet(path);
     setInFlight(true);
     setAttempt((n) => n + 1);
-  }, [path]);
+  }, []);
   return { state: enabled ? state : { kind: "loading" }, reload, inFlight: enabled && inFlight };
 }
 

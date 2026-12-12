@@ -20,16 +20,18 @@ const mocks = vi.hoisted(() => ({
   agentName: undefined as string | undefined,
   socketAgentName: undefined as string | undefined,
   onIdentityChange: undefined as (() => void) | undefined,
+  onStateUpdate: undefined as (() => void) | undefined,
   tools: { runsById: {} as Record<string, unknown>, resetLocalState: vi.fn() },
   onToolEvents: null as (() => void) | null,
   router: { history: { replace: (path: string) => window.history.replaceState(null, "", path), push: (path: string) => window.history.pushState(null, "", path) } },
 }));
 vi.mock("agents/react", () => ({
-  useAgent: (options?: { name?: string; onIdentityChange?: () => void }) => {
+  useAgent: (options?: { name?: string; onIdentityChange?: () => void; onStateUpdate?: () => void }) => {
     if (mocks.suspension) throw mocks.suspension;
     mocks.agentName = options?.name;
     mocks.agent.name = mocks.socketAgentName;
     mocks.onIdentityChange = options?.onIdentityChange;
+    mocks.onStateUpdate = options?.onStateUpdate;
     return mocks.agent;
   },
   useAgentToolEvents: () => { mocks.onToolEvents?.(); return mocks.tools; },
@@ -4398,4 +4400,54 @@ describe("Work approval receipts survive refresh and Back", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(posted()).toHaveLength(0);
   });
+});
+
+describe("boot reads shared between loaders", () => {
+  const fetched = (match: (path: string) => boolean) =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => match(String(url))).length;
+  const isRuns = (path: string) => path === "/api/runs" || path.startsWith("/api/runs?");
+  const isTasks = (path: string) => path.startsWith("/api/tasks");
+  const isApprovals = (path: string) => path === "/api/approvals";
+  const isAgents = (path: string) => path === "/api/agents";
+  const settleBoot = async () => {
+    render(<App />);
+    await waitFor(() => expect(fetched(isRuns)).toBeGreaterThan(0));
+    await waitFor(() => expect(fetched(isApprovals)).toBeGreaterThan(0));
+    await waitFor(() => expect(fetched(isTasks)).toBeGreaterThan(0));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  };
+
+  it("loads each boot resource once", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    expect(fetched((path) => path === "/api/setup/status")).toBe(1);
+    expect(fetched((path) => path === "/api/custom-agents")).toBe(1);
+    expect(fetched(isApprovals)).toBe(1);
+    expect(fetched(isTasks)).toBe(1);
+  }, 20_000);
+
+  it("reads runs, tasks and approvals again when a socket hint lands right after they settled", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals), agents: fetched(isAgents) };
+    await act(async () => { mocks.onStateUpdate?.(); });
+    await waitFor(() => {
+      expect(fetched(isRuns)).toBeGreaterThan(before.runs);
+      expect(fetched(isTasks)).toBeGreaterThan(before.tasks);
+      expect(fetched(isApprovals)).toBeGreaterThan(before.approvals);
+      expect(fetched(isAgents)).toBeGreaterThan(before.agents);
+    });
+  }, 20_000);
+
+  it("rechecks setup status and providers when the window regains focus right after boot", async () => {
+    window.history.replaceState(null, "", "/threads/");
+    await settleBoot();
+    const providers = () => fetched((path) => path === "/api/providers");
+    const before = { providers: providers(), setup: fetched((path) => path === "/api/setup/status") };
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => {
+      expect(providers()).toBeGreaterThan(before.providers);
+      expect(fetched((path) => path === "/api/setup/status")).toBeGreaterThan(before.setup);
+    });
+  }, 20_000);
 });

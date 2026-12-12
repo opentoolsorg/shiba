@@ -70,21 +70,47 @@ describe("approvals single owner", () => {
     const { result, rerender } = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
     rerender({ token: 2 });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("joins a refresh that lands right after the mount read instead of reading twice", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ approvals: [{ approvalId: "a1", status: "pending" }], decided: [] }));
+  it("shares one read between two surfaces on the same refresh, and reads again on the next", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ approvals: [pending], decided: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const first = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
+    const second = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
+    await waitFor(() => expect(first.result.current.loaded && second.result.current.loaded).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    first.rerender({ token: 2 });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the post-decision list when the refresh after a write lands while an older read is still in flight", async () => {
+    let lists: Lists = { approvals: [pending], decided: [] };
+    let releaseStale!: () => void;
+    let gets = 0;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return Response.json({ result: "approved" });
+      gets += 1;
+      const body = { approvals: lists.approvals, decided: lists.decided };
+      if (gets !== 2) return Response.json(body);
+      await new Promise<void>((resolve) => { releaseStale = resolve; });
+      return Response.json(body);
+    });
     vi.stubGlobal("fetch", fetchMock);
     const { result, rerender } = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitFor(() => expect(result.current.approvals).toHaveLength(1));
     rerender({ token: 2 });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(gets).toBe(2));
+    await act(async () => { await result.current.decisions.decide(pending, true); });
+    lists = { approvals: [], decided: [{ ...pending, status: "approved" }] };
+    rerender({ token: 3 });
+    await waitFor(() => expect(gets).toBe(3));
+    await waitFor(() => expect(result.current.approvals).toEqual([]));
+    await act(async () => { releaseStale(); });
+    expect(result.current.approvals).toEqual([]);
   });
 
   it("sends one team-scoped decision for two rapid decide calls and ignores the second", async () => {
