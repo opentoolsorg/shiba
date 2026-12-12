@@ -27,7 +27,6 @@ export function initLandingMotion() {
   // Includes focus that arrives during a delayed entrance, not just before it.
   const onFocus = (event: FocusEvent) => {
     if (!(event.target instanceof Element)) return;
-    event.target.closest('[data-motion="hero"]')?.setAttribute('data-motion-done', '');
     event.target.closest('.lp-enter')?.classList.remove('lp-enter');
   };
   document.addEventListener('focusin', onFocus);

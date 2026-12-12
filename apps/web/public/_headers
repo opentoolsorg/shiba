@@ -1,6 +1,10 @@
 /mascot-preview/
   X-Robots-Tag: noindex
 
+# Chat surfaces are HTML fragments fetched by the landing preview, not standalone pages.
+/preview-surfaces/*
+  X-Robots-Tag: noindex
+
 # Astro fingerprints every file under /_astro/, so a changed file gets a new URL.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
@@ -9,6 +13,12 @@
 /fonts/geist-latin.woff2
   Cache-Control: public, max-age=2592000
 /fonts/geist-mono-latin.woff2
+  Cache-Control: public, max-age=2592000
+
+# Blog covers are stable generated assets; rename the file when replacing one.
+/blog/*.webp
+  Cache-Control: public, max-age=2592000
+/blog/*.png
   Cache-Control: public, max-age=2592000
 
 # Dashboard build files and generated stylesheets are content-hashed.
