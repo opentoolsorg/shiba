@@ -7,13 +7,22 @@ const dashboard = vi.hoisted(() => vi.fn());
 const canvas = vi.hoisted(() => vi.fn());
 const verification = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => vi.fn());
+const lazyControl = vi.hoisted(() => ({ canvas: false, quickPanel: false }));
 vi.mock("./app", () => ({ App: () => { dashboard(); return <main>Dashboard chat</main>; } }));
 vi.mock("./components/SlackRunCanvas", () => ({
-  SlackRunCanvas: (props: { search: string }) => { canvas(props); return <main>Read-only Slack canvas</main>; },
+  SlackRunCanvas: (props: { search: string }) => {
+    if (lazyControl.canvas) throw new Promise(() => {});
+    canvas(props);
+    return <main>Read-only Slack canvas</main>;
+  },
 }));
 const quickPanel = vi.hoisted(() => vi.fn());
 vi.mock("./components/QuickPanel", () => ({
-  QuickPanel: () => { quickPanel(); return <main>Quick panel</main>; },
+  QuickPanel: () => {
+    if (lazyControl.quickPanel) throw new Promise(() => {});
+    quickPanel();
+    return <main>Quick panel</main>;
+  },
 }));
 vi.mock("./components/BootstrapVerificationPanel", () => ({
   BootstrapVerificationCallback: () => { verification(); return <main>Confirm account verification</main>; },
@@ -28,6 +37,8 @@ vi.mock("./components/AuthScreen", () => ({
 
 afterEach(() => {
   cleanup();
+  lazyControl.canvas = false;
+  lazyControl.quickPanel = false;
   dashboard.mockClear();
   canvas.mockClear();
   verification.mockClear();
@@ -42,6 +53,22 @@ describe("Quick panel route", () => {
     expect(quickPanel).toHaveBeenCalledOnce();
     expect(dashboard).not.toHaveBeenCalled();
     quickPanel.mockClear();
+  });
+});
+
+describe("route chunk loading feedback", () => {
+  it("shows quick panel feedback while its view is suspended", () => {
+    lazyControl.quickPanel = true;
+    render(<DashboardContent pathname="/quick-panel" search="" />);
+    expect(screen.getByRole("status").textContent).toBe("Loading quick panel…");
+    lazyControl.quickPanel = false;
+  });
+
+  it("shows Slack canvas feedback while its view is suspended", () => {
+    lazyControl.canvas = true;
+    render(<DashboardContent pathname="/slack-canvas" search="" />);
+    expect(screen.getByRole("status").textContent).toBe("Loading Slack canvas…");
+    lazyControl.canvas = false;
   });
 });
 

@@ -795,6 +795,8 @@ export function App(): React.JSX.Element {
   const [showClearModal, setShowClearModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [commandMenuOpen, setCommandMenuOpen] = useState(false);
+  const [commandPaletteMounted, setCommandPaletteMounted] = useState(false);
+  if (commandMenuOpen && !commandPaletteMounted) setCommandPaletteMounted(true);
   const { resolvedTheme, setTheme } = useTheme();
   const theme = (resolvedTheme === "light" ? "light" : "dark") as "dark" | "light";
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
@@ -3779,7 +3781,7 @@ export function App(): React.JSX.Element {
         return;
       }
       if (isEditableTarget(e.target)) return;
-      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
+      if (e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && /^Digit[1-7]$/.test(e.code)) {
         const target = areaShortcutTarget(Number(e.code.slice(5)));
         if (target) {
           e.preventDefault();
@@ -7663,9 +7665,9 @@ export function App(): React.JSX.Element {
           ) : null}
 
           <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
-          {commandMenuOpen ? (
+          {commandPaletteMounted ? (
             <CommandPalette
-              open
+              open={commandMenuOpen}
               onClose={() => setCommandMenuOpen(false)}
               workspaceId={teamWorkspaceId || null}
               roomThreadOpen={Boolean(

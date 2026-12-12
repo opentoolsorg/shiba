@@ -29,6 +29,10 @@ function DashboardRoute() {
   );
 }
 
+function RouteLoading({ label }: { label: string }) {
+  return <main role="status" className="grid min-h-dvh place-items-center bg-(--bg) px-4 text-sm text-(--fg)">{label}</main>;
+}
+
 function UniversalLinkRedirect({ target }: { target: string }) {
   useEffect(() => {
     window.location.replace(target);
@@ -45,9 +49,9 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if ((pathname === "/app" || pathname === "/app/") && new URLSearchParams(search).get("verify") === "bootstrap") {
     return <BootstrapVerificationCallback />;
   }
-  if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={null}><QuickPanel /></Suspense>;
+  if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={<RouteLoading label="Loading quick panel…" />}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
-    ? <Suspense fallback={null}><SlackRunCanvas search={search} /></Suspense>
+    ? <Suspense fallback={<RouteLoading label="Loading Slack canvas…" />}><SlackRunCanvas search={search} /></Suspense>
     : <App />;
 }
 
