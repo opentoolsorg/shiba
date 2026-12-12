@@ -30,13 +30,16 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 	it("custom sitemap lists every public HTML page with trailing-slash canonicals", () => {
 		const sitemap = page("sitemap.xml");
 		const locs = [...sitemap.matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].map((m) => m[1]);
-		// Redirects and private design previews are deliberately noindex.
+		// Redirects and private design previews are deliberately noindex; preview
+		// surfaces are fetch-only fragments, not standalone crawlable documents.
 		const htmlPaths = walkHtml(dist).filter((path) => {
+			if (path.startsWith("/preview-surfaces/")) return false;
 			const html = page(join(path.slice(1), "index.html"));
 			return !/<meta\b[^>]*name="robots"[^>]*content="[^"]*\bnoindex\b/i.test(html);
 		});
 		const missing = htmlPaths.filter((path) => !locs.includes(path));
 		expect(missing).toEqual([]);
+		expect(locs.some((path) => path.startsWith("/preview-surfaces/"))).toBe(false);
 		for (const loc of locs) {
 			expect(loc).toBeDefined();
 			if (loc && loc !== "/") expect(loc.endsWith("/")).toBe(true);
