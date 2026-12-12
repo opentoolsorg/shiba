@@ -199,6 +199,34 @@ export function parseRepoName(repoUrl: string): string {
   }
 }
 
+/**
+ * Elapsed-duration label for dashboard metrics. Whole seconds are truncated;
+ * negative, NaN, and infinite input clamps to zero and renders "under 1s".
+ * Each band shows its largest unit plus the next smaller unit, omitting that
+ * smaller unit when it is zero, so 60s is "1m" and 25h is "1d 1h".
+ */
+export function formatDuration(ms: number): string {
+  const seconds = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
+  if (seconds < 1) return "under 1s";
+  if (seconds < 60) return `${seconds}s`;
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    const remainder = seconds % 60;
+    return remainder === 0 ? `${minutes}m` : `${minutes}m ${remainder}s`;
+  }
+
+  const hours = Math.floor(seconds / 3600);
+  if (hours < 24) {
+    const remainder = Math.floor((seconds % 3600) / 60);
+    return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
+  }
+
+  const days = Math.floor(seconds / 86400);
+  const remainder = Math.floor((seconds % 86400) / 3600);
+  return remainder === 0 ? `${days}d` : `${days}d ${remainder}h`;
+}
+
 export function formatTimeAgo(timestamp: number): string {
   if (!timestamp) return "unknown time";
   const seconds = Math.floor((Date.now() - timestamp) / 1000);

@@ -26,6 +26,7 @@ import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import type { RetainedRun } from "../types";
 import {
   ERROR_FAMILY_STATUSES,
+  formatDuration,
   formatTimeAgo,
   parseRepoName,
   statusChipClass,
@@ -43,16 +44,6 @@ function isTerminal(status: string): boolean {
 function runDurationMs(run: TableRun): number | null {
   if (!isTerminal(run.status) || run.createdAt <= 0 || run.updatedAt <= run.createdAt) return null;
   return run.updatedAt - run.createdAt;
-}
-
-function formatDuration(ms: number): string {
-  if (ms < 1000) return "<1s";
-  const seconds = Math.floor(ms / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ${minutes % 60}m`;
 }
 
 function MetricCard({ label, value, sub }: { label: string; value: string; sub: string }): JSX.Element {

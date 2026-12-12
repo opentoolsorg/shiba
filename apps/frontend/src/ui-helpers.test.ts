@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
-import { extractCompletedDiff, extractPendingApprovals, formatToolOutput, readPromptParam, runsListUrl } from "./ui-helpers";
+import { extractCompletedDiff, extractPendingApprovals, formatDuration, formatToolOutput, readPromptParam, runsListUrl } from "./ui-helpers";
 
 describe("extractPendingApprovals", () => {
   const work: UIMessage = { id: "work", role: "user", metadata: { shibaTask: { computer: true } }, parts: [] };
@@ -83,6 +83,41 @@ describe("runsListUrl", () => {
     expect(runsListUrl("sess-1", false, true)).toBe("/api/runs");
     expect(runsListUrl("a b", true, true)).toBe("/api/runs?session=a+b");
   });
+});
+
+describe("formatDuration", () => {
+  it.each([
+    [0, "under 1s"],
+    [499, "under 1s"],
+    [500, "under 1s"],
+    [999, "under 1s"],
+    [1000, "1s"],
+    [1500, "1s"],
+    [59_000, "59s"],
+    [59_999, "59s"],
+    [60_000, "1m"],
+    [61_000, "1m 1s"],
+    [119_999, "1m 59s"],
+    [120_000, "2m"],
+    [3_599_000, "59m 59s"],
+    [3_600_000, "1h"],
+    [5_400_000, "1h 30m"],
+    [3_661_000, "1h 1m"],
+    [86_399_000, "23h 59m"],
+    [86_400_000, "1d"],
+    [90_000_000, "1d 1h"],
+    [176_400_000, "2d 1h"],
+    [183_600_000, "2d 3h"],
+  ])("formats %i ms as %s", (ms, expected) => {
+    expect(formatDuration(ms)).toBe(expected);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "clamps invalid duration %s to under 1s",
+    (ms) => {
+      expect(formatDuration(ms)).toBe("under 1s");
+    },
+  );
 });
 
 describe("formatToolOutput", () => {
