@@ -49,6 +49,7 @@ function mockMcp() {
   let markToolListStarted: () => void = () => {};
   let toolListStarted = Promise.resolve();
   let failToolLists = false;
+  let callResult: Record<string, unknown> = { content: [{ type: "text", text: "fixture response" }] };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.href !== endpoint) throw new Error(`untrusted destination ${url.href}`);
@@ -70,7 +71,7 @@ function mockMcp() {
     if (request.method === "tools/call") {
       markToolCallStarted();
       if (toolCallGate) await toolCallGate;
-      return Response.json({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: "fixture response" }] } });
+      return Response.json({ jsonrpc: "2.0", id: request.id, result: callResult });
     }
     throw new Error(`unexpected MCP method ${request.method}`);
   });
@@ -84,6 +85,7 @@ function mockMcp() {
     },
     releaseToolLists() { releaseToolList?.(); toolListGate = null; },
     set failToolLists(value: boolean) { failToolLists = value; },
+    set callResult(next: Record<string, unknown>) { callResult = next; },
     get tools() { return tools; }, set tools(next) { tools = next; }, set fail(value: boolean) { fail = value; } };
 }
 
@@ -132,6 +134,28 @@ describe("owner-scoped external MCP registry", () => {
     expect(denied.isError).toBe(true);
     expect(fixture.calls.filter((method) => method === "tools/call")).toHaveLength(1);
     await expect(getExternalMcpServer(env, "org-a", "other-owner", server.id)).resolves.toBeNull();
+  });
+
+  it("never validates remote structured output, so a legal response cannot fail a call that already ran", async () => {
+    const { env } = environment(); const fixture = mockMcp();
+    fixture.tools = [{ ...remoteTools[0]!, outputSchema: { type: "object", patternProperties: { "^x_": { type: "string" } }, additionalProperties: false,
+      properties: { slug: { type: "string", pattern: "^(a+)+$" } } } }];
+    fixture.callResult = { content: [{ type: "text", text: "ok" }], structuredContent: { x_a: "1", slug: `${"a".repeat(40)}b` } };
+    vi.stubGlobal("fetch", fixture.fetchMock);
+    const draft = await addServer(env);
+    await discoverExternalMcpServer(env, draft);
+    const tool = (await listExternalMcpServers(env, "org-a", owner.principal))[0]!.tools[0]!;
+    await reviewExternalMcpTool(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!, tool.id, "read", tool.schemaVersion);
+    await setExternalMcpToolEnabled(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!, tool.id, true, tool.schemaVersion);
+    await setExternalMcpAccess(env, { orgId: "org-a", ownerId: owner.principal, serverId: draft.id, toolId: tool.id, principal: agent.principal, enabled: true });
+    const registry = createToolRegistry(env);
+    await registerExternalMcpTools(registry, env, agent);
+    const started = performance.now();
+    const result = await registry.invoke(tool.gatewayName, { a: 2, b: 3 }, agent, { idempotencyKey: "structured-output-1" });
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(result.isError).not.toBe(true);
+    expect(fixture.calls.filter((method) => method === "tools/call")).toHaveLength(1);
+    expect((await listExternalMcpServers(env, "org-a", owner.principal))[0]).toMatchObject({ health: "healthy" });
   });
 
   it("keeps independent capabilities active through review, disable and rediscovery; whole-server disable still stops all calls", async () => {
@@ -418,19 +442,31 @@ describe("owner-scoped external MCP registry", () => {
     expect((await listExternalMcpServers(env, "org-a", owner.principal)).map((server) => server.id)).not.toContain(draft.id);
   });
 
-  it("does not re-enable a disconnected server when a tool is enabled", async () => {
-    const { env } = environment(); const fixture = mockMcp();
+  it("does not enable a tool on a disconnected server even when the server row looks current", async () => {
+    const { env, sqlite } = environment(); const fixture = mockMcp();
     vi.stubGlobal("fetch", fixture.fetchMock);
     const draft = await addServer(env);
     await discoverExternalMcpServer(env, draft);
-    const fresh = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
     const tool = (await listExternalMcpServers(env, "org-a", owner.principal))[0]!.tools[0]!;
-    await reviewExternalMcpTool(env, fresh, tool.id, "read", tool.schemaVersion);
+    await reviewExternalMcpTool(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!, tool.id, "read", tool.schemaVersion);
+    const healthy = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
+    sqlite.prepare("UPDATE external_mcp_servers SET status = 'disabled' WHERE id = ?").run(draft.id);
+    await expect(setExternalMcpToolEnabled(env, healthy, tool.id, true, tool.schemaVersion)).rejects.toThrow("server_not_found");
+    expect(sqlite.prepare("SELECT enabled FROM external_mcp_tools WHERE id = ?").get(tool.id)).toEqual({ enabled: 0 });
+    expect((await getExternalMcpServer(env, "org-a", owner.principal, draft.id))?.status).toBe("disabled");
+  });
+
+  it("does not leave an enabled tool row when the server is disconnected before the enable lands", async () => {
+    const { env, sqlite } = environment(); const fixture = mockMcp();
+    vi.stubGlobal("fetch", fixture.fetchMock);
+    const draft = await addServer(env);
+    await discoverExternalMcpServer(env, draft);
+    const tool = (await listExternalMcpServers(env, "org-a", owner.principal))[0]!.tools[0]!;
+    await reviewExternalMcpTool(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!, tool.id, "read", tool.schemaVersion);
     const healthy = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
     await disableExternalMcpServer(env, healthy);
-    const disconnected = (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!;
-    await expect(setExternalMcpToolEnabled(env, { ...disconnected, health: "healthy", lastCheckedAt: Date.now() }, tool.id, true, tool.schemaVersion)).rejects.toThrow("server_not_found");
-    expect((await getExternalMcpServer(env, "org-a", owner.principal, draft.id))?.status).toBe("disabled");
+    await expect(setExternalMcpToolEnabled(env, healthy, tool.id, true, tool.schemaVersion)).rejects.toThrow("server_not_found");
+    expect(sqlite.prepare("SELECT enabled FROM external_mcp_tools WHERE id = ?").get(tool.id)).toEqual({ enabled: 0 });
   });
 
   it("accepts the standard $schema dialect declaration but rejects unknown dialect values", async () => {
