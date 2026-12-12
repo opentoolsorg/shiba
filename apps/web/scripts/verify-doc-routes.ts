@@ -19,6 +19,11 @@ await verifyPages(content);
 for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
 if (!landing.includes('Hire AI')) throw new Error('Landing page is missing its title');
+if (landing.includes('Illustrative workflow · approval stays in Shiba')) throw new Error('Landing page still embeds lazy chat surfaces');
+for (const surface of ['slack', 'discord', 'teams']) {
+  const fragment = await readFile(join(dist, 'preview-surfaces', surface, 'index.html'), 'utf8');
+  if (!fragment.includes(`data-surface-panel="${surface}"`)) throw new Error(`Preview surface fragment is missing ${surface}`);
+}
 await access(join(dist, 'employees/index.html'));
 await access(join(dist, 'features/index.html'));
 await access(join(dist, 'features/approval-gates/index.html'));
@@ -33,12 +38,13 @@ const blog = await readFile(join(dist, 'blog/index.html'), 'utf8');
 if (!blog.includes('<title>Approvals, self-hosting and AI employee guides | Shiba Blog</title>')) {
   throw new Error('Blog index is missing its distinct SEO title');
 }
-if (!blog.includes('Inside Shiba’s approval-first AI workforce')) {
+if (!blog.includes('<h1>Blog</h1>')) {
   throw new Error('Blog index is missing its reader-facing heading');
 }
 if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {
   throw new Error('Marketing navigation does not use the Blog label');
 }
+if (!blog.includes('-card.webp 800w')) throw new Error('Blog grid cards are missing generated 800px candidates');
 const categoryLinks = [...blog.matchAll(/href="(\/blog\/category\/[^\"]+\/)"/g)].map((match) => match[1]);
 for (const route of categoryLinks) {
   const category = await readFile(join(dist, route, 'index.html'), 'utf8');

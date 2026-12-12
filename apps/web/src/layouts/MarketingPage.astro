@@ -1,9 +1,5 @@
 ---
 import '../styles/tailwind.css';
-// design.md tokens (--paper, --navy, --ink, …) are declared in this layout's
-// scoped <style>, so descendants need the shared sheet imported here rather
-// than per-page. A page-level import would compile but resolve to no tokens.
-import '../styles/blog.css';
 import MarketingNav from '../components/marketing/MarketingNav.astro';
 
 interface Props {

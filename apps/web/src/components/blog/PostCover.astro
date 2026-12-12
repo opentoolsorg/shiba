@@ -6,16 +6,42 @@ interface Props {
 	post: JournalPost;
 	/** Only the featured light cover loads eagerly. Dark covers stay lazy so the hidden theme is never fetched. */
 	eager?: boolean;
+	/** Grid cards use the generated 800px candidate first while keeping the full cover available for wide or high-density layouts. */
+	card?: boolean;
 }
 
-const { post, eager = false } = Astro.props;
+const { post, eager = false, card = false } = Astro.props;
 const cover = coverFor(post);
 const loading = eager ? 'eager' : 'lazy';
+const cardVariant = (src: string) => src.replace(/(\.[^./]+)$/, '-card$1');
+const cardSizes = '(min-width: 1100px) 371px, (min-width: 700px) calc((100vw - 64px) / 2), calc(100vw - 40px)';
+const width = card ? 800 : 1600;
+const height = card ? 420 : 840;
 ---
 
 {cover && (
 	<span class="post-cover">
-		<img class="post-cover-light" src={cover.light} alt={cover.alt} width="1600" height="840" loading={loading} decoding="async" />
-		<img class="post-cover-dark" src={cover.dark} alt={cover.alt} width="1600" height="840" loading="lazy" decoding="async" />
+		<img
+			class="post-cover-light"
+			src={card ? cardVariant(cover.light) : cover.light}
+			srcset={card ? `${cardVariant(cover.light)} 800w, ${cover.light} 1600w` : undefined}
+			sizes={card ? cardSizes : undefined}
+			alt={cover.alt}
+			width={width}
+			height={height}
+			loading={loading}
+			decoding="async"
+		/>
+		<img
+			class="post-cover-dark"
+			src={card ? cardVariant(cover.dark) : cover.dark}
+			srcset={card ? `${cardVariant(cover.dark)} 800w, ${cover.dark} 1600w` : undefined}
+			sizes={card ? cardSizes : undefined}
+			alt={cover.alt}
+			width={width}
+			height={height}
+			loading="lazy"
+			decoding="async"
+		/>
 	</span>
 )}
