@@ -110,6 +110,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- Personal-execution grants no longer always answer 409 "public repository unavailable". The public-repository check, Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode; they use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 - External MCP servers connect again on the Worker runtime. Discovery and tool calls no longer fail on workerd's unsupported `redirect: "error"` fetch mode (the same fix covers the Gmail API and revoke calls, the GitHub connection test and MCP OAuth exchanges, which now reject redirects explicitly), the MCP client validates schemas without runtime code generation, and tool schemas that declare a standard `$schema` dialect are accepted. Retrying discovery on a disconnected server no longer brings it back as an errored server, and the page explains discovery errors instead of showing raw codes.
 - ChatGPT sign-in names the missing `MODEL_CREDENTIAL_KEY` instead of a generic "ChatGPT auth failed.", and a featured connector that cannot connect yet says the operator must finish setup.
 - The dashboard no longer sends every stored-approval and Needs you read twice on
