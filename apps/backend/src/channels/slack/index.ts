@@ -24,6 +24,7 @@ import {
   type InboundEvent,
 } from "../../ports/channel/index.js";
 import { asString, channelFetch, readFile, readJsonObject } from "../http.js";
+import { fetchNoRedirect } from "../../no-redirect-fetch.js";
 
 export const SLACK_API = "https://slack.com/api";
 
@@ -118,9 +119,8 @@ export function createSlackAdapter(input: { token: string; fetch?: typeof fetch 
       const uploadUrl = asString(slot.upload_url);
       const fileId = asString(slot.file_id);
       if (!/^https:\/\/files\.slack\.com\/upload\//.test(uploadUrl) || !fileId) throw new Error("Slack files.getUploadURLExternal returned no upload slot.");
-      const sent = await channelFetch(fetchImpl, "Slack file upload", uploadUrl, {
+      const sent = await channelFetch((input, init) => fetchNoRedirect(fetchImpl, input, init), "Slack file upload", uploadUrl, {
         method: "POST",
-        redirect: "error",
         headers: { "Content-Type": upload.contentType },
         body: upload.data,
       });

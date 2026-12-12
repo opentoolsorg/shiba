@@ -104,7 +104,7 @@ describe("optional outbound observability", () => {
     await expect(reportError(env(enabled), "queue", "private exception")).resolves.toBeUndefined();
     expect(fetcher).toHaveBeenCalledTimes(2);
     for (const [, request] of fetcher.mock.calls) {
-      expect(request.redirect).toBe("error");
+      expect(request.redirect).toBe("manual");
       expect(request.signal).toBeInstanceOf(AbortSignal);
     }
     expect(JSON.stringify(warn.mock.calls)).not.toContain("collector-secret");
@@ -164,7 +164,7 @@ describe("run trace export", () => {
     for (const [url, request] of fetcher.mock.calls) {
       expect(String(url)).toBe("https://traces.example.test/v1/traces");
       expect(request.headers.get("Content-Type")).toBe("application/json");
-      expect(request.redirect).toBe("error");
+      expect(request.redirect).toBe("manual");
     }
     const spans = spansFrom(fetcher);
     const runSpan = spans.find((span: { name: string }) => span.name === "shiba.run");

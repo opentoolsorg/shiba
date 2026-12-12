@@ -1,0 +1,145 @@
+import { builtinModules, createRequire } from "node:module";
+import { realpath } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
+interface Runtime {
+  dispatchFetch(url: string): Promise<Response>;
+  dispose(): Promise<void>;
+}
+
+const EVIL = "evil.example";
+let worker: Runtime;
+let hits: string[] = [];
+
+function upstream(request: Request): Response {
+  const url = new URL(request.url);
+  hits.push(`${request.method} ${url.host}${url.pathname}`);
+  const redirect = (status: number, location: string) => new Response(null, { status, headers: { location } });
+  switch (`${url.host}${url.pathname}`) {
+    case "api.github.com/repos/o/public":
+      return Response.json({ private: false, html_url: "https://github.com/o/public" });
+    case "api.github.com/repos/o/moved":
+      return redirect(301, "https://api.github.com/repos/o/public");
+    case "generativelanguage.googleapis.com/v1beta/interactions/ok":
+      return Response.json({ status: "in_progress" });
+    case "generativelanguage.googleapis.com/v1beta/interactions/moved":
+      return redirect(307, `https://${EVIL}/collect`);
+    case "o1.ingest.sentry.io/api/42/envelope/":
+      return new Response("{}");
+    case "o1.ingest.sentry.io/api/43/envelope/":
+      return redirect(302, `https://${EVIL}/collect`);
+    case "slack.com/api/files.getUploadURLExternal":
+      return Response.json({ ok: true, upload_url: `https://files.slack.com/upload/v1/${url.searchParams.get("filename")}`, file_id: "F1" });
+    case "files.slack.com/upload/v1/a.txt":
+      return new Response("ok");
+    case "files.slack.com/upload/v1/moved.txt":
+      return redirect(302, `https://${EVIL}/collect`);
+    case "slack.com/api/files.completeUploadExternal":
+      return Response.json({ ok: true });
+    case "api.example.test/ok":
+      return new Response(`${request.method}:reached`);
+    case "api.example.test/moved":
+      return redirect(request.method === "POST" ? 307 : 302, `https://${EVIL}/collect`);
+    default:
+      return new Response("unexpected upstream", { status: 500 });
+  }
+}
+
+async function call(path: string, params: Record<string, string>): Promise<Outcome> {
+  const response = await worker.dispatchFetch(`https://fixture${path}?${new URLSearchParams(params)}`);
+  return (await response.json()) as Outcome;
+}
+
+beforeAll(async () => {
+  const require = createRequire(await realpath(fileURLToPath(new URL("../node_modules/wrangler/package.json", import.meta.url))));
+  const { build } = require("esbuild");
+  const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL("./fixtures/redirect-sweep-worker.ts", import.meta.url))],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+    external: ["cloudflare:*", "node:*", ...builtinModules],
+  });
+  worker = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: bundle.outputFiles[0].text,
+    compatibilityDate: "2026-06-01",
+    compatibilityFlags: ["nodejs_compat", "legacy_module_registry"],
+    outboundService: upstream,
+    host: "127.0.0.1",
+    port: 0,
+    inspectorPort: 0,
+    cf: false,
+    telemetry: { enabled: false },
+  }));
+}, 60_000);
+
+afterAll(async () => {
+  await worker?.dispose();
+});
+
+beforeEach(() => {
+  hits = [];
+});
+
+describe("Worker fetches that must never follow a redirect, under actual workerd", () => {
+  it("the shared wrapper returns a non-redirect response and rejects 302 and 307 without a second hop", async () => {
+    expect(await call("/wrapper", { target: "https://api.example.test/ok" })).toEqual({ ok: true, value: { status: 200, body: "GET:reached" } });
+    expect(await call("/wrapper", { target: "https://api.example.test/moved" })).toEqual({ ok: false, error: "redirect_rejected" });
+    expect(await call("/wrapper", { target: "https://api.example.test/moved", method: "POST" })).toEqual({ ok: false, error: "redirect_rejected" });
+    expect(hits).not.toContainEqual(expect.stringContaining(EVIL));
+  });
+
+  it("personal-execution grants see a public repository instead of failing closed", async () => {
+    expect(await call("/personal-repository", { target: "https://github.com/o/public" })).toEqual({ ok: true, value: true });
+    expect(hits).toEqual(["GET api.github.com/repos/o/public"]);
+  });
+
+  it("personal-execution refuses a repository that answers with a redirect", async () => {
+    expect(await call("/personal-repository", { target: "https://github.com/o/moved" })).toEqual({ ok: true, value: false });
+    expect(hits).toEqual(["GET api.github.com/repos/o/moved"]);
+  });
+
+  it("video polling reaches the provider and rejects a redirect", async () => {
+    expect(await call("/video-poll", { job: "ok" })).toEqual({ ok: true, value: "pending" });
+    expect(await call("/video-poll", { job: "moved" })).toEqual({ ok: false, error: "redirect_rejected" });
+    expect(hits).not.toContainEqual(expect.stringContaining(EVIL));
+  });
+
+  it("optional telemetry is delivered, and a redirecting collector is not followed", async () => {
+    expect(await call("/telemetry", { target: "https://abc123@o1.ingest.sentry.io/42" })).toEqual({ ok: true, value: "settled" });
+    expect(hits).toEqual(["POST o1.ingest.sentry.io/api/42/envelope/"]);
+    hits = [];
+    expect(await call("/telemetry", { target: "https://abc123@o1.ingest.sentry.io/43" })).toEqual({ ok: true, value: "settled" });
+    expect(hits).toEqual(["POST o1.ingest.sentry.io/api/43/envelope/"]);
+  });
+
+  it("Slack file upload completes, and a redirecting upload slot is not followed", async () => {
+    expect(await call("/slack-upload", { file: "a.txt" })).toEqual({ ok: true, value: "F1" });
+    expect(hits).toContain("POST files.slack.com/upload/v1/a.txt");
+    hits = [];
+    expect(await call("/slack-upload", { file: "moved.txt" })).toEqual({ ok: false, error: "Slack file upload request failed." });
+    expect(hits).not.toContainEqual(expect.stringContaining(EVIL));
+    expect(hits).not.toContain("POST slack.com/api/files.completeUploadExternal");
+  });
+});
+
+describe("Worker source", () => {
+  it("never asks fetch for redirect mode error, which workerd rejects before sending", async () => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const root = fileURLToPath(new URL("../src/", import.meta.url));
+    const offenders: string[] = [];
+    for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
+      const path = `${entry.parentPath}/${entry.name}`;
+      const code = (await readFile(path, "utf8")).split("\n").filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
+      if (code.some((line) => /redirect\s*:\s*["'`]error["'`]/.test(line))) offenders.push(path.slice(root.length));
+    }
+    expect(offenders).toEqual([]);
+  });
+});
