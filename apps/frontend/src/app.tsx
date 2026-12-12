@@ -266,8 +266,7 @@ const CollaborationView = lazyView(() => import("./components/CollaborationView"
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
 
-/** How long the first-run hand-off waits for the new thread before pointing at the sidebar instead. */
-const FIRST_RUN_HANDOFF_TIMEOUT_MS = 20_000;
+const SESSION_REQUEST_TIMEOUT_MS = 20_000;
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -2541,7 +2540,7 @@ export function App(): React.JSX.Element {
     setSessionsLoaded(false);
     let cancelled = false;
     let answer: { actor: string | null; failed: boolean } | null = null;
-    fetch("/api/sessions", { cache: "no-store", credentials: "same-origin" })
+    fetch("/api/sessions", { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS) })
       .then(async (response) => {
         // Older backends have no sessions API: stay on the implicit default
         // session and use unscoped run routes instead of erroring.
@@ -4138,6 +4137,7 @@ export function App(): React.JSX.Element {
     async (
       id: string,
       intent: "bot" | "thread" = "thread",
+      signal?: AbortSignal,
     ): Promise<"ok" | "failed" | "superseded"> => {
       if (!privateDataEnabled) return "failed";
       const selectionScope = activeSurfaceScopeRef.current;
@@ -4155,6 +4155,7 @@ export function App(): React.JSX.Element {
         try {
           const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/resume`, {
             method: "POST",
+            signal,
           });
           if (activeSurfaceScopeRef.current !== selectionScope) return "superseded";
           if (response.status === 404 || response.status === 405) {
@@ -4326,7 +4327,7 @@ export function App(): React.JSX.Element {
   }
 
   const handleStartAgentThread = useCallback(
-    async (profile: CustomAgentWire) => {
+    async (profile: CustomAgentWire, signal?: AbortSignal) => {
       if (teamWorkspaceId) {
         const created = await teamWorkspaceRequest<{ room: { roomId: string } }>(
           "/api/collaboration/rooms",
@@ -4360,7 +4361,7 @@ export function App(): React.JSX.Element {
         throw new Error("Another thread is being created. Wait, then try again.");
       threadCreationPending.current = true;
       try {
-        const session = await createAgentThread(profile);
+        const session = await createAgentThread(profile, signal);
         if (activeSurfaceScopeRef.current !== creationScope) return null;
         setSessionRegistryOwner(orchestratorName);
         setWebSessions((current) => [session, ...current.filter((item) => item.id !== session.id)]);
@@ -4795,86 +4796,51 @@ export function App(): React.JSX.Element {
       action: "save-draft",
       draftTask: modelSkippedPatch(firstRunDraft ?? { skippedSteps: [] }),
     });
-  // Leaving the setup screen opens a new thread with the employee, and the
-  // screen stays until that thread is selected, so nothing flashes between.
-  const firstRunTakeoverShown = useRef(false);
   const firstRunHandoff = useRef(false);
   useEffect(() => {
-    if (!showFirstRun || teamWorkspaceId || !privateDataEnabled) return;
-    if (isTakeoverStep(firstRunStep)) {
-      firstRunTakeoverShown.current = true;
+    if (!showFirstRun || !privateDataEnabled || teamWorkspaceId || !firstRunEmployee) return;
+    if (isTakeoverStep(firstRunStep) || firstRunHandoff.current) return;
+    if (firstRunStep === "done" || firstRunInEmployeeThread) {
+      setShowFirstRun(false);
       return;
     }
-    // A reload on steps 3 and 4 has no takeover on screen; the resume effect
-    // below lands the person in the employee's thread instead of closing here.
-    if (!firstRunTakeoverShown.current) return;
-    if (!firstRunEmployee || firstRunHandoff.current) return;
+    if (!sessionsLoaded || sessionsSettledFor !== orchestratorName) return;
+    if (taskCreationBlocker || sessionRegistryOwner !== orchestratorName) {
+      setShowFirstRun(false);
+      return;
+    }
     firstRunHandoff.current = true;
-    firstRunTakeoverShown.current = false;
-    // A stalled thread request must end in the sidebar route, not a setup screen
-    // that never leaves. The employee and its first task are already saved.
-    let stalled: number | undefined;
-    const stall = new Promise<never>((_, reject) => {
-      stalled = window.setTimeout(
-        () => reject(new Error("Creating the thread is taking too long.")),
-        FIRST_RUN_HANDOFF_TIMEOUT_MS,
-      );
-    });
-    void Promise.race([handleStartAgentThread(firstRunEmployee), stall])
-      .catch((error: unknown) =>
-        setNotice(
-          `${firstRunEmployee.config.name} is ready. Start a thread from its sidebar row. ${error instanceof Error ? error.message : ""}`.trim(),
-        ),
-      )
-      .finally(() => {
-        window.clearTimeout(stalled);
-        firstRunHandoff.current = false;
-        setShowFirstRun(false);
-      });
-  }, [
-    showFirstRun,
-    teamWorkspaceId,
-    privateDataEnabled,
-    firstRunStep,
-    firstRunEmployee,
-    handleStartAgentThread,
-  ]);
-  // Resuming at steps 3 or 4: open the employee's newest thread so the guide has
-  // somewhere to show. A stalled thread list falls through to creating one, and a
-  // failure still closes setup with the sidebar as the route in.
-  const firstRunResumeFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!showFirstRun || teamWorkspaceId || !firstRunEmployee) return;
-    if (isTakeoverStep(firstRunStep) || firstRunStep === "done" || firstRunInEmployeeThread) return;
-    // Wait for the thread list so an existing thread is reopened, never duplicated.
-    if (!sessionsLoaded || threadsLoading || firstRunHandoff.current) return;
-    if (firstRunResumeFor.current === firstRunEmployee.id) return;
-    firstRunResumeFor.current = firstRunEmployee.id;
-    firstRunHandoff.current = true;
+    const scope = activeSurfaceScopeRef.current;
     const latest = visibleWebSessions
       .filter((session) => threadAgentId(session) === firstRunEmployee.id)
       .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const signal = AbortSignal.timeout(SESSION_REQUEST_TIMEOUT_MS);
     const opening = latest
-      ? handleSelectSession(latest.id, "bot")
-      : handleStartAgentThread(firstRunEmployee);
-    void Promise.resolve(opening)
-      .catch((error: unknown) =>
+      ? handleSelectSession(latest.id, "bot", signal)
+      : handleStartAgentThread(firstRunEmployee, signal);
+    void opening
+      .catch((error: unknown) => {
+        if (activeSurfaceScopeRef.current !== scope) return;
         setNotice(
-          `${firstRunEmployee.config.name} is ready. Start a thread from its sidebar row. ${error instanceof Error ? error.message : ""}`.trim(),
-        ),
-      )
+          `Couldn't open ${firstRunEmployee.config.name}'s chat. Try again from the sidebar. ${error instanceof Error ? error.message : ""}`.trim(),
+        );
+      })
       .finally(() => {
+        if (activeSurfaceScopeRef.current === scope) setShowFirstRun(false);
         firstRunHandoff.current = false;
-        setShowFirstRun(false);
       });
   }, [
     showFirstRun,
+    privateDataEnabled,
     teamWorkspaceId,
     firstRunEmployee,
     firstRunStep,
     firstRunInEmployeeThread,
     sessionsLoaded,
-    threadsLoading,
+    sessionsSettledFor,
+    orchestratorName,
+    sessionRegistryOwner,
+    taskCreationBlocker,
     visibleWebSessions,
     handleSelectSession,
     handleStartAgentThread,
@@ -7298,7 +7264,7 @@ export function App(): React.JSX.Element {
               <SpacesView />
             ) : mainView === "custom-agents" ? (
               <div className="flex min-h-0 flex-1 flex-col">
-                {firstRunProgress?.draftTask ? (
+                {firstRunActive && firstRunProgress?.draftTask ? (
                   <section
                     aria-label="Return to first task setup"
                     className="flex flex-wrap items-center justify-between gap-x-3 border-b border-(--border-1) bg-(--card) px-4 py-1 text-xs text-(--fg)"

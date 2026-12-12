@@ -303,17 +303,18 @@ and the result stay on the task card and in the thread, and the flow never
 approves work for the person.
 
 Progress is an account record (`/api/onboarding/progress`), not browser
-storage, so a reload or a second device resumes at the same step. "Skip setup"
-writes a dismissal to that record and unlocks the sidebar checklist; it never
-sets the activation marker, which only a human-accepted deliverable records.
-The flow opens by itself only on the chat and employees landings for an account
-that has no settled work, no dismissal and no recorded deliverable, and it never
-covers Settings.
+storage, so a reload or a second device can resume the guide. "Skip setup"
+writes a dismissal to that record and unlocks the sidebar checklist. A completed
+run is enough to finish the in-chat guide, but neither completion of the guide
+nor skipping activates the account. Activation requires a human-approved
+deliverable tied to the saved first-task draft. The guide auto-opens only on
+the chat and employees landings, not in Settings.
 
 Without a model the chat composer says why sending is blocked and offers the
 connect dialog, so a skipped model step does not leave a dead end. When the
-thread list or a progress request is slow, the flow fails into a retry or the
-employee's sidebar row instead of waiting forever.
+thread registry is unavailable, the guide leaves the app usable and does not
+create a thread from an unknown list. If the registry is available, the guide
+reuses the employee's newest thread, or creates one if there are none.
 
 ## Role-specific end-to-end acceptance
 
