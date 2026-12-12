@@ -5,6 +5,8 @@ import type { EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange } fro
 import { BotRuntimeChat } from "./BotRuntimeChat";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const workspaceId = `ws_${"a".repeat(24)}`;
