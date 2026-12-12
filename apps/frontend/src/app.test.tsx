@@ -156,6 +156,20 @@ const chatPayloadWithText = (text: string) => expect.objectContaining({
   parts: expect.arrayContaining([expect.objectContaining({ type: "text", text })]),
 });
 
+const chatComposerDraft = () => within(screen.getByTestId("chat-composer")).getByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+
+async function editChatDraft(text: string) {
+  fireEvent.change(chatComposerDraft(), { target: { value: text } });
+  await waitFor(() => expect(chatComposerDraft().value).toBe(text));
+}
+
+async function sendChatMessage(text: string) {
+  await editChatDraft(text);
+  const calls = mocks.chat.sendMessage.mock.calls.length;
+  fireEvent.submit(screen.getByTestId("chat-composer"));
+  await waitFor(() => expect(mocks.chat.sendMessage).toHaveBeenCalledTimes(calls + 1));
+}
+
 async function openSidebarThread(thread: RegExp, employee: string) {
   if (screen.queryAllByRole("button", { name: thread }).length === 0) {
     fireEvent.click(await screen.findByRole("button", { name: `Show ${employee} threads` }));
@@ -429,9 +443,7 @@ describe("app Work and Threads routing", () => {
     mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseSend = resolve; }));
     render(<App />);
     await screen.findByTestId("chat-composer");
-    const draft = screen.getByRole("textbox", { name: "Task draft" });
-    fireEvent.change(draft, { target: { value: "Recover this interrupted chat" } });
-    fireEvent.submit(screen.getByTestId("chat-composer"));
+    await sendChatMessage("Recover this interrupted chat");
     const scope = composerDraftScope("test-operator", "default");
     await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this interrupted chat"));
     expect(readSubmittedDraft(scope)?.chatMessageId).toBe((mocks.chat.sendMessage.mock.calls[0]?.[0] as { id?: string } | undefined)?.id);
@@ -447,12 +459,10 @@ describe("app Work and Threads routing", () => {
     mocks.chat.sendMessage.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectSend = reject; }));
     render(<App />);
     await screen.findByTestId("chat-composer");
-    const draft = screen.getByRole("textbox", { name: "Task draft" });
-    fireEvent.change(draft, { target: { value: "Recover this failed chat" } });
-    fireEvent.submit(screen.getByTestId("chat-composer"));
+    await sendChatMessage("Recover this failed chat");
     const scope = composerDraftScope("test-operator", "default");
     await waitFor(() => expect(readSubmittedDraft(scope)?.text).toBe("Recover this failed chat"));
-    fireEvent.change(draft, { target: { value: "Newer draft" } });
+    await editChatDraft("Newer draft");
     await act(async () => { rejectSend?.(new Error("offline")); });
     await waitFor(() => expect(readSubmittedDraft(scope)).toBeNull());
     expect((screen.getByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Newer draft");
@@ -472,20 +482,18 @@ describe("app Work and Threads routing", () => {
       const browser = (await screen.findByRole("heading", { name: "Browser", hidden: true })).closest("section");
       expect(browser?.hasAttribute("hidden")).toBe(true);
       await screen.findByText("No session");
-      const draft = screen.getByRole("textbox", { name: "Task draft" });
-      fireEvent.change(draft, { target: { value: "Summarize the public site." } });
-      await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
+      await sendChatMessage("Summarize the public site.");
       expect(mocks.chat.sendMessage.mock.calls.at(-1)?.[0]?.metadata).not.toHaveProperty("shibaChatTools");
       fireEvent.click(screen.getByRole("button", { name: "Toggle fixture browser" }));
-      fireEvent.change(draft, { target: { value: "Open the public site." } });
-      await act(async () => fireEvent.submit(screen.getByTestId("chat-composer")));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Toggle fixture browser" })).toHaveAttribute("aria-pressed", "true"));
+      await sendChatMessage("Open the public site.");
       expect(mocks.chat.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({
         parts: expect.arrayContaining([expect.objectContaining({ type: "text", text: "Open the public site." })]),
         metadata: expect.objectContaining({ shibaMode: "chat", shibaChatTools: ["browser"] }),
       }));
-      fireEvent.change(draft, { target: { value: "Fix the public site." } });
+      await editChatDraft("Fix the public site.");
       fireEvent.click(screen.getByRole("button", { name: "Turn into task" }));
-      expect(screen.queryByRole("heading", { name: "Browser", hidden: true })).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("heading", { name: "Browser", hidden: true })).toBeNull());
     } finally {
       mocks.chat.sendMessage.mockClear();
     }
