@@ -84,6 +84,8 @@ export interface CoordinationProposal {
 export interface CoordinationReceipt {
   proposal: CoordinationProposal; proposalDigest: string;
   status: "pending_review" | "approved_review_only" | "rejected";
+  /** Review decision provenance only. Never an executable approval. */
+  reviewApprovalId: string | null;
   executionAvailable: false;
 }
 type RootRow = Record<string, unknown> & { record_json: string; state: string; spent: number };
@@ -346,6 +348,9 @@ export class EmployeeCoordinationLedger {
     return this.receipt(node);
   }
   private receipt(node: NodeRow): CoordinationReceipt {
-    return { proposal: JSON.parse(node.record_json) as CoordinationProposal, proposalDigest: node.digest, status: node.status, executionAvailable: false };
+    return {
+      proposal: JSON.parse(node.record_json) as CoordinationProposal, proposalDigest: node.digest,
+      status: node.status, reviewApprovalId: node.approval_id, executionAvailable: false,
+    };
   }
 }

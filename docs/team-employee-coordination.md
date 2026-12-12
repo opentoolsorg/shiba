@@ -86,6 +86,39 @@ methods are not HTTP handlers. Installing snapshots without binding the real wri
 would not satisfy this contract. Explicit context text remains untrusted content;
 a hash alone does not prove its source, audience or permission to transmit it.
 
+## Human-visible delivery and audit
+
+[`employee-coordination-delivery.ts`](../apps/backend/src/employee-coordination-delivery.ts)
+adds the review-only delivery surface required by gate 7, without activating
+employee-to-employee execution:
+
+- A result row is written only by the trusted `enqueueCoordinationResult` seam
+  from an approved review-only receipt (`approved_review_only`,
+  `executionAvailable: false`, exact `reviewApprovalId`). No HTTP route can
+  create, target or rewrite one, and the receipt's review approval is never
+  treated as an executable approval.
+- A person publishes a retained row into its original room with
+  `POST /api/collaboration/rooms/:id/coordination-deliveries`. The request body
+  names only a `deliveryId`; a claimed agent identity is rejected, and the room,
+  recipient and requesting human cannot be overridden.
+- The insert and its mark are one D1 batch that rechecks the requesting human,
+  both employee memberships, the retained profile versions and the room at
+  commit time. A removed member or changed profile writes nothing.
+- The room message is an ordinary agent message on the existing message path
+  (`coord_reply_<deliveryId>`), bounded to 2,400 characters and built only from
+  the reviewed task and the explicit result. It inherits no private transcript,
+  infers no new recipient and queues no Slack, Teams or other external delivery.
+- `GET /api/collaboration/rooms/:id/coordination-deliveries` returns the durable
+  audit rows to current room members: who asked, which employee ran it, the
+  bounded result, the result digest and the recorded/delivered times. The
+  dashboard exposes it as the room's Coordination panel, including the
+  human-triggered "Deliver to room" action.
+
+This surface does not change `EMPLOYEE_COORDINATION_PRODUCTION_READY`, the
+`employee_coordination_disabled` 501 response, the human-session agent-identity
+rejection or any other activation gate. No production path calls the enqueue
+seam yet, so no live employee-to-employee result exists to deliver.
+
 ## Activation gates
 
 All of these remain required before offering this feature:

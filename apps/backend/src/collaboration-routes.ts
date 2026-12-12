@@ -107,6 +107,7 @@ import {
   upsertReadCursor,
 } from "./collaboration-engagement-store.js";
 import { getTaskThread, listRoomTasks, openTaskThread, postTaskReply } from "./collaboration-task-threads.js";
+import { deliverCoordinationResult, listCoordinationDeliveries } from "./employee-coordination-delivery.js";
 import { log } from "./obs/log.js";
 
 const PREFIX = "/api/collaboration";
@@ -1864,6 +1865,40 @@ export async function handleCollaboration(
         return json({ roomId: target.roomId, cancelled: !executorCancellationPending && !outcomeUnknown, executorCancellationPending, outcomeUnknown }, 202);
       }
       return json({ roomId: target.roomId, cancelled: true, executorCancellationPending: false, outcomeUnknown: false });
+    }
+
+    if (
+      path[0] === "rooms" &&
+      path.length === 3 &&
+      path[2] === "coordination-deliveries" &&
+      (request.method === "GET" || request.method === "POST")
+    ) {
+      const roomId = path[1] ?? "";
+      const access = await authorizeRoomAction(
+        env,
+        scope,
+        roomId,
+        humanActorId(scope.userId),
+        request.method === "GET" ? "room.read" : "message.send",
+      );
+      if ("response" in access && access.response) return access.response;
+      if (request.method === "GET") {
+        return json({ deliveries: await listCoordinationDeliveries(env, scope, roomId) });
+      }
+      const body = await bodyObject(request);
+      if (body.actorId !== undefined && body.actorId !== humanActorId(scope.userId)) {
+        return json({ error: "Agent identities are not callable from a human session." }, 403);
+      }
+      if (typeof body.deliveryId !== "string" || !body.deliveryId.trim()) {
+        return invalidBody("A retained coordination deliveryId is required.");
+      }
+      const outcome = await deliverCoordinationResult(env, scope, roomId, body.deliveryId);
+      if (!outcome.ok) {
+        if (outcome.reason === "not_found") return json({ error: "Coordination result not found." }, 404);
+        if (outcome.reason === "forbidden") return json({ error: "Only the requesting member can deliver this result." }, 403);
+        return json({ error: "A member, profile, or room source changed. The retained result was not delivered." }, 409);
+      }
+      return json({ delivery: outcome.delivery }, 201);
     }
 
     return json({ error: "Collaboration route or method not found." }, 404);
