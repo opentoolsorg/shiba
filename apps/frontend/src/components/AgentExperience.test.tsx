@@ -81,7 +81,7 @@ describe("agent conversation", () => {
     expect(container.querySelector("[data-employee-role='custom']")).toBeNull();
   });
 
-  it("shows actual saved instructions even when the slug matches a role template", () => {
+  it("shows actual saved instructions even when the slug matches a role template", async () => {
     const instructions = "Only review my supplied evidence; do not research competitors.";
     render(<AgentDetailsPanel agent={{ ...agent, config: { ...agent.config, instructions } }} onClose={vi.fn()} onEdit={vi.fn()} />);
     const panel = screen.getByRole("complementary", { name: "Employee details" });
@@ -91,7 +91,7 @@ describe("agent conversation", () => {
     fireEvent.click(expand);
     expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
     expect(panel.querySelector("[data-agent-description]")?.className).toContain("whitespace-pre-wrap");
-    expect(within(screen.getByRole("region", { name: "Agent information" })).getAllByText(instructions).length).toBeGreaterThan(0);
+    expect(within(await screen.findByRole("region", { name: "Agent information" })).getAllByText(instructions).length).toBeGreaterThan(0);
     expect(screen.queryByText(research.description)).toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe("agent conversation", () => {
     expect(onPrefill).toHaveBeenCalledWith("Research my top three competitors and write a one-page brief");
   });
 
-  it("shows saved configuration with Details, Library, and Computer tabs", () => {
+  it("shows saved configuration with Details, Library, and Computer tabs", async () => {
     const onClose = vi.fn();
     render(
       <AgentDetailsPanel
@@ -181,7 +181,7 @@ describe("agent conversation", () => {
     expect(panel.className).toContain("xl:w-[370px]");
     const operatingState = screen.getByRole("region", { name: "Employee operating state" });
     expect(operatingState.textContent?.replace(/\s+/g, " ").trim()).toBe("Ready · None waiting · 0 recent");
-    const details = screen.getByRole("region", { name: "Agent information" });
+    const details = await screen.findByRole("region", { name: "Agent information" });
     for (const label of ["Model", "Instructions", "Tools", "Advanced"]) expect(within(details).getByText(label)).toBeTruthy();
     expect(within(details).getAllByText("Workspace default").length).toBeGreaterThan(0);
     expect(details.textContent).toContain(agent.config.instructions);
@@ -194,11 +194,11 @@ describe("agent conversation", () => {
 
     // Check switching to Library tab
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    expect(screen.getByText("research/report.md")).toBeTruthy();
+    expect(await screen.findByText("research/report.md")).toBeTruthy();
 
     // Check switching to Computer tab
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText("Cloud sandbox")).toBeTruthy();
+    expect(await screen.findByText("Cloud sandbox")).toBeTruthy();
     expect(screen.getByText("docker-local")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Close employee details" }));
@@ -226,7 +226,7 @@ describe("agent conversation", () => {
       return Response.json({ employeeVersion: 1, toolScopes: [], grants: [] });
     }));
     render(<AgentDetailsPanel agent={agent} workspaceId={workspaceId} conversationId="thread-1" editing onConfigSave={vi.fn(async () => {})} onClose={vi.fn()} onEdit={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Memory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
     expect(await screen.findByText("Prefers concise evidence")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/New memory/), { target: { value: "Use concise evidence" } });
     fireEvent.change(screen.getByLabelText("Memory scope"), { target: { value: "thread" } });
@@ -250,7 +250,7 @@ describe("agent conversation", () => {
       return Response.json({ employeeVersion: 1, toolScopes: [], grants: [] });
     }));
     render(<AgentDetailsPanel agent={agent} conversationId="thread-1" editing onConfigSave={vi.fn(async () => {})} onClose={vi.fn()} onEdit={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Memory/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Memory/ }));
     expect(await screen.findByText("Original fact")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Edit memory"), { target: { value: "Updated fact" } });
@@ -268,7 +268,7 @@ describe("agent conversation", () => {
     expect(writes[2]?.body).toMatchObject({ memoryId: "mem-1", conversationId: "thread-1" });
   });
 
-  it("shows empty library and computer states when not configured", () => {
+  it("shows empty library and computer states when not configured", async () => {
     const emptyAgent: CustomAgentWire = {
       ...agent,
       config: {
@@ -279,10 +279,11 @@ describe("agent conversation", () => {
     };
     render(<AgentDetailsPanel agent={emptyAgent} onClose={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    expect(screen.getByText("No required outputs yet.")).toBeTruthy();
+    expect(await screen.findByText("No required outputs yet.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     // An unset override is not a missing choice: the deployment resolves one.
+    await screen.findByText("opencode");
     const panel = within(screen.getByRole("tabpanel", { name: "Computer" }));
     expect(panel.getByText("opencode")).toBeTruthy();
     expect(panel.getByText("Deployment default")).toBeTruthy();
@@ -360,7 +361,7 @@ describe("bot profile tabs", () => {
     const save = vi.fn(async () => {});
     render(<AgentDetailsPanel agent={{ ...agent, config: { ...agent.config, expectedDeliverables: undefined } }} onClose={vi.fn()} onEdit={vi.fn()} onLibrarySave={save} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    expect(screen.getByText("No required outputs yet.")).toBeTruthy();
+    expect(await screen.findByText("No required outputs yet.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Add a required output"), { target: { value: "brief.md" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith(["brief.md"]));
@@ -371,7 +372,7 @@ describe("bot profile tabs", () => {
     const save = vi.fn(async () => {});
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} onLibrarySave={save} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove brief.md" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove brief.md" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith(["sources.json"]));
     expect(screen.queryByRole("button", { name: "Remove brief.md" })).toBeNull();
     expect(screen.getByText("sources.json")).toBeTruthy();
@@ -381,30 +382,30 @@ describe("bot profile tabs", () => {
     const save = vi.fn(async () => { throw new Error("This employee changed since it was opened."); });
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} onLibrarySave={save} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove brief.md" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove brief.md" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("changed since it was opened");
     expect(screen.getByRole("button", { name: "Remove brief.md" })).toBeTruthy();
   });
 
-  it("keeps the library read-only when no save path is supplied", () => {
+  it("keeps the library read-only when no save path is supplied", async () => {
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
-    expect(screen.getByText("brief.md")).toBeTruthy();
+    expect(await screen.findByText("brief.md")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove brief.md" })).toBeNull();
     expect(screen.queryByLabelText("Add a required output")).toBeNull();
   });
 
-  it("shows the saved version and the real computer state", () => {
+  it("shows the saved version and the real computer state", async () => {
     const { container } = render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} />);
     expect(within(container).getByText("v3")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText("opencode")).toBeTruthy();
+    expect(await screen.findByText("opencode")).toBeTruthy();
     expect(screen.getByText("None paired")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("reports each paired computer's real state, including a failed registry", () => {
+  it("reports each paired computer's real state, including a failed registry", async () => {
     const runtime = {
       harness: "codex", sandboxProvider: "e2b", localAvailable: false,
       paired: [
@@ -416,7 +417,7 @@ describe("bot profile tabs", () => {
     };
     const { rerender } = render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} runtime={runtime} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText("0 of 3 ready")).toBeTruthy();
+    expect(await screen.findByText("0 of 3 ready")).toBeTruthy();
     expect(screen.getByText("studio")).toBeTruthy();
     expect(screen.getByText("In use")).toBeTruthy();
     expect(screen.getByText("mini")).toBeTruthy();
@@ -435,7 +436,7 @@ describe("bot profile tabs", () => {
     expect(screen.getByText(/starts in this sandbox only after you approve/)).toBeTruthy();
   });
 
-  it("separates an unsupported harness from a paired computer that is merely unavailable", () => {
+  it("separates an unsupported harness from a paired computer that is merely unavailable", async () => {
     const runtime = {
       harness: "gemini", localAvailable: false,
       paired: [{ machineId: "m1", hostname: "studio", state: "incompatible" as const }],
@@ -443,7 +444,7 @@ describe("bot profile tabs", () => {
     };
     render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} runtime={runtime} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText(/Local execution cannot run gemini on a paired computer/)).toBeTruthy();
+    expect(await screen.findByText(/Local execution cannot run gemini on a paired computer/)).toBeTruthy();
     expect(screen.queryByText(/No paired computer can start this employee right now/)).toBeNull();
     // No override means the deployment's default, never a required choice and
     // never a claim that a sandbox was checked or is available.

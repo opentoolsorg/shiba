@@ -36,6 +36,7 @@ const PWA_MIME: Record<string, string> = {
 const BROWSER_SCRIPTS: Record<string, string> = {
   "app/push-sw.js": "push-sw.ts",
   "assets/theme-bootstrap.js": "theme-bootstrap.ts",
+  "assets/session-bootstrap.js": "session-bootstrap.ts",
 };
 const browserScript = (source: string) =>
   stripTypeScriptTypes(readFileSync(resolve(rootDir, "browser", source), "utf8"));
@@ -97,6 +98,8 @@ export default defineConfig({
       build: {
         rollupOptions: {
           output: {
+            entryFileNames: "assets/build/[name]-[hash].js",
+            chunkFileNames: "assets/build/[name]-[hash].js",
             manualChunks(id, { getModuleInfo }) {
               if (!id.includes("node_modules")) return entryReachable(id, getModuleInfo) ? "app" : undefined;
               if (/\.(?:m?js|cjs)$/.test(id) && id.includes("/@xterm/")) return "xterm";
