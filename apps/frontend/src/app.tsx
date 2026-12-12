@@ -15,6 +15,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
 import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   applyThreadRename,
   createAgentThread,
@@ -803,7 +804,7 @@ export function App(): React.JSX.Element {
 
   // Surface transient notices through the toast channel (aria-live inside sonner).
   useEffect(() => {
-    if (notice) void import("sonner").then(({ toast }) => toast(notice));
+    if (notice) toast(notice);
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(

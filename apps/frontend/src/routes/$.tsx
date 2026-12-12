@@ -1,6 +1,7 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { universalLinkTarget } from "../universal-links";
+import { Toaster } from "sonner";
 import { App } from "../app";
 import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -8,7 +9,6 @@ import { ThemeProvider, useTheme } from "../components/ThemeProvider";
 import { ConfirmHost } from "../components/ui/ConfirmDialog";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
 
-const LazyToaster = lazy(() => import("sonner").then((module) => ({ default: module.Toaster })));
 const QuickPanel = lazy(() => import("../components/QuickPanel").then((module) => ({ default: module.QuickPanel })));
 const SlackRunCanvas = lazy(() => import("../components/SlackRunCanvas").then((module) => ({ default: module.SlackRunCanvas })));
 
@@ -53,26 +53,13 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
 
 function ThemedToaster() {
   const { resolvedTheme } = useTheme();
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    const requestIdle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
-    if (requestIdle) {
-      const id = requestIdle(() => setEnabled(true));
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(() => setEnabled(true), 1500);
-    return () => window.clearTimeout(id);
-  }, []);
-  if (!enabled) return null;
   return (
-    <Suspense fallback={null}>
-      <LazyToaster
-        theme={resolvedTheme === "dark" ? "dark" : "light"}
-        // Keep transient notifications away from the task composer submit
-        // control, which is anchored at the bottom-right of the viewport.
-        position="top-right"
-        richColors
-      />
-    </Suspense>
+    <Toaster
+      theme={resolvedTheme === "dark" ? "dark" : "light"}
+      // Keep transient notifications away from the task composer submit
+      // control, which is anchored at the bottom-right of the viewport.
+      position="top-right"
+      richColors
+    />
   );
 }
