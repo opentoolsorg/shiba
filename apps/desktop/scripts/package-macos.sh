@@ -31,8 +31,11 @@ fs.writeFileSync("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
 ' "$version"
 
 # The macOS config pins `identity: "-"` (ad-hoc), so no keychain, certificate,
-# or signing secret is consulted here.
-pnpm exec electron-builder --mac --x64 --arm64 --publish never
+# or signing secret is consulted here. electron-builder skips every macOS
+# signature on pull-request builds unless this flag is set; with no identity to
+# discover, setting it exposes no credential and lets a pull request prove the
+# same packaging the release uses.
+CSC_FOR_PULL_REQUEST=true pnpm exec electron-builder --mac --x64 --arm64 --publish never
 
 apps=
 for app in release/mac*/*.app; do
