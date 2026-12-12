@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DelegatedRun } from "@shiba/shared";
 import { WorkOrchestrator, type OrchestratorState } from "../src/agents/orchestrator.js";
-import { MAX_CONCURRENT_PULL_REFRESHES } from "../src/run-pull-state.js";
+import {
+  MAX_CONCURRENT_PULL_REFRESHES,
+  OPEN_PULL_REFRESH_MS,
+  PULL_OBSERVATION_PERSIST_MS,
+  PULL_STALE_AFTER_MS,
+} from "../src/run-pull-state.js";
 import { productionEnvStubs, setStateLikeProduction } from "./orchestrator-host.js";
 
 vi.mock("@cloudflare/think", () => ({ Think: class {} }));
 vi.mock("agents/agent-tools", () => ({ agentTool: () => ({}) }));
 vi.mock("../src/agents/opencode-agent.js", () => ({ OpenCodeAgent: class {} }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const PULL_URL = "https://github.com/o/r/pull/7";
 const run = (patch: Partial<DelegatedRun> = {}) => ({
@@ -72,15 +80,14 @@ describe("run row pull request projection", () => {
   });
 
   it("re-reads an open PR once its throttle expires, and picks up a merge", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     let state: Record<string, unknown> = { state: "open", merged: false, draft: false };
     const github = stubGithub(() => state);
-    const { instance, priv, settle } = host([run()]);
+    const { priv, settle } = host([run()]);
     priv.serializeRun(run());
     await settle();
     state = { state: "closed", merged: true, draft: false };
-    const key = "o/r#7";
-    const stored = instance.state.prStates![key]!;
-    setStateLikeProduction(instance, { ...instance.state, prStates: { [key]: { ...stored, refreshAfter: Date.now() - 1 } } });
+    vi.setSystemTime(Date.now() + OPEN_PULL_REFRESH_MS + 1);
     priv.serializeRun(run());
     await settle();
     expect(priv.serializeRun(run()).pullRequest).toMatchObject({ state: "merged" });
@@ -130,6 +137,111 @@ describe("run row pull request projection", () => {
   });
 });
 
+describe("commit discipline and backoff", () => {
+  const commitCounter = (instance: WorkOrchestrator) => {
+    const commits = vi.fn();
+    const original = instance.setState.bind(instance);
+    instance.setState = (next: OrchestratorState) => { commits(); original(next); };
+    return commits;
+  };
+  const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+  it("commits once for the first observation and never for unchanged refreshes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const github = stubGithub({ state: "open", merged: false, draft: false });
+    const { instance, priv, settle } = host([run()]);
+    const commits = commitCounter(instance);
+    priv.serializeRun(run());
+    await settle();
+    for (let index = 0; index < 3; index += 1) {
+      advance(OPEN_PULL_REFRESH_MS + 1);
+      priv.serializeRun(run());
+      await settle();
+    }
+    expect(github).toHaveBeenCalledTimes(4);
+    expect(commits).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-persists an unchanged observation only once the stored one is old enough to matter", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    stubGithub({ state: "open", merged: false, draft: false });
+    const { instance, priv, settle } = host([run()]);
+    const commits = commitCounter(instance);
+    priv.serializeRun(run());
+    await settle();
+    advance(PULL_OBSERVATION_PERSIST_MS + 1);
+    priv.serializeRun(run());
+    await settle();
+    expect(commits).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not commit after a failed read, and waits out the last known state's interval before retrying", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let fail = false;
+    const github = vi.fn(async () => (fail ? new Response("nope", { status: 500 }) : Response.json({ state: "open", merged: false, draft: false })));
+    vi.stubGlobal("fetch", github);
+    const { instance, priv, settle } = host([run()]);
+    const commits = commitCounter(instance);
+    priv.serializeRun(run());
+    await settle();
+    fail = true;
+    advance(OPEN_PULL_REFRESH_MS + 1);
+    priv.serializeRun(run());
+    await settle();
+    advance(OPEN_PULL_REFRESH_MS - 1000);
+    priv.serializeRun(run());
+    await settle();
+    expect(github).toHaveBeenCalledTimes(2);
+    advance(1001);
+    priv.serializeRun(run());
+    await settle();
+    expect(github).toHaveBeenCalledTimes(3);
+    expect(commits).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops serving an open state that reads keep failing to confirm, and shows it again once re-confirmed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let fail = false;
+    vi.stubGlobal("fetch", vi.fn(async () => (fail ? new Response("revoked", { status: 401 }) : Response.json({ state: "open", merged: false, draft: false }))));
+    const { priv, settle } = host([run()]);
+    priv.serializeRun(run());
+    await settle();
+    expect(priv.serializeRun(run()).pullRequest?.state).toBe("open");
+    fail = true;
+    advance(PULL_STALE_AFTER_MS + 1);
+    priv.serializeRun(run());
+    await settle();
+    expect(priv.serializeRun(run()).pullRequest).toEqual({ owner: "o", repo: "r", number: 7, url: PULL_URL });
+    fail = false;
+    advance(OPEN_PULL_REFRESH_MS + 1);
+    priv.serializeRun(run());
+    await settle();
+    expect(priv.serializeRun(run()).pullRequest?.state).toBe("open");
+  });
+
+  it("keeps a merged state however old it is: only open states can go stale", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    stubGithub({ state: "closed", merged: true, draft: false });
+    const { priv, settle } = host([run()]);
+    priv.serializeRun(run());
+    await settle();
+    advance(30 * PULL_STALE_AFTER_MS);
+    expect(priv.serializeRun(run()).pullRequest?.state).toBe("merged");
+  });
+
+  it("drops projection entries that no run names any more on the next commit", async () => {
+    stubGithub({ state: "open", merged: false, draft: false });
+    const { instance, priv, settle } = host([run()]);
+    setStateLikeProduction(instance, {
+      ...instance.state,
+      prStates: { "gone/repo#9": { owner: "gone", repo: "repo", number: 9, url: "https://github.com/gone/repo/pull/9", state: "open", observedAt: 1 } },
+    });
+    priv.serializeRun(run());
+    await settle();
+    expect(Object.keys(instance.state.prStates ?? {})).toEqual(["o/r#7"]);
+  });
+});
+
 describe("webhook-driven transitions", () => {
   const stateOf = (instance: WorkOrchestrator) => instance.state.prStates?.["o/r#7"];
 
@@ -173,6 +285,19 @@ describe("webhook-driven transitions", () => {
     release?.();
     await settle();
     expect(stateOf(instance)).toMatchObject({ state: "merged", source: "webhook" });
+  });
+
+  it("never binds a different pull request that merely shares a number prefix with a run's pull request", async () => {
+    stubGithub({});
+    const owner = run({ pullUrl: "https://github.com/o/r/pull/17" });
+    const { instance, priv } = host([owner]);
+    const human = delivery("closed", { number: 1, state: "closed", merged: true });
+    await priv.handlePrLifecycleWake({ ...human, mapped: { ...human.mapped, pullNumber: 1 } });
+    expect(instance.state.prStates).toBeUndefined();
+    const own = delivery("closed", { number: 17, state: "closed", merged: true });
+    await priv.handlePrLifecycleWake({ ...own, mapped: { ...own.mapped, pullNumber: 17 } });
+    expect(instance.state.prStates?.["o/r#17"]).toMatchObject({ state: "merged", url: "https://github.com/o/r/pull/17" });
+    expect(instance.state.prStates?.["o/r#1"]).toBeUndefined();
   });
 
   it("records nothing for a pull request no run in this orchestrator owns, or one in a different repository", async () => {

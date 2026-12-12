@@ -7,8 +7,11 @@
  * the deployment credential resolved for that exact repository.
  *
  * Freshness is lazy and single-flight. Reads schedule at most one in-flight
- * GitHub request per pull request per Durable Object lifetime, throttled by
- * `refreshAfter`, so a hot runs list cannot turn into a poll storm.
+ * GitHub request per pull request per Durable Object lifetime, throttled by an
+ * in-memory `refreshAfter` deadline, so a hot runs list cannot turn into a
+ * poll storm. The deadline is deliberately not part of the persisted state: a
+ * failed or unchanged read must not commit, because every commit broadcasts
+ * the whole orchestrator state and makes connected clients refetch runs.
  */
 import type { PullRequestStateValue } from "@shiba/shared";
 import type { Env } from "./env.js";
@@ -30,14 +33,22 @@ export interface StoredPullState extends PullIdentity {
   source?: "webhook" | "api";
   /** GitHub's own `updated_at` for the observed payload; orders deliveries that arrive out of order. */
   sourceUpdatedAt?: number;
-  /** No refresh may start before this timestamp; set before every attempt. */
-  refreshAfter: number;
 }
 
 export const OPEN_PULL_REFRESH_MS = 5 * 60 * 1000;
 export const TERMINAL_PULL_REFRESH_MS = 24 * 60 * 60 * 1000;
 export const UNKNOWN_PULL_REFRESH_MS = 60 * 1000;
-const INITIAL_PULL_REFRESH_MS = 1000;
+/**
+ * An unchanged observation is re-persisted only when the stored one is older
+ * than this, which bounds no-op commits to a couple per hour per pull request.
+ */
+export const PULL_OBSERVATION_PERSIST_MS = 30 * 60 * 1000;
+/**
+ * An open state not re-confirmed for this long is no longer served as fact (a
+ * revoked credential with no webhook would otherwise leave "PR open" on the
+ * row forever); the row falls back to "PR linked".
+ */
+export const PULL_STALE_AFTER_MS = 60 * 60 * 1000;
 /** Upper bound on simultaneous GitHub reads one orchestrator may have in flight. */
 export const MAX_CONCURRENT_PULL_REFRESHES = 4;
 
@@ -67,11 +78,6 @@ export function pullBelongsToRepo(identity: PullIdentity, repoUrl: string | unde
 
 export function pullStateKey(identity: PullIdentity): string {
   return `${identity.owner.toLowerCase()}/${identity.repo.toLowerCase()}#${identity.number}`;
-}
-
-/** Seed row for a run that just produced a pull URL: identity only, no invented state. */
-export function seedPullState(identity: PullIdentity, url: string, now: number): StoredPullState {
-  return { ...identity, url, refreshAfter: now + INITIAL_PULL_REFRESH_MS };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -143,9 +149,12 @@ function pullStateFromRest(identity: PullIdentity, body: GitHubPullRest): {
  * long TTL because only a webhook (reopened/ready_for_review) can move them
  * forward; unknown state backs off instead of hammering GitHub on failure.
  */
-export function pullRefreshDue(stored: StoredPullState | undefined, now: number): boolean {
-  if (!stored) return true;
-  return now >= stored.refreshAfter;
+export function pullRefreshDue(refreshAfter: number | undefined, now: number): boolean {
+  return refreshAfter === undefined || now >= refreshAfter;
+}
+
+export function pullObservationStale(stored: StoredPullState | undefined, now: number): boolean {
+  return stored?.state === "open" && stored.observedAt !== undefined && now - stored.observedAt > PULL_STALE_AFTER_MS;
 }
 
 export function nextPullRefreshDelay(stored: StoredPullState | undefined): number {

@@ -5,6 +5,8 @@ import {
   OPEN_PULL_REFRESH_MS,
   parsePullIdentity,
   pullBelongsToRepo,
+  pullObservationStale,
+  PULL_STALE_AFTER_MS,
   pullRefreshDue,
   pullStateFromWebhookPayload,
   pullStateKey,
@@ -62,12 +64,21 @@ describe("webhook payload projection", () => {
 });
 
 describe("refresh throttle", () => {
-  const stored = (patch: Partial<StoredPullState>): StoredPullState => ({ ...identity, url: "u", refreshAfter: 1_000, ...patch });
+  const stored = (patch: Partial<StoredPullState>): StoredPullState => ({ ...identity, url: "u", ...patch });
 
   it("is due only once refreshAfter has passed, and always for an unseen PR", () => {
     expect(pullRefreshDue(undefined, 0)).toBe(true);
-    expect(pullRefreshDue(stored({}), 999)).toBe(false);
-    expect(pullRefreshDue(stored({}), 1_000)).toBe(true);
+    expect(pullRefreshDue(1_000, 999)).toBe(false);
+    expect(pullRefreshDue(1_000, 1_000)).toBe(true);
+  });
+
+  it("calls only an open state stale, and only past the stale window", () => {
+    const observedAt = 10_000;
+    expect(pullObservationStale(stored({ state: "open", observedAt }), observedAt + PULL_STALE_AFTER_MS)).toBe(false);
+    expect(pullObservationStale(stored({ state: "open", observedAt }), observedAt + PULL_STALE_AFTER_MS + 1)).toBe(true);
+    expect(pullObservationStale(stored({ state: "merged", observedAt }), observedAt + 100 * PULL_STALE_AFTER_MS)).toBe(false);
+    expect(pullObservationStale(stored({}), 1e12)).toBe(false);
+    expect(pullObservationStale(undefined, 1e12)).toBe(false);
   });
 
   it("re-reads open PRs often, settled PRs rarely, and unknown ones with a short backoff", () => {
