@@ -6,7 +6,7 @@ category: guide
 summary: Good first use cases for engineering AI employees, the limits to plan around, and a four-stage rollout from read-only to scheduled work.
 ---
 
-![Four glass consoles on ascending steps from a read-only lens to a scheduled clock](/blog/ai-employees-for-engineering-teams.png)
+![Four glass consoles on ascending steps from a read-only lens to a scheduled clock](/blog/ai-employees-for-engineering-teams.webp)
 
 An engineering AI employee takes a scoped task in one GitHub repository, works
 in an isolated sandbox, and returns a diff with check results for a person to

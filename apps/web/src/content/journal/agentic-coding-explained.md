@@ -6,7 +6,7 @@ category: guide
 summary: How an agentic coding run works from brief to pull request, where it goes wrong, and what a reviewer should check.
 ---
 
-![Holographic code diff gliding from a glass terminal to a review console's magnifier](/blog/agentic-coding-explained.png)
+![Holographic code diff gliding from a glass terminal to a review console's magnifier](/blog/agentic-coding-explained.webp)
 
 In agentic coding, a model does not just suggest a line of code. It reads the repository, edits files, runs commands such as tests, looks at the results, and repeats until it decides it is done. The output is a set of changed files, which then become a pull request for a human to review.
 

@@ -6,7 +6,7 @@ category: guide
 summary: The four permission layers an action must pass, how to set each one narrowly, and the habits that keep an AI employee's access from creeping.
 ---
 
-![Nested glass shells around a console core with one beam through aligned gates](/blog/least-privilege-for-ai-agents.png)
+![Nested glass shells around a console core with one beam through aligned gates](/blog/least-privilege-for-ai-agents.webp)
 
 This guide shows how to give an AI employee the smallest set of permissions that still lets it do the job, and how to keep that set small as the employee gets more useful. It walks through the layers every action in Shiba has to pass, the controls for each, and the shortcuts that widen access without anyone noticing.
 

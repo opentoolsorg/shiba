@@ -6,7 +6,7 @@ category: guide
 summary: An agent repeats plan, act, observe until it is done. This guide maps the points in that loop where a human checkpoint earns its cost.
 ---
 
-![Glowing glass loop track with three console stations and a light packet in transit](/blog/the-agent-loop-and-the-human-checkpoint.png)
+![Glowing glass loop track with three console stations and a light packet in transit](/blog/the-agent-loop-and-the-human-checkpoint.webp)
 
 Every AI agent runs some version of the same loop: decide on a step, call a
 tool, read the result, decide again. This guide explains that loop in plain

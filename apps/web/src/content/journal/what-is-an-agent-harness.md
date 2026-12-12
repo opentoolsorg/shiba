@@ -6,7 +6,7 @@ category: guide
 summary: The parts of an agent harness, how the harness differs from the model and the control plane, and how Shiba treats harnesses as swappable.
 ---
 
-![Glass chassis cradling a glowing model core with swappable modules around it](/blog/what-is-an-agent-harness.png)
+![Glass chassis cradling a glowing model core with swappable modules around it](/blog/what-is-an-agent-harness.webp)
 
 An agent harness is the program that wraps a language model so it can do multi-step work: it sends the model a task, gives it tools, runs the tool calls the model asks for, feeds the results back, and decides when to stop. This guide explains the parts of a harness, what a harness is not responsible for, and how Shiba treats the harness as one swappable piece inside a larger system.
 

@@ -7,7 +7,7 @@ pattern: choreography
 summary: A Slack mention, a signed card, a named approver, and the run that only starts when the right person clicks.
 ---
 
-![Chat bubble holograms converging into a single approval card](/blog/approvals-in-slack-not-another-dashboard.png)
+![Chat bubble holograms converging into a single approval card](/blog/approvals-in-slack-not-another-dashboard.webp)
 
 You can approve a Shiba coding run from Slack instead of the dashboard. A
 mention or a slash command queues a pending approval and posts a card in the

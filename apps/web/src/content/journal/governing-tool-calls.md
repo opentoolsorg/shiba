@@ -6,7 +6,7 @@ category: guide
 summary: What a tool call is, where the risk sits, and a practical way to set Ask, Auto, or Off for each tool an employee can use.
 ---
 
-![Row of holographic three-position switches paired with glowing tool icons](/blog/governing-tool-calls.png)
+![Row of holographic three-position switches paired with glowing tool icons](/blog/governing-tool-calls.webp)
 
 This guide explains what a tool call is in an AI agent, where the risk in tool calling actually sits, and how to set per-tool controls in Shiba so reads stay fast and writes stay reviewed. By the end you should be able to look at an employee's tool list and decide, tool by tool, which level it needs.
 

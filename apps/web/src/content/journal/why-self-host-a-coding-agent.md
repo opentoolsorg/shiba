@@ -7,7 +7,7 @@ pattern: what-is-what-could-be
 summary: What self-hosted usually means, what it could mean, and the three belongings that decide which one you actually get.
 ---
 
-![Three glass pillars holding up a floating terminal platform](/blog/why-self-host-a-coding-agent.png)
+![Three glass pillars holding up a floating terminal platform](/blog/why-self-host-a-coding-agent.webp)
 
 Self-hosting a coding agent is worth the setup only when three things are
 yours: the harness that does the work, the model it calls, and the cloud

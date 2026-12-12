@@ -4,7 +4,7 @@ import { coverFor } from '../../lib/blog-listing';
 
 interface Props {
 	post: JournalPost;
-	/** Only the featured cover loads eagerly; every other cover is lazy. */
+	/** Only the featured light cover loads eagerly. Dark covers stay lazy so the hidden theme is never fetched. */
 	eager?: boolean;
 }
 
@@ -16,6 +16,6 @@ const loading = eager ? 'eager' : 'lazy';
 {cover && (
 	<span class="post-cover">
 		<img class="post-cover-light" src={cover.light} alt={cover.alt} width="1600" height="840" loading={loading} decoding="async" />
-		<img class="post-cover-dark" src={cover.dark} alt={cover.alt} width="1600" height="840" loading={loading} decoding="async" />
+		<img class="post-cover-dark" src={cover.dark} alt={cover.alt} width="1600" height="840" loading="lazy" decoding="async" />
 	</span>
 )}

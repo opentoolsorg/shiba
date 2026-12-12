@@ -6,7 +6,7 @@ category: guide
 summary: Use cases for a marketing AI employee, how to keep its claims tied to your sources, and where drafts stop and a person takes over.
 ---
 
-![Glass drafting console with holographic content cards tethered to source documents](/blog/ai-employees-for-marketing-teams.png)
+![Glass drafting console with holographic content cards tethered to source documents](/blog/ai-employees-for-marketing-teams.webp)
 
 A marketing AI employee turns facts you supply into drafts: a launch brief,
 announcement options, channel copy, an editorial calendar. This guide covers

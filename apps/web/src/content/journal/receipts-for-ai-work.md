@@ -6,7 +6,7 @@ category: journal
 summary: An engineering note on the records Shiba keeps for approvals, runs, files, tool calls, and external actions, and why unknown stays unknown.
 ---
 
-![Glass terminal printing a long holographic receipt ribbon beside an archive drawer](/blog/receipts-for-ai-work.png)
+![Glass terminal printing a long holographic receipt ribbon beside an archive drawer](/blog/receipts-for-ai-work.webp)
 
 This is an engineering note about receipts: the records Shiba keeps so that, after any AI run, you can answer who asked for it, who approved it, what ran, what it produced, and what it changed outside Shiba. It describes what the current source records, where to find it, and the gaps we have not closed yet.
 

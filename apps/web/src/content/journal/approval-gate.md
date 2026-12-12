@@ -7,7 +7,7 @@ pattern: protagonist-arc
 summary: A planned run reaches an irreversible step, a human holds it, and the gate decides what happens next.
 ---
 
-![Isometric glass terminal console blocked by a holographic approval gate](/blog/approval-gate.png)
+![Isometric glass terminal console blocked by a holographic approval gate](/blog/approval-gate.webp)
 
 Shiba holds every planned coding run at an approval gate: no sandbox container
 starts until a person approves the exact repository, task, and branch the agent

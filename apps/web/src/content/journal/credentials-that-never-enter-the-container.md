@@ -7,7 +7,7 @@ pattern: choreography
 summary: Actors, keys, and handoffs traced from your machine to the sandbox and back out to the provider.
 ---
 
-![Sealed glass container with key glyphs orbiting outside its boundary](/blog/credentials-that-never-enter-the-container.png)
+![Sealed glass container with key glyphs orbiting outside its boundary](/blog/credentials-that-never-enter-the-container.webp)
 
 Shiba never passes a real model-provider key or GitHub token into the sandbox
 container. The container gets a dummy key, and the real credentials are

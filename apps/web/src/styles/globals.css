@@ -1,4 +1,4 @@
-@import url("/fonts/fonts.css");
+@import "./fonts.css";
 @import "@shiba/theme/tokens.css";
 @import "tailwindcss";
 

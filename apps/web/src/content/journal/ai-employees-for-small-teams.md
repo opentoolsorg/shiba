@@ -6,7 +6,7 @@ category: guide
 summary: A starting plan for teams of a few people, covering the first employee, the first tasks, what it costs, and when Shiba is the wrong tool.
 ---
 
-![Single compact glass console with a holographic helper cube and three task cards](/blog/ai-employees-for-small-teams.png)
+![Single compact glass console with a holographic helper cube and three task cards](/blog/ai-employees-for-small-teams.webp)
 
 This guide is for teams of a few people who want AI employees to take on real work without adding a new job called "managing the AI." It covers how to pick a first employee and first tasks, how to keep review fast, what you will pay for, and when Shiba is a poor fit.
 

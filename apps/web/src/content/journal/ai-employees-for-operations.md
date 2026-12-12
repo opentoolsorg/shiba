@@ -6,7 +6,7 @@ category: guide
 summary: Where an operations AI employee helps, how to write runbooks that separate reads from writes, and what to automate on a schedule.
 ---
 
-![Glass operations console with read-only gauges and a switch under a safety cover](/blog/ai-employees-for-operations.png)
+![Glass operations console with read-only gauges and a switch under a safety cover](/blog/ai-employees-for-operations.webp)
 
 An operations AI employee is most useful for the writing and sorting around
 operational work: turning a process into a runbook, summarising a week of

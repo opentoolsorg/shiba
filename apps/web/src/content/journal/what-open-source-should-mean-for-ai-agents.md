@@ -6,7 +6,7 @@ category: note
 summary: An open-source agent should let you read the rules that govern it, run it on your own infrastructure, and check its claims against dated evidence.
 ---
 
-![Open transparent glass console showing its rule cards beside a row of dated evidence tiles](/blog/what-open-source-should-mean-for-ai-agents.png)
+![Open transparent glass console showing its rule cards beside a row of dated evidence tiles](/blog/what-open-source-should-mean-for-ai-agents.webp)
 
 This note argues for a stricter reading of "open source" when the software is
 an AI agent. The test we use for Shiba is whether you can read the rules that
