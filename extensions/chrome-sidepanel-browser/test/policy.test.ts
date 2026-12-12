@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approvalKey, normalizeDashboardOrigin, sensitiveSelector, senderUrlAllowed, validCommand } from "../policy.js";
+import { WORKSPACE_PATH, approvalKey, normalizeDashboardOrigin, sensitiveSelector, senderUrlAllowed, validCommand, workspaceFrameUrl } from "../policy.js";
 
 test("dashboard origin normalization requires loopback for http and exact origin form", () => {
-  assert.equal(normalizeDashboardOrigin("https://shiba.example.com/").origin, "https://shiba.example.com");
-  assert.equal(normalizeDashboardOrigin("http://localhost:8787/").origin, "http://localhost:8787");
+  assert.deepEqual(normalizeDashboardOrigin("https://shiba.example.com/"), { ok: true, origin: "https://shiba.example.com" });
+  assert.deepEqual(normalizeDashboardOrigin("http://localhost:8787/"), { ok: true, origin: "http://localhost:8787" });
   assert.equal(normalizeDashboardOrigin("http://evil.example/").ok, false);
   assert.equal(normalizeDashboardOrigin("https://shiba.example.com/path").ok, false);
 });
@@ -29,4 +29,13 @@ test("command validation rejects malformed, expired-shaped, and sensitive comman
 
 test("approval keys include dashboard origin and exact host", () => {
   assert.equal(approvalKey("https://a.example", "example.com:443"), "host:https://a.example:example.com:443");
+});
+
+test("the workspace frame is the configured origin on the threads route and nothing else", () => {
+  assert.equal(WORKSPACE_PATH, "/threads/");
+  assert.equal(workspaceFrameUrl("https://shiba.example.com"), "https://shiba.example.com/threads/");
+  assert.equal(workspaceFrameUrl("http://localhost:8788/"), "http://localhost:8788/threads/");
+  assert.equal(workspaceFrameUrl("http://evil.example"), null);
+  assert.equal(workspaceFrameUrl("https://shiba.example.com/threads/"), null);
+  assert.equal(workspaceFrameUrl(null), null);
 });

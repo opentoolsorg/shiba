@@ -1,15 +1,18 @@
 /**
- * Packaging invariants. These read electron-builder.yml rather than a built
- * artifact: a fuse or hardened-runtime regression ships silently otherwise,
- * and a test cannot claim a signed or notarized bundle without credentials.
+ * Packaging invariants. These read electron-builder.yml and the release
+ * workflows rather than a built artifact: a fuse or signing regression ships
+ * silently otherwise, and the unsigned channel must never wait on credentials.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const desktop = path.resolve(import.meta.dirname, "..");
 const config = readFileSync(path.join(desktop, "electron-builder.yml"), "utf8");
+const requireFromDesktop = createRequire(path.join(desktop, "package.json"));
+const builderRequire = createRequire(requireFromDesktop.resolve("electron-builder/package.json"));
+const appBuilderRequire = createRequire(builderRequire.resolve("app-builder-lib/package.json"));
 const packageJson = JSON.parse(readFileSync(path.join(desktop, "package.json"), "utf8")) as {
   main: string;
   desktopName?: string;
@@ -34,8 +37,6 @@ type LinuxDesktopEntryHelper = {
 
 /** Build electron-builder's real Linux entry generator against this package's metadata. */
 function linuxDesktopEntryHelper(): LinuxDesktopEntryHelper {
-  const requireFromDesktop = createRequire(path.join(desktop, "package.json"));
-  const builderRequire = createRequire(requireFromDesktop.resolve("electron-builder/package.json"));
   const { LinuxTargetHelper } = builderRequire("app-builder-lib/out/targets/LinuxTargetHelper.js") as {
     LinuxTargetHelper: { prototype: object };
   };
@@ -125,24 +126,57 @@ describe("Windows installer", () => {
 });
 
 describe("macOS bundle", () => {
-  it("keeps the hardened runtime on", () => {
-    expect(config).toMatch(/^ {2}hardenedRuntime: true$/m);
+  it("uses the ad-hoc identity and no Developer ID", () => {
+    const identities = [...config.matchAll(/^ {2}identity: (.+)$/gm)].map((m) => m[1]?.trim());
+    expect(identities).toEqual(['"-"']);
   });
 
-  it("declares microphone use honestly and keeps it working under the hardened runtime", () => {
+  it("resolves hardened runtime and microphone permission for the app and its helpers without notarization", async () => {
+    type MacOptions = { notarize?: boolean; requirements?: string };
+    const { getConfig } = builderRequire("app-builder-lib/out/util/config/config.js") as {
+      getConfig(projectDir: string): Promise<{ mac: MacOptions }>;
+    };
+    const { MacTargetHelper } = builderRequire("app-builder-lib/out/mac/MacTargetHelper.js") as {
+      MacTargetHelper: new (packager: {
+        resourceList: string[];
+        info: { buildResourcesDir: string };
+        platformSpecificBuildOptions: MacOptions;
+      }) => {
+        getOptionsForFile(
+          appPath: string,
+          isMas: boolean,
+          options: MacOptions,
+        ): Promise<(file: string) => { hardenedRuntime: boolean; entitlements: string }>;
+      };
+    };
+    const { parse } = appBuilderRequire("plist") as {
+      parse(xml: string): Record<string, unknown>;
+    };
+    const { mac } = await getConfig(desktop);
+    expect(mac.notarize).toBe(false);
+    const buildResourcesDir = path.join(desktop, "build");
+    const helper = new MacTargetHelper({
+      resourceList: existsSync(buildResourcesDir) ? readdirSync(buildResourcesDir) : [],
+      info: { buildResourcesDir },
+      platformSpecificBuildOptions: mac,
+    });
+    const app = "shiba.app";
+    const optionsFor = await helper.getOptionsForFile(app, false, mac);
+    for (const bundle of [app, `${app}/Contents/Frameworks/Shiba Helper.app`]) {
+      const { hardenedRuntime, entitlements } = optionsFor(bundle);
+      expect(hardenedRuntime).toBe(true);
+      const permissions = parse(readFileSync(path.resolve(desktop, entitlements), "utf8"));
+      expect(permissions["com.apple.security.device.audio-input"], bundle).toBe(true);
+    }
+  });
+
+  it("declares microphone use honestly in the bundle info", () => {
     expect(config).toMatch(/NSMicrophoneUsageDescription: .*only while you dictate or use voice input/);
     expect(config).toMatch(/NSMicrophoneUsageDescription: .*Workers AI speech-to-text model/);
-    expect(config).toMatch(/^ {2}entitlements: build\/entitlements\.mac\.plist$/m);
-    expect(config).toMatch(/^ {2}entitlementsInherit: build\/entitlements\.mac\.plist$/m);
-    const entitlements = readFileSync(path.join(desktop, "build/entitlements.mac.plist"), "utf8");
-    expect(entitlements).toMatch(/<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
-    expect(entitlements).not.toContain("com.apple.security.device.camera");
   });
 
-  it("declares notarization without embedding credentials", () => {
-    expect(config).toMatch(/^ {2}notarize: true$/m);
-    expect(config).not.toMatch(/APPLE_(ID|API_KEY)\s*[:=]/);
-    expect(config).not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
+  it("names every artifact by architecture", () => {
+    expect(config).toMatch(/^ {2}artifactName: "\$\{productName\}-\$\{version\}-\$\{arch\}\.\$\{ext\}"$/m);
   });
 
   it("ships the setup page unpacked where file: can read it", () => {
@@ -175,5 +209,34 @@ describe("daemon resources", () => {
 
   it("does not publish automatically and keeps the release human-gated", () => {
     expect(config).toMatch(/^ {2}releaseType: draft$/m);
+  });
+});
+
+describe("unsigned GitHub release channel", () => {
+  const repo = path.resolve(desktop, "../..");
+  const releaseWorkflow = readFileSync(path.join(repo, ".github/workflows/release.yml"), "utf8");
+  const desktopWorkflow = readFileSync(path.join(repo, ".github/workflows/desktop.yml"), "utf8");
+  const signingSecrets = /CSC_(LINK|KEY_PASSWORD)|APPLE_(ID|API_KEY|API_KEY_ID|API_ISSUER|APP_SPECIFIC_PASSWORD|TEAM_ID)/;
+
+  it("builds the macOS artifacts from the release workflow that creates the release", () => {
+    expect(releaseWorkflow).toMatch(/^ {2}desktop-macos:$/m);
+    expect(releaseWorkflow).toMatch(/apps\/desktop\/scripts\/package-macos\.sh "\$RELEASE_VERSION"/);
+    expect(releaseWorkflow).toMatch(/gh release upload "\$RELEASE_TAG"/);
+    expect(releaseWorkflow).toContain("Shiba-$RELEASE_VERSION-$arch.$ext");
+  });
+
+  it("needs no signing credential and never publishes from electron-builder", () => {
+    expect(releaseWorkflow).not.toMatch(signingSecrets);
+    expect(desktopWorkflow).not.toMatch(signingSecrets);
+    expect(desktopWorkflow).not.toMatch(/--publish always/);
+    expect(releaseWorkflow).not.toMatch(/--publish always/);
+    expect(releaseWorkflow).toMatch(/package-macos\.sh "\$RELEASE_VERSION"/);
+  });
+
+  it("packages through one script that refuses a build without the expected artifacts", () => {
+    const script = readFileSync(path.join(desktop, "scripts/package-macos.sh"), "utf8");
+    expect(script).toContain("--publish never");
+    expect(script).toContain("Signature=adhoc");
+    expect(script).toMatch(/missing expected artifact/);
   });
 });

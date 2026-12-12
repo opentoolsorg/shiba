@@ -68,29 +68,29 @@ const states = [
 <style>
   button { min-height: 44px; min-width: 44px; }
   .hero-studies { margin-top: 56px; } .hero-states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .hero-states :global(svg), .state-card :global(svg) { margin: auto; }
-  .state-lab { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; margin: 24px 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); } .state-lab fieldset { flex: 1 1 260px; min-width: 0; border: 0; padding: 0; } legend { font-size: 14px; margin-bottom: 14px; } button { font: 12px/1.5 'Geist Mono', monospace; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin: 0 8px 8px 0; cursor: pointer; } button[aria-pressed='true'] { color: var(--paper); background: var(--navy); } button:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
+  .state-lab { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; margin: 24px 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); } .state-lab fieldset { flex: 1 1 260px; min-width: 0; border: 0; padding: 0; } legend { font-size: 14px; margin-bottom: 14px; } button { font: 12px/1.5 'Geist Mono', monospace; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin: 0 8px 8px 0; cursor: pointer; } button[aria-pressed='true'] { color: var(--background); background: var(--foreground); border-color: var(--foreground); } button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (max-width: 680px) { .hero-states { grid-template-columns: 1fr; } }
 
   .preview-shell { max-width: 1280px; margin: 0 auto; padding: 64px 28px 40px; color: var(--ink); }
   .preview-intro { max-width: 780px; padding-bottom: 56px; }
   .eyebrow, .studio-label, .section-heading > span, .state-top, .studio-footer { font-family: 'Geist Mono', monospace; }
-  .eyebrow { font-size: 12px; letter-spacing: .13em; color: var(--navy); margin-bottom: 25px; }
+  .eyebrow { font-size: 12px; letter-spacing: .13em; color: var(--muted); margin-bottom: 25px; }
   h1 { font-size: clamp(44px, 5.6vw, 76px); font-weight: 500; line-height: 1.06; letter-spacing: -.055em; margin: 0 0 24px; }
-  h1 em { color: var(--navy); font-family: 'Geist', system-ui, sans-serif; font-weight: 400; letter-spacing: -.025em; }
+  h1 em { color: var(--muted); font-family: 'Geist', system-ui, sans-serif; font-weight: 400; letter-spacing: -.025em; }
   .intro { max-width: 590px; font-size: 17px; line-height: 1.8; margin: 0 0 24px; }
-  .studio-label { display: inline-flex; gap: 10px; padding: 9px 12px; border: 1px solid var(--line-2); font-size: 12px; color: var(--navy); letter-spacing: .025em; }
+  .studio-label { display: inline-flex; gap: 10px; padding: 9px 12px; border: 1px solid var(--line-2); font-size: 12px; color: var(--muted); letter-spacing: .025em; }
   .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 24px; padding-top: 22px; border-top: 1px solid var(--line-2); }
   h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; letter-spacing: -.035em; font-weight: 500; margin: 0; }
-  .section-heading > span { font-size: 12px; letter-spacing: .05em; color: var(--navy); }
+  .section-heading > span { font-size: 12px; letter-spacing: .05em; color: var(--muted); }
   .states-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
   .state-card { min-width: 0; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
-  .state-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; font-size: 12px; color: var(--navy); }
+  .state-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; font-size: 12px; color: var(--muted); }
   .state-top code { text-align: right; overflow-wrap: anywhere; }
   .state-card h3 { font-size: 14px; font-weight: 600; line-height: 1.5; margin: 16px 0 7px; }
   .state-card p { font-size: 12px; line-height: 1.8; margin: 0; }
   .motion-note { font-size: 12px; line-height: 1.8; margin: 18px 0 50px; }
   .cast-intro { max-width: 650px; font-size: 15px; line-height: 1.8; margin: -7px 0 24px; }
-  .studio-footer { display: flex; justify-content: space-between; gap: 18px; margin-top: 55px; padding-top: 20px; border-top: 1px solid var(--line-2); color: var(--navy); font-size: 12px; line-height: 1.8; letter-spacing: .03em; }
+  .studio-footer { display: flex; justify-content: space-between; gap: 18px; margin-top: 55px; padding-top: 20px; border-top: 1px solid var(--line-2); color: var(--muted); font-size: 12px; line-height: 1.8; letter-spacing: .03em; }
   @media (max-width: 1000px) { .states-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 680px) { .preview-shell { padding: 40px 16px 24px; } .states-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .section-heading { flex-direction: column; gap: 10px; } .state-card { padding: 12px; } .studio-footer { flex-direction: column; } }
   @media (max-width: 380px) { .states-grid { grid-template-columns: 1fr; } }

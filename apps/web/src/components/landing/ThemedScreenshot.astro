@@ -286,17 +286,17 @@ const surfaces = [
 
 <style>
   .lp-shot { max-width: 1120px; margin: 0 auto; }
-  .lp-shot-frame { overflow: hidden; background: var(--lp-card); border: 1px solid var(--lp-line); border-radius: 16px; box-shadow: 0 24px 56px -42px color-mix(in srgb, var(--lp-ink) 35%, transparent); }
-  .preview-tabbar { display: flex; gap: 6px; overflow-x: auto; padding: 10px; border-bottom: 1px solid var(--lp-line); background: color-mix(in srgb, var(--lp-card) 82%, var(--lp-paper)); scrollbar-width: none; }
+  .lp-shot-frame { overflow: hidden; background: var(--lp-card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-card); }
+  .preview-tabbar { display: flex; gap: 6px; overflow-x: auto; padding: 10px; border-bottom: 1px solid var(--border); background: var(--surface-muted); scrollbar-width: none; }
   .preview-tabbar::-webkit-scrollbar { display: none; }
   .preview-tab { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--lp-ink2); cursor: pointer; font: 500 12px/1 Geist, system-ui, sans-serif; transition: background .18s ease, border-color .18s ease, color .18s ease; }
-  .preview-tab:hover { background: color-mix(in srgb, var(--lp-accent) 5%, var(--lp-card)); color: var(--lp-ink); }
+  .preview-tab:hover { background: var(--surface-muted); color: var(--lp-ink); }
   .preview-tab:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
   .preview-tab.is-active { border-color: color-mix(in srgb, var(--lp-ink) 12%, transparent); background: var(--lp-paper); color: var(--lp-ink); font-weight: 650; }
   .preview-tab-mark { display: grid; place-items: center; width: 20px; height: 20px; overflow: hidden; border-radius: 6px; color: white; font: 700 9px/1 Geist Mono, monospace; }
   .preview-brand-mark { background: #fff; border: 1px solid var(--lp-line); }
   .preview-brand-mark img { width: 17px; height: 17px; object-fit: contain; }
-  .preview-tab-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--lp-card)); }
+  .preview-tab-shiba { background: var(--surface-muted); }
   .preview-tab-shiba svg { width: 17px; height: 17px; }
   .preview-surface[hidden], .chat-surface[hidden] { display: none !important; }
   .preview-surface:focus-visible, .chat-surface:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: -2px; }
@@ -349,7 +349,7 @@ const surfaces = [
   .chat-step:hover { background: color-mix(in srgb, var(--surface-card) 64%, transparent); }
   .is-playing .chat-step { animation: preview-rise .48s cubic-bezier(.16,1,.3,1) var(--step-delay) both; }
   .chat-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; overflow: hidden; border-radius: 7px; background: color-mix(in srgb, var(--chat-accent) 12%, var(--surface-card)); color: var(--chat-accent); font: 750 10px/1 Geist Mono, monospace; }
-  .chat-avatar-shiba { background: color-mix(in srgb, var(--lp-accent) 8%, var(--surface-card)); border-radius: 50%; }
+  .chat-avatar-shiba { background: var(--surface-card); border-radius: 50%; }
   .chat-avatar-shiba svg { width: 26px; height: 26px; }
   .chat-step > div { min-width: 0; flex: 1; }
   .chat-step header { display: flex; align-items: baseline; gap: 7px; margin-bottom: 2px; }

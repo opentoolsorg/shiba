@@ -1,6 +1,8 @@
 # T65 packaging config — D8 hardening lives in electronFuses below.
-# Unsigned locally via pnpm --filter @shiba/desktop dist (CSC_IDENTITY_AUTO_DISCOVERY=false).
-# Local/PR packaging uses --publish never; verified desktop tags can create a draft release.
+# The desktop channel is an unsigned GitHub release: local builds, PR CI, and
+# the Release workflow all package with `--publish never` and no Apple
+# credential. The Release workflow attaches the macOS artifacts to the version
+# release; nothing here may require a signing identity or notarization secret.
 appId: dev.shiba.desktop
 productName: Shiba
 # The workspace package name starts with @shiba/, which electron-builder cannot
@@ -29,7 +31,8 @@ protocols:
     schemes:
       - shiba
 extraResources:
-  # Outside the asar so main can fork it, but sealed by the macOS signature.
+  # Outside the asar so main can fork it. The ad-hoc signature seals these
+  # files with the rest of the bundle, so their paths stay stable.
   - from: ../../scripts/shiba-local-daemon.ts
     to: daemon/shiba-local-daemon.ts
   - from: ../../scripts/docker-runner.ts
@@ -73,6 +76,21 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Shiba
 mac:
+  # `-` is the ad-hoc identity: electron-builder signs the bundle with no
+  # certificate, which an arm64 Mac needs to load a fused Electron binary, and
+  # which still leaves the app unidentified to Gatekeeper. A Developer ID
+  # identity is deliberately not configured for this channel.
+  identity: "-"
+  # Notarization needs an Apple account and a Developer ID signature. Ad-hoc
+  # bundles cannot be notarized, so this stays false and no build fails waiting
+  # for a credential that does not exist.
+  notarize: false
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Name artifacts by architecture so a release upload never depends on which
+  # architecture the runner treats as its default.
+  artifactName: "${productName}-${version}-${arch}.${ext}"
   extendInfo:
     NSMicrophoneUsageDescription: Shiba records from the microphone only while you dictate or use voice input, and sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model.
   icon: assets/icon.icns
@@ -81,13 +99,6 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
-  hardenedRuntime: true
-  # The hardened runtime blocks the microphone unless the app declares audio input.
-  entitlements: build/entitlements.mac.plist
-  entitlementsInherit: build/entitlements.mac.plist
-  # Notarization creds come from env only: APPLE_API_KEY/APPLE_API_KEY_ID/
-  # APPLE_API_ISSUER or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID.
-  notarize: true
 publish:
   provider: github
   owner: opentoolsorg

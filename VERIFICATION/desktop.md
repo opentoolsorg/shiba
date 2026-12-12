@@ -65,7 +65,7 @@ Record a dated pass/fail in `docs/verification/verification.md` when complete. D
 
 | # | Action | Pass when |
 | --- | --- | --- |
-| 1 | On Apple silicon, build and ad-hoc sign locally: `pnpm --filter @shiba/desktop dist:local` (runs `scripts/adhoc-sign.sh`); on Intel macOS or CI artifacts, use the same command or an unsigned `.dmg` with right-click → Open | Setup URL → sign in → dashboard loads |
+| 1 | On macOS, run `pnpm --filter @shiba/desktop dist` for a local ad-hoc build, or install the `.dmg` for your Mac from CI. For a quarantined download, follow the [first-launch instructions](../apps/web/src/content/docs/docs/desktop.md#get-the-app). | Setup URL → sign in → dashboard loads |
 | 2 | Remote Access → **Connect this computer** | Connections row shows **This computer · idle**; fleet row has **This computer** badge + harness pills; tray **Connected · idle** |
 | 3 | Hide app; queue task with **Local (Paired computer)** and the paired hostname in the composer (claude-code or codex) | Approval notification within ~30s; click opens Approvals |
 | 4 | Approve | Tray **Running · owner/repo**; then **Local run finished**; diff/PR in dashboard when verify completes |
@@ -73,7 +73,7 @@ Record a dated pass/fail in `docs/verification/verification.md` when complete. D
 | 6 | Start CLI daemon while app daemon runs | Second process exits **75** (lock) |
 | 7 | Quit during busy run | Confirm dialog; run fails **daemon stopped** quickly; no orphaned harness (`pgrep`) |
 | 8 | DevTools: `typeof require` → `"undefined"`; navigate to `https://example.com` | Opens in system browser; app stays on Shiba |
-| 9 | `npx @electron/fuses read --app …/Shiba.app` | Matches D8 list in `docs/plans/desktop.md` |
+| 9 | `npx @electron/fuses read --app …/shiba.app` | Matches D8 list in `docs/plans/desktop.md` |
 | 10 | Grep `main.log` + `daemon.log` for adapter token material | No hits |
 
 ---
@@ -82,7 +82,7 @@ Record a dated pass/fail in `docs/verification/verification.md` when complete. D
 
 | Blocker | Notes |
 | --- | --- |
-| **Apple signing / notarization** | Required for frictionless Gatekeeper + auto-update; agent scope is unsigned local `dist:local` only |
+| **Apple signing / notarization** | Not part of this release channel. Local and CI builds use an ad-hoc signature; updates are manual. |
 | **Real Access bypass on production** | Must be verified on the operator’s stage, not loopback `wrangler dev` |
 | **Credential spike (T62)** | Subscription logins under per-run `HOME`; blocked-for-manual |
 | **STOP A login spike** | Real IdP in Electron window; evidence in `apps/web/docs/evidence/desktop/STOP-A-login-spike.md` |

@@ -18,7 +18,11 @@ export type BrowserCommand = {
   session: string;
 };
 
-export function normalizeDashboardOrigin(value: unknown) {
+export type DashboardOrigin =
+  | { ok: true; origin: string }
+  | { ok: false; reason: "malformed" | "unsupported-address" | "insecure-destination" | "origin-only" };
+
+export function normalizeDashboardOrigin(value: unknown): DashboardOrigin {
   if (typeof value !== "string" || !value.trim()) return { ok: false, reason: "malformed" };
   try {
     const url = new URL(value.trim());
@@ -27,6 +31,13 @@ export function normalizeDashboardOrigin(value: unknown) {
     if (url.pathname !== "/" || url.search || url.hash) return { ok: false, reason: "origin-only" };
     return { ok: true, origin: url.origin };
   } catch { return { ok: false, reason: "malformed" }; }
+}
+
+export const WORKSPACE_PATH = "/threads/";
+
+export function workspaceFrameUrl(origin: unknown) {
+  const normalized = normalizeDashboardOrigin(origin);
+  return normalized.ok ? `${normalized.origin}${WORKSPACE_PATH}` : null;
 }
 
 export function senderUrlAllowed(senderUrl: unknown, dashboardOrigin: string | null) {

@@ -304,6 +304,18 @@ Chat and run surfaces use one composer pattern: attachments and context controls
 on the left, model or execution controls near the submit action, and one clear
 submit or stop state. Tool and approval rows stay compact and text-first.
 
+## Marketing colour
+
+Marketing is near-monochrome: one continuous `background` canvas, hierarchy from
+`foreground`, `muted` and hairline `border`, and colour only inside product
+mock-ups. Primary calls to action on marketing pages are ink (`foreground` fill,
+`background` text), not the accent, with an opacity hover and no shadow. The
+accent stays on inline links, focus rings, the current navigation item and
+checked controls. Eyebrows, numerals, icons, check marks and badges are `muted`.
+Marketing surfaces carry no decorative gradients, glows, coloured shadows, halo
+rings or grid patterns, and only the sticky header blurs. This overrides the
+accent-for-primary-actions rule above on marketing surfaces only.
+
 ## Marketing composition
 
 Marketing pages use stronger editorial composition than the dashboard while

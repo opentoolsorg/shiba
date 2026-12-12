@@ -6,13 +6,6 @@
 import { z } from "zod";
 
 export const EMPLOYEE_COORDINATION_PRODUCTION_READY = false as const;
-export function employeeCoordinationUnavailable(): Response {
-  return Response.json({
-    error: "Named employee coordination is not available in this deployment.",
-    code: "employee_coordination_disabled",
-    executionAvailable: EMPLOYEE_COORDINATION_PRODUCTION_READY,
-  }, { status: 501, headers: { "Cache-Control": "no-store" } });
-}
 
 const id = z.string().regex(/^[A-Za-z0-9_.:@/-]{1,200}$/);
 const version = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -84,6 +77,8 @@ export interface CoordinationProposal {
 export interface CoordinationReceipt {
   proposal: CoordinationProposal; proposalDigest: string;
   status: "pending_review" | "approved_review_only" | "rejected";
+  /** Review decision provenance only. Never an executable approval. */
+  reviewApprovalId: string | null;
   executionAvailable: false;
 }
 type RootRow = Record<string, unknown> & { record_json: string; state: string; spent: number };
@@ -346,6 +341,9 @@ export class EmployeeCoordinationLedger {
     return this.receipt(node);
   }
   private receipt(node: NodeRow): CoordinationReceipt {
-    return { proposal: JSON.parse(node.record_json) as CoordinationProposal, proposalDigest: node.digest, status: node.status, executionAvailable: false };
+    return {
+      proposal: JSON.parse(node.record_json) as CoordinationProposal, proposalDigest: node.digest,
+      status: node.status, reviewApprovalId: node.approval_id, executionAvailable: false,
+    };
   }
 }

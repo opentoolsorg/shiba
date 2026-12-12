@@ -32,7 +32,7 @@ const waitlistSchema = {
     <div class="intro-pane">
 
       <h1 id="waitlist-title" class="manifesto-title text-[var(--ink)]">
-        Help shape AI employees for <span class="text-[var(--navy)]">the work behind a company.</span>
+        Help shape AI employees for <span class="text-[var(--muted)]">the work behind a company.</span>
       </h1>
 
       <p class="lead text-base sm:text-lg text-[var(--ink-2)] leading-relaxed mb-6">
@@ -40,7 +40,7 @@ const waitlistSchema = {
       </p>
 
       <div class="truth-box">
-        <div class="text-[var(--navy)] text-xl font-bold" aria-hidden="true">✦</div>
+        <div class="text-[var(--muted)] text-xl font-bold" aria-hidden="true">✦</div>
         <div>
           <h2 class="text-[var(--ink)] font-bold text-sm mb-1">No invite needed to self-host</h2>
           <p class="text-[var(--ink-2)] text-xs leading-relaxed">
@@ -51,15 +51,15 @@ const waitlistSchema = {
 
       <!-- WAYS TO FOLLOW -->
       <div class="mt-8 pt-6 border-t border-[var(--line)] space-y-3 font-mono text-xs">
-        <div class="text-[var(--navy)] uppercase tracking-wider font-bold text-[11px]">Ways to follow the project</div>
+        <div class="text-[var(--muted)] uppercase tracking-wider font-bold text-[11px]">Ways to follow the project</div>
         <div class="flex flex-wrap gap-3">
           <a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer" class="watch-link">
             <span><span aria-hidden="true">⭐ </span>Star on GitHub<span class="sr-only"> (opens in a new tab)</span></span>
-            <span class="text-[var(--navy)]" aria-hidden="true">↗</span>
+            <span class="text-[var(--muted)]" aria-hidden="true">↗</span>
           </a>
           <a href="/why-shiba/" class="watch-link">
             <span>Why I Built Shiba</span>
-            <span class="text-[var(--navy)]" aria-hidden="true">→</span>
+            <span class="text-[var(--muted)]" aria-hidden="true">→</span>
           </a>
         </div>
       </div>
@@ -70,10 +70,10 @@ const waitlistSchema = {
       <div class="form-card">
         <div class="flex items-center justify-between border-b border-[var(--line)] pb-4 mb-6">
           <div>
-            <span class="text-[var(--navy)] font-mono text-[10px] font-medium uppercase tracking-[0.14em]">Project Updates &amp; Community</span>
+            <span class="text-[var(--muted)] font-mono text-[10px] font-medium uppercase tracking-[0.14em]">Project Updates &amp; Community</span>
             <h2 id="form-heading" class="text-2xl sm:text-3xl text-[var(--ink)] font-bold tracking-tight mt-1">Join the community.</h2>
           </div>
-          <span class="w-2.5 h-2.5 bg-[var(--navy)] shadow-[0_0_10px_var(--navy)]" aria-hidden="true"></span>
+          <span class="w-2.5 h-2.5 bg-[var(--muted)]" aria-hidden="true"></span>
         </div>
 
         <noscript>
@@ -83,10 +83,10 @@ const waitlistSchema = {
         </noscript>
 
         <form id="waitlist-form" method="post" action="/api/waitlist" novalidate aria-labelledby="form-heading" class="space-y-4 font-mono text-xs">
-          <p class="text-[11px] text-[var(--ink-2)]"><span class="text-[var(--navy)]" aria-hidden="true">*</span> Required</p>
+          <p class="text-[11px] text-[var(--ink-2)]"><span class="text-[var(--muted)]" aria-hidden="true">*</span> Required</p>
           <div>
             <label for="email" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
-              Email <span class="text-[var(--navy)]" aria-hidden="true">*</span>
+              Email <span class="text-[var(--muted)]" aria-hidden="true">*</span>
             </label>
             <input
               id="email"
@@ -98,20 +98,20 @@ const waitlistSchema = {
               placeholder="alex@company.com"
               maxlength="254"
               required
-              class="w-full bg-[var(--card)] border border-[var(--input-line)] px-3.5 py-3 text-[var(--ink)] placeholder:text-[var(--ink-2)] focus:border-[var(--navy)] transition-colors"
+              class="w-full bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-3 text-[var(--ink)] placeholder:text-[var(--ink-2)] focus:border-[var(--accent)] transition-colors"
             />
             <p id="email-error" class="field-error" hidden></p>
           </div>
 
           <div>
             <label for="interest" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
-              Primary Interest <span class="text-[var(--navy)]" aria-hidden="true">*</span>
+              Primary Interest <span class="text-[var(--muted)]" aria-hidden="true">*</span>
             </label>
             <select
               id="interest"
               name="interest"
               required
-              class="w-full bg-[var(--card)] border border-[var(--input-line)] px-3.5 py-3 text-[var(--ink)] focus:border-[var(--navy)] transition-colors"
+              class="w-full bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-3 text-[var(--ink)] focus:border-[var(--accent)] transition-colors"
             >
               <option value="" disabled selected>Select an option</option>
               <option value="early-access">Try self-hosting Shiba &amp; share feedback</option>
@@ -125,8 +125,8 @@ const waitlistSchema = {
             <label for="github" class="block text-[10px] uppercase tracking-[0.12em] font-medium text-[var(--ink)] mb-1.5">
               GitHub Username <span class="text-[var(--ink-2)] font-normal">(optional)</span>
             </label>
-            <div class="field-wrap flex items-center bg-[var(--card)] border border-[var(--input-line)] px-3.5 py-2.5 focus-within:border-[var(--navy)] transition-colors">
-              <span class="text-[var(--navy)] mr-1.5" aria-hidden="true">@</span>
+            <div class="field-wrap flex items-center bg-[var(--card)] border border-[var(--border-strong)] px-3.5 py-2.5 focus-within:border-[var(--accent)] transition-colors">
+              <span class="text-[var(--muted)] mr-1.5" aria-hidden="true">@</span>
               <input
                 id="github"
                 name="github"
@@ -156,9 +156,9 @@ const waitlistSchema = {
                 type="checkbox"
                 name="consent"
                 required
-                class="mt-0.5 bg-[var(--card)] border-[var(--line-2)] text-[var(--navy)] focus:ring-0 focus:ring-offset-0"
+                class="mt-0.5 bg-[var(--card)] border-[var(--line-2)] text-[var(--accent)] focus:ring-0 focus:ring-offset-0"
               />
-              <span>Send me Shiba project updates and contributor invitations. <span class="text-[var(--navy)]" aria-hidden="true">*</span></span>
+              <span>Send me Shiba project updates and contributor invitations. <span class="text-[var(--muted)]" aria-hidden="true">*</span></span>
             </label>
             <p id="consent-error" class="field-error" hidden></p>
           </div>
@@ -171,11 +171,11 @@ const waitlistSchema = {
           </button>
 
           <div id="form-error" role="alert" class="text-center text-xs font-mono font-bold status-err"></div>
-          <div id="form-status" role="status" aria-live="polite" class="min-h-[28px] text-center text-xs font-mono font-bold text-[var(--navy)]"></div>
+          <div id="form-status" role="status" aria-live="polite" class="min-h-[28px] text-center text-xs font-mono font-bold text-[var(--success-fg)]"></div>
         </form>
 
         <div class="border-t border-[var(--line)] pt-4 mt-4 text-[11px] text-[var(--ink-2)] leading-relaxed font-mono">
-          We use the details you submit for this project list. Read our <a href="/privacy/" class="text-[var(--navy)] underline">privacy policy</a> before signing up.
+          We use the details you submit for this project list. Read our <a href="/privacy/" class="text-[var(--accent)] underline">privacy policy</a> before signing up.
         </div>
       </div>
     </div>
@@ -328,7 +328,7 @@ const waitlistSchema = {
 
     formError.textContent = '';
     status.textContent = '';
-    status.className = `${STATUS_CLASS} text-[var(--navy)]`;
+    status.className = `${STATUS_CLASS} text-[var(--muted)]`;
 
     const invalid = Object.keys(checks)
       .map((id) => form.querySelector<Field>(`#${id}`))
@@ -402,7 +402,6 @@ const waitlistSchema = {
     padding: 18px 20px;
     background: var(--card);
     border: 1px solid var(--line-2);
-    box-shadow: var(--shadow-card);
     max-width: 620px;
   }
   .truth-box h2 {
@@ -417,17 +416,17 @@ const waitlistSchema = {
     background: var(--card);
     border: 1px solid var(--line-2);
     color: var(--ink);
-    box-shadow: var(--shadow-card);
+    box-shadow: none;
     transition: border-color 160ms ease, color 160ms ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     .watch-link:hover {
-      border-color: var(--navy);
-      color: var(--navy);
+      border-color: var(--border-strong);
+      color: var(--foreground);
       transform: translateY(-1px);
     }
-    .contrib-card:hover { border-color: var(--navy); box-shadow: var(--shadow-card); }
-    .contrib-cta:hover { color: var(--navy-2); }
+    .contrib-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); }
+    .contrib-cta:hover { color: var(--foreground); }
   }
   .form-card {
     background: var(--card);
@@ -445,7 +444,6 @@ const waitlistSchema = {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    box-shadow: var(--shadow-card);
     transition: border-color 200ms ease, box-shadow 200ms ease;
   }
   .contrib-icon {
@@ -459,7 +457,7 @@ const waitlistSchema = {
     font-family: 'Geist Mono', monospace;
     font-size: 11px;
     font-weight: 600;
-    color: var(--navy);
+    color: var(--muted);
     margin-bottom: 16px;
   }
   .contrib-cta {
@@ -470,7 +468,7 @@ const waitlistSchema = {
     font-family: 'Geist Mono', monospace;
     font-size: 11px;
     font-weight: 600;
-    color: var(--navy);
+    color: var(--muted);
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
@@ -484,7 +482,7 @@ const waitlistSchema = {
   #waitlist-form .field-wrap:focus-within {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-color: var(--navy);
+    border-color: var(--accent);
   }
   #waitlist-form .field-wrap { min-height: 44px; padding-block: 0; }
   #waitlist-form .field-wrap input { min-height: 42px; }
@@ -506,7 +504,7 @@ const waitlistSchema = {
   #waitlist-form button[aria-disabled='true'] {
     background: var(--panel-2);
     color: var(--ink-2);
-    border-color: var(--input-line);
+    border-color: var(--border-strong);
     cursor: progress;
   }
   #waitlist-form .consent {
@@ -520,12 +518,14 @@ const waitlistSchema = {
     width: 20px;
     height: 20px;
     margin-top: 1px;
-    accent-color: var(--navy);
+    accent-color: var(--accent);
     cursor: pointer;
   }
   #waitlist-form .consent input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #waitlist-form button[type='submit'] { min-height: 48px; }
-  .watch-link:active { transform: translate(1px, 1px); box-shadow: var(--shadow-card); }
+  .watch-link:active { transform: translate(1px, 1px); }
+  #form-status { color: var(--muted); }
+  #form-status.status-ok { color: var(--success-fg); }
   @media (prefers-reduced-motion: reduce) {
     .watch-link, .contrib-card, #waitlist-form :is(input, select, .field-wrap) { transition: none; }
     .watch-link:hover, .watch-link:active { transform: none; }

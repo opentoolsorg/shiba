@@ -280,7 +280,7 @@ const schema = [
     text-wrap: balance;
   }
   .hero-title-line { display: block; }
-  .hero-accent { color: var(--lp-accent); }
+  .hero-accent { color: var(--muted); }
   .hero-lead {
     max-width: 640px;
     margin: 0 0 16px;
@@ -305,9 +305,9 @@ const schema = [
     gap: 6px;
     min-height: 29px;
     padding: 4px 10px;
-    border: 1px solid color-mix(in srgb, var(--lp-accent) 12%, var(--lp-line));
+    border: 1px solid var(--border);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--lp-accent) 4%, var(--lp-card));
+    background: var(--surface-muted);
     color: var(--lp-ink2);
     font-size: 12px;
     font-weight: 500;
@@ -328,9 +328,6 @@ const schema = [
     padding-inline: 20px;
     border-radius: var(--radius-full);
     font-size: 14px;
-  }
-  .hero-actions .lp-btn-primary {
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--lp-accent) 16%, transparent);
   }
   .hero-note {
     max-width: 640px;
@@ -370,7 +367,7 @@ const schema = [
     left: 48px;
     right: -20px;
     height: 1px;
-    background: linear-gradient(90deg, var(--lp-line2), var(--lp-line));
+    background: var(--border);
   }
   .step-num {
     display: grid;
@@ -378,11 +375,10 @@ const schema = [
     width: 36px;
     height: 36px;
     margin-bottom: 22px;
-    border: 1px solid var(--lp-line2);
+    border: 1px solid var(--border);
     border-radius: 50%;
-    background: var(--lp-raised);
-    box-shadow: var(--lp-elev);
-    color: var(--lp-ink);
+    background: var(--surface-elevated);
+    color: var(--muted);
     font: 600 14px/1 var(--lp-font-sans);
     font-variant-numeric: tabular-nums;
   }
@@ -472,10 +468,9 @@ const schema = [
   /* Comparison */
   .cmp {
     overflow: hidden;
-    border: 1px solid var(--lp-line2);
+    border: 1px solid var(--border);
     border-radius: var(--lp-radius-outer);
-    background: var(--lp-raised);
-    box-shadow: var(--lp-elev);
+    background: var(--surface-elevated);
   }
   .cmp-row {
     display: grid;
@@ -491,7 +486,7 @@ const schema = [
     font: 500 13px/1.4 var(--lp-font-sans);
   }
   .cmp-head .cmp-cell { padding: 16px 20px; }
-  .cmp-head .cmp-us { color: var(--lp-accent); }
+  .cmp-head .cmp-us { color: var(--foreground); font-weight: 600; }
   .cmp-key { font-weight: 600; color: var(--lp-ink); }
   .cmp-them { color: var(--lp-ink2); }
   @media (hover: hover) {
@@ -513,7 +508,7 @@ const schema = [
     list-style: none;
   }
   .trust-item { margin: 0; padding: 28px; color: var(--lp-ink2); }
-  .trust-check { display: block; margin-bottom: 22px; color: var(--lp-accent); }
+  .trust-check { display: block; margin-bottom: 22px; color: var(--muted); }
   .trust-item h3 { margin: 0 0 10px; color: var(--lp-ink); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
   .trust-item p { margin: 0; font-size: 15px; line-height: 1.6; text-wrap: pretty; }
   @media (max-width: 860px) {
@@ -534,12 +529,9 @@ const schema = [
   .cta-inner > * { position: relative; }
   .cta-card {
     padding: 64px 32px 56px;
-    border: 1px solid var(--lp-line2);
+    border: 1px solid var(--border);
     border-radius: var(--lp-radius-outer);
-    background:
-      radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--lp-accent) 7%, transparent), transparent 60%),
-      var(--lp-raised);
-    box-shadow: var(--lp-elev);
+    background: var(--surface-elevated);
   }
   .cta-logo {
     display: grid;
@@ -547,9 +539,9 @@ const schema = [
     width: 64px;
     height: 64px;
     margin: 0 auto 20px;
-    border: 1px solid var(--lp-line);
+    border: 1px solid var(--border);
     border-radius: 18px;
-    background: var(--lp-panel);
+    background: var(--surface-subtle);
   }
   .cta-logo :global(svg),
   .cta-logo :global(img) { width: 44px; height: 44px; }
@@ -611,7 +603,7 @@ const schema = [
       color: var(--lp-ink2);
       font: 500 12px/1.4 var(--lp-font-sans);
     }
-    .cmp-cell[data-label='Shiba']::before { color: var(--lp-accent); }
+    .cmp-cell[data-label='Shiba']::before { color: var(--foreground); font-weight: 600; }
   }
 
   @media (max-width: 480px) {
