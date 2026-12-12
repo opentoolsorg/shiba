@@ -15,7 +15,6 @@ import { useRouter } from "@tanstack/react-router";
 import { useAgent, useAgentToolEvents } from "agents/react";
 import { ArrowLeft, BookOpen, FlaskConical, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   applyThreadRename,
   createAgentThread,
@@ -55,14 +54,8 @@ import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
-import {
-  type AutomationRecord,
-  AutomationsPanel,
-  AutomationsView,
-} from "./components/AutomationsView";
-import { BrowserPanel } from "./components/BrowserPanel";
+import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
-import { BotRuntimeChat } from "./components/bot/BotRuntimeChat";
 import type { ChatCreateChoice } from "./components/ChatMessageComposer";
 import { ChatSuggestions, focusComposerDraft } from "./components/ChatSuggestions";
 import {
@@ -82,22 +75,18 @@ import {
   useCustomAgentOptions,
 } from "./components/CustomAgentsView";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
-import { EmployeePage } from "./components/employees/EmployeePage";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
 import { ExtensionsPanel } from "./components/ExtensionsPanel";
 import { FilesPanel } from "./components/FilesPanel";
-import {
-  type FirstRunProgressSnapshot,
-  type FirstRunStepId,
-  FirstRunWizard,
+import type {
+  FirstRunProgressSnapshot,
+  FirstRunStepId,
 } from "./components/FirstRunWizard";
 import { InsightsPanel } from "./components/InsightsPanel";
 import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
 import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
 import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
-import { OnboardingModal } from "./components/OnboardingModal";
 import { PullRequestCard } from "./components/PullRequestCard";
-import { CommandPalette } from "./components/palette/CommandPalette";
 import { ReviewFindings } from "./components/ReviewFindings";
 import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
@@ -119,7 +108,7 @@ import { ViewHeader } from "./components/ui/ViewChrome";
 import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
-import { WorkView, type WorkViewMode } from "./components/WorkView";
+import type { WorkViewMode } from "./components/WorkView";
 import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
@@ -258,6 +247,15 @@ const OperationalInboxView = lazyView(() => import("./components/OperationalInbo
 const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
 const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
 const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
+const AutomationsPanel = lazyView(() => import("./components/AutomationsView").then((m) => ({ default: m.AutomationsPanel })));
+const AutomationsView = lazyView(() => import("./components/AutomationsView").then((m) => ({ default: m.AutomationsView })));
+const BrowserPanel = lazyView(() => import("./components/BrowserPanel").then((m) => ({ default: m.BrowserPanel })));
+const EmployeePage = lazyView(() => import("./components/employees/EmployeePage").then((m) => ({ default: m.EmployeePage })));
+const FirstRunWizard = lazyView(() => import("./components/FirstRunWizard").then((m) => ({ default: m.FirstRunWizard })));
+const OnboardingModal = lazyView(() => import("./components/OnboardingModal").then((m) => ({ default: m.OnboardingModal })));
+const WorkView = lazyView(() => import("./components/WorkView").then((m) => ({ default: m.WorkView })));
+const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
+const CommandPalette = lazyView(() => import("./components/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })));
 const RoomExecutionPanel = lazyView(() => import("./components/RoomExecutionPanel").then((m) => ({ default: m.RoomExecutionPanel })));
 const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ default: m.InboxTab })));
 const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
@@ -435,6 +433,22 @@ function testAgentName(): string | null {
   return typeof name === "string" && name !== "" ? name : null;
 }
 type AuthMode = "better-auth" | "access" | "none";
+type WhoamiBootstrap = { createdAt?: unknown; promise?: unknown };
+
+function takeWhoamiBootstrap(): Promise<Response> | null {
+  const holder = globalThis as { __shibaWhoamiBootstrap?: WhoamiBootstrap };
+  const bootstrap = holder.__shibaWhoamiBootstrap;
+  delete holder.__shibaWhoamiBootstrap;
+  if (
+    !bootstrap ||
+    typeof bootstrap.createdAt !== "number" ||
+    Date.now() - bootstrap.createdAt > 30_000 ||
+    !(bootstrap.promise instanceof Promise)
+  )
+    return null;
+  return bootstrap.promise as Promise<Response>;
+}
+
 type IdentityResult =
   | { agent: string; auth?: AuthMode; teamMember?: boolean }
   | { issue: IdentityIssue; message: string; auth?: AuthMode };
@@ -444,11 +458,12 @@ async function fetchIdentity(attempt = 0): Promise<IdentityResult> {
   try {
     // manual: Cloudflare Access answers an expired session with a cross-origin
     // login redirect, which would otherwise surface as an opaque CORS failure.
-    res = await fetch("/api/whoami", {
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
-    });
+    res = await ((attempt === 0 ? takeWhoamiBootstrap() : null) ??
+      fetch("/api/whoami", {
+        redirect: "manual",
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      }));
   } catch {
     if (attempt < 1) return fetchIdentity(attempt + 1);
     return { issue: "unreachable", message: "Network error reaching /api/whoami." };
@@ -788,7 +803,7 @@ export function App(): React.JSX.Element {
 
   // Surface transient notices through the toast channel (aria-live inside sonner).
   useEffect(() => {
-    if (notice) toast(notice);
+    if (notice) void import("sonner").then(({ toast }) => toast(notice));
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(
@@ -7600,9 +7615,9 @@ export function App(): React.JSX.Element {
             />
           ) : null}
           {/* ONBOARDING SETUP MODAL */}
-          {privateDataEnabled ? (
+          {privateDataEnabled && showLegacyFirstRun ? (
             <FirstRunWizard
-              open={showLegacyFirstRun && privateDataEnabled}
+              open
               onClose={() => setShowLegacyFirstRun(false)}
               progress={authMode === "better-auth" ? firstRunProgress : null}
               onRefresh={authMode === "better-auth" ? refreshFirstRunProgress : undefined}
@@ -7627,9 +7642,9 @@ export function App(): React.JSX.Element {
             />
           ) : null}
 
-          {privateDataEnabled ? (
+          {privateDataEnabled && showOnboardingModal ? (
             <OnboardingModal
-              isOpen={showOnboardingModal && privateDataEnabled}
+              isOpen
               onClose={() => setShowOnboardingModal(false)}
               onOpenInbox={() => setMainView("inbox")}
               onSelectStarterTask={(repo, t, h) => {
@@ -7641,92 +7656,94 @@ export function App(): React.JSX.Element {
           ) : null}
 
           <ShortcutsDialog open={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
-          <CommandPalette
-            open={commandMenuOpen}
-            onClose={() => setCommandMenuOpen(false)}
-            workspaceId={teamWorkspaceId || null}
-            roomThreadOpen={Boolean(
-              sharedRoomId &&
-                (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
-            )}
-            settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({
-              id,
-              label: item.label,
-            }))}
-            extraActions={[
-              ...(teamWorkspaceId
-                ? [
-                    {
-                      id: "connect-app",
-                      label: "Connect app",
-                      run: () => {
-                        setSettingsSection("integrations");
-                        openView("settings");
+          {commandMenuOpen ? (
+            <CommandPalette
+              open
+              onClose={() => setCommandMenuOpen(false)}
+              workspaceId={teamWorkspaceId || null}
+              roomThreadOpen={Boolean(
+                sharedRoomId &&
+                  (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
+              )}
+              settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({
+                id,
+                label: item.label,
+              }))}
+              extraActions={[
+                ...(teamWorkspaceId
+                  ? [
+                      {
+                        id: "connect-app",
+                        label: "Connect app",
+                        run: () => {
+                          setSettingsSection("integrations");
+                          openView("settings");
+                        },
                       },
-                    },
-                  ]
-                : []),
-              ...APP_NAV_DESTINATIONS.map((item) => ({
-                id: `nav-${item.id}`,
-                label: `Go to ${item.label}`,
-                run: () => openView(item.id),
-              })),
-              { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
-              { id: "setup-guide", label: "Open setup guide", run: openFirstRunFlow },
-            ]}
-            onNewTask={() => {
-              void handleNewTask();
-            }}
-            newTaskBlockedReason={taskCreationBlocker ?? undefined}
-            onNewChannel={() => openView("threads")}
-            onOpenBot={(bot, focusComposer) => {
-              if (bot.roomId) setSharedRoomId(bot.roomId);
-              openView("threads");
-              if (focusComposer) focusVisibleComposerSoon();
-            }}
-            onOpenChat={(hit) => {
-              setSharedRoomId(hit.roomId);
-              openView("threads");
-            }}
-            onOpenTask={(hit) => {
-              const next = updateWorkSearch(new URLSearchParams(window.location.search), {
-                view: "list",
-                task: hit.taskId,
-                taskKind: "run",
-                tab: "steps",
-              });
-              router.history.push(`${pathForView("work")}?${next.toString()}`);
-              openView("work");
-            }}
-            onOpenKnowledge={() => openView("files")}
-            onOpenSettings={(section) => {
-              setSettingsSection(section);
-              openView("settings");
-            }}
-            onOpenNeedsYou={() => openView("work")}
-            onToggleTheme={toggleTheme}
-            onOpenShortcuts={() => setShowShortcutsModal(true)}
-            onInsertAgentMention={(agentId) => {
-              if (sharedRoomId)
-                setRoomMention({
-                  id: crypto.randomUUID(),
-                  roomId: sharedRoomId,
-                  agentId,
-                  scope: sharedRoomScope,
+                    ]
+                  : []),
+                ...APP_NAV_DESTINATIONS.map((item) => ({
+                  id: `nav-${item.id}`,
+                  label: `Go to ${item.label}`,
+                  run: () => openView(item.id),
+                })),
+                { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
+                { id: "setup-guide", label: "Open setup guide", run: openFirstRunFlow },
+              ]}
+              onNewTask={() => {
+                void handleNewTask();
+              }}
+              newTaskBlockedReason={taskCreationBlocker ?? undefined}
+              onNewChannel={() => openView("threads")}
+              onOpenBot={(bot, focusComposer) => {
+                if (bot.roomId) setSharedRoomId(bot.roomId);
+                openView("threads");
+                if (focusComposer) focusVisibleComposerSoon();
+              }}
+              onOpenChat={(hit) => {
+                setSharedRoomId(hit.roomId);
+                openView("threads");
+              }}
+              onOpenTask={(hit) => {
+                const next = updateWorkSearch(new URLSearchParams(window.location.search), {
+                  view: "list",
+                  task: hit.taskId,
+                  taskKind: "run",
+                  tab: "steps",
                 });
-            }}
-            onSearchAll={(q) => {
-              const next = new URLSearchParams(window.location.search);
-              next.set("q", q);
-              router.history.push(`${pathForView("work")}?${next.toString()}`);
-              openView("work");
-            }}
-            onMessageAbout={(bot, q) => {
-              setTask(q);
-              if (bot.roomId) setSharedRoomId(bot.roomId);
-              openView("threads");
-            }}
-          />
+                router.history.push(`${pathForView("work")}?${next.toString()}`);
+                openView("work");
+              }}
+              onOpenKnowledge={() => openView("files")}
+              onOpenSettings={(section) => {
+                setSettingsSection(section);
+                openView("settings");
+              }}
+              onOpenNeedsYou={() => openView("work")}
+              onToggleTheme={toggleTheme}
+              onOpenShortcuts={() => setShowShortcutsModal(true)}
+              onInsertAgentMention={(agentId) => {
+                if (sharedRoomId)
+                  setRoomMention({
+                    id: crypto.randomUUID(),
+                    roomId: sharedRoomId,
+                    agentId,
+                    scope: sharedRoomScope,
+                  });
+              }}
+              onSearchAll={(q) => {
+                const next = new URLSearchParams(window.location.search);
+                next.set("q", q);
+                router.history.push(`${pathForView("work")}?${next.toString()}`);
+                openView("work");
+              }}
+              onMessageAbout={(bot, q) => {
+                setTask(q);
+                if (bot.roomId) setSharedRoomId(bot.roomId);
+                openView("threads");
+              }}
+            />
+          ) : null}
         </div>
       </div>
     </AppShell>

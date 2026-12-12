@@ -38,6 +38,24 @@ const roomDetail = {
   handoffs: [],
 };
 
+describe("CollaborationView room loading", () => {
+  it("shows a loading state instead of the empty-room prompt while a selected room opens", async () => {
+    let resolveRoom!: (response: Response) => void;
+    const roomResponse = new Promise<Response>((resolve) => { resolveRoom = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.startsWith("/api/collaboration/rooms?") || path === "/api/collaboration/rooms") return Response.json({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") return roomResponse;
+      return Response.json({ agents: [], computers: [] });
+    }));
+    render(<CollaborationView initialRoomId="room-1" />);
+    await screen.findByText("Loading conversation…");
+    expect(screen.queryByText("Choose a group chat or create one for your team.")).toBeNull();
+    resolveRoom(Response.json(roomDetail));
+    await screen.findByText("Confidential room note");
+  });
+});
+
 describe("CollaborationView notification sources", () => {
   it.each([false, true])("focuses the exact linked message (different room reply: %s)", async (reply) => {
     const otherRoom = { ...roomDetail.room, roomId: "room-2", title: "Other room" };

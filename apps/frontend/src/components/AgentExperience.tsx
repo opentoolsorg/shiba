@@ -12,9 +12,14 @@ import { ShibaMark } from "./ShibaMark";
 import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { BotNotice, BotTabList, QUIET_BUTTON, type BotNoticeTone, type BotPanelTab, type BotRunsScope } from "./bot/BotPanel";
-import { BotDetailsTab, type BotModelEdit } from "./bot/BotDetailsTab";
-import { BotLibraryTab, type BotRunOutput } from "./bot/BotLibraryTab";
-import { BotComputerTab, type BotRunRow } from "./bot/BotComputerTab";
+import type { BotModelEdit } from "./bot/BotDetailsTab";
+import type { BotRunOutput } from "./bot/BotLibraryTab";
+import type { BotRunRow } from "./bot/BotComputerTab";
+import { lazyView } from "../lazy-view";
+
+const BotDetailsTab = lazyView(() => import("./bot/BotDetailsTab").then((m) => ({ default: m.BotDetailsTab })));
+const BotLibraryTab = lazyView(() => import("./bot/BotLibraryTab").then((m) => ({ default: m.BotLibraryTab })));
+const BotComputerTab = lazyView(() => import("./bot/BotComputerTab").then((m) => ({ default: m.BotComputerTab })));
 
 const quietButton = QUIET_BUTTON;
 export const ONBOARDING_DISMISSED_KEY = "shiba.employee-onboarding.dismissed";
