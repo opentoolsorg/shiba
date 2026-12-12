@@ -148,6 +148,7 @@ import {
   fetchSharedGet,
   readyConnectionOptions,
   type SetupStatus,
+  sharedGetGeneration,
   useAgentsDirectory,
   useModelConfig,
 } from "./live-status";
@@ -318,7 +319,7 @@ function useRetainedRuns(
     let url = runsListUrl(sessionId, sessionScoped, fullDetail);
     const load = async () => {
       try {
-        let response = await fetchSharedGet(url, undefined, { generation: `refresh:${refreshToken}` });
+        let response = await fetchSharedGet(url, undefined, { generation: sharedGetGeneration("refresh", refreshToken) });
         // Backends without session-scoped runs answer 404/405; fall back to the
         // unscoped list rather than leaving the registry empty. A 404 JSON
         // {error:"Session not found."} is different — the session itself is
@@ -339,7 +340,7 @@ function useRetainedRuns(
           if (cancelled) return;
           sessionScoped = false;
           url = runsListUrl(sessionId, false, fullDetail);
-          response = await fetchSharedGet(url, undefined, { generation: `refresh:${refreshToken}` });
+          response = await fetchSharedGet(url, undefined, { generation: sharedGetGeneration("refresh", refreshToken) });
         }
         if (!response.ok) throw new Error(`Runs request failed: ${response.status}`);
         const body = (await response.json()) as { runs?: RetainedRun[] };
@@ -388,7 +389,7 @@ function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrinci
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      return fetchSharedGet("/api/agents", undefined, { generation: `refresh:${refreshToken}` })
+      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken) })
         .then(async (response) => {
           if (!response.ok) {
             throw new Error(`Agents request failed: ${response.status}`);
@@ -1939,7 +1940,7 @@ export function App(): React.JSX.Element {
     }
     let cancelled = false;
     const read = (path: string) =>
-      fetchSharedGet(path, undefined, { generation: `provider:${providerReadinessRevision}` }).then((response) => {
+      fetchSharedGet(path, undefined, { generation: sharedGetGeneration("provider", providerReadinessRevision) }).then((response) => {
         if (!response.ok) throw new Error(`${path} answered ${response.status}`);
         return response.json() as Promise<unknown>;
       });
@@ -3985,13 +3986,13 @@ export function App(): React.JSX.Element {
   // returns to the composer so the pickers never serve a stale snapshot.
   // Depend on the stable reload callbacks: the hook results are new objects every render, which looped.
   const reloadModelConfig = modelConfig.reload;
-  const reloadAgentsDirectory = agentsDirectory.reload;
+  const revalidateAgentsDirectory = agentsDirectory.revalidate;
   useEffect(() => {
-    if (mainView === "threads") {
-      reloadModelConfig();
-      reloadAgentsDirectory();
-    }
-  }, [mainView, reloadModelConfig, reloadAgentsDirectory]);
+    if (mainView === "threads") reloadModelConfig();
+  }, [mainView, reloadModelConfig]);
+  useEffect(() => {
+    if (mainView === "threads") revalidateAgentsDirectory();
+  }, [mainView, revalidateAgentsDirectory]);
   // Custom endpoints carry their own default models into the composer
   // suggestions; the list is small and the response never holds keys. Its own
   // effect (not the one above, which also re-runs whenever refreshCustomAgents

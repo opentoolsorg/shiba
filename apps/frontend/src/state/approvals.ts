@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { storedApprovalInputHash } from "@shiba/shared";
 import type { StoredApproval } from "../types";
-import { fetchSharedGet } from "../live-status";
+import { fetchSharedGet, sharedGetGeneration } from "../live-status";
 import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
 
 /**
@@ -113,7 +113,7 @@ export function useApprovalsState(
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      return fetchSharedGet("/api/approvals", undefined, { headers: scopeHeaders(workspaceId, false), generation: `approvals:${refreshToken}:${tick}` })
+      return fetchSharedGet("/api/approvals", undefined, { headers: scopeHeaders(workspaceId, false), generation: tick === 0 ? sharedGetGeneration("refresh", refreshToken) : `approvals:${refreshToken}:${tick}` })
         .then(async (response) => {
           if (!response.ok) throw new Error(`Approvals request failed: ${response.status}`);
           const body = (await response.json()) as { approvals?: StoredApproval[]; decided?: StoredApproval[] };

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearSharedGets, fetchSharedGet, mergeSpineEvents, type SpineEventWire, useSetupStatus } from "./live-status";
+import { clearSharedGets, fetchSharedGet, mergeSpineEvents, sharedGetGeneration, type SpineEventWire, useAgentsDirectory, useSetupStatus } from "./live-status";
 
 const event = (seq: number, at: number, kind = "run.progress", status?: string): SpineEventWire => ({
   seq,
@@ -52,11 +52,11 @@ describe("shared GET coalescing", () => {
   });
 
   it("never serves a new generation from an older read, even right after it settled", async () => {
-    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:0" });
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: sharedGetGeneration("refresh", 0) });
     await vi.advanceTimersByTimeAsync(50);
-    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:1" });
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: sharedGetGeneration("refresh", 1) });
     expect(fetcher).toHaveBeenCalledTimes(2);
-    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: "refresh:1" });
+    await fetchSharedGet("/api/runs?view=summary", undefined, { generation: sharedGetGeneration("refresh", 1) });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -114,5 +114,44 @@ describe("setup status hook sharing", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     act(() => first.result.current.reload());
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("agents directory view-entry reload", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("skips a reload right behind the mount read, but an explicit reload always reads again", async () => {
+    const fetcher = vi.fn(async () => Response.json({ agents: [], principals: [] }));
+    vi.stubGlobal("fetch", fetcher);
+    const { result } = renderHook(() => useAgentsDirectory());
+    await waitFor(() => expect(result.current.state.kind).toBe("data"));
+    act(() => result.current.revalidate());
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    act(() => result.current.reload());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  });
+
+  it("does nothing while the hook is off, so its first read still joins the other boot loaders", async () => {
+    let release!: () => void;
+    const fetcher = vi.fn(async () => {
+      await new Promise<void>((resolve) => { release = resolve; });
+      return Response.json({ agents: [], principals: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const { result, rerender } = renderHook(({ enabled }) => useAgentsDirectory(enabled), { initialProps: { enabled: false } });
+    act(() => result.current.revalidate());
+    void fetchSharedGet("/api/agents");
+    rerender({ enabled: true });
+    await act(async () => { release(); });
+    await waitFor(() => expect(result.current.state.kind).toBe("data"));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("shared GET generations", () => {
+  it("starts unnamed, so first loads join, and names later ones per caller so counters never match by coincidence", () => {
+    expect(sharedGetGeneration("refresh", 0)).toBeUndefined();
+    expect(sharedGetGeneration("reload", 0)).toBeUndefined();
+    expect(sharedGetGeneration("refresh", 1)).not.toBe(sharedGetGeneration("reload", 1));
   });
 });

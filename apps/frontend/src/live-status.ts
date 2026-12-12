@@ -120,6 +120,16 @@ function sharedGetKey(path: string, options: SharedGetOptions): string {
   return `${options.headers?.["X-Shiba-Workspace"] ?? ""}|${options.generation ?? ""}|${pathname}${rest ? `?${rest}` : ""}`;
 }
 
+/**
+ * The generation for a caller's `count`-th change signal. The first load of
+ * every caller has none (nothing has signalled yet), so first-paint loaders of
+ * one resource still join each other; later ones carry the caller's own name so
+ * two callers' counters never match by coincidence.
+ */
+export function sharedGetGeneration(caller: string, count: number): string | undefined {
+  return count === 0 ? undefined : `${caller}:${count}`;
+}
+
 export interface SharedGetOptions {
   headers?: Record<string, string>;
   generation?: number | string;
@@ -176,29 +186,35 @@ export function clearSharedGets(): void {
   inflightGets.clear();
 }
 
+const REVALIDATE_JOIN_MS = 500;
+
 const SHARED_USE_API_JSON_PATHS = new Set(["/api/agents", "/api/setup/status"]);
 
 function useApiJson<T>(path: string, enabled = true): {
   state: LoadState<T>;
   reload: () => void;
+  /** Reload for entering a view: skipped when a read started under half a second ago. */
+  revalidate: () => void;
   /** True while a fetch is in flight — pollers must wait for it to settle. */
   inFlight: boolean;
 } {
   const [state, setState] = useState<LoadState<T>>({ kind: "loading" });
   const [inFlight, setInFlight] = useState(enabled);
   const [attempt, setAttempt] = useState(0);
+  const lastStart = useRef(0);
   useEffect(() => {
     if (!enabled) {
       setState({ kind: "loading" });
       setInFlight(false);
       return;
     }
+    lastStart.current = Date.now();
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 12_000);
     let cancelled = false;
     setInFlight(true);
     void (SHARED_USE_API_JSON_PATHS.has(path)
-      ? fetchSharedGet(path, controller.signal, { generation: `reload:${attempt}` })
+      ? fetchSharedGet(path, controller.signal, { generation: sharedGetGeneration("reload", attempt) })
       : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
     )
       .then(async (response) => {
@@ -235,7 +251,12 @@ function useApiJson<T>(path: string, enabled = true): {
     setInFlight(true);
     setAttempt((n) => n + 1);
   }, []);
-  return { state: enabled ? state : { kind: "loading" }, reload, inFlight: enabled && inFlight };
+  // A reload for entering a view, not for a change: skipped while the hook is
+  // off (it loads when enabled) or a read that just started is still fresh.
+  const revalidate = useCallback(() => {
+    if (enabled && Date.now() - lastStart.current >= REVALIDATE_JOIN_MS) reload();
+  }, [enabled, reload]);
+  return { state: enabled ? state : { kind: "loading" }, reload, revalidate, inFlight: enabled && inFlight };
 }
 
 export function useSetupStatus(): {
@@ -249,6 +270,7 @@ export function useSetupStatus(): {
 export function useAgentsDirectory(enabled = true): {
   state: LoadState<AgentsDirectory>;
   reload: () => void;
+  revalidate: () => void;
   inFlight: boolean;
 } {
   return useApiJson<AgentsDirectory>("/api/agents", enabled);
