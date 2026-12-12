@@ -65,6 +65,7 @@ const menu = () => {
 const choose = (name: string) => fireEvent.click(menu().getByRole("menuitemradio", { name }));
 const activeCreate = () => composer().queryByRole("button", { name: /^Turn off Create / })?.getAttribute("aria-label") ?? "";
 const edit = async (text: string) => {
+  await waitFor(() => expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("disabled", false));
   fireEvent.change(composer().getByRole("textbox", { name: "Message Shiba" }), { target: { value: text } });
   await waitFor(() => expect(composer().getByRole("textbox", { name: "Message Shiba" })).toHaveProperty("value", text));
 };
