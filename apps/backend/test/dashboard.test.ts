@@ -159,10 +159,8 @@ describe("dashboard rendering", () => {
     ];
 
     const workMarkup = renderApp("work");
-    // Work is a lazy surface now: SSR proves the shell and first paint, while
-    // the thread assertions below still cover SSR-visible approval content.
-    expect(workMarkup).toContain("Loading…");
-    expect(workMarkup).toMatch(railArea("Work", true));
+    expect(workMarkup).toContain("Approve tool: runSandbox");
+    expect(workMarkup).toContain("Review");
 
     const markup = renderApp("threads");
 
@@ -356,7 +354,7 @@ describe("dashboard rendering", () => {
     const markup = renderApp("work");
     expect(markup).toContain('aria-label="Collapse sidebar"');
     expect(markup).toContain('aria-expanded="true"');
-    expect(markup).toContain("Loading…");
+    expect(markup).toContain('aria-label="Search tasks"');
     expect(markup).toMatch(railArea("Work", true));
     expect(markup).toMatch(railArea("Chats"));
   });
