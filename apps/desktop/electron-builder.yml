@@ -85,6 +85,9 @@ mac:
   # bundles cannot be notarized, so this stays false and no build fails waiting
   # for a credential that does not exist.
   notarize: false
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   # Name artifacts by architecture so a release upload never depends on which
   # architecture the runner treats as its default.
   artifactName: "${productName}-${version}-${arch}.${ext}"

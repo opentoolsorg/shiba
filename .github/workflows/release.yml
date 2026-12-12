@@ -28,7 +28,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.plan.outputs.tag }}
+      tag: ${{ steps.publish_release.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +38,6 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Validate inputs and plan the release
-        id: plan
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_CHANNEL: ${{ inputs.channel }}
@@ -52,7 +51,6 @@ jobs:
           printf 'RELEASE_TAG=%s\n' "$release_tag" >> "$GITHUB_ENV"
           printf 'RELEASE_TITLE=%s\n' "$release_title" >> "$GITHUB_ENV"
           printf 'RELEASE_PRERELEASE=%s\n' "$release_prerelease" >> "$GITHUB_ENV"
-          printf 'tag=%s\n' "$release_tag" >> "$GITHUB_OUTPUT"
       - name: Stamp CHANGELOG.md and package.json
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -73,6 +71,7 @@ jobs:
           git push origin HEAD:main
           git push origin "$RELEASE_TAG"
       - name: Verify and publish the GitHub release
+        id: publish_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ inputs.version }}
@@ -82,9 +81,11 @@ jobs:
           release_flags=(--latest)
           if [ "$RELEASE_PRERELEASE" = "true" ]; then release_flags=(--prerelease); fi
           gh release create "$RELEASE_TAG" \
+            --verify-tag \
             --title "$RELEASE_TITLE" \
             --notes-file /tmp/notes.md \
             "${release_flags[@]}"
+          printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
       - name: Build and attach the verified source artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -137,9 +138,8 @@ jobs:
     # identity, Apple account, or signing secret is used or required; a
     # missing artifact fails this job instead of leaving the release without a
     # download.
-    # Run whenever the release tagged, even if the npm publish step after it
-    # failed: the tag and the GitHub release are what the assets attach to.
-    if: ${{ always() && needs.release.outputs.tag != '' }}
+    # Attach only to a release created by this run, even if npm publishing fails.
+    if: ${{ !cancelled() && needs.release.outputs.tag != '' }}
     needs: release
     runs-on: macos-latest
     timeout-minutes: 45
@@ -148,7 +148,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: refs/tags/${{ needs.release.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -180,5 +180,5 @@ jobs:
               assets="$assets $artifact"
             done
           done
-          gh release upload "$RELEASE_TAG" $assets --clobber
+          gh release upload "$RELEASE_TAG" $assets
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'

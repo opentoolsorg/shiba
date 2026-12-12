@@ -3,13 +3,16 @@
  * workflows rather than a built artifact: a fuse or signing regression ships
  * silently otherwise, and the unsigned channel must never wait on credentials.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const desktop = path.resolve(import.meta.dirname, "..");
 const config = readFileSync(path.join(desktop, "electron-builder.yml"), "utf8");
+const requireFromDesktop = createRequire(path.join(desktop, "package.json"));
+const builderRequire = createRequire(requireFromDesktop.resolve("electron-builder/package.json"));
+const appBuilderRequire = createRequire(builderRequire.resolve("app-builder-lib/package.json"));
 const packageJson = JSON.parse(readFileSync(path.join(desktop, "package.json"), "utf8")) as {
   main: string;
   desktopName?: string;
@@ -34,8 +37,6 @@ type LinuxDesktopEntryHelper = {
 
 /** Build electron-builder's real Linux entry generator against this package's metadata. */
 function linuxDesktopEntryHelper(): LinuxDesktopEntryHelper {
-  const requireFromDesktop = createRequire(path.join(desktop, "package.json"));
-  const builderRequire = createRequire(requireFromDesktop.resolve("electron-builder/package.json"));
   const { LinuxTargetHelper } = builderRequire("app-builder-lib/out/targets/LinuxTargetHelper.js") as {
     LinuxTargetHelper: { prototype: object };
   };
@@ -130,14 +131,43 @@ describe("macOS bundle", () => {
     expect(identities).toEqual(['"-"']);
   });
 
-  it("never expects notarization or a hardened runtime that needs an entitlement file", () => {
-    expect(config).toMatch(/^ {2}notarize: false$/m);
-    expect(config).not.toMatch(/^ {2}notarize: true$/m);
-    expect(config).not.toMatch(/hardenedRuntime/);
-    expect(config).not.toMatch(/entitlements(Inherit)?:/);
-    expect(existsSync(path.join(desktop, "build/entitlements.mac.plist"))).toBe(false);
-    expect(config).not.toMatch(/APPLE_(ID|API_KEY)\s*[:=]/);
-    expect(config).not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
+  it("resolves hardened runtime and microphone permission for the app and its helpers without notarization", async () => {
+    type MacOptions = { notarize?: boolean; requirements?: string };
+    const { getConfig } = builderRequire("app-builder-lib/out/util/config/config.js") as {
+      getConfig(projectDir: string): Promise<{ mac: MacOptions }>;
+    };
+    const { MacTargetHelper } = builderRequire("app-builder-lib/out/mac/MacTargetHelper.js") as {
+      MacTargetHelper: new (packager: {
+        resourceList: string[];
+        info: { buildResourcesDir: string };
+        platformSpecificBuildOptions: MacOptions;
+      }) => {
+        getOptionsForFile(
+          appPath: string,
+          isMas: boolean,
+          options: MacOptions,
+        ): Promise<(file: string) => { hardenedRuntime: boolean; entitlements: string }>;
+      };
+    };
+    const { parse } = appBuilderRequire("plist") as {
+      parse(xml: string): Record<string, unknown>;
+    };
+    const { mac } = await getConfig(desktop);
+    expect(mac.notarize).toBe(false);
+    const buildResourcesDir = path.join(desktop, "build");
+    const helper = new MacTargetHelper({
+      resourceList: existsSync(buildResourcesDir) ? readdirSync(buildResourcesDir) : [],
+      info: { buildResourcesDir },
+      platformSpecificBuildOptions: mac,
+    });
+    const app = "shiba.app";
+    const optionsFor = await helper.getOptionsForFile(app, false, mac);
+    for (const bundle of [app, `${app}/Contents/Frameworks/Shiba Helper.app`]) {
+      const { hardenedRuntime, entitlements } = optionsFor(bundle);
+      expect(hardenedRuntime).toBe(true);
+      const permissions = parse(readFileSync(path.resolve(desktop, entitlements), "utf8"));
+      expect(permissions["com.apple.security.device.audio-input"], bundle).toBe(true);
+    }
   });
 
   it("declares microphone use honestly in the bundle info", () => {

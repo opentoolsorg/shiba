@@ -49,6 +49,19 @@ for app in release/mac*/*.app; do
     *Authority=*) echo "$app carries a certificate authority; this channel ships ad-hoc builds only" >&2; exit 1 ;;
   esac
   codesign --verify --strict "$app"
+  for bundle in "$app" "$app"/Contents/Frameworks/*.app; do
+    [ -d "$bundle" ] || continue
+    entitlements=$(codesign -d --entitlements :- "$bundle")
+    printf 'Signed entitlements: %s\n%s\n' "$bundle" "$entitlements"
+    printf '%s\n' "$entitlements" | plutil -convert json -o - - |
+      node -e '
+        const entitlements = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        if (entitlements["com.apple.security.device.audio-input"] !== true) {
+          console.error(`Missing audio-input entitlement: ${process.argv[1]}`);
+          process.exit(1);
+        }
+      ' "$bundle"
+  done
   apps="$apps $app"
 done
 [ -n "$apps" ] || { echo "electron-builder produced no macOS app bundle" >&2; exit 1; }

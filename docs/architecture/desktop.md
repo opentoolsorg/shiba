@@ -79,8 +79,9 @@ explains when it captures and what leaves the computer. The first capture then
 lets macOS ask. If access is still off afterwards, a second dialog offers
 **Open System Settings** and says that Shiba must be reopened. The microphone
 prompt uses `NSMicrophoneUsageDescription`, which the release bundle carries. The
-shipped macOS build is unsigned (ad-hoc signature only, no Developer ID, no
-notarization), so it declares no hardened-runtime entitlements.
+shipped macOS build uses hardened runtime and carries the audio-input
+entitlement on the app and its Electron helpers. It is ad-hoc signed, without
+a Developer ID or notarization.
 
 ## Limits
 

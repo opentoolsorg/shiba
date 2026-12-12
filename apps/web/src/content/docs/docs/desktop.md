@@ -24,7 +24,7 @@ Unsigned means this project has no Apple Developer ID and does not notarize the 
 | --- | --- |
 | On macOS 15 and later: "Apple could not verify 'Shiba' is free of malware that may harm your Mac or compromise your privacy", with **Done** and **Move to Trash** | Select **Done**, open **System Settings → Privacy & Security**, scroll to **Security**, select **Open Anyway** next to Shiba, authenticate, then select **Open**. macOS remembers the choice for this copy of the app. |
 | On macOS 14 and earlier: "'Shiba' cannot be opened because the developer cannot be verified" | In Finder, Control-click **Shiba** in Applications, select **Open**, then select **Open** again in the dialog. |
-| "'Shiba' is damaged and can't be opened. You should move it to the Trash" | The download was altered in transit. Delete it, download the release again, and open the new copy. If the fresh copy says the same thing, clear the quarantine flag on it: `xattr -dr com.apple.quarantine /Applications/Shiba.app`, then open the app. |
+| "'Shiba' is damaged and can't be opened. You should move it to the Trash" | Delete that copy and download it again from GitHub Releases. If a fresh copy from the official release shows the same warning and you choose to trust it, clear quarantine for that copy only: `xattr -dr com.apple.quarantine /Applications/shiba.app`, then open the app. |
 
 macOS may repeat the block after you update macOS or move the app. The same steps clear it again. These steps allow one app on your machine; they do not add a signature, and nothing else about the app changes. The app itself is the same dashboard the hosted server serves, and every run still needs the same approval.
 
@@ -179,7 +179,7 @@ The window reports that native window control is unavailable. It cannot capture 
 
 **View logs** opens the app's log directory. `main.log` and `daemon.log` rotate at 5 MB each, keeping one previous file.
 
-**Check for updates** runs the same check the app runs at launch and every six hours in a packaged build. This channel publishes no update feed, so the check finds nothing and records `update-check failed` in `main.log`; an unsigned macOS build cannot install an update. Download the next release and repeat the first-launch steps when it is blocked.
+**Check for updates** runs the same check the app runs at launch and every six hours in a packaged build. This channel publishes no update feed. On failure, `main.log` records a JSON entry with `"event":"update-check"` and `"state":"failed"`. Download the next release manually and repeat the first-launch steps if macOS blocks it.
 
 To remove the app, delete the application and then delete its data directory:
 
