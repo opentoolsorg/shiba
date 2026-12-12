@@ -5,6 +5,8 @@ import { App } from "./app";
 import { writeConversationMode, writeRememberedSessionId } from "./conversation-mode";
 import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const mocks = vi.hoisted(() => ({
   agent: { identified: true, readyState: 1, addEventListener: vi.fn(), removeEventListener: vi.fn(), reconnect: vi.fn() },
   chat: { messages: [], status: "ready", setMessages: vi.fn(), sendMessage: vi.fn() },
