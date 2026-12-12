@@ -30,7 +30,10 @@
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     "SHIBA_AGENT_PRESENCE_V2": "0",
-    "SHIBA_APPROVAL_INDEX": "off",
+    // Dogfood-only shadow rollout (PRI-41 follow-up): maintain the candidate
+    // index and log agreement without serving reads from it. wrangler.jsonc
+    // (production) stays "off".
+    "SHIBA_APPROVAL_INDEX": "shadow",
     "SHIBA_SHARED_COMPUTER": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
     "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
