@@ -15,7 +15,7 @@ const authorizationServer = { issuer, authorization_endpoint: "https://auth.cust
 function fixture(overrides: { resource?: Record<string, unknown>; authorization?: Record<string, unknown>; challenge?: string } = {}) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input instanceof Request ? input.url : input);
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
     if (url === endpoint) {
       if (init?.method === "GET") return new Response(null, { status: 401, headers: { "WWW-Authenticate": overrides.challenge ?? "Bearer" } });
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer fixture-access");

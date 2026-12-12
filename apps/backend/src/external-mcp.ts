@@ -13,6 +13,8 @@ import {
 } from "@shiba/shared";
 import { z, type ZodType } from "zod";
 import { audit } from "./audit.js";
+import { callRemoteTool } from "./external-mcp-call.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import {
   deleteExternalMcpOAuthTokens,
   ensureExternalMcpOAuthSchema,
@@ -222,6 +224,7 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
+const JSON_SCHEMA_DIALECT = /^https?:\/\/json-schema\.org\/(?:draft-0[4-7]|draft\/2019-09|draft\/2020-12)\/schema#?$/;
 const SCHEMA_ANNOTATIONS = ["title", "description", "$comment", "examples"] as const;
 
 function assertSchemaKeys(schema: Record<string, unknown>, allowed: readonly string[]) {
@@ -312,7 +315,8 @@ function schemaForProperty(schema: Record<string, unknown>, depth = 0): ZodType 
 
 function normalizeRemoteTool(value: unknown) {
   if (!isRecord(value) || typeof value.name !== "string" || !/^[A-Za-z0-9_.-]{1,64}$/.test(value.name) || !isRecord(value.inputSchema)) throw new Error("schema_invalid");
-  const inputSchema = value.inputSchema;
+  const { $schema: dialect, ...inputSchema } = value.inputSchema;
+  if (dialect !== undefined && (typeof dialect !== "string" || !JSON_SCHEMA_DIALECT.test(dialect))) throw new Error("schema_invalid");
   if (inputSchema.type !== "object" || !isRecord(inputSchema.properties) || Object.keys(inputSchema.properties).length > 32) throw new Error("schema_invalid");
   const schemaBytes = new TextEncoder().encode(JSON.stringify(inputSchema)).byteLength;
   if (schemaBytes > MAX_SCHEMA_BYTES) throw new Error("schema_invalid");
@@ -339,18 +343,19 @@ async function withClient<T>(env: Env, server: ExternalMcpServer, action: (clien
   const safeFetch: typeof fetch = async (input, init) => {
     const requestUrl = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (requestUrl.href !== endpoint.href) throw new Error("destination_not_trusted");
-    const response = await (fetchImpl ?? fetch)(input, { ...init, redirect: "error", signal: AbortSignal.timeout(8_000) });
+    const response = await fetchNoRedirect(fetchImpl ?? fetch, input, { ...init, signal: AbortSignal.timeout(8_000) });
     if (response.url && response.url !== endpoint.href) { await response.body?.cancel().catch(() => {}); throw new Error("redirect_rejected"); }
     return response;
   };
-  const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+  const [{ Client }, { StreamableHTTPClientTransport }, { CfWorkerJsonSchemaValidator }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+    import("@modelcontextprotocol/sdk/validation/cfworker"),
   ]);
   const transport = new StreamableHTTPClientTransport(endpoint, { fetch: safeFetch as never,
     requestInit: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
     reconnectionOptions: { initialReconnectionDelay: 100, maxReconnectionDelay: 100, reconnectionDelayGrowFactor: 1, maxRetries: 0 } });
-  const client = new Client({ name: "shiba-external-mcp", version: "0.1.0" });
+  const client = new Client({ name: "shiba-external-mcp", version: "0.1.0" }, { jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
   try { await client.connect(transport); return await action(client); }
   finally { await client.close().catch(() => {}); }
 }
@@ -549,10 +554,10 @@ export async function discoverExternalMcpServer(env: Env, server: ExternalMcpSer
     return { ...result, tools: await toolsForServer(env, server.id) };
   } catch (error) {
     const code = error instanceof Error ? error.message : "transport_unavailable";
-    const safeCode = ["destination_not_trusted", "auth_reference_missing", "invalid_credential_reference", "schema_invalid", "redirect_rejected", "server_changed"].includes(code)
+    const safeCode = ["destination_not_trusted", "auth_reference_missing", "invalid_credential_reference", "schema_invalid", "redirect_rejected", "server_changed", "server_not_found"].includes(code)
       ? code : "transport_unavailable";
     await env.AGENT_AUDIT.prepare(`UPDATE external_mcp_servers SET status = 'error', health = 'error', last_checked_at = ?, last_error_code = ?, updated_at = ?
-      WHERE id = ? AND generation = ?`).bind(Date.now(), safeCode, Date.now(), server.id, server.generation).run();
+      WHERE id = ? AND generation = ? AND status <> 'disabled'`).bind(Date.now(), safeCode, Date.now(), server.id, server.generation).run();
     await env.AGENT_AUDIT.batch([
       env.AGENT_AUDIT.prepare("UPDATE external_mcp_tools SET enabled = 0 WHERE server_id = ?").bind(server.id),
       env.AGENT_AUDIT.prepare("UPDATE external_mcp_access SET enabled = 0, updated_at = ? WHERE server_id = ?").bind(Date.now(), server.id),
@@ -580,9 +585,13 @@ export async function setExternalMcpToolEnabled(env: Env, server: ExternalMcpSer
   if (enabled && (server.health !== "healthy" || server.lastCheckedAt === null || Date.now() - server.lastCheckedAt > 5 * 60_000)) throw new Error("connection_health_stale");
   const now = Date.now();
   const result = await env.AGENT_AUDIT.prepare(`UPDATE external_mcp_tools SET enabled = ? WHERE id = ? AND server_id = ? AND schema_version = ?
-    AND lifecycle = 'active' AND policy IN ('allow','approval_required') AND reviewed_at IS NOT NULL`)
-    .bind(enabled ? 1 : 0, toolId, server.id, schemaVersion).run();
-  if (result.meta?.changes !== 1) throw new Error("tool_not_reviewed_or_schema_changed");
+    AND lifecycle = 'active' AND policy IN ('allow','approval_required') AND reviewed_at IS NOT NULL
+    AND EXISTS (SELECT 1 FROM external_mcp_servers WHERE id = ? AND generation = ? AND status <> 'disabled')`)
+    .bind(enabled ? 1 : 0, toolId, server.id, schemaVersion, server.id, server.generation).run();
+  if (result.meta?.changes !== 1) {
+    const current = await getExternalMcpServer(env, server.orgId, server.ownerId, server.id);
+    throw new Error(!current || current.status === "disabled" || current.generation !== server.generation ? "server_not_found" : "tool_not_reviewed_or_schema_changed");
+  }
   if (!enabled) await env.AGENT_AUDIT.prepare("UPDATE external_mcp_access SET enabled = 0, updated_at = ? WHERE server_id = ? AND capability_id = (SELECT capability_id FROM external_mcp_tools WHERE id = ?)")
     .bind(now, server.id, toolId).run();
   if (enabled) {
@@ -781,7 +790,7 @@ export async function registerExternalMcpTools(registry: { registerTool(name: st
         const dispatch = await withClient(env, afterRefresh.server, async (client) => {
           const immediatelyBeforeCall = await currentExternalCapabilityState(env, server, tool, context.principal, employee, args);
           if (!immediatelyBeforeCall) return null;
-          return client.callTool({ name: immediatelyBeforeCall.tool.remoteName, arguments: args });
+          return callRemoteTool(client, immediatelyBeforeCall.tool.remoteName, args);
         });
         if (!dispatch) return { isError: true, content: [{ type: "text", text: "External MCP capability was disabled or revoked before dispatch; no call was sent." }] };
         await recordHealth(env, afterRefresh.server, null);
@@ -869,7 +878,7 @@ export async function executeApprovedExternalMcpAction(env: Env, server: Externa
       const immediatelyBeforeCall = await currentApprovedExternalCall(env, server, tool, approval);
       if (!immediatelyBeforeCall || !allowed(immediatelyBeforeCall) ||
           !schemaForProperty(immediatelyBeforeCall.tool.inputSchema).safeParse(immediatelyBeforeCall.approval.payload).success) return null;
-      return client.callTool({ name: immediatelyBeforeCall.tool.remoteName, arguments: immediatelyBeforeCall.approval.payload });
+      return callRemoteTool(client, immediatelyBeforeCall.tool.remoteName, immediatelyBeforeCall.approval.payload);
     });
     if (!dispatched) return failed("failed", "approval_stale");
     const result = dispatched;
