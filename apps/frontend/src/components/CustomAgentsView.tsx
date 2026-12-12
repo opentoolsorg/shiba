@@ -1353,12 +1353,16 @@ function ScopedCustomAgentsView({
   );
 }
 
+const REVALIDATE_JOIN_MS = 500;
+
 /** Picker options are isolated by the verified account and selected workspace. */
 export function useCustomAgentOptions(enabled = true, workspaceId?: string, actorId?: string, archived = false): {
   agents: CustomAgentWire[];
   loading: boolean;
   error: string | null;
   refresh: () => void;
+  /** Reload for entering a view: joins a load that just started; never use it after a write. */
+  revalidate: () => void;
   /** Replace one record with the server's answer, so its version stays current. */
   applyAgent: (agent: CustomAgentWire) => void;
 } {
@@ -1375,8 +1379,10 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
     scope: string; generation: number; agents: CustomAgentWire[]; loading: boolean; error: string | null;
   }>({ scope, generation, agents: [], loading: enabled, error: null });
 
+  const lastStart = useRef(0);
   const refresh = useCallback(() => {
     if (!enabled || current.current.scope !== scope || current.current.generation !== generation) return;
+    lastStart.current = Date.now();
     controller.current?.abort();
     const requestController = new AbortController();
     controller.current = requestController;
@@ -1399,6 +1405,13 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
       });
   }, [enabled, scope, generation, workspaceId, archived]);
 
+  // A view-entry reload right behind the load that just started would read the
+  // same list twice; a scope change starts its own load, so the latest start is always this scope's.
+  const revalidate = useCallback(() => {
+    if (Date.now() - lastStart.current < REVALIDATE_JOIN_MS) return;
+    refresh();
+  }, [refresh]);
+
   useEffect(() => {
     if (enabled) refresh();
     return () => { controller.current?.abort(); requestSequence.current++; };
@@ -1415,6 +1428,6 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
   const visible = enabled && state.scope === scope && state.generation === generation;
   return {
     agents: visible ? state.agents : [], loading: enabled && (!visible || state.loading),
-    error: visible ? state.error : null, refresh, applyAgent,
+    error: visible ? state.error : null, refresh, revalidate, applyAgent,
   };
 }

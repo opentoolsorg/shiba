@@ -135,10 +135,12 @@ import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
 import { lazyView } from "./lazy-view";
 import {
+  clearSharedGets,
   codingModelOptions,
   fetchSharedGet,
   readyConnectionOptions,
   type SetupStatus,
+  sharedGetGeneration,
   useAgentsDirectory,
   useModelConfig,
 } from "./live-status";
@@ -316,7 +318,7 @@ function useRetainedRuns(
     let url = runsListUrl(sessionId, sessionScoped, fullDetail);
     const load = async () => {
       try {
-        let response = await fetch(url);
+        let response = await fetchSharedGet(url, undefined, { generation: sharedGetGeneration("refresh", refreshToken) });
         // Backends without session-scoped runs answer 404/405; fall back to the
         // unscoped list rather than leaving the registry empty. A 404 JSON
         // {error:"Session not found."} is different — the session itself is
@@ -337,7 +339,7 @@ function useRetainedRuns(
           if (cancelled) return;
           sessionScoped = false;
           url = runsListUrl(sessionId, false, fullDetail);
-          response = await fetch(url);
+          response = await fetchSharedGet(url, undefined, { generation: sharedGetGeneration("refresh", refreshToken) });
         }
         if (!response.ok) throw new Error(`Runs request failed: ${response.status}`);
         const body = (await response.json()) as { runs?: RetainedRun[] };
@@ -386,7 +388,7 @@ function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrinci
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      return fetchSharedGet("/api/agents")
+      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken) })
         .then(async (response) => {
           if (!response.ok) {
             throw new Error(`Agents request failed: ${response.status}`);
@@ -1792,6 +1794,7 @@ export function App(): React.JSX.Element {
   const {
     agents: customAgentRecords,
     refresh: refreshCustomAgents,
+    revalidate: revalidateCustomAgents,
     applyAgent: applyCustomAgentRecord,
     loading: customAgentsLoading,
     error: customAgentsError,
@@ -1953,7 +1956,7 @@ export function App(): React.JSX.Element {
     }
     let cancelled = false;
     const read = (path: string) =>
-      fetch(path, { credentials: "same-origin", cache: "no-store" }).then((response) => {
+      fetchSharedGet(path, undefined, { generation: sharedGetGeneration("provider", providerReadinessRevision) }).then((response) => {
         if (!response.ok) throw new Error(`${path} answered ${response.status}`);
         return response.json() as Promise<unknown>;
       });
@@ -2303,6 +2306,7 @@ export function App(): React.JSX.Element {
     setAutomationDraft(null);
     setWebSessions([]);
     setSessionRegistryOwner(null);
+    clearSharedGets();
     setOrchestratorName(null);
     setAuthMode(null);
     setIdentityIssue("signin");
@@ -2328,6 +2332,7 @@ export function App(): React.JSX.Element {
           // SDK chat and private third-party widgets own independent caches.
           // A new document clears all of them before another account can render.
           flushDraft();
+          clearSharedGets();
           setSavedLibraryActor(null);
           setOrchestratorName(null);
           setIdentityIssue(null);
@@ -2693,7 +2698,7 @@ export function App(): React.JSX.Element {
         const refreshQuery = scopeQuery
           ? `${scopeQuery}&refresh=${refreshToken}`
           : `?refresh=${refreshToken}`;
-        const response = await fetch(`/api/tasks${refreshQuery}`);
+        const response = await fetchSharedGet(`/api/tasks${refreshQuery}`);
         const body = (await response.json().catch(() => ({}))) as {
           tasks?: TaskHistoryItem[];
           error?: string;
@@ -2738,8 +2743,9 @@ export function App(): React.JSX.Element {
         event.kind.startsWith("run.") ||
         event.kind.startsWith("approval.") ||
         event.kind.startsWith("ask_user.")
-      )
+      ) {
         refreshRuns();
+      }
     },
     onReconnect: refreshRuns,
   });
@@ -3999,13 +4005,13 @@ export function App(): React.JSX.Element {
   // returns to the composer so the pickers never serve a stale snapshot.
   // Depend on the stable reload callbacks: the hook results are new objects every render, which looped.
   const reloadModelConfig = modelConfig.reload;
-  const reloadAgentsDirectory = agentsDirectory.reload;
+  const revalidateAgentsDirectory = agentsDirectory.revalidate;
   useEffect(() => {
-    if (mainView === "threads") {
-      reloadModelConfig();
-      reloadAgentsDirectory();
-    }
-  }, [mainView, reloadModelConfig, reloadAgentsDirectory]);
+    if (mainView === "threads") reloadModelConfig();
+  }, [mainView, reloadModelConfig]);
+  useEffect(() => {
+    if (mainView === "threads") revalidateAgentsDirectory();
+  }, [mainView, revalidateAgentsDirectory]);
   // Custom endpoints carry their own default models into the composer
   // suggestions; the list is small and the response never holds keys. Its own
   // effect (not the one above, which also re-runs whenever refreshCustomAgents
@@ -4045,8 +4051,8 @@ export function App(): React.JSX.Element {
       mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
-      refreshCustomAgents();
-  }, [mainView, refreshCustomAgents]);
+      revalidateCustomAgents();
+  }, [mainView, revalidateCustomAgents]);
 
   const repoSuggestions = useMemo(() => {
     const merged = [...savedRepos, ...allRuns.map((run) => run.repoUrl)];
