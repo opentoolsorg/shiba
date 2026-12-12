@@ -16,6 +16,7 @@ import { saveSlackCommandReplyDestination } from "./slack-command-reply.js";
 import { buildSlackCommandScope, buildSlackRunPayload, resolveSlackHarness, slackWorkspaceTarget } from "./slack-thread.js";
 import { slackTransport } from "./channels/slack/index.js";
 import { log } from "./obs/log.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 
 export const SLACK_COMMAND_PATH = "/api/slack/command";
 export const SLASH_COMMAND = "/shiba";
@@ -102,9 +103,8 @@ async function respondToCommand(
     await respond(responseUrl, body);
     return;
   }
-  const response = await fetch(responseUrl, {
+  const response = await fetchNoRedirect(fetch, responseUrl, {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });

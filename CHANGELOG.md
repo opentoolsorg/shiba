@@ -115,6 +115,7 @@ How to use this file:
 - The dashboard no longer sends every stored-approval and Needs you read twice on
   load, refresh and workspace switch, halving the orchestrator reads behind each.
 - Cloud sandbox containers now default to `standard-3` so the current multi-harness image can unpack within the instance disk with documented runtime headroom.
+- Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
