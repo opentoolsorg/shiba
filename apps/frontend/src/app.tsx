@@ -155,7 +155,7 @@ import { useLocalRunTarget } from "./local-run-target";
 import { startDashboardObservability } from "./observability";
 import type { OnboardingDraftRef, SelectedOnboardingDraft } from "./onboarding-draft";
 import { deriveFirstRunStep, employeeChosenPatch, firstTaskSentPatch, inviteCardSeen, isTakeoverStep, markInviteCardSeen, modelSkippedPatch } from "./first-run-flow";
-import { shouldOpenJourney } from "./onboarding-journey";
+import { opensFirstRunHere, shouldOpenJourney } from "./onboarding-journey";
 import { enableChecklist, markChecklistDone, orderChecklistItems, type ChecklistItemId } from "./onboarding-checklist";
 import {
   type FirstRunProgressUpdate,
@@ -265,6 +265,9 @@ const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDr
 const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
 
 const ORCHESTRATOR_AGENT = "work-orchestrator";
+
+/** How long the first-run hand-off waits for the new thread before pointing at the sidebar instead. */
+const FIRST_RUN_HANDOFF_TIMEOUT_MS = 20_000;
 
 // Guard for single-key shortcuts: never fire while the user is typing.
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -2252,7 +2255,7 @@ export function App(): React.JSX.Element {
             progress.activatedAt === null &&
             progress.dismissedAt === null &&
             !returningWorkRef.current;
-          if (navigation === currentNavigation.current && navigation.view === "threads") {
+          if (navigation === currentNavigation.current && opensFirstRunHere(navigation.view)) {
             journeyAutoOpened.current = show;
             setShowFirstRun(show);
           }
@@ -2261,7 +2264,7 @@ export function App(): React.JSX.Element {
       .catch(() => {
         if (!cancelled) {
           setFirstRunProgress(null);
-          if (navigation === currentNavigation.current && navigation.view === "threads") {
+          if (navigation === currentNavigation.current && opensFirstRunHere(navigation.view)) {
             setShowFirstRun(true);
           }
         }
@@ -4802,14 +4805,59 @@ export function App(): React.JSX.Element {
       firstRunTakeoverShown.current = true;
       return;
     }
-    if (!firstRunTakeoverShown.current) {
-      setShowFirstRun(false);
-      return;
-    }
+    // A reload on steps 3 and 4 has no takeover on screen; the resume effect
+    // below lands the person in the employee's thread instead of closing here.
+    if (!firstRunTakeoverShown.current) return;
     if (!firstRunEmployee || firstRunHandoff.current) return;
     firstRunHandoff.current = true;
     firstRunTakeoverShown.current = false;
-    void handleStartAgentThread(firstRunEmployee)
+    // A stalled thread request must end in the sidebar route, not a setup screen
+    // that never leaves. The employee and its first task are already saved.
+    let stalled: number | undefined;
+    const stall = new Promise<never>((_, reject) => {
+      stalled = window.setTimeout(
+        () => reject(new Error("Creating the thread is taking too long.")),
+        FIRST_RUN_HANDOFF_TIMEOUT_MS,
+      );
+    });
+    void Promise.race([handleStartAgentThread(firstRunEmployee), stall])
+      .catch((error: unknown) =>
+        setNotice(
+          `${firstRunEmployee.config.name} is ready. Start a thread from its sidebar row. ${error instanceof Error ? error.message : ""}`.trim(),
+        ),
+      )
+      .finally(() => {
+        window.clearTimeout(stalled);
+        firstRunHandoff.current = false;
+        setShowFirstRun(false);
+      });
+  }, [
+    showFirstRun,
+    teamWorkspaceId,
+    privateDataEnabled,
+    firstRunStep,
+    firstRunEmployee,
+    handleStartAgentThread,
+  ]);
+  // Resuming at steps 3 or 4: open the employee's newest thread so the guide has
+  // somewhere to show. A stalled thread list falls through to creating one, and a
+  // failure still closes setup with the sidebar as the route in.
+  const firstRunResumeFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!showFirstRun || teamWorkspaceId || !firstRunEmployee) return;
+    if (isTakeoverStep(firstRunStep) || firstRunStep === "done" || firstRunInEmployeeThread) return;
+    // Wait for the thread list so an existing thread is reopened, never duplicated.
+    if (!sessionsLoaded || threadsLoading || firstRunHandoff.current) return;
+    if (firstRunResumeFor.current === firstRunEmployee.id) return;
+    firstRunResumeFor.current = firstRunEmployee.id;
+    firstRunHandoff.current = true;
+    const latest = visibleWebSessions
+      .filter((session) => threadAgentId(session) === firstRunEmployee.id)
+      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const opening = latest
+      ? handleSelectSession(latest.id, "bot")
+      : handleStartAgentThread(firstRunEmployee);
+    void Promise.resolve(opening)
       .catch((error: unknown) =>
         setNotice(
           `${firstRunEmployee.config.name} is ready. Start a thread from its sidebar row. ${error instanceof Error ? error.message : ""}`.trim(),
@@ -4822,9 +4870,13 @@ export function App(): React.JSX.Element {
   }, [
     showFirstRun,
     teamWorkspaceId,
-    privateDataEnabled,
-    firstRunStep,
     firstRunEmployee,
+    firstRunStep,
+    firstRunInEmployeeThread,
+    sessionsLoaded,
+    threadsLoading,
+    visibleWebSessions,
+    handleSelectSession,
     handleStartAgentThread,
   ]);
   // The first message sent to the employee is the first task's goal. Employee

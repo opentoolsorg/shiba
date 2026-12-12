@@ -293,6 +293,28 @@ version lineage. A recurrence has an owner, cadence, scope, budget, stop
 conditions, failure/retry policy and an off switch. It cannot silently turn a
 draft-only goal into permission to publish or expand access.
 
+### First run
+
+A new account reaches a working conversation through one flow, in the dashboard
+and in the desktop app: pick a role for the first employee, connect a model
+when none is ready, send a first task in that employee's real thread, then
+approve the work and see the result. The setup screens end at the chat; approval
+and the result stay on the task card and in the thread, and the flow never
+approves work for the person.
+
+Progress is an account record (`/api/onboarding/progress`), not browser
+storage, so a reload or a second device resumes at the same step. "Skip setup"
+writes a dismissal to that record and unlocks the sidebar checklist; it never
+sets the activation marker, which only a human-accepted deliverable records.
+The flow opens by itself only on the chat and employees landings for an account
+that has no settled work, no dismissal and no recorded deliverable, and it never
+covers Settings.
+
+Without a model the chat composer says why sending is blocked and offers the
+connect dialog, so a skipped model step does not leave a dead end. When the
+thread list or a progress request is slow, the flow fails into a retry or the
+employee's sidebar row instead of waiting forever.
+
 ## Role-specific end-to-end acceptance
 
 The roles below are product responsibilities. They are not aliases for the
