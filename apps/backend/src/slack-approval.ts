@@ -26,6 +26,7 @@ import { answerSlackUiBlock, type SlackUiPayload } from "./slack-ui-blocks.js";
 import { log } from "./obs/log.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
 import { deliverSlackThreadReply, SEND_SLACK_REPLY_ACTION, sendReviewedSlackReply } from "./slack-reply-review.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 export { isApprover, parseApproverAllowlist };
 
 export const SLACK_INTERACT_PATH = "/api/slack/interact";
@@ -510,9 +511,8 @@ async function respondEphemeral(
   }
   // Callback failure must not fail the already-acknowledged interaction.
   try {
-    await fetch(responseUrl, {
+    await fetchNoRedirect(fetch, responseUrl, {
       method: "POST",
-      redirect: "error",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text }),
     });
@@ -558,9 +558,8 @@ async function replaceCardWithDecision(
     await replaceCard(interaction.responseUrl, body);
     return;
   }
-  const response = await fetch(interaction.responseUrl, {
+  const response = await fetchNoRedirect(fetch, interaction.responseUrl, {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -682,7 +681,7 @@ export async function handleSlackInteract(
         if (text === null) return;
         const body = { replace_original: true, text, blocks: [{ type: "section", text: { type: "plain_text", text } }] };
         if (deps.replaceCard) await deps.replaceCard(interaction.responseUrl, body);
-        else await fetch(interaction.responseUrl, { method: "POST", redirect: "error", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        else await fetchNoRedirect(fetch, interaction.responseUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       } catch (error) {
         await respondEphemeral(interaction.responseUrl, error instanceof Error ? error.message : "Question answer could not be recorded.", deps.respond);
       }

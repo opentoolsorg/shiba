@@ -23,6 +23,7 @@ import { getCollaborationHandoff } from "./collaboration-store.js";
 import { isCollaborationRunBound } from "./collaboration-live-routes.js";
 import { signInternalRequest } from "./edge-identity.js";
 import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 
 export interface SlackCoworkerPrivateStatusPreview {
   previewId: string;
@@ -548,9 +549,8 @@ export async function tickSlackCoworkerPrivateStatus(
         throw new Error("installation_changed");
       const { token } = await readSlackInstallationCredential(env, installation),
         http = deps.fetch ?? fetch;
-      const auth = await http("https://slack.com/api/auth.test", {
+      const auth = await fetchNoRedirect(http, "https://slack.com/api/auth.test", {
         method: "POST",
-        redirect: "error",
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(8_000),
       });
@@ -623,9 +623,8 @@ export async function tickSlackCoworkerPrivateStatus(
       if (!final || !configured(env) || Date.now() >= row.expires_at)
         throw new Error("source_changed");
       dispatched = true;
-      const response = await http("https://slack.com/api/chat.postEphemeral", {
+      const response = await fetchNoRedirect(http, "https://slack.com/api/chat.postEphemeral", {
         method: "POST",
-        redirect: "error",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json; charset=utf-8",
