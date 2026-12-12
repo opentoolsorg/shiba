@@ -21,7 +21,7 @@ const executablePath = process.env.VERIFY_BROWSER_EXECUTABLE_PATH || undefined;
 mkdirSync(outDir, { recursive: true });
 rmSync(profileDir, { recursive: true, force: true });
 
-const evidence = { feature: "chrome-sidepanel-real-browser", base, extensionId, executablePath: executablePath || "playwright-chromium", checks: [], screenshots: [], limitations: [] };
+const evidence = { feature: "chrome-sidepanel-real-browser", base, extensionId, executablePath: executablePath || "playwright-chromium", checks: [], screenshots: [], limitations: [], workspace: null as { url: string; text: string } | null };
 function check(name, detail = true) {
   evidence.checks.push({ name, passed: detail === true, detail });
   if (detail !== true) throw new Error(`${name}: ${detail}`);
@@ -87,11 +87,86 @@ try {
   const chromeApi = await dashboard.evaluate(() => Boolean(globalThis.chrome?.runtime?.sendMessage));
   check("dashboard sees externally connectable Chrome runtime", chromeApi ? true : "chrome.runtime.sendMessage unavailable");
 
+  const workspacePanel = await context.newPage();
+  // Configured through the panel's own address field, before any storage write from this harness.
+  await workspacePanel.setViewportSize({ width: 460, height: 900 });
+  await workspacePanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await workspacePanel.locator("#origin").fill(base);
+  await workspacePanel.getByRole("button", { name: "Use this address" }).click();
+  await workspacePanel.getByRole("button", { name: "Confirm address" }).click();
+  const workspaceFrame = await (async () => {
+    const deadline = Date.now() + 30_000;
+    for (;;) {
+      const frame = workspacePanel.frames().find((candidate) => candidate.url().startsWith(`${base}/threads/`));
+      if (frame) return frame;
+      if (Date.now() > deadline) return null;
+      await workspacePanel.waitForTimeout(100);
+    }
+  })();
+  check("side panel frames the dashboard on its own threads route", workspaceFrame ? true : workspacePanel.frames().map((frame) => frame.url()).join(", "));
+  if (workspaceFrame) {
+    const session = await workspaceFrame.evaluate(async () => {
+      const response = await fetch("/api/whoami", { cache: "no-store" });
+      return { status: response.status, body: (await response.text()).slice(0, 200) };
+    });
+    check("workspace frame carries the browser's signed-in session", session.status === 200 ? true : JSON.stringify(session));
+    const shell = await (async () => {
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const rendered = await workspaceFrame.evaluate(() => ({
+          rail: document.querySelector('nav[aria-label="Workspace areas"]') !== null,
+          text: (document.body?.textContent ?? "").slice(0, 400),
+        })).catch(() => null);
+        if (rendered?.rail) return rendered;
+        if (Date.now() > deadline) return rendered;
+        await workspacePanel.waitForTimeout(250);
+      }
+    })();
+    check("workspace frame renders the dashboard's own navigation rail", shell?.rail === true ? true : JSON.stringify(shell).slice(0, 300));
+    check("workspace frame is not a sign-in form", /sign in|sign-in required/i.test(shell?.text ?? "") ? shell?.text.slice(0, 300) : Boolean(shell?.text?.trim()));
+    evidence.workspace = { url: workspaceFrame.url(), text: shell?.text ?? "" };
+  }
+  await shot(workspacePanel, "05-workspace-panel");
+  const invalidAddresses = await workspacePanel.evaluate(async (origin) => {
+    const results = [];
+    for (const invalid of [`${origin}/threads/`, `${origin}?next=1`, "https://user@shiba.example.test", "http://shiba.example.test"]) {
+      const result = await chrome.runtime.sendMessage({ type: "shiba.panel.configure", origin: invalid });
+      const stored = await chrome.storage.local.get("dashboardOrigin");
+      const state = await chrome.runtime.sendMessage({ type: "shiba.panel.state" });
+      results.push(result?.ok === false && stored.dashboardOrigin === origin && state?.origin === origin);
+    }
+    return results;
+  }, base);
+  check("background refuses invalid configure messages without changing memory or storage", invalidAddresses.every(Boolean));
+
+  await workspacePanel.getByRole("button", { name: "Change address" }).click();
+  await workspacePanel.getByLabel("Shiba address").fill(fixtureOrigin);
+  await workspacePanel.getByRole("button", { name: "Use this address" }).click();
+  const confirmation = workspacePanel.getByRole("dialog", { name: "Open this workspace?" });
+  check("confirmation names the new address", (await confirmation.locator("#confirm-address").textContent()) === fixtureOrigin);
+  await shot(workspacePanel, "06-confirm-address");
+  check("proposed address is not loaded before confirmation", (await workspacePanel.locator("#workspace").getAttribute("src")) === `${base}/threads/`);
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  check("cancel leaves the configured address intact", (await workspacePanel.evaluate(async () => (await chrome.storage.local.get("dashboardOrigin")).dashboardOrigin)) === base);
+  await workspacePanel.getByRole("button", { name: "Use this address" }).click();
+  await confirmation.getByRole("button", { name: "Confirm address" }).click();
+  await workspacePanel.waitForFunction((origin) => document.querySelector("#workspace")?.getAttribute("src") === `${origin}/threads/`, fixtureOrigin);
+  check("confirmed address replaces the workspace");
+  await workspacePanel.getByRole("button", { name: "Clear workspace" }).click();
+  await workspacePanel.getByLabel("Shiba address").waitFor();
+  check("clear restores setup, unloads the frame, and removes the stored address",
+    (await workspacePanel.locator("#workspace").isHidden()) &&
+    (await workspacePanel.locator("#workspace").getAttribute("src")) === "about:blank" &&
+    (await workspacePanel.evaluate(async () => (await chrome.storage.local.get("dashboardOrigin")).dashboardOrigin)) === undefined);
+  await shot(workspacePanel, "07-cleared-workspace");
+  await workspacePanel.close();
+
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/panel.html`);
   await panel.evaluate(async (origin) => chrome.storage.local.set({ dashboardOrigin: origin }), base);
   await panel.close();
   check("extension dashboard origin pinned for loopback verification");
+
   const connectProbe = await dashboard.evaluate(async (id) => new Promise((resolve) => {
     chrome.runtime.sendMessage(id, { version: 1, type: "shiba.connect", backendStopped: false }, (response) => {
       resolve({ response, lastError: chrome.runtime.lastError?.message ?? null });
@@ -158,6 +233,32 @@ try {
   const passwordRefused = password.status === 400 && /never interacts with password/i.test(password.body.error ?? "");
   check("password field automation refused before transport", passwordRefused ? true : JSON.stringify({ status: password.status, body: password.body }).slice(0, 300));
 
+  const resetPanel = await context.newPage();
+  await resetPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await resetPanel.getByRole("button", { name: "Clear workspace" }).click();
+  await resetPanel.getByLabel("Shiba address").waitFor();
+  const approvalKey = `host:${base}:${new URL(targetUrl).host}`;
+  check("clear removes the previously granted host approval from storage",
+    await resetPanel.evaluate(async (key) => {
+      const { hostApprovals } = await chrome.storage.local.get("hostApprovals");
+      return !Object.hasOwn(hostApprovals ?? {}, key);
+    }, approvalKey));
+  await resetPanel.getByLabel("Shiba address").fill(base);
+  await resetPanel.getByRole("button", { name: "Use this address" }).click();
+  await resetPanel.getByRole("button", { name: "Confirm address" }).click();
+  await resetPanel.getByRole("button", { name: "Clear workspace" }).waitFor();
+  const freshHostApproval = context.waitForEvent("page", {
+    predicate: (page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`),
+    timeout: 15_000,
+  });
+  const reopened = sendCommand({ action: "open", url: targetUrl });
+  const freshPrompt = await Promise.race([freshHostApproval, reopened.then(() => null)]);
+  check("reconnecting the cleared workspace requires fresh approval for a previously approved host",
+    freshPrompt ? true : "the browser command finished before an approval tab appeared");
+  await freshPrompt?.getByRole("button", { name: "Approve this exact host" }).click();
+  check("the previously approved host opens again only after fresh approval", (await reopened).body.result?.ok === true);
+  await resetPanel.close();
+
   const revocationPanel = await context.newPage();
   await revocationPanel.goto(`chrome-extension://${extensionId}/panel.html`);
   const revoke = revocationPanel.getByRole("button", { name: "Revoke" });
@@ -177,6 +278,23 @@ try {
   const denied = await deniedPromise;
   check("denial completes the original command as denied", denied.body.result?.ok === false && denied.body.result.approval === "denied" ? true : JSON.stringify(denied.body).slice(0, 300));
   check("approval tab closes after denial", context.pages().some((page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`)) ? "approval tab remained open" : true);
+
+  const clearApproval = context.waitForEvent("page", {
+    predicate: (page) => page.url().startsWith(`chrome-extension://${extensionId}/approval.html`),
+    timeout: 15_000,
+  });
+  const clearedPromise = sendCommand({ action: "open", url: targetUrl });
+  const clearApprovalPage = await clearApproval;
+  const clearPanel = await context.newPage();
+  await clearPanel.goto(`chrome-extension://${extensionId}/panel.html`);
+  await clearPanel.getByRole("button", { name: "Clear workspace" }).click();
+  const cleared = await clearedPromise;
+  check("clearing the workspace cancels its pending approval", cleared.body.result?.ok === false && clearApprovalPage.isClosed());
+  await clearPanel.getByLabel("Shiba address").fill(base);
+  await clearPanel.getByRole("button", { name: "Use this address" }).click();
+  await clearPanel.getByRole("button", { name: "Confirm address" }).click();
+  await clearPanel.getByRole("button", { name: "Clear workspace" }).waitFor();
+  await clearPanel.close();
 
   const stoppedPromise = sendCommand({ action: "open", url: targetUrl });
   const stopApprovalDeadline = Date.now() + 15_000;
