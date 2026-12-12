@@ -36,7 +36,7 @@ type ExternalMessage = {
 type InternalMessage =
   | { type: "shiba.host.approve" | "shiba.host.deny" | "shiba.host.revoke"; host: string }
   | { type: "shiba.panel.configure"; origin: string }
-  | { type: "shiba.stop" | "shiba.panel.state" };
+  | { type: "shiba.stop" | "shiba.panel.state" | "shiba.panel.clear" };
 
 const state: State = { dashboardOrigin: null, hostApprovals: {}, hostDenials: {}, groupId: null, tabIds: new Map(), stoppedAt: 0, reconnectNonce: null, activeReconnectNonce: null };
 const DASHBOARD_ORIGIN = "dashboardOrigin";
@@ -45,6 +45,8 @@ const STOPPED_AT = "stoppedAt";
 const OWNED_TABS = "ownedTabs";
 const GROUP_ID = "groupId";
 const panelPorts = new Set<chrome.runtime.Port>();
+let workspaceRevision = 0;
+const approvalRevisions = new Map<number, number>();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "shiba.panel" || port.sender.id !== chrome.runtime.id) return;
@@ -75,7 +77,6 @@ async function load() {
   state.groupId = Number.isInteger(stored[GROUP_ID]) ? stored[GROUP_ID] as number : null;
   if (!state.dashboardOrigin) await closeOwnedTabs();
 }
-async function saveDashboardOrigin() { await chrome.storage.local.set({ [DASHBOARD_ORIGIN]: state.dashboardOrigin }); }
 async function saveStoppedAt() {
   if (state.stoppedAt) await chrome.storage.local.set({ [STOPPED_AT]: state.stoppedAt });
   else await chrome.storage.local.remove(STOPPED_AT);
@@ -93,7 +94,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes[DASHBOARD_ORIGIN]) {
     const next = (changes[DASHBOARD_ORIGIN].newValue as State["dashboardOrigin"]) ?? null;
-    if (next !== state.dashboardOrigin) { state.dashboardOrigin = next; void closeOwnedTabs(); }
+    void changeDashboardOrigin(next);
   }
   if (changes[HOST_APPROVALS]) state.hostApprovals = (changes[HOST_APPROVALS].newValue as State["hostApprovals"] | undefined) ?? {};
   if (changes[STOPPED_AT]) state.stoppedAt = (changes[STOPPED_AT].newValue as State["stoppedAt"] | undefined) ?? 0;
@@ -105,6 +106,15 @@ function approvalSender(senderUrl: string | undefined) {
     const sender = new URL(senderUrl ?? "");
     return sender.origin === approval.origin && sender.pathname === approval.pathname;
   } catch { return false; }
+}
+
+async function changeDashboardOrigin(origin: string | null) {
+  if (origin === state.dashboardOrigin) return;
+  state.dashboardOrigin = origin;
+  workspaceRevision++;
+  state.reconnectNonce = null;
+  state.activeReconnectNonce = null;
+  await closeOwnedTabs();
 }
 
 function commandError(command: BrowserCommand, error: string) {
@@ -142,8 +152,12 @@ async function group() {
   }
   return null;
 }
-async function openTab(url: string, session: string) {
+async function openTab(url: string, session: string, revision: number) {
   const created = await chrome.tabs.create({ url, active: true });
+  if (revision !== workspaceRevision) {
+    await chrome.tabs.remove(created.id).catch(() => undefined);
+    throw new Error("The workspace address changed before Chrome could act.");
+  }
   state.tabIds.set(created.id, session);
   const existing = await group();
   state.groupId = existing ? await chrome.tabs.group({ groupId: existing.id, tabIds: [created.id] }) : await chrome.tabs.group({ tabIds: [created.id] });
@@ -165,15 +179,17 @@ function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitApproval(url: URL, expiresAt: number): Promise<{ approval?: "stopped" | "denied" | "required" }> {
+async function waitApproval(url: URL, expiresAt: number, revision: number): Promise<{ approval?: "stopped" | "denied" | "required" }> {
   const host = exactHost(url);
   if (hostApproved(url)) return {};
   const key = approvalKey(state.dashboardOrigin, host);
   const askedAt = Date.now();
   const approvalTab = await chrome.tabs.create({ url: chrome.runtime.getURL(`approval.html?host=${encodeURIComponent(host)}`) });
+  approvalRevisions.set(approvalTab.id, revision);
   try {
     const deadline = Math.min(expiresAt ?? Number.POSITIVE_INFINITY, askedAt + 120_000);
     while (Date.now() < deadline) {
+      if (revision !== workspaceRevision) return { approval: "denied" };
       if (state.stoppedAt) return { approval: "stopped" };
       if (hostApproved(url)) return {};
       if ((state.hostDenials[key] ?? 0) >= askedAt) {
@@ -185,6 +201,7 @@ async function waitApproval(url: URL, expiresAt: number): Promise<{ approval?: "
     }
     return { approval: "required" };
   } finally {
+    approvalRevisions.delete(approvalTab.id);
     if (approvalTab?.id !== undefined) await chrome.tabs.remove(approvalTab.id).catch(() => undefined);
   }
 }
@@ -247,6 +264,7 @@ function normalizeResult(result: ActionResult, action: BrowserAction) {
 
 async function execute(command: BrowserCommand): Promise<ActionResult> {
   const input = command.input;
+  const revision = workspaceRevision;
   try {
     if (input.action === "stop") {
       await setStopped();
@@ -257,13 +275,14 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     if (state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
     if (url) {
-      const approval = await waitApproval(url, command.expiresAt);
+      const approval = await waitApproval(url, command.expiresAt, revision);
       if (approval.approval === "stopped" || state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
       if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(url)}.` };
       if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(url)}.` };
       if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
       if (state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
-      const created = await openTab(url.href, command.session);
+      if (revision !== workspaceRevision) return { ok: false, action: input.action, error: "The workspace address changed before Chrome could act." };
+      const created = await openTab(url.href, command.session, revision);
       return { ok: true, action: input.action, url: url.href, tabId: created.id, title: created.title ?? "" };
     }
     let target = null;
@@ -277,8 +296,9 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     target = await ownTab(target.id, command.session);
     const current = parsePageUrl(target?.url ?? "");
     if (!current) return { ok: false, action: input.action, error: "The active owned tab is not on a supported HTTP or HTTPS page." };
+    if (revision !== workspaceRevision) return { ok: false, action: input.action, error: "The workspace address changed before Chrome could act." };
     if (!hostApproved(current)) {
-      const approval = await waitApproval(current, command.expiresAt);
+      const approval = await waitApproval(current, command.expiresAt, revision);
       if (approval.approval === "stopped" || state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
       if (approval.approval === "denied") return { ok: false, action: input.action, approval: "denied", error: `Exact host approval was denied for ${exactHost(current)}.` };
       if (approval.approval) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(current)}.` };
@@ -289,6 +309,7 @@ async function execute(command: BrowserCommand): Promise<ActionResult> {
     if (!hostApproved(beforeAct)) return { ok: false, action: input.action, approval: "required", error: `Exact host approval is required for ${exactHost(beforeAct)}.` };
     if (command.expiresAt <= Date.now()) return { ok: false, action: input.action, error: "The command expired before Chrome could run it." };
     if (state.stoppedAt) return { ok: false, action: input.action, error: "The person stopped this Chrome browser session." };
+    if (revision !== workspaceRevision) return { ok: false, action: input.action, error: "The workspace address changed before Chrome could act." };
     return await executeInTab((target as chrome.tabs.IdentifiedTab).id, input, beforeAct.host);
   } catch (error) {
     return { ok: false, action: input.action, error: error instanceof Error ? error.message : "Chrome browser action failed." };
@@ -313,7 +334,7 @@ chrome.runtime.onMessageExternal.addListener(((message: ExternalMessage | null, 
       return;
     }
     if (message.type === "shiba.resumed") {
-      if (!panelPorts.size || message.reconnectNonce !== state.activeReconnectNonce) {
+      if (!panelPorts.size || !state.activeReconnectNonce || message.reconnectNonce !== state.activeReconnectNonce) {
         sendResponse({ ok: false, error: "A live panel reconnect is required." });
         return;
       }
@@ -347,16 +368,18 @@ chrome.runtime.onMessage.addListener(((message: InternalMessage | null, sender, 
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null) return false;
   void (async () => {
     await loaded;
-    if (message.type === "shiba.host.approve") {
-      if (!state.dashboardOrigin || !approvalSender(sender.url)) throw new Error("Invalid approval sender.");
+    if (message.type === "shiba.host.approve" || message.type === "shiba.host.deny") {
+      const tabId = sender.tab?.id;
+      if (!state.dashboardOrigin || !approvalSender(sender.url) || tabId === undefined || approvalRevisions.get(tabId) !== workspaceRevision) {
+        throw new Error("Invalid approval sender.");
+      }
+      if (message.type === "shiba.host.deny") {
+        state.hostDenials[approvalKey(state.dashboardOrigin, message.host)] = Date.now();
+        sendResponse({ ok: true });
+        return;
+      }
       state.hostApprovals[approvalKey(state.dashboardOrigin, message.host)] = true;
       await saveHostApprovals();
-      sendResponse({ ok: true });
-      return;
-    }
-    if (message.type === "shiba.host.deny") {
-      if (!state.dashboardOrigin || !approvalSender(sender.url)) throw new Error("Invalid approval sender.");
-      state.hostDenials[approvalKey(state.dashboardOrigin, message.host)] = Date.now();
       sendResponse({ ok: true });
       return;
     }
@@ -371,11 +394,17 @@ chrome.runtime.onMessage.addListener(((message: InternalMessage | null, sender, 
       sendResponse({ ok: true });
       return;
     }
-    if (message.type === "shiba.panel.configure") {
-      const configured = normalizeDashboardOrigin(message.origin);
-      if (!configured.ok) throw new Error("Unsupported Shiba address.");
-      state.dashboardOrigin = configured.origin;
-      await saveDashboardOrigin();
+    if (message.type === "shiba.panel.configure" || message.type === "shiba.panel.clear") {
+      if (message.type === "shiba.panel.configure") {
+        const configured = normalizeDashboardOrigin(message.origin);
+        if (!configured.ok) throw new Error("Unsupported Shiba address.");
+        await Promise.all([
+          changeDashboardOrigin(configured.origin),
+          chrome.storage.local.set({ [DASHBOARD_ORIGIN]: configured.origin }),
+        ]);
+      } else {
+        await Promise.all([changeDashboardOrigin(null), chrome.storage.local.remove(DASHBOARD_ORIGIN)]);
+      }
       sendResponse({ ok: true });
       return;
     }

@@ -224,6 +224,12 @@ which accepts an origin only (https, or http on loopback) and refuses a path,
 query, fragment or embedded credentials. The background worker validates the
 same message again before persisting it.
 
+The panel displays the full new origin and asks for confirmation before loading
+it or changing the browser bridge's origin. **Clear workspace** removes the
+saved origin, unloads the frame and returns to setup. Clearing or switching
+origins disconnects the previous origin and cancels its pending browser
+approval prompts; saved approvals remain scoped to their original origin.
+
 Framing works without a cookie change because Chrome exempts an extension page
 that holds host permission for a site from third-party `SameSite` treatment, so
 the frame receives this profile's ordinary Shiba session. The extension never

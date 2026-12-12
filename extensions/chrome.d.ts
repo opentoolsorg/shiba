@@ -7,6 +7,7 @@ declare namespace chrome {
     interface MessageSender {
       id?: string;
       url?: string;
+      tab?: tabs.Tab;
     }
 
     interface Port {

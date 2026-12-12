@@ -1,12 +1,18 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shiba</title><link rel="stylesheet" href="style.css"></head><body class="panel">
 <header class="bar"><h1>Shiba</h1><p id="connection" class="status">No Shiba address configured.</p><button id="stop" class="stop" type="button">Stop now</button></header>
-<iframe id="workspace" class="workspace" title="Shiba workspace" src="about:blank"></iframe>
-<section class="setup">
+<iframe id="workspace" class="workspace" title="Shiba workspace" src="about:blank" hidden></iframe>
+<section class="setup" id="setup">
 <p id="workspace-empty">Open Shiba in this Chrome profile and press <strong>Connect active Shiba tab</strong>, or enter its address below.</p>
-<form id="origin-form" class="origin"><label for="origin">Shiba address</label><div class="row"><input id="origin" name="origin" type="url" placeholder="https://shiba.example.com" autocomplete="off" spellcheck="false"><button type="submit">Use this address</button></div><p id="origin-error" class="error" role="alert"></p></form>
+<form id="origin-form" class="origin"><label for="origin">Shiba address</label><div class="row"><input id="origin" name="origin" type="url" placeholder="https://shiba.example.com" autocomplete="off" spellcheck="false"><button type="submit">Use this address</button></div></form>
 </section>
+<dialog id="confirm-origin" aria-labelledby="confirm-origin-title">
+<h2 id="confirm-origin-title">Open this workspace?</h2>
+<p>Only continue if you trust this address: <strong id="confirm-address" class="host"></strong></p>
+<form method="dialog" class="row"><button value="cancel" autofocus>Cancel</button><button value="confirm">Confirm address</button></form>
+</dialog>
 <footer class="controls">
-<div class="row"><button id="connect-active" type="button">Connect active Shiba tab</button><button id="reload" type="button">Reload workspace</button><button id="open-tab" type="button">Open in a tab</button></div>
+<div class="row"><button id="connect-active" type="button">Connect active Shiba tab</button><button id="reload" type="button">Reload workspace</button><button id="open-tab" type="button">Open in a tab</button><button id="change-origin" type="button" aria-controls="setup" aria-expanded="false" hidden>Change address</button><button id="clear-workspace" type="button" hidden>Clear workspace</button></div>
+<p id="origin-error" class="error" role="alert"></p>
 <p id="state" class="status"></p>
 <h2>Exact host approvals</h2><ul id="approvals"></ul>
 <p class="lede">The panel shows Shiba's own dashboard from the address above, using the sign-in this Chrome profile already holds. It reads no page you visit.</p>

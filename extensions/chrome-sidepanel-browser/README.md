@@ -31,6 +31,11 @@ Setting the address, once:
   a loopback host such as `http://localhost:8788`. A path, query, fragment, or
   embedded username/password is refused rather than trimmed.
 
+Confirm the full address when the panel asks. Check that you recognize the host
+before you continue. To replace a saved address, select **Change address**.
+Select **Clear workspace** to remove the saved address, unload the workspace,
+and return to setup. Clearing the address does not sign you out of Shiba.
+
 The panel then shows the workspace. Sign in once in a normal Shiba tab if this
 profile has no session yet; the panel picks up the same session on its next
 load, because both are the same cookie jar. **Reload workspace** re-fetches the
