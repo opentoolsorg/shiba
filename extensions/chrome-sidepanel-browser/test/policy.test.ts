@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { WORKSPACE_PATH, approvalKey, normalizeDashboardOrigin, sensitiveSelector, senderUrlAllowed, validCommand, workspaceFrameUrl } from "../policy.js";
 
 test("dashboard origin normalization requires loopback for http and exact origin form", () => {
-  assert.equal(normalizeDashboardOrigin("https://shiba.example.com/").origin, "https://shiba.example.com");
-  assert.equal(normalizeDashboardOrigin("http://localhost:8787/").origin, "http://localhost:8787");
+  assert.deepEqual(normalizeDashboardOrigin("https://shiba.example.com/"), { ok: true, origin: "https://shiba.example.com" });
+  assert.deepEqual(normalizeDashboardOrigin("http://localhost:8787/"), { ok: true, origin: "http://localhost:8787" });
   assert.equal(normalizeDashboardOrigin("http://evil.example/").ok, false);
   assert.equal(normalizeDashboardOrigin("https://shiba.example.com/path").ok, false);
 });

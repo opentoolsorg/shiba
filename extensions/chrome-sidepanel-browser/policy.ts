@@ -18,7 +18,11 @@ export type BrowserCommand = {
   session: string;
 };
 
-export function normalizeDashboardOrigin(value: unknown) {
+export type DashboardOrigin =
+  | { ok: true; origin: string }
+  | { ok: false; reason: "malformed" | "unsupported-address" | "insecure-destination" | "origin-only" };
+
+export function normalizeDashboardOrigin(value: unknown): DashboardOrigin {
   if (typeof value !== "string" || !value.trim()) return { ok: false, reason: "malformed" };
   try {
     const url = new URL(value.trim());
