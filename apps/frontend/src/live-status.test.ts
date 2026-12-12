@@ -117,6 +117,27 @@ describe("setup status hook sharing", () => {
   });
 });
 
+describe("setup status instances", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("never lets one instance's reload join another's, so a reload after a write reads the new value", async () => {
+    let version = 0;
+    const fetcher = vi.fn(async () => Response.json({ version }));
+    vi.stubGlobal("fetch", fetcher);
+    const a = renderHook(() => useSetupStatus());
+    const b = renderHook(() => useSetupStatus());
+    const shown = (hook: typeof a) => (hook.result.current.state.kind === "data" ? (hook.result.current.state.data as unknown as { version: number }).version : null);
+    await waitFor(() => expect(shown(a) === 0 && shown(b) === 0).toBe(true));
+    act(() => a.result.current.reload());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(a.result.current.inFlight).toBe(false));
+    version = 1;
+    act(() => b.result.current.reload());
+    await waitFor(() => expect(shown(b)).toBe(1));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("agents directory view-entry reload", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -128,6 +149,16 @@ describe("agents directory view-entry reload", () => {
     act(() => result.current.revalidate());
     expect(fetcher).toHaveBeenCalledTimes(1);
     act(() => result.current.reload());
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  });
+
+  it("reloads once the last read is older than the join window", async () => {
+    const fetcher = vi.fn(async () => Response.json({ agents: [], principals: [] }));
+    vi.stubGlobal("fetch", fetcher);
+    const { result } = renderHook(() => useAgentsDirectory());
+    await waitFor(() => expect(result.current.state.kind).toBe("data"));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
+    act(() => result.current.revalidate());
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });
 

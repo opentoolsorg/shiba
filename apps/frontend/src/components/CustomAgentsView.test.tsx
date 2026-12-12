@@ -396,6 +396,9 @@ describe("CustomAgentsView", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     act(() => result.current.refresh());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
+    act(() => result.current.revalidate());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
   });
 
   it("does not resurrect a removed bot from a stale directory request", async () => {

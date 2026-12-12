@@ -144,6 +144,7 @@ import { useFirstRunSeed } from "./first-run-seed";
 import { AppAreaSidebar, AppShell } from "./layouts/AppShell";
 import { lazyView } from "./lazy-view";
 import {
+  clearSharedGets,
   codingModelOptions,
   fetchSharedGet,
   readyConnectionOptions,
@@ -2290,6 +2291,7 @@ export function App(): React.JSX.Element {
     setAutomationDraft(null);
     setWebSessions([]);
     setSessionRegistryOwner(null);
+    clearSharedGets();
     setOrchestratorName(null);
     setAuthMode(null);
     setIdentityIssue("signin");
@@ -2315,6 +2317,7 @@ export function App(): React.JSX.Element {
           // SDK chat and private third-party widgets own independent caches.
           // A new document clears all of them before another account can render.
           flushDraft();
+          clearSharedGets();
           setSavedLibraryActor(null);
           setOrchestratorName(null);
           setIdentityIssue(null);

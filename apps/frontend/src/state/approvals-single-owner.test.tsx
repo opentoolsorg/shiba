@@ -76,15 +76,21 @@ describe("approvals single owner", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("shares one read between two surfaces on the same refresh, and reads again on the next", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ approvals: [pending], decided: [] }));
+  it("shares the mount read between two surfaces, then never lets one surface's refresh join the other's", async () => {
+    let version = 0;
+    const fetchMock = vi.fn(async () => Response.json({ approvals: [{ ...pending, task: `v${version}` }], decided: [] }));
     vi.stubGlobal("fetch", fetchMock);
-    const first = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
-    const second = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 1 } });
+    const first = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 0 } });
+    const second = renderHook(({ token }) => useApprovalsState(token, true, false), { initialProps: { token: 0 } });
     await waitFor(() => expect(first.result.current.loaded && second.result.current.loaded).toBe(true));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    first.rerender({ token: 2 });
+    first.rerender({ token: 1 });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(first.result.current.approvals[0]?.task).toBe("v0"));
+    version = 1;
+    second.rerender({ token: 1 });
+    await waitFor(() => expect(second.result.current.approvals[0]?.task).toBe("v1"));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("shows the post-decision list when the refresh after a write lands while an older read is still in flight", async () => {

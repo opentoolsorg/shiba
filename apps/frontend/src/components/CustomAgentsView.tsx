@@ -1379,10 +1379,10 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
     scope: string; generation: number; agents: CustomAgentWire[]; loading: boolean; error: string | null;
   }>({ scope, generation, agents: [], loading: enabled, error: null });
 
-  const lastStart = useRef({ scope: "", generation: -1, at: 0 });
+  const lastStart = useRef(0);
   const refresh = useCallback(() => {
     if (!enabled || current.current.scope !== scope || current.current.generation !== generation) return;
-    lastStart.current = { scope, generation, at: Date.now() };
+    lastStart.current = Date.now();
     controller.current?.abort();
     const requestController = new AbortController();
     controller.current = requestController;
@@ -1406,12 +1406,11 @@ export function useCustomAgentOptions(enabled = true, workspaceId?: string, acto
   }, [enabled, scope, generation, workspaceId, archived]);
 
   // A view-entry reload right behind the load that just started would read the
-  // same list twice; only a read started for this scope, a moment ago, is joined.
+  // same list twice; a scope change starts its own load, so the latest start is always this scope's.
   const revalidate = useCallback(() => {
-    const started = lastStart.current;
-    if (started.scope === scope && started.generation === generation && Date.now() - started.at < REVALIDATE_JOIN_MS) return;
+    if (Date.now() - lastStart.current < REVALIDATE_JOIN_MS) return;
     refresh();
-  }, [refresh, scope, generation]);
+  }, [refresh]);
 
   useEffect(() => {
     if (enabled) refresh();

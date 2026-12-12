@@ -7,7 +7,7 @@
 
 import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, WorkspaceBilling } from "@shiba/shared";
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
 
 /** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
@@ -202,6 +202,7 @@ function useApiJson<T>(path: string, enabled = true): {
   const [inFlight, setInFlight] = useState(enabled);
   const [attempt, setAttempt] = useState(0);
   const lastStart = useRef(0);
+  const instance = useId();
   useEffect(() => {
     if (!enabled) {
       setState({ kind: "loading" });
@@ -214,7 +215,7 @@ function useApiJson<T>(path: string, enabled = true): {
     let cancelled = false;
     setInFlight(true);
     void (SHARED_USE_API_JSON_PATHS.has(path)
-      ? fetchSharedGet(path, controller.signal, { generation: sharedGetGeneration("reload", attempt) })
+      ? fetchSharedGet(path, controller.signal, { generation: sharedGetGeneration(`reload:${instance}`, attempt) })
       : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
     )
       .then(async (response) => {
@@ -246,7 +247,7 @@ function useApiJson<T>(path: string, enabled = true): {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [path, attempt, enabled]);
+  }, [path, attempt, enabled, instance]);
   const reload = useCallback(() => {
     setInFlight(true);
     setAttempt((n) => n + 1);
