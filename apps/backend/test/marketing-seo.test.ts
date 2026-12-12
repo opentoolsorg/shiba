@@ -29,7 +29,7 @@ describe.skipIf(!built)("marketing SEO (built dist)", () => {
 
 	it("custom sitemap lists every public HTML page with trailing-slash canonicals", () => {
 		const sitemap = page("sitemap.xml");
-		const locs = [...sitemap.matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].map((m) => m[1]);
+		const locs = [...sitemap.matchAll(/<loc>https:\/\/tryshiba\.dev([^<]*)<\/loc>/g)].flatMap((match) => match[1] ? [match[1]] : []);
 		// Redirects and private design previews are deliberately noindex; preview
 		// surfaces are fetch-only fragments, not standalone crawlable documents.
 		const htmlPaths = walkHtml(dist).filter((path) => {
