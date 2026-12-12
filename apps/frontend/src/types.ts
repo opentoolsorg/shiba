@@ -14,6 +14,7 @@ import type {
   RunDeliverable,
   RunArtifactBundle,
   ExecutionTarget,
+  RunPullRequest,
   RunStatus,
 } from "@shiba/shared";
 
@@ -171,6 +172,7 @@ export interface VMRun {
   diff?: string;
   hasDiff?: boolean;
   pullUrl?: string;
+  pullRequest?: RunPullRequest;
   reviewAfterPublish?: boolean;
   customAgentVersion?: number;
   expectedDeliverables?: string[];
@@ -193,6 +195,7 @@ export interface RunProgressRecord {
   computerDisplay?: import("@shiba/shared").ComputerDisplay;
   customAgentVersion?: number;
   pullUrl?: string;
+  pullRequest?: RunPullRequest;
   error?: string;
   /** Preserved raw technical failure text (secret-redacted); shown collapsed beneath `error`. */
   errorDetail?: string;

@@ -25,6 +25,7 @@ import { generatedVideoSource, VideoArtifactPlayer } from "./VideoArtifactPlayer
 import { ShibaMark } from "./ShibaMark";
 import { Tooltip } from "./Tooltip";
 import {
+  formatDuration,
   formatToolOutput,
   toolDisplayName,
   type PendingApproval,
@@ -235,15 +236,6 @@ function summarizeRun(messages: UIMessage[]): RunFold {
   return fold;
 }
 
-function formatWorkedFor(ms: number): string {
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 1) return "under 1s";
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
 function problemLabel(problems: RunProblem[]): string | null {
   const parts = (["failed", "rejected"] as const).flatMap((outcome) => {
     const matching = problems.filter((problem) => problem.outcome === outcome);
@@ -313,7 +305,7 @@ function RunGroup({
   const problems = problemLabel(fold.problems);
   const label = durationMs === undefined
     ? `Worked through ${fold.stepCount} step${fold.stepCount === 1 ? "" : "s"}`
-    : `Worked for ${formatWorkedFor(durationMs)}`;
+    : `Worked for ${formatDuration(durationMs)}`;
 
   return (
     <>

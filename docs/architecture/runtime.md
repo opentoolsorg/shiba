@@ -78,6 +78,59 @@ Artifact workspace rules are explicit:
   present;
 - publication and repository grants are not implied.
 
+### Pull request state on run rows
+
+A run keeps `pullUrl` as immutable provenance of the pull request it opened.
+Where that pull request stands now (draft, open, merged, closed) is an external
+fact, so it is not written into the event-sourced run record. `WorkOrchestrator`
+holds it as a separate projection (`prStates`, keyed `owner/repo#n`,
+case-folded), and every run it serves (`/api/runs`, `/api/runs/:id`) carries a
+serialization-only `pullRequest` object beside `pullUrl`. `state` is absent
+until a signed delivery or a truthful read lands; the dashboard then reads
+"PR linked", never a guessed state.
+
+State enters the projection two ways:
+
+1. **Push.** A signed `pull_request` delivery routed to the owning orchestrator
+   (`/internal/pr-lifecycle`) records state for every action, including draft
+   and reopen moves that wake no run. GitHub's `updated_at` orders deliveries
+   that arrive out of order, and a webhook that lands while a REST read is in
+   flight wins.
+2. **Lazy read.** Serving a run schedules one credential-scoped
+   `GET /pulls/:n` for its pull request, resolved with
+   `resolveGitHubCredential` for that exact repository. At most one read per
+   pull request is in flight and at most four per orchestrator. The next-read
+   deadline is held in memory, not in persisted state, and is set by the last
+   known state: 5 minutes for an open pull request, 24 hours for a merged or
+   closed one, 1 minute when nothing was ever observed. A failed read backs
+   off by the same interval. Reads are never issued on a timer or from the
+   browser; after a restart the first serve reads once.
+
+Commits are the expensive part: every `setState` broadcasts the whole
+orchestrator state and every connected client refetches runs. So the
+projection commits only when state or draft changes, or when an unchanged
+observation is more than 30 minutes old, so that a healthy pull request is
+re-persisted at most twice an hour. Failed and unchanged reads commit nothing.
+An open state not re-confirmed for an hour is no longer served as fact (a
+revoked credential with no webhook would otherwise leave "PR open" forever),
+so the row reads "PR linked" until a read or delivery lands; merged and closed
+states do not expire. Entries for pull requests no run names are pruned on
+each commit.
+
+The projection is trusted only for a pull request inside the run's own
+repository, because `pullUrl` can come from agent-influenced output; a foreign
+URL gets no `pullRequest` and no read. A webhook binds to a run only by exact
+`owner/repo#n` identity, never by substring of `pullUrl`.
+
+Known limit: the PR owner index that routes a webhook to its orchestrator is
+global and last-writer-wins, so a second workspace claiming the same pull
+request takes over routing. Projection state itself never crosses workspaces.
+
+The dashboard refetches runs when the
+orchestrator state changes, so a webhook-recorded move reaches open run rows
+without polling. `PullRequestCard` still reads live `/pr/status` for the
+selected thread and remains the authority when the two differ.
+
 ## 4. Local runtime flow
 
 `LocalRuntimeAdapter` does not execute work in the Worker. It uses the

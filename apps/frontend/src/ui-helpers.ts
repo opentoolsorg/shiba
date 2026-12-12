@@ -6,6 +6,7 @@ import {
   getToolPartState,
 } from "@cloudflare/ai-chat/react";
 import { isToolUIPart, type UIMessage } from "ai";
+import type { PullRequestStateValue, RunPullRequest } from "@shiba/shared";
 import type { StoredApproval } from "./types";
 
 export type ToolPart = UIMessage["parts"][number];
@@ -124,7 +125,59 @@ const STATUS_LABELS: Record<string, string> = {
   ready: "Ready",
   "needs-provider": "Needs a provider",
   "waiting-approval": "Waiting",
+  "pr-open": "PR linked",
+  "pr-review": "PR open",
+  "pr-draft": "PR draft",
+  "pr-merged": "PR merged",
+  "pr-closed": "PR closed",
 };
+
+/** Where a pull request stands; `linked` means a URL is known but no state was observed yet. */
+export type PullRequestPhase = "linked" | "draft" | "open" | "merged" | "closed";
+
+export function pullRequestPhase(
+  pullRequest: Pick<RunPullRequest, "state" | "draft"> | undefined,
+): PullRequestPhase {
+  return pullRequestPhaseOf(pullRequest?.state, pullRequest?.draft);
+}
+
+export function pullRequestPhaseOf(
+  state: PullRequestStateValue | string | undefined,
+  draft: boolean | undefined,
+): PullRequestPhase {
+  if (state === "merged" || state === "closed") return state;
+  if (state === "open") return draft === true ? "draft" : "open";
+  return "linked";
+}
+
+const PULL_REQUEST_LABELS: Record<PullRequestPhase, string> = {
+  linked: "PR linked",
+  draft: "PR draft",
+  open: "PR open",
+  merged: "PR merged",
+  closed: "PR closed",
+};
+
+export function pullRequestLabel(phase: PullRequestPhase): string {
+  return PULL_REQUEST_LABELS[phase];
+}
+
+const PULL_REQUEST_CHIP_CLASSES: Record<PullRequestPhase, string> = {
+  linked: "text-(--muted-foreground-2) border-(--border-1) bg-(--card)",
+  draft: "text-(--muted-foreground-2) border-(--border-1) bg-(--card)",
+  open: "text-(--text-link) border-(--border-1) bg-(--primary-soft)",
+  merged: "text-(--success-fg) border-[color-mix(in_oklch,var(--success)_30%,transparent)] bg-[color-mix(in_oklch,var(--success)_12%,transparent)]",
+  closed: "text-(--destructive) border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-(--destructive-soft)",
+};
+
+export function pullRequestChipClass(phase: PullRequestPhase): string {
+  return PULL_REQUEST_CHIP_CLASSES[phase];
+}
+
+/** Work-board/timeline status string for a pull request phase; `pr-open` keeps its original "PR linked" meaning. */
+export function pullRequestWorkStatus(phase: PullRequestPhase): string {
+  return phase === "linked" ? "pr-open" : phase === "open" ? "pr-review" : `pr-${phase}`;
+}
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -197,6 +250,34 @@ export function parseRepoName(repoUrl: string): string {
   } catch {
     return repoUrl || "unknown repository";
   }
+}
+
+/**
+ * Elapsed-duration label for dashboard metrics. Whole seconds are truncated;
+ * negative, NaN, and infinite input clamps to zero and renders "under 1s".
+ * Each band shows its largest unit plus the next smaller unit, omitting that
+ * smaller unit when it is zero, so 60s is "1m" and 25h is "1d 1h".
+ */
+export function formatDuration(ms: number): string {
+  const seconds = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
+  if (seconds < 1) return "under 1s";
+  if (seconds < 60) return `${seconds}s`;
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    const remainder = seconds % 60;
+    return remainder === 0 ? `${minutes}m` : `${minutes}m ${remainder}s`;
+  }
+
+  const hours = Math.floor(seconds / 3600);
+  if (hours < 24) {
+    const remainder = Math.floor((seconds % 3600) / 60);
+    return remainder === 0 ? `${hours}h` : `${hours}h ${remainder}m`;
+  }
+
+  const days = Math.floor(seconds / 86400);
+  const remainder = Math.floor((seconds % 86400) / 3600);
+  return remainder === 0 ? `${days}d` : `${days}d ${remainder}h`;
 }
 
 export function formatTimeAgo(timestamp: number): string {
