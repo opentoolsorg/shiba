@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import type { RetainedRun, StoredApproval } from "../types";
-import { extractCompletedDiff, type PendingApproval, statusLabel } from "../ui-helpers";
+import { extractCompletedDiff, formatDuration, type PendingApproval, pullRequestLabel, pullRequestPhase, statusLabel } from "../ui-helpers";
 import type { WorkPeekTab } from "../work-search";
 import { ApprovalCard } from "./ApprovalCard";
 import { BrowserPanel } from "./BrowserPanel";
@@ -55,6 +55,13 @@ const TABS = [
 ] as const;
 const control =
   "inline-flex min-h-11 items-center justify-center border border-(--border-1) px-3 text-xs focus-visible:outline-2 focus-visible:outline-(--ring) [@media(hover:hover)]:hover:bg-(--card-hover)";
+
+/** Elapsed time of a finished run, from its recorded timestamps; running or timeless runs have none. */
+function runWorkedFor(run: RetainedRun): string | null {
+  if (run.status === "pending" || run.status === "running") return null;
+  if (!(run.createdAt > 0) || !(run.updatedAt > run.createdAt)) return null;
+  return formatDuration(run.updatedAt - run.createdAt);
+}
 
 /** Read-only Request → Approval → Execution → Evidence progress, derived only from recorded approval and run data. */
 function flowSteps(props: WorkPeekProps): RunStage[] | null {
@@ -276,7 +283,8 @@ export function WorkPeek(props: WorkPeekProps) {
           <h2 className="mt-1 wrap-break-word font-serif text-2xl">{task.title}</h2>
           <p className="mt-2 text-xs">
             {run ? runVisibilityLabel(run) : task.stateLabel}
-            {run?.pullUrl ? " · PR linked" : ""}
+            {run?.pullUrl ? ` · ${pullRequestLabel(pullRequestPhase(run.pullRequest))}` : ""}
+            {run && runWorkedFor(run) !== null ? ` · Worked for ${runWorkedFor(run)}` : ""}
           </p>
           {run?.status === "completed" && props.onRepeat ? <button type="button" className={`${control} mt-3`} onClick={props.onRepeat}>Repeat this…</button> : null}
           {steps ? (

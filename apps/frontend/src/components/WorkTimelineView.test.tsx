@@ -136,6 +136,23 @@ describe("WorkTimelineView", () => {
     expect(screen.getByRole("img", { name: "Assigned to Prince Pal" }).textContent).toBe("PP");
   });
 
+  it("names each pull request state on the timeline row", () => {
+    render(
+      <WorkTimelineView
+        tasks={[
+          { id: "p1", title: "Draft work", status: "pr-draft" },
+          { id: "p2", title: "Open work", status: "pr-review" },
+          { id: "p3", title: "Merged work", status: "pr-merged" },
+          { id: "p4", title: "Closed work", status: "pr-closed" },
+        ]}
+        onOpen={vi.fn()}
+      />,
+    );
+    for (const name of ["Draft work PR draft", "Open work PR open", "Merged work PR merged", "Closed work PR closed"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+  });
+
   it("extends the grid backwards to include an older dated task", () => {
     render(
       <WorkTimelineView

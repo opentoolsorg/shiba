@@ -8,7 +8,7 @@ import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutati
 import type { StoredApprovalDecisions } from "../state/approvals";
 import { type PendingQuestion, usePendingQuestions } from "../state/pending-questions";
 import type { RetainedRun, StoredApproval } from "../types";
-import { type PendingApproval as ChatPendingApproval, parseRepoName, statusLabel } from "../ui-helpers";
+import { type PendingApproval as ChatPendingApproval, parseRepoName, pullRequestLabel, pullRequestPhase, pullRequestWorkStatus, type PullRequestPhase, statusLabel } from "../ui-helpers";
 import type { WorkTaskPatch } from "../work-mutations";
 import { parseWorkSearch, updateWorkSearch, type WorkPeekTab, type WorkSearchState, type WorkTaskKind } from "../work-search";
 import type { SessionItem } from "./SessionsSidebar";
@@ -54,6 +54,8 @@ export interface WorkTask {
   routine?: RoutineInfo;
   /** The prompt of an unanswered question the employee asked on this run. */
   question?: string;
+  /** Where this run's pull request stands, when the run produced one. */
+  prPhase?: PullRequestPhase;
 }
 
 export interface WorkViewProps {
@@ -212,7 +214,8 @@ function workStatus(task: WorkTask, approvalStatus: "needs-approval" | "waiting-
   if (task.group === "needs-approval") return approvalStatus;
   if (task.group === "running") return "running";
   if (task.group === "queued") return "pending";
-  if (task.group === "pr-open") return "pr-open";
+  if (task.group === "pr-open") return pullRequestWorkStatus(task.prPhase ?? "linked");
+  if (task.prPhase === "merged" || task.prPhase === "closed") return pullRequestWorkStatus(task.prPhase);
   if (task.group === "attention") return task.rawStatus ?? "unknown";
   return "completed";
 }
@@ -367,8 +370,11 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     }
     for (const r of runs) {
       if (r.archivedAt !== undefined) continue;
-      const group: WorkTask["group"] = r.status === "pending" ? "queued" : r.status === "running" ? "running" : r.status !== "completed" ? "attention" : r.pullUrl ? "pr-open" : "done";
-      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: workTargetLabel(r), group, stateLabel: isBudgetHeldRun(r) ? runVisibilityLabel(r) : group === "attention" ? statusLabel(r.status) : STATUS_GROUPS.find((g) => g.id === group)!.name, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine });
+      const prPhase = r.status === "completed" && r.pullUrl ? pullRequestPhase(r.pullRequest) : undefined;
+      const prSettled = prPhase === "merged" || prPhase === "closed";
+      const group: WorkTask["group"] = r.status === "pending" ? "queued" : r.status === "running" ? "running" : r.status !== "completed" ? "attention" : prPhase && !prSettled ? "pr-open" : "done";
+      const stateLabel = isBudgetHeldRun(r) ? runVisibilityLabel(r) : group === "attention" ? statusLabel(r.status) : prPhase ? pullRequestLabel(prPhase) : STATUS_GROUPS.find((g) => g.id === group)!.name;
+      map.set(`run-${r.runId}`, { id: r.runId, kind: "run", title: r.task || "Untitled run", repo: workTargetLabel(r), group, stateLabel, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, rawStatus: r.status, routine: r.routine, ...(prPhase ? { prPhase } : {}) });
     }
     const runIds = new Set(runs.map((r) => r.runId));
     for (const s of sessions) {

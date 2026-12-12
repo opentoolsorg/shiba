@@ -78,6 +78,39 @@ Artifact workspace rules are explicit:
   present;
 - publication and repository grants are not implied.
 
+### Pull request state on run rows
+
+A run keeps `pullUrl` as immutable provenance of the pull request it opened.
+Where that pull request stands now (draft, open, merged, closed) is an external
+fact, so it is not written into the event-sourced run record. `WorkOrchestrator`
+holds it as a separate projection (`prStates`, keyed `owner/repo#n`,
+case-folded), and every run it serves (`/api/runs`, `/api/runs/:id`) carries a
+serialization-only `pullRequest` object beside `pullUrl`. `state` is absent
+until a signed delivery or a truthful read lands; the dashboard then reads
+"PR linked", never a guessed state.
+
+State enters the projection two ways:
+
+1. **Push.** A signed `pull_request` delivery routed to the owning orchestrator
+   (`/internal/pr-lifecycle`) records state for every action, including draft
+   and reopen moves that wake no run. GitHub's `updated_at` orders deliveries
+   that arrive out of order, and a webhook that lands while a REST read is in
+   flight wins.
+2. **Lazy read.** Serving a run schedules one credential-scoped
+   `GET /pulls/:n` for its pull request, resolved with
+   `resolveGitHubCredential` for that exact repository. At most one read per
+   pull request is in flight, at most four per orchestrator, and each result
+   sets a throttle: 5 minutes for an open pull request, 24 hours for a merged
+   or closed one, 1 minute after a failure. Reads are never issued on a timer
+   or from the browser.
+
+The projection is trusted only for a pull request inside the run's own
+repository, because `pullUrl` can come from agent-influenced output; a foreign
+URL gets no `pullRequest` and no read. The dashboard refetches runs when the
+orchestrator state changes, so a webhook-recorded move reaches open run rows
+without polling. `PullRequestCard` still reads live `/pr/status` for the
+selected thread and remains the authority when the two differ.
+
 ## 4. Local runtime flow
 
 `LocalRuntimeAdapter` does not execute work in the Worker. It uses the

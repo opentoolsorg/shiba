@@ -47,6 +47,10 @@ const TONES: Record<string, Tone> = {
   in_progress: "progress",
   "in-progress": "progress",
   "pr-open": "review",
+  "pr-review": "review",
+  "pr-draft": "review",
+  "pr-merged": "done",
+  "pr-closed": "attention",
   in_review: "review",
   "in-review": "review",
   "waiting-approval": "review",
@@ -84,7 +88,7 @@ function toneOf(status: string): Tone {
 }
 
 function labelOf(status: string): string {
-  return status === "pr-open" ? "PR linked" : statusLabel(status);
+  return statusLabel(status);
 }
 
 function parseDay(value?: string): Date | null {
