@@ -6,7 +6,7 @@ category: guide
 summary: The three kinds of context an AI employee uses, the limits on each, and a routine for keeping what it remembers accurate and appropriately private.
 ---
 
-![Three layered glass memory slabs with a padlock floating above a console](/blog/context-and-memory-for-ai-employees.png)
+![Three layered glass memory slabs with a padlock floating above a console](/blog/context-and-memory-for-ai-employees.webp)
 
 This guide explains where to put the things an AI employee needs to know, so that each task gets the right context and nothing it should not have. Shiba separates instructions, reference material, and the employee's own working memory, and each one has different limits, owners, and audiences.
 

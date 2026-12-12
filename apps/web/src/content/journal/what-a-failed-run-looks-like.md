@@ -7,7 +7,7 @@ pattern: protagonist-arc
 summary: A run is stopped mid-flight, and the record it leaves behind is an error with evidence rather than a success badge.
 ---
 
-![Glass console beneath a fractured holographic error panel](/blog/what-a-failed-run-looks-like.png)
+![Glass console beneath a fractured holographic error panel](/blog/what-a-failed-run-looks-like.webp)
 
 A failed run in Shiba is reported as an error, with the real exit code, a
 bounded and redacted stderr tail, and any diff the run produced before it

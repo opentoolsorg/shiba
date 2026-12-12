@@ -6,7 +6,7 @@ category: note
 summary: Six checkpoint patterns for AI work, what each one costs the reviewer, and how Shiba implements them.
 ---
 
-![Glass conveyor carrying work tiles through checkpoint arches of different sizes](/blog/human-in-the-loop-patterns.png)
+![Glass conveyor carrying work tiles through checkpoint arches of different sizes](/blog/human-in-the-loop-patterns.webp)
 
 This note collects the human-in-the-loop patterns we think hold up in practice, and the ones that quietly turn into rubber stamps. The short version: put a person at the points where intent becomes action and where work leaves your hands, make each decision small and specific, and remove checkpoints that only ask a human to confirm something a machine already checked.
 

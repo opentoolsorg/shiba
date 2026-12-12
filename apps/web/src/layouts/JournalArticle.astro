@@ -29,7 +29,10 @@ const path = post.path;
 const heroMatch = (post.post.body ?? '').match(/!\[([^\]]*)\]\(([^)\s]+)\)/);
 const hero = heroMatch ? { alt: heroMatch[1] ?? '', src: heroMatch[2] ?? '' } : null;
 const darkHeroSrc = hero?.src.replace(/(\.[^./]+)$/, '-dark$1') ?? '';
-const articleImage = new URL(hero?.src || '/assets/og/shiba-og.png', 'https://tryshiba.dev' + path).href;
+// The page shows the small WebP hero; share cards keep the PNG beside it,
+// because not every social preview reads WebP.
+const shareImageSrc = hero?.src.replace(/\.webp$/, '.png');
+const articleImage = new URL(shareImageSrc || '/assets/og/shiba-og.png', 'https://tryshiba.dev' + path).href;
 const articleImageAlt = hero ? hero.alt.trim() || title : 'Shiba';
 
 const articleSchema = {
@@ -125,7 +128,7 @@ const articleSchema = {
 						{hero && (
 							<figure class="article-hero">
 								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" fetchpriority="high" />
-								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="eager" />
+								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="lazy" />
 							</figure>
 						)}
 					</header>

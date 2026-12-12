@@ -6,7 +6,7 @@ category: guide
 summary: What a captured file, a passing check, and an empty review actually prove, and a short routine for reviewing each kind of AI output.
 ---
 
-![Glass inspection bench scanning an output file beside a holographic checklist](/blog/checking-ai-agent-output.png)
+![Glass inspection bench scanning an output file beside a holographic checklist](/blog/checking-ai-agent-output.webp)
 
 This guide gives you a review routine for the three kinds of output an AI employee most often returns: files, code changes, and research. It also explains what Shiba's status labels prove, because most review mistakes come from reading a label as more than it is.
 

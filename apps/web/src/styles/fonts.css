@@ -1,0 +1,18 @@
+/* Geist faces, bundled into the page stylesheet. A runtime @import of
+   /fonts/fonts.css would cost one more round trip before any text could use
+   them. The woff2 files stay in public/fonts with their own cache headers. */
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono-latin.woff2") format("woff2");
+}

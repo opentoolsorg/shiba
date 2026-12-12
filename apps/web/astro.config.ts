@@ -30,6 +30,10 @@ export default defineConfig({
 	output: 'static',
 	// sharp's native dep is unavailable in CI; marketing images ship as authored.
 	image: { service: passthroughImageService() },
+	// Marketing pages have no ClientRouter, so without this a click on a
+	// same-site link starts the whole page load from nothing. Prefetch on hover
+	// lets the next page arrive before the click finishes.
+	prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
 	redirects: {
 		'/docs': '/docs/overview/',
 		'/welcome': '/docs/overview/',

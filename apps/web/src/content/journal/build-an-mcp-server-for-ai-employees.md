@@ -6,7 +6,7 @@ category: guide
 summary: What your MCP server must support, how to design tools an approval flow can work with, and the steps from draft to a granted employee tool.
 ---
 
-![Glowing glass tool cartridge slotting into a socket on an isometric console](/blog/build-an-mcp-server-for-ai-employees.png)
+![Glowing glass tool cartridge slotting into a socket on an isometric console](/blog/build-an-mcp-server-for-ai-employees.webp)
 
 If your AI employees need a tool Shiba does not ship, the supported route is a
 remote MCP server. This guide covers what that server has to support, how to

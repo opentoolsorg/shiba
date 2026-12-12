@@ -6,7 +6,7 @@ category: guide
 summary: How to brief a research employee, what output to ask for, where its sources come from, and how to check citations before you rely on the answer.
 ---
 
-![Holographic lens scanning a constellation of linked document cards with dim gaps](/blog/ai-employees-for-research.png)
+![Holographic lens scanning a constellation of linked document cards with dim gaps](/blog/ai-employees-for-research.webp)
 
 A research AI employee is useful when it answers one question, shows where each
 claim came from, and lists what it could not establish. This guide covers how

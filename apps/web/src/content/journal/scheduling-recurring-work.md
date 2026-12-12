@@ -6,7 +6,7 @@ category: guide
 summary: Picking recurring work worth automating, setting up a schedule in Shiba, testing it, and keeping it under control.
 ---
 
-![Holographic clock dial releasing task cubes onto a conveyor at even intervals](/blog/scheduling-recurring-work.png)
+![Holographic clock dial releasing task cubes onto a conveyor at even intervals](/blog/scheduling-recurring-work.webp)
 
 This guide shows how to set up recurring work for AI employees in Shiba: which jobs make good candidates, how schedules and event triggers work, how to rehearse an automation before it goes live, and how to stop one. The short version is that a schedule requests work on a timetable, and each request still waits for a person to approve it.
 

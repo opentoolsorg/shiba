@@ -7,7 +7,7 @@ pattern: situation-complication-resolution
 summary: The situation is a per-run choice, the complication is that nobody has measured the outcome, and the resolution is to publish limits instead of claims.
 ---
 
-![Two glass consoles branching to different holographic model nodes](/blog/harness-and-model-choices.png)
+![Two glass consoles branching to different holographic model nodes](/blog/harness-and-model-choices.webp)
 
 In Shiba you pick a coding harness and a model for each run, and a pairing the
 harness does not support is refused on the approval card, before anything

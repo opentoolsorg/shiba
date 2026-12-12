@@ -6,7 +6,7 @@ category: guide
 summary: Client separation, approvals, cost allocation, and delivery for agencies using AI employees, including when each client needs its own installation.
 ---
 
-![Three sealed glass server pods behind partition walls linked to one approval console](/blog/ai-employees-for-agencies.png)
+![Three sealed glass server pods behind partition walls linked to one approval console](/blog/ai-employees-for-agencies.webp)
 
 This guide is for agencies and consultancies that want AI employees to draft client deliverables. It covers how to keep one client's context and accounts away from another's, how to allocate costs, and how to deliver work without leaking it. It also covers the point where a single Shiba installation stops being enough.
 

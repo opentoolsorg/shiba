@@ -6,7 +6,7 @@ category: note
 summary: Handoffs lose context, authority blurs, errors compound, and loops burn money. A note on how Shiba's design responds, and what it still does not do.
 ---
 
-![Chain of glass consoles passing a data packet that fades and tangles at each handoff](/blog/why-multi-agent-systems-fail.png)
+![Chain of glass consoles passing a data packet that fades and tangles at each handoff](/blog/why-multi-agent-systems-fail.webp)
 
 This note explains the usual ways a system of cooperating AI agents goes wrong, and why Shiba has been deliberately cautious about letting its employees work together. The short version: most failures happen at the handoffs, and Shiba treats every handoff as something a person should be able to see and stop.
 

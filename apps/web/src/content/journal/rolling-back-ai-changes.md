@@ -6,7 +6,7 @@ category: guide
 summary: What can be undone, what cannot, and the exact steps for each kind of AI change, from drafts and pull requests to memory and tool settings.
 ---
 
-![Holographic rewind arrow over a glass timeline of frosted snapshot tiles](/blog/rolling-back-ai-changes.png)
+![Holographic rewind arrow over a glass timeline of frosted snapshot tiles](/blog/rolling-back-ai-changes.webp)
 
 This guide covers how to undo work an AI employee produced in Shiba, depending on how far that work got before you noticed the problem. Most bad changes are easy to reverse if they are caught before publication, and some are not reversible at all once they leave your systems. Knowing which is which before something goes wrong is most of the work.
 

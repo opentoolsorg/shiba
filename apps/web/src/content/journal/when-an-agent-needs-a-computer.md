@@ -6,7 +6,7 @@ category: guide
 summary: Four ways an AI employee can reach a screen in Shiba, what each one can touch, and how to pick the smallest one that does the job.
 ---
 
-![Row of four glass devices growing from a tiny terminal to a full workstation](/blog/when-an-agent-needs-a-computer.png)
+![Row of four glass devices growing from a tiny terminal to a full workstation](/blog/when-an-agent-needs-a-computer.webp)
 
 This guide helps you decide whether a task needs a screen at all, and if it does, which kind. Shiba offers a live cloud browser in Chat, a temporary cloud desktop inside an approved run, and runs on a computer you pair yourself. Each one exposes different things, so the choice is mostly a question of what you are willing to let the work touch.
 

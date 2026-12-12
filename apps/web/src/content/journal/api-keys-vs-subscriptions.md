@@ -6,7 +6,7 @@ category: guide
 summary: API keys through AI Gateway, ChatGPT plan sign-in on self-hosted instances, and the Claude paths that are deprecated, explained by where the credential sits.
 ---
 
-![Glass vault holding a glowing key linked through a gateway arch to a model console](/blog/api-keys-vs-subscriptions.png)
+![Glass vault holding a glowing key linked through a gateway arch to a model console](/blog/api-keys-vs-subscriptions.webp)
 
 This guide explains the ways a Shiba installation can pay for model inference and which one to choose. The short version: provider API keys through Cloudflare AI Gateway are the default, ChatGPT plan sign-in is available for open-source self-hosted instances, and storing a Claude subscription token is deprecated.
 

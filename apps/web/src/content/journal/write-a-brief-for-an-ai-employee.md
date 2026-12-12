@@ -6,7 +6,7 @@ category: guide
 summary: A seven-part brief template, worked examples, and the mistakes that make AI employee output hard to review.
 ---
 
-![Glass tablet console projecting a seven-panel holographic brief with one panel lit](/blog/write-a-brief-for-an-ai-employee.png)
+![Glass tablet console projecting a seven-panel holographic brief with one panel lit](/blog/write-a-brief-for-an-ai-employee.webp)
 
 This guide gives you a brief template you can paste into any Shiba task, plus the reasoning behind each part. A good brief does two jobs: it tells the employee what to produce, and it gives you something concrete to check when the approval card appears and again when the result comes back.
 

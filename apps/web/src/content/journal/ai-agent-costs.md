@@ -6,7 +6,7 @@ category: guide
 summary: The software is free; hosting and model usage are not. A practical way to estimate both before you scale up.
 ---
 
-![Isometric glass cost meter filling with token tiles beside holographic spend charts](/blog/ai-agent-costs.png)
+![Isometric glass cost meter filling with token tiles beside holographic spend charts](/blog/ai-agent-costs.webp)
 
 Running an AI agent costs money in a few predictable places: model usage,
 compute for the sandbox, storage, and the small background services that plan

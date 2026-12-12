@@ -6,7 +6,7 @@ category: guide
 summary: An AI employee is a reusable role with instructions, scoped tools, and a human who approves its work. Here is how that differs from the alternatives.
 ---
 
-![Glass workstation with a holographic ID badge, scoped tool rack and approval panel beside a dim chat screen](/blog/what-is-an-ai-employee.png)
+![Glass workstation with a holographic ID badge, scoped tool rack and approval panel beside a dim chat screen](/blog/what-is-an-ai-employee.webp)
 
 An AI employee is a reusable profile for a job: a role, written instructions, a
 model connection, and a defined set of tools, used by a person who reviews what
