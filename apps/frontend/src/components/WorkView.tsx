@@ -622,7 +622,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
           <SegmentedControlItem value="routines" className={`${viewButtonClass} text-sm!`}>Routines</SegmentedControlItem>
         </SegmentedControlRoot>
       </div> : null}
-      {showRoutines ? <RoutinesList {...routineState} onChanged={routineState.refresh} /> : <>
+      {showRoutines ? <RoutinesList {...routineState} onChanged={routineState.refresh} showReminders employees={employees.map((employee) => ({ id: employee.id, name: employee.name }))} /> : <>
       {/* Main body by view */}
       {activeView === "list" ? (
         <section aria-label="List view" className="flex-1 overflow-y-auto px-4 pb-4 min-h-0 flex flex-col">

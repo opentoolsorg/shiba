@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { BookOpen, FileText, Folder, Images } from "lucide-react";
+import { BookOpen, FileText, Folder, Globe2, Images } from "lucide-react";
 import { ContextPanel, PanelNavItem, type Scope } from "./ui/ContextPanel";
 
 export interface FilesPanelProps {
@@ -13,11 +13,12 @@ export interface FilesPanelProps {
 const FILES_NAV_ITEMS = [
   { id: "files", label: "Files", icon: FileText },
   { id: "notes", label: "Notes", icon: BookOpen },
+  { id: "pages", label: "Pages", icon: Globe2 },
   { id: "projects", label: "Projects", icon: Folder },
   { id: "outputs", label: "Outputs", icon: Images },
 ] as const;
 
-/** FilesPanel — side panel for the Files area: Files, Notes, Projects, Outputs. */
+/** FilesPanel — side panel for the Files area: Files, Notes, Pages, Projects, Outputs. */
 export function FilesPanel({
   scope,
   onScopeChange,

@@ -7,7 +7,7 @@ import { ComposerModelNotice, useComposerModelGate } from "./ComposerModelGate";
 import type { MenuController } from "@ui-sdk/react/menu";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
-const CREATE_CHOICES = ["image", "video", "report", "page"] as const;
+const CREATE_CHOICES = ["image", "video", "report", "page", "spreadsheet", "slides", "document", "chart"] as const;
 export type ChatCreateChoice = typeof CREATE_CHOICES[number];
 
 const ICON_BUTTON = "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:size-11";

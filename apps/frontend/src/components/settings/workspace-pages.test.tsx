@@ -246,11 +246,17 @@ describe("BillingSettings", () => {
 });
 
 describe("UsageSettings", () => {
-  it("makes no usage request for a team workspace and says why", () => {
-    const calls = stubFetch({});
+  it("breaks down a team workspace's credit spend instead of a daily report", async () => {
+    const row = { key: "m1", label: "m1", costUsd: 2, runs: 1 };
+    const calls = stubFetch({
+      "/api/usage/breakdown": () => Response.json({ breakdown: {
+        periodDays: 30, since: 0, generatedAt: 1, scope: "team", visibility: "everyone", source: "ledger", totalUsd: 2, runs: 1,
+        byPerson: [{ ...row, key: "dev@example.test", label: "dev@example.test" }], byEmployee: [], byThread: [], byAutomation: [], byModel: [row],
+      } }),
+    });
     render(<UsageSettings workspaceId={WS} />);
-    expect(screen.getByText("No usage report for a team workspace")).toBeTruthy();
-    expect(calls).toHaveLength(0);
+    await screen.findByText("dev@example.test");
+    expect(calls.map((call) => call.path)).toEqual([`/api/usage/breakdown?workspace=${WS}&days=30`]);
   });
 
   it("shows unreported figures as not reported, never zero", async () => {

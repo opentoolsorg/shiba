@@ -257,6 +257,10 @@ export const AGENT_MEDIA_TOOL_DEFAULTS: Record<string, { risk: AgentMediaToolRis
   screen_run_steps: { risk: "approval_required", description: "Execute a confirmed batch on the approved cloud computer" },
   generate_video: { risk: "approval_required", description: "Generate a paid MP4 after human confirmation" },
   generate_image: { risk: "mutate", description: "Generate PNG with Workers AI" },
+  generate_spreadsheet: { risk: "mutate", description: "Save a private .xlsx workbook to Outputs" },
+  generate_presentation: { risk: "mutate", description: "Save a private .pptx deck to Outputs" },
+  generate_document: { risk: "mutate", description: "Save a private .docx document to Outputs" },
+  generate_chart: { risk: "mutate", description: "Save a private SVG chart to Outputs" },
   knowledge_search: { risk: "read", description: "Workspace knowledge search (WS07)" },
   notes_list: { risk: "read", description: "List notes the acting member can read" },
   notes_read: { risk: "read", description: "Read one note the acting member can read" },
@@ -265,5 +269,6 @@ export const AGENT_MEDIA_TOOL_DEFAULTS: Record<string, { risk: AgentMediaToolRis
   tasks_create: { risk: "approval_required", description: "Create a workspace task; assigning an owner starts nothing" },
   tasks_update: { risk: "approval_required", description: "Update a workspace task" },
   tasks_comment: { risk: "approval_required", description: "Comment on a workspace task" },
+  publish_page: { risk: "approval_required", description: "Save a private preview version of a hosted page; never makes it public" },
   ask_user: { risk: "mutate", description: "Ask the user a question (WS08)" },
 };

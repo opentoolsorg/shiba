@@ -8,6 +8,7 @@ import { parseChatThreadName, storedApprovalInputHash } from "@shiba/shared";
 import type { ChatPlatform, ChatTaskRequest, ExecutionTarget } from "@shiba/shared";
 import { getAgentByName } from "agents/routing";
 import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
+import { consumeChatReplyTier, pendingChatReplyEffort } from "./chat-commands.js";
 import type { Env } from "./env.js";
 import { postTeamsTaskReply } from "./channels/teams/connection.js";
 import { createChannelAdapter } from "./ports/channel/registry.js";
@@ -116,7 +117,8 @@ export interface OrchestratorStub {
 
 export type ResolveOrchestrator = (threadKey: string) => Promise<OrchestratorStub>;
 
-function defaultResolver(env: Env): ResolveOrchestrator {
+/** The conversation orchestrator named by a chat thread key. */
+export function chatOrchestratorResolver(env: Env): ResolveOrchestrator {
   return async (threadKey) => (await getAgentByName(env.WorkOrchestrator, threadKey)) as unknown as OrchestratorStub;
 }
 
@@ -137,9 +139,17 @@ export async function queueChatRun(
     executionTarget?: ExecutionTarget;
     publishPullRequest?: boolean;
     employeeLabel?: string;
+    /**
+     * Chat-command thread whose one-shot `!fast`/`!deep` tier this task takes.
+     * The effort is frozen into the approval and cleared once queued.
+     */
+    controlKey?: string;
   },
-  resolve: ResolveOrchestrator = defaultResolver(env),
+  resolve: ResolveOrchestrator = chatOrchestratorResolver(env),
 ): Promise<{ approvalId: string; route?: string } | { error: string }> {
+  const tier = input.controlKey
+    ? await pendingChatReplyEffort(env, input.controlKey, input.harness ?? (env.AGENT_HARNESS?.trim() || "opencode"))
+    : null;
   let response: Response;
   try {
     const stub = await resolve(input.threadKey);
@@ -164,6 +174,7 @@ export async function queueChatRun(
             ? { employeeToolPolicyVersion: input.employeeToolPolicyVersion }
             : {}),
           ...(input.executionTarget ? { executionTarget: input.executionTarget } : {}),
+          ...(tier ? { reasoningEffort: tier.effort } : {}),
         }),
       }),
     );
@@ -175,6 +186,7 @@ export async function queueChatRun(
     // Surface the orchestrator's reason: a config error (e.g. no GITHUB_TOKEN) won't clear on retry.
     return { error: typeof body.error === "string" ? body.error : "Try again in a moment." };
   }
+  if (tier && input.controlKey) await consumeChatReplyTier(env, input.controlKey, tier.tier);
   return {
     approvalId: body.approvalId,
     // The frozen route is shown on the card so approvers see what will run.
@@ -189,7 +201,7 @@ export async function queueChatRun(
 export async function decideChatApproval(
   env: Env,
   input: { platform: ChatPlatform; threadKey: string; approvalId: string; approved: boolean; decidedBy: string },
-  resolve: ResolveOrchestrator = defaultResolver(env),
+  resolve: ResolveOrchestrator = chatOrchestratorResolver(env),
 ): Promise<{ ok: true; approved: boolean; requestedApproved: boolean } | { ok: false; error: string }> {
   let response: Response;
   try {

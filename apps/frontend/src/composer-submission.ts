@@ -1,5 +1,5 @@
-import type { ComputerDisplay, ReasoningEffort, RunAttachment } from "@shiba/shared";
-import { HARNESS_REASONING_EFFORTS } from "@shiba/shared";
+import type { ChatCommand, ComputerDisplay, ReasoningEffort, RunAttachment } from "@shiba/shared";
+import { chatCommandHelpText, chatReplyTierEffort, HARNESS_REASONING_EFFORTS, parseChatCommand } from "@shiba/shared";
 import type { ConversationMode } from "./conversation-mode";
 import {
   buildExecutionTargetFields,
@@ -121,6 +121,8 @@ interface WorkPlan {
 
 export type ComposerSubmission =
   | { kind: "blocked"; notice: string }
+  /** An in-chat control command (`!stop`, `!fast`, …); it never sends or queues anything. */
+  | { kind: "command"; command: ChatCommand }
   | { kind: "chat" }
   | { kind: "app-tools" }
   /** Queue a run directly: local computer, selected employee, or artifact workspace. */
@@ -165,6 +167,8 @@ const blocked = (notice: string): ComposerSubmission => ({ kind: "blocked", noti
  * and on screen; network calls, draft clearing and restore stay with it.
  */
 export function decideComposerSubmission(input: ComposerSubmissionInput): ComposerSubmission {
+  const command = parseChatCommand(input.task);
+  if (command) return { kind: "command", command };
   const chatMode = !input.forceWork && input.conversationMode === "chat";
   if (input.attachments.length > 0 && (chatMode || input.appToolsWork)) {
     return blocked(
@@ -345,4 +349,42 @@ export function orchestratorTaskMessage(
     ...(attachments.length ? { attachments } : {}),
   };
   return { text, metadata: { shibaMode: "work" as const, shibaTask } };
+}
+
+/** What a dashboard chat command does; the caller applies it and shows the notice. */
+export interface DashboardCommandOutcome {
+  notice: string;
+  /** Stop the reply in progress, the same as the composer's Stop button. */
+  stop?: true;
+  /** Reasoning effort for the next work task only; the picker switches back after it. */
+  effort?: ReasoningEffort;
+}
+
+/**
+ * The dashboard reading of a chat command. This chat belongs to one person,
+ * so `!stop` stops their own reply in progress and mute has nothing to
+ * silence; `!fast`/`!deep` set a one-shot effort for the next work task.
+ */
+export function dashboardCommandOutcome(
+  command: ChatCommand,
+  input: { harness: string; streaming: boolean },
+): DashboardCommandOutcome {
+  switch (command.name) {
+    case "help":
+      return { notice: chatCommandHelpText() };
+    case "stop":
+      return input.streaming
+        ? { notice: "Stopped the reply in progress. Cancel a running task from its run card.", stop: true }
+        : { notice: "Nothing is replying right now. Cancel a running task from its run card." };
+    case "fast":
+    case "deep": {
+      const effort = chatReplyTierEffort(command.name, input.harness);
+      return effort
+        ? { notice: `Your next work task uses ${effort} reasoning effort, then the picker switches back.`, effort }
+        : { notice: "The selected agent has no reasoning effort setting, so nothing changed." };
+    }
+    case "mute":
+    case "unmute":
+      return { notice: "Mute applies to shared channel threads. This chat only answers your own messages." };
+  }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { routineCadence, routineCron, routineInfo, WEEKDAYS, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
+import { deliveryTargetLabel, parseDeliveryTarget, reportRoutineSource, routineCadence, routineCron, routineInfo, WEEKDAYS, type ConversationReminder, type DeliveryKind, type RoutineDeliveryTarget, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 
@@ -119,7 +119,149 @@ function RoutineHistory({ record }: { record: RoutineRecord }) {
   </div>;
 }
 
-export function RoutinesList({ routines, error, onChanged }: { routines: RoutineRecord[]; error?: string; onChanged(): void }) {
+
+const DELIVERY_KIND_LABEL: Record<DeliveryKind, { label: string; placeholder: string }> = {
+  slack: { label: "Slack channel or DM", placeholder: "C0123ABCD" },
+  teams: { label: "Teams conversation", placeholder: "teams:…" },
+  email: { label: "Email", placeholder: "you@example.com" },
+};
+const RECEIPT_LABEL: Record<string, string> = { posted: "Posted", failed: "Failed", skipped: "Not sent" };
+
+async function saveDelivery(id: string, delivery: RoutineDeliveryTarget[]): Promise<void> {
+  const response = await fetch(`/api/automations/${encodeURIComponent(id)}/delivery`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delivery }),
+  });
+  const body = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) throw new Error(body.error || "Could not save delivery targets.");
+}
+
+/** Edits where a finished report is posted. Tasks always keeps the report. */
+export function DeliveryTargetsEditor({ targets, onChange }: { targets: RoutineDeliveryTarget[]; onChange(targets: RoutineDeliveryTarget[]): void }) {
+  const [kind, setKind] = useState<DeliveryKind>("slack");
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const external = targets.filter((target) => target.kind !== "dashboard");
+  const add = () => {
+    const target = parseDeliveryTarget(kind, value);
+    if (!target) { setError(`Enter a valid ${DELIVERY_KIND_LABEL[kind].label.toLowerCase()}.`); return; }
+    if (external.some((item) => JSON.stringify(item) === JSON.stringify(target))) { setError("That place is already listed."); return; }
+    setError(""); setValue("");
+    onChange([...external, target]);
+  };
+  return <fieldset className="flex flex-col gap-2 text-sm">
+    <legend className="font-medium">Also post the report to</legend>
+    {external.length ? <ul className="space-y-1">
+      {external.map((target, index) => <li key={JSON.stringify(target)} className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 break-all">{deliveryTargetLabel(target)}</span>
+        <button type="button" className={control} aria-label={`Remove ${deliveryTargetLabel(target)}`} onClick={() => onChange(external.filter((_, at) => at !== index))}>Remove</button>
+      </li>)}
+    </ul> : <p className="text-xs text-(--muted-foreground-2)">Only Tasks. Reports always appear in this routine's history.</p>}
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="flex flex-col gap-1">Where<select className={control} value={kind} onChange={(event) => setKind(event.target.value as DeliveryKind)}>
+        {(Object.keys(DELIVERY_KIND_LABEL) as DeliveryKind[]).map((item) => <option key={item} value={item}>{DELIVERY_KIND_LABEL[item].label}</option>)}
+      </select></label>
+      <label className="flex min-w-0 flex-1 flex-col gap-1">Destination<input className={control} value={value} placeholder={DELIVERY_KIND_LABEL[kind].placeholder} onChange={(event) => setValue(event.target.value)} /></label>
+      <button type="button" className={control} disabled={!value.trim()} onClick={add}>Add</button>
+    </div>
+    {error ? <p role="alert" className="text-xs text-(--destructive-fg)">{error}</p> : null}
+    <p className="text-xs text-(--muted-foreground-2)">You can only pick places you can post to yourself: a Slack channel you are in, a Teams conversation Shiba already replies in, or your own or a workspace member's email. Test runs never post outside Shiba.</p>
+  </fieldset>;
+}
+
+function RoutineDelivery({ record, onChanged }: { record: RoutineRecord; onChanged(): void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<RoutineDeliveryTarget[]>(record.delivery ?? []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!record.triggers.some((trigger) => trigger.kind === "schedule")) return null;
+  const targets = (record.delivery ?? []).filter((target) => target.kind !== "dashboard");
+  const receipts = (record.deliveryReceipts ?? []).slice(-5).reverse();
+  const save = async () => {
+    setBusy(true); setError("");
+    try { await saveDelivery(record.id, draft); setEditing(false); onChanged(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save delivery targets."); }
+    finally { setBusy(false); }
+  };
+  return <div className="w-full min-w-0 space-y-2 text-xs">
+    <p className="flex flex-wrap items-center gap-2">
+      <span>Report goes to: Tasks{targets.map((target) => `, ${deliveryTargetLabel(target)}`).join("")}</span>
+      {!editing ? <button type="button" className={control} onClick={() => { setDraft(record.delivery ?? []); setEditing(true); }}>Edit delivery</button> : null}
+    </p>
+    {editing ? <div className="space-y-2 border-t border-(--border-1) pt-2">
+      <DeliveryTargetsEditor targets={draft} onChange={setDraft} />
+      {error ? <p role="alert" className="text-(--destructive-fg)">{error}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={control} disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save delivery"}</button>
+        <button type="button" className={control} disabled={busy} onClick={() => { setEditing(false); setError(""); }}>Cancel</button>
+      </div>
+    </div> : null}
+    {receipts.length ? <ul aria-label={`Recent deliveries for ${routineInfo(record).name}`} className="space-y-1">
+      {receipts.map((receipt) => <li key={`${receipt.runId}-${receipt.target}`} className="wrap-break-word">
+        {RECEIPT_LABEL[receipt.status] ?? receipt.status} · <span className="break-all">{receipt.target}</span>
+        <span className="ml-2 tabular-nums text-(--muted-foreground-2)">{new Date(receipt.at).toLocaleString()}</span>
+        {receipt.detail ? <span className="block text-(--muted-foreground-2)">{receipt.detail}</span> : null}
+      </li>)}
+    </ul> : null}
+  </div>;
+}
+
+/** Reminders Shiba will post back into a conversation later. */
+export function UpcomingReminders() {
+  const [reminders, setReminders] = useState<ConversationReminder[]>([]);
+  const [enabled, setEnabled] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/reminders");
+        if (!response.ok) throw new Error(`Could not load reminders (${response.status}).`);
+        const body = await response.json() as { reminders?: ConversationReminder[]; enabled?: boolean };
+        if (current) { setReminders((body.reminders ?? []).filter((item) => item.status === "scheduled")); setEnabled(body.enabled === true); setError(""); }
+      } catch (cause) { if (current) setError(cause instanceof Error ? cause.message : "Could not load reminders."); }
+    })();
+    return () => { current = false; };
+  }, []);
+  const cancel = async (id: string) => {
+    setBusy(id); setError("");
+    try {
+      const response = await fetch(`/api/reminders/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not cancel the reminder.");
+      setReminders((list) => list.filter((item) => item.id !== id));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not cancel the reminder."); }
+    finally { setBusy(""); }
+  };
+  if (!enabled && !reminders.length && !error) return null;
+  return <section aria-label="Upcoming reminders" className="space-y-2 border-b border-(--border-1) pb-3 text-sm">
+    <h3 className="font-medium">Upcoming reminders</h3>
+    {error ? <p role="alert" className="text-xs text-(--destructive-fg)">{error}</p> : null}
+    {!reminders.length && !error ? <p className="text-xs text-(--muted-foreground-2)">None scheduled. Ask an employee in any conversation to follow up later.</p> : null}
+    <ul className="space-y-2">
+      {reminders.map((reminder) => <li key={reminder.id} className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="wrap-break-word">{reminder.text}</p>
+          <p className="text-xs text-(--muted-foreground-2)">
+            <time dateTime={new Date(reminder.dueAt).toISOString()} className="tabular-nums">{new Date(reminder.dueAt).toLocaleString()}</time>
+            {reminder.onlyIfNoReply ? " · only if nobody replied" : ""}
+          </p>
+        </div>
+        <button type="button" className={control} disabled={busy === reminder.id} aria-label={`Cancel reminder: ${reminder.text.slice(0, 60)}`} onClick={() => void cancel(reminder.id)}>Cancel</button>
+      </li>)}
+    </ul>
+  </section>;
+}
+
+export function RoutinesList({ routines, error, onChanged, showReminders = false, employees }: {
+  routines: RoutineRecord[];
+  error?: string;
+  onChanged(): void;
+  /** Lists the workspace's upcoming conversation reminders above the routines. */
+  showReminders?: boolean;
+  /** When given, offers a report routine that starts from a written prompt. */
+  employees?: { id: string; name: string }[];
+}) {
+  const [reportSource, setReportSource] = useState<RoutineSource | null>(null);
   const [busy, setBusy] = useState("");
   const [mutationError, setMutationError] = useState("");
   const [testRunNotice, setTestRunNotice] = useState("");
@@ -167,7 +309,10 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
   return <section aria-label="Routines" className="min-h-0 overflow-y-auto p-4">
     {error || mutationError ? <p role="alert">{error || mutationError}</p> : null}
     {testRunNotice ? <p role="status" className="border-b border-(--border-1) pb-2 text-sm">{testRunNotice}</p> : null}
-    {!error && !routines.length ? <p className="text-sm text-(--muted-foreground-2)">No routines yet. Choose “Repeat this…” on a task to schedule recurring work.</p> : null}
+    {showReminders ? <UpcomingReminders /> : null}
+    {employees ? <div className="flex justify-end py-2"><button type="button" className={control} onClick={() => setReportSource(reportRoutineSource(""))}>New report routine</button></div> : null}
+    {reportSource && employees ? <RepeatRoutineDialog source={reportSource} editablePrompt employees={employees} onClose={() => setReportSource(null)} onCreated={onChanged} /> : null}
+    {!error && !routines.length ? <p className="text-sm text-(--muted-foreground-2)">No routines yet. Choose “Repeat this…” on a task to schedule recurring work{employees ? ", or start a report routine" : ""}.</p> : null}
     {routines.map((record) => {
       const routine = routineInfo(record);
       return <article key={record.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border-1) py-3 text-sm">
@@ -194,6 +339,7 @@ export function RoutinesList({ routines, error, onChanged }: { routines: Routine
         <p className="w-full min-w-0 text-xs text-(--muted-foreground-2)">
           A test run executes the routine once with every write refused and recorded, and it starts only after you approve it in Approvals.
         </p>
+        <RoutineDelivery record={record} onChanged={onChanged} />
         <RoutineHistory record={record} />
       </article>;
     })}
@@ -205,13 +351,17 @@ export function EmployeeRoutines({ employeeId }: { employeeId: string }) {
   return <div className="mt-4"><h3 className="font-medium">Routines</h3><RoutinesList {...state} routines={state.routines.filter((routine) => routine.customAgentId === employeeId)} onChanged={state.refresh} /></div>;
 }
 
-export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
+export function RepeatRoutineDialog({ source, employees, onClose, onCreated, editablePrompt = false }: {
   source: RoutineSource;
   employees: { id: string; name: string }[];
   onClose(): void;
   onCreated(): void;
+  /** A report routine written here rather than repeated from an existing task. */
+  editablePrompt?: boolean;
 }) {
   const [name, setName] = useState((source.prompt.split("\n")[0] ?? "").slice(0, 120));
+  const [prompt, setPrompt] = useState(source.prompt);
+  const [delivery, setDelivery] = useState<RoutineDeliveryTarget[]>([]);
   const [preset, setPreset] = useState<RoutinePreset>("weekly");
   const [time, setTime] = useState("09:00");
   const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
@@ -229,18 +379,25 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
     try {
       Intl.DateTimeFormat(undefined, { timeZone: timezone });
       const cron = routineCron(preset, time, weekday, day, custom);
-      const response = await fetch("/api/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...source, name: name.trim(), enabled, skipWhilePending: skip, customAgentId: employee || undefined, triggers: [{ kind: "schedule", cron, timezone, ...(watchUrl.trim() ? { watch: { kind: "url", url: watchUrl.trim() } } : {}) }] }) });
-      const body = await response.json().catch(() => ({})) as { error?: string };
+      const response = await fetch("/api/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...source, prompt: editablePrompt ? prompt.trim() : source.prompt, name: name.trim(), enabled, skipWhilePending: skip, customAgentId: employee || undefined, triggers: [{ kind: "schedule", cron, timezone, ...(watchUrl.trim() ? { watch: { kind: "url", url: watchUrl.trim() } } : {}) }] }) });
+      const body = await response.json().catch(() => ({})) as { error?: string; automation?: { id?: string } };
       if (!response.ok) throw new Error(body.error || "Could not create routine.");
-      onCreated(); onClose();
+      onCreated();
+      if (delivery.length && body.automation?.id) {
+        try { await saveDelivery(body.automation.id, delivery); }
+        catch (cause) { setError(`Routine created, but delivery was not saved: ${cause instanceof Error ? cause.message : "unknown error"} Edit it in Routines.`); return; }
+      }
+      onClose();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create routine."); }
     finally { setBusy(false); }
   };
-  return <WorkDetailModal label="Repeat this task" compact onClose={onClose}>
+  const effectivePrompt = editablePrompt ? prompt : source.prompt;
+  return <WorkDetailModal label={editablePrompt ? "New report routine" : "Repeat this task"} compact onClose={onClose}>
     <form className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <div className="flex items-center justify-between"><h2 className="text-xl">Repeat this…</h2><button type="button" aria-label="Close task" onClick={onClose} className={control}>Close</button></div>
+      <div className="flex items-center justify-between"><h2 className="text-xl">{editablePrompt ? "New report routine" : "Repeat this…"}</h2><button type="button" aria-label="Close task" onClick={onClose} className={control}>Close</button></div>
       <label className="flex flex-col gap-1 text-sm">Routine name<input required maxLength={120} className={control} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <p className="whitespace-pre-wrap wrap-break-word text-sm">{source.prompt}</p>
+      {editablePrompt ? <label className="flex flex-col gap-1 text-sm">What should the report cover?<textarea required rows={4} maxLength={8000} className={control} value={prompt} placeholder="Summarize last week's open support tickets by priority." onChange={(event) => { const next = event.target.value; if (!name.trim() || name === (prompt.split("\n")[0] ?? "").slice(0, 120)) setName((next.split("\n")[0] ?? "").slice(0, 120)); setPrompt(next); }} /></label>
+        : <p className="whitespace-pre-wrap wrap-break-word text-sm">{source.prompt}</p>}
       <label className="flex flex-col gap-1 text-sm">Cadence<select className={control} value={preset} onChange={(event) => setPreset(event.target.value as RoutinePreset)}><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="custom">Custom cron</option></select></label>
       {preset === "weekly" ? <label className="flex flex-col gap-1 text-sm">Day<select className={control} value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>{WEEKDAYS.map((label, value) => <option key={label} value={value}>{label}</option>)}</select></label> : null}
       {preset === "monthly" ? <label className="flex flex-col gap-1 text-sm">Date of month<input className={control} type="number" min={1} max={31} value={day} onChange={(event) => setDay(Number(event.target.value))} /></label> : null}
@@ -248,11 +405,12 @@ export function RepeatRoutineDialog({ source, employees, onClose, onCreated }: {
       <label className="flex flex-col gap-1 text-sm">Timezone<input required className={control} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label>
       <label className="flex flex-col gap-1 text-sm">Watch URL (optional)<input className={control} type="url" inputMode="url" placeholder="https://status.example.com/feed" value={watchUrl} onChange={(event) => setWatchUrl(event.target.value)} /><span className="text-xs text-(--muted-foreground-2)">The first read records a baseline. Later ticks wake the model only when the bounded response changes.</span></label>
       <label className="flex flex-col gap-1 text-sm">Employee<select className={control} value={employee} onChange={(event) => setEmployee(event.target.value)}><option value="">Workspace default</option>{employees.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <DeliveryTargetsEditor targets={delivery} onChange={setDelivery} />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={skip} onChange={(event) => setSkip(event.target.checked)} />Skip while the previous run is waiting for approval</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />Enabled</label>
-      <p className="text-xs text-(--muted-foreground-2)">Each occurrence needs human approval before work starts. Monthly dates absent from a month are skipped.</p>
+      <p className="text-xs text-(--muted-foreground-2)">Each occurrence needs human approval before work starts, and the report is posted only after the approved run finishes. Monthly dates absent from a month are skipped.</p>
       {error ? <p role="alert" className="text-sm">{error}</p> : null}
-      <button className={control} type="submit" disabled={busy || !source.prompt.trim()}>{busy ? "Creating…" : "Create routine"}</button>
+      <button className={control} type="submit" disabled={busy || !effectivePrompt.trim()}>{busy ? "Creating…" : "Create routine"}</button>
     </form>
   </WorkDetailModal>;
 }

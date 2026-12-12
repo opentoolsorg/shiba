@@ -5,6 +5,7 @@ import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { handleKnowledgeOutputs } from "../src/knowledge/knowledge-outputs-routes.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 import { MAX_DOCUMENT_BYTES, saveGeneratedDocument, unsafePageMarkup } from "../src/tools/document-gen.js";
+import { saveOfficeFile } from "../src/tools/office-gen.js";
 
 vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeof import("../src/request-auth.js")>(), resolveRequestIdentity: async (request: Request) => ({ authorized: request.headers.has("x-test-user"), userId: request.headers.get("x-test-user") }) }));
 vi.mock("../src/org-request-auth.js", () => ({ resolveOrgForApiRequest: async () => ({ orgId: "team:ws", workspace: { workspaceId: "ws" } }) }));
@@ -95,6 +96,26 @@ describe("generated pages", () => {
     expect(text(objects.get(row.r2_key))).toContain("<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\"><title>");
   });
 
+  it("applies the workspace brand kit: colors and font as overridable defaults and the logo inline", async () => {
+    const { env, sqlite, objects } = fixture();
+    sqlite.exec(readFileSync(new URL("../migrations/0099_workspace_behaviour.sql", import.meta.url), "utf8"));
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7]);
+    sqlite.prepare(`INSERT INTO workspace_behaviour_settings (org_id,brand_primary_color,brand_font_family,logo_r2_key,logo_mime,logo_bytes,logo_sha256,logo_uploaded_at,version,updated_by,updated_at)
+      VALUES ('team:ws_${"c".repeat(24)}','#112233','Inter','workspace-brand/logo','image/png',9,'abc',1,1,'o',1)`).run();
+    objects.set("workspace-brand/logo", png);
+    (env as unknown as { FILES: { get(key: string): Promise<unknown> } }).FILES.get = async (key: string) => objects.has(key) ? { arrayBuffer: async () => objects.get(key)!.slice().buffer } : null;
+    const html = "<!doctype html><html><head><style>h1{color:red}</style></head><body><h1>Launch</h1></body></html>";
+    expect(await saveGeneratedDocument(env, "page", { title: "Branded", html }, { ...context, workspaceId: `ws_${"c".repeat(24)}` })).toMatchObject({ ok: true });
+    const row = sqlite.prepare("SELECT r2_key FROM files").get() as { r2_key: string };
+    const saved = text(objects.get(row.r2_key));
+    expect(saved).toContain("--brand-primary:#112233;");
+    expect(saved).toContain('body{font-family:"Inter",system-ui,sans-serif}');
+    expect(saved.indexOf("data-shiba-brand")).toBeLessThan(saved.indexOf("h1{color:red}"));
+    expect(saved).toContain(`<body><img class="shiba-brand-logo" alt="" src="data:image/png;base64,${btoa(String.fromCharCode(...png))}"><h1>`);
+    // Apart from the page policy itself, the branding adds nothing the static-page check refuses.
+    expect(unsafePageMarkup(saved.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ""))).toBeNull();
+  });
+
   it.each([
     ["<p>hi</p><script>alert(1)</script>", "script"],
     ["<SCRIPT src=x></SCRIPT>", "script"],
@@ -116,7 +137,45 @@ describe("generated pages", () => {
   });
 });
 
+describe("charts in generated pages", () => {
+  const revenue = { id: "revenue", type: "bar", title: "Revenue", categories: ["Q1", "Q2"], series: [{ name: "2026", values: [3, 5] }] };
+
+  it("draws each placed chart as inline SVG inside the page policy", async () => {
+    const { env, sqlite, objects } = fixture();
+    const result = await saveGeneratedDocument(env, "page", { title: "Results", html: "<h1>Results</h1>{{chart:revenue}}<p>Done</p>", charts: [revenue] }, context);
+    expect(result).toMatchObject({ ok: true, kind: "page" });
+    const saved = text(objects.get((sqlite.prepare("SELECT r2_key FROM files").get() as { r2_key: string }).r2_key));
+    expect(saved).toMatch(/<h1>Results<\/h1><svg xmlns="http:\/\/www.w3.org\/2000\/svg"[^>]*aria-label="Revenue"/);
+    expect(saved).not.toContain("{{chart:");
+    expect(saved).not.toMatch(/<script|\son[a-z]+=/i);
+  });
+
+  it.each([
+    ["<h1>Results</h1>", [revenue], "Place each chart"],
+    ["{{chart:revenue}}{{chart:costs}}", [revenue], "No chart has the id costs"],
+    ["{{chart:revenue}}", [revenue, revenue], "different id"],
+  ])("refuses unplaced, unknown or repeated charts before storage: %s", async (html, charts, message) => {
+    const { env, put } = fixture();
+    expect(await saveGeneratedDocument(env, "page", { title: "Results", html, charts }, context)).toMatchObject({ ok: false, error: expect.stringContaining(message) });
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
 describe("Outputs lists generated documents", () => {
+  it("lists generated spreadsheets, decks, Word documents and charts under Documents, not Images", async () => {
+    const { env } = fixture();
+    const chart = { type: "pie", categories: ["A"], series: [{ name: "All", values: [1] }] };
+    await saveOfficeFile(env, "spreadsheet", { title: "Budget", sheets: [{ name: "One", rows: [[1]] }] }, context);
+    await saveOfficeFile(env, "presentation", { title: "Deck", slides: [{ kind: "title", title: "Hi" }] }, context);
+    await saveOfficeFile(env, "document", { title: "Memo", blocks: [{ kind: "paragraph", text: "Hi" }] }, context);
+    await saveOfficeFile(env, "chart", { title: "Mix", chart }, context);
+    const documents = await list(env, "?type=document");
+    expect(documents.items.map((item) => [item.title, item.documentKind]).sort()).toEqual([
+      ["Budget.xlsx", "spreadsheet"], ["Deck.pptx", "presentation"], ["Memo.docx", "document"], ["Mix.svg", "chart"],
+    ]);
+    expect((await list(env, "?type=image")).items).toEqual([]);
+  });
+
   it("shows only the caller's generated reports and pages under Documents, never ordinary uploads", async () => {
     const { env } = fixture();
     const report = await saveGeneratedDocument(env, "report", { title: "Brief", markdown: "x" }, context);

@@ -36,6 +36,8 @@ For example, a marketing employee's instructions could be:
 
 > Turn approved product notes into clear launch drafts for solo developers. Cite factual claims, label assumptions, and flag missing evidence. Keep campaigns and outreach as drafts unless a specific action is approved.
 
+Leave **Response style** on **Workspace default** to follow the workspace's [behaviour settings](/docs/workspace-behaviour/), or choose Direct, Balanced or Friendly for this employee. Workspace instructions apply to every employee and rank below the employee's own instructions.
+
 Use **Edit bot** to change the profile later. Use [skills](/docs/skills/) for a checklist or writing guide you want to reuse across employees.
 
 ## Give it a task

@@ -13,6 +13,7 @@ import {
   type DiscordDeps,
 } from "../src/discord.js";
 import type { OrchestratorStub } from "../src/chat-lane.js";
+import { runsOrchestrator } from "./helpers/runs-orchestrator.js";
 
 const REPO = "https://github.com/owner/repo";
 const APPROVAL_ID = "a1b2c3d4-e5f6-47a8-b9c0-d1e2f3a4b5c6";
@@ -441,6 +442,48 @@ describe("handleDiscordInteractions /shiba command", () => {
     expect(sends).toHaveLength(1);
     expect(String(sends[0]!.body.content)).toContain("Failed to queue the task");
     expect(String(sends[0]!.body.content)).toContain("GITHUB_TOKEN is not set");
+  });
+});
+
+describe("handleDiscordInteractions chat commands", () => {
+  function taskOnly(task: string) {
+    return commandBody({ data: { name: "shiba", options: [{ name: "task", value: task }] } });
+  }
+
+  it("defers a stop privately and edits in the result for a listed approver", async () => {
+    const { keyPair, publicKeyHex } = await makeKeys();
+    const { stub, cancelled } = runsOrchestrator([{ runId: "run-1", status: "running" }]);
+    const { deps, sends, runBodies } = makeDeps({ resolveOrchestrator: async () => stub });
+    const response = await handleDiscordInteractions(
+      await signedRequest(keyPair, taskOnly("stop")),
+      env({ DISCORD_PUBLIC_KEY: publicKeyHex, SHIBA_CHAT_COMMANDS: "1", DISCORD_APPROVERS: "42" }),
+      undefined,
+      deps,
+    );
+    expect(await responseJson(response)).toEqual({ type: 5, data: { flags: 64 } });
+    expect(cancelled).toEqual(["run-1"]);
+    expect(runBodies).toHaveLength(0);
+    expect(sends[0]).toMatchObject({
+      method: "PATCH",
+      path: `/webhooks/${APP_ID}/tok-abc/messages/@original`,
+      body: { content: "Stopped the run in this thread." },
+    });
+  });
+
+  it("answers other commands ephemerally without queueing a run", async () => {
+    const { keyPair, publicKeyHex } = await makeKeys();
+    const { deps, sends, runBodies } = makeDeps();
+    const response = await handleDiscordInteractions(
+      await signedRequest(keyPair, taskOnly("!help")),
+      env({ DISCORD_PUBLIC_KEY: publicKeyHex, SHIBA_CHAT_COMMANDS: "1" }),
+      undefined,
+      deps,
+    );
+    const json = await responseJson(response);
+    expect(json).toMatchObject({ type: 4, data: { flags: 64 } });
+    expect((json?.data as { content?: string } | undefined)?.content).toContain("/shiba task: stop");
+    expect(runBodies).toHaveLength(0);
+    expect(sends).toHaveLength(0);
   });
 });
 

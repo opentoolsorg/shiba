@@ -13,6 +13,7 @@ import {
   MAX_BOT_LIBRARY_FILES,
   BOT_LIBRARY_FILE_ID,
   expectedDeliverablesSchema,
+  RESPONSE_STYLE_PRESETS,
   type CustomAgentConfig,
 } from "@shiba/shared";
 
@@ -58,6 +59,7 @@ export const CustomAgentConfigSchema = Schema.Struct({
   ])),
   roleTemplateId: Schema.optional(Schema.Literals(CUSTOM_AGENT_ROLE_TEMPLATE_IDS)),
   instructions: Bounded(32_000),
+  responseStyle: Schema.optional(Schema.Literals(RESPONSE_STYLE_PRESETS)),
   expectedDeliverables: Schema.optional(Schema.Array(Bounded(240)).check(
     Schema.makeFilter((paths) => expectedDeliverablesSchema.safeParse(paths).success || "Invalid expected deliverable paths."),
   )),

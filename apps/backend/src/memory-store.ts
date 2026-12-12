@@ -454,6 +454,14 @@ export class MemoryStore {
     );
   }
 
+  /** Drop one agent's whole session log (the owner's memory wipe); returns the count removed. */
+  deleteSessionsForAgent(agent: string): number {
+    const owner = requireNonEmpty(agent, "agent");
+    const count = Number(this.exec(`SELECT COUNT(*) AS n FROM sessions WHERE agent = ?`, owner)[0]?.n ?? 0);
+    this.exec(`DELETE FROM sessions WHERE agent = ?`, owner);
+    return count;
+  }
+
   // -- fact registry (global stub) -------------------------------------------
 
   /**

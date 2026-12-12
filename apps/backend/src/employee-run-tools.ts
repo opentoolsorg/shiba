@@ -30,6 +30,8 @@ import { areSkillPinsActive } from "./skills-store.js";
 import { projectRegisteredTools } from "./capability-catalog.js";
 import type { IntegrationAction } from "./integrations/contracts.js";
 import { ToolCatalog, TOOL_DESCRIBE_LIMIT, type ToolCatalogEntry, type ToolCatalogSource } from "./tool-catalog.js";
+import { callCustomApiAsEmployee, listCustomApiEmployeeActions, type CustomApiEmployeeAction } from "./custom-api-employee.js";
+import { isCustomApiToolName } from "./custom-api-store.js";
 
 const ACTION_NAMES = Object.keys(EMPLOYEE_TOOL_ACTIONS) as Array<keyof typeof EMPLOYEE_TOOL_ACTIONS>;
 const readRequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional();
@@ -81,6 +83,8 @@ export interface EmployeeRunToolContext {
   /** Ask/Auto/Off per native action; Off actions are already removed from allowed. */
   levels?: Record<string, EmployeeToolLevel>;
   externalActions?: Awaited<ReturnType<typeof employeeExternalMcpCatalog>>["actions"];
+  /** Admin-registered custom API operations not set to Off; app sessions only. */
+  customApiActions?: CustomApiEmployeeAction[];
   /** In-memory proof supplied only by the owning EmployeeRuntime; never persisted into approval bindings. */
   runtimeExecutionPrevalidated?: boolean;
 }
@@ -120,6 +124,24 @@ export async function resolveEmployeeRunToolContext(
   expectedActorId?: string,
   appExecutionContextId?: string,
   runtimeExecutionPrevalidated = false,
+): Promise<EmployeeRunToolContext | null> {
+  const context = await resolveNativeRunToolContext(env, employeeId, orgId, expectedActorId, appExecutionContextId, runtimeExecutionPrevalidated);
+  // Custom API tools carry their own per-employee level and approval path, so
+  // they join only session-bound app turns, like reviewed external MCP tools.
+  if (context && appExecutionContextId && context.actorId) {
+    const actions = await listCustomApiEmployeeActions(env, orgId, employeeId);
+    if (actions.length) context.customApiActions = actions;
+  }
+  return context;
+}
+
+async function resolveNativeRunToolContext(
+  env: Env,
+  employeeId: string,
+  orgId: string,
+  expectedActorId: string | undefined,
+  appExecutionContextId: string | undefined,
+  runtimeExecutionPrevalidated: boolean,
 ): Promise<EmployeeRunToolContext | null> {
   if (!env.AGENT_AUDIT || !employeeId) return null;
   const employee = await getCustomAgentById(env, orgId, employeeId);
@@ -218,6 +240,14 @@ export function createEmployeeRunTools(
     options?.abortSignal?.throwIfAborted();
     const executionContextId = resolveExecutionContextId();
     const context = executionContextId ? await currentContext() : null;
+    if (context && executionContextId && isCustomApiToolName(toolName)) {
+      if (readRequestId !== undefined) throw new Error("readRequestId is only supported by built-in reads.");
+      if (!context.customApiActions?.some((action) => action.tool === toolName)) throw new Error("Employee tool is unavailable under the current policy.");
+      const trusted = await binding(context, executionContextId);
+      options?.abortSignal?.throwIfAborted();
+      return callCustomApiAsEmployee(env, { orgId: trusted.orgId, employeeId: context.employeeId, employeeVersion: context.employeeVersion,
+        actorId: context.actorId, executionContextId }, toolName, args);
+    }
     if (!context?.allowed.includes(capabilityId(toolName)) || !executionContextId) {
       throw new Error("Employee tool is unavailable under the current policy.");
     }
@@ -369,6 +399,10 @@ export function employeeToolCatalogSources(
     name: action.tool, source: "mcp", summary: action.description, effect: action.effect,
     resourceArgument: action.resourceArgument, resources: action.resources, inputSchema: action.inputSchema,
   }));
+  const customApi = (context.customApiActions ?? []).map((action): ToolCatalogEntry => ({
+    name: action.tool, source: "custom_api", summary: action.description, effect: action.effect,
+    inputSchema: action.inputSchema, keywords: action.apiName,
+  }));
   const searchToolkits = context.resources[capabilityId("integrations.search_actions")] ?? [];
   const executeId = capabilityId("integrations.execute");
   const executeToolkits = new Set(context.allowed.includes(executeId) ? context.resources[executeId] ?? [] : []);
@@ -397,6 +431,12 @@ export function employeeToolCatalogSources(
       owns: (name) => external.some((entry) => entry.name === name),
       search: async () => external,
       describe: async (names) => external.filter((entry) => names.includes(entry.name)),
+    },
+    {
+      id: "custom_api",
+      owns: (name) => customApi.some((entry) => entry.name === name),
+      search: async () => customApi,
+      describe: async (names) => customApi.filter((entry) => names.includes(entry.name)),
     },
     {
       id: "connector",

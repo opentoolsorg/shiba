@@ -120,3 +120,73 @@ explicitly approved harmless provider action. Verify consent, scoped grants,
 approval, completion and revocation in that environment before claiming live
 operation. Workspace Worker-model billing, unattended shared-account execution,
 automatic ownership transfer and Access-only sharing remain unavailable.
+
+## Connect from chat
+
+With `SHIBA_CONNECT_FROM_CHAT=1`, an employee app call made from a Slack,
+Teams, Discord or Telegram thread that stops because the person has not
+connected the app pauses exactly as a dashboard run does (a `connect_app` UI
+block holding the frozen call), and Shiba posts one short message in that
+thread with a **Connect <App>** button. The default is off; with it off, chat
+runs keep the plain refusal.
+
+The link opens `/integrations#connect-link=<token>` on the dashboard:
+
+- The token is 256 random bits. Only its SHA-256 is stored, in
+  `chat_connect_links` (migration 0102), so a database read cannot rebuild a
+  usable link. It sits in the URL fragment, which browsers do not send to
+  servers or in a Referer header.
+- It is bound to the person whose apps the employee used and to their
+  workspace, works once, and expires 24 hours after it was posted. Another
+  signed-in person, a second use or an expired link gets nothing and does not
+  spend it. Signing out does not spend it either.
+- Redeeming only tells the page which app to connect. The page runs the
+  dashboard's existing connect flow for that person's own account.
+- **Finish and tell the chat** reads the person's accounts again and refuses
+  until the app is execution-ready. It then re-enters the paused call through
+  normal dispatch, which only queues a fresh exact-payload approval; nothing
+  runs on connect or on finish. The thread is told the app is connected, and
+  the usual approval notice follows. Finishing must happen within an hour of
+  redeeming.
+
+Not covered: email threads (no chat-thread context to answer in), and the
+planner's `required_resource_missing` readiness, which still shows only in the
+dashboard.
+
+## Account nicknames and the default account
+
+The owner of a personal app account can give it a nickname (such as "work
+GitHub") and mark it the default for its app with
+`PATCH /api/v1/extensions/connectors/:id` and `{ nickname, isDefault: true }`.
+Nicknames are unique per person, case-insensitively; the first account of an
+app becomes its default. Only the owner can change either.
+
+An employee call to `integrations.*` may pass `account: "<nickname>"`. This is
+a check, not a selector: if the granted account for that app does not carry
+that nickname, the call answers 409 `integration_account_not_granted` and
+nothing is queued.
+
+Limit: one personal account per app per person. Both connector providers
+refuse a second sign-in to the same app for the same owner, and an employee
+grant binds exactly one connection per app. Several accounts for one app need
+provider support first; until then the nickname names the one account and the
+default marks it.
+
+## Private and shared accounts
+
+This already existed and is unchanged: a personal account is private to its
+owner, a workspace-shared account goes through the consent and grant flow
+above, and employee routines with no person behind them get no app tools, so
+they cannot use anyone's private account.
+
+## Notes for AI
+
+- The connect link is an unguessable capability, not an HMAC-signed URL; keep
+  storing only the digest and never return the token in a tool response.
+- Finishing never executes. Keep it going through `resumeRunConnectionPause`
+  so the approval-first contract holds.
+- `account` on `integrations.*` is a guard. Do not turn it into a selector
+  until a grant can bind more than one connection per app.
+- Pending: a dashboard control for nicknames (the API client has
+  `extensionsApi.labelConnector`, no view uses it yet), email threads, and
+  planner readiness in chat.

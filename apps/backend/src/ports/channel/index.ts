@@ -96,6 +96,8 @@ export interface ChannelUploadInput {
   contentType: string;
   data: Uint8Array<ArrayBuffer>;
   comment?: string;
+  /** Platform-native fields merged into the posted activity (Teams reply address). */
+  native?: Record<string, unknown>;
 }
 
 export interface ChannelFile {

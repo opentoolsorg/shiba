@@ -21,6 +21,18 @@ An installation can charge each workspace up front through Stripe. Set the Worke
 
 With both secrets set, **Analytics → Workspace credits** shows the balance and lets people add $5 to $500 at a time through Stripe Checkout or open the Billing Portal. Credits pay for computer time and for models the installation pays for. Runs on a person's own provider key, ChatGPT or Claude plan, or paired computer don't use model credits. When the balance reaches zero, approved runs don't start and running ones stop until someone adds credits. The spending limits still apply on top. Stripe keys and customer ids stay in the Worker and never reach the dashboard or a sandbox.
 
+## See where the money went
+
+**Settings → Usage** and **Analytics** break spend down by person, employee, thread, automation and model over the last 7, 30 or 90 days. With prepaid credits on, the amounts are read from the credit ledger, so they add up to what left the balance. Spend recorded before this breakdown existed shows as "Not recorded". With credits off, your own page reads your retained runs instead: the model cost the harness reported plus computer time, the same way the spending limits count it.
+
+In a team workspace, owners and admins see everyone's spend. Members see only their own, and only once credits are on, because a team's spend is read from its credit ledger.
+
+## Spend alerts
+
+Set `SHIBA_USAGE_ALERTS=1` to warn people before money runs out. When a workspace's prepaid credits pass 70% and then 90% used, its owners and admins get one alert per threshold. Adding credits, or a refund, starts the count again. A person who set a monthly limit under spending limits gets the same two alerts for that limit, once per month. Each alert gives what was used, the limit, and an estimated run-out date from the last seven days' spend.
+
+Alerts appear in the dashboard's notifications and go to any Web Push, Slack or email endpoints the person registered for notifications. They change nothing: runs still stop only at zero credits or at a spending limit.
+
 ## Emergency stop for hosted models
 
 Set `SHIBA_HOSTED_PROVIDER_KILL_SWITCH=1` to stop AI Gateway provider traffic, gateway-backed runs (refused before an approval is created), team model turns and the router classifier. People's own provider keys, plan subscriptions and paired computers keep working, so the switch stops the deployment's own spend rather than all inference. **Settings → Providers** tells people while the stop is on.

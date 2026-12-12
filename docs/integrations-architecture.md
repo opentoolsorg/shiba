@@ -31,3 +31,42 @@ Private OpenConnector connections are selected by the authenticated owner's serv
 The existing provider port stays backend-local because it currently has one service consumer. Reusable wire contracts already belong in `@shiba/shared`; moving the adapter into a new public package would add a dependency edge without a second runtime consumer. A future adapter package must expose an injected transport and secret-free contract, with credentials and authorization supplied by its server caller.
 
 Builds remain separate from provisioning. `pnpm build` compiles application assets and validates documentation; it does not deploy OpenConnector or accept vendor terms. TypeScript project references, source import lint, SDK generation checks, backend HTTP fixtures and browser journeys verify the boundaries. Tests are deliberately uncached. Real OAuth, provider actions and remote MCP compatibility require configured authorized services and separate live acceptance.
+
+## Custom REST APIs
+
+Custom APIs (`SHIBA_CUSTOM_API`, default off) let a workspace owner or admin register a REST service Shiba has no connector for. They exist so a team can give employees narrow, reviewed access to an internal or vendor API without writing an adapter. User guide: [Custom APIs](../apps/web/src/content/docs/docs/custom-apis.md).
+
+| Piece | File | Role |
+| --- | --- | --- |
+| Wire contract | `packages/shared/src/custom-apis.ts` | Auth schemes, limits, integration, operation, preview and level shapes. No secrets. |
+| Storage | `migrations/0097_custom_api_integrations.sql`, `custom-api-store.ts` | `custom_api_integrations` and `custom_api_operations`. The credential is an `org_secrets` row, kind `custom-api`, name = integration id. |
+| Schema and import | `custom-api-schema.ts`, `custom-api-openapi.ts` | Normalizes operation input and parameter schemas; parses OpenAPI 3 JSON without dependencies (local `$ref`s only). |
+| Outbound request | `custom-api-http.ts` | Builds the exact request, applies the base-URL guard from `custom-endpoints.ts`, attaches the credential after the preview, sends with `fetchNoRedirect`, a timeout and a response cap. |
+| Employee tools | `custom-api-employee.ts`, `employee-run-tools.ts` | Lists operations not set to Off as the `custom_api` catalog source; Ask freezes the request in `employee_tool_approvals`, the requester approves in the dashboard, the retry claims the approval once. |
+| Routes | `custom-api-routes.ts`, `employee-tool-routes.ts` | `/api/custom-apis` CRUD, import, test (preview then confirm) and levels; custom branch in the approvals list and decide route. |
+
+```mermaid
+sequenceDiagram
+  participant E as Employee turn
+  participant W as Worker
+  participant P as Requesting person
+  participant A as Registered API
+  E->>W: tool_call capi_<id>_<key>(args)
+  W->>W: reread API, operation, level; check args; build preview
+  W-->>E: pending_approval + exact request (nothing sent)
+  P->>W: approve in Tool policy (dashboard only)
+  E->>W: same call again
+  W->>W: preview and policy version still match; claim approval once
+  W->>A: request with credential added here
+  A-->>W: response (cap 64 KB, no redirects)
+  W-->>E: status + response wrapped as untrusted
+```
+
+### Notes for AI
+
+- Capability id is `api:custom:<apiId>:<opId>`; tool name is `capi_<12 hex of apiId>_<op key>`. Op ids are stable across edits (upsert by `(api_id, op_key)`), so a level survives an edit; removing an operation deletes its level rows.
+- `policyVersion` for an approval is `custom-api:<generation>:<op version>`. Generation bumps on a base URL, auth scheme, auth setting or credential change; op version is a hash of method, path and schema. Either change strands older approvals.
+- Approvals use capability kind `connector` and set `account_id` to the API id on purpose: the chat and Slack decide path refuses approvals with an account id, so only the dashboard route decides them, and only the actor whose session asked. `alwaysApprove` is refused; Auto is set from `/api/custom-apis/levels` and only for GET.
+- Delegated employees get no custom API tools unless the delegation ceiling names the capability id (`clampEmployeeRunToolContext`). Today no ceiling does.
+- The SSRF guard checks hostnames and literal IPs; it does not resolve DNS. Workers `fetch` cannot reach private networks, which is the second layer.
+- Pending: no per-operation response schema, no OAuth scheme, no YAML OpenAPI import, no live acceptance against a real API.

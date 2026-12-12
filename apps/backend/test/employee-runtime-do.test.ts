@@ -56,6 +56,8 @@ import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
 import { generateText } from "ai";
 import type { Env } from "../src/env.js";
+import { saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 function fixture(envOverrides: Partial<Env> = {}) {
   const db = new DatabaseSync(":memory:");
@@ -265,6 +267,22 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(prompt.system).toContain("list_agents");
     expect(prompt.system).toContain("delegate_agent");
     expect(prompt.system).toContain("Never claim a capability is unavailable before checking those options");
+  });
+
+  it("places owner/admin workspace guidance before the employee's own instructions", async () => {
+    const { database, sqlite } = customAgentD1();
+    await saveWorkspaceBehaviour({ AGENT_AUDIT: database } as Env, "self-hosted", {
+      expectedVersion: 0, instructions: "Use British spelling.", responseStyle: "direct",
+      brand: { primaryColor: "", accentColor: "", fontFamily: "", voice: "" },
+    }, "owner@example.test");
+    const { runtime } = fixture({ AGENT_AUDIT: database });
+    const body = { profile: { ...profile, responseStyle: "friendly" as const }, conversationId: "default", message: "hi", mode: "chat" as const };
+    const internals = runtime as unknown as { workspaceContext(input: typeof body): Promise<string>; inferencePrompt(input: typeof body, replay: undefined, context: string): { system: string } };
+    const { system } = internals.inferencePrompt(body, undefined, await internals.workspaceContext(body));
+    expect(system).toContain("Use British spelling.");
+    expect(system).toContain("Response style (Friendly, set for this employee)");
+    expect(system.indexOf("<workspace_context>")).toBeLessThan(system.indexOf("Be helpful."));
+    sqlite.close();
   });
 
   it("consolidates older conversation context into a bounded working summary", async () => {

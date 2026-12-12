@@ -22,6 +22,7 @@ export const LEGACY_DASHBOARD_ROUTE_TARGETS = {
   files: "/memory/?tab=files",
   library: "/memory/?tab=library",
   notes: "/memory/?tab=notes",
+  pages: "/memory/?tab=pages",
   projects: "/memory/?tab=projects",
   activity: "/settings/?tab=activity",
   analytics: "/settings/?tab=analytics",

@@ -65,6 +65,20 @@ import { sha256Hex } from "./agent-tokens.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
 import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
 import { log } from "./obs/log.js";
+import {
+  conversationReminderInputSchema,
+  routineDeliveryInputSchema,
+  ROUTINE_DELIVERY_LIMITS,
+  type ConversationReminder,
+  type RoutineDeliveryReceipt,
+} from "@shiba/shared";
+import {
+  addReminder,
+  conversationRemindersEnabled,
+  dueReminders,
+  listReminders,
+  settleReminder,
+} from "./conversation-reminders.js";
 
 export interface AutomationsState {
   items: Automation[];
@@ -74,6 +88,11 @@ export interface OrchestratorStub {
   fetch: (request: Request) => Promise<Response>;
 }
 
+const REMINDERS_KEY = "conversation-reminders";
+/** Reminders fired per tick; the rest wait for the next tick. */
+const REMINDERS_PER_TICK = 25;
+/** A reminder whose conversation stays unreachable this long after its time is marked failed. */
+const REMINDER_GIVE_UP_MS = 24 * 60 * 60_000;
 const WEBHOOK_BATCH_PREFIX = "webhook-batch:";
 const WEBHOOK_QUEUE_INTENT_PREFIX = "webhook-queue-intent:";
 const WEBHOOK_MAX_BODY_BYTES = 32_000;
@@ -444,6 +463,11 @@ export class Automations {
   }
 
   async tick(orchestrator: OrchestratorStub, nowMs = Date.now()): Promise<{ fired: number }> {
+    try {
+      await this.fireDueReminders(nowMs);
+    } catch (error) {
+      log.warn("conversation_reminders_tick_failed", { error: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
+    }
     await this.reconcileScheduleOccurrences(orchestrator, nowMs);
     const batchStore = await this.load();
     let fired = 0;
@@ -624,6 +648,47 @@ export class Automations {
   }
 
   /**
+   * Post due reminders through each conversation's own orchestrator, which
+   * applies the "only if nobody replied" check and the thread post-back rules.
+   * The orchestrator dedupes on the reminder id, so a retried tick never posts
+   * twice; an unreachable conversation is retried until a day past its time.
+   */
+  async fireDueReminders(
+    nowMs: number,
+    resolve: (conversation: string) => Promise<OrchestratorStub> = (conversation) => getAgentByName(this.env.WorkOrchestrator, conversation),
+  ): Promise<number> {
+    if (!conversationRemindersEnabled(this.env)) return 0;
+    const due = dueReminders(await this.ctx.storage.get<ConversationReminder[]>(REMINDERS_KEY) ?? [], nowMs).slice(0, REMINDERS_PER_TICK);
+    let settled = 0;
+    for (const reminder of due) {
+      let outcome: { status: "delivered" | "skipped" | "failed"; detail?: string } | null = null;
+      try {
+        const response = await (await resolve(reminder.conversation)).fetch(new Request("https://internal/internal/reminders/deliver", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: reminder.id, text: reminder.text, onlyIfNoReply: reminder.onlyIfNoReply, anchorMessageId: reminder.anchorMessageId }),
+          signal: AbortSignal.timeout(15_000),
+        }));
+        const body = await response.json().catch(() => ({})) as { status?: string; detail?: string };
+        if (response.ok && (body.status === "delivered" || body.status === "skipped" || body.status === "failed")) {
+          outcome = { status: body.status, ...(typeof body.detail === "string" ? { detail: body.detail } : {}) };
+        }
+      } catch {
+        // Retried on the next tick until the give-up window below.
+      }
+      if (!outcome && nowMs - reminder.dueAt > REMINDER_GIVE_UP_MS) outcome = { status: "failed", detail: "The conversation could not be reached." };
+      if (!outcome) continue;
+      const final = outcome;
+      await this.ctx.storage.transaction(async (transaction) => {
+        const latest = await transaction.get<ConversationReminder[]>(REMINDERS_KEY) ?? [];
+        await transaction.put(REMINDERS_KEY, settleReminder(latest, reminder.id, final, nowMs));
+      });
+      settled += 1;
+    }
+    return settled;
+  }
+
+  /**
    * Recent test runs of this routine with what each run refused. Widget data
    * only: every write is already refused at its own boundary, so a read
    * failure here hides the report and never enables a write.
@@ -750,8 +815,125 @@ export class Automations {
     return this.scope.fetch(request, (scopedRequest) => this.fetchLocal(scopedRequest));
   }
 
+  /** Reminder store. `/internal/*` is reached only by Worker code; `/api/reminders` is the authenticated list. */
+  private async handleReminders(request: Request, url: URL): Promise<Response | null> {
+    if (request.method === "GET" && url.pathname === "/api/reminders") {
+      const reminders = await this.ctx.storage.get<ConversationReminder[]>(REMINDERS_KEY) ?? [];
+      return Response.json({ reminders: listReminders(reminders), enabled: conversationRemindersEnabled(this.env) });
+    }
+    if (request.method === "GET" && url.pathname === "/internal/reminders") {
+      const conversation = url.searchParams.get("conversation") ?? "";
+      if (!conversation) return Response.json({ error: "Reminder needs a conversation." }, { status: 400 });
+      const reminders = await this.ctx.storage.get<ConversationReminder[]>(REMINDERS_KEY) ?? [];
+      return Response.json({ reminders: listReminders(reminders, conversation) });
+    }
+    if (request.method === "POST" && url.pathname === "/internal/reminders") {
+      if (!conversationRemindersEnabled(this.env)) return Response.json({ error: "Reminders are turned off on this deployment." }, { status: 409 });
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const parsed = conversationReminderInputSchema.safeParse({ text: body?.text, dueAt: body?.dueAt, onlyIfNoReply: body?.onlyIfNoReply ?? false });
+      if (!body || !parsed.success || typeof body.conversation !== "string" || typeof body.createdBy !== "string" ||
+          (body.anchorMessageId !== undefined && typeof body.anchorMessageId !== "string")) {
+        return Response.json({ error: "Invalid reminder." }, { status: 400 });
+      }
+      const conversation = body.conversation;
+      const createdBy = body.createdBy;
+      const anchorMessageId = typeof body.anchorMessageId === "string" ? body.anchorMessageId : undefined;
+      return this.ctx.storage.transaction(async (transaction) => {
+        const latest = await transaction.get<ConversationReminder[]>(REMINDERS_KEY) ?? [];
+        const added = addReminder(latest, parsed.data, { conversation, createdBy, nowMs: Date.now(), ...(anchorMessageId ? { anchorMessageId } : {}) });
+        if (!added.ok) return Response.json({ error: added.error }, { status: 400 });
+        await transaction.put(REMINDERS_KEY, added.reminders);
+        return Response.json({ reminder: added.reminder }, { status: 201 });
+      });
+    }
+    const cancelId = request.method === "DELETE" ? /^\/api\/reminders\/([^/]+)\/?$/.exec(url.pathname)?.[1] : undefined;
+    const internalCancel = request.method === "POST" && url.pathname === "/internal/reminders/cancel";
+    if (cancelId || internalCancel) {
+      let id = "";
+      let conversation: string | undefined;
+      if (internalCancel) {
+        const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+        if (typeof body?.id !== "string" || typeof body.conversation !== "string") return Response.json({ error: "Invalid reminder." }, { status: 400 });
+        id = body.id;
+        conversation = body.conversation;
+      } else {
+        try { id = decodeURIComponent(cancelId ?? ""); } catch { return Response.json({ error: "Reminder not found." }, { status: 404 }); }
+      }
+      return this.ctx.storage.transaction(async (transaction) => {
+        const latest = await transaction.get<ConversationReminder[]>(REMINDERS_KEY) ?? [];
+        const target = latest.find((item) => item.id === id && item.status === "scheduled" &&
+          (conversation === undefined || item.conversation === conversation));
+        if (!target) return Response.json({ error: "Reminder not found." }, { status: 404 });
+        await transaction.put(REMINDERS_KEY, settleReminder(latest, id, { status: "cancelled" }, Date.now()));
+        return Response.json({ ok: true, id });
+      });
+    }
+    return null;
+  }
+
+  /**
+   * Delivery targets are written only by the Worker route after it verified
+   * them against the caller's own access, so they are not part of create or
+   * PATCH. Receipts are written by the settle hook.
+   */
+  private async handleDelivery(request: Request, url: URL): Promise<Response | null> {
+    const deliveryId = request.method === "PUT" ? /^\/internal\/automations\/([^/]+)\/delivery\/?$/.exec(url.pathname)?.[1] : undefined;
+    if (deliveryId) {
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      const parsed = routineDeliveryInputSchema.safeParse({ delivery: body?.delivery });
+      if (!parsed.success || (body?.owner !== undefined && body.owner !== null && typeof body.owner !== "string")) {
+        return Response.json({ error: "Invalid delivery targets." }, { status: 400 });
+      }
+      let id: string;
+      try { id = decodeURIComponent(deliveryId); } catch { return Response.json({ error: "Automation not found." }, { status: 404 }); }
+      const owner = typeof body?.owner === "string" ? body.owner.trim().toLowerCase() : undefined;
+      return this.ctx.storage.transaction(async (transaction) => {
+        const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+        const latest = state.items.find((item) => item.id === id);
+        if (!latest) return Response.json({ error: "Automation not found." }, { status: 404 });
+        if (!latest.triggers.some((trigger) => trigger.kind === "schedule")) {
+          return Response.json({ error: "Only scheduled routines deliver reports." }, { status: 400 });
+        }
+        const { delivery: _delivery, deliveryOwner: _owner, ...rest } = latest;
+        const updated: Automation = {
+          ...rest,
+          ...(parsed.data.delivery.length ? { delivery: parsed.data.delivery } : {}),
+          ...(parsed.data.delivery.length && owner ? { deliveryOwner: owner } : {}),
+        };
+        await transaction.put("state", { items: state.items.map((item) => item.id === id ? updated : item) } satisfies AutomationsState);
+        return Response.json({ automation: publicAutomation(updated) });
+      });
+    }
+    if (request.method === "POST" && url.pathname === "/internal/delivery-receipts") {
+      const body = await request.json().catch(() => null) as { automationId?: unknown; receipts?: unknown } | null;
+      if (typeof body?.automationId !== "string" || !Array.isArray(body.receipts)) return Response.json({ error: "Invalid receipts." }, { status: 400 });
+      const receipts = body.receipts.flatMap((item): RoutineDeliveryReceipt[] => {
+        const value = item as Record<string, unknown>;
+        return typeof value?.runId === "string" && typeof value.target === "string" && typeof value.at === "number" &&
+          (value.status === "posted" || value.status === "failed" || value.status === "skipped")
+          ? [{ runId: value.runId.slice(0, 200), target: value.target.slice(0, 320), status: value.status, at: value.at,
+            ...(typeof value.detail === "string" ? { detail: value.detail.slice(0, 200) } : {}) }]
+          : [];
+      });
+      const automationId = body.automationId;
+      return this.ctx.storage.transaction(async (transaction) => {
+        const state = await transaction.get<AutomationsState>("state") ?? { items: [] };
+        if (!state.items.some((item) => item.id === automationId)) return Response.json({ error: "Automation not found." }, { status: 404 });
+        await transaction.put("state", { items: state.items.map((item) => item.id === automationId
+          ? { ...item, deliveryReceipts: [...(item.deliveryReceipts ?? []), ...receipts].slice(-ROUTINE_DELIVERY_LIMITS.receiptHistory) }
+          : item) } satisfies AutomationsState);
+        return Response.json({ ok: true });
+      });
+    }
+    return null;
+  }
+
   private async fetchLocal(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    const reminderResponse = await this.handleReminders(request, url);
+    if (reminderResponse) return reminderResponse;
+    const deliveryResponse = await this.handleDelivery(request, url);
+    if (deliveryResponse) return deliveryResponse;
     if (request.method === "POST" && url.pathname === "/internal/test-run-blocked") {
       let body: unknown;
       try {

@@ -473,6 +473,26 @@ describe("slack slash command", () => {
     expect(respond).not.toHaveBeenCalled();
   });
 
+  it("answers /shiba help with the chat commands and queues nothing", async () => {
+    const fetchMock = vi.fn();
+    const response = await handleSlackCommand(await signedCommandRequest({ command: "/shiba", text: "help" }), routeEnv({ SHIBA_CHAT_COMMANDS: "1" }), {
+      orchestratorStub: { fetch: fetchMock },
+    });
+    const body = (await response!.json()) as { response_type?: string; text?: string };
+    expect(body).toMatchObject({ response_type: "ephemeral" });
+    expect(body.text).toContain("!stop");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("points thread commands from /shiba at the task's thread", async () => {
+    const fetchMock = vi.fn();
+    const response = await handleSlackCommand(await signedCommandRequest({ command: "/shiba", text: "stop" }), routeEnv({ SHIBA_CHAT_COMMANDS: "1" }), {
+      orchestratorStub: { fetch: fetchMock },
+    });
+    expect(((await response!.json()) as { text?: string }).text).toBe("Send !stop as a reply in the task's thread. It applies to that thread only.");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("ignores non-slash-command paths", async () => {
     const request = new Request("https://example.com/api/runs", { method: "GET" });
     const response = await handleSlackCommand(request, routeEnv(), {

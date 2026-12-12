@@ -1532,7 +1532,9 @@
               "enum": [
                 "approval-needed",
                 "run-finished",
-                "question"
+                "question",
+                "usage-alert",
+                "check-in"
               ]
             },
             "additionalProperties": {

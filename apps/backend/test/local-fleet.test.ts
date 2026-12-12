@@ -132,7 +132,7 @@ describe("pairing", () => {
     const fleet = makeFleet();
     const minted = (await (await fleet.call("/api/computers/pairing-token", { method: "POST" })).json()) as PairingTokenResponse;
     const [payload, sig] = minted.token.split(".");
-    const tampered = `${payload}.${sig!.slice(0, -2)}AA`;
+    const tampered = `${payload}.${sig![0] === "A" ? "B" : "A"}${sig!.slice(1)}`;
     expect((await fleet.call("/api/local/pair", { body: { pairingToken: tampered, ...MACHINE } })).status).toBe(401);
     const other = makeFleet({ PAIRING_SECRET: "other" });
     expect((await other.call("/api/local/pair", { body: { pairingToken: minted.token, ...MACHINE } })).status).toBe(401);

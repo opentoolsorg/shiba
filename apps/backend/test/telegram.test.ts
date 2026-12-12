@@ -13,6 +13,7 @@ import type { OrchestratorStub } from "../src/chat-lane.js";
 import type { ChannelAdapter, ChannelPostInput } from "../src/ports/channel/index.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { runsOrchestrator } from "./helpers/runs-orchestrator.js";
 
 const REPO = "https://github.com/owner/repo";
 const APPROVAL_ID = "a1b2c3d4-e5f6-47a8-b9c0-d1e2f3a4b5c6";
@@ -288,6 +289,84 @@ describe("handleTelegramWebhook messages", () => {
   });
 });
 
+describe("handleTelegramWebhook free-text requests", () => {
+  const BOT_ID = 777;
+  const freeTextEnv = (overrides: Record<string, unknown> = {}) =>
+    env({ TELEGRAM_BOT_TOKEN: `${BOT_ID}:secret`, SHIBA_TELEGRAM_FREE_TEXT: "1", ...overrides });
+  const withBotName = () => {
+    const made = makeDeps();
+    const call = vi.fn(async (method: string, body: Record<string, unknown>) => {
+      made.calls.push({ method, body });
+      return method === "getMe" ? { ok: true, result: { id: BOT_ID, username: "ShibaBot" } } : { ok: true };
+    });
+    return { ...made, deps: { ...made.deps, call } };
+  };
+
+  beforeEach(() => {
+    clearSeenTelegramUpdates();
+  });
+
+  it("queues plain text in a private chat on the same approval path as /shiba", async () => {
+    const { deps, runBodies, calls } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate(`${REPO} fix the login bug`, { chat: { id: 42, type: "private" } })), freeTextEnv(), undefined, deps);
+    expect(runBodies[0]).toMatchObject({ repoUrl: REPO, task: "fix the login bug", threadKey: "telegram:42" });
+    expect(calls.some((c) => c.body.reply_markup !== undefined)).toBe(true);
+  });
+
+  it("ignores plain private text while the flag is off", async () => {
+    const { deps, runBodies, calls } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate(`${REPO} fix it`, { chat: { id: 42, type: "private" } })), freeTextEnv({ SHIBA_TELEGRAM_FREE_TEXT: "0" }), undefined, deps);
+    expect(runBodies).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("ignores group text that neither mentions nor replies to the bot", async () => {
+    const { deps, runBodies, calls } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate(`${REPO} fix it`, { chat: { id: CHAT_ID, type: "group" } })), freeTextEnv(), undefined, deps);
+    expect(runBodies).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("queues a group reply to the bot", async () => {
+    const { deps, runBodies } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate(`${REPO} fix it`, {
+      chat: { id: CHAT_ID, type: "supergroup" },
+      reply_to_message: { from: { id: BOT_ID, is_bot: true } },
+    })), freeTextEnv(), undefined, deps);
+    expect(runBodies[0]).toMatchObject({ repoUrl: REPO, task: "fix it", threadKey: `telegram:${CHAT_ID}` });
+  });
+
+  it("queues a group @mention of the bot with the mention removed from the task", async () => {
+    const { deps, runBodies, calls } = withBotName();
+    const text = `@ShibaBot ${REPO} fix it`;
+    await handleTelegramWebhook(webhookRequest(messageUpdate(text, {
+      chat: { id: CHAT_ID, type: "group" },
+      entities: [{ type: "mention", offset: 0, length: 9 }],
+    })), freeTextEnv(), undefined, deps);
+    expect(runBodies[0]).toMatchObject({ repoUrl: REPO, task: "fix it" });
+    expect(calls.filter((c) => c.method === "getMe")).toHaveLength(1);
+  });
+
+  it("ignores a group @mention of someone else", async () => {
+    const { deps, runBodies } = withBotName();
+    await handleTelegramWebhook(webhookRequest(messageUpdate(`@alice ${REPO} fix it`, {
+      chat: { id: CHAT_ID, type: "group" },
+      entities: [{ type: "mention", offset: 0, length: 6 }],
+    })), freeTextEnv(), undefined, deps);
+    expect(runBodies).toHaveLength(0);
+  });
+
+  it("answers a bare mention with usage and queues nothing", async () => {
+    const { deps, runBodies, calls } = withBotName();
+    await handleTelegramWebhook(webhookRequest(messageUpdate("@ShibaBot", {
+      chat: { id: CHAT_ID, type: "group" },
+      entities: [{ type: "mention", offset: 0, length: 9 }],
+    })), freeTextEnv(), undefined, deps);
+    expect(runBodies).toHaveLength(0);
+    expect(String(calls.find((c) => c.method === "sendMessage")?.body.text)).toContain("Usage");
+  });
+});
+
 describe("postTelegramPublicationApproval", () => {
   function capturePosts() {
     const posts: ChannelPostInput[] = [];
@@ -538,5 +617,38 @@ describe("handleTelegramWebhook dedupe", () => {
     const response = await handleTelegramWebhook(webhookRequest(messageUpdate("/start")), env(), undefined, deps);
     expect(response?.status).toBe(503);
     expect(calls.some((c) => c.method === "sendMessage")).toBe(false);
+  });
+});
+
+describe("Telegram chat commands", () => {
+  beforeEach(() => {
+    clearSeenTelegramUpdates();
+  });
+
+  function commandEnv() {
+    return env({ AGENT_AUDIT: customAgentD1().database, SHIBA_CHAT_COMMANDS: "1", TELEGRAM_APPROVERS: "42", TELEGRAM_CHAT_REPOS: JSON.stringify({ [String(CHAT_ID)]: REPO }) });
+  }
+
+  it("stops the chat's active run on /shiba stop from an approver", async () => {
+    const { stub, cancelled } = runsOrchestrator([{ runId: "r1", status: "running" }]);
+    const { deps, calls } = makeDeps({ resolveOrchestrator: vi.fn(async () => stub) });
+    await handleTelegramWebhook(webhookRequest(messageUpdate("/shiba stop")), commandEnv(), undefined, deps);
+    expect(cancelled).toEqual(["r1"]);
+    expect(calls[0]?.body.text).toBe("Stopped the run in this thread.");
+  });
+
+  it("freezes a !fast tier into the next queued task", async () => {
+    const runtime = commandEnv();
+    const { deps, runBodies } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate("!fast")), runtime, undefined, deps);
+    expect(runBodies).toEqual([]);
+    await handleTelegramWebhook(webhookRequest({ ...messageUpdate("/shiba fix the flaky test"), update_id: 2 }), runtime, undefined, deps);
+    expect(runBodies[0]).toMatchObject({ reasoningEffort: "low" });
+  });
+
+  it("lists the chat commands under /help", async () => {
+    const { deps, calls } = makeDeps();
+    await handleTelegramWebhook(webhookRequest(messageUpdate("/help")), commandEnv(), undefined, deps);
+    expect(calls[0]?.body.text).toContain("!mute");
   });
 });

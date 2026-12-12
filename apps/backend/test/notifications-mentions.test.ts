@@ -110,4 +110,27 @@ describe("mentions and notifications", () => {
     const handoffCount = sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_handoffs").get() as { count: number };
     expect(handoffCount.count).toBe(1);
   });
+
+  it("saves a member's own check-in times and keeps the weekly digest and assumption to owners and admins", async () => {
+    const { database } = customAgentD1();
+    const env = { AGENT_AUDIT: database } as unknown as Env;
+    const put = (path: string, body: unknown, workspaceId?: string) => handleNotifications(new Request(`https://worker.test/api/workspace-notifications/${path}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", origin: "https://worker.test", ...(workspaceId ? { "X-Shiba-Workspace": workspaceId } : {}) },
+      body: JSON.stringify(body),
+    }), env);
+    const saved = await put("checkins", { enabled: true, times: ["15:00", "08:30"], timeZone: "Europe/Berlin", weeklyDigest: true });
+    expect(saved?.status).toBe(200);
+    expect(await saved?.json()).toMatchObject({ available: false, canEditWorkspace: true, prefs: { enabled: true, times: ["08:30", "15:00"], timeZone: "Europe/Berlin", weeklyDigest: true } });
+    expect((await put("checkins", { times: ["09:07"] }))?.status).toBe(400);
+    expect(await (await put("checkins/workspace", { minutesSavedPerRun: 40 }))?.json()).toMatchObject({ workspace: { minutesSavedPerRun: 40, isDefault: false } });
+
+    const workspace = await createTeamWorkspace(env, authState.userId, { name: "Check-in team" });
+    const invitation = await createTeamWorkspaceInvitation(env, workspace.workspaceId, authState.userId, { email: "member@example.test", role: "member" });
+    await acceptTeamWorkspaceInvitation(env, "member@example.test", invitation.token);
+    authState.userId = "member@example.test";
+    expect((await put("checkins", { enabled: true }, workspace.workspaceId))?.status).toBe(200);
+    expect((await put("checkins", { weeklyDigest: true }, workspace.workspaceId))?.status).toBe(403);
+    expect((await put("checkins/workspace", { minutesSavedPerRun: 40 }, workspace.workspaceId))?.status).toBe(403);
+  });
 });

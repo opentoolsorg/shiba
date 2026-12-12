@@ -238,6 +238,7 @@ export async function handleEmployeeRuntimeRequest(
     ...(agent.config.title ? { role: agent.config.title } : {}),
     instructions: agent.config.instructions ?? "",
     ...(runtimeModel ? { model: runtimeModel } : {}),
+    ...(agent.config.responseStyle ? { responseStyle: agent.config.responseStyle } : {}),
   };
 
   if (action === "state") {

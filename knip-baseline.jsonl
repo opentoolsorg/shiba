@@ -37,7 +37,6 @@
 ["exports","apps/backend/src/sandbox/npm-shim.ts","proxyToSandbox"]
 ["exports","apps/backend/src/sandbox/preflight.ts","PREVIEW_RUN_FEATURES"]
 ["exports","apps/backend/src/setup-doctor.ts","formatDoctorReport"]
-["exports","apps/backend/src/skill-library/index.ts","getSkillLibraryRecords"]
 ["exports","apps/backend/src/slack-sync-advanced.ts","pauseSlackDmLink"]
 ["exports","apps/backend/src/slack-sync-advanced.ts","resumeSlackDmLinksForMember"]
 ["exports","apps/backend/src/slack-sync-advanced.ts","slackOutboundOperationKey"]

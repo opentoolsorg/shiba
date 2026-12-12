@@ -118,6 +118,8 @@ export interface ApprovalCardInput extends ApprovalPointer {
   agent?: string;
   /** Coding agent the run will execute — shown so the human approves it too. */
   harness?: string;
+  /** Reasoning effort frozen into the run (e.g. from `!fast`/`!deep`) — shown so the human approves it too. */
+  reasoningEffort?: string;
   /** Test command as argv — shown so the human approves it too. */
   testCommand?: string[];
   /** Canonical requester shown on every approval surface. */
@@ -207,6 +209,7 @@ function approvalSupplementText(input: ApprovalCardInput, markdown: boolean): st
   const canvasUrl = safeCanvasUrl(input.canvasUrl) ? input.canvasUrl : undefined;
   return (input.employeeLabel ? `\n${label("Bot")} ${escapeMrkdwn(input.employeeLabel)}` : "") +
     (input.harness ? `\n${label("Agent")} ${escapeMrkdwn(input.harness)}` : "") +
+    (input.reasoningEffort ? `\n${label("Reasoning effort")} ${escapeMrkdwn(input.reasoningEffort)}` : "") +
     (input.computer ? "\nUses a cloud computer." : "") +
     (input.testCommand?.length ? `\n${label("Tests")} ${escapeMrkdwn(input.testCommand.join(" "))}` : "") +
     (input.kind === "pr_publish" ? `\n${label("External Action")} Push this frozen snapshot and publish its pull request.` : input.publishPullRequest ? "\nPublication requested. A separate approval is required after the changes are ready." : "") +

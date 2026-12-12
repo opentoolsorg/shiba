@@ -14,7 +14,7 @@ function workTarget(taskKind: any, id: any, tab: any) {
 
 function targetForDeepLink(value: any) {
   if (typeof value !== "string") return FALLBACK_TARGET;
-  const match = value.match(/^shiba:\/\/(approvals|threads|computers|runs)\/([^/?#]+)$/);
+  const match = value.match(/^shiba:\/\/(approvals|threads|computers|runs|usage)\/([^/?#]+)$/);
   if (!match) return FALLBACK_TARGET;
   let id = "";
   try {
@@ -30,6 +30,7 @@ function targetForDeepLink(value: any) {
   }
   if (match[1] === "approvals") return workTarget("approval", id, "approval");
   if (match[1] === "runs") return workTarget("run", id, "steps");
+  if (match[1] === "usage") return "/settings/?tab=analytics";
   return "/remote/";
 }
 

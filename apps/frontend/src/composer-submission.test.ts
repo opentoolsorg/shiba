@@ -4,6 +4,7 @@ import { REPOSITORY_INPUT_ERROR } from "./repository-input";
 import {
   type ComposerSubmissionInput,
   composerTargetFields,
+  dashboardCommandOutcome,
   decideComposerSubmission,
   orchestratorTaskMessage,
   resolveComposerTarget,
@@ -73,6 +74,12 @@ describe("decideComposerSubmission", () => {
     expect(decideComposerSubmission({ ...workInput, conversationMode: "chat" })).toEqual({ kind: "chat" });
     const forced = decideComposerSubmission({ ...workInput, conversationMode: "chat", forceWork: true });
     expect(forced.kind).toBe("orchestrator");
+  });
+
+  it("treats a whole-message chat command as a command in either mode, before any work checks", () => {
+    expect(decideComposerSubmission({ ...workInput, task: "!stop", repoUrl: "" })).toEqual({ kind: "command", command: { name: "stop" } });
+    expect(decideComposerSubmission({ ...workInput, task: " !deep ", conversationMode: "chat" })).toEqual({ kind: "command", command: { name: "deep" } });
+    expect(decideComposerSubmission({ ...workInput, task: "!stop the build" }).kind).toBe("orchestrator");
   });
 
   it("blocks attachments in Chat mode and in app-tools work", () => {
@@ -307,5 +314,25 @@ describe("orchestratorTaskMessage", () => {
     const message = orchestratorTaskMessage(workInput, planFor(workInput), null);
     expect(message.text).not.toContain("Environment variables");
     expect(message.metadata.shibaTask).not.toHaveProperty("environment");
+  });
+});
+
+describe("dashboardCommandOutcome", () => {
+  it("stops only a reply in progress", () => {
+    expect(dashboardCommandOutcome({ name: "stop" }, { harness: "codex", streaming: true })).toMatchObject({ stop: true });
+    expect(dashboardCommandOutcome({ name: "stop" }, { harness: "codex", streaming: false })).not.toHaveProperty("stop");
+  });
+
+  it("maps fast and deep to the agent's effort, or changes nothing when it has none", () => {
+    expect(dashboardCommandOutcome({ name: "fast" }, { harness: "codex", streaming: false }).effort).toBe("low");
+    expect(dashboardCommandOutcome({ name: "deep" }, { harness: "claude-code", streaming: false }).effort).toBe("high");
+    expect(dashboardCommandOutcome({ name: "deep" }, { harness: "", streaming: false })).toEqual({
+      notice: "The selected agent has no reasoning effort setting, so nothing changed.",
+    });
+  });
+
+  it("explains that mute is for shared threads and lists commands for help", () => {
+    expect(dashboardCommandOutcome({ name: "mute" }, { harness: "", streaming: false }).notice).toContain("shared channel threads");
+    expect(dashboardCommandOutcome({ name: "help" }, { harness: "", streaming: false }).notice).toContain("!unmute");
   });
 });

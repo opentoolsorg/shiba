@@ -30,6 +30,7 @@ import { getExternalMcpServer } from "./external-mcp.js";
 import { isBrowserProfileTool } from "./tools/browser-profiles.js";
 import { EMPLOYEE_TOOL_CONFLICT_META, NOTES_TOOL_INPUTS, workspaceIdForOrg } from "./mcp-notes-tools.js";
 import { TASK_TOOL_INPUTS } from "./mcp-task-tools.js";
+import { PUBLISH_PAGE_TOOL_INPUTS } from "./pages/publish-page-tool.js";
 import {
   EMPLOYEE_TOOL_POLICY_VERSION,
   capabilityId,
@@ -38,6 +39,7 @@ import {
   type EmployeeRole,
 } from "./employee-tool-policy.js";
 import { isEmployeeDelegationApproval } from "./employee-delegation-approval.js";
+import { isCustomApiApproval } from "./custom-api-employee.js";
 import {
   asEmployeeActionApproval,
   decideEmployeeActionApproval,
@@ -73,8 +75,8 @@ import {
 
 const MAX_TOOLS = 50;
 const APPROVAL_TTL_MS = 15 * 60_000;
-/** Notes and task inputs are validated here before dispatch; each rejects unknown fields. */
-const WORKSPACE_SCOPED_TOOL_INPUTS = { ...NOTES_TOOL_INPUTS, ...TASK_TOOL_INPUTS };
+/** Notes, task and page inputs are validated here before dispatch; each rejects unknown fields. */
+const WORKSPACE_SCOPED_TOOL_INPUTS = { ...NOTES_TOOL_INPUTS, ...TASK_TOOL_INPUTS, ...PUBLISH_PAGE_TOOL_INPUTS };
 const EMPLOYEE_CLAIM_META = "com.shiba/employee-action-claim";
 const ROLES: readonly EmployeeRole[] = ["owner", "admin", "operator", "member", "viewer"];
 type EmployeeToolResult = Awaited<ReturnType<ToolRegistry["invoke"]>>;
@@ -115,6 +117,11 @@ async function currentNativeApprovalContext(env: Env, row: EmployeeApprovalRecor
 async function nativeApprovalAudience(env: Env, row: EmployeeApprovalRecord, userId: string, ownerAccountId: string | null): Promise<boolean> {
   if (!humanDecisionIdentity(userId) || !await currentNativeApprovalContext(env, row)) return false;
   return nativeApprovalViewer(env, row, userId, ownerAccountId);
+}
+
+/** A custom API request is decided only by the person whose session asked for it. */
+function customApiApprovalAudience(row: EmployeeApprovalRecord, userId: string): boolean {
+  return humanDecisionIdentity(userId) && row.actorId === userId;
 }
 
 /** A delegation approval belongs to the person whose turn asked, and only while the asking employee is still the approved version. */
@@ -163,6 +170,7 @@ export const EMPLOYEE_TOOL_ACTIONS = {
   tasks_create: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   tasks_update: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   tasks_comment: { risk: "external_write", requiredScope: "tasks:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
+  publish_page: { risk: "external_write", requiredScope: "knowledge:write", resourceArgument: undefined, resourceRequired: false, requiresLiveVerification: false },
   browser_open: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_read: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
   browser_snapshot: { risk: "read", requiredScope: "api:read", resourceArgument: "profileId", resourceRequired: true, requiresLiveVerification: false },
@@ -517,7 +525,11 @@ async function pauseRunForMissingApp(env: Env, context: {
 }): Promise<Response | null> {
   if (!context.executionContextId || !context.toolName.startsWith("integrations.")) return null;
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(context.resourceId)) return null;
-  if (!/^web:/.test(context.executionContextId)) return null;
+  // Dashboard runs show a connect card. A chat thread gets a Connect link in
+  // the same thread only when the deployment opts in.
+  const connectLinks = await import("./connect-links.js");
+  const inChat = connectLinks.connectFromChatEnabled(env) && connectLinks.isConnectLinkThread(context.executionContextId);
+  if (!/^web:/.test(context.executionContextId) && !inChat) return null;
   const frozen = JSON.stringify(context.args);
   if (new TextEncoder().encode(frozen).length > 4000) return null;
   const requestHash = await hashToolArgs({ employeeId: context.employeeId, action: context.toolName, resourceId: context.resourceId, args: context.args });
@@ -536,10 +548,19 @@ async function pauseRunForMissingApp(env: Env, context: {
   const { createUiBlock } = await import("./ui-block-store.js");
   const saved = await createUiBlock(env, context.actorId, context.executionContextId, block).catch(() => null);
   if (!saved) return null;
+  // One link per paused call: a retried identical call reuses the pause and
+  // does not post again. The token stays out of the model-visible response.
+  const offered = inChat && (!saved.created || await connectLinks.offerConnectLinkInChat(env, {
+    orgId: context.orgId, userId: context.actorId, providerKey: context.resourceId, threadName: context.executionContextId,
+    employeeId: context.employeeId, employeeLabel: context.employeeLabel, blockId,
+  }).catch(() => false));
   return Response.json({
     ok: false, status: "paused_needs_connection", error: "run_needs_app_connection",
     pauseId: blockId, blockId, providerKey: context.resourceId, action: context.toolName,
-    message: `This run is paused: connect ${context.resourceId} for ${context.employeeLabel}, then resume the exact action.`,
+    message: inChat
+      ? `This request is paused until ${context.resourceId} is connected for ${context.employeeLabel}. `
+        + (offered ? "A Connect link was posted in this chat; do not repeat it." : "Ask the person to connect it in the dashboard.")
+      : `This run is paused: connect ${context.resourceId} for ${context.employeeLabel}, then resume the exact action.`,
   }, { status: 409, headers: { "cache-control": "no-store" } });
 }
 
@@ -704,6 +725,13 @@ export async function dispatchEmployeeToolForPrincipal(
     catch { return jsonError("integration_connections_unavailable", 503); }
     if (!connections.some((item) => item.providerKey === resourceId && item.id === connection.connectionId && item.executionReady === true)) {
       return (await pauseRunForMissingApp(env, { ...pauseContext, resourceId })) ?? jsonError("integration_connection_disconnected", 403);
+    }
+    if (typeof args.account === "string") {
+      // An explicit account choice must name the granted account; it never switches to another one.
+      const { connectorNicknamesForConnection } = await import("./extensions/connectors-store.js");
+      const wanted = args.account.trim().toLowerCase();
+      const nicknames = await connectorNicknamesForConnection(env, resourceId, connection.connectionId);
+      if (!nicknames.some((nickname) => nickname.toLowerCase() === wanted)) return jsonError("integration_account_not_granted", 409);
     }
     if (toolName === "integrations.execute" && resourceId === "googleads") {
       try {
@@ -891,6 +919,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       const employeeId = row.employeeContext?.employeeId ?? row.employeeId;
       if (auth.workspace && await resolveEmployeeAccess(env, auth.workspace.workspaceId, employeeId, ownerId) === "none") return null;
       if (isEmployeeDelegationApproval(row)) return row.actorId === ownerId ? row : null;
+      if (isCustomApiApproval(row)) return customApiApprovalAudience(row, ownerId) ? row : null;
       return row.employeeContext
         ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
         : nativeApprovalViewer(env, row, ownerId, ownerAccountId) ? row : null;
@@ -902,6 +931,7 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
     const visible = await Promise.all(rows.map(async (row) => {
       if (auth.workspace && await resolveEmployeeAccess(env, auth.workspace.workspaceId, row.employeeId, ownerId) === "none") return null;
       if (isEmployeeDelegationApproval(row)) return await delegationApprovalAudience(env, row, ownerId) ? row : null;
+      if (isCustomApiApproval(row)) return customApiApprovalAudience(row, ownerId) ? row : null;
       return row.employeeContext
         ? await getExternalMcpServer(env, auth.orgId, ownerId, row.employeeId) ? row : null
         : await nativeApprovalAudience(env, row, ownerId, ownerAccountId) ? row : null;
@@ -920,6 +950,16 @@ async function handleApprovals(request: Request, env: Env, approvalId?: string):
       if (denied) return denied;
     }
     if (record.employeeContext) return jsonError("external_mcp_owner_approval_route_required", 409);
+    if (isCustomApiApproval(record)) {
+      // One request at a time: a standing Auto is set on the API's level screen, never from an approval.
+      if (!customApiApprovalAudience(record, ownerId)) return jsonError("not_found", 404);
+      if (body.alwaysApprove === true) return jsonError("employee_tool_level_not_allowed", 400);
+      const decided = await decideEmployeeActionApproval(env, {
+        orgId: auth.orgId, employeeId: record.employeeId, approvalId, approved: body.approved, decidedBy: ownerId, requirePendingTransition: true,
+      });
+      if (!decided || decided.status === "pending" || decided.status === "expired") return jsonError("approval_not_decidable", 409);
+      return Response.json({ ok: true, approvalId, status: decided.status, decidedAt: decided.decidedAt }, { headers: { "cache-control": "no-store" } });
+    }
     if (!await (isEmployeeDelegationApproval(record) ? delegationApprovalAudience(env, record, ownerId) : nativeApprovalAudience(env, record, ownerId, ownerAccountId))) return jsonError("not_found", 404);
     const toolName = levelSubject(record.capability.id);
     if (!toolName || toolName !== record.action) return jsonError("approval_not_decidable", 409);

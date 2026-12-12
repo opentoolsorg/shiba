@@ -810,6 +810,49 @@ describe("registerEmailTools — approval-gated tools", () => {
     expect(still).not.toBeNull();
   });
 
+  it("send_reply freezes requested workspace files into the approval payload", async () => {
+    const { env } = makeEnv();
+    const registry = makeRegistry(env);
+    await registerMailbox(env);
+    const email = await addEmail(env, { from_addr: "client@example.com" });
+    const row = {
+      id: "file-1", workspace_id: "self-hosted", scope: "personal", name: "report.pdf", mime: "application/pdf",
+      size: 2048, sha256: "c".repeat(64), r2_key: "files/report", created_by: "scout", archived_at: null,
+    };
+    const audit = env.AGENT_AUDIT as unknown as FakeD1;
+    Object.assign(env, {
+      SHIBA_EMAIL_ATTACHMENTS: "1",
+      AGENT_AUDIT: {
+        prepare: (sql: string) => sql.includes("FROM files")
+          ? { bind: (id: string) => ({ first: async () => (id === row.id ? row : null) }) }
+          : audit.prepare(sql),
+      },
+    });
+    const reply = resultData(await registry.invoke("send_reply", { email_id: email.id, body: "Attached.", attachments: ["file-1"] }, reader));
+    expect(reply.status).toBe("pending_approval");
+    expect(queueCalls.at(-1)!.payload.attachments).toEqual([
+      { file_id: "file-1", filename: "report.pdf", content_type: "application/pdf", bytes: 2048, sha256: "c".repeat(64) },
+    ]);
+    const before = queueCalls.length;
+    const missing = await registry.invoke("send_reply", { email_id: email.id, body: "Attached.", attachments: ["file-2"] }, reader);
+    expect(missing.isError).toBe(true);
+    expect(queueCalls).toHaveLength(before);
+  });
+
+  it("send_email refuses attachments while SHIBA_EMAIL_ATTACHMENTS is off and mints nothing", async () => {
+    const { env } = makeEnv();
+    const registry = makeRegistry(env);
+    await registerMailbox(env);
+    const before = queueCalls.length;
+    const result = await registry.invoke("send_email", { mailbox: REGISTERED, to: "x@y.z", subject: "s", body: "b", attachments: ["file-1"] }, reader);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("SHIBA_EMAIL_ATTACHMENTS");
+    expect(queueCalls).toHaveLength(before);
+    const advertised = (env: Env, name: string) => Object.keys(makeRegistry(env).tools().find((t) => t.name === name)!.meta.inputSchema ?? {});
+    expect(advertised(env, "send_email")).not.toContain("attachments");
+    expect(advertised({ ...env, SHIBA_EMAIL_ATTACHMENTS: "1" } as Env, "send_reply")).toContain("attachments");
+  });
+
   it("send_email from a reply draft freezes its reply link into the payload", async () => {
     const { env } = makeEnv();
     const registry = makeRegistry(env);

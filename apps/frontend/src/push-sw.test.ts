@@ -79,6 +79,22 @@ describe("push service worker contract", () => {
     });
   });
 
+  it("opens spend alerts on the usage page", async () => {
+    const h = harness();
+    await dispatch(h.listeners.get("push")!, {
+      data: {
+        json: () => ({
+          notificationId: "ntf_usage",
+          kind: "usage-alert",
+          title: "Workspace credits 90% used",
+          body: "$9.00 of $10.00 used.",
+          deepLink: "shiba://usage/usage_0123456789abcdef01234567",
+        }),
+      },
+    });
+    expect(h.notifications[0]?.options.data).toMatchObject({ target: "/settings/?tab=analytics" });
+  });
+
   it("uses a generic wake notification when a legacy keyless push has no payload", async () => {
     const h = harness();
     await dispatch(h.listeners.get("push")!, { data: null });

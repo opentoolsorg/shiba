@@ -13,6 +13,7 @@ import { teamBillingSubject } from "../billing-subject.js";
 import type { Env } from "../env.js";
 import { requireSameOriginBrowserMutation } from "../request-auth.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "../session-distill.js";
+import { recordRunAttribution } from "../usage-breakdown.js";
 import {
   clearPendingSpend,
   CREDITS_EXHAUSTED_MESSAGE,
@@ -109,7 +110,11 @@ export async function handleNoteChat(request: Request, env: Env, userId: string,
     if (reservation) {
       const amountMicroUsd = noteChatCostMicroUsd(modelId, result.usage, reservation.maximumMicroUsd);
       try {
-        await recordRunDebit(env.AGENT_AUDIT, { subject: reservation.subject, runId: reservation.runId, amountMicroUsd });
+        if (await recordRunDebit(env.AGENT_AUDIT, { subject: reservation.subject, runId: reservation.runId, amountMicroUsd })) {
+          await recordRunAttribution(env.AGENT_AUDIT, reservation.subject, {
+            runId: reservation.runId, userId: userId.trim().toLowerCase(), employeeId: null, threadId: `note:${note.id}`, automationId: null, modelId,
+          }).catch(() => {});
+        }
       } finally {
         await clearPendingSpend(env.AGENT_AUDIT, reservation.subject, reservation.runId);
       }

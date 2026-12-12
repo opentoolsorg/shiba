@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RESPONSE_STYLE_PRESETS } from "./workspace-behaviour.js";
 
 /** Provider-independent employee runtime wire contracts. */
 
@@ -16,6 +17,8 @@ export const employeeRuntimeProfileSchema = z.object({
   role: z.string().trim().max(120).optional(),
   instructions: z.string().max(32000).default(""),
   model: z.string().trim().max(200).optional(),
+  /** Employee-level response style override; unset follows the workspace preset. */
+  responseStyle: z.enum(RESPONSE_STYLE_PRESETS).optional(),
 });
 export type EmployeeRuntimeProfile = z.infer<typeof employeeRuntimeProfileSchema>;
 

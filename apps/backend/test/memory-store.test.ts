@@ -129,6 +129,15 @@ describe("sessions", () => {
     expect(store.listSessions({ agent: "intern" })[0]?.summary).toBe("did the thing");
   });
 
+  it("deletes one agent's session log for an owner wipe", () => {
+    const store = makeStore();
+    store.addSession({ agent: "intern", summary: "one" });
+    store.addSession({ agent: "intern", summary: "two" });
+    const kept = store.addSession({ agent: "scout", summary: "scouted" });
+    expect(store.deleteSessionsForAgent("intern")).toBe(2);
+    expect(store.listSessions().map((s) => s.id)).toEqual([kept.id]);
+  });
+
   it("rejects empty agent/summary", () => {
     const store = makeStore();
     expect(() => store.addSession({ agent: " ", summary: "x" })).toThrow(InputError);
