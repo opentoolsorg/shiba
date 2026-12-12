@@ -102,20 +102,57 @@ export type LoadState<T> =
 const inflightGets = new Map<string, Promise<Response>>();
 
 /**
+ * The key ignores what never changes the server's answer: the dashboard's own
+ * `refresh` re-fetch nonce, and `session=default` (the backend resolves an
+ * absent session and the default session to the same store). The workspace
+ * selector header does change the answer, so it is part of the key.
+ */
+function sharedGetKey(path: string, headers: Record<string, string> | undefined): string {
+  const [pathname, query = ""] = path.split("?", 2);
+  const params = new URLSearchParams(query);
+  params.delete("refresh");
+  if (params.get("session") === "default") params.delete("session");
+  params.sort();
+  const rest = params.toString();
+  return `${headers?.["X-Shiba-Workspace"] ?? ""} ${pathname}${rest ? `?${rest}` : ""}`;
+}
+
+/**
+ * A successful read stays joinable this long after it answers. First-paint
+ * loaders mount a render pass apart and re-run when a dependency flips, so
+ * the second caller often lands just after the first has settled. Failures
+ * are never reused.
+ */
+const SHARED_GET_REUSE_MS = 500;
+
+/**
  * Concurrent identical read-only GETs share one network request; every caller
  * still reads its own cloned body, and its own abort signal only detaches that
- * caller. Used where two hooks load the same catalog on first paint.
+ * caller. Used where several hooks load the same resource on first paint.
+ * Writes and push events call `invalidateSharedGet` so the reload they cause
+ * never joins a read that predates the change.
  */
-export function fetchSharedGet(path: string, signal?: AbortSignal): Promise<Response> {
-  let shared = inflightGets.get(path);
+export function fetchSharedGet(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<Response> {
+  const key = sharedGetKey(path, headers);
+  let shared = inflightGets.get(key);
   if (!shared) {
-    const request = fetch(path, { credentials: "same-origin", cache: "no-store" });
+    const request = fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...(headers ? { headers } : {}),
+    });
     shared = request;
-    inflightGets.set(path, request);
+    inflightGets.set(key, request);
     const clear = () => {
-      if (inflightGets.get(path) === request) inflightGets.delete(path);
+      if (inflightGets.get(key) === request) inflightGets.delete(key);
     };
-    request.then(clear, clear);
+    request.then(
+      (response) => {
+        if (response.ok) window.setTimeout(clear, SHARED_GET_REUSE_MS);
+        else clear();
+      },
+      clear,
+    );
   }
   const mine = shared.then((response) => (typeof response.clone === "function" ? response.clone() : response));
   if (!signal) return mine;
@@ -126,6 +163,16 @@ export function fetchSharedGet(path: string, signal?: AbortSignal): Promise<Resp
     mine.then(resolve, reject);
   });
 }
+
+/** Writes call this so the reload they trigger starts a request after the write instead of joining one sent before it. */
+export function invalidateSharedGet(...pathPrefixes: string[]): void {
+  for (const key of Array.from(inflightGets.keys())) {
+    const path = key.slice(key.indexOf(" ") + 1);
+    if (pathPrefixes.some((prefix) => path.startsWith(prefix))) inflightGets.delete(key);
+  }
+}
+
+const SHARED_USE_API_JSON_PATHS = new Set(["/api/agents", "/api/setup/status"]);
 
 function useApiJson<T>(path: string, enabled = true): {
   state: LoadState<T>;
@@ -146,7 +193,7 @@ function useApiJson<T>(path: string, enabled = true): {
     const timer = window.setTimeout(() => controller.abort(), 12_000);
     let cancelled = false;
     setInFlight(true);
-    void (path === "/api/agents"
+    void (SHARED_USE_API_JSON_PATHS.has(path)
       ? fetchSharedGet(path, controller.signal)
       : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
     )
@@ -181,9 +228,10 @@ function useApiJson<T>(path: string, enabled = true): {
     };
   }, [path, attempt, enabled]);
   const reload = useCallback(() => {
+    invalidateSharedGet(path);
     setInFlight(true);
     setAttempt((n) => n + 1);
-  }, []);
+  }, [path]);
   return { state: enabled ? state : { kind: "loading" }, reload, inFlight: enabled && inFlight };
 }
 

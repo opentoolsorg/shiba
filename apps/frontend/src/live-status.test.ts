@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { mergeSpineEvents, type SpineEventWire } from "./live-status";
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchSharedGet, invalidateSharedGet, mergeSpineEvents, type SpineEventWire } from "./live-status";
 
 const event = (seq: number, at: number, kind = "run.progress", status?: string): SpineEventWire => ({
   seq,
@@ -22,5 +23,73 @@ describe("execution event merge", () => {
 
   it("bounds the retained timeline window", () => {
     expect(mergeSpineEvents([], [event(1, 1), event(2, 2), event(3, 3)], 2).map((e) => e.seq)).toEqual([2, 3]);
+  });
+});
+
+describe("shared GET coalescing", () => {
+  const ok = () => Promise.resolve(new Response(JSON.stringify({ ok: true })));
+  let fetcher: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetcher = vi.fn(ok);
+    vi.stubGlobal("fetch", fetcher);
+  });
+  afterEach(async () => {
+    await vi.advanceTimersByTimeAsync(2_000);
+    invalidateSharedGet("/api");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("joins concurrent calls and calls that land just after the read settled", async () => {
+    const [a, b] = await Promise.all([fetchSharedGet("/api/tasks?refresh=0"), fetchSharedGet("/api/tasks?refresh=1")]);
+    await vi.advanceTimersByTimeAsync(100);
+    const c = await fetchSharedGet("/api/tasks?refresh=2");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await a.json()).toEqual(await b.json());
+    expect(await c.json()).toEqual({ ok: true });
+  });
+
+  it("treats session=default as the unscoped read but keeps other sessions and workspaces apart", async () => {
+    await fetchSharedGet("/api/runs?view=summary");
+    await fetchSharedGet("/api/runs?session=default&view=summary");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await fetchSharedGet("/api/runs?session=abc&view=summary");
+    await fetchSharedGet("/api/runs?view=summary", undefined, { "X-Shiba-Workspace": "ws_1" });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher.mock.calls[2]?.[1]).toMatchObject({ headers: { "X-Shiba-Workspace": "ws_1" } });
+  });
+
+  it("reads fresh once the reuse window has passed", async () => {
+    await fetchSharedGet("/api/approvals");
+    await vi.advanceTimersByTimeAsync(600);
+    await fetchSharedGet("/api/approvals");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("never reuses a failed read", async () => {
+    fetcher.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await fetchSharedGet("/api/approvals");
+    await fetchSharedGet("/api/approvals");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("evicts by path prefix so a reload after a write starts a new request", async () => {
+    await fetchSharedGet("/api/tasks");
+    await fetchSharedGet("/api/runs?view=summary");
+    invalidateSharedGet("/api/tasks");
+    await fetchSharedGet("/api/tasks");
+    await fetchSharedGet("/api/runs?view=summary");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("a caller's abort detaches only that caller", async () => {
+    const controller = new AbortController();
+    const aborted = fetchSharedGet("/api/agents", controller.signal);
+    const other = fetchSharedGet("/api/agents");
+    controller.abort();
+    await expect(aborted).rejects.toMatchObject({ name: "AbortError" });
+    expect((await other).ok).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
