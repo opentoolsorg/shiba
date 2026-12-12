@@ -4,6 +4,7 @@
  */
 import { curatedMcpVendorByCatalogId } from "@shiba/shared";
 import { audit } from "./audit.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import type { Env } from "./env.js";
 import { sha256Hex } from "./agent-tokens.js";
 import { generatePkce } from "./provider-oauth/pkce.js";
@@ -125,7 +126,7 @@ function validateCustomOAuthBinding(env: Env, binding: { customIssuer?: string; 
 }
 
 async function metadata(url: URL, fetchImpl: typeof fetch): Promise<Record<string, unknown> | null> {
-  const response = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(8_000) });
+  const response = await fetchNoRedirect(fetchImpl, url, { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) { await response.body?.cancel().catch(() => {}); return null; }
   if (response.url && response.url !== url.href) throw new Error("oauth_discovery_failed");
   return readBoundedObject(response);
@@ -156,7 +157,7 @@ export async function discoverExternalMcpOAuth(
   if (custom) { customOAuthUrl(custom.env, endpoint.href); customOAuthUrl(custom.env, custom.issuer); }
   let advertised: string | undefined, scopes: string | undefined;
   try {
-    const probe = await fetchImpl(endpoint, { method: "GET", headers: { Accept: "application/json, text/event-stream" }, redirect: "error", signal: AbortSignal.timeout(8_000) });
+    const probe = await fetchNoRedirect(fetchImpl, endpoint, { method: "GET", headers: { Accept: "application/json, text/event-stream" }, signal: AbortSignal.timeout(8_000) });
     if (probe.status === 401) {
       const challenge = probe.headers.get("WWW-Authenticate") ?? "";
       advertised = challenge.match(/\bresource_metadata="([^"\\]{1,2048})"/i)?.[1];
@@ -390,11 +391,10 @@ export async function exchangeExternalMcpOAuthCode(
     code_verifier: pending.codeVerifier,
     ...(pending.resource ? { resource: pending.resource } : {}),
   });
-  const tokenResponse = await fetchImpl(pending.tokenEndpoint, {
+  const tokenResponse = await fetchNoRedirect(fetchImpl, pending.tokenEndpoint, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
-    redirect: "error",
     signal: AbortSignal.timeout(8_000),
   });
   if (!tokenResponse.ok) { await tokenResponse.body?.cancel().catch(() => {}); throw new Error("oauth_token_exchange_failed"); }
@@ -538,11 +538,10 @@ export async function revokeExternalMcpOAuth(
         token_type_hint: tokens.refreshToken ? "refresh_token" : "access_token",
         ...(tokens.clientId ? { client_id: tokens.clientId } : {}),
       });
-      const response = await fetchImpl(endpoint, {
+      const response = await fetchNoRedirect(fetchImpl, endpoint, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
-        redirect: "error",
         signal: AbortSignal.timeout(8_000),
       });
       vendorRevocationFailed = !response.ok;
@@ -630,12 +629,11 @@ export async function resolveExternalMcpBearer(
       if (current.expiresAt > Date.now()) return current.accessToken;
       if (!current.refreshToken || !current.tokenEndpoint || !current.clientId) return undefined;
       oauthUrl(current.tokenEndpoint);
-      const response = await fetchImpl(current.tokenEndpoint, {
+      const response = await fetchNoRedirect(fetchImpl, current.tokenEndpoint, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: current.refreshToken, client_id: current.clientId,
           ...(current.resource ? { resource: current.resource } : {}) }),
-        redirect: "error",
         signal: AbortSignal.timeout(8_000),
       });
       if (!response.ok) {
