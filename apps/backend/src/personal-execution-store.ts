@@ -6,7 +6,6 @@ import { flag } from "./config/flags.js";
 import { getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import { redactSecrets } from "./security.js";
 import { localDispatchFor } from "./platform/do-resolver.js";
-import { fetchNoRedirect } from "./no-redirect-fetch.js";
 
 export type PersonalExecutionEnv = Env & { SHIBA_PERSONAL_LOCAL_EXECUTION?: string };
 export interface PersonalExecutionStopOwner { ownerAccountId: string; workspaceId: string; origin: string }
