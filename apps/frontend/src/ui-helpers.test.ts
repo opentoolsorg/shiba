@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
-import { extractCompletedDiff, extractPendingApprovals, formatToolOutput, readPromptParam, runsListUrl } from "./ui-helpers";
+import {
+  extractCompletedDiff,
+  extractPendingApprovals,
+  formatDuration,
+  formatToolOutput,
+  pullRequestLabel,
+  pullRequestPhase,
+  pullRequestPhaseOf,
+  pullRequestWorkStatus,
+  readPromptParam,
+  runsListUrl,
+  statusLabel,
+} from "./ui-helpers";
 
 describe("extractPendingApprovals", () => {
   const work: UIMessage = { id: "work", role: "user", metadata: { shibaTask: { computer: true } }, parts: [] };
@@ -85,6 +97,41 @@ describe("runsListUrl", () => {
   });
 });
 
+describe("formatDuration", () => {
+  it.each([
+    [0, "under 1s"],
+    [499, "under 1s"],
+    [500, "under 1s"],
+    [999, "under 1s"],
+    [1000, "1s"],
+    [1500, "1s"],
+    [59_000, "59s"],
+    [59_999, "59s"],
+    [60_000, "1m"],
+    [61_000, "1m 1s"],
+    [119_999, "1m 59s"],
+    [120_000, "2m"],
+    [3_599_000, "59m 59s"],
+    [3_600_000, "1h"],
+    [5_400_000, "1h 30m"],
+    [3_661_000, "1h 1m"],
+    [86_399_000, "23h 59m"],
+    [86_400_000, "1d"],
+    [90_000_000, "1d 1h"],
+    [176_400_000, "2d 1h"],
+    [183_600_000, "2d 3h"],
+  ])("formats %i ms as %s", (ms, expected) => {
+    expect(formatDuration(ms)).toBe(expected);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "clamps invalid duration %s to under 1s",
+    (ms) => {
+      expect(formatDuration(ms)).toBe("under 1s");
+    },
+  );
+});
+
 describe("formatToolOutput", () => {
   const partWith = (output: unknown) =>
     ({ type: "tool-x", output }) as never;
@@ -152,3 +199,35 @@ describe("readPromptParam", () => {
     expect(nextSearch).toBe("");
   });
 });
+
+describe("pull request phase", () => {
+  it("reads open, draft, merged and closed from the observed state", () => {
+    expect(pullRequestPhase({ state: "open", draft: false })).toBe("open");
+    expect(pullRequestPhase({ state: "open", draft: true })).toBe("draft");
+    expect(pullRequestPhase({ state: "open" })).toBe("open");
+    expect(pullRequestPhase({ state: "merged", draft: false })).toBe("merged");
+    expect(pullRequestPhase({ state: "closed", draft: false })).toBe("closed");
+  });
+
+  it("never invents a state: no projection or no observed state reads as linked", () => {
+    expect(pullRequestPhase(undefined)).toBe("linked");
+    expect(pullRequestPhase({})).toBe("linked");
+    expect(pullRequestPhaseOf("something-new", undefined)).toBe("linked");
+  });
+
+  it("a settled pull request is never a draft even when GitHub keeps the flag", () => {
+    expect(pullRequestPhase({ state: "merged", draft: true })).toBe("merged");
+    expect(pullRequestPhase({ state: "closed", draft: true })).toBe("closed");
+  });
+
+  it("labels each phase and keeps the legacy pr-open status reading as linked", () => {
+    expect((["linked", "draft", "open", "merged", "closed"] as const).map(pullRequestLabel)).toEqual([
+      "PR linked", "PR draft", "PR open", "PR merged", "PR closed",
+    ]);
+    expect(statusLabel("pr-open")).toBe("PR linked");
+    for (const phase of ["linked", "draft", "open", "merged", "closed"] as const) {
+      expect(statusLabel(pullRequestWorkStatus(phase))).toBe(pullRequestLabel(phase));
+    }
+  });
+});
+

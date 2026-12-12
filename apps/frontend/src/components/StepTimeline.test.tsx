@@ -147,6 +147,25 @@ describe("finished run summary row", () => {
     expect(screen.getByRole("button", { name: "Worked for 2m 14s" })).toBeTruthy();
   });
 
+  it.each([
+    [999, "Worked for under 1s"],
+    [1000, "Worked for 1s"],
+    [60_000, "Worked for 1m"],
+    [86_400_000, "Worked for 1d"],
+    [90_000_000, "Worked for 1d 1h"],
+  ])("reports elapsed %i ms as %s", (elapsedMs, label) => {
+    vi.useFakeTimers();
+    const startedAt = new Date("2026-12-09T10:00:00Z");
+    vi.setSystemTime(startedAt);
+    const { rerender } = render(timeline(runMessages([toolPart("run_tests", "input-available")]), true));
+
+    act(() => {
+      vi.setSystemTime(new Date(startedAt.getTime() + elapsedMs));
+    });
+    rerender(timeline(runMessages(finishedParts), false));
+    expect(screen.getByRole("button", { name: label })).toBeTruthy();
+  });
+
   it("keeps a failed step visible in the folded label", () => {
     render(timeline(runMessages([
       toolPart("read_file", "output-available", { output: "ok" }),

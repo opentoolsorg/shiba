@@ -47,6 +47,29 @@ export interface DashboardRunProvenance {
 export const VERIFIER_KINDS = ["repository_evidence", "marketing_claim_ledger", "research_source_ledger", "operations_receipt_review"] as const;
 export type VerifierKind = (typeof VERIFIER_KINDS)[number];
 
+export const PULL_REQUEST_STATES = ["open", "closed", "merged"] as const;
+export type PullRequestStateValue = (typeof PULL_REQUEST_STATES)[number];
+
+/**
+ * Live projection of the pull request a run produced, serialized beside the
+ * immutable run record. `pullUrl` stays provenance of what the run opened;
+ * this object is the current external fact, sourced from a signed GitHub
+ * webhook or a bounded credential-scoped read. `state` is absent until a
+ * truthful read or delivery lands; never infer terminal state from age.
+ */
+export interface RunPullRequest {
+  owner: string;
+  repo: string;
+  number: number;
+  url: string;
+  state?: PullRequestStateValue;
+  draft?: boolean;
+  /** Epoch ms when `state`/`draft` were last established. */
+  observedAt?: number;
+  /** Whether the last observation came from a signed webhook or a REST read. */
+  source?: "webhook" | "api";
+}
+
 export interface RunTestEvidence {
   command: string;
   exitCode: number;
@@ -107,8 +130,19 @@ export interface DelegatedRun extends OnboardingRunFields {
   testEvidence?: RunTestEvidence;
   /** Server-resolved role-keyed deliverable verifier, frozen with the approved input. */
   verifierKind?: VerifierKind;
-  /** Published PR, kept apart from `summary` where a long diff would truncate it away. */
+  /**
+   * Published PR URL, kept apart from `summary` where a long diff would
+   * truncate it away. Immutable provenance of what the run opened; the live
+   * state of that pull request is the serialization-only `pullRequest`
+   * projection, never written into this record.
+   */
   pullUrl?: string;
+  /**
+   * Serialization-only projection of the pull request named by `pullUrl`,
+   * injected by the orchestrator when the run is served. It is never part of
+   * the event-sourced record, the approved input hash, or a `RunPatch`.
+   */
+  pullRequest?: RunPullRequest;
   /** Absolute URL serving the stored preview PNG on this Worker (T33); null when capture failed. */
   screenshotUrl?: string | null;
   /** Phase 3: manifest URL for browser E2E frame evidence in R2. */

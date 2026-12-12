@@ -136,6 +136,46 @@ describe("WorkView", () => {
     expect(screen.getByText("5 open")).toBeTruthy();
   });
 
+  it("shows the real pull request state on the run row and moves settled PRs out of review", () => {
+    const base = mockRuns[2]!;
+    const withPr = (runId: string, task: string, state?: "open" | "closed" | "merged", draft = false): RetainedRun => ({
+      ...base, runId, task, publishPullRequest: true,
+      pullUrl: `https://github.com/acme/infra/pull/${runId.length}`,
+      ...(state ? { pullRequest: { owner: "acme", repo: "infra", number: 1, url: "https://github.com/acme/infra/pull/1", state, draft } } : {}),
+    });
+    render(<WorkView runs={[
+      withPr("a", "Unobserved PR"),
+      withPr("bb", "Draft PR", "open", true),
+      withPr("ccc", "Open PR", "open"),
+      withPr("dddd", "Merged PR", "merged"),
+      withPr("eeeee", "Closed PR", "closed"),
+    ]} />);
+    const review = screen.getByRole("region", { name: "In review - 3" });
+    const row = (name: string) => within(review).getByText(name).closest("button")!;
+    expect(row("Unobserved PR").textContent).toContain("PR linked");
+    expect(row("Draft PR").textContent).toContain("PR draft");
+    expect(row("Open PR").textContent).toContain("PR open");
+    const done = screen.getByRole("region", { name: "Done - 2" });
+    expect(within(done).getByText("Merged PR").closest("button")!.textContent).toContain("PR merged");
+    expect(within(done).getByText("Closed PR").closest("button")!.textContent).toContain("PR closed");
+  });
+
+  it("carries the pull request state to the Board and Timeline", () => {
+    const base = mockRuns[2]!;
+    const pr = (runId: string, task: string, state: "open" | "closed" | "merged", draft = false): RetainedRun => ({
+      ...base, runId, task, pullUrl: "https://github.com/acme/infra/pull/1",
+      pullRequest: { owner: "acme", repo: "infra", number: 1, url: "https://github.com/acme/infra/pull/1", state, draft },
+    });
+    render(<WorkView runs={[pr("m", "Merged work", "merged"), pr("d", "Draft work", "open", true)]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(screen.getByTestId("board-column-done").textContent).toContain("Merged work");
+    expect(screen.getByTestId("board-column-in_review").textContent).toContain("Draft work");
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    const timeline = screen.getByRole("region", { name: "Timeline view" });
+    expect(within(timeline).getByText("PR merged")).toBeTruthy();
+    expect(within(timeline).getByText("PR draft")).toBeTruthy();
+  });
+
   it("lists an errored run under Failed, not In review", () => {
     const errored: RetainedRun = { ...mockRuns[2]!, runId: "run-err", task: "Sync the changelog", status: "error" };
     render(<WorkView runs={[errored]} />);

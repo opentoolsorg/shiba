@@ -147,6 +147,42 @@ describe("Work inspector", () => {
     expect(window.location.hash).toBe("#anchor");
   });
 
+  it.each([
+    [undefined, "PR linked"],
+    [{ state: "open" as const, draft: true }, "PR draft"],
+    [{ state: "open" as const, draft: false }, "PR open"],
+    [{ state: "merged" as const }, "PR merged"],
+    [{ state: "closed" as const }, "PR closed"],
+  ])("names the real pull request state in the inspector header (%j)", (observed, label) => {
+    const withState: RetainedRun = { ...run, pullRequest: { owner: "acme", repo: "service", number: 42, url: run.pullUrl!, ...observed } };
+    render(<WorkView runs={[withState]} />);
+    openRun();
+    expect(within(screen.getByRole("dialog")).getByText(new RegExp(`· ${label}\\b`))).toBeTruthy();
+  });
+
+  it.each([
+    [1_000_000, "16m 40s"],
+    [59_000, "59s"],
+    [3_600_000, "1h"],
+    [3_599_000, "59m 59s"],
+    [90_000_000, "1d 1h"],
+    [49 * 3_600_000 + 60_000, "2d 1h"],
+  ])("states how long a finished run worked: %dms reads %s", (elapsed, text) => {
+    render(<WorkView runs={[{ ...run, updatedAt: run.createdAt + elapsed }]} />);
+    openRun();
+    expect(within(screen.getByRole("dialog")).getByText(new RegExp(`Worked for ${text}$`))).toBeTruthy();
+  });
+
+  it("states no duration for a run still in flight or with no elapsed time", () => {
+    const { unmount } = render(<WorkView runs={[{ ...run, status: "running" }]} />);
+    openRun();
+    expect(within(screen.getByRole("dialog")).queryByText(/Worked for/)).toBeNull();
+    unmount();
+    render(<WorkView runs={[{ ...run, updatedAt: run.createdAt }]} />);
+    openRun();
+    expect(within(screen.getByRole("dialog")).queryByText(/Worked for/)).toBeNull();
+  });
+
   it("restores deep links and follows browser history for selection and tabs", () => {
     window.history.replaceState(
       null,

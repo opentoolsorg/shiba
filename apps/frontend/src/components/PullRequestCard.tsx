@@ -3,10 +3,12 @@ import { LoaderCircle } from "lucide-react";
 import { LoadErrorState } from "./LoadErrorState";
 import { CardSkeleton } from "./surface";
 import { threadApiPath } from "../thread-api";
+import { pullRequestChipClass, pullRequestPhaseOf } from "../ui-helpers";
 
 interface PullStatus {
   url?: string;
   state?: string;
+  draft?: boolean;
   title?: string;
   checks?: Array<{ id: number; name: string; status: string; conclusion: string | null }>;
 }
@@ -150,13 +152,17 @@ export function PullRequestCard({
   }
 
   const canMerge = status?.state === "open";
+  const phase = pullRequestPhaseOf(status?.state, status?.draft);
   const title = status?.title || url;
   return (
     <section data-testid="pr-card" data-state="ready" className={panelClass}>
       <div className="flex items-center justify-between gap-2">
         <a className="min-h-11 inline-flex items-center text-sm font-medium text-(--fg) underline underline-offset-4 wrap-break-word min-w-0 rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" href={url}>{title}</a>
-        <span className="text-xs font-medium border border-(--border-1) px-2 py-0.5 rounded-button shrink-0">
-          {status?.state ?? "linked"}
+        <span
+          data-testid="pr-card-state"
+          className={`text-xs font-medium border px-2 py-0.5 rounded-button shrink-0 ${pullRequestChipClass(phase)}`}
+        >
+          {status?.state === undefined ? "linked" : phase === "draft" ? "draft" : status.state}
         </span>
       </div>
       {canMerge ? (

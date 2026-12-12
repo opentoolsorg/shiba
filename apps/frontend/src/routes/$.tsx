@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { universalLinkTarget } from "../universal-links";
 import { Toaster } from "sonner";
 import { App } from "../app";
@@ -7,9 +7,10 @@ import { AuthScreen } from "../components/AuthScreen";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
 import { ConfirmHost } from "../components/ui/ConfirmDialog";
-import { SlackRunCanvas } from "../components/SlackRunCanvas";
-import { QuickPanel } from "../components/QuickPanel";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
+
+const QuickPanel = lazy(() => import("../components/QuickPanel").then((module) => ({ default: module.QuickPanel })));
+const SlackRunCanvas = lazy(() => import("../components/SlackRunCanvas").then((module) => ({ default: module.SlackRunCanvas })));
 
 export const Route = createFileRoute("/$")({
   component: DashboardRoute,
@@ -44,9 +45,9 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if ((pathname === "/app" || pathname === "/app/") && new URLSearchParams(search).get("verify") === "bootstrap") {
     return <BootstrapVerificationCallback />;
   }
-  if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <QuickPanel />;
+  if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={null}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
-    ? <SlackRunCanvas search={search} />
+    ? <Suspense fallback={null}><SlackRunCanvas search={search} /></Suspense>
     : <App />;
 }
 

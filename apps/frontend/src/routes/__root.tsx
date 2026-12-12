@@ -49,7 +49,7 @@ export const Route = createRootRoute({
       },
       { rel: "stylesheet", href: appCss },
     ],
-    scripts: [{ src: "/assets/theme-bootstrap.js" }],
+    scripts: [{ src: "/assets/theme-bootstrap.js" }, { src: "/assets/session-bootstrap.js" }],
   }),
   component: RootComponent,
 });

@@ -158,6 +158,19 @@ async function openSettingsFromAccountMenu() {
   await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Settings" })); });
 }
 
+describe("session bootstrap", () => {
+  it("reuses the pre-hydration whoami request instead of starting a second one", async () => {
+    (globalThis as { __shibaWhoamiBootstrap?: unknown }).__shibaWhoamiBootstrap = {
+      createdAt: Date.now(),
+      promise: Promise.resolve(Response.json({ agent: "test-operator", auth: "access" })),
+    };
+    render(<App />);
+    await screen.findByRole("group", { name: "Work views" });
+    const whoamiCalls = vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/whoami");
+    expect(whoamiCalls).toHaveLength(0);
+  });
+});
+
 describe("legacy shell URL preservation", () => {
   it("keeps callback query values and fragments while normalizing a legacy Settings link", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
@@ -2017,7 +2030,8 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(hired).toBe(true));
     expect(await screen.findByRole("button", { name: "Rename thread" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Show details panel" }));
-    fireEvent.click(within(await screen.findByRole("complementary", { name: "Employee details" })).getByRole("button", { name: /^Tools/ }));
+    const detailsPanel = await screen.findByRole("complementary", { name: "Employee details" });
+    fireEvent.click(await within(detailsPanel).findByRole("button", { name: /^Tools/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Open Employee tool policy" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", scout.id));
 

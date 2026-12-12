@@ -133,7 +133,7 @@ function mockGoogle(overrides: { scope?: string; refresh?: boolean; revoke?: boo
     expect(url.origin).toBe("https://gmail.googleapis.com");
     expect(init?.method).toBe("GET");
     expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${ACCESS}`);
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
     if (url.pathname === "/gmail/v1/users/me/profile") return Response.json({ emailAddress: "mailbox@example.test" });
     if (url.pathname === "/gmail/v1/users/me/messages") return Response.json({ messages: [{ id: "abc123", threadId: "def456" }] });
     if (url.pathname === "/gmail/v1/users/me/messages/abc123" && url.searchParams.get("format") === "metadata") {

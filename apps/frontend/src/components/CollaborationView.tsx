@@ -2893,6 +2893,10 @@ function ScopedCollaborationView({
                   </aside>
                 </div>
               </>
+            ) : activeRoomId ? (
+              <div role="status" className="m-auto p-8 text-center text-sm text-(--ink-2)">
+                Loading conversation…
+              </div>
             ) : (
               <div className="m-auto p-8 text-center text-sm text-(--ink-2)">
                 Choose a group chat or create one for your team.

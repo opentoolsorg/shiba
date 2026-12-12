@@ -172,7 +172,7 @@ describe("CuratedMcpConnections", () => {
     fireEvent.change(label, { target: { value: "prod" } });
     fireEvent.change(bearer, { target: { value: "vendor-token" } });
     fireEvent.click(failureMode === "OAuth" ? connect : saveBearer);
-    expect(await screen.findByText(failureMode === "OAuth" ? "oauth_client_not_configured" : "invalid_bearer_token")).toBeTruthy();
+    expect(await screen.findByText(failureMode === "OAuth" ? /needs a client registration from the deployment operator/ : "invalid_bearer_token")).toBeTruthy();
     expect(requests.some(({ path, method }) => path === "/api/v1/mcp/servers/server-1" && method === "DELETE")).toBe(true);
     fireEvent.click(saveBearer);
     expect(await screen.findByText("Bearer saved — discover tools below in External MCP.")).toBeTruthy();

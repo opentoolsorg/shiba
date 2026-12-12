@@ -58,6 +58,13 @@ export function chatGptAuthStub(env: Pick<Env, "ChatGptAuth">, userId: string): 
   return ns.get(ns.idFromName(userId));
 }
 
+function storageNotReady(): Response {
+  return Response.json(
+    { error: "ChatGPT sign-in storage is not configured on this deployment. The operator must set MODEL_CREDENTIAL_KEY (64 hex characters)." },
+    { status: 503 },
+  );
+}
+
 export class ChatGptAuth extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -139,6 +146,7 @@ export class ChatGptAuth extends DurableObject<Env> {
   }
 
   private async beginSignIn(): Promise<Response> {
+    if (!modelCredentialKeyConfigured(this.env)) return storageNotReady();
     const userId = this.userId();
     let hostId = await loadHostId(this.env, userId);
     if (!hostId) {
@@ -183,6 +191,7 @@ export class ChatGptAuth extends DurableObject<Env> {
   }
 
   private async completeSignIn(callbackUrl: string): Promise<Response> {
+    if (!modelCredentialKeyConfigured(this.env)) return storageNotReady();
     const pending = await this.ctx.storage.get<PendingChatGptSignIn>(PENDING_KEY);
     if (!pending || Date.now() - pending.createdAt > PENDING_TTL_MS) {
       return Response.json({ error: "No active sign-in. Start again." }, { status: 400 });
@@ -262,7 +271,7 @@ export class ChatGptAuth extends DurableObject<Env> {
 
   private async beginDeviceSignIn(): Promise<Response> {
     if (!modelCredentialKeyConfigured(this.env)) {
-      return Response.json({ error: "Sign-in storage is not ready on this deployment." }, { status: 503 });
+      return storageNotReady();
     }
     let started;
     try {

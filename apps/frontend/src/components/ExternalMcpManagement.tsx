@@ -1,4 +1,5 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { externalMcpErrorMessage } from "../external-mcp-errors";
 import type { AgentPrincipal } from "../types";
 
 interface ExternalTool {
@@ -59,7 +60,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     ...(init?.body ? { headers: { "content-type": "application/json", ...init.headers } } : {}),
   });
   const value = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(value.error ?? `Request failed (${response.status})`);
+  if (!response.ok) throw new Error(externalMcpErrorMessage(value.error, `Request failed (${response.status})`));
   return value;
 }
 

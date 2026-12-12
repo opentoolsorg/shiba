@@ -36,9 +36,9 @@ afterEach(() => {
 });
 
 describe("Quick panel route", () => {
-  it.each(["/quick-panel", "/quick-panel/"])("renders the desktop quick panel without the app chrome for %s", (pathname) => {
+  it.each(["/quick-panel", "/quick-panel/"])("renders the desktop quick panel without the app chrome for %s", async (pathname) => {
     render(<DashboardContent pathname={pathname} search="" />);
-    expect(screen.getByText("Quick panel")).toBeTruthy();
+    expect(await screen.findByText("Quick panel")).toBeTruthy();
     expect(quickPanel).toHaveBeenCalledOnce();
     expect(dashboard).not.toHaveBeenCalled();
     quickPanel.mockClear();
@@ -46,9 +46,9 @@ describe("Quick panel route", () => {
 });
 
 describe("Slack canvas route", () => {
-  it.each(["/slack-canvas", "/slack-canvas/"])("bypasses the main chat application for %s", (pathname) => {
+  it.each(["/slack-canvas", "/slack-canvas/"])("bypasses the main chat application for %s", async (pathname) => {
     render(<DashboardContent pathname={pathname} search="?origin=source&approval=approval" />);
-    expect(screen.getByText("Read-only Slack canvas")).toBeTruthy();
+    expect(await screen.findByText("Read-only Slack canvas")).toBeTruthy();
     expect(canvas).toHaveBeenCalledWith({ search: "?origin=source&approval=approval" });
     expect(dashboard).not.toHaveBeenCalled();
   });

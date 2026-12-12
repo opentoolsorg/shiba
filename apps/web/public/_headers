@@ -11,9 +11,16 @@
 /fonts/geist-mono-latin.woff2
   Cache-Control: public, max-age=2592000
 
+# Dashboard build files and generated stylesheets are content-hashed.
+/assets/build/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
 # Images keep their names, so cache for a day and revalidate in the background.
-/assets/*
+/assets/*.png
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-# The theme script must match the HTML that loads it; keep the default revalidation.
-/assets/theme-bootstrap.js
-  ! Cache-Control
+/assets/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
