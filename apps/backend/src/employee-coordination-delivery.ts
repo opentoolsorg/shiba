@@ -6,12 +6,14 @@
  */
 import { z } from "zod";
 import type { CoordinationReceipt } from "./employee-coordination.js";
-import { teamMemberSql, type CollaborationScope } from "./collaboration-store.js";
+import { CollaborationStoreError, teamMemberSql, type CollaborationScope } from "./collaboration-store.js";
 import type { Env } from "./env.js";
 
 const id = z.string().regex(/^[A-Za-z0-9_.:@/-]{1,200}$/);
 const text = (max: number) => z.string().trim().min(1).max(max);
 const resultInputSchema = z.strictObject({ deliveryId: id, result: text(4_000) });
+
+export const COORDINATION_REPLY_PREFIX = "coord_reply_";
 
 export type CoordinationDeliveryState = "pending" | "delivered";
 
@@ -39,7 +41,7 @@ export interface CoordinationDeliveryRecord {
 
 export type CoordinationDeliveryOutcome =
   | { ok: true; delivery: CoordinationDeliveryRecord }
-  | { ok: false; reason: "not_found" | "forbidden" | "source_changed" };
+  | { ok: false; reason: "invalid_id" | "not_found" | "forbidden" | "source_changed" | "message_conflict" };
 
 const BODY_LIMIT = 2_400;
 const LIST_LIMIT = 100;
@@ -118,7 +120,9 @@ export async function enqueueCoordinationResult(
   };
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO employee_coordination_deliveries (delivery_id,tenant_id,workspace_id,room_id,source_proposal_id,source_review_approval_id,requesting_actor_id,requesting_user_id,requesting_profile_version,target_actor_id,target_profile_version,requested_by_user_id,request_text,result_text,result_digest,state,created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?) ON CONFLICT(delivery_id) DO NOTHING`,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)
+     ON CONFLICT(delivery_id) DO NOTHING
+     ON CONFLICT(tenant_id,workspace_id,room_id,source_proposal_id) DO NOTHING`,
   ).bind(
     record.deliveryId, record.tenantId, record.workspaceId, record.roomId,
     record.sourceProposalId, record.sourceReviewApprovalId,
@@ -127,11 +131,10 @@ export async function enqueueCoordinationResult(
     record.request, record.result, record.resultDigest, record.createdAt,
   ).run();
   const retained = await readDelivery(env, record.tenantId, record.workspaceId, record.roomId, record.deliveryId);
-  if (!retained) throw new Error("employee_coordination_delivery_storage");
-  if (retained.sourceReviewApprovalId !== record.sourceReviewApprovalId ||
+  if (!retained || retained.sourceReviewApprovalId !== record.sourceReviewApprovalId ||
     retained.sourceProposalId !== record.sourceProposalId || retained.resultDigest !== record.resultDigest ||
     retained.request !== record.request) {
-    throw new Error("employee_coordination_delivery_conflict");
+    throw new CollaborationStoreError("Coordination delivery conflict.", 409);
   }
   return retained;
 }
@@ -179,15 +182,17 @@ export async function deliverCoordinationResult(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
   roomId: string,
-  deliveryIdInput: string,
+  deliveryIdInput: unknown,
   now = Date.now(),
 ): Promise<CoordinationDeliveryOutcome> {
-  const deliveryId = id.parse(deliveryIdInput);
+  const parsed = id.safeParse(deliveryIdInput);
+  if (!parsed.success) return { ok: false, reason: "invalid_id" };
+  const deliveryId = parsed.data;
   const retained = await readDelivery(env, scope.tenantId, scope.workspaceId, roomId, deliveryId);
   if (!retained) return { ok: false, reason: "not_found" };
   if (retained.requestedByUserId !== scope.userId) return { ok: false, reason: "forbidden" };
   if (retained.state === "delivered") return { ok: true, delivery: retained };
-  const messageId = `coord_reply_${deliveryId}`;
+  const messageId = `${COORDINATION_REPLY_PREFIX}${deliveryId}`;
   const humanActorId = `human:${scope.userId}`;
   const current = `d.state='pending' AND d.requested_by_user_id=?
     AND EXISTS (SELECT 1 FROM collaboration_rooms room WHERE room.tenant_id=d.tenant_id AND room.workspace_id=d.workspace_id AND room.room_id=d.room_id)
@@ -211,21 +216,22 @@ export async function deliverCoordinationResult(
      JOIN collaboration_memberships target
        ON target.tenant_id=d.tenant_id AND target.workspace_id=d.workspace_id AND target.room_id=d.room_id
        AND target.actor_id=d.target_actor_id
-     WHERE d.delivery_id=? AND ${current} ON CONFLICT DO NOTHING`,
+     WHERE d.delivery_id=? AND d.tenant_id=? AND d.workspace_id=? AND d.room_id=? AND ${current}
+     ON CONFLICT(tenant_id,workspace_id,message_id) DO NOTHING`,
   ).bind(
-    messageId, deliveryBody(retained), now, deliveryId,
+    messageId, deliveryBody(retained), now, deliveryId, scope.tenantId, scope.workspaceId, roomId,
     scope.userId, scope.userId, humanActorId,
   );
   const mark = env.AGENT_AUDIT.prepare(
     `UPDATE employee_coordination_deliveries SET state='delivered',delivered_at=?,delivered_message_id=?
-     WHERE tenant_id=? AND workspace_id=? AND room_id=? AND delivery_id=? AND state='pending'
-       AND EXISTS (SELECT 1 FROM collaboration_messages m
-         WHERE m.tenant_id=employee_coordination_deliveries.tenant_id AND m.workspace_id=employee_coordination_deliveries.workspace_id
-           AND m.room_id=employee_coordination_deliveries.room_id AND m.message_id=?
-           AND m.sender_actor_id=employee_coordination_deliveries.target_actor_id AND m.sender_kind='agent')`,
-  ).bind(now, messageId, scope.tenantId, scope.workspaceId, roomId, deliveryId, messageId);
+     WHERE tenant_id=? AND workspace_id=? AND room_id=? AND delivery_id=? AND state='pending' AND changes()=1`,
+  ).bind(now, messageId, scope.tenantId, scope.workspaceId, roomId, deliveryId);
   await env.AGENT_AUDIT.batch([insert, mark]);
   const saved = await readDelivery(env, scope.tenantId, scope.workspaceId, roomId, deliveryId);
   if (saved?.state === "delivered" && saved.deliveredMessageId === messageId) return { ok: true, delivery: saved };
-  return { ok: false, reason: saved?.requestedByUserId === scope.userId ? "source_changed" : "forbidden" };
+  if (saved?.requestedByUserId !== scope.userId) return { ok: false, reason: "forbidden" };
+  const occupied = await env.AGENT_AUDIT.prepare(
+    "SELECT 1 FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND message_id=?",
+  ).bind(scope.tenantId, scope.workspaceId, messageId).first();
+  return { ok: false, reason: occupied ? "message_conflict" : "source_changed" };
 }

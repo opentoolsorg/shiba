@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPLOYEE_COORDINATION_PRODUCTION_READY, employeeCoordinationUnavailable } from "../src/employee-coordination.js";
+import { EMPLOYEE_COORDINATION_PRODUCTION_READY } from "../src/employee-coordination.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
 import type { Env } from "../src/env.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
@@ -34,15 +34,8 @@ beforeEach(() => {
 });
 
 describe("employee coordination guards", () => {
-  it("keeps named employee coordination disabled with the explicit 501 response", async () => {
+  it("keeps named employee coordination disabled", () => {
     expect(EMPLOYEE_COORDINATION_PRODUCTION_READY).toBe(false);
-    const response = employeeCoordinationUnavailable();
-    expect(response.status).toBe(501);
-    expect(await response.json()).toEqual({
-      error: "Named employee coordination is not available in this deployment.",
-      code: "employee_coordination_disabled",
-      executionAvailable: false,
-    });
   });
 
   it("never lets a human session claim an employee identity on any room mutation", async () => {

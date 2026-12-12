@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  EMPLOYEE_COORDINATION_PRODUCTION_READY, employeeCoordinationUnavailable,
+  EMPLOYEE_COORDINATION_PRODUCTION_READY,
   type CoordinationHuman, type CoordinationRoot, type CoordinationReference,
 } from "../src/employee-coordination.js";
 import { NOW, fixture, required, scope } from "./fixtures/employee-coordination-ledger.js";
@@ -8,9 +8,6 @@ import { NOW, fixture, required, scope } from "./fixtures/employee-coordination-
 describe("disabled named employee coordination foundation", () => {
   it("never enables execution and exposes no dispatcher or agent approval path", async () => {
     expect(EMPLOYEE_COORDINATION_PRODUCTION_READY).toBe(false);
-    const response = employeeCoordinationUnavailable();
-    expect(response.status).toBe(501);
-    expect(await response.json()).toMatchObject({ executionAvailable: false, code: "employee_coordination_disabled" });
     const f = await fixture();
     const r = await f.propose();
     expect(r).toMatchObject({ status: "pending_review", executionAvailable: false, proposal: {

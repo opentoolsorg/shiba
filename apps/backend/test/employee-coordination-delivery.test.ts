@@ -83,6 +83,7 @@ describe("review-only coordination result delivery", () => {
     const again = await enqueueCoordinationResult(f.env, approved, { deliveryId: "d1", result: "Reviewed and ready." });
     expect(again).toMatchObject({ state: "pending", resultDigest: record.resultDigest });
     await expect(enqueueCoordinationResult(f.env, approved, { deliveryId: "d1", result: "Changed." })).rejects.toThrow("conflict");
+    await expect(enqueueCoordinationResult(f.env, approved, { deliveryId: "d2", result: "Reviewed and ready." })).rejects.toMatchObject({ status: 409 });
     await expect(enqueueCoordinationResult(f.env, approved, { deliveryId: "d1", result: "Too long ".repeat(600) })).rejects.toThrow();
     await expect(enqueueCoordinationResult(f.env, approved, { deliveryId: "d1", result: "x", approvalId: "forged" } as unknown as { deliveryId: string; result: string })).rejects.toThrow();
     expect(countMessages(f, "coord_reply_d1")).toBe(0);
@@ -110,6 +111,41 @@ describe("review-only coordination result delivery", () => {
     const repeated = await json<{ delivery: { deliveredMessageId: string } }>(await f.send(`/rooms/${roomId}/coordination-deliveries`, "POST", { deliveryId: "delivery-one" }));
     expect(repeated.delivery.deliveredMessageId).toBe("coord_reply_delivery-one");
     expect(countMessages(f, "coord_reply_delivery-one")).toBe(1);
+  });
+
+  it("reserves the delivery message ID from human posts", async () => {
+    const f = fixture();
+    const roomId = await room(f);
+    await enqueueCoordinationResult(f.env, await approvedReceipt(f, roomId), { deliveryId: "protected", result: "Reviewed." });
+    expect(await f.send(`/rooms/${roomId}/messages`, "POST", {
+      messageId: "coord_reply_protected", body: "Not the result.",
+    })).toMatchObject({ status: 400 });
+    expect(await f.send(`/rooms/${roomId}/coordination-deliveries`, "POST", { deliveryId: "protected" })).toMatchObject({ status: 201 });
+    expect(countMessages(f, "coord_reply_protected")).toBe(1);
+  });
+
+  it("rejects a malformed delivery ID with 400", async () => {
+    const f = fixture();
+    const roomId = await room(f);
+    expect(await f.send(`/rooms/${roomId}/coordination-deliveries`, "POST", { deliveryId: "has space" })).toMatchObject({ status: 400 });
+  });
+
+  it.each(["human tombstone", "agent row"])("does not mark a delivery complete on collision with an existing %s", async (occupant) => {
+    const f = fixture();
+    const roomId = await room(f);
+    await enqueueCoordinationResult(f.env, await approvedReceipt(f, roomId), { deliveryId: "collision", result: "Reviewed." });
+    const agent = occupant === "agent row";
+    f.sqlite.prepare(
+      `INSERT INTO collaboration_messages (message_id,tenant_id,workspace_id,room_id,sender_user_id,sender_actor_id,sender_kind,body,created_at,deleted_at)
+       VALUES ('coord_reply_collision','self-hosted','default',?,?,?,?,?,?,?)`,
+    ).run(roomId, agent ? "bob@example.test" : "alice@example.test", agent ? "agent:reviewer" : "human:alice@example.test",
+      agent ? "agent" : "human", agent ? "Not the result." : "", Date.now(), agent ? null : Date.now());
+    const response = await f.send(`/rooms/${roomId}/coordination-deliveries`, "POST", { deliveryId: "collision" });
+    expect(response).toMatchObject({ status: 409 });
+    expect(await response?.json()).toMatchObject({ code: "coordination_delivery_message_conflict" });
+    expect(countMessages(f, "coord_reply_collision")).toBe(1);
+    expect(f.sqlite.prepare("SELECT state, delivered_message_id FROM employee_coordination_deliveries WHERE delivery_id='collision'").get())
+      .toMatchObject({ state: "pending", delivered_message_id: null });
   });
 
   it("refuses another member, a foreign workspace row and any recipient override", async () => {

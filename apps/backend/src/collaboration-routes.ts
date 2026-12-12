@@ -107,7 +107,7 @@ import {
   upsertReadCursor,
 } from "./collaboration-engagement-store.js";
 import { getTaskThread, listRoomTasks, openTaskThread, postTaskReply } from "./collaboration-task-threads.js";
-import { deliverCoordinationResult, listCoordinationDeliveries } from "./employee-coordination-delivery.js";
+import { COORDINATION_REPLY_PREFIX, deliverCoordinationResult, listCoordinationDeliveries } from "./employee-coordination-delivery.js";
 import { log } from "./obs/log.js";
 
 const PREFIX = "/api/collaboration";
@@ -1303,7 +1303,7 @@ export async function handleCollaboration(
         return invalidBody(`Message must be 1–${MAX_MESSAGE_LENGTH} characters.`);
       if (
         typeof body.messageId === "string" &&
-        (body.messageId.startsWith("agent_reply_") || body.messageId.startsWith("slack_evt_"))
+        (body.messageId.startsWith("agent_reply_") || body.messageId.startsWith("slack_evt_") || body.messageId.startsWith(COORDINATION_REPLY_PREFIX))
       )
         return invalidBody("Message id uses a reserved system namespace.");
       const sender = actorFor(scope, access.membership.actorKind, access.membership.actorId);
@@ -1889,13 +1889,15 @@ export async function handleCollaboration(
       if (body.actorId !== undefined && body.actorId !== humanActorId(scope.userId)) {
         return json({ error: "Agent identities are not callable from a human session." }, 403);
       }
-      if (typeof body.deliveryId !== "string" || !body.deliveryId.trim()) {
-        return invalidBody("A retained coordination deliveryId is required.");
-      }
       const outcome = await deliverCoordinationResult(env, scope, roomId, body.deliveryId);
       if (!outcome.ok) {
+        if (outcome.reason === "invalid_id") return invalidBody("A valid coordination deliveryId is required.");
         if (outcome.reason === "not_found") return json({ error: "Coordination result not found." }, 404);
         if (outcome.reason === "forbidden") return json({ error: "Only the requesting member can deliver this result." }, 403);
+        if (outcome.reason === "message_conflict") return json({
+          error: "A room message already uses the reserved coordination result ID.",
+          code: "coordination_delivery_message_conflict",
+        }, 409);
         return json({ error: "A member, profile, or room source changed. The retained result was not delivered." }, 409);
       }
       return json({ delivery: outcome.delivery }, 201);
