@@ -13,6 +13,7 @@ import {
 } from "@shiba/shared";
 import { z, type ZodType } from "zod";
 import { audit } from "./audit.js";
+import { regexFreeSchemaValidator } from "./external-mcp-schema-validator.js";
 import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import {
   deleteExternalMcpOAuthTokens,
@@ -223,7 +224,7 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
-const JSON_SCHEMA_DIALECT = /^https:\/\/json-schema\.org\/(?:draft-0[4-7]|draft\/2019-09|draft\/2020-12)\/schema#?$/;
+const JSON_SCHEMA_DIALECT = /^https?:\/\/json-schema\.org\/(?:draft-0[4-7]|draft\/2019-09|draft\/2020-12)\/schema#?$/;
 const SCHEMA_ANNOTATIONS = ["title", "description", "$comment", "examples"] as const;
 
 function assertSchemaKeys(schema: Record<string, unknown>, allowed: readonly string[]) {
@@ -354,7 +355,7 @@ async function withClient<T>(env: Env, server: ExternalMcpServer, action: (clien
   const transport = new StreamableHTTPClientTransport(endpoint, { fetch: safeFetch as never,
     requestInit: token ? { headers: { authorization: `Bearer ${token}` } } : undefined,
     reconnectionOptions: { initialReconnectionDelay: 100, maxReconnectionDelay: 100, reconnectionDelayGrowFactor: 1, maxRetries: 0 } });
-  const client = new Client({ name: "shiba-external-mcp", version: "0.1.0" }, { jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
+  const client = new Client({ name: "shiba-external-mcp", version: "0.1.0" }, { jsonSchemaValidator: regexFreeSchemaValidator(new CfWorkerJsonSchemaValidator()) });
   try { await client.connect(transport); return await action(client); }
   finally { await client.close().catch(() => {}); }
 }
@@ -581,6 +582,8 @@ export async function reviewExternalMcpTool(env: Env, server: ExternalMcpServer,
 }
 
 export async function setExternalMcpToolEnabled(env: Env, server: ExternalMcpServer, toolId: string, enabled: boolean, schemaVersion: string) {
+  const current = await getExternalMcpServer(env, server.orgId, server.ownerId, server.id);
+  if (!current || current.status === "disabled") throw new Error("server_not_found");
   if (enabled && (server.health !== "healthy" || server.lastCheckedAt === null || Date.now() - server.lastCheckedAt > 5 * 60_000)) throw new Error("connection_health_stale");
   const now = Date.now();
   const result = await env.AGENT_AUDIT.prepare(`UPDATE external_mcp_tools SET enabled = ? WHERE id = ? AND server_id = ? AND schema_version = ?
@@ -590,7 +593,7 @@ export async function setExternalMcpToolEnabled(env: Env, server: ExternalMcpSer
   if (!enabled) await env.AGENT_AUDIT.prepare("UPDATE external_mcp_access SET enabled = 0, updated_at = ? WHERE server_id = ? AND capability_id = (SELECT capability_id FROM external_mcp_tools WHERE id = ?)")
     .bind(now, server.id, toolId).run();
   if (enabled) {
-    await env.AGENT_AUDIT.prepare("UPDATE external_mcp_servers SET status = 'enabled', updated_at = ? WHERE id = ? AND generation = ?")
+    await env.AGENT_AUDIT.prepare("UPDATE external_mcp_servers SET status = 'enabled', updated_at = ? WHERE id = ? AND generation = ? AND status <> 'disabled'")
       .bind(now, server.id, server.generation).run();
   } else {
     await reconcileExternalMcpStatus(env, server, now);

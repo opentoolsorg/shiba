@@ -1,4 +1,5 @@
 import { personalExecutionSnapshotSchema, personalPairingScopeSchema, PERSONAL_ACCOUNT_MAX_AGE_MS, type PersonalExecutionSnapshot, type PersonalPairingScope, type ConnectedComputer } from "@shiba/shared";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import { resolveBetterAuthSessionAccount } from "@shiba/auth/better-auth";
 import type { Env } from "./env.js";
 import { flag } from "./config/flags.js";
@@ -66,9 +67,9 @@ export function canonicalPersonalRepository(value: unknown): string {
 export async function isPublicPersonalRepository(repoUrl: string): Promise<boolean> {
   try {
     if (canonicalPersonalRepository(repoUrl) !== repoUrl) return false;
-    const response = await fetch(`https://api.github.com/repos/${repoUrl.slice("https://github.com/".length)}`, {
+    const response = await fetchNoRedirect(fetch, `https://api.github.com/repos/${repoUrl.slice("https://github.com/".length)}`, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "Shiba-Personal-Execution" },
-      redirect: "error", signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return false;
     const body = await response.json() as { private?: unknown; html_url?: unknown };
