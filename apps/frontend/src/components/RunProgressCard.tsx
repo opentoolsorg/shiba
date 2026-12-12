@@ -2,7 +2,7 @@ import type { JSX } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import type { ExecutionTarget } from "@shiba/shared";
 import type { RetainedRun, RunProgressRecord, StoredApproval } from "../types";
-import { statusChipClass, statusLabel } from "../ui-helpers";
+import { pullRequestChipClass, pullRequestLabel, pullRequestPhase, statusChipClass, statusLabel } from "../ui-helpers";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunStageRail, runStages } from "./RunStageRail";
 import { RunComputerPanel } from "./RunComputerPanel";
@@ -91,13 +91,22 @@ export function RunProgressCard({
       ) : null}
       {failed ? <RunFailureDetails detail={run.errorDetail} reason={run.error} /> : null}
       {run.pullUrl ? (
-        <a
-          className="min-h-11 inline-flex items-center text-xs font-medium text-(--text-link) underline underline-offset-4 break-all rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
-          href={run.pullUrl}
-          data-testid="run-pull-link"
-        >
-          Open pull request
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            className="min-h-11 inline-flex items-center text-xs font-medium text-(--text-link) underline underline-offset-4 break-all rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
+            href={run.pullUrl}
+            data-testid="run-pull-link"
+          >
+            Open pull request
+          </a>
+          <span
+            data-testid="run-pull-state"
+            data-pr-phase={pullRequestPhase(run.pullRequest)}
+            className={`text-xs font-medium border px-2 py-0.5 rounded-button ${pullRequestChipClass(pullRequestPhase(run.pullRequest))}`}
+          >
+            {pullRequestLabel(pullRequestPhase(run.pullRequest))}
+          </span>
+        </div>
       ) : publication ? (
         <div className="flex flex-wrap items-center gap-3 text-xs text-(--muted-foreground-2)" data-testid="run-publication">
           <span>Publication: awaiting review</span>

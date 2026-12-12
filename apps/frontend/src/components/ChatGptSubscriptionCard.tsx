@@ -124,7 +124,7 @@ export function ChatGptSubscriptionCard(): JSX.Element {
         )}
         {authorizeUrl ? (
           <p className="break-all font-mono text-[12px] text-(--fg)">
-            <a href={authorizeUrl} data-testid="chatgpt-subscription-authorize-link" target="_blank" rel="noreferrer">
+            <a href={authorizeUrl} data-testid="chatgpt-subscription-authorize-link" target="_blank" rel="noreferrer" className="text-(--text-link) underline">
               Open ChatGPT sign-in
             </a>
           </p>

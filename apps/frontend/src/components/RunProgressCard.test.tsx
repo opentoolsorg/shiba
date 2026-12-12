@@ -79,6 +79,35 @@ describe("RunProgressCard", () => {
     expect(button.textContent).toContain("Requesting");
   });
 
+  it.each([
+    [undefined, "linked", "PR linked"],
+    [{ state: "open" as const, draft: true }, "draft", "PR draft"],
+    [{ state: "open" as const, draft: false }, "open", "PR open"],
+    [{ state: "merged" as const }, "merged", "PR merged"],
+    [{ state: "closed" as const }, "closed", "PR closed"],
+  ])("shows the pull request state beside the link (%j)", (observed, phase, label) => {
+    const pullUrl = "https://github.com/o/r/pull/3";
+    const pullRequest = { owner: "o", repo: "r", number: 3, url: pullUrl, ...observed };
+    render(<RunProgressCard run={baseRun({ status: "completed", pullUrl, pullRequest })} />);
+    const chip = screen.getByTestId("run-pull-state");
+    expect(chip.textContent).toBe(label);
+    expect(chip.getAttribute("data-pr-phase")).toBe(phase);
+  });
+
+  it("follows the pull request as it moves from open to merged", () => {
+    const pullUrl = "https://github.com/o/r/pull/3";
+    const at = (state: "open" | "merged") => baseRun({ status: "completed", pullUrl, pullRequest: { owner: "o", repo: "r", number: 3, url: pullUrl, state } });
+    const { rerender } = render(<RunProgressCard run={at("open")} />);
+    expect(screen.getByTestId("run-pull-state").textContent).toBe("PR open");
+    rerender(<RunProgressCard run={at("merged")} />);
+    expect(screen.getByTestId("run-pull-state").textContent).toBe("PR merged");
+  });
+
+  it("shows no pull request state for a run without a pull request", () => {
+    render(<RunProgressCard run={baseRun({ status: "completed" })} />);
+    expect(screen.queryByTestId("run-pull-state")).toBeNull();
+  });
+
   it("links pullUrl when present", () => {
     render(
       <RunProgressCard

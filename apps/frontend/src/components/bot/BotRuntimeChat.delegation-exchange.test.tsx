@@ -245,7 +245,7 @@ describe("BotRuntimeChat delegation exchange", () => {
     const card = (readExchange: typeof first) => <ol><DelegationExchangeCard delegation={delegation} askerName="Workspace Chief" targetName="Research Analyst" readExchange={readExchange} /></ol>;
     const view = render(card(first));
     fireEvent.click(screen.getByRole("button", { name: "Open exchange" }));
-    expect(screen.getByRole("status").textContent).toBe("Loading exchange…");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading exchange…"));
     view.rerender(card(second));
     expect(screen.getByRole("button", { name: "Open exchange" })).toBeTruthy();
     release(exchange);

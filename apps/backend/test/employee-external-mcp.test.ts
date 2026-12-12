@@ -43,7 +43,7 @@ async function fixture() {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     expect(url.href).toBe(endpoint);
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
     if (init?.method === "GET") return new Response("No SSE", { status: 405 });
     const rpc = JSON.parse(typeof init?.body === "string" ? init.body : await (input as Request).text());
     if (rpc.method === "notifications/initialized") return new Response(null, { status: 202 });
