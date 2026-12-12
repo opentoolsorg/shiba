@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UIMessage } from "ai";
-import { extractCompletedDiff, extractPendingApprovals, formatDuration, formatToolOutput, readPromptParam, runsListUrl } from "./ui-helpers";
+import {
+  extractCompletedDiff,
+  extractPendingApprovals,
+  formatDuration,
+  formatToolOutput,
+  pullRequestLabel,
+  pullRequestPhase,
+  pullRequestPhaseOf,
+  pullRequestWorkStatus,
+  readPromptParam,
+  runsListUrl,
+  statusLabel,
+} from "./ui-helpers";
 
 describe("extractPendingApprovals", () => {
   const work: UIMessage = { id: "work", role: "user", metadata: { shibaTask: { computer: true } }, parts: [] };
@@ -187,3 +199,35 @@ describe("readPromptParam", () => {
     expect(nextSearch).toBe("");
   });
 });
+
+describe("pull request phase", () => {
+  it("reads open, draft, merged and closed from the observed state", () => {
+    expect(pullRequestPhase({ state: "open", draft: false })).toBe("open");
+    expect(pullRequestPhase({ state: "open", draft: true })).toBe("draft");
+    expect(pullRequestPhase({ state: "open" })).toBe("open");
+    expect(pullRequestPhase({ state: "merged", draft: false })).toBe("merged");
+    expect(pullRequestPhase({ state: "closed", draft: false })).toBe("closed");
+  });
+
+  it("never invents a state: no projection or no observed state reads as linked", () => {
+    expect(pullRequestPhase(undefined)).toBe("linked");
+    expect(pullRequestPhase({})).toBe("linked");
+    expect(pullRequestPhaseOf("something-new", undefined)).toBe("linked");
+  });
+
+  it("a settled pull request is never a draft even when GitHub keeps the flag", () => {
+    expect(pullRequestPhase({ state: "merged", draft: true })).toBe("merged");
+    expect(pullRequestPhase({ state: "closed", draft: true })).toBe("closed");
+  });
+
+  it("labels each phase and keeps the legacy pr-open status reading as linked", () => {
+    expect((["linked", "draft", "open", "merged", "closed"] as const).map(pullRequestLabel)).toEqual([
+      "PR linked", "PR draft", "PR open", "PR merged", "PR closed",
+    ]);
+    expect(statusLabel("pr-open")).toBe("PR linked");
+    for (const phase of ["linked", "draft", "open", "merged", "closed"] as const) {
+      expect(statusLabel(pullRequestWorkStatus(phase))).toBe(pullRequestLabel(phase));
+    }
+  });
+});
+

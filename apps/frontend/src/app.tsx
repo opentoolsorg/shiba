@@ -3878,6 +3878,7 @@ export function App(): React.JSX.Element {
         ...(r.computer === true ? { computer: true } : {}),
         ...(r.computerDisplay !== undefined ? { computerDisplay: r.computerDisplay } : {}),
         ...(r.pullUrl !== undefined ? { pullUrl: r.pullUrl } : {}),
+        ...(r.pullRequest !== undefined ? { pullRequest: r.pullRequest } : {}),
         ...(r.reviewAfterPublish !== undefined ? { reviewAfterPublish: r.reviewAfterPublish } : {}),
         ...(r.customAgentVersion !== undefined ? { customAgentVersion: r.customAgentVersion } : {}),
         ...(r.expectedDeliverables !== undefined

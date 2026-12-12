@@ -258,6 +258,13 @@ describe("boardColumn", () => {
     expect(boardColumn("completed")).toBe("done");
     expect(boardColumn("cancelled")).toBe("done");
   });
+
+  it("keeps a live pull request in review and moves a merged or closed one to done", () => {
+    expect(boardColumn("pr-review")).toBe("in_review");
+    expect(boardColumn("pr-draft")).toBe("in_review");
+    expect(boardColumn("pr-merged")).toBe("done");
+    expect(boardColumn("pr-closed")).toBe("done");
+  });
 });
 
 describe("deriveKanbanColumn", () => {
@@ -266,6 +273,10 @@ describe("deriveKanbanColumn", () => {
     expect(deriveKanbanColumn("running")).toBe("in_progress");
     expect(deriveKanbanColumn("waiting-approval")).toBe("needs_approval");
     expect(deriveKanbanColumn("pr-open")).toBe("pr_open");
+    expect(deriveKanbanColumn("pr-review")).toBe("pr_open");
+    expect(deriveKanbanColumn("pr-draft")).toBe("pr_open");
+    expect(deriveKanbanColumn("pr-merged")).toBe("done");
+    expect(deriveKanbanColumn("pr-closed")).toBe("done");
     expect(deriveKanbanColumn("completed")).toBe("done");
     for (const status of ["error", "failed", "blocked", "needs-provider", "aborted", "cancelled", "unknown", "rejected", "expired"]) {
       expect(deriveKanbanColumn(status)).toBe("attention");

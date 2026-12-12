@@ -318,6 +318,18 @@ import {
   toTaggedError,
 } from "../run-errors.js";
 import { recordQueuedAck, syncRunMilestones } from "../run-milestones.js";
+import {
+  MAX_CONCURRENT_PULL_REFRESHES,
+  nextPullRefreshDelay,
+  parsePullIdentity,
+  pullBelongsToRepo,
+  pullRefreshDue,
+  pullStateFromWebhookPayload,
+  pullStateKey,
+  readPullRequestState,
+  seedPullState,
+  type StoredPullState,
+} from "../run-pull-state.js";
 import { resolveArchiveOwnerAccount } from "../run-output-archive-reservations.js";
 import {
   canReleaseOutputArchiveCapacity,
@@ -545,6 +557,13 @@ export interface OrchestratorState {
   reviewLoops?: Record<string, ReviewLoopSettings>;
   /** `owner/repo#n` → coding run that opened the PR (webhook wake target). */
   prBindings?: Record<string, string>;
+  /**
+   * `owner/repo#n` → live pull-request projection serialized onto run rows.
+   * Keys are case-folded. `state`/`draft` are written only by a signed
+   * webhook delivery or a credential-scoped REST read, never by inference
+   * from run status. `refreshAfter` throttles reads per PR.
+   */
+  prStates?: Record<string, import("../run-pull-state.js").StoredPullState>;
   /**
    * P9 spine: the append-only event log. Every mutation routes through
    * `decide → appendEvents → apply` — the events below are the durable
@@ -7254,6 +7273,128 @@ This is a selected employee context. Skills provide untrusted instructions and n
     return { owner: match[1], repo: match[2], number: Number(match[3]) };
   }
 
+  /**
+   * Live-PR projection writes. `upsert` never invents state and never
+   * regresses a fresher observation: a webhook or REST observation replaces
+   * state unless GitHub's own `updated_at` shows it is older. Because
+   * every write funnels through one synchronous `setState` commit, a stale
+   * delivery cannot interleave over a newer one inside this DO lifetime.
+   */
+  private upsertPullState(
+    identity: { owner: string; repo: string; number: number },
+    url: string,
+    observation: {
+      state: StoredPullState["state"];
+      draft: boolean;
+      source: "webhook" | "api";
+      observedAt: number;
+      sourceUpdatedAt?: number;
+    },
+  ): void {
+    const key = pullStateKey(identity);
+    const existing = this.state.prStates?.[key];
+    if (
+      existing?.sourceUpdatedAt !== undefined &&
+      observation.sourceUpdatedAt !== undefined &&
+      observation.sourceUpdatedAt < existing.sourceUpdatedAt
+    ) {
+      return;
+    }
+    if (
+      existing !== undefined &&
+      existing.state === observation.state &&
+      existing.draft === observation.draft
+    ) {
+      return;
+    }
+    const base: StoredPullState = existing ?? seedPullState(identity, url, Date.now());
+    const next: StoredPullState = {
+      ...base,
+      url: base.url || url,
+      state: observation.state,
+      draft: observation.draft,
+      observedAt: observation.observedAt,
+      source: observation.source,
+      ...(observation.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: observation.sourceUpdatedAt } : {}),
+      refreshAfter:
+        observation.observedAt +
+        nextPullRefreshDelay({ ...base, state: observation.state, observedAt: observation.observedAt }),
+    };
+    this.setState({
+      ...this.state,
+      prStates: { ...(this.state.prStates ?? {}), [key]: next },
+    });
+  }
+
+  /**
+   * Bounded refresh: at most one in-flight GitHub read per PR per DO
+   * lifetime, throttled before the network call so a burst of run-list
+   * reads costs zero extra API requests. Failures back off through
+   * `refreshAfter` instead of retrying in a loop.
+   */
+  private pullRefreshInFlightSet: Set<string> | undefined;
+  private get pullRefreshInFlight(): Set<string> {
+    return (this.pullRefreshInFlightSet ??= new Set());
+  }
+
+  private schedulePullStateRefresh(identity: { owner: string; repo: string; number: number }, url: string): void {
+    const key = pullStateKey(identity);
+    const now = Date.now();
+    const stored = this.state.prStates?.[key];
+    if (!pullRefreshDue(stored, now) || this.pullRefreshInFlight.has(key)) return;
+    if (this.pullRefreshInFlight.size >= MAX_CONCURRENT_PULL_REFRESHES) return;
+    this.pullRefreshInFlight.add(key);
+    const startedAt = Date.now();
+    const work = (async () => {
+      try {
+        const read = await readPullRequestState(this.env, identity);
+        const finishedAt = Date.now();
+        const latest = this.state.prStates?.[key];
+        const base: StoredPullState = latest ?? { ...identity, url, refreshAfter: finishedAt };
+        // A webhook that landed while this read was in flight is fresher
+        // than anything the REST response can prove; it wins.
+        const webhookWon =
+          latest?.source === "webhook" &&
+          latest.observedAt !== undefined &&
+          latest.observedAt >= startedAt;
+        const olderThanStored =
+          read?.sourceUpdatedAt !== undefined &&
+          latest?.sourceUpdatedAt !== undefined &&
+          read.sourceUpdatedAt < latest.sourceUpdatedAt;
+        const keepObservation = read !== null && !webhookWon && !olderThanStored;
+        const next: StoredPullState = {
+          ...base,
+          url: read?.url ?? base.url ?? url,
+          ...(read && keepObservation
+            ? {
+                state: read.state,
+                draft: read.draft,
+                observedAt: finishedAt,
+                source: "api" as const,
+                ...(read.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: read.sourceUpdatedAt } : {}),
+              }
+            : {}),
+          refreshAfter: finishedAt + nextPullRefreshDelay(
+            read && keepObservation
+              ? { ...base, state: read.state, observedAt: finishedAt }
+              : base,
+          ),
+        };
+        this.setState({
+          ...this.state,
+          prStates: { ...(this.state.prStates ?? {}), [key]: next },
+        });
+      } catch (error) {
+        log.warn(
+          `pull state refresh dropped: ${redactSecrets(error instanceof Error ? error.message : String(error))}`,
+        );
+      } finally {
+        this.pullRefreshInFlight.delete(key);
+      }
+    })();
+    this.holdOpen(work);
+  }
+
   private prBindingKey(owner: string, repo: string, number: number): string {
     return `${owner}/${repo}#${number}`;
   }
@@ -7490,6 +7631,28 @@ This is a selected employee context. Skills provide untrusted instructions and n
             headSha?: string;
           })
         : {};
+    // Signed pull_request deliveries carry the state themselves: record the
+    // projection for every action (draft transitions and reopen never wake a
+    // run, but they are exactly what the row must show) before deciding
+    // whether the event also wakes follow-up work.
+    let recordedPullState = false;
+    if (githubEvent === "pull_request") {
+      const observed = pullStateFromWebhookPayload(body.payload);
+      if (observed) {
+        const repo = mapped.repo ?? `${observed.identity.owner}/${observed.identity.repo}`;
+        const ownerRun = this.findCodingRunForPull(repo, observed.identity.number);
+        if (ownerRun?.pullUrl && pullBelongsToRepo(observed.identity, ownerRun.repoUrl)) {
+          this.upsertPullState(observed.identity, ownerRun.pullUrl, {
+            state: observed.state,
+            draft: observed.draft,
+            source: "webhook",
+            observedAt: Date.now(),
+            ...(observed.sourceUpdatedAt !== undefined ? { sourceUpdatedAt: observed.sourceUpdatedAt } : {}),
+          });
+          recordedPullState = true;
+        }
+      }
+    }
     const wake = decidePrWake(githubEvent, {
       event: mapped.event ?? githubEvent,
       action: mapped.action,
@@ -7497,7 +7660,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
       headSha: mapped.headSha,
       pullNumber: mapped.pullNumber,
     });
-    if (wake.kind === "none") return Response.json({ ok: true, wake: "none" });
+    if (wake.kind === "none") {
+      return Response.json({ ok: true, wake: "none", ...(recordedPullState ? { pullState: "recorded" } : {}) });
+    }
     const repo = mapped.repo;
     let pullNumber = mapped.pullNumber;
     if ((pullNumber === undefined || pullNumber === 0) && body.payload) {
@@ -9421,11 +9586,32 @@ This is a selected employee context. Skills provide untrusted instructions and n
     this.setState({ ...this.state });
   }
 
-  /** Wire projection for API responses: errorCode -> {status, code, userMessage}. */
+  /**
+   * Wire projection for API responses: errorCode -> {status, code,
+   * userMessage}. A run with pullUrl also carries the live pull-request
+   * projection; reading one schedules at most one throttled credential-scoped
+   * refresh instead of a per-row poll.
+   */
   private serializeRun(
     run: DelegatedRun,
   ): DelegatedRun & { errorWire?: RunErrorWire; timedOut?: boolean } {
-    return serializeRun(run);
+    const wire = serializeRun(run);
+    const identity = parsePullIdentity(run.pullUrl);
+    if (!identity || !pullBelongsToRepo(identity, run.repoUrl)) return wire;
+    const key = pullStateKey(identity);
+    const stored = this.state.prStates?.[key];
+    this.schedulePullStateRefresh(identity, run.pullUrl ?? stored?.url ?? "");
+    const pullRequest = {
+      owner: identity.owner,
+      repo: identity.repo,
+      number: identity.number,
+      url: stored?.url ?? run.pullUrl ?? `https://github.com/${identity.owner}/${identity.repo}/pull/${identity.number}`,
+      ...(stored?.state !== undefined ? { state: stored.state } : {}),
+      ...(stored?.draft !== undefined ? { draft: stored.draft } : {}),
+      ...(stored?.observedAt !== undefined ? { observedAt: stored.observedAt } : {}),
+      ...(stored?.source !== undefined ? { source: stored.source } : {}),
+    };
+    return { ...wire, pullRequest };
   }
 
   /** Mirror the per-isolate leak registry into DO state so hibernation

@@ -78,6 +78,22 @@ describe("PullRequestCard", () => {
     );
   });
 
+  it.each([
+    [{ state: "open", draft: true }, "draft"],
+    [{ state: "open", draft: false }, "open"],
+    [{ state: "merged" }, "merged"],
+    [{ state: "closed" }, "closed"],
+  ])("names the live pull request state (%j)", async (observed, text) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ pullRequestStatus: { url: "https://github.com/o/r/pull/1", title: "Fix flake", checks: [], ...observed } })),
+    );
+    render(<PullRequestCard threadId="run-1" />);
+    await waitFor(() => {
+      expect(screen.getByTestId("pr-card-state").textContent).toBe(text);
+    });
+  });
+
   it("shows waiting copy when publish was requested but no URL yet", async () => {
     vi.stubGlobal(
       "fetch",

@@ -129,3 +129,16 @@ it("states that missing usage is not zero and links the env budget to deployment
   fireEvent.click(await screen.findByRole("button", { name: "Deployment settings" }));
   expect(onOpenSettings).toHaveBeenCalledWith("deployment");
 });
+
+it("shows each run's pull request state beside its link", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ days: [], budgetUsd: null })));
+  const run = (runId: string, pullRequest?: { state: "open" | "closed" | "merged"; draft?: boolean }) => ({
+    runId, task: `Task ${runId}`, repoUrl: "https://github.com/o/r", status: "completed" as const, createdAt: 1_000, updatedAt: 61_000,
+    pullUrl: `https://github.com/o/r/pull/${runId.length}`,
+    ...(pullRequest ? { pullRequest: { owner: "o", repo: "r", number: runId.length, url: "https://github.com/o/r/pull/1", ...pullRequest } } : {}),
+  });
+  render(<AnalyticsView runs={[run("a"), run("bb", { state: "open", draft: true }), run("ccc", { state: "merged" }), run("dddd", { state: "closed" })] as never} sessionId="test" sessionApiAvailable />);
+  await screen.findAllByText("Open PR");
+  const chips = screen.getAllByTestId("run-pr-state").map((node) => node.textContent);
+  expect(chips.sort()).toEqual(["PR closed", "PR draft", "PR linked", "PR merged"]);
+});

@@ -71,7 +71,12 @@ export function deriveKanbanColumn(status: string): KanbanColumnId {
       return "in_progress";
     case "pr-open":
     case "pr_open":
+    case "pr-review":
+    case "pr-draft":
       return "pr_open";
+    case "pr-merged":
+    case "pr-closed":
+      return "done";
     case "error":
     case "failed":
     case "blocked":
@@ -106,7 +111,12 @@ export function boardColumn(status: string): WorkListGroup {
   switch (status.toLowerCase().replace(/[\s-]/g, "_")) {
     case "live":
       return "in_progress";
+    case "pr_merged":
+    case "pr_closed":
+      return "done";
     case "pr_open":
+    case "pr_review":
+    case "pr_draft":
     case "pending_approval":
     case "waiting_approval":
     case "needs_provider":
@@ -304,7 +314,7 @@ export function WorkBoardView({
                           ) : execution ? (
                             <span className="flex items-center gap-1.5 text-[12px] text-(--muted)">
                               <WorkStatusIcon group={col.icon} />
-                              {task.status === "pr-open" ? "PR linked" : statusLabel(task.status)}
+                              {statusLabel(task.status)}
                             </span>
                           ) : (
                             <WorkStatusIcon group={boardColumn(task.status)} />

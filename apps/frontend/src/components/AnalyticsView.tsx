@@ -29,12 +29,15 @@ import {
   formatDuration,
   formatTimeAgo,
   parseRepoName,
+  pullRequestChipClass,
+  pullRequestLabel,
+  pullRequestPhase,
   statusChipClass,
   statusLabel,
 } from "../ui-helpers";
 import { MainCard, type Scope } from "./ui/ContextPanel";
 
-type TableRun = Pick<RetainedRun, "runId" | "task" | "repoUrl" | "status" | "route" | "runtime" | "createdAt" | "updatedAt" | "usage" | "pullUrl">;
+type TableRun = Pick<RetainedRun, "runId" | "task" | "repoUrl" | "status" | "route" | "runtime" | "createdAt" | "updatedAt" | "usage" | "pullUrl" | "pullRequest">;
 const MAX_TABLE_RUNS = 50;
 
 function isTerminal(status: string): boolean {
@@ -372,14 +375,22 @@ export function AnalyticsView({
                           <td className="px-4 py-2 font-mono text-[12px] text-(--muted-foreground-1)">{formatTimeAgo(run.createdAt)}</td>
                           <td className="px-4 py-2">
                             {run.pullUrl ? (
-                              <a
-                                href={run.pullUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex min-h-8 items-center rounded px-2 text-xs font-medium text-(--fg) underline underline-offset-4"
-                              >
-                                Open PR
-                              </a>
+                              <span className="flex flex-wrap items-center gap-2">
+                                <a
+                                  href={run.pullUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex min-h-8 items-center rounded px-2 text-xs font-medium text-(--fg) underline underline-offset-4"
+                                >
+                                  Open PR
+                                </a>
+                                <span
+                                  data-testid="run-pr-state"
+                                  className={`inline-block rounded border px-2 py-0.5 text-[12px] font-medium ${pullRequestChipClass(pullRequestPhase(run.pullRequest))}`}
+                                >
+                                  {pullRequestLabel(pullRequestPhase(run.pullRequest))}
+                                </span>
+                              </span>
                             ) : (
                               <span className="font-mono text-[12px] text-(--muted-foreground-1)">—</span>
                             )}
