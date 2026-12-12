@@ -1,5 +1,6 @@
 /** Gmail's isolated read-only credential store. No generic auth accounts or mailbox DOs. */
 import { requireScope, sha256Hex, verifyToken, type TokenRecord } from "./agent-tokens.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import { decideConnectionDispatch, type CapabilityAction, type ConnectionDispatchContext } from "./connection-policy.js";
 import { orgIdForRecord } from "./agent-tokens.js";
 import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
@@ -95,7 +96,7 @@ export async function decryptGmailToken(cipher: string, key: VaultKey, owner: st
 async function googleJson(url: string, init: RequestInit, maxBytes = 64 * 1024): Promise<Record<string, unknown>> {
   let upstreamStatus: number | undefined;
   try {
-    const response = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    const response = await fetchNoRedirect(fetch, url, { ...init, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) upstreamStatus = response.status;
     if (!response.ok || !response.body) throw new Error();
     const reader = response.body.getReader();
@@ -496,7 +497,7 @@ async function auditOwner(env: Env, owner: string, tool: string, subject: string
 
 async function revokeGoogleToken(token: string): Promise<"revoked" | "failed"> {
   try {
-    const response = await fetch(REVOKE_URL, { method: "POST", redirect: "error",
+    const response = await fetchNoRedirect(fetch, REVOKE_URL, { method: "POST",
       signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token }) });
     const outcome = response.ok ? "revoked" : "failed";

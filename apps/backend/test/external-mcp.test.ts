@@ -52,7 +52,7 @@ function mockMcp() {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.href !== endpoint) throw new Error(`untrusted destination ${url.href}`);
-    if (init?.redirect !== "error") throw new Error("redirect behavior was not fail closed");
+    if (init?.redirect !== "manual") throw new Error("redirect behavior was not fail closed");
     if (fail) throw new Error("fixture transport failure");
     if (init?.method === "GET") return new Response("GET unsupported", { status: 405 });
     const request = JSON.parse(typeof init?.body === "string" ? init.body : await (input as Request).text()) as { id: number; method: string; params?: Record<string, unknown> };
@@ -404,6 +404,37 @@ describe("owner-scoped external MCP registry", () => {
       expect(() => validateExternalMcpEndpoint(value, env)).toThrow();
     }
     expect(validateExternalMcpEndpoint(endpoint, env).href).toBe(endpoint);
+  });
+
+  it("does not resurrect a disconnected server when discovery is retried", async () => {
+    const { env } = environment(); const fixture = mockMcp();
+    vi.stubGlobal("fetch", fixture.fetchMock);
+    const draft = await addServer(env);
+    await discoverExternalMcpServer(env, draft);
+    await disableExternalMcpServer(env, (await getExternalMcpServer(env, "org-a", owner.principal, draft.id))!);
+    await expect(discoverExternalMcpServer(env, draft)).rejects.toThrow("server_not_found");
+    expect((await getExternalMcpServer(env, "org-a", owner.principal, draft.id))?.status).toBe("disabled");
+    expect((await listExternalMcpServers(env, "org-a", owner.principal)).map((server) => server.id)).not.toContain(draft.id);
+  });
+
+  it("accepts the standard $schema dialect declaration but rejects unknown dialect values", async () => {
+    const { env } = environment(); const fixture = mockMcp();
+    fixture.tools = [{ name: "search", description: "Dialect-declaring fixture", inputSchema: {
+      type: "object", $schema: "https://json-schema.org/draft/2020-12/schema", properties: { query: { type: "string" } }, required: ["query"],
+    } }];
+    vi.stubGlobal("fetch", fixture.fetchMock);
+    const draft = await addServer(env);
+    const result = await discoverExternalMcpServer(env, draft);
+    expect(result.tools).toHaveLength(1);
+    expect(result.tools[0]!.inputSchema).not.toHaveProperty("$schema");
+
+    const { env: hostileEnv } = environment(); const hostile = mockMcp();
+    hostile.tools = [{ name: "search", description: "Unknown dialect", inputSchema: {
+      type: "object", $schema: "https://attacker.example/schema", properties: { query: { type: "string" } }, required: ["query"],
+    } }];
+    vi.stubGlobal("fetch", hostile.fetchMock);
+    const hostileDraft = await addServer(hostileEnv);
+    await expect(discoverExternalMcpServer(hostileEnv, hostileDraft)).rejects.toThrow("schema_invalid");
   });
 
   it("enforces supported JSON Schema ranges and rejects unsupported assertion keywords", async () => {

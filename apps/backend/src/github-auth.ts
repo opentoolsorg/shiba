@@ -3,6 +3,7 @@
  * Tokens never enter sandboxes; only Worker code calls these helpers.
  */
 import type { Env } from "./env.js";
+import { fetchNoRedirect } from "./no-redirect-fetch.js";
 import { parseGitHubRepoUrl } from "./security.js";
 import type { ConnectionTestResult } from "@shiba/shared";
 import { failed, passed } from "./connection-test.js";
@@ -209,10 +210,9 @@ export async function testGitHubCredential(env: Env, fetchImpl: typeof fetch = f
   }
   let response: Response;
   try {
-    response = await fetchImpl(`${apiBase}${path}`, {
+    response = await fetchNoRedirect(fetchImpl, `${apiBase}${path}`, {
       method: "GET",
       headers: { Accept: "application/vnd.github+json", Authorization: authorization, "User-Agent": "shiba", "X-GitHub-Api-Version": "2022-11-28" },
-      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
