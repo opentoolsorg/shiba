@@ -67,6 +67,7 @@ interface SlackChannelAdapter extends ChannelAdapter {
 
 export function createSlackAdapter(input: { token: string; fetch?: typeof fetch }): SlackChannelAdapter {
   const fetchImpl = input.fetch ?? fetch;
+  const fetchNoFollow: typeof fetch = (target, init) => fetchNoRedirect(fetchImpl, target, init);
   const auth = { Authorization: `Bearer ${input.token}` };
   const ok = async (method: string, response: Response) => {
     const json = await readJsonObject(response);
@@ -119,7 +120,7 @@ export function createSlackAdapter(input: { token: string; fetch?: typeof fetch 
       const uploadUrl = asString(slot.upload_url);
       const fileId = asString(slot.file_id);
       if (!/^https:\/\/files\.slack\.com\/upload\//.test(uploadUrl) || !fileId) throw new Error("Slack files.getUploadURLExternal returned no upload slot.");
-      const sent = await channelFetch((input, init) => fetchNoRedirect(fetchImpl, input, init), "Slack file upload", uploadUrl, {
+      const sent = await channelFetch(fetchNoFollow, "Slack file upload", uploadUrl, {
         method: "POST",
         headers: { "Content-Type": upload.contentType },
         body: upload.data,
