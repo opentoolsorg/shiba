@@ -13,3 +13,12 @@ export function shouldOpenJourney(input: {
 }): boolean {
   return !input.activated && !input.dismissed && !input.hasSettledRun;
 }
+
+/**
+ * Views where an unfinished first run may open by itself. Chat is the default
+ * landing, and the employees directory is where a new account arrives from a
+ * direct link; Settings and operator surfaces stay untouched.
+ */
+export function opensFirstRunHere(view: string | null): boolean {
+  return view === "threads" || view === "custom-agents";
+}

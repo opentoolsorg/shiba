@@ -12,6 +12,9 @@ export class OnboardingConflictError extends Error {
 }
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+/** A stalled progress request must fail into a retryable message instead of leaving setup waiting forever. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 /** Account-scoped progress client with serialized writes and stale-read fencing. */
 export class OnboardingProgressClient {
   private snapshot: FirstRunProgressSnapshot | null = null;
@@ -19,7 +22,11 @@ export class OnboardingProgressClient {
   private lifecycle = 0;
   private mutationQueue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly fetcher: Fetcher, private readonly onProgress: (progress: FirstRunProgressSnapshot | null) => void) {}
+  constructor(
+    private readonly fetcher: Fetcher,
+    private readonly onProgress: (progress: FirstRunProgressSnapshot | null) => void,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
+  ) {}
 
   reset(): void {
     this.lifecycle += 1;
@@ -31,7 +38,7 @@ export class OnboardingProgressClient {
   async read(): Promise<FirstRunProgressSnapshot | null> {
     const generation = ++this.generation;
     const lifecycle = this.lifecycle;
-    const response = await this.fetcher("/api/onboarding/progress", { credentials: "same-origin", cache: "no-store" });
+    const response = await this.fetcher("/api/onboarding/progress", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(this.timeoutMs) });
     if (!response.ok) throw new Error("Onboarding progress could not be loaded.");
     const progress = await response.json() as FirstRunProgressSnapshot;
     if (!this.accept(progress, lifecycle, generation)) return null;
@@ -63,7 +70,7 @@ export class OnboardingProgressClient {
   }
 
   private async readForMutation(lifecycle: number): Promise<void> {
-    const response = await this.fetcher("/api/onboarding/progress", { credentials: "same-origin", cache: "no-store" });
+    const response = await this.fetcher("/api/onboarding/progress", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(this.timeoutMs) });
     if (!response.ok) throw new Error("Onboarding progress could not be loaded.");
     this.accept(await response.json() as FirstRunProgressSnapshot, lifecycle);
   }
@@ -82,7 +89,7 @@ export class OnboardingProgressClient {
   private send(body: FirstRunProgressUpdate, expectedRevision: number): Promise<Response> {
     return this.fetcher("/api/onboarding/progress", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, expectedRevision }),
+      body: JSON.stringify({ ...body, expectedRevision }), signal: AbortSignal.timeout(this.timeoutMs),
     });
   }
 }

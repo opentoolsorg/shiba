@@ -3000,6 +3000,22 @@ describe("first-run setup reminders", () => {
     expect(screen.queryByRole("dialog", { name: "Your first task is waiting" })).toBeNull();
   });
 
+  it("opens the first-run flow from the employees landing for a new account", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    installProgress({ dismissedAt: null });
+    render(<App />);
+    const setup = await screen.findByRole("region", { name: "What should your first AI employee help with?" });
+    expect(setup.textContent).toContain("Step 1 of 4");
+  });
+
+  it("does not prompt a person to return to setup from Employees after they skipped it", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    installProgress({ draftTask: { ...EMPTY_ONBOARDING_DRAFT, goal: "Saved before skipping" } });
+    render(<App />);
+    await screen.findByRole("button", { name: "Get started, 1 of 7 done" });
+    expect(screen.queryByRole("region", { name: "Return to first task setup" })).toBeNull();
+  });
+
   it("re-reads provider readiness when the window returns and leaves the model step once a model is ready", async () => {
     window.history.replaceState(null, "", "/threads/");
     installProgress({ dismissedAt: null, draftTask: { ...EMPTY_ONBOARDING_DRAFT, currentStep: "goal", employeeId: "employee_1", employeeVersion: 3, completedSteps: ["employee"] } });

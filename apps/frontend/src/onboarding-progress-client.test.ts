@@ -64,4 +64,13 @@ describe("OnboardingProgressClient", () => {
     client.reset();
     expect(applied.at(-1)).toBeNull();
   });
+
+  it("turns a stalled progress read into a retryable error instead of waiting forever", async () => {
+    const fetcher = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("The operation was aborted.", "AbortError")));
+    }));
+    const client = new OnboardingProgressClient(fetcher, () => {}, 20);
+    await expect(client.read()).rejects.toThrow();
+    expect(fetcher.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
 });

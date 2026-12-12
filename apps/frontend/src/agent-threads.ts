@@ -12,11 +12,12 @@ export interface WebThread {
 }
 
 /** Create a fresh conversation; never attach an agent to an unrelated existing session. */
-export async function createAgentThread(agent: CustomAgentWire): Promise<WebThread> {
+export async function createAgentThread(agent: CustomAgentWire, signal?: AbortSignal): Promise<WebThread> {
   const response = await fetch("/api/sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: agent.config.name, metadata: { customAgentId: agent.id } }),
+    signal,
   });
   const body = (await response.json().catch(() => ({}))) as {
     session?: WebThread;
