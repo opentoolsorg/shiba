@@ -26,7 +26,7 @@ const { status } = Astro.props;
 		white-space: nowrap;
 	}
 	.mp-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
-	[data-status='available'] .mp-status-dot { background: var(--success); }
-	[data-status='preview'] .mp-status-dot { background: var(--warning); }
+	[data-status='available'] .mp-status-dot { background: var(--success-fg); }
+	[data-status='preview'] .mp-status-dot { background: var(--warning-fg); }
 	[data-status='planned'] { color: var(--muted); }
 </style>

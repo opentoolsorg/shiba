@@ -293,6 +293,29 @@ version lineage. A recurrence has an owner, cadence, scope, budget, stop
 conditions, failure/retry policy and an off switch. It cannot silently turn a
 draft-only goal into permission to publish or expand access.
 
+### First run
+
+A new account reaches a working conversation through one flow, in the dashboard
+and in the desktop app: pick a role for the first employee, connect a model
+when none is ready, send a first task in that employee's real thread, then
+approve the work and see the result. The setup screens end at the chat; approval
+and the result stay on the task card and in the thread, and the flow never
+approves work for the person.
+
+Progress is an account record (`/api/onboarding/progress`), not browser
+storage, so a reload or a second device can resume the guide. "Skip setup"
+writes a dismissal to that record and unlocks the sidebar checklist. A completed
+run is enough to finish the in-chat guide, but neither completion of the guide
+nor skipping activates the account. Activation requires a human-approved
+deliverable tied to the saved first-task draft. The guide auto-opens only on
+the chat and employees landings, not in Settings.
+
+Without a model the chat composer says why sending is blocked and offers the
+connect dialog, so a skipped model step does not leave a dead end. When the
+thread registry is unavailable, the guide leaves the app usable and does not
+create a thread from an unknown list. If the registry is available, the guide
+reuses the employee's newest thread, or creates one if there are none.
+
 ## Role-specific end-to-end acceptance
 
 The roles below are product responsibilities. They are not aliases for the

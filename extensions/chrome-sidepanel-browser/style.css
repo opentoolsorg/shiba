@@ -52,3 +52,19 @@ ul { margin: 8px 0 0; padding-left: 18px; }
 li { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
 li button { min-height: 32px; padding: 5px 9px; }
 .lede, #state, #count { color: var(--muted-foreground-1); font-size: 12px; }
+
+body.panel { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.bar h1 { margin: 0; font-size: 15px; letter-spacing: -0.01em; }
+.bar .status { flex: 1 1 auto; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace { flex: 1 1 auto; width: 100%; min-height: 220px; border: 0; background: var(--paper); }
+.setup { flex: 0 0 auto; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.setup p { margin: 0 0 8px; font-size: 12px; color: var(--muted-foreground-1); }
+.origin label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
+.origin input { flex: 1 1 10rem; min-height: 36px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 6px 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; }
+.origin .row { margin-top: 0; }
+.error { margin: 6px 0 0; font-size: 12px; color: var(--destructive); }
+.controls { flex: 0 0 auto; max-height: 42vh; overflow: auto; padding: 10px 12px 14px; border-top: 1px solid var(--line); background: var(--card); }
+.controls h2 { margin: 12px 0 6px; }
+.controls .lede { margin: 10px 0 0; }
+.bar .stop { min-height: 32px; padding: 5px 10px; }

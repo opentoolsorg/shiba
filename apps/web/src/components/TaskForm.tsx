@@ -45,12 +45,11 @@ export function TaskForm({
   onSubmit,
   onClear,
 }: TaskFormProps = {}) {
-  // Theme-aware via CSS vars (dark fallbacks keep the form legible on dark
-  // canvases; MarketingPage defines light values under [data-theme='light']).
-  const inputClass = "bg-[var(--tf-input-bg,#0f1419)] border border-[var(--tf-line,#2a3441)] rounded-lg text-[var(--tf-ink,#e5e7eb)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--tf-accent,#4f9cf0)] placeholder-[var(--tf-muted,#4b5563)] w-full";
-  const labelClass = "text-sm font-medium text-[var(--tf-muted,#9ca3af)]";
-  const buttonPrimary = "bg-[var(--tf-accent,#4f9cf0)] hover:bg-[var(--tf-accent-hover,#3b82f6)] text-[var(--tf-on-accent,#06121f)] font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm";
-  const buttonSecondary = "bg-transparent border border-[var(--tf-line,#2a3441)] hover:bg-[var(--tf-hover,#2a3441)] text-[var(--tf-ink,#d1d5db)] font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm";
+  // Theme-aware via CSS vars defined by MarketingPage (--tf-*).
+  const inputClass = "bg-[var(--tf-input-bg)] border border-[var(--tf-line)] rounded-lg text-[var(--tf-ink)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--tf-accent)] placeholder-[var(--tf-muted)] w-full";
+  const labelClass = "text-sm font-medium text-[var(--tf-muted)]";
+  const buttonPrimary = "bg-[var(--foreground)] hover:opacity-90 text-[var(--background)] font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm";
+  const buttonSecondary = "bg-transparent border border-[var(--tf-line)] hover:bg-[var(--tf-hover)] text-[var(--tf-ink)] font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm";
 
   return createElement(
     "form",
@@ -125,7 +124,7 @@ export function TaskForm({
       ),
       createElement(
         "span",
-        { className: "text-xs text-gray-500" },
+        { className: "text-xs text-[var(--tf-muted)]" },
         HARNESS_OPTIONS.find((option) => option.value === harness)?.hint ?? "",
       ),
     ),
@@ -136,13 +135,13 @@ export function TaskForm({
         type: "checkbox",
         name: "publishPullRequest",
         checked: publishPullRequest,
-        className: "mt-0.5 h-4 w-4 rounded border-gray-600 bg-[#0f1419] text-[#4f9cf0] focus:ring-[#4f9cf0] focus:ring-offset-[#182028]",
+        className: "mt-0.5 h-4 w-4 rounded border-[var(--tf-line)] bg-[var(--tf-input-bg)] text-[var(--tf-accent)] focus:ring-[var(--tf-accent)] focus:ring-offset-[var(--background)]",
         onChange: (event: { target: { checked: boolean } }) =>
           onPublishPullRequestChange?.(event.target.checked),
       }),
       createElement(
         "span",
-        { className: "text-sm text-gray-400 select-none" },
+        { className: "text-sm text-[var(--tf-muted)] select-none" },
         "Open a pull request with the result (requires GITHUB_TOKEN)",
       ),
     ),

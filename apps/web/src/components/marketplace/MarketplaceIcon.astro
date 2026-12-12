@@ -34,7 +34,7 @@ const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: Connec
 		height: var(--mp-icon);
 		border-radius: 10px;
 		background: var(--surface-muted);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent);
+		box-shadow: inset 0 0 0 1px var(--border);
 		color: var(--muted);
 		overflow: hidden;
 	}
@@ -45,5 +45,4 @@ const fallback = { plugin: PuzzleIcon, skill: CheckListIcon, integration: Connec
 	.mp-icon-robot :global(svg) { width: 86%; height: 86%; margin-top: 8%; }
 	.mp-icon-svg { display: inline-flex; width: 50%; height: 50%; }
 	.mp-icon-svg :global(svg) { width: 100%; height: 100%; stroke-width: 1.5; }
-	:global(html[data-theme='dark']) .mp-icon { box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 8%, transparent); }
 </style>

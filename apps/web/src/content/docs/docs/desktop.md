@@ -16,24 +16,32 @@ The app adds no authority. Signing in, approving work, and publishing results al
 
 ## Get the app
 
-There is no public signed download yet. A signed macOS release needs an Apple Developer account that this project does not have, and no desktop release is published today. [Product status](/docs/product-status/) says the same thing, and it is the page to check before you plan around the app.
+The macOS build ships as an unsigned GitHub release. Download `Shiba-<version>-arm64.dmg` or `Shiba-<version>-x64.dmg` from the [releases page](https://github.com/opentoolsorg/shiba/releases), or the matching `.zip`. The `-arm64` build is for Apple silicon and the `-x64` build is for Intel Macs. No Windows or Linux package is attached to a release yet; build those from source below.
 
-You can still build the app and use it:
+Unsigned means this project has no Apple Developer ID and does not notarize the app. Apple has not reviewed this build, macOS cannot verify who made it, and the first launch is blocked. Expect this:
+
+| What you see on first launch | What to do |
+| --- | --- |
+| On macOS 15 and later: "Apple could not verify 'Shiba' is free of malware that may harm your Mac or compromise your privacy", with **Done** and **Move to Trash** | Select **Done**, open **System Settings → Privacy & Security**, scroll to **Security**, select **Open Anyway** next to Shiba, authenticate, then select **Open**. macOS remembers the choice for this copy of the app. |
+| On macOS 14 and earlier: "'Shiba' cannot be opened because the developer cannot be verified" | In Finder, Control-click **Shiba** in Applications, select **Open**, then select **Open** again in the dialog. |
+| "'Shiba' is damaged and can't be opened. You should move it to the Trash" | Delete that copy and download it again from GitHub Releases. If a fresh copy from the official release shows the same warning and you choose to trust it, clear quarantine for that copy only: `xattr -dr com.apple.quarantine /Applications/shiba.app`, then open the app. |
+
+macOS may repeat the block after you update macOS or move the app. The same steps clear it again. These steps allow one app on your machine; they do not add a signature, and nothing else about the app changes. The app itself is the same dashboard the hosted server serves, and every run still needs the same approval.
+
+To build the app from source instead:
 
 ```bash
 pnpm install
 pnpm --filter @shiba/desktop start
 ```
 
-`start` builds the app and opens it unofficially on the machine you run it from. To produce an installer, run `pnpm --filter @shiba/desktop dist`. The installers land in `apps/desktop/release/`. Building needs Node 22.23.4 or later and the repository checkout.
-
-A build that is not signed behaves like any unsigned desktop app. macOS refuses to open it until you clear the quarantine flag or ad-hoc sign it; the repository's `dist:local` script ad-hoc signs a local macOS build so it runs on Apple silicon. Windows treats the installer as coming from an unknown publisher. Both are consequences of an unsigned build, not of the app.
+`start` builds the app and opens it on the machine you run it from. To produce installers, run `pnpm --filter @shiba/desktop dist`. They land in `apps/desktop/release/`. Building needs Node 22.23.4 or later and the repository checkout. A locally built macOS app is ad-hoc signed the same way as the release, so it runs on Apple silicon, and Gatekeeper treats it as unidentified in the same way when it carries a quarantine flag.
 
 ## Install by platform
 
 | Platform | Package | Notes |
 | --- | --- | --- |
-| macOS (Apple silicon and Intel) | `.dmg` and `.zip` | Hardened runtime and notarization are configured; signing credentials come from the build environment only. |
+| macOS (Apple silicon and Intel) | Unsigned `.dmg` and `.zip` from the GitHub release | Ad-hoc signed only: no Developer ID, no notarization. Gatekeeper blocks the first launch until you allow the app in **System Settings → Privacy & Security**. |
 | Windows x64 | NSIS `.exe` installer | Not one-click, so you can choose the install directory. Adds a Start menu entry and a desktop shortcut named **Shiba**. A per-user install lands under `%LOCALAPPDATA%\Programs\Shiba`. |
 | Linux | `AppImage` | Configured as the only Linux target. No Linux build runs in CI today, so a Linux package has to be built locally. |
 
@@ -171,7 +179,7 @@ The window reports that native window control is unavailable. It cannot capture 
 
 **View logs** opens the app's log directory. `main.log` and `daemon.log` rotate at 5 MB each, keeping one previous file.
 
-**Check for updates** runs the same check the app runs at launch and every six hours in a packaged build. With no published release, the check has nothing to find. An unsigned macOS build cannot update itself.
+**Check for updates** runs the same check the app runs at launch and every six hours in a packaged build. This channel publishes no update feed. On failure, `main.log` records a JSON entry with `"event":"update-check"` and `"state":"failed"`. Download the next release manually and repeat the first-launch steps if macOS blocks it.
 
 To remove the app, delete the application and then delete its data directory:
 

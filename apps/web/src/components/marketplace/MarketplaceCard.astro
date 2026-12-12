@@ -58,13 +58,10 @@ const filterData = filterable
 		padding: 16px;
 		border-radius: 16px;
 		background: var(--surface-elevated);
-		box-shadow:
-			0 0 0 1px color-mix(in srgb, var(--foreground) 7%, transparent),
-			0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent),
-			0 8px 24px -16px color-mix(in srgb, var(--foreground) 16%, transparent);
+		border: 1px solid var(--border);
 		color: var(--foreground);
 		text-decoration: none;
-		transition: box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
+		transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out);
 	}
 	.mp-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 	.mp-card-title { flex: 1; min-width: 0; }
@@ -107,27 +104,13 @@ const filterData = filterable
 	}
 	.mp-card-arrow { margin-left: auto; color: var(--muted); transition: translate 150ms var(--ease-out), color 150ms var(--ease-out); }
 	.mp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	:global(html[data-theme='dark']) .mp-card {
-		box-shadow:
-			0 0 0 1px color-mix(in srgb, #fff 8%, transparent),
-			0 1px 2px rgb(0 0 0 / 0.4),
-			0 8px 24px -16px rgb(0 0 0 / 0.7);
-	}
 	@media (hover: hover) and (pointer: fine) {
 		.mp-card:hover {
 			transform: translateY(-1px);
-			box-shadow:
-				0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent),
-				0 2px 4px color-mix(in srgb, var(--foreground) 5%, transparent),
-				0 16px 32px -18px color-mix(in srgb, var(--foreground) 24%, transparent);
+			border-color: var(--border-strong);
+			box-shadow: var(--shadow-card);
 		}
-		:global(html[data-theme='dark']) .mp-card:hover {
-			box-shadow:
-				0 0 0 1px color-mix(in srgb, #fff 14%, transparent),
-				0 2px 4px rgb(0 0 0 / 0.5),
-				0 16px 32px -18px rgb(0 0 0 / 0.8);
-		}
-		.mp-card:hover .mp-card-arrow { translate: 2px 0; color: var(--accent); }
+		.mp-card:hover .mp-card-arrow { translate: 2px 0; color: var(--foreground); }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.mp-card, .mp-card-arrow { transition: none; }

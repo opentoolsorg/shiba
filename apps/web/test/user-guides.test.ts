@@ -21,12 +21,15 @@ test('every user guide has a title, a description, and a sidebar entry', async (
   }
 });
 
-test('desktop guide does not promise a signed download or self-pairing', async () => {
+test('desktop guide states the unsigned GitHub release and what Gatekeeper does', async () => {
   const desktop = await readDoc('desktop.md');
-  assert.match(desktop, /no public signed download yet/i);
+  assert.match(desktop, /unsigned GitHub release/i);
+  assert.match(desktop, /no Apple Developer ID/i);
+  assert.match(desktop, /notarize/i);
+  assert.match(desktop, /Open Anyway/);
+  assert.match(desktop, /xattr -dr com\.apple\.quarantine/);
   assert.match(desktop, /cannot pair itself|does not shortcut it/i);
   assert.match(desktop, /Another daemon is running/);
-  assert.doesNotMatch(desktop, /download (it|the app) (from|at) (GitHub|our site)/i);
 });
 
 test('header wordmark keeps the full title for wide screens and a short one for phones', async () => {

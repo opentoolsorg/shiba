@@ -59,9 +59,8 @@ Method: five pairs from `shiba-ai-employee-reference-plan.md`; verdicts logged t
 
 ## Triage (needs human decision)
 
-- Fill A is human-mediated: the assigner extends the chain. True
-  employee-initiated delegation still parks behind
-  `employeeCoordinationUnavailable()` (coordination ledger is review-only).
+- Fill A is human-mediated: the assigner extends the chain. No route executes
+  employee-initiated delegation; the coordination ledger is review-only.
   Sufficient for the acceptance ("one employee hands to another" via the room),
   but it is not autonomous agent-to-agent.
 - Fill B reviews bind to the artifact's run revision. A revision produced by a

@@ -207,6 +207,7 @@ Read [the security page](https://tryshiba.dev/security/) and [the operator secur
 | Employee app actions | Partial. Connector-specific behavior and verification depth vary. |
 | Cloud Team pricing | Planned. Price is `TODO(price)`. |
 | Commercial licence | Planned. Price is `TODO(price)`. |
+| macOS desktop app | Unsigned GitHub release artifact. Ad-hoc signed only, with no Developer ID and no notarization, so macOS blocks the first launch until the person allows the app. [Desktop app](https://tryshiba.dev/docs/desktop/) says what to expect. |
 
 ## Repository layout
 

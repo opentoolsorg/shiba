@@ -7,9 +7,8 @@ switch, route, model tool, executor, queue, provider transport or production led
 instance. No migration or live account operation is included.
 
 The existing human collaboration route still rejects an agent identity supplied
-by a human session. Its nested-agent guard still returns 501, now with the explicit
-`employee_coordination_disabled` code. Do not remove those guards to activate this
-prototype.
+by a human session. Shiba #532 removed the nested-agent 501 branch. There is
+no route that executes named employee coordination; the ledger is review-only.
 
 ## Why this remains disabled
 
@@ -85,6 +84,40 @@ complete access-control system**. Its trusted registration, authority and observ
 methods are not HTTP handlers. Installing snapshots without binding the real writers
 would not satisfy this contract. Explicit context text remains untrusted content;
 a hash alone does not prove its source, audience or permission to transmit it.
+
+## Human-visible delivery and audit
+
+[`employee-coordination-delivery.ts`](../apps/backend/src/employee-coordination-delivery.ts)
+adds the review-only delivery surface required by gate 7, without activating
+employee-to-employee execution:
+
+- A result row is written only by the trusted `enqueueCoordinationResult` seam
+  from an approved review-only receipt (`approved_review_only`,
+  `executionAvailable: false`, exact `reviewApprovalId`). No HTTP route can
+  create, target or rewrite one, and the receipt's review approval is never
+  treated as an executable approval.
+- A person publishes a retained row into its original room with
+  `POST /api/collaboration/rooms/:id/coordination-deliveries`. The request body
+  names only a `deliveryId`; a claimed agent identity is rejected, and the room,
+  recipient and requesting human cannot be overridden.
+- The insert and its mark are one D1 batch that rechecks the requesting human,
+  both employee memberships, the retained profile versions and the room at
+  commit time. A removed member or changed profile writes nothing.
+- The room message is an ordinary agent message on the existing message path
+  (`coord_reply_<deliveryId>`), bounded to 2,400 characters and built only from
+  the reviewed task and the explicit result. Human message posts cannot claim
+  the reserved ID prefix. It inherits no private transcript,
+  infers no new recipient and queues no Slack, Teams or other external delivery.
+- `GET /api/collaboration/rooms/:id/coordination-deliveries` returns the durable
+  audit rows to current room members: who asked, which employee ran it, the
+  bounded result, the result digest and the recorded/delivered times. The
+  dashboard exposes it as the room's Coordination panel, including the
+  human-triggered "Deliver to room" action.
+
+This surface leaves `EMPLOYEE_COORDINATION_PRODUCTION_READY` false and preserves
+the human-session agent-identity rejection. It adds no execution route or 501
+handler; the old 501 branch was removed in Shiba #532. No production path calls
+the enqueue seam yet, so no live employee-to-employee result exists to deliver.
 
 ## Activation gates
 

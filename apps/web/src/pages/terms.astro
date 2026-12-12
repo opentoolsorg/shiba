@@ -22,8 +22,8 @@ const termsSchema = {
   ]}
 >
   <section class="shell hero">
-    <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--card)] border border-[var(--line-2)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--navy)] mb-6 shadow-[var(--shadow-card)]">
-      <span class="w-2 h-2 bg-[var(--navy)]"></span>
+    <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--surface-muted)] border border-[var(--border)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--muted)] mb-6">
+      <span class="w-2 h-2 bg-[var(--muted)]"></span>
       <span>LEGAL · LAST UPDATED OCTOBER 2026</span>
     </div>
     <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-[var(--ink)] leading-[1.08] mb-6">
@@ -33,7 +33,7 @@ const termsSchema = {
       Shiba is AGPL-3.0-only open-source software maintained by one person. There is no company, no subscription, and no contract to negotiate. These terms cover this website and the project as published on GitHub.
     </p>
     <div class="truth-box">
-      <div class="text-[var(--navy)] text-xl font-bold" aria-hidden="true">✦</div>
+      <div class="text-[var(--muted)] text-xl font-bold" aria-hidden="true">✦</div>
       <div>
         <h2 class="text-[var(--ink)] font-bold text-sm mb-1">The short version</h2>
         <p class="text-[var(--ink-2)] text-xs leading-relaxed">
@@ -49,7 +49,7 @@ const termsSchema = {
       <div class="prose-body">
         <h2 id="license-title" class="text-[var(--ink)]">The license is the terms</h2>
         <p class="text-[var(--ink-2)]">
-          Shiba is published under the <strong>GNU Affero General Public License v3.0 only</strong> (AGPL-3.0-only). Your rights and obligations for using, modifying, and distributing the software are defined by that license text, which ships in the repository's <a class="text-[var(--navy)] underline" href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE file ↗</a>. If you run a modified version as a network service, the AGPL requires you to offer its source to users of that service.
+          Shiba is published under the <strong>GNU Affero General Public License v3.0 only</strong> (AGPL-3.0-only). Your rights and obligations for using, modifying, and distributing the software are defined by that license text, which ships in the repository's <a class="text-[var(--accent)] underline" href="https://github.com/opentoolsorg/shiba/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE file ↗</a>. If you run a modified version as a network service, the AGPL requires you to offer its source to users of that service.
         </p>
         <p class="text-[var(--ink-2)]">
           Nothing on this site grants rights beyond the license, and nothing here takes away rights the license gives you.
@@ -101,7 +101,7 @@ const termsSchema = {
       <div class="prose-body">
         <h2 id="changes-title" class="text-[var(--ink)]">Changes and contact</h2>
         <p class="text-[var(--ink-2)]">
-          These terms may change as the project does; the current version lives at this URL and in git history. Questions, disputes, or takedown requests go through the <a class="text-[var(--navy)] underline" href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">GitHub issue tracker ↗</a>.
+          These terms may change as the project does; the current version lives at this URL and in git history. Questions, disputes, or takedown requests go through the <a class="text-[var(--accent)] underline" href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">GitHub issue tracker ↗</a>.
         </p>
       </div>
     </section>
@@ -118,10 +118,9 @@ const termsSchema = {
     gap: 16px;
     align-items: flex-start;
     padding: 18px 20px;
-    background: var(--card);
-    border: 1px solid var(--line-2);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
-    box-shadow: var(--shadow-soft);
     max-width: 620px;
   }
   /* Second-level heading that keeps the compact size of the note it titles. */
@@ -195,7 +194,7 @@ const termsSchema = {
     font-family: 'Geist Mono', monospace;
     font-size: 12px;
     font-weight: 600;
-    color: var(--ok);
+    color: var(--muted);
   }
   @media (max-width: 900px) {
     .story-section {

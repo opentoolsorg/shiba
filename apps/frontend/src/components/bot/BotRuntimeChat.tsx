@@ -8,6 +8,7 @@ import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
 import { DelegationExchangeCard } from "./DelegationExchangeCard";
+import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content">;
 const runtimeDrafts = new Map<string, string>();
@@ -125,6 +126,10 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
   const replyFailedMessage = `${displayName} couldn't reply. Try again.`;
+  // A missing model is the server's answer, not a guess: say why sending is
+  // blocked here instead of letting the send fail after the fact.
+  const modelGate = useComposerModelGate();
+  const modelReasonId = useId();
 
   const setDraft = useCallback((value: string) => {
     if (onDraftChange) {
@@ -285,6 +290,8 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const send = async () => {
     const text = draft.trim();
     if (!text || busy || activeExecution) return;
+    // The notice above the composer already says what to do; nothing is sent.
+    if (modelGate.blocked) return;
     if (text.length > EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH) {
       setError(`Runtime messages must be ${EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH.toLocaleString()} characters or fewer. Shorten the draft and try again.`);
       return;
@@ -525,6 +532,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
           ) : null}
 
           {beforeComposer ? <div className="mt-2 shrink-0">{beforeComposer}</div> : null}
+          <ComposerModelNotice id={modelReasonId} className="mt-2 shrink-0" />
           <div className="sticky bottom-3 z-10 mt-2 shrink-0 overflow-hidden rounded-[28px] border border-(--input-border) bg-(--input) shadow-overlay transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]">
             <div className="flex shrink-0 items-end gap-1 px-2 py-2">
               <button type="button" aria-label="Add to message" title="Attachments are not available in runtime chat yet" disabled className="mb-0.5 inline-flex size-11 shrink-0 cursor-not-allowed items-center justify-center rounded-full text-(--muted-foreground-1) opacity-40">
@@ -542,13 +550,14 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
                   // Safari sends the Enter that commits IME text with isComposing false and keyCode 229.
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                     event.preventDefault();
+                    if (modelGate.blocked) return;
                     void send();
                   }
                 }}
                 placeholder="What do you want to get done?"
                 className="max-h-64 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-sm leading-5 text-(--fg) placeholder:text-(--muted-foreground-2) focus-visible:outline-hidden"
               />
-              <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition-colors hover:bg-(--accent-hover) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
+              <button type="button" disabled={busy || activeExecution !== null || !draft.trim()} aria-describedby={modelGate.blocked ? modelReasonId : undefined} onClick={() => void send()} aria-label="Send runtime message" className="mb-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition-colors hover:bg-(--accent-hover) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)">
                 <Send className="size-4" aria-hidden="true" />
                 <span className="sr-only">{busy || activeExecution ? "Sending…" : "Send runtime message"}</span>
               </button>

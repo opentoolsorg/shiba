@@ -32,6 +32,7 @@ import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
 import { PresenceStack, typingSummary, presenceChipsFor } from "./collab/PresenceStack";
 import { MentionMenu, useMentionAutocomplete } from "./collab/MentionAutocomplete";
 import { RoomRail } from "./collab/RoomRail";
+import { CoordinationAuditPanel } from "./collab/CoordinationAuditPanel";
 import { ThreadPane } from "./collab/ThreadPane";
 import { ToolbarControlButton, ToolbarRoot } from "./ui/Controls";
 import { confirmAction } from "./ui/ConfirmDialog";
@@ -335,11 +336,12 @@ export interface CollaborationViewProps {
   teamWorkspaceAction?: { label: string; onSelect: () => void };
 }
 
-type DetailTab = "members" | "context" | "work" | "slack" | "execution";
+type DetailTab = "members" | "context" | "work" | "coordination" | "slack" | "execution";
 const DETAIL_TABS: Array<{ id: DetailTab; label: string }> = [
   { id: "members", label: "People" },
   { id: "context", label: "Context" },
   { id: "work", label: "Work" },
+  { id: "coordination", label: "Coordination" },
   { id: "slack", label: "Slack" },
   { id: "execution", label: "Execution" },
 ];
@@ -2438,6 +2440,16 @@ function ScopedCollaborationView({
                           Share note with room
                         </button>
                       </form>
+                    </TabsPanel>
+
+                    <TabsPanel value="coordination" id="collaboration-panel-coordination" className="p-3">
+                      <CoordinationAuditPanel
+                        key={`${workspaceId ?? "default"}:${activeRoomId}`}
+                        roomId={activeRoomId}
+                        workspaceId={workspaceId}
+                        members={members}
+                        onDelivered={() => void refresh()}
+                      />
                     </TabsPanel>
 
                     <TabsPanel value="slack" id="collaboration-panel-slack" keepMounted className="p-3">
