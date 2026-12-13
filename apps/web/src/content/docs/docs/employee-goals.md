@@ -23,7 +23,7 @@ Resolve blocked findings before requesting execution. A role template, connected
 
 For a ready goal, select **Request approval to execute**. Shiba freezes the current outcome, materials, success criteria, plan version, employee profile version, execution target, and required files into the approval request. If the plan changes, the old approval does not cover the new plan.
 
-In a personal workspace, workspace-file goals and supported repository goals enter the ordinary approval inbox. In a team workspace, workspace-file goals create a dedicated shared room containing only the requesting person and the exact pinned employee. Shiba then creates a room handoff and shows the approval in that room. Review and approve it there before any work starts.
+In a personal workspace, workspace-file goals and supported repository goals enter the ordinary approval inbox. In a team workspace, workspace-file goals create a dedicated shared room containing only the requesting person and the exact pinned employee. Shiba then creates a room handoff and shows the approval in that room. Review and approve it there before any work starts. The room and handoff ids are deterministic for safe retries but are keyed inside the Worker, so another workspace member cannot precompute and reserve them elsewhere.
 
 Team execution uses the handoff's isolated executor. It does not use your personal run store, and membership in the workspace alone does not execute the goal. Repository execution in a team workspace is not implemented yet.
 
@@ -35,7 +35,7 @@ Rejection returns the goal to planning with its lineage preserved. Revise the pl
 
 ## Retry safely
 
-If your browser loses the response after you request execution, repeating the same unchanged request is safe. Shiba uses the same approval or handoff lineage rather than starting duplicate work. Refresh the goal first when it has already moved into approval or execution.
+If your browser loses the response after you request execution, repeating the same unchanged request is safe. Shiba uses the same approval or handoff lineage rather than starting duplicate work. A team room approval also stays tied to the exact current goal linkage, so an old or orphaned approval cannot start untracked work. Refresh the goal first when it has already moved into approval or execution.
 
 ## Current limits
 

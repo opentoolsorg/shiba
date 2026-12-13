@@ -45,6 +45,8 @@ test('employee goal guide states approval, team room, retry, and non-goal bounda
   assert.match(goals, /dedicated shared room containing only the requesting person and the exact pinned employee/);
   assert.match(goals, /isolated executor/);
   assert.match(goals, /same approval or handoff lineage rather than starting duplicate work/);
+  assert.match(goals, /cannot precompute and reserve them elsewhere/);
+  assert.match(goals, /old or orphaned approval cannot start untracked work/);
   assert.match(goals, /Team repository execution is not implemented/);
   assert.match(goals, /Supplied-event lanes are not goal-executable/);
   const team = await readDoc('team-workspaces.md');

@@ -53,12 +53,16 @@ and returns rejected approvals to planning for a new immutable plan version.
 
 For a ready team artifact-workspace goal, the same execute route does not use
 the caller's private run store. It derives deterministic room, task, and handoff
-ids from the workspace, goal, and revision; provisions a dedicated
-shared room containing only that requester and the exact pinned employee; then
-enters the canonical `/api/collaboration/rooms/:room/handoffs` intake. That
-intake freezes context, mints the isolated team executor, queues the approval,
-and atomically retries/adopts the same handoff after an interrupted request.
-The room approval route remains the only decision lane. Goal reads validate the
+ids from the workspace, goal, and revision through the Worker-held internal
+signing key, so workspace members cannot precompute and reserve those ids in
+another room. It provisions a dedicated shared room containing only that
+requester and the exact pinned employee, then enters the canonical
+`/api/collaboration/rooms/:room/handoffs` intake. That intake freezes context,
+mints the isolated team executor, queues the approval, and atomically
+retries/adopts the same handoff after an interrupted request. The room approval
+route remains the only decision lane and additionally requires the exact
+handoff/approval/run linkage on a goal still awaiting approval, so an orphaned
+or obsolete queued approval cannot dispatch work. Goal reads validate the
 handoff, executor, approval, run, employee id, and pinned version before
 projecting state; detailed evidence is exposed only to current room readers.
 This is still a narrow vertical slice. Team repository execution and
