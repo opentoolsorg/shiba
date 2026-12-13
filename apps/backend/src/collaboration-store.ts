@@ -1497,6 +1497,22 @@ export async function getCollaborationHandoff(
   return row ? rowHandoff(row) : null;
 }
 
+/** Resolve the unique handoff bound to one approval inside a collaboration workspace. */
+export async function getCollaborationHandoffForApproval(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: Pick<CollaborationScope, "tenantId" | "workspaceId">,
+  approvalId: string,
+): Promise<CollaborationHandoffRow | null> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT * FROM collaboration_handoffs WHERE tenant_id=? AND workspace_id=? AND approval_id=? LIMIT 2`,
+  )
+    .bind(scope.tenantId, scope.workspaceId, approvalId)
+    .all<Record<string, unknown>>();
+  return rows.results?.length === 1 ? rowHandoff(rows.results[0]!) : null;
+}
+
 /** Dispatch fence for a linked employee approval/run; reads current room authority at execution time. */
 export async function isCollaborationHandoffDispatchable(
   env: Pick<Env, "AGENT_AUDIT">,

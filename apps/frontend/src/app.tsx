@@ -7393,7 +7393,7 @@ export function App(): React.JSX.Element {
                       employees={customAgentRecords}
                       section={employeeSection}
                       status={employeeStatusFor(employeeLinkTarget.employee)}
-                      actorId={orchestratorName ?? undefined}
+                      actorId={orchestratorName?.trim().toLowerCase() || undefined}
                       workspaceId={teamWorkspaceId || undefined}
                       workspaceName={teamWorkspace?.name}
                       workspaceMembers={employeeWorkspaceMembers}
@@ -7442,6 +7442,17 @@ export function App(): React.JSX.Element {
                                 "push",
                               );
                               setMainView("work");
+                            }
+                          : undefined
+                      }
+                      onOpenHandoff={
+                        teamWorkspaceId
+                          ? (roomId, handoffId) => {
+                              roomRoute.clear();
+                              setSharedRoomId(roomId);
+                              setSharedHandoffId(handoffId);
+                              setSharedEmployeeId(undefined);
+                              openView("threads");
                             }
                           : undefined
                       }

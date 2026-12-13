@@ -307,6 +307,9 @@ export interface EmployeeGoalReadiness {
 export interface EmployeeGoalExecution {
   approvalId: string;
   runId: string;
+  /** Team executions link back to the explicit shared room that owns the handoff. */
+  roomId?: string;
+  roomHandoffId?: string;
   state: "approval_pending" | "approval_rejected" | "running" | "awaiting_review" | "completed" | "failed" | "cancelled" | "unavailable";
   runStatus?: RunStatus;
   summary?: string;

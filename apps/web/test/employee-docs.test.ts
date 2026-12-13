@@ -14,6 +14,7 @@ test('employee introduction offers repository-free work and real navigation labe
   assert.match(start, /GitHub repository/);
   assert.match(employees, /\*\*Agents\*\*/);
   assert.match(employees, /\*\*Launch bot\*\*/);
+  assert.match(employees, /\*\*Goals\*\* section/);
   for (const name of ['overview.mdx', 'getting-started.md', 'employees.md', 'dashboard.md', 'product-status.md']) {
     const source = await readDoc(name);
     assert.doesNotMatch(source, /Every task needs a repository|non-code tasks use a repository too|Open \*\*Bots\*\*/i, name);
@@ -37,6 +38,21 @@ test('skills distinguish account storage, instruction skills and reviewed run ve
   assert.doesNotMatch(skills, /Skills are saved in this browser/);
 });
 
+
+test('employee goal guide states approval, team room, retry, and non-goal boundaries', async () => {
+  const goals = await readDoc('employee-goals.md');
+  assert.match(goals, /not permission to start work/);
+  assert.match(goals, /dedicated shared room containing only the requesting person and the exact pinned employee/);
+  assert.match(goals, /isolated executor/);
+  assert.match(goals, /same approval or handoff lineage rather than starting duplicate work/);
+  assert.match(goals, /Team repository execution is not implemented/);
+  assert.match(goals, /Supplied-event lanes are not goal-executable/);
+  const team = await readDoc('team-workspaces.md');
+  assert.match(team, /dedicated shared room with only the requesting person/);
+  const overview = await readDoc('overview.mdx');
+  assert.match(overview, /\/docs\/employee-goals\//);
+});
+
 test('connections explain availability without enabling disabled operator execution', async () => {
   const connections = await readDoc('connections.md');
   assert.match(connections, /OpenConnector/);
@@ -50,9 +66,10 @@ test('sidebar and machine-readable introduction share the employee-first journey
   const config = await readFile(new URL('../astro.config.ts', import.meta.url), 'utf8');
   const llms = await readFile(new URL('../src/pages/llms.txt.ts', import.meta.url), 'utf8');
   assert.match(config, /label: 'Work with AI employees'/);
-  for (const path of ['employees', 'templates', 'connections']) assert.ok(config.includes(`/docs/${path}/`));
+  for (const path of ['employees', 'employee-goals', 'templates', 'connections']) assert.ok(config.includes(`/docs/${path}/`));
   assert.match(config, /label: 'Developer reference', collapsed: true/);
   assert.match(llms, /artifact workspaces create reviewable files without a repository/i);
+  assert.match(llms, /dedicated shared-room handoff with only the requesting person and pinned employee/i);
   assert.doesNotMatch(llms, /a GitHub repository is required even for non-code drafts/);
 });
 

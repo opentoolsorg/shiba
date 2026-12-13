@@ -475,6 +475,7 @@ export interface EmployeeGoalExecutionLinkInput {
   expectedRevision: number;
   approvalId: string;
   runId: string;
+  roomHandoffId?: string;
 }
 
 export async function linkEmployeeGoalExecution(
@@ -490,8 +491,9 @@ export async function linkEmployeeGoalExecution(
   if (!existing) throw new EmployeeGoalError("Goal not found.", 404, "goal_not_found");
   const approvalLinked = existing.links.some((link) => link.kind === "approval" && link.approvalId === input.approvalId);
   const runLinked = existing.links.some((link) => link.kind === "run" && link.runId === input.runId);
-  if (approvalLinked && runLinked) return { detail: existing, deduped: true };
-  if (approvalLinked !== runLinked) {
+  const handoffLinked = !input.roomHandoffId || existing.links.some((link) => link.kind === "room_handoff" && link.roomHandoffId === input.roomHandoffId);
+  if (approvalLinked && runLinked && handoffLinked) return { detail: existing, deduped: true };
+  if (approvalLinked || runLinked || (input.roomHandoffId && existing.links.some((link) => link.kind === "room_handoff" && link.roomHandoffId === input.roomHandoffId))) {
     throw new EmployeeGoalError("The retained execution lineage is incomplete; read the goal again before retrying.", 409, "goal_execution_conflict");
   }
   if (existing.goal.state !== "planning" && existing.goal.state !== "blocked") {
@@ -499,7 +501,9 @@ export async function linkEmployeeGoalExecution(
   }
   const approvalLinkId = `egl_${randomHex(12)}`;
   const runLinkId = `egl_${randomHex(12)}`;
+  const handoffLinkId = `egl_${randomHex(12)}`;
   const nextRevision = input.expectedRevision + 1;
+  const insertedLinkCount = input.roomHandoffId ? 3 : 2;
   try {
     const goalWhere = `tenant_id=? AND org_id=? AND workspace_id=? AND goal_id=?`;
     const aliasedGoalWhere = `goal.tenant_id=? AND goal.org_id=? AND goal.workspace_id=? AND goal.goal_id=?`;
@@ -512,11 +516,11 @@ export async function linkEmployeeGoalExecution(
         `INSERT INTO employee_goal_links (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
          SELECT ?,?,?,?,?,'approval',?,?,?
          WHERE EXISTS(SELECT 1 FROM employee_goals goal WHERE ${aliasedGoalWhere} AND goal.revision=? AND goal.updated_at=?)
-           AND (SELECT COUNT(*) FROM employee_goal_links existing WHERE existing.tenant_id=? AND existing.org_id=? AND existing.goal_id=?) + 2 <= ?`,
+           AND (SELECT COUNT(*) FROM employee_goal_links existing WHERE existing.tenant_id=? AND existing.org_id=? AND existing.goal_id=?) + ? <= ?`,
       ).bind(
         COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, approvalLinkId, input.approvalId, actorUserId, now,
         COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, nextRevision, now,
-        COLLAB_TENANT_ID, scope.orgId, goalId, EMPLOYEE_GOAL_LIMITS.linksPerGoal,
+        COLLAB_TENANT_ID, scope.orgId, goalId, insertedLinkCount, EMPLOYEE_GOAL_LIMITS.linksPerGoal,
       ),
       db.prepare(
         `INSERT INTO employee_goal_links (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
@@ -526,8 +530,18 @@ export async function linkEmployeeGoalExecution(
         COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, runLinkId, input.runId, actorUserId, now,
         COLLAB_TENANT_ID, scope.orgId, goalId, input.approvalId,
       ),
+      db.prepare(
+        `INSERT INTO employee_goal_links (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
+         SELECT ?,?,?,?,?,'room_handoff',?,?,?
+         WHERE ? IS NOT NULL
+           AND EXISTS(SELECT 1 FROM employee_goal_links linked WHERE linked.tenant_id=? AND linked.org_id=? AND linked.goal_id=? AND linked.kind='run' AND linked.reference_id=?)`,
+      ).bind(
+        COLLAB_TENANT_ID, scope.orgId, workspaceKey(scope), goalId, handoffLinkId, input.roomHandoffId ?? null, actorUserId, now,
+        input.roomHandoffId ?? null,
+        COLLAB_TENANT_ID, scope.orgId, goalId, input.runId,
+      ),
     ]);
-    if (!changed(results[0]) || !changed(results[1]) || !changed(results[2])) {
+    if (!changed(results[0]) || !changed(results[1]) || !changed(results[2]) || (input.roomHandoffId !== undefined && !changed(results[3]))) {
       throw new EmployeeGoalError("Goal not found, already executing, at its link capacity, or its revision changed.", 409, "goal_revision_conflict");
     }
   } catch (error) {

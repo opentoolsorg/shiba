@@ -51,10 +51,19 @@ edited, or linked. After queueing, the ledger records the exact approval and
 deterministic run id, projects run/deliverable review state back onto the goal,
 and returns rejected approvals to planning for a new immutable plan version.
 
-This is a narrow vertical slice. Team-workspace goal execution still uses
-approved shared-room handoffs, supplied-events lanes are not goal-executable
-through this route, publication remains separately authorized, and semantic
-quality still requires human review.
+For a ready team artifact-workspace goal, the same execute route does not use
+the caller's private run store. It derives deterministic room, task, and handoff
+ids from the workspace, goal, and revision; provisions a dedicated
+shared room containing only that requester and the exact pinned employee; then
+enters the canonical `/api/collaboration/rooms/:room/handoffs` intake. That
+intake freezes context, mints the isolated team executor, queues the approval,
+and atomically retries/adopts the same handoff after an interrupted request.
+The room approval route remains the only decision lane. Goal reads validate the
+handoff, executor, approval, run, employee id, and pinned version before
+projecting state; detailed evidence is exposed only to current room readers.
+This is still a narrow vertical slice. Team repository execution and
+supplied-events lanes are not goal-executable through this route, publication
+remains separately authorized, and semantic quality still requires human review.
 
 ## Lane differences
 
