@@ -39,6 +39,19 @@ it("shows the gateway, switches configuration, and filters client rows", async (
   expect(screen.getByRole("cell", { name: "scout" })).toBeTruthy();
 });
 
+it("reads registered clients through the selected workspace scope", async () => {
+  const workspaceId = `ws_${"d".repeat(24)}`;
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ principals: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<AgentsView workspaceId={workspaceId} />);
+  await screen.findByText("No clients yet");
+  expect(fetcher).toHaveBeenCalledWith("/api/agents", expect.objectContaining({
+    headers: { "X-Shiba-Workspace": workspaceId },
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "Mint token CLI" }));
+  expect(screen.getByText(new RegExp(`--org team:${workspaceId}`))).toBeTruthy();
+});
+
 it("does not present a failed client request as an empty list", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
   render(<AgentsView />);

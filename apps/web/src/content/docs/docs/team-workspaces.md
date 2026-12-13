@@ -9,6 +9,8 @@ A team workspace brings people, AI employee profiles, and shared work into one p
 
 Use the workspace switcher before creating an employee, saving a skill, or starting team work. Personal records stay in your personal scope; team records belong to the selected workspace.
 
+When your account belongs to a team workspace, Shiba verifies your memberships and opens the remembered or first organization workspace instead of silently starting in the personal workspace. Choosing **Personal** is an explicit choice and is remembered for that browser, so private work remains available without hiding team workspaces.
+
 The [owner-private memory source library](/docs/context-and-memory/) is an exception to workspace-scoped records: changing the selected workspace does not turn those sources into team memory.
 
 Check the workspace name when something seems missing. Switching workspaces does not move private conversations, skills, or account credentials into the team.
@@ -35,6 +37,8 @@ An employee profile is a reusable role, not an automatic bridge between everyone
 ## Connect team-owned tools
 
 A workspace app account has its own owner/admin setup and consent. It does not reuse a member's private account just because they joined the team.
+
+The MCP view follows the same workspace scope. Server registrations, catalog connections, tool review, and client principal listings carry the selected workspace to the Worker, which verifies membership again on every request. Members can read servers shared with the workspace; dashboard registration and changes need an owner or admin role. An API credential cannot use the browser workspace selector to change its organization.
 
 Grant access to the specific member, employee, and resources needed for the job. A connection, a grant, and an action approval each serve a different purpose. See [Connections and tools](/docs/connections/).
 

@@ -555,6 +555,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "collaboration",
   "custom-agents",
   "skills",
+  "agents",
   "providers",
   "integrations",
   "marketplace",
@@ -7525,7 +7526,9 @@ export function App(): React.JSX.Element {
               />
             ) : mainView === "agents" ? (
               <AgentsView
+                key={teamWorkspaceId || "personal"}
                 workspace={teamWorkspace?.name ?? "Personal"}
+                workspaceId={teamWorkspaceId || undefined}
                 sidebarCollapsed={sessionsCollapsed}
                 onToggleSidebar={toggleSessionsCollapsed}
               />

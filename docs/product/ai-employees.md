@@ -22,12 +22,18 @@ fixtures and do not establish live inference or general business-role execution.
 An employee has a durable identity, responsibilities, instructions, a versioned
 configuration, allowed resources/tools, model/runtime bindings and a readiness
 state with concrete reasons. Hiring or configuring one does not start work. A
-shared workspace has explicit membership, access and human ownership. A goal
-records its owner and lead employee; its tasks record the person or bot
-responsible for each item. People and bots can collaborate on a shared goal
-without merging their identities or permissions. One employee can retain
-several independent conversations; a run remains one execution attempt, not the
-employee or the entire goal.
+shared workspace has explicit membership, access and human ownership. Workspace
+selection is organization-first: after membership verification, an account with
+team workspaces opens the remembered or first organization workspace unless the
+person explicitly chose the personal workspace. That explicit personal choice is
+remembered separately from the organization selection, and every server route
+still rechecks membership. Workspace-scoped MCP surfaces carry the selector only
+as a scope hint; it never grants authority. A goal records its
+owner and lead employee; its tasks record the person or bot responsible for each
+item. People and bots can collaborate on a shared goal without merging their
+identities or permissions. One employee can retain several independent
+conversations; a run remains one execution attempt, not the employee or the
+entire goal.
 
 For an assigned goal, the product must support:
 

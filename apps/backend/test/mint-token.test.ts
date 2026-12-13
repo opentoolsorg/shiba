@@ -8,7 +8,8 @@ const mint = (...args: string[]) => spawnSync(process.execPath, [script, ...args
 
 describe("scripts/mint-token.ts", () => {
   it("builds a KV record the Worker's verifyToken accepts", async () => {
-    const out = mint("--agent", "claude-code", "--scopes", "sandbox:exec,memory:read,mcp:external", "--host", "https://shiba.example.dev/");
+    const orgId = `team:ws_${"a".repeat(24)}`;
+    const out = mint("--agent", "claude-code", "--scopes", "sandbox:exec,memory:read,mcp:external", "--host", "https://shiba.example.dev/", "--org", orgId);
     expect(out.status).toBe(0);
     const field = (name: string) => out.stdout.match(new RegExp(`^${name}:\\s+(\\S+)`, "m"))?.[1] ?? "";
     const [token, key, value] = [field("token"), field("key"), field("value")];
@@ -19,6 +20,7 @@ describe("scripts/mint-token.ts", () => {
       scopes: ["sandbox:exec", "memory:read", "mcp:external"],
       created: expect.any(Number),
       revoked: false,
+      orgId,
     });
     expect(out.stdout).toContain(`npx wrangler kv key put --binding AGENT_TOKENS --config apps/backend/wrangler.jsonc ${key} '${value}' --remote`);
     expect(out.stdout).toContain(
@@ -32,5 +34,8 @@ describe("scripts/mint-token.ts", () => {
     const bad = mint("--agent", "a", "--scopes", "sandbox:root");
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain('unknown scope "sandbox:root"');
+    const badOrg = mint("--agent", "a", "--scopes", "sandbox:exec", "--org", "org_other");
+    expect(badOrg.status).toBe(1);
+    expect(badOrg.stderr).toContain("--org must be self-hosted or team:ws_<24 lowercase hex>");
   });
 });

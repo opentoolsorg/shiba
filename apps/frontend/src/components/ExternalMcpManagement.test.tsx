@@ -349,6 +349,28 @@ describe("ExternalMcpManagement persisted state", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("scopes registry, token, detail, and mutation reads to the selected workspace", async () => {
+    const workspaceId = `ws_${"c".repeat(24)}`;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [{
+        id: "team-server", name: "Team MCP", tools: [], endpoint: "https://mcp.example.com/mcp",
+        status: "enabled", health: "healthy", canManage: true,
+      }] });
+      if (path === "/api/agents") return Response.json({ principals: [] });
+      if (path.endsWith("/tools")) return Response.json({ tools: [], access: [] });
+      if (path.endsWith("/approvals")) return Response.json({ approvals: [] });
+      return Response.json({ error: "unexpected request" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ExternalMcpManagement workspaceId={workspaceId} />);
+    expect(await screen.findByText("Team MCP")).toBeTruthy();
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(4);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(workspaceId);
+    }
+  });
+
   it("creates a new server with workspace visibility unless the owner picks private", async () => {
     const writes: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

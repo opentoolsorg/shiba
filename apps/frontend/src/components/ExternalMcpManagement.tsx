@@ -52,12 +52,15 @@ const inputClass =
 const buttonClass =
   "border border-(--border-1) bg-(--panel) px-3 py-2 text-[12px] font-mono text-(--fg) hover:border-(--accent-border) disabled:cursor-not-allowed disabled:opacity-50";
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit, workspaceId?: string): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (workspaceId) headers.set("X-Shiba-Workspace", workspaceId);
+  if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   const response = await fetch(url, {
     credentials: "same-origin",
     cache: "no-store",
     ...init,
-    ...(init?.body ? { headers: { "content-type": "application/json", ...init.headers } } : {}),
+    headers,
   });
   const value = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(externalMcpErrorMessage(value.error, `Request failed (${response.status})`));
@@ -65,7 +68,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** OAuth creates credentials only. Review, grants, and execution remain separate owner actions. */
-function CustomOAuthConnect({ serverId, disabled, onRefresh }: { serverId: string; disabled: boolean; onRefresh: () => Promise<void> }): JSX.Element {
+function CustomOAuthConnect({ serverId, disabled, onRefresh, workspaceId }: { serverId: string; disabled: boolean; onRefresh: () => Promise<void>; workspaceId?: string }): JSX.Element {
   const [issuer, setIssuer] = useState("");
   const [clientId, setClientId] = useState("");
   const [scopes, setScopes] = useState("");
@@ -90,7 +93,7 @@ function CustomOAuthConnect({ serverId, disabled, onRefresh }: { serverId: strin
       if (expectedIssuer.protocol !== "https:" || expectedIssuer.username || expectedIssuer.password || expectedIssuer.search || expectedIssuer.hash) throw new Error("Enter the provider's HTTPS issuer URL.");
       const result = await request<{ authorizationUrl: string }>(`${base}/${serverId}/oauth/begin`, { method: "POST", body: JSON.stringify({
         redirectUri: `${window.location.origin}/api/v1/mcp/oauth/callback`, issuer: issuer.trim(), clientId: clientId.trim(), ...(scopes.trim() ? { scopes: scopes.trim() } : {}),
-      }) });
+      }) }, workspaceId);
       const target = new URL(result.authorizationUrl);
       if (target.protocol !== "https:" || target.origin !== expectedIssuer.origin || target.username || target.password || target.hash) throw new Error("OAuth returned an unsafe sign-in URL.");
       if (generation.current === current) setLink(target.href);
@@ -117,7 +120,7 @@ function CustomOAuthConnect({ serverId, disabled, onRefresh }: { serverId: strin
 }
 
 /** Owner-controlled upstream registry; remote discovery happens only on explicit button press. */
-export function ExternalMcpManagement(): JSX.Element {
+export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } = {}): JSX.Element {
   const [servers, setServers] = useState<ExternalServer[]>([]);
   const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
   const [access, setAccess] = useState<Record<string, ExternalAccess[]>>({});
@@ -135,12 +138,13 @@ export function ExternalMcpManagement(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const refreshEpoch = useRef(0);
+  const scopedRequest = useCallback(<T,>(url: string, init?: RequestInit) => request<T>(url, init, workspaceId), [workspaceId]);
 
   const refresh = useCallback(async () => {
     const epoch = ++refreshEpoch.current;
     const [serverBody, tokenBody] = await Promise.all([
-      request<{ servers: ExternalServer[] }>(base),
-      request<{ principals?: AgentPrincipal[] }>("/api/agents"),
+      scopedRequest<{ servers: ExternalServer[] }>(base),
+      scopedRequest<{ principals?: AgentPrincipal[] }>("/api/agents"),
     ]);
     if (epoch !== refreshEpoch.current) return;
     const nextServers = Array.isArray(serverBody.servers) ? serverBody.servers : [];
@@ -149,12 +153,12 @@ export function ExternalMcpManagement(): JSX.Element {
     const settled = await Promise.allSettled(
       nextServers.map(async (server) => {
         const [detail, pending] = await Promise.all([
-          request<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(
+          scopedRequest<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(
             `${base}/${server.id}/tools`,
           ),
           server.canManage === false
             ? Promise.resolve<{ approvals?: ExternalApproval[] }>({ approvals: [] })
-            : request<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
+            : scopedRequest<{ approvals?: ExternalApproval[] }>(`${base}/${server.id}/approvals`),
         ]);
         return {
           id: server.id,
@@ -184,12 +188,12 @@ export function ExternalMcpManagement(): JSX.Element {
     );
     setAccess(Object.fromEntries(details.map((detail) => [detail.id, detail.access])));
     setApprovals(Object.fromEntries(details.map((detail) => [detail.id, detail.approvals])));
-  }, []);
+  }, [scopedRequest]);
   const refreshDetails = useCallback(async (id: string) => {
     const epoch = ++refreshEpoch.current;
     const [detail, pending] = await Promise.all([
-      request<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(`${base}/${id}/tools`),
-      request<{ approvals?: ExternalApproval[] }>(`${base}/${id}/approvals`),
+      scopedRequest<{ tools?: ExternalTool[]; access?: ExternalAccess[] }>(`${base}/${id}/tools`),
+      scopedRequest<{ approvals?: ExternalApproval[] }>(`${base}/${id}/approvals`),
     ]);
     if (epoch !== refreshEpoch.current) return;
     setServers((current) =>
@@ -199,7 +203,7 @@ export function ExternalMcpManagement(): JSX.Element {
     );
     setAccess((current) => ({ ...current, [id]: detail.access ?? [] }));
     setApprovals((current) => ({ ...current, [id]: pending.approvals ?? [] }));
-  }, []);
+  }, [scopedRequest]);
   useEffect(() => {
     void refresh().catch((cause) =>
       setError(cause instanceof Error ? cause.message : String(cause)),
@@ -224,7 +228,7 @@ export function ExternalMcpManagement(): JSX.Element {
     run(
       "create",
       async () => {
-        await request(base, {
+        await scopedRequest(base, {
           method: "POST",
           body: JSON.stringify({
             name,
@@ -245,7 +249,7 @@ export function ExternalMcpManagement(): JSX.Element {
     run(
       `discover:${server.id}`,
       async () => {
-        await request(`${base}/${server.id}/discover`, { method: "POST", body: "{}" });
+        await scopedRequest(`${base}/${server.id}/discover`, { method: "POST", body: "{}" });
         await refreshDetails(server.id);
       },
       "Schema discovery completed. Review each capability before enabling it.",
@@ -254,7 +258,7 @@ export function ExternalMcpManagement(): JSX.Element {
     run(
       `disable:${server.id}`,
       async () => {
-        await request(`${base}/${server.id}`, { method: "DELETE" });
+        await scopedRequest(`${base}/${server.id}`, { method: "DELETE" });
         await refreshDetails(server.id);
       },
       "Server disabled and capability access revoked.",
@@ -263,7 +267,7 @@ export function ExternalMcpManagement(): JSX.Element {
     run(
       `update:${server.id}`,
       async () => {
-        await request(`${base}/${server.id}`, {
+        await scopedRequest(`${base}/${server.id}`, {
           method: "PATCH",
           body: JSON.stringify({
             name: String(form.get("name") ?? ""),
@@ -428,7 +432,7 @@ export function ExternalMcpManagement(): JSX.Element {
             </div> : null}
           </div>
           {server.canManage !== false && !server.catalogId && server.authMode === "oauth" && server.status === "draft" ?
-            <CustomOAuthConnect key={`${server.id}:${server.generation}:${server.endpoint}`} serverId={server.id} disabled={busy !== null} onRefresh={refresh} /> : null}
+            <CustomOAuthConnect key={`${server.id}:${server.generation}:${server.endpoint}`} serverId={server.id} disabled={busy !== null} onRefresh={refresh} workspaceId={workspaceId} /> : null}
           {server.canManage !== false ? <form
             className="grid gap-2 sm:grid-cols-3"
             onSubmit={(event) => {
@@ -523,7 +527,7 @@ export function ExternalMcpManagement(): JSX.Element {
                       void run(
                         `review:${tool.id}`,
                         async () => {
-                          await request(`${base}/${server.id}/tools/${tool.id}/review`, {
+                          await scopedRequest(`${base}/${server.id}/tools/${tool.id}/review`, {
                             method: "POST",
                             body: JSON.stringify({
                               effect: effectiveEffect,
@@ -547,7 +551,7 @@ export function ExternalMcpManagement(): JSX.Element {
                         void run(
                           `enable:${tool.id}`,
                           async () => {
-                            await request(`${base}/${server.id}/tools/${tool.id}/enable`, {
+                            await scopedRequest(`${base}/${server.id}/tools/${tool.id}/enable`, {
                               method: "POST",
                               body: JSON.stringify({ schemaVersion: tool.schemaVersion }),
                             });
@@ -568,7 +572,7 @@ export function ExternalMcpManagement(): JSX.Element {
                         void run(
                           `disable-tool:${tool.id}`,
                           async () => {
-                            await request(`${base}/${server.id}/tools/${tool.id}/disable`, {
+                            await scopedRequest(`${base}/${server.id}/tools/${tool.id}/disable`, {
                               method: "POST",
                               body: JSON.stringify({ schemaVersion: tool.schemaVersion }),
                             });
@@ -600,7 +604,7 @@ export function ExternalMcpManagement(): JSX.Element {
                               void run(
                                 `grant:${tool.id}:${principal.principal}`,
                                 async () => {
-                                  await request(`${base}/${server.id}/tools/${tool.id}/grant`, {
+                                  await scopedRequest(`${base}/${server.id}/tools/${tool.id}/grant`, {
                                     method: "POST",
                                     body: JSON.stringify({
                                       principal: principal.principal,
@@ -651,7 +655,7 @@ export function ExternalMcpManagement(): JSX.Element {
                       void run(
                         `approval:${approval.approvalId}`,
                         async () => {
-                          await request(`${base}/${server.id}/approvals/${approval.approvalId}`, {
+                          await scopedRequest(`${base}/${server.id}/approvals/${approval.approvalId}`, {
                             method: "POST",
                             body: JSON.stringify({ approved }),
                           });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Mint an /mcp bearer token as the same KV record createToken (apps/backend/src/agent-tokens.ts) writes.
-// Usage: node scripts/mint-token.ts --agent <name> --scopes <a,b> [--ttl-days N] [--host <host>] [--write]
+// Usage: node scripts/mint-token.ts --agent <name> --scopes <a,b> [--ttl-days N] [--host <host>] [--org <org-id>] [--write]
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -54,7 +54,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--write") {
       opts.write = true;
-    } else if (arg === "--agent" || arg === "--scopes" || arg === "--ttl-days" || arg === "--host" || arg === "--namespace-id") {
+    } else if (arg === "--agent" || arg === "--scopes" || arg === "--ttl-days" || arg === "--host" || arg === "--namespace-id" || arg === "--org") {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--")) {
         fail(`${arg} requires a value.`);
@@ -63,8 +63,9 @@ function parseArgs(argv) {
       i += 1;
     } else if (arg === "--help" || arg === "-h") {
       console.log(
-        "Usage: node scripts/mint-token.ts --agent <name> --scopes <a,b,c> [--ttl-days N] [--host <worker-host>] [--namespace-id <id>] [--write]\n" +
+        "Usage: node scripts/mint-token.ts --agent <name> --scopes <a,b,c> [--ttl-days N] [--host <worker-host>] [--namespace-id <id>] [--org <org-id>] [--write]\n" +
           "  --namespace-id: the agentTokensNamespace printed by `pnpm run deploy:alchemy` (Alchemy owns the KV, not wrangler.jsonc)\n" +
+          "  --org: self-hosted or team:ws_<24 lowercase hex>; omitted means self-hosted\n" +
           `Valid scopes: ${SCOPES.join(", ")}`,
       );
       process.exit(0);
@@ -108,11 +109,16 @@ if (opts.ttlDays !== undefined) {
 }
 
 const token = `shb_${randomHex(TOKEN_ID_BYTES)}_${randomHex(TOKEN_SECRET_BYTES)}`;
+const org = typeof opts.org === "string" ? opts.org.trim() : "";
+if (org && org !== "self-hosted" && !/^team:ws_[a-f0-9]{24}$/.test(org)) {
+  fail("--org must be self-hosted or team:ws_<24 lowercase hex>.");
+}
 const record = {
   principal,
   scopes,
   created: Date.now(),
   revoked: false,
+  ...(org && org !== "self-hosted" ? { orgId: org } : {}),
 };
 const key = `tok_${sha256Hex(token)}`;
 const value = JSON.stringify(record);

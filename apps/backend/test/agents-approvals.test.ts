@@ -35,8 +35,11 @@ vi.mock("agents/mcp", () => ({
 }));
 
 import worker from "../src/index.js";
+import { handleMeta } from "../src/meta-routes.js";
 import type { Env } from "../src/env.js";
 import { TOKEN_PREFIX } from "../src/agent-tokens.js";
+import { createTeamWorkspace } from "../src/team-workspaces-store.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { SessionsSidebar } from "../../frontend/src/components/SessionsSidebar";
 import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
 
@@ -103,6 +106,54 @@ describe("GET /api/agents", () => {
       { principal: "ci-bot", scopes: ["email:read", "memory:write"], created: 1000, live: true },
       { principal: "webhook", scopes: ["sandbox:exec"], created: 1500, live: false },
     ]);
+  });
+
+  it("scopes registered MCP principals to the verified selected workspace", async () => {
+    const db = customAgentD1();
+    const record = (principal: string, created: number, orgId?: string) => ({
+      principal,
+      scopes: ["mcp:external"],
+      created,
+      revoked: false,
+      ...(orgId ? { orgId } : {}),
+    });
+    const env = {
+      ...envWithTokens({
+        [`${TOKEN_PREFIX}personal`]: record("personal-bot", 1000),
+        [`${TOKEN_PREFIX}other`]: record("other-team-bot", 1200, "team:ws_other"),
+      }),
+      AGENT_AUDIT: db.database,
+      REQUIRE_ACCESS: "1",
+    } as Env;
+    const workspace = await createTeamWorkspace(env, "owner@example.test", { name: "Org" });
+    const kv = env.AGENT_TOKENS as unknown as FakeKV;
+    kv.map.set(`${TOKEN_PREFIX}team`, JSON.stringify(record("team-bot", 1100, `team:${workspace.workspaceId}`)));
+    kv.map.set(`${TOKEN_PREFIX}team-api`, JSON.stringify({ ...record("team-api-key", 1150, `team:${workspace.workspaceId}`), kind: "api_key" }));
+
+    const personal = (await handleMeta(new Request("http://localhost/api/agents", {
+      headers: { "CF-Access-Authenticated-User-Email": "owner@example.test" },
+    }), env))!;
+    expect(personal.status).toBe(200);
+    expect((await personal.json() as { principals: Array<{ principal: string }> }).principals.map((item) => item.principal)).toEqual(["personal-bot"]);
+
+    const team = (await handleMeta(new Request("http://localhost/api/agents", {
+      headers: {
+        "CF-Access-Authenticated-User-Email": "owner@example.test",
+        "X-Shiba-Workspace": workspace.workspaceId,
+      },
+    }), env))!;
+    expect(team.status).toBe(200);
+    expect((await team.json() as { principals: Array<{ principal: string; created: number; live: boolean }> }).principals).toEqual([
+      expect.objectContaining({ principal: "team-bot", created: 1100, live: true }),
+    ]);
+
+    const outsider = (await handleMeta(new Request("http://localhost/api/agents", {
+      headers: {
+        "CF-Access-Authenticated-User-Email": "outsider@example.test",
+        "X-Shiba-Workspace": workspace.workspaceId,
+      },
+    }), env))!;
+    expect(outsider.status).toBe(404);
   });
 
   it("degrades to an empty principal list when the token store is missing", async () => {
