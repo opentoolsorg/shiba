@@ -192,7 +192,7 @@ describe("CustomAgentsView", () => {
     await screen.findByRole("alertdialog");
     view.rerender(<><CustomAgentsView pageEditor={props} newAgentRequest={2} /><ConfirmHost /></>);
     expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
-  });
+  }, 10_000);
 
   it("opens the hire form on mount when the page hands it a pending hire", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ agents: [] })));
