@@ -186,7 +186,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                     const label = (labels[vendor.catalogId] ?? "").trim();
                     if (!label) throw new Error("connection_label_required");
                     const redirectUri = `${window.location.origin}/api/v1/mcp/oauth/callback`;
-                    const created = await request<{ server: { id: string } }>("/api/v1/mcp/servers", {
+                    const created = await scopedRequest<{ server: { id: string } }>("/api/v1/mcp/servers", {
                       method: "POST",
                       body: JSON.stringify({
                         name: `${vendor.name} ${label}`,
@@ -200,7 +200,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                       }),
                     });
                     try {
-                    const begin = await request<{ authorizationUrl: string }>(
+                    const begin = await scopedRequest<{ authorizationUrl: string }>(
                       `/api/v1/mcp/servers/${created.server.id}/oauth/begin`,
                       { method: "POST", body: JSON.stringify({ redirectUri }) },
                     );
@@ -228,7 +228,7 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
                   async () => {
                     const label = (labels[vendor.catalogId] ?? "").trim();
                     if (!label) throw new Error("connection_label_required");
-                    const created = await request<{ server: { id: string } }>("/api/v1/mcp/servers", {
+                    const created = await scopedRequest<{ server: { id: string } }>("/api/v1/mcp/servers", {
                       method: "POST",
                       body: JSON.stringify({
                         name: `${vendor.name} ${label}`,

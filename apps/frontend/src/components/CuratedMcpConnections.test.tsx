@@ -91,6 +91,31 @@ describe("CuratedMcpConnections", () => {
     expect((within(card).getByLabelText("Bearer token") as HTMLInputElement).value).toBe("");
   });
 
+  it("scopes curated connection mutations to the selected workspace", async () => {
+    const workspaceId = "ws_bbbbbbbbbbbbbbbbbbbbbbbb";
+    const mutationHeaders: Array<{ path: string; workspace: string | null }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if ((init?.method ?? "GET") !== "GET") mutationHeaders.push({ path, workspace: new Headers(init?.headers).get("X-Shiba-Workspace") });
+      if (path.endsWith("/catalog-connections")) return Response.json({ connections: [] });
+      if (path === "/api/v1/mcp/servers") return Response.json({ server: { id: "scoped-draft" } }, { status: 201 });
+      return Response.json({ ok: true });
+    }));
+    render(<CuratedMcpConnections workspaceId={workspaceId} />);
+    const label = screen.getAllByLabelText("Label")[0]!;
+    const bearer = screen.getAllByLabelText("Bearer fallback (optional)")[0]!;
+    fireEvent.change(label, { target: { value: "prod" } });
+    fireEvent.change(bearer, { target: { value: "restricted-token" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save bearer fallback" })[0]!);
+    await waitFor(() => expect(mutationHeaders).toHaveLength(3));
+    expect(mutationHeaders.map(({ path }) => path)).toEqual([
+      "/api/v1/mcp/servers",
+      "/api/v1/mcp/servers/scoped-draft/bearer",
+      "/api/v1/mcp/servers/scoped-draft/discover",
+    ]);
+    expect(mutationHeaders.every(({ workspace }) => workspace === workspaceId)).toBe(true);
+  });
+
   it.each(["OAuth", "bearer"])("keeps the original %s error when draft cleanup fails", async (failureMode) => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
