@@ -55,7 +55,9 @@ For a ready team artifact-workspace goal, the same execute route does not use
 the caller's private run store. It derives deterministic room, task, and handoff
 ids from the workspace, goal, and revision through the Worker-held internal
 signing key, so workspace members cannot precompute and reserve those ids in
-another room. It provisions a dedicated shared room containing only that
+another room. Readiness marks team workspace-file goals blocked while that key
+is unavailable, and the execute route still fails closed as a defense in depth.
+It provisions a dedicated shared room containing only that
 requester and the exact pinned employee, then enters the canonical
 `/api/collaboration/rooms/:room/handoffs` intake. That intake freezes context,
 mints the isolated team executor, queues the approval, and atomically

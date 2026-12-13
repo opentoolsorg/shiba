@@ -15,7 +15,7 @@ A goal is editable only while it is in planning or blocked. Saving a plan edit c
 
 ## Read readiness honestly
 
-The goals panel checks whether the pinned employee version, lane, deliverable contract, runtime route, and required resource grants currently line up. **Ready** means the planning inputs check out. It does not prove model quality, grant authority, or guarantee completion.
+The goals panel checks whether the pinned employee version, lane, deliverable contract, runtime route, required resource grants, and team execution signing configuration currently line up. **Ready** means the planning inputs check out. It does not prove model quality, grant authority, or guarantee completion.
 
 Resolve blocked findings before requesting execution. A role template, connected account, or integration name is not a substitute for an exact grant.
 

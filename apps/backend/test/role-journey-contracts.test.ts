@@ -78,6 +78,26 @@ describe("server-owned role journey contracts", () => {
     expect(marketing.reasons.map((reason) => reason.code)).toContain("required_deliverable_missing");
   });
 
+  it("does not offer team artifact execution when Worker signing is unavailable", () => {
+    const result = evaluateEmployeeGoalReadiness(evidence({
+      profile: { exists: true, archived: false, versionMatches: true, config: config("research") },
+      plan: plan("artifact-workspace"),
+      deliverableContract: { kind: "workspace-files", requiredPaths: ["research/report.md", "research/sources.json"] },
+      teamWorkspace: true,
+      teamExecutionSigning: "missing",
+    }));
+    expect(result.state).toBe("blocked");
+    expect(result.reasons).toEqual([expect.objectContaining({ code: "unsupported_requirement", message: expect.stringContaining("internal signing key") })]);
+    const personal = evaluateEmployeeGoalReadiness(evidence({
+      profile: { exists: true, archived: false, versionMatches: true, config: config("research") },
+      plan: plan("artifact-workspace"),
+      deliverableContract: { kind: "workspace-files", requiredPaths: ["research/report.md", "research/sources.json"] },
+      teamWorkspace: false,
+      teamExecutionSigning: "missing",
+    }));
+    expect(personal.state).toBe("ready");
+  });
+
   it("blocks operations supplied-events until that lane exists", () => {
     const result = evaluateEmployeeGoalReadiness(evidence({
       profile: { exists: true, archived: false, versionMatches: true, config: config("operations") },

@@ -77,6 +77,8 @@ export interface EmployeeGoalReadinessEvidence {
   executionLimits: EmployeeGoalExecutionLimits;
   modelRoute: ModelEvidence;
   resources: readonly { capabilityId: string; resourceId: string; status: ResourceEvidence }[];
+  teamWorkspace?: boolean;
+  teamExecutionSigning?: "ready" | "missing";
 }
 
 function reason(input: EmployeeGoalReadinessReason): EmployeeGoalReadinessReason {
@@ -140,6 +142,9 @@ export function evaluateEmployeeGoalReadiness(evidence: EmployeeGoalReadinessEvi
     reasons.push(reason({ code: "model_route_unconfigured", severity: "blocked", message: "No configured runtime/model route is available." }));
   } else if (evidence.modelRoute === "unknown") {
     reasons.push(reason({ code: "model_route_unverified", severity: "unverified", message: "Runtime/model route configuration could not be evaluated." }));
+  }
+  if (evidence.teamWorkspace && evidence.plan.executionLaneKind === "artifact-workspace" && evidence.teamExecutionSigning === "missing") {
+    reasons.push(reason({ code: "unsupported_requirement", severity: "blocked", message: "Team workspace-file execution requires the Worker internal signing key to be configured." }));
   }
 
   const granted = new Map(evidence.resources.map((resource) => [`${resource.capabilityId}\u0000${resource.resourceId}`, resource.status]));
@@ -219,5 +224,7 @@ export async function computeEmployeeGoalReadiness(
     executionLimits: input.goal.executionLimits,
     modelRoute,
     resources,
+    teamWorkspace: input.goal.workspaceId !== null,
+    teamExecutionSigning: (env.INTERNAL_SIGNING_KEY?.trim().length ?? 0) >= 32 ? "ready" : "missing",
   });
 }

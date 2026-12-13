@@ -263,11 +263,14 @@ describe("employee goal routes", () => {
     const headers = { "X-Shiba-Workspace": workspace.workspaceId };
     const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id), headers), f.env)));
     delete (f.env as { INTERNAL_SIGNING_KEY?: string }).INTERNAL_SIGNING_KEY;
+    const detail = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET", undefined, headers), f.env)));
+    expect(detail.readiness.state).toBe("blocked");
+    expect(detail.readiness.reasons).toEqual([expect.objectContaining({ code: "unsupported_requirement", message: expect.stringContaining("internal signing key") })]);
     const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
       expectedRevision: created.goal.revision,
     }, headers), f.env);
-    expect(response?.status).toBe(503);
-    expect(await json<{ code?: string }>(must(response))).toMatchObject({ code: "team_goal_execution_unavailable" });
+    expect(response?.status).toBe(409);
+    expect(await json<{ code?: string }>(must(response))).toMatchObject({ code: "goal_not_ready" });
     expect(runQueue.queue).not.toHaveBeenCalled();
   });
 
