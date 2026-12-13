@@ -556,6 +556,42 @@ export async function linkEmployeeGoalExecution(
   return { detail, deduped: false };
 }
 
+/** Exact linkage gate for the room approval lane: an unlinked or obsolete goal handoff can never dispatch work. */
+export async function hasCurrentTeamGoalExecutionLineage(
+  env: AuditEnv,
+  workspaceId: string,
+  handoffId: string,
+  approvalId: string,
+  runId: string,
+): Promise<boolean> {
+  if (!env.AGENT_AUDIT) return false;
+  const orgId = `team:${workspaceId}`;
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT handoff.goal_id, goal.state,
+       EXISTS(SELECT 1 FROM employee_goal_links approval
+         WHERE approval.tenant_id=handoff.tenant_id AND approval.org_id=handoff.org_id AND approval.goal_id=handoff.goal_id
+           AND approval.workspace_id=handoff.workspace_id AND approval.kind='approval' AND approval.reference_id=?) AS approval_linked,
+       EXISTS(SELECT 1 FROM employee_goal_links run
+         WHERE run.tenant_id=handoff.tenant_id AND run.org_id=handoff.org_id AND run.goal_id=handoff.goal_id
+           AND run.workspace_id=handoff.workspace_id AND run.kind='run' AND run.reference_id=?) AS run_linked
+     FROM employee_goal_links handoff
+     JOIN employee_goals goal ON goal.tenant_id=handoff.tenant_id AND goal.org_id=handoff.org_id AND goal.goal_id=handoff.goal_id
+       AND goal.workspace_id=handoff.workspace_id
+     WHERE handoff.tenant_id=? AND handoff.org_id=? AND handoff.workspace_id=?
+       AND handoff.kind='room_handoff' AND handoff.reference_id=?
+     LIMIT 2`,
+  ).bind(
+    approvalId,
+    runId,
+    COLLAB_TENANT_ID,
+    orgId,
+    workspaceId,
+    handoffId,
+  ).all<{ goal_id: string; state: string; approval_linked: number; run_linked: number }>();
+  const row = rows.results?.length === 1 ? rows.results[0] : null;
+  return Boolean(row && row.state === "awaiting_approval" && row.approval_linked === 1 && row.run_linked === 1);
+}
+
 export async function reconcileEmployeeGoalExecutionState(
   env: AuditEnv,
   scope: EmployeeGoalScope,
