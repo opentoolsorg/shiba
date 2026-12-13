@@ -65,22 +65,28 @@ export function useFirstRunSeed({
   const [state, setState] = useState<{
     scope: string;
     seeding: boolean;
+    completed: boolean;
     error: string | null;
     result: FirstRunSeedResult | null;
-  }>({ scope: "", seeding: false, error: null, result: null });
+  }>({ scope: "", seeding: false, completed: false, error: null, result: null });
   useEffect(() => {
-    if (!scope || seededThisSession(scope)) return;
+    if (!scope) return;
+    if (seededThisSession(scope)) {
+      setState({ scope, seeding: false, completed: true, error: null, result: null });
+      return;
+    }
     let current = true;
-    setState({ scope, seeding: true, error: null, result: null });
+    setState({ scope, seeding: true, completed: false, error: null, result: null });
     ensureFirstRunSeed(scope).then(
       (result) => {
-        if (current) setState({ scope, seeding: false, error: null, result });
+        if (current) setState({ scope, seeding: false, completed: true, error: null, result });
       },
       (cause: unknown) => {
         if (current)
           setState({
             scope,
             seeding: false,
+            completed: true,
             error: cause instanceof Error ? cause.message : "First-run setup failed.",
             result: null,
           });
@@ -91,6 +97,6 @@ export function useFirstRunSeed({
     };
   }, [scope]);
   return state.scope === scope && scope
-    ? { seeding: state.seeding, error: state.error, result: state.result }
-    : { seeding: false, error: null, result: null };
+    ? { seeding: state.seeding, completed: state.completed, error: state.error, result: state.result }
+    : { seeding: false, completed: !scope || seededThisSession(scope), error: null, result: null };
 }

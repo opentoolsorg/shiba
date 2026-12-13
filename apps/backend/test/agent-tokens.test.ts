@@ -126,6 +126,17 @@ describe("createToken", () => {
     );
   });
 
+  it("stores a validated team organization on an org-scoped agent token", async () => {
+    const env = makeEnv();
+    const orgId = `team:ws_${"a".repeat(24)}`;
+    const { record } = await createToken(env, "team-scout", ["email:read"], undefined, { orgId });
+    expect(record.orgId).toBe(orgId);
+    const [key] = [...env.kv.map.keys()];
+    expect(env.kv.metadata.get(key!)).toEqual(record);
+    await expect(createToken(env, "bad", ["email:read"], undefined, { orgId: "team:ws_upper" })).rejects.toThrow(InputError);
+    await expect(createToken(env, "bad", ["email:read"], undefined, { orgId: "org_other" })).rejects.toThrow(InputError);
+  });
+
   it("rejects a scopeless token and a blank/whitespace principal", async () => {
     const env = makeEnv();
     await expect(createToken(env, "nobody", [])).rejects.toThrow(InputError);

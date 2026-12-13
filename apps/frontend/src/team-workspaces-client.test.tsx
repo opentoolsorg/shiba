@@ -83,8 +83,9 @@ describe("team workspace client", () => {
       useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }),
     );
     await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(first.result.current.selectedWorkspaceId).toBe(id);
     act(() => first.result.current.selectWorkspace("ws_unknown"));
-    expect(first.result.current.selectedWorkspaceId).toBe("");
+    expect(first.result.current.selectedWorkspaceId).toBe(id);
     act(() => first.result.current.selectWorkspace(id));
     expect(first.result.current.selectedWorkspaceId).toBe(id);
     first.unmount();
@@ -92,6 +93,27 @@ describe("team workspace client", () => {
       useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }),
     );
     await waitFor(() => expect(second.result.current.selectedWorkspaceId).toBe(id));
+  });
+  it("keeps an explicit personal choice personal instead of auto-selecting an organization", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ workspaces: [workspace()] })),
+    );
+    const first = renderHook(() =>
+      useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }),
+    );
+    await waitFor(() => expect(first.result.current.selectedWorkspaceId).toBe(id));
+    act(() => first.result.current.selectWorkspace(""));
+    expect(first.result.current.selectedWorkspaceId).toBe("");
+    first.unmount();
+
+    const second = renderHook(() =>
+      useTeamWorkspaceDirectory({ actorId: "a@example.com", enabled: true }),
+    );
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    expect(second.result.current.selectedWorkspaceId).toBe("");
+    expect(second.result.current.verified).toBe(true);
+    expect(localStorage.getItem("shiba:personal-workspace:a%40example.com")).toBe("1");
   });
   it("synchronously hides old actor data and ignores an old late response", async () => {
     let resolveOld!: (response: Response) => void;

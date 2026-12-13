@@ -3,10 +3,11 @@
  * `/api/agents` (CLI catalog + token principals), `/api/email/openapi.json`.
  * Extracted from index.ts.
  */
-import { listTokens } from "./agent-tokens.js";
+import { listTokens, orgIdForRecord } from "./agent-tokens.js";
 import emailOpenApi from "./email-openapi.json";
 import type { Env } from "./env.js";
 import { isRestrictedTeamMember } from "./team-member-auth.js";
+import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { agentCliCatalog } from "./harness/catalog.js";
 import { isBetterAuthConfigured } from "./better-auth.js";
 import { describeRoleModels } from "./agents/roles.js";
@@ -33,12 +34,13 @@ import { startServerTiming, withServerTiming } from "./platform/server-timing.js
  * fails closed to [] when the KV binding is absent, so the route
  * degrades to the CLI catalog alone.
  */
-async function agentPrincipals(env: Env) {
+async function agentPrincipals(env: Env, orgId: string) {
   const byPrincipal = new Map<
     string,
     { principal: string; scopes: string[]; created: number; live: boolean }
   >();
   for (const record of await listTokens(env)) {
+    if (record.kind === "api_key" || orgIdForRecord(record) !== orgId) continue;
     const entry = byPrincipal.get(record.principal) ?? {
       principal: record.principal,
       scopes: [],
@@ -137,8 +139,10 @@ export async function handleMeta(request: Request, env: Env): Promise<Response |
     if (request.method !== "GET") {
       return Response.json({ error: "Method not allowed." }, { status: 405 });
     }
+    const org = await resolveOrgForApiRequest(request, env);
+    if (org instanceof Response) return org;
     return Response.json(
-      { agents: agentCliCatalog(env), principals: await agentPrincipals(env) },
+      { agents: agentCliCatalog(env), principals: await agentPrincipals(env, org.orgId) },
       { headers: { "Cache-Control": "no-store" } },
     );
   }

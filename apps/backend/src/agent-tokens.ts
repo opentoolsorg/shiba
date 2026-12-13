@@ -214,6 +214,7 @@ export async function createToken(
   principal: string,
   scopes: readonly string[],
   nowMs?: number,
+  options: { orgId?: string } = {},
 ): Promise<{ token: string; record: TokenRecord }> {
   const name = principal.trim();
   if (name === "" || name.length > MAX_PRINCIPAL_LENGTH || /\s/.test(name)) {
@@ -228,12 +229,17 @@ export async function createToken(
       throw new InputError(`unknown scope "${scope}".`);
     }
   }
+  const orgId = options.orgId?.trim();
+  if (orgId !== undefined && orgId !== DEFAULT_ORG_ID && !/^team:ws_[a-f0-9]{24}$/.test(orgId)) {
+    throw new InputError("orgId must be self-hosted or team:ws_<24 lowercase hex>.");
+  }
   const token = `shb_${randomHex(TOKEN_ID_BYTES)}_${randomHex(TOKEN_SECRET_BYTES)}`;
   const record: TokenRecord = {
     principal: name,
     scopes: unique as Scope[],
     created: nowMs ?? Date.now(),
     revoked: false,
+    ...(orgId && orgId !== DEFAULT_ORG_ID ? { orgId } : {}),
   };
   await env.AGENT_TOKENS.put(await tokenKey(token), JSON.stringify(record), {
     metadata: tokenMetadata(record),

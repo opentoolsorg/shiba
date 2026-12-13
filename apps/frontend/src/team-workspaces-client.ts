@@ -79,6 +79,7 @@ export function teamMemberIdentity(members: readonly TeamWorkspaceMember[], user
 }
 
 const selectionKey = (actorId: string) => `shiba:team-workspace:${encodeURIComponent(actorId)}`;
+const personalKey = (actorId: string) => `shiba:personal-workspace:${encodeURIComponent(actorId)}`;
 function remembered(actorId: string): string {
   try {
     const id = localStorage.getItem(selectionKey(actorId));
@@ -87,12 +88,25 @@ function remembered(actorId: string): string {
     return "";
   }
 }
-function remember(actorId: string, id: string): void {
+function remember(actorId: string, id: string, options: { explicitPersonal?: boolean } = {}): void {
   try {
-    if (id) localStorage.setItem(selectionKey(actorId), id);
-    else localStorage.removeItem(selectionKey(actorId));
+    if (id) {
+      localStorage.setItem(selectionKey(actorId), id);
+      localStorage.removeItem(personalKey(actorId));
+    } else {
+      localStorage.removeItem(selectionKey(actorId));
+      if (options.explicitPersonal) localStorage.setItem(personalKey(actorId), "1");
+      else localStorage.removeItem(personalKey(actorId));
+    }
   } catch {
     /* Storage is optional. */
+  }
+}
+function explicitlyPersonal(actorId: string): boolean {
+  try {
+    return localStorage.getItem(personalKey(actorId)) === "1";
+  } catch {
+    return false;
   }
 }
 const revokedKey = (actorId: string) => `shiba:team-workspace-revoked:${encodeURIComponent(actorId)}`;
@@ -130,12 +144,11 @@ export function rememberLastTeamWorkspace(actorId: string, id: string): void {
   }
 }
 /**
- * The personal workspace needs no membership check: with no remembered team selection and no
- * revoked flag there is no team authority to verify, so first paint need not wait for
- * /api/workspaces. The Worker still rechecks every route.
+ * Only an explicit personal choice can skip the membership round trip. Organization workspaces
+ * are the default when the server lists them; every route still rechecks membership.
  */
 function personalOnly(actorId: string): boolean {
-  return !remembered(actorId) && !revokedWorkspace(actorId);
+  return !remembered(actorId) && explicitlyPersonal(actorId) && !revokedWorkspace(actorId);
 }
 interface DirectoryState {
   verified: boolean;
@@ -200,15 +213,26 @@ export function useTeamWorkspaceDirectory({
           item.membership.userId === scope,
       );
       setState((previous) => {
-        const selected =
+        const rememberedSelection =
           previous.scope === scope ? previous.selectedWorkspaceId : remembered(scope);
-        const unavailable = Boolean(selected && !workspaces.some((item) => item.workspaceId === selected));
+        const unavailable = Boolean(rememberedSelection && !workspaces.some((item) => item.workspaceId === rememberedSelection));
         if (unavailable) {
           remember(scope, "");
-          rememberRevoked(scope, selected);
+          rememberRevoked(scope, rememberedSelection);
           try { localStorage.removeItem(lastKey(scope)); } catch { /* Storage is optional. */ }
         }
-        const revoked = !selected && revokedWorkspace(scope);
+        const revoked = !rememberedSelection && revokedWorkspace(scope);
+        let selected = rememberedSelection;
+        if (!selected && !revoked && !explicitlyPersonal(scope)) {
+          const last = lastTeamWorkspace(scope);
+          selected = workspaces.some((item) => item.workspaceId === last)
+            ? last
+            : workspaces[0]?.workspaceId ?? "";
+          if (selected) {
+            remember(scope, selected);
+            rememberLastTeamWorkspace(scope, selected);
+          }
+        }
         return { verified: !unavailable && !revoked, scope, workspaces, selectedWorkspaceId: selected, loading: false,
           error: unavailable || revoked ? TEAM_WORKSPACE_REVOKED_ERROR : null };
       });
@@ -248,7 +272,7 @@ export function useTeamWorkspaceDirectory({
           (id && !previous.workspaces.some((item) => item.workspaceId === id))
         )
           return previous;
-        remember(scope, id);
+        remember(scope, id, { explicitPersonal: !id });
         if (id) rememberLastTeamWorkspace(scope, id);
         rememberRevoked(scope, "");
         return { ...previous, verified: true, selectedWorkspaceId: id, error: null };

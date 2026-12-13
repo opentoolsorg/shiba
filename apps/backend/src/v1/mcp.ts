@@ -20,6 +20,7 @@ import { resolveCapabilityInvocationApproval } from "../capability-invocations.j
 import { executeApprovedExternalMcpAction } from "../external-mcp.js";
 import { membersCanShareInWorkspace } from "../governance/governance-store.js";
 import { getTeamWorkspaceMembership } from "../team-workspaces-store.js";
+import { resolveOrgForApiRequest } from "../org-request-auth.js";
 
 const BUILTIN_ID = "shiba";
 const response = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
@@ -82,6 +83,20 @@ function validCredentialRef(value: unknown): value is string | null {
   return value === null || typeof value === "string" && /^MCP_CREDENTIAL_[A-Z0-9_]{1,48}$/.test(value);
 }
 
+async function dashboardWorkspaceScope(ctx: V1Context): Promise<V1Context | Response> {
+  if (!ctx.request.headers.has("X-Shiba-Workspace")) return ctx;
+  const resolved = await resolveOrgForApiRequest(ctx.request, ctx.env);
+  if (resolved instanceof Response) return resolved;
+  return {
+    ...ctx,
+    principal: {
+      ...ctx.principal,
+      principal: resolved.workspace?.userId ?? ctx.principal.principal,
+      orgId: resolved.orgId,
+    },
+  };
+}
+
 export async function handleMcp(ctx: V1Context): Promise<Response | null> {
   if (ctx.url.pathname === "/api/v1/mcp/registry/search" && ctx.request.method === "GET") {
     try {
@@ -124,6 +139,10 @@ export async function handleMcp(ctx: V1Context): Promise<Response | null> {
     const revoked = await revokeMcpGrant(ctx.env, { userId: ctx.principal.principal, grantId });
     return revoked ? response({ ok: true, revoked: true }) : response({ ok: false, error: "grant_not_found" }, 404);
   }
+  const scoped = await dashboardWorkspaceScope(ctx);
+  if (scoped instanceof Response) return scoped;
+  ctx = scoped;
+
   if (ctx.url.pathname === "/api/v1/mcp/catalog-connections" && ctx.request.method === "GET") {
     return response({ ok: true, connections: await listExternalMcpCatalogConnections(ctx.env, ctx.principal.orgId, ctx.principal.principal) });
   }

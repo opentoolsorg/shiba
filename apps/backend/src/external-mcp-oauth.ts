@@ -366,14 +366,24 @@ export async function beginExternalMcpOAuthConnect(
 
 export async function exchangeExternalMcpOAuthCode(
   env: Env,
-  input: { state: string; code: string; issuer?: string; principal: { orgId: string; principal: string } },
+  input: { state: string; code: string; issuer?: string; principal: { orgId: string; principal: string; apiKey?: object } },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ serverId: string; orgId: string; ownerId: string }> {
   if (!oauthReady(env)) throw new Error("oauth_storage_unavailable");
   if (!/^[a-f0-9]{48}$/.test(input.state) || !input.code || input.code.length > 8192) throw new Error("oauth_state_invalid");
   const pending = await loadPendingByState(env, input.state);
-  if (!pending || pending.orgId !== input.principal.orgId || pending.ownerId !== input.principal.principal) {
+  if (!pending || pending.ownerId !== input.principal.principal) {
     throw new Error("oauth_state_invalid");
+  }
+  if (pending.orgId !== input.principal.orgId) {
+    // OAuth callbacks are top-level redirects and cannot carry the dashboard's
+    // X-Shiba-Workspace selector. The pending state is already owner-bound; for a
+    // team org, revalidate that the same owner is still an owner/admin member.
+    // A cross-org API key is never a verified human workspace member.
+    if (input.principal.apiKey || !/^team:ws_[a-f0-9]{24}$/.test(pending.orgId)) throw new Error("oauth_state_invalid");
+    const { getTeamWorkspaceMembership } = await import("./team-workspaces-store.js");
+    const membership = await getTeamWorkspaceMembership(env, pending.orgId.slice("team:".length), pending.ownerId);
+    if (!membership || membership.role === "member") throw new Error("oauth_state_invalid");
   }
   if (pending.customIssuer && ((input.issuer !== undefined && input.issuer !== pending.customIssuer) ||
     (pending.issuerParameterRequired && input.issuer === undefined))) throw new Error("oauth_state_invalid");

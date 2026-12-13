@@ -375,6 +375,35 @@ describe("app Work and Threads routing", () => {
     expect(window.location.pathname).toBe("/custom-agents/");
   });
 
+  it("auto-selects the organization workspace and opens MCP in that scope", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/agents/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === "/api/agents") return Response.json({ agents: [], principals: [] });
+      if (path === "/api/model-config") return Response.json({ connections: [], connectionOrder: [], policy: { version: 1, models: {}, updatedAt: 1 }, purposes: [] });
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    expect(await screen.findByText("Bring Shiba to your tools.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, options]) =>
+      String(url) === "/api/agents" && new Headers(options?.headers).get("X-Shiba-Workspace") === id,
+    )).toBe(true));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, options]) =>
+      String(url) === "/api/v1/mcp/servers" && new Headers(options?.headers).get("X-Shiba-Workspace") === id,
+    )).toBe(true));
+    const agentReads = vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/agents");
+    expect(agentReads.length).toBeGreaterThan(0);
+    expect(agentReads.every(([, options]) => new Headers(options?.headers).get("X-Shiba-Workspace") === id)).toBe(true);
+  });
+
   it("shows the same workspace, area and item breadcrumb above a view that has no header of its own", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/remote/");
@@ -1718,6 +1747,7 @@ describe("app Work and Threads routing", () => {
     const id = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
     window.history.replaceState(null, "", "/threads/");
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
@@ -2581,7 +2611,7 @@ describe("app Work and Threads routing", () => {
       expect(screen.getByRole("region", { name: "Employee unavailable" })).toBeTruthy();
       expect(screen.queryByRole("region", { name: "Finance Auditor employee page" })).toBeNull();
       expect(screen.queryByRole("heading", { level: 1, name: "Employees" })).toBeNull();
-      expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(remembered ? id : null);
+      expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
     });
     it("refuses a link into a workspace the reader is not a member of, even for an id it can list", async () => {
       window.history.replaceState(null, "", `/custom-agents/?employee=${employee.id}&workspace=ws_${"9".repeat(24)}`);
@@ -2911,6 +2941,7 @@ describe("app Work and Threads routing", () => {
 
   it("unmounts cached private mail and never revives a private socket in a team workspace", async () => {
     const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
+    localStorage.setItem(`shiba:personal-workspace:${encodeURIComponent(actor)}`, "1");
     window.history.replaceState(null, "", "/inbox/");
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {

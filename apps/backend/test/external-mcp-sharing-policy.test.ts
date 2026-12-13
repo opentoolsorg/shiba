@@ -33,7 +33,7 @@ async function fixture() {
     const current = db.sqlite.prepare("SELECT version FROM workspace_sharing_policy WHERE workspace_id=?").get(workspaceId) as { version: number } | undefined;
     await updateWorkspaceSharingPolicy(env, workspaceId, OWNER, { membersCanShare, expectedVersion: current?.version ?? 0 });
   };
-  const servers = () => db.sqlite.prepare("SELECT owner_id, visibility, scope FROM external_mcp_servers ORDER BY created_at").all();
+  const servers = () => db.sqlite.prepare("SELECT owner_id, visibility, scope, org_id FROM external_mcp_servers ORDER BY created_at").all();
   return { env, as, api, create, setPolicy, servers, workspaceId: workspace.workspaceId, otherId: other.workspaceId };
 }
 
@@ -84,5 +84,39 @@ describe("MCP server sharing follows the workspace policy", () => {
     await f.setPolicy(false);
     const own = (await f.create(f.as(MEMBER), "private")).body.server as { id: string };
     expect((await f.api(f.as(MEMBER, f.otherId), `/${own.id}`, "PATCH", { visibility: "workspace" })).status).toBe(404);
+  });
+
+  it("scopes a verified dashboard workspace selector to that organization", async () => {
+    const f = await fixture();
+    Object.assign(f.env, { REQUIRE_ACCESS: "1" });
+    const dashboard: V1Principal = { principal: "dashboard", orgId: "self-hosted", scopes: ["api:read", "api:write"] };
+    const selected = async (email: string, workspaceId: string, method = "GET", value?: unknown) => {
+      const url = new URL("https://shiba.test/api/v1/mcp/servers");
+      const request = new Request(url, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          "CF-Access-Authenticated-User-Email": email,
+          "X-Shiba-Workspace": workspaceId,
+        },
+        ...(value === undefined ? {} : { body: JSON.stringify(value) }),
+      });
+      const response = (await handleMcp({ request, env: f.env, url, principal: dashboard, forward: async () => new Response() } as V1Context))!;
+      return { status: response.status, body: await response.json() as Record<string, unknown> };
+    };
+
+    const created = await selected(OWNER, f.workspaceId, "POST", {
+      name: "Selected workspace", transport: "streamable_http", url: endpoint, credentialRef: null, visibility: "workspace",
+    });
+    expect(created.status).toBe(201);
+    expect(f.servers()).toEqual([expect.objectContaining({ owner_id: OWNER, visibility: "workspace", scope: "workspace", org_id: `team:${f.workspaceId}` })]);
+    const memberRead = await selected(MEMBER, f.workspaceId);
+    expect(memberRead.status).toBe(200);
+    expect(memberRead.body.servers).toEqual([expect.objectContaining({ canManage: false, visibility: "workspace" })]);
+    expect((await selected(MEMBER, f.workspaceId, "POST", {
+      name: "Member write", transport: "streamable_http", url: endpoint, credentialRef: null,
+    })).status).toBe(403);
+    expect((await selected("outsider@example.test", f.workspaceId)).status).toBe(404);
+    expect((await selected(MEMBER, f.otherId)).status).toBe(404);
   });
 });

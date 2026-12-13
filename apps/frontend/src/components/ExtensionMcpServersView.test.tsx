@@ -25,6 +25,26 @@ describe("Extension MCP uses the canonical reviewed registry", () => {
     expect(calls).toContain("/api/v1/mcp/servers");
     expect(calls.some(path=>path.includes("/extensions/mcp-servers"))).toBe(false);
   });
+  it("scopes registry, catalog, and principal reads to the selected workspace", async () => {
+    const workspaceId = "ws_aaaaaaaaaaaaaaaaaaaaaaaa";
+    const scoped: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (new Headers(init?.headers).get("X-Shiba-Workspace") === workspaceId) scoped.push(path);
+      if (path === "/api/v1/mcp/servers") return Response.json({ servers: [] });
+      if (path === "/api/agents") return Response.json({ principals: [] });
+      if (path === "/api/v1/mcp/catalog-connections") return Response.json({ connections: [] });
+      return Response.json({ error: "Unexpected endpoint" }, { status: 404 });
+    }));
+    render(<ExtensionMcpServersView scope="workspace" workspaceId={workspaceId} />);
+    await screen.findByText("No external MCP servers registered. The built-in Shiba gateway is separate.");
+    await waitFor(() => {
+      expect(scoped).toContain("/api/v1/mcp/servers");
+      expect(scoped).toContain("/api/v1/mcp/catalog-connections");
+      expect(scoped).toContain("/api/agents");
+    });
+  });
+
   it("reports authentication failures without claiming saved or connected servers", async () => {
     vi.stubGlobal("fetch",vi.fn(async()=>Response.json({error:"Sign in required"},{status:401})));
     render(<ExtensionMcpServersView />);

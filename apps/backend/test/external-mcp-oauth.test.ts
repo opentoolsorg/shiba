@@ -28,6 +28,7 @@ import { createToolRegistry, visibleToolsForPrincipal } from "../src/mcp-gateway
 import { registerExternalMcpTools } from "../src/external-mcp.js";
 import { listAuditEntries } from "../src/audit.js";
 import { externalMcpD1 } from "./fixtures/external-mcp-schema.js";
+import { createTeamWorkspace } from "../src/team-workspaces-store.js";
 import { handleMcp as handleMcpV1 } from "../src/v1/mcp.js";
 import type { V1Context } from "../src/v1/context.js";
 
@@ -159,6 +160,66 @@ describe("external MCP OAuth + multi-account", () => {
     expect(await getExternalMcpServer(env, owner.orgId, owner.principal, server!.id)).toMatchObject({ status: "draft" });
     expect(await listExternalMcpTools(env, server!.id)).toEqual([]);
     await expect(exchangeExternalMcpOAuthCode(env, { state: consent.state, code: "fixture-code", principal: owner }, fetchFixture)).rejects.toThrow("oauth_state_invalid");
+  });
+
+  it("completes a team OAuth callback without requiring the workspace selector on the redirect", async () => {
+    const vendor = CURATED_MCP_VENDORS.find((item) => item.connectionMethods.includes("oauth"))!;
+    const { env } = environment();
+    const workspace = await createTeamWorkspace(env, owner.principal, { name: "OAuth team" });
+    const teamOrgId = `team:${workspace.workspaceId}`;
+    const fetchFixture = mockDiscoveryFetch(vendor.endpoint);
+    const discovery = await discoverExternalMcpOAuth(vendor, fetchFixture);
+    const server = (await createExternalMcpServer(env, { orgId: teamOrgId, ownerId: owner.principal, name: vendor.name,
+      endpoint: vendor.endpoint, credentialRef: null, catalogId: vendor.catalogId, connectionLabel: "team", authMode: "oauth" }))!;
+    const consent = await beginExternalMcpOAuthConnect(env, { serverId: server.id, orgId: teamOrgId, ownerId: owner.principal,
+      catalogId: vendor.catalogId, redirectUri: "https://app.test/api/v1/mcp/oauth/callback", clientId: "fixture-preregistered-client", scopes: "", discovery });
+
+    // Browser redirects back from the vendor cannot carry X-Shiba-Workspace; the
+    // owner-bound pending state plus a fresh owner/admin membership check is the authority.
+    vi.stubGlobal("fetch", fetchFixture);
+    const url = new URL(`https://shiba.test/api/v1/mcp/oauth/callback?state=${consent.state}&code=fixture-code`);
+    const response = await handleMcpV1({ url, env, principal: { ...owner, orgId: "self-hosted" }, forward: async () => new Response(),
+      request: new Request(url) });
+    expect(response?.status).toBe(200);
+    expect(await response!.json()).toEqual({ ok: true, serverId: server.id });
+    expect(await loadExternalMcpOAuthTokens(env, teamOrgId, owner.principal, server.id)).toMatchObject({ accessToken: "vendor-access-token" });
+    expect(await loadExternalMcpOAuthTokens(env, owner.orgId, owner.principal, server.id)).toBeNull();
+  });
+
+  it("does not let a same-named cross-org API key complete a team OAuth callback", async () => {
+    const vendor = CURATED_MCP_VENDORS.find((item) => item.connectionMethods.includes("oauth"))!;
+    const { env } = environment();
+    const workspace = await createTeamWorkspace(env, owner.principal, { name: "OAuth team" });
+    const teamOrgId = `team:${workspace.workspaceId}`;
+    const fetchFixture = mockDiscoveryFetch(vendor.endpoint);
+    const discovery = await discoverExternalMcpOAuth(vendor, fetchFixture);
+    const server = (await createExternalMcpServer(env, { orgId: teamOrgId, ownerId: owner.principal, name: vendor.name,
+      endpoint: vendor.endpoint, credentialRef: null, catalogId: vendor.catalogId, connectionLabel: "team", authMode: "oauth" }))!;
+    const consent = await beginExternalMcpOAuthConnect(env, { serverId: server.id, orgId: teamOrgId, ownerId: owner.principal,
+      catalogId: vendor.catalogId, redirectUri: "https://app.test/api/v1/mcp/oauth/callback", clientId: "fixture-preregistered-client", scopes: "", discovery });
+
+    await expect(exchangeExternalMcpOAuthCode(env, { state: consent.state, code: "fixture-code",
+      principal: { ...owner, orgId: "self-hosted", apiKey: {} } }, fetchFixture)).rejects.toThrow("oauth_state_invalid");
+    expect(await loadExternalMcpOAuthTokens(env, teamOrgId, owner.principal, server.id)).toBeNull();
+  });
+
+  it("rejects team OAuth completion after the owner loses owner/admin workspace access", async () => {
+    const vendor = CURATED_MCP_VENDORS.find((item) => item.connectionMethods.includes("oauth"))!;
+    const { env, sqlite } = environment();
+    const workspace = await createTeamWorkspace(env, owner.principal, { name: "OAuth team" });
+    const teamOrgId = `team:${workspace.workspaceId}`;
+    const fetchFixture = mockDiscoveryFetch(vendor.endpoint);
+    const discovery = await discoverExternalMcpOAuth(vendor, fetchFixture);
+    const server = (await createExternalMcpServer(env, { orgId: teamOrgId, ownerId: owner.principal, name: vendor.name,
+      endpoint: vendor.endpoint, credentialRef: null, catalogId: vendor.catalogId, connectionLabel: "team", authMode: "oauth" }))!;
+    const consent = await beginExternalMcpOAuthConnect(env, { serverId: server.id, orgId: teamOrgId, ownerId: owner.principal,
+      catalogId: vendor.catalogId, redirectUri: "https://app.test/api/v1/mcp/oauth/callback", clientId: "fixture-preregistered-client", scopes: "", discovery });
+    sqlite.prepare("UPDATE team_workspace_memberships SET role='member' WHERE workspace_id=? AND user_id=?").run(workspace.workspaceId, owner.principal);
+
+    await expect(exchangeExternalMcpOAuthCode(env, { state: consent.state, code: "fixture-code",
+      principal: { ...owner, orgId: "self-hosted" } }, fetchFixture)).rejects.toThrow("oauth_state_invalid");
+    expect(await loadExternalMcpOAuthTokens(env, teamOrgId, owner.principal, server.id)).toBeNull();
+    expect(fetchFixture.mock.calls.some(([url]) => String(url) === "https://auth.vendor.com/oauth/token")).toBe(false);
   });
 
   it.each(CURATED_MCP_VENDORS.filter((vendor) => !vendor.connectionMethods.includes("oauth")))("keeps $name bearer setup private, disabled and separate from unsupported OAuth", async (vendor) => {

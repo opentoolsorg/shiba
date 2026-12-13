@@ -1,6 +1,7 @@
 import { type JSX, useEffect, useRef, useState } from "react";
 import { Code, Monitor, Search, Terminal, type LucideIcon } from "lucide-react";
 import type { AgentPrincipal } from "../types";
+import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { formatTimeAgo } from "../ui-helpers";
 import { ExternalMcpManagement } from "./ExternalMcpManagement";
 import { SkeletonLines } from "./surface";
@@ -10,7 +11,7 @@ function ClientIcon({ client, fallback: Fallback }: { client: "claude" | "cursor
   const [failed, setFailed] = useState(false);
   return client === "cli" || failed ? <Fallback aria-hidden="true" className="size-4" /> : <img src={`/assets/harnesses/${client}.svg`} alt="" className="size-5 rounded bg-white p-0.5" onError={() => setFailed(true)} />;
 }
-export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { workspace?: string; sidebarCollapsed?: boolean; onToggleSidebar?: () => void } = {}): JSX.Element {
+export function AgentsView({ workspace, workspaceId, sidebarCollapsed, onToggleSidebar }: { workspace?: string; workspaceId?: string; sidebarCollapsed?: boolean; onToggleSidebar?: () => void } = {}): JSX.Element {
   const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [clientsError, setClientsError] = useState<string | null>(null);
@@ -23,9 +24,15 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setClientsError(null);
     void (async () => {
       try {
-        const response = await fetch("/api/agents");
+        const response = await fetch("/api/agents", {
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: teamWorkspaceHeaders(workspaceId),
+        });
         if (!response.ok) throw new Error(`Agents request failed: ${response.status}`);
         const body = (await response.json()) as { principals?: AgentPrincipal[] };
         if (!cancelled) setPrincipals(Array.isArray(body.principals) ? body.principals : []);
@@ -39,7 +46,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
       cancelled = true;
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
-  }, []);
+  }, [workspaceId]);
 
   const copyToClipboard = (text: string, label: string) => {
     setError(null);
@@ -59,7 +66,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
   const workerHost = typeof window !== "undefined" && !["localhost", "127.0.0.1"].includes(window.location.hostname) ? window.location.host : "<worker-host>";
   const claudeConfig = JSON.stringify({ mcpServers: { shiba: { url: mcpEndpoint, headers: { Authorization: "Bearer <YOUR_AGENT_TOKEN>" } } } }, null, 2);
   const cursorConfig = ["// In Cursor Settings -> MCP Servers:", "Name: shiba", "Transport: Streamable HTTP", `URL: ${mcpEndpoint}`, "Header: Authorization: Bearer <YOUR_AGENT_TOKEN>"].join("\n");
-  const mintCommand = `node scripts/mint-token.ts --agent scout --scopes email:read --host ${workerHost} --namespace-id <agentTokensNamespace> --write`;
+  const mintCommand = `node scripts/mint-token.ts --agent scout --scopes email:read --host ${workerHost} --namespace-id <agentTokensNamespace>${workspaceId ? ` --org team:${workspaceId}` : ""} --write`;
   const snippet = mcpTab === "claude" ? claudeConfig : mcpTab === "cursor" ? cursorConfig : mintCommand;
   const filtered = principals.filter((p) => `${p.principal} ${p.scopes.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -109,7 +116,7 @@ export function AgentsView({ workspace, sidebarCollapsed, onToggleSidebar }: { w
           <span role="status" className="sr-only">{copiedSnippet ? "Copied to clipboard" : ""}</span>
         </div>
           <div className="mt-6">
-            <ExternalMcpManagement />
+            <ExternalMcpManagement workspaceId={workspaceId} />
           </div>
       </div>
     </div>

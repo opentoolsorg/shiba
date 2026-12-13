@@ -55,6 +55,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | askUserResponse | authenticated | `*` | `^/api/runs/[^/]+/ask-user/` | session |  |
 | uiBlockResponse | authenticated | `*` | `^/api/runs/[^/]+/ui-blocks(?:/\|$)` | session |  |
 | connectLinkResponse | authenticated | `*` | `^/api/connect-links(?:/\|$)` | session | Single-use connect link from chat; bound to one person, never starts a sign-in or action. |
+| workspaceEventsResponse | authenticated | `*` | `^/api/workspaces/[^/]+/events$` | session | Specific live-update route stays ahead of the generic workspace handler. |
 | workspaceResponse | authenticated | `*` | `^/api/workspaces(?:/\|$)` | session |  |
 | workspaceBehaviourResponse | authenticated | `*` | `^/api/workspace-behaviour(?:/\|$)` | session |  |
 | governanceResponse | authenticated | `*` | `^/api/governance` | session |  |
@@ -70,7 +71,6 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | callbackMethod | authenticated | `*` | `^/api/(?:slack/(?:events\|command\|interact)\|telegram/webhook\|discord/interactions\|github/webhook\|linear/webhook\|sentry/webhook\|trigger)$` | signature |  |
 | health | authenticated | `*` | `^/(?:api\|internal)/health$` | public | Read-only health; ingress permits GET/HEAD only. |
 | metadata | authenticated | `*` | `^/api/(?:whoami$\|email/openapi\.json$\|setup/\|agents$\|model-config)` | session |  |
-| workspaceEventsResponse | authenticated | `*` | `^/api/workspaces/[^/]+/events$` | session | Existing precedence: workspace handler consumes this path first. |
 | teamOnboardingTask | authenticated | `*` | `^/api/onboarding/progress/team-task$` | session |  |
 | onboardingResponse | authenticated | `*` | `^/api/onboarding/progress$` | session |  |
 | acpProviderResponse | authenticated | `*` | `^/api/providers(?:/\|$)` | session |  |

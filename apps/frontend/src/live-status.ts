@@ -9,6 +9,7 @@ import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, Usage
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
+import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** Wire shape of `GET /api/setup/status` (backend `setup-status.ts`): presence facts and counts, never secret values. */
 export interface SetupStatus {
@@ -190,7 +191,7 @@ const REVALIDATE_JOIN_MS = 500;
 
 const SHARED_USE_API_JSON_PATHS = new Set(["/api/agents", "/api/setup/status"]);
 
-function useApiJson<T>(path: string, enabled = true): {
+function useApiJson<T>(path: string, enabled = true, workspaceId?: string): {
   state: LoadState<T>;
   reload: () => void;
   /** Reload for entering a view: skipped when a read started under half a second ago. */
@@ -215,8 +216,8 @@ function useApiJson<T>(path: string, enabled = true): {
     let cancelled = false;
     setInFlight(true);
     void (SHARED_USE_API_JSON_PATHS.has(path)
-      ? fetchSharedGet(path, controller.signal, { generation: sharedGetGeneration(`reload:${instance}`, attempt) })
-      : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store" })
+      ? fetchSharedGet(path, controller.signal, { generation: sharedGetGeneration(`reload:${instance}`, attempt), headers: teamWorkspaceHeaders(workspaceId) })
+      : fetch(path, { credentials: "same-origin", signal: controller.signal, cache: "no-store", headers: teamWorkspaceHeaders(workspaceId) })
     )
       .then(async (response) => {
         if (!response.ok) throw new Error(`GET ${path} failed: ${response.status}`);
@@ -247,7 +248,7 @@ function useApiJson<T>(path: string, enabled = true): {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [path, attempt, enabled, instance]);
+  }, [path, attempt, enabled, instance, workspaceId]);
   const reload = useCallback(() => {
     setInFlight(true);
     setAttempt((n) => n + 1);
@@ -268,13 +269,13 @@ export function useSetupStatus(): {
   return useApiJson<SetupStatus>("/api/setup/status");
 }
 
-export function useAgentsDirectory(enabled = true): {
+export function useAgentsDirectory(enabled = true, workspaceId?: string): {
   state: LoadState<AgentsDirectory>;
   reload: () => void;
   revalidate: () => void;
   inFlight: boolean;
 } {
-  return useApiJson<AgentsDirectory>("/api/agents", enabled);
+  return useApiJson<AgentsDirectory>("/api/agents", enabled, workspaceId);
 }
 
 /** GET /api/whoami — the dashboard's signed-in identity and which auth lane proved it. */

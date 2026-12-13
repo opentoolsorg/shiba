@@ -34,6 +34,21 @@ describe("api key scopes", () => {
     expect(apiKeyAllowsHttpMethod(principal, "POST")).toBe(false);
   });
 
+
+  it("canonicalizes mixed-case dashboard email identity without changing API-key principals", async () => {
+    const env = { AGENT_TOKENS: kvMemory() } as unknown as Env;
+    const session = await authorizeV1Request(new Request("http://localhost/api/v1/capabilities", {
+      headers: { "CF-Access-Authenticated-User-Email": " Owner@Example.Test " },
+    }), env);
+    expect(session?.principal).toBe("owner@example.test");
+
+    const minted = await createApiKey(env, { label: "case", principal: "Owner@Example.Test", scopes: ["api:read"] });
+    const key = await authorizeV1Request(new Request("https://example.test/api/v1/capabilities", {
+      headers: { authorization: `Bearer ${minted.token}` },
+    }), env);
+    expect(key?.principal).toBe("Owner@Example.Test");
+  });
+
   it("returns null for a revoked bearer", async () => {
     const env = { AGENT_TOKENS: kvMemory() } as unknown as Env;
     const minted = await createApiKey(env, { label: "t", principal: "t", scopes: ["api:read"] });

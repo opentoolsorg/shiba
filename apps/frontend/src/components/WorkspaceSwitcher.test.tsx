@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { TeamWorkspaceSummary } from "@shiba/shared";
-import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { AppShell } from "../layouts/AppShell";
+import { WorkspaceHeaderSwitcher, WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 afterEach(cleanup);
 const workspace: TeamWorkspaceSummary = {
@@ -57,6 +58,22 @@ it("disables switching during membership validation without silently choosing pe
   expect(screen.getByRole("option", { name: "Checking selected workspace…" })).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("Checking memberships");
 });
+
+it("does not show Personal as the selected option while workspace authority is unchecked", () => {
+  render(
+    <WorkspaceSwitcher
+      workspaces={[]}
+      loading
+      selectedWorkspaceId=""
+      onSelect={vi.fn()}
+      onManage={vi.fn()}
+    />,
+  );
+  const selector = screen.getByLabelText("Switch workspace") as HTMLSelectElement;
+  expect(selector.disabled).toBe(true);
+  expect((selector.selectedOptions[0] as HTMLOptionElement).textContent).toBe("Checking workspaces…");
+  expect(screen.queryByRole("option", { name: "Personal · Private" })).toBeNull();
+});
 it("uses distinct labels when desktop and mobile switches are both mounted", () => {
   render(
     <>
@@ -77,4 +94,26 @@ it("uses distinct labels when desktop and mobile switches are both mounted", () 
   const selectors = screen.getAllByLabelText("Switch workspace");
   expect(selectors).toHaveLength(2);
   expect(selectors[0]?.id).not.toBe(selectors[1]?.id);
+});
+
+it("never labels an unchecked organization bootstrap as Personal", () => {
+  render(
+    <AppShell
+      activeView="work"
+      onNavigate={vi.fn()}
+      pendingApprovalCount={0}
+      workspaceMenu={{
+        workspaces: [],
+        selectedWorkspaceId: "",
+        authorityReady: false,
+        onSelect: vi.fn(),
+        onCreate: vi.fn(),
+      }}
+    >
+      <WorkspaceHeaderSwitcher scope="personal" />
+    </AppShell>,
+  );
+  expect(screen.getByText("Checking workspace…")).toBeTruthy();
+  expect(screen.queryByText("Personal workspace")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Switch workspace, current:/ })).toBeNull();
 });

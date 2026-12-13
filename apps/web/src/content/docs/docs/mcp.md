@@ -19,6 +19,7 @@ node scripts/mint-token.ts --agent claude-code --scopes sandbox:exec,runs:read -
 | `--scopes <a,b>` | Grant only needed scopes. MCP scopes include `gmail:read`, `email:read`, `email:draft`, `email:send`, `email:delete`, `memory:read`, `memory:write`, `runs:read`, `rooms:read`, `sandbox:exec`, `mcp:external`, `integrations:read`, `integrations:execute` and `admin:tokens`. `--help` lists all accepted scopes, including the separate API-key scopes. |
 | `--ttl-days N` | Optional. The KV entry expires after N days, and the token stops working then. |
 | `--host <host>` | Your Worker host, used in the printed `claude mcp add` line. |
+| `--org <org-id>` | Optional organization scope: `self-hosted` (the default) or `team:ws_<24 lowercase hex>` for a team workspace. The Agents & MCP page shows the correct value for the selected workspace. |
 | `--write` | Also runs the printed `wrangler kv key put … --remote` for you. Without it, nothing is written. |
 
 The script prints the raw `shb_…` token once, the KV key (`tok_<sha256(token)>`), the record value, the `wrangler` command and the `claude mcp add` line. Only the hash is stored, so a lost token cannot be recovered. Mint a new one instead.

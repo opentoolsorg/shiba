@@ -57,7 +57,7 @@ export function WorkspaceSwitcher({
           aria-busy={loading}
           className="min-h-11 min-w-0 flex-1 border border-(--line) bg-(--card) px-2 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
         >
-          <option value="">{workspaceChoiceLabel("Personal", false)}</option>
+          <option value="">{loading ? "Checking workspaces…" : workspaceChoiceLabel("Personal", false)}</option>
           {unknownSelection ? <option value={selectedWorkspaceId}>{loading ? "Checking selected workspace…" : "Workspace unavailable"}</option> : null}
           {workspaces.map((item) => (
             <option key={item.workspaceId} value={item.workspaceId}>
@@ -111,9 +111,13 @@ export function WorkspaceHeaderSwitcher({
   className?: string;
 }): JSX.Element {
   const menu = useShellWorkspaceMenu();
+  const checking = menu?.authorityReady === false;
   const selected = menu?.workspaces.find((item) => item.workspaceId === menu.selectedWorkspaceId);
-  const name =
-    scope === "workspace" ? workspaceName || selected?.name || "Team workspace" : "Personal workspace";
+  const name = checking
+    ? "Checking workspace…"
+    : scope === "workspace"
+      ? workspaceName || selected?.name || "Team workspace"
+      : "Personal workspace";
   const label = (
     <>
       <span
@@ -127,7 +131,7 @@ export function WorkspaceHeaderSwitcher({
   );
   return (
     <div className={`shrink-0 ${className}`.trim()}>
-      {menu ? (
+      {menu && !checking ? (
         <Menu>
           <MenuTrigger
             aria-haspopup="menu"
