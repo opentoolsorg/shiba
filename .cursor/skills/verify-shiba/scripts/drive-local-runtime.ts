@@ -99,6 +99,18 @@ if(progress.activatedAt===null&&progress.dismissedAt===null&&!progress.draftTask
   else{await skipSetup.click();await skipSetup.waitFor({state:'hidden',timeout:60000}).catch(()=>{})}
   passed('Dismiss the disposable account setup through the real UI');
 }
+// Organization-first workspaces are the product default after first-run seeding.
+// This journey intentionally validates the personal connector catalog, so make
+// that scope explicit instead of relying on the old personal-first default.
+const workspaceSwitch=page.getByRole('button',{name:/Switch workspace, current:/}).first();
+if(await workspaceSwitch.isVisible().catch(()=>false)){
+  const current=await workspaceSwitch.getAttribute('aria-label');
+  if(!current?.includes('Personal workspace')){
+    await workspaceSwitch.click();
+    await page.getByRole('menuitemradio',{name:'Personal workspace',exact:true}).click();
+    await page.getByRole('button',{name:'Switch workspace, current: Personal workspace',exact:true}).waitFor();
+  }
+}
 await openAppView(page, "Integrations");
 await page.getByRole('button',{name:'Browse capability catalog',exact:true}).click();
 const catalog=await api('/api/capabilities?limit=50');

@@ -399,6 +399,9 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, options]) =>
       String(url) === "/api/v1/mcp/servers" && new Headers(options?.headers).get("X-Shiba-Workspace") === id,
     )).toBe(true));
+    const agentReads = vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === "/api/agents");
+    expect(agentReads.length).toBeGreaterThan(0);
+    expect(agentReads.every(([, options]) => new Headers(options?.headers).get("X-Shiba-Workspace") === id)).toBe(true);
   });
 
   it("shows the same workspace, area and item breadcrumb above a view that has no header of its own", async () => {

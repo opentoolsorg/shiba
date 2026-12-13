@@ -20,7 +20,7 @@ it("POSTs the seed once and reports seeding then the result", async () => {
   const hook = renderHook(() => useFirstRunSeed({ actorId: "Owner@Example.com", enabled: true }));
   expect(hook.result.current.seeding).toBe(true);
   await waitFor(() => expect(hook.result.current.seeding).toBe(false));
-  expect(hook.result.current).toEqual({ seeding: false, error: null, result: seeded });
+  expect(hook.result.current).toEqual({ seeding: false, completed: true, error: null, result: seeded });
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]?.[0]).toBe("/api/first-run-seed");
   expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ method: "POST", credentials: "same-origin" });
@@ -33,7 +33,7 @@ it("does not call again in the same session, including after a remount", async (
   await waitFor(() => expect(first.result.current.result).toEqual(seeded));
   first.unmount();
   const second = renderHook(() => useFirstRunSeed({ actorId: "owner@example.com", enabled: true }));
-  expect(second.result.current).toEqual({ seeding: false, error: null, result: null });
+  expect(second.result.current).toEqual({ seeding: false, completed: true, error: null, result: null });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
@@ -74,7 +74,7 @@ it("treats a denied (read-only) response as nothing to seed, not an error", asyn
   );
   const hook = renderHook(() => useFirstRunSeed({ actorId: "member@example.com", enabled: true }));
   await waitFor(() => expect(hook.result.current.seeding).toBe(false));
-  expect(hook.result.current).toEqual({ seeding: false, error: null, result: null });
+  expect(hook.result.current).toEqual({ seeding: false, completed: true, error: null, result: null });
 });
 
 it("surfaces server failures and retries on the next mount", async () => {

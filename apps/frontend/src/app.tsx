@@ -379,7 +379,7 @@ function useRetainedRuns(
 // Registered MCP-token principals, polled on the same cadence as stored
 // approvals. No error surface: a failed poll just keeps the last list —
 // the sidebar Agents group is informational, not a decision surface.
-function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrincipal[] {
+function useAgentPrincipals(refreshToken: number, enabled: boolean, workspaceId?: string): AgentPrincipal[] {
   const [principals, setPrincipals] = useState<AgentPrincipal[]>([]);
 
   useEffect(() => {
@@ -391,7 +391,7 @@ function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrinci
     let applied = 0;
     const load = () => {
       const seq = ++sent;
-      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken) })
+      return fetchSharedGet("/api/agents", undefined, { generation: sharedGetGeneration("refresh", refreshToken), headers: teamWorkspaceHeaders(workspaceId) })
         .then(async (response) => {
           if (!response.ok) {
             throw new Error(`Agents request failed: ${response.status}`);
@@ -413,7 +413,7 @@ function useAgentPrincipals(refreshToken: number, enabled: boolean): AgentPrinci
       cancelled = true;
       poll.stop();
     };
-  }, [refreshToken, enabled]);
+  }, [refreshToken, enabled, workspaceId]);
 
   return principals;
 }
@@ -1213,6 +1213,10 @@ export function App(): React.JSX.Element {
     teamDirectory,
     !restrictedTeamMember,
   );
+  const firstRunSeed = useFirstRunSeed({
+    actorId: orchestratorName,
+    enabled: signedIn && teamIdentityAvailable && !restrictedTeamMember,
+  });
   const hasTeamWorkspaces = teamDirectory.workspaces.length > 0;
   useEffect(() => {
     if (hasTeamWorkspaces) void CollaborationView.preload();
@@ -1226,8 +1230,17 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (mainView !== "custom-agents") employeeRoute.clearIntent();
   }, [mainView, employeeRoute.clearIntent]);
+  const seededWorkspacePending = Boolean(
+    firstRunSeed.result?.createdWorkspace &&
+      firstRunSeed.result.workspaceId &&
+      !teamDirectory.workspaces.some((item) => item.workspaceId === firstRunSeed.result?.workspaceId) &&
+      !teamDirectory.error,
+  );
   const workspaceAuthorityReady =
-    roomRoute.ready && (!teamIdentityAvailable || teamDirectory.verified);
+    roomRoute.ready &&
+    (!teamIdentityAvailable || teamDirectory.verified) &&
+    firstRunSeed.completed &&
+    !seededWorkspacePending;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
   const toolPolicyScope = JSON.stringify([orchestratorName, teamWorkspaceId]);
   useEffect(() => {
@@ -1863,10 +1876,6 @@ export function App(): React.JSX.Element {
     customAgentsEnabled && mainView === "custom-agents" &&
       (employeeLinkTarget.kind === "found" || employeeLinkTarget.kind === "none"),
   );
-  const firstRunSeed = useFirstRunSeed({
-    actorId: orchestratorName,
-    enabled: signedIn && workspaceAuthorityReady && !teamDirectory.error && !restrictedTeamMember,
-  });
   // The seed may add a workspace and starter agents; reload both lists so they appear without a page refresh.
   const handledSeed = useRef<object | null>(null);
   useEffect(() => {
@@ -2849,6 +2858,7 @@ export function App(): React.JSX.Element {
         mainView === "dashboard" ||
         mainView === "home" ||
         mainView === "work"),
+    teamWorkspaceId || undefined,
   );
 
   const toolRuns = useMemo(
@@ -4013,6 +4023,7 @@ export function App(): React.JSX.Element {
   const modelConfig = useModelConfig(signedIn && workspaceAuthorityReady && !restrictedTeamMember);
   const agentsDirectory = useAgentsDirectory(
     signedIn && workspaceAuthorityReady && !restrictedTeamMember,
+    teamWorkspaceId || undefined,
   );
   const modelConnections = useMemo(
     () =>
