@@ -34,6 +34,11 @@ vi.mock("../../frontend/src/team-workspaces-client", async (original) => ({
     error: null, selectedWorkspaceId: "", workspaces: [], selectWorkspace: vi.fn(), refresh: vi.fn(async () => {}) }),
 }));
 
+vi.mock("../../frontend/src/first-run-seed", async (original) => ({
+  ...await original<typeof import("../../frontend/src/first-run-seed")>(),
+  useFirstRunSeed: () => ({ seeding: false, completed: true, error: null, result: null }),
+}));
+
 vi.mock("@cloudflare/ai-chat/react", () => ({
   useAgentChat: () => mocks.chat,
   getToolApproval: (part: { approvalId?: string }) =>

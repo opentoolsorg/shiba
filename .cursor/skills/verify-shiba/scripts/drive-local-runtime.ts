@@ -86,23 +86,13 @@ const config={name:(marketing?'Marketing fixture bot ':'Local fixture bot ')+sta
 target=await launchLifecycleTarget(new URL(origin),chromium);page=target.page;page.setDefaultTimeout(30000);
 const browserCookies=signup.res.headers.getSetCookie().map(raw=>{const pair=raw.split(';')[0];const split=pair.indexOf('=');return {name:pair.slice(0,split),value:pair.slice(split+1),url:origin,httpOnly:true,sameSite:'Lax'};});
 await target.context.addCookies(browserCookies);
-const onboardingResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/onboarding/progress'&&response.request().method()==='GET');
 // Account setup opens on the first Threads load; /app/ canonically opens Work.
 await page.goto(origin+'/threads/');
-const onboarding=await onboardingResponse;assert(onboarding.ok(),'Account setup progress must load before navigation');
-const progress=await onboarding.json();
-if(progress.activatedAt===null&&progress.dismissedAt===null&&!progress.draftTask?.preparedAt){
-  // The guided first-result flow owns the setup surface; its skip records the same dismissal.
-  const skipJourney=page.getByRole('button',{name:'Skip for now',exact:true});
-  const skipSetup=page.getByRole('button',{name:'Skip setup',exact:true});
-  if(await skipJourney.isVisible().catch(()=>false)){await skipJourney.click();await skipJourney.waitFor({state:'hidden',timeout:60000}).catch(()=>{})}
-  else{await skipSetup.click();await skipSetup.waitFor({state:'hidden',timeout:60000}).catch(()=>{})}
-  passed('Dismiss the disposable account setup through the real UI');
-}
 // Organization-first workspaces are the product default after first-run seeding.
 // This journey intentionally validates the personal connector catalog, so make
 // that scope explicit instead of relying on the old personal-first default.
 const workspaceSwitch=page.getByRole('button',{name:/Switch workspace, current:/}).first();
+await poll(async()=>await workspaceSwitch.isVisible().catch(()=>false)?true:null,'workspace switch',60000);
 if(await workspaceSwitch.isVisible().catch(()=>false)){
   const current=await workspaceSwitch.getAttribute('aria-label');
   if(!current?.includes('Personal workspace')){
@@ -110,6 +100,18 @@ if(await workspaceSwitch.isVisible().catch(()=>false)){
     await page.getByRole('menuitemradio',{name:'Personal workspace',exact:true}).click();
     await page.getByRole('button',{name:'Switch workspace, current: Personal workspace',exact:true}).waitFor();
   }
+}
+// Setup state is account-scoped rather than workspace-scoped, so read it directly.
+// Waiting for the app-owned request is order-dependent now that team scope is default.
+const progress=(await api('/api/onboarding/progress')).data;
+if(progress.activatedAt===null&&progress.dismissedAt===null&&!progress.draftTask?.preparedAt){
+  // The guided first-result flow owns the setup surface; its skip records the same dismissal.
+  const skipJourney=page.getByRole('button',{name:'Skip for now',exact:true});
+  const skipSetup=page.getByRole('button',{name:'Skip setup',exact:true});
+  await poll(async()=>await skipJourney.isVisible().catch(()=>false)||await skipSetup.isVisible().catch(()=>false)?true:null,'setup skip control',60000);
+  if(await skipJourney.isVisible().catch(()=>false)){await skipJourney.click();await skipJourney.waitFor({state:'hidden',timeout:60000}).catch(()=>{})}
+  else{await skipSetup.click();await skipSetup.waitFor({state:'hidden',timeout:60000}).catch(()=>{})}
+  passed('Dismiss the disposable account setup through the real UI');
 }
 await openAppView(page, "Integrations");
 await page.getByRole('button',{name:'Browse capability catalog',exact:true}).click();
