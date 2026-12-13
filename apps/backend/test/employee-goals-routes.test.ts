@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runInputHash, type EmployeeGoalCreateInput, type EmployeeGoalDetail, type EmployeeGoalPlan } from "@shiba/shared";
 import type { Env } from "../src/env.js";
@@ -56,7 +57,7 @@ function input(leadEmployeeId: string, overrides: Partial<EmployeeGoalCreateInpu
 }
 async function fixture() {
   const { database, sqlite } = customAgentD1();
-  const env = { AGENT_AUDIT: database, AI_GATEWAY_TOKEN: "configured" } as unknown as Env;
+  const env = { AGENT_AUDIT: database, AI_GATEWAY_TOKEN: "configured", INTERNAL_SIGNING_KEY: "fixture-team-goal-signing-key-32chars" } as unknown as Env;
   const employee = await createCustomAgent(env, "self-hosted", "researcher", {
     name: "Researcher", instructions: "Research carefully.", roleTemplateId: "research",
   });
@@ -252,6 +253,24 @@ describe("employee goal routes", () => {
   });
 
 
+  it("fails closed when team execution signing is unavailable", async () => {
+    const f = await fixture();
+    const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
+    const teamOrg = `team:${workspace.workspaceId}`;
+    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-researcher-signing", {
+      name: "Team Researcher", instructions: "Research carefully.", roleTemplateId: "research",
+    });
+    const headers = { "X-Shiba-Workspace": workspace.workspaceId };
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id), headers), f.env)));
+    delete (f.env as { INTERNAL_SIGNING_KEY?: string }).INTERNAL_SIGNING_KEY;
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }, headers), f.env);
+    expect(response?.status).toBe(503);
+    expect(await json<{ code?: string }>(must(response))).toMatchObject({ code: "team_goal_execution_unavailable" });
+    expect(runQueue.queue).not.toHaveBeenCalled();
+  });
+
   it("requests team artifact execution through an exact shared-room handoff and dedupes retries", async () => {
     const f = await fixture();
     const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
@@ -284,6 +303,14 @@ describe("employee goal routes", () => {
     });
     expect(body.roomId).toMatch(/^room_[a-f0-9]{24}$/);
     expect(body.roomHandoffId).toMatch(/^goal_[a-f0-9]{32}$/);
+    const publicMetadataSeed = createHash("sha256").update([
+      "shiba-team-goal-execution/v1",
+      workspace.workspaceId,
+      created.goal.goalId,
+      String(created.goal.revision),
+    ].join("\n")).digest("hex");
+    expect(body.roomId).not.toBe(`room_${publicMetadataSeed.slice(0, 24)}`);
+    expect(body.roomHandoffId).not.toBe(`goal_${publicMetadataSeed.slice(24, 56)}`);
     expect(body.goal.state).toBe("awaiting_approval");
     expect(body.execution).toMatchObject({
       approvalId: "approval-1",

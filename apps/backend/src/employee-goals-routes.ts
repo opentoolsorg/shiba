@@ -30,6 +30,7 @@ import {
 } from "./collaboration-store.js";
 import { getCustomAgentVersion } from "./custom-agents-store.js";
 import { signInternalRequest } from "./edge-identity.js";
+import { signInternal } from "./security/signing.js";
 import { isSupportedEmployeeToolScope } from "./employee-run-tools.js";
 import type { Env } from "./env.js";
 import { rejectCrossOriginMutation, rejectNonJsonMutation } from "./dashboard-mutation.js";
@@ -435,11 +436,6 @@ function employeeGoalExecutionTarget(detail: GoalDetail): ExecutionTarget {
   throw new EmployeeGoalError("Only repository and artifact-workspace goal execution is implemented. Supplied-events lanes still use their own explicit lanes.", 409, "lane_unimplemented");
 }
 
-async function sha256Text(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 function teamCollaborationScope(auth: GoalRequestAuth): CollaborationScope | null {
   return auth.teamWorkspaceId
     ? { tenantId: COLLAB_TENANT_ID, workspaceId: auth.teamWorkspaceId, userId: auth.actorUserId }
@@ -547,12 +543,18 @@ async function executeTeamGoal(
   }
   const scope = teamCollaborationScope(auth);
   if (!scope) throw new EmployeeGoalError("Team workspace required.", 409, "team_goal_execution_unavailable");
-  const seed = await sha256Text([
+  if ((env.INTERNAL_SIGNING_KEY?.trim().length ?? 0) < 32) {
+    throw new EmployeeGoalError("Team goal execution signing is unavailable.", 503, "team_goal_execution_unavailable");
+  }
+  const publicSeedInput = [
     "shiba-team-goal-execution/v1",
     auth.teamWorkspaceId,
     detail.goal.goalId,
     String(expectedRevision),
-  ].join("\n"));
+  ].join("\n");
+  const seedSignature = await signInternal(env, "shiba/team-goal-execution/v1", publicSeedInput);
+  const seed = seedSignature.split(":")[2] ?? "";
+  if (!/^[a-f0-9]{64}$/.test(seed)) throw new EmployeeGoalError("Team goal execution signing is unavailable.", 503, "team_goal_execution_unavailable");
   const roomId = `room_${seed.slice(0, 24)}`;
   const handoffId = `goal_${seed.slice(24, 56)}`;
   const taskId = `goal-task-${seed.slice(56, 64)}`;
