@@ -5327,6 +5327,7 @@ export function App(): React.JSX.Element {
       workspaceMenu={{
         workspaces: teamDirectory.workspaces,
         selectedWorkspaceId: teamWorkspaceId,
+        authorityReady: workspaceAuthorityReady,
         onSelect: selectWorkspaceFromMenu,
         onCreate: openTeamWorkspaceCreate,
       }}
@@ -5338,7 +5339,7 @@ export function App(): React.JSX.Element {
           <WorkspaceSwitcher
             workspaces={teamDirectory.workspaces}
             selectedWorkspaceId={teamWorkspaceId}
-            loading={teamDirectory.loading}
+            loading={!workspaceAuthorityReady || teamDirectory.loading}
             onSelect={selectWorkspaceFromMenu}
             onManage={() => openView("team")}
           />

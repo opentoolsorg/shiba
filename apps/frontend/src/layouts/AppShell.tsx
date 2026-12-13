@@ -7,6 +7,8 @@ import { type AppNavView, areaForView, areaViewsForScope, navigationLabel } from
 export interface ShellWorkspaceMenu {
   workspaces: TeamWorkspaceSummary[];
   selectedWorkspaceId: string;
+  /** False while first-run seeding and membership verification are still deciding the scope. */
+  authorityReady?: boolean;
   onSelect: (workspaceId: string) => void;
   onCreate: () => void;
 }
