@@ -1,7 +1,8 @@
 import type { JSX } from "react";
 import type { UsageDayWire, UsageReportWire } from "../../live-status";
 import { ToneChip } from "../ToneChip";
-import { ReadBoundary, SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame, UnavailableState } from "./SettingsPageChrome";
+import { UsageBreakdownCard } from "../UsageBreakdownCard";
+import { ReadBoundary, SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame } from "./SettingsPageChrome";
 import { readSettingsJson, useSettingsRead } from "./settings-read";
 import { formatUsd } from "./BillingSettings";
 
@@ -84,12 +85,15 @@ export function UsageSettings({ workspaceId }: { workspaceId?: string }): JSX.El
   return (
     <SettingsPageFrame title="Usage" description="Runs, tokens and model cost the deployment recorded.">
       {workspaceId ? (
-        <UnavailableState
-          title="No usage report for a team workspace"
-          reason="Daily usage is aggregated from one account's run store, so this deployment has no per-workspace usage report. The workspace's credit spend is on the Billing page."
-        />
+        <>
+          <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
+          <SettingsNote>Daily token counts are kept per person, so a team workspace shows its credit spend here and its balance on the Billing page.</SettingsNote>
+        </>
       ) : (
-        <PersonalUsage />
+        <>
+          <PersonalUsage />
+          <UsageBreakdownCard sessionId="" sessionApiAvailable={false} />
+        </>
       )}
     </SettingsPageFrame>
   );

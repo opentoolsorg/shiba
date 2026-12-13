@@ -64,6 +64,15 @@ In a one-to-one chat with Shiba, send the question directly: `https://github.com
 
 Shiba posts an Adaptive Card in the originating conversation with **Approve** and **Reject** (`Action.Submit`). Only users in `TEAMS_APPROVERS` can decide. Nothing starts before approval. Try rejecting a small request first, then approve a new one and check for the completed run summary in the same conversation. The first Teams approval authorizes the run only. When repository changes are ready, Shiba posts a separate publication approval card; only a second allowlisted decision may push the captured files and open a GitHub pull request. Rejecting the publication card leaves the completed run unpublished.
 
+## 6. Optional: result files and conversation history
+
+Both are off by default.
+
+- **Result files**: set `SHIBA_TEAMS_FILE_UPLOAD=1` (channel output delivery with `SHIBA_CHANNEL_OUTPUT_DELIVERY=1` must also be on) and add `"supportsFiles": true` to the bot entry of the Teams app manifest, then reinstall the app. In a one-to-one chat Shiba asks permission with a file card; when the person chooses **Allow**, the file is saved to their OneDrive and shown in the chat. If nobody answers within 24 hours, Shiba discards the held copy. Channels and group chats get a card that opens the file in Shiba, which requires signing in.
+- **Conversation history**: set `SHIBA_TEAMS_GRAPH_HISTORY=1`, make sure `TEAMS_APP_TENANT_ID` is your tenant's ID, and grant the bot's app registration Microsoft Graph application permission to read chat messages and channel messages, with tenant admin consent. Shiba can then read earlier messages in group chats and in channels you linked under step 4. One-to-one chat history is not available.
+
+Teams bots cannot add reactions, so Shiba does not react to messages in Teams.
+
 ## Disable or remove the app
 
 To stop processing Teams tasks, select **Disable Teams in Shiba** in the connection panel. This does not uninstall the app. Existing approval cards cannot be used after disablement and do not become valid when you re-enable the connection. A run approved before disablement may continue. Shiba suppresses replies from the old connection, but a reply already being sent can still arrive.

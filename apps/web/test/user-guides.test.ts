@@ -10,6 +10,7 @@ const guides = [
   { file: 'work-review.md', route: '/docs/work-review/' },
   { file: 'collaboration.md', route: '/docs/collaboration/' },
   { file: 'settings.md', route: '/docs/settings/' },
+  { file: 'custom-apis.md', route: '/docs/custom-apis/' },
 ];
 
 test('every user guide has a title, a description, and a sidebar entry', async () => {

@@ -22,6 +22,7 @@ import {
   type UsageReportWire,
 } from "../live-status";
 import { formatRunUsageLine } from "./RunUsageSummary";
+import { UsageBreakdownCard } from "./UsageBreakdownCard";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import type { RetainedRun } from "../types";
 import {
@@ -297,6 +298,8 @@ export function AnalyticsView({
           </div>
 
           <UsageSection sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} onOpenSettings={onOpenSettings} />
+
+          <UsageBreakdownCard sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} />
 
           <WorkspaceBillingCard sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} />
 

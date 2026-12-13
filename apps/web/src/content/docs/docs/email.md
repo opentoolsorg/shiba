@@ -24,6 +24,10 @@ An approver decides in one of two places:
 
 After approval, the selected employee runs the task. Progress and results are in the dashboard. If approved repository work produces changes, Shiba asks for a separate publication approval before pushing those changes and opening a pull request. That publication decision never happens by email; it stays in the dashboard or Slack. Rejecting it leaves the completed work unpublished.
 
+## Attachments on outgoing mail
+
+When an employee sends or replies to mail through its mailbox tools, the message can carry files from Shiba (up to 10 files, 10 MiB in total) once `SHIBA_EMAIL_ATTACHMENTS=1` is set. The approval lists every file with its size, and Shiba sends exactly those files: if one was changed or removed after approval, the mail is not sent. Without the setting, a request with attachments is refused.
+
 ## Per-employee addresses
 
 An employee can have one explicit inbound address, such as `scout@agents.your-company.example`, on a domain configured with `EMPLOYEE_EMAIL_DOMAIN`. The address is off until an organization manager enables it through the employee email route. Enabling atomically claims the lowercase address in the `EmailDirectory` routing index for that employee, registers the mailbox, and records routing state in the employee configuration. Disabling or deleting the route releases the directory claim first; unknown, disabled, archived, mismatched, and never-provisioned addresses all receive the same negative mailbox response.

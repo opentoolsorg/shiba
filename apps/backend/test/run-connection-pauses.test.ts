@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const authState = vi.hoisted(() => ({ dashboard: false }));
+const authState = vi.hoisted(() => ({ dashboard: false, user: "owner@example.test" }));
 const integrations = vi.hoisted(() => ({
   ready: true,
   listConnections: vi.fn(async () => [{ id: "connection-github", provider: "openconnector", providerKey: "github", executionReady: integrations.ready }]),
@@ -11,7 +11,7 @@ vi.mock("../src/ports/connector/registry.js", () => ({ getIntegrationProvider: (
 vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: vi.fn(async () => authState.dashboard),
-  resolveUserId: vi.fn(async () => "owner@example.test"),
+  resolveUserId: vi.fn(async () => authState.user),
 }));
 vi.mock("../src/gmail-routes.js", () => ({ gmailOwner: vi.fn(async () => '["better-auth","owner-a"]') }));
 vi.mock("../src/v1-auth.js", async (importOriginal) => {
@@ -33,6 +33,8 @@ import { dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/em
 import { handleUiBlocks } from "../src/ui-block-routes.js";
 import { getUiBlock, listUiBlocks } from "../src/ui-block-store.js";
 import { listRunConnectionPauses, resumeRunConnectionPause } from "../src/run-connection-resume.js";
+import { handleConnectLinks } from "../src/connect-link-routes.js";
+import { CONNECT_LINK_TTL_MS, redeemConnectLink } from "../src/connect-links.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const OWNER = "owner@example.test";
@@ -69,6 +71,7 @@ function answerRequest(runId: string, blockId: string) {
 
 beforeEach(() => {
   integrations.ready = false;
+  authState.user = OWNER;
   integrations.listConnections.mockClear();
   integrations.searchActions.mockClear();
   integrations.executeTool.mockClear();
@@ -140,5 +143,118 @@ describe("paused app calls resume the same run", () => {
     expect(await resumeRunConnectionPause(env, { ownerId: OWNER, runId: "web:owner@example.test:other", blockId: paused.pauseId })).toBeNull();
     expect(await listRunConnectionPauses(env, { ownerId: OWNER, runId: RUN })).toHaveLength(1);
     expect(integrations.executeTool).not.toHaveBeenCalled();
+  });
+});
+
+const CHAT = "telegram:-100123";
+
+function telegramFetch() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ ok: true, result: { message_id: 7 } }));
+}
+
+function sentMessages(fetch: ReturnType<typeof telegramFetch>): Array<Record<string, unknown>> {
+  return fetch.mock.calls.filter(([input]) => String(input).endsWith("/sendMessage")).map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+}
+
+function linkRequest(path: string, body: unknown = {}) {
+  return new Request(`https://x/api/connect-links${path}`, {
+    method: "POST", headers: { Origin: "https://x", "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+}
+
+async function chatFixture() {
+  const base = await fixture();
+  Object.assign(base.env, { SHIBA_CONNECT_FROM_CHAT: "1", TELEGRAM_BOT_TOKEN: "fixture-bot", WORKER_HOSTNAME: "shiba.example.test" });
+  return base;
+}
+
+/** Pause a chat call and return the token from the one link Shiba posted in the thread. */
+async function pauseInChat(env: Env, employeeId: string, fetch: ReturnType<typeof telegramFetch>) {
+  const response = await dispatchEmployeeToolForPrincipal(env, employeeId, principal(), "integrations.execute", ARGS, CHAT);
+  const text = await response.text();
+  const [message] = sentMessages(fetch);
+  const button = (message?.reply_markup as { inline_keyboard: Array<Array<{ text: string; url: string }>> }).inline_keyboard[0]![0]!;
+  const url = new URL(button.url);
+  return { response, text, message: message!, button, token: decodeURIComponent(url.hash.slice("#connect-link=".length)), url };
+}
+
+describe("connect links from chat", () => {
+  it("posts one single-use Connect link in the chat thread and keeps the token out of the model response", async () => {
+    const { env, employee } = await chatFixture();
+    const fetch = telegramFetch();
+    try {
+      const paused = await pauseInChat(env, employee.id, fetch);
+      expect(paused.response.status).toBe(409);
+      expect(JSON.parse(paused.text)).toMatchObject({ status: "paused_needs_connection", providerKey: "github" });
+      expect(paused.text).not.toContain("ccl_");
+      expect(paused.message).toMatchObject({ chat_id: -100123 });
+      expect(paused.button.text).toBe("Connect GitHub");
+      expect(paused.url.origin + paused.url.pathname).toBe("https://shiba.example.test/integrations");
+      // The secret is never stored; only its digest is.
+      const rows = await env.AGENT_AUDIT.prepare("SELECT token_hash, user_id, provider_key, thread_name, expires_at - created_at AS ttl FROM chat_connect_links").all<Record<string, unknown>>();
+      expect(rows.results).toEqual([{ token_hash: expect.stringMatching(/^[0-9a-f]{64}$/), user_id: OWNER, provider_key: "github", thread_name: CHAT, ttl: CONNECT_LINK_TTL_MS }]);
+      expect(JSON.stringify(rows.results)).not.toContain(paused.token.split(".")[1]);
+      // A retried identical call reuses the pause and posts nothing new.
+      await dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, CHAT);
+      expect(sentMessages(fetch)).toHaveLength(1);
+      expect(integrations.executeTool).not.toHaveBeenCalled();
+    } finally { fetch.mockRestore(); }
+  });
+
+  it("redeems only for the person it was made for, once, before it expires", async () => {
+    const { env, employee } = await chatFixture();
+    const fetch = telegramFetch();
+    try {
+      const { token } = await pauseInChat(env, employee.id, fetch);
+      authState.dashboard = true;
+      authState.user = "someone-else@example.test";
+      expect((await handleConnectLinks(linkRequest("/redeem", { token }), env))?.status).toBe(404);
+      authState.user = OWNER;
+      expect((await handleConnectLinks(linkRequest("/redeem", { token: `${token.slice(0, -1)}x` }), env))?.status).toBe(404);
+      const redeemed = await handleConnectLinks(linkRequest("/redeem", { token }), env);
+      expect(redeemed?.status).toBe(200);
+      expect(await redeemed?.json()).toMatchObject({ ok: true, providerKey: "github", appLabel: "GitHub", hasPausedCall: true });
+      expect((await handleConnectLinks(linkRequest("/redeem", { token }), env))?.status).toBe(410);
+      expect(await redeemConnectLink(env, token, OWNER, Date.now() + CONNECT_LINK_TTL_MS)).toEqual({ ok: false, reason: "used" });
+    } finally { fetch.mockRestore(); }
+  });
+
+  it("refuses an expired link without spending it", async () => {
+    const { env, employee } = await chatFixture();
+    const fetch = telegramFetch();
+    try {
+      const { token } = await pauseInChat(env, employee.id, fetch);
+      expect(await redeemConnectLink(env, token, OWNER, Date.now() + CONNECT_LINK_TTL_MS)).toEqual({ ok: false, reason: "expired" });
+      expect((await redeemConnectLink(env, token, OWNER)).ok).toBe(true);
+    } finally { fetch.mockRestore(); }
+  });
+
+  it("stays off unless the deployment opts in", async () => {
+    const { env } = await fixture();
+    authState.dashboard = true;
+    expect((await handleConnectLinks(linkRequest("/redeem", { token: "x" }), env))?.status).toBe(404);
+  });
+
+  it("finishes only after a fresh account read, tells the thread, and queues the call for approval", async () => {
+    const { env, employee } = await chatFixture();
+    const fetch = telegramFetch();
+    try {
+      const { token } = await pauseInChat(env, employee.id, fetch);
+      authState.dashboard = true;
+      const { linkId } = await (await handleConnectLinks(linkRequest("/redeem", { token }), env))!.json() as { linkId: string };
+      const early = await handleConnectLinks(linkRequest(`/${linkId}/complete`), env);
+      expect(early?.status).toBe(409);
+      expect(await early?.json()).toMatchObject({ error: "app_connection_missing" });
+
+      integrations.ready = true;
+      const done = await handleConnectLinks(linkRequest(`/${linkId}/complete`), env);
+      expect(done?.status).toBe(200);
+      expect(await done?.json()).toEqual({ ok: true, providerKey: "github", resume: "awaiting_approval", notified: true });
+      expect(integrations.executeTool).not.toHaveBeenCalled();
+      const approvals = await env.AGENT_AUDIT.prepare("SELECT status, execution_context_id FROM employee_tool_approvals").all<Record<string, unknown>>();
+      expect(approvals.results).toEqual([{ status: "pending", execution_context_id: CHAT }]);
+      expect(sentMessages(fetch).some((message) => String(message.text).startsWith("GitHub is connected. The paused request is queued again"))).toBe(true);
+      expect((await handleConnectLinks(linkRequest(`/${linkId}/complete`), env))?.status).toBe(409);
+    } finally { fetch.mockRestore(); }
   });
 });

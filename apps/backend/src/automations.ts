@@ -22,7 +22,7 @@
  */
 import { InputError, parseGitHubRepoUrl } from "./security.js";
 import { parseRoutineWatch, type RoutineWatch, type RoutineWatchState } from "./routine-watch.js";
-import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget } from "@shiba/shared";
+import { executionTargetSchema, type DryRunBlockedAction, type ExecutionTarget, type RoutineDeliveryReceipt, type RoutineDeliveryTarget } from "@shiba/shared";
 import { postSystemOne, readNoulAnswer, type TypeSafeFetch } from "./typesafe.js";
 
 /** Minimum gap between two schedule firings, in minutes. */
@@ -156,6 +156,15 @@ export interface Automation {
   watchStates?: Record<string, RoutineWatchState>;
   /** Emit outbound WS09 `automation.finished` when the run reaches a terminal state. */
   terminalWebhook?: boolean;
+  /**
+   * Where a completed scheduled run's report is posted after its approved run.
+   * Set only through the verified delivery route; never part of create input.
+   */
+  delivery?: RoutineDeliveryTarget[];
+  /** Member whose own access verified the external delivery targets. */
+  deliveryOwner?: string;
+  /** Recent delivery outcomes, newest last. */
+  deliveryReceipts?: RoutineDeliveryReceipt[];
 }
 
 export interface ReviewedSkillPin {

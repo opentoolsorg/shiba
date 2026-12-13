@@ -10,6 +10,7 @@ import { imageModels, imageAspectRatios, imageInputSchema } from "../tools/image
 import { videoCapabilityForUser, videoModes } from "../tools/video-gen.js";
 import type { MediaGeneration } from "../tools/media-store.js";
 import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
+import { OFFICE_MIME } from "../tools/office-xml.js";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: {
   "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
@@ -25,10 +26,23 @@ export interface OutputItem {
   createdAt: number;
   runId?: string;
   media?: MediaGeneration & { label: string };
-  documentKind?: "report" | "page";
+  documentKind?: GeneratedDocumentKind;
 }
 
-const GENERATED_DOCUMENT_SQL = `f.r2_key GLOB '${GENERATED_DOCUMENT_PREFIX}*' AND f.mime IN ('text/markdown','text/html')`;
+/** Mime types written under the generated-documents prefix, and the kind each one is listed as. */
+const GENERATED_DOCUMENT_KINDS = {
+  "text/markdown": "report",
+  "text/html": "page",
+  [OFFICE_MIME.xlsx]: "spreadsheet",
+  [OFFICE_MIME.pptx]: "presentation",
+  [OFFICE_MIME.docx]: "document",
+  "image/svg+xml": "chart",
+} as const;
+type GeneratedDocumentKind = (typeof GENERATED_DOCUMENT_KINDS)[keyof typeof GENERATED_DOCUMENT_KINDS];
+const generatedDocumentKind = (mime: string) =>
+  Object.hasOwn(GENERATED_DOCUMENT_KINDS, mime) ? GENERATED_DOCUMENT_KINDS[mime as keyof typeof GENERATED_DOCUMENT_KINDS] : undefined;
+
+const GENERATED_DOCUMENT_SQL = `f.r2_key GLOB '${GENERATED_DOCUMENT_PREFIX}*' AND f.mime IN (${Object.keys(GENERATED_DOCUMENT_KINDS).map((mime) => `'${mime}'`).join(",")})`;
 
 export async function handleKnowledgeOutputs(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
@@ -83,7 +97,7 @@ export async function handleKnowledgeOutputs(request: Request, env: Env): Promis
         `SELECT f.id, f.name, f.mime, f.size, f.updated_at, f.r2_key, m.kind AS media_kind, m.mode, m.model, m.prompt, m.aspect_ratio, m.width, m.height, m.duration_seconds, m.source_file_ids
          FROM files f LEFT JOIN media_generations m ON m.file_id=f.id AND m.workspace_id=f.workspace_id
          WHERE f.workspace_id=? AND f.archived_at IS NULL AND (f.mime LIKE 'image/%' OR f.mime='video/mp4' OR (${GENERATED_DOCUMENT_SQL})) AND (f.scope='workspace' OR f.created_by=?)
-         AND (? IS NULL OR ?='output' OR (?='image' AND f.mime LIKE 'image/%') OR (?='video' AND f.mime='video/mp4') OR (?='document' AND ${GENERATED_DOCUMENT_SQL})) ORDER BY f.updated_at DESC LIMIT 40`,
+         AND (? IS NULL OR ?='output' OR (?='image' AND f.mime LIKE 'image/%' AND NOT (${GENERATED_DOCUMENT_SQL})) OR (?='video' AND f.mime='video/mp4') OR (?='document' AND ${GENERATED_DOCUMENT_SQL})) ORDER BY f.updated_at DESC LIMIT 40`,
       ).bind(workspaceId, userId, type, type, type, type, type).all<{ id: string; name: string; mime: string; size: number; updated_at: number; r2_key: string; media_kind: "image" | "video" | null; mode: string; model: string; prompt: string; aspect_ratio: string; width: number | null; height: number | null; duration_seconds: number | null; source_file_ids: string }>();
       for (const row of files.results) {
         items.push({
@@ -94,7 +108,7 @@ export async function handleKnowledgeOutputs(request: Request, env: Env): Promis
           bytes: row.size,
           downloadPath: `/api/files/${row.id}/download`,
           createdAt: row.updated_at,
-          ...(row.r2_key.startsWith(GENERATED_DOCUMENT_PREFIX) && (row.mime === "text/markdown" || row.mime === "text/html") ? { documentKind: row.mime === "text/html" ? "page" as const : "report" as const } : {}),
+          ...(row.r2_key.startsWith(GENERATED_DOCUMENT_PREFIX) && generatedDocumentKind(row.mime) ? { documentKind: generatedDocumentKind(row.mime) } : {}),
           ...(row.media_kind ? { media: { kind: row.media_kind, mode: row.mode, model: row.model, label: imageModels.find((model) => model.id === row.model)?.label ?? "Video studio", prompt: row.prompt, aspectRatio: row.aspect_ratio,
             width: row.width ?? undefined, height: row.height ?? undefined, durationSeconds: row.duration_seconds ?? undefined, sourceIds: JSON.parse(row.source_file_ids) as string[] } } : {}),
         });

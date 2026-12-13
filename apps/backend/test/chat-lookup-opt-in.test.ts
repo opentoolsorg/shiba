@@ -71,7 +71,10 @@ describe("chat lookup opt-in", () => {
 });
 
 describe("chat create choice", () => {
-  const registered = { web_search: {}, knowledge_search: {}, browser_open: {}, browser_click: {}, generate_image: {}, generate_video: {}, generate_report: {}, generate_page: {} };
+  const registered = {
+    web_search: {}, knowledge_search: {}, browser_open: {}, browser_click: {}, generate_image: {}, generate_video: {}, generate_report: {}, generate_page: {},
+    generate_spreadsheet: {}, generate_presentation: {}, generate_document: {}, generate_chart: {},
+  };
 
   it("reads only an allowlisted choice on the latest explicit Chat turn", () => {
     expect(chatCreateTool(chat({ shibaChatCreate: "report" }))).toBe("generate_report");
@@ -86,6 +89,7 @@ describe("chat create choice", () => {
 
   it.each([
     ["image", "generate_image"], ["video", "generate_video"], ["report", "generate_report"], ["page", "generate_page"],
+    ["spreadsheet", "generate_spreadsheet"], ["slides", "generate_presentation"], ["document", "generate_document"], ["chart", "generate_chart"],
   ])("activates exactly one generation tool for an explicit %s choice and lets the prompt use it", async (choice, tool) => {
     const instance = host(chat({ shibaChatCreate: choice }));
     expect((await instance.beforeTurn({ tools: registered, system: "base" } as never)).activeTools).toEqual([tool]);
@@ -162,13 +166,15 @@ describe("chat create choice", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it("registers report and page writers only for a signed-in user with file storage", () => {
+  it("registers report, page and office writers only for a signed-in user with file storage", () => {
+    const writers = ["generate_report", "generate_page", "generate_spreadsheet", "generate_presentation", "generate_document", "generate_chart"];
     const storage = { FILES: {}, AGENT_AUDIT: {} } as unknown as Env;
-    expect(createChatAgentMediaTools(storage, { runId: "r" })).not.toHaveProperty("generate_report");
-    expect(createChatAgentMediaTools({ AGENT_AUDIT: {} } as unknown as Env, { runId: "r", userId: "ada@example.test" })).not.toHaveProperty("generate_page");
+    for (const name of writers) {
+      expect(createChatAgentMediaTools(storage, { runId: "r" })).not.toHaveProperty(name);
+      expect(createChatAgentMediaTools({ AGENT_AUDIT: {} } as unknown as Env, { runId: "r", userId: "ada@example.test" })).not.toHaveProperty(name);
+    }
     const tools = createChatAgentMediaTools(storage, { runId: "r", userId: "ada@example.test" });
-    expect(tools).toHaveProperty("generate_report");
-    expect(tools).toHaveProperty("generate_page");
+    for (const name of writers) expect(tools).toHaveProperty(name);
   });
 });
 

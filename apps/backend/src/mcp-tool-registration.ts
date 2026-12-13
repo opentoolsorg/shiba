@@ -13,6 +13,7 @@ import { registerScreenTools } from "./mcp-screen-tools.js";
 import { registerNotesTools } from "./mcp-notes-tools.js";
 import { registerTaskTools } from "./mcp-task-tools.js";
 import { registerAgentMediaMcpTools } from "./tools/register-mcp.js";
+import { registerPublishPageTool } from "./pages/publish-page-tool.js";
 
 /** Register precisely the set of built-in handlers served on `/mcp`. */
 export function registerAllMcpTools(registry: ToolRegistry, env: Env): void {
@@ -28,4 +29,5 @@ export function registerAllMcpTools(registry: ToolRegistry, env: Env): void {
   registerNotesTools(registry, env);
   registerTaskTools(registry, env);
   registerAgentMediaMcpTools(registry, env);
+  registerPublishPageTool(registry, env);
 }

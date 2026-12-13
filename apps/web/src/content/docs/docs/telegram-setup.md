@@ -38,4 +38,10 @@ Each chat has its own conversation. Approval buttons resolve that chat's pending
 
 A group command can use `/shiba@YourBot`. `/start` and `/help` show usage. A mapped chat can use `/shiba <task>` without repeating the repository URL.
 
+## Optional: plain-message requests
+
+Set `SHIBA_TELEGRAM_FREE_TEXT=1` to accept a request without the `/shiba` command: any message in a private chat with the bot, and in a group a message that replies to the bot or mentions it as `@YourBot`. Other group messages are ignored. Each request still gets an approval card, and the command form keeps working. With BotFather's privacy mode on, Telegram delivers only commands, replies to the bot and mentions in groups, which is all this needs.
+
+Telegram's Bot API cannot read earlier chat messages, so Shiba sees only the message that asks for the task.
+
 For a rollout checklist, see [Readiness](/docs/readiness/).

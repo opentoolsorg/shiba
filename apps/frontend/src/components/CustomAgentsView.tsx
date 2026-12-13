@@ -13,7 +13,7 @@ import { EmptyPersonalWorkspaceNotice } from "./employees/EmptyPersonalWorkspace
 import { EmptyState, SkeletonLines, StatusNotice } from "./surface";
 import { agentThreads, type WebThread } from "../agent-threads";
 import { formatTimeAgo } from "../ui-helpers";
-import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, normalizeMascotColor, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentDepartment, type CustomAgentRoleTemplateId } from "@shiba/shared";
+import { AGENT_MASCOT_ACCS, AGENT_MASCOT_EYES, AGENT_MASCOT_SHAPES, CUSTOM_AGENT_MASCOT_PRESETS, defaultLookFor, departmentForRoleTemplate, formLook, isResponseStylePreset, normalizeMascotColor, RESPONSE_STYLE_GUIDANCE, RESPONSE_STYLE_PRESETS, sanitizeCustomAgentSlug, type CustomAgentConfig, type CustomAgentDepartment, type CustomAgentRoleTemplateId } from "@shiba/shared";
 import { AgentLookStyler } from "./AgentLookStyler";
 import { codingModelOptions, type ConnectionOption } from "../live-status";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTemplate } from "../employee-templates";
@@ -109,6 +109,7 @@ const EMPTY_FORM = {
   lookAcc: "",
   roleTemplateId: "",
   instructions: "",
+  responseStyle: "",
   model: "",
   harness: "",
   codingModel: "",
@@ -501,6 +502,7 @@ function ScopedCustomAgentsView({
       lookAcc: agent.config.look?.acc ?? "",
       roleTemplateId: agent.config.roleTemplateId ?? (employeeRole(agent.slug) === "custom" ? "" : employeeRole(agent.slug)),
       instructions: agent.config.instructions,
+      responseStyle: agent.config.responseStyle ?? "",
       model: agent.config.model ?? "",
       harness: agent.config.harness ?? "",
       codingModel: agent.config.codingModel ?? "",
@@ -623,6 +625,7 @@ function ScopedCustomAgentsView({
       ...editingConfig,
       name,
       instructions,
+      ...(isResponseStylePreset(form.responseStyle) ? { responseStyle: form.responseStyle } : {}),
       ...(form.model.trim() ? { model: form.model.trim() } : {}),
       ...(form.harness.trim() ? { harness: form.harness.trim() } : {}),
       ...(EMPLOYEE_TEMPLATES.some((template) => template.id === form.roleTemplateId) ? { roleTemplateId: form.roleTemplateId as CustomAgentConfig["roleTemplateId"] } : {}),
@@ -638,7 +641,7 @@ function ScopedCustomAgentsView({
     };
     // Clearing an optional field must clear its old value while other saved
     // settings survive an edit of the visible fields.
-    for (const key of ["emoji", "mascotPreset", "roleTemplateId", "model", "harness", "codingModel", "connectionId", "sandboxProvider", "defaultRepoUrl", "expectedDeliverables", "title"] as const) {
+    for (const key of ["emoji", "mascotPreset", "roleTemplateId", "responseStyle", "model", "harness", "codingModel", "connectionId", "sandboxProvider", "defaultRepoUrl", "expectedDeliverables", "title"] as const) {
       if (!form[key].trim()) delete config[key];
     }
     if (!look) delete config.look;
@@ -980,6 +983,21 @@ function ScopedCustomAgentsView({
                       rows={4}
                       className={`${FIELD} resize-y min-h-[88px]`}
                     />
+                  </label>
+
+                  <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
+                    Response style
+                    <select
+                      aria-label="Response style"
+                      value={form.responseStyle}
+                      onChange={(e) => setForm((f) => ({ ...f, responseStyle: e.target.value }))}
+                      className={FIELD}
+                    >
+                      <option value="">Workspace default</option>
+                      {RESPONSE_STYLE_PRESETS.map((preset) => (
+                        <option key={preset} value={preset}>{RESPONSE_STYLE_GUIDANCE[preset].label}</option>
+                      ))}
+                    </select>
                   </label>
 
                   {workspaceId ? (

@@ -49,6 +49,12 @@ const jobRunners = {
     }));
   },
   "discord.gateway": async (env: Env) => (await import("./discord-gateway-do.js")).ensureDiscordGateway(env),
+  "usage.alerts": async (env: Env, scheduledAt: number) => {
+    await (await import("./usage-alerts.js")).checkCreditAlerts(env, scheduledAt);
+  },
+  "checkins.tick": async (env: Env, scheduledAt: number) => {
+    await (await import("./notifications/checkins-tick.js")).tickCheckins(env, scheduledAt);
+  },
   "notifications.fanout": async (env: Env) => {
     await (await import("./notifications/channel-fanout.js")).processNotificationOutbox(env);
   },

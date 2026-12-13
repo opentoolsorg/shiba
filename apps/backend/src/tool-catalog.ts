@@ -5,7 +5,7 @@
  * every call still goes through the source's own policy and approval checks.
  */
 
-export type ToolCatalogSourceId = "builtin" | "connector" | "mcp";
+export type ToolCatalogSourceId = "builtin" | "connector" | "mcp" | "custom_api";
 
 export interface ToolCatalogEntry {
   /** The exact name `tool_call` takes. */

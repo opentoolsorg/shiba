@@ -13,6 +13,9 @@ This is the implementation and operator checklist for Slack, Discord, and Micros
 | Approver allowlist | `SLACK_APPROVERS` | `DISCORD_APPROVERS` | `TEAMS_APPROVERS` Entra object IDs |
 | No execution before approval | Yes | Yes | Yes |
 | Result post-back | Yes | Yes | Yes — saved Connector reply address |
+| Result file delivery | Yes | Yes | Behind `SHIBA_TEAMS_FILE_UPLOAD`: consent card in one-to-one chats, sign-in link card in channels and group chats |
+| Conversation history read | Yes | Yes | Behind `SHIBA_TEAMS_GRAPH_HISTORY`: Graph reads for group chats and teams-sync linked channels; not one-to-one chats |
+| Reactions | Yes | Yes | No — bots cannot add Teams reactions |
 | Installation/connection management | Yes — owner installation flow | Yes — OAuth server installation flow | Yes — owner enable/disable plus observed install state |
 | Pull-request publication from channel approval | Supported through Slack's publication boundary | Depends on employee/execution target | Not currently supported; documented as a Teams limitation |
 | Live third-party acceptance | Requires operator workspace/app credentials | Requires operator application credentials | Requires operator Entra/Azure Bot/Teams credentials |
@@ -76,6 +79,6 @@ These gaps are explicit product work, not hidden acceptance claims:
 
 1. Teams cannot approve pull-request publication from a Teams card. Keep Teams tasks read-only or use the dashboard/Slack publication boundary until this is implemented.
 2. Slack has the richest multi-installation/coworker feature set. Discord and Teams should not be described as having every Slack-specific capability.
-3. Teams context/history support is limited; the adapter intentionally does not claim Graph history support.
+3. Teams history reads need Graph application permission and, for channels, a teams-sync link; one-to-one chat history and reactions stay unsupported. Teams file delivery into channels is a sign-in link, not the file itself.
 4. Live acceptance requires real operator-owned apps and test tenants. Repository tests cannot create or prove those external resources.
 5. Desktop/mobile notifications for channel approvals are separate product work.

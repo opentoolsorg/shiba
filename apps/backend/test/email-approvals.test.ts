@@ -1590,3 +1590,93 @@ describe("email human approval authorization", () => {
     expect(instance.state.pendingApprovals?.find((approval) => approval.approvalId === approval_id)?.status).toBe("pending");
   });
 });
+
+describe("email approval attachments", () => {
+  const OWNER = "agent-principal";
+  const REPORT = new TextEncoder().encode("quarterly numbers");
+
+  async function withFiles(opts: { flag?: string } = {}) {
+    const { readFileSync } = await import("node:fs");
+    const { customAgentD1 } = await import("./fixtures/custom-agent-d1.js");
+    const { insertFileRecord } = await import("../src/files/files-store.js");
+    const { database, sqlite } = customAgentD1({ bare: true });
+    for (const migration of ["0050_files_notes.sql", "0051_knowledge_indexes.sql"]) {
+      sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
+    }
+    const objects = new Map<string, Uint8Array>([["files/report", REPORT]]);
+    const harness = agentWithMailbox();
+    Object.assign(harness.env, {
+      AGENT_AUDIT: database,
+      SHIBA_EMAIL_ATTACHMENTS: opts.flag ?? "1",
+      FILES: {
+        get: async (key: string) => {
+          const bytes = objects.get(key);
+          return bytes ? { arrayBuffer: async () => bytes.slice().buffer } : null;
+        },
+      },
+    });
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", REPORT)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const file = await insertFileRecord(harness.env as never, {
+      workspaceId: "self-hosted", scope: "personal", name: "q3/report.csv", mime: "text/csv",
+      size: REPORT.byteLength, r2Key: "files/report", sha256: digest, createdBy: OWNER,
+    });
+    return { ...harness, file, digest, objects, sqlite };
+  }
+
+  it("freezes only files the principal can read, by name, type, size and digest", async () => {
+    const { freezeEmailAttachments } = await import("../src/email-attachments.js");
+    const { env, file, digest } = await withFiles();
+    await expect(freezeEmailAttachments(env as never, [file.id], { workspaceId: "self-hosted", principal: OWNER }))
+      .resolves.toEqual([{ file_id: file.id, filename: "report.csv", content_type: "text/csv", bytes: REPORT.byteLength, sha256: digest }]);
+    await expect(freezeEmailAttachments(env as never, [file.id], { workspaceId: "self-hosted", principal: "someone-else" }))
+      .rejects.toThrow(InputError);
+  });
+
+  it("refuses attachments at intake while SHIBA_EMAIL_ATTACHMENTS is off", async () => {
+    const { freezeEmailAttachments } = await import("../src/email-attachments.js");
+    const { env, file } = await withFiles({ flag: "0" });
+    await expect(freezeEmailAttachments(env as never, [file.id], { workspaceId: "self-hosted", principal: OWNER }))
+      .rejects.toThrow(/disabled/);
+  });
+
+  it("lists the attachments in the approval and sends exactly the approved bytes", async () => {
+    const { freezeEmailAttachments } = await import("../src/email-attachments.js");
+    const { instance, env, send, settled, file } = await withFiles();
+    const attachments = await freezeEmailAttachments(env as never, [file.id], { workspaceId: "self-hosted", principal: OWNER });
+    const { approval_id } = await queueEmailApproval(env as never, {
+      kind: "email_send", mailbox: "agent-a@shiba.dev", payload: { ...SEND_PAYLOAD, attachments },
+    });
+    const record = instance.state.pendingApprovals?.find((a) => a.approvalId === approval_id);
+    expect(record?.task).toContain("Attachments (1): report.csv (17 B)");
+    expect((record?.payload as Record<string, unknown>).attachments).toEqual(attachments);
+    await approve(instance, approval_id, true);
+    await settled();
+    expect(send).toHaveBeenCalledOnce();
+    const message = send.mock.calls[0]![0] as { attachments: { filename: string; type: string; disposition: string; content: ArrayBuffer }[] };
+    expect(message.attachments).toHaveLength(1);
+    expect(message.attachments[0]).toMatchObject({ filename: "report.csv", type: "text/csv", disposition: "attachment" });
+    expect(new TextDecoder().decode(message.attachments[0]!.content)).toBe("quarterly numbers");
+  });
+
+  it("sends nothing when an attached file changed after approval", async () => {
+    const { freezeEmailAttachments } = await import("../src/email-attachments.js");
+    const { instance, env, send, settled, file, sqlite } = await withFiles();
+    const attachments = await freezeEmailAttachments(env as never, [file.id], { workspaceId: "self-hosted", principal: OWNER });
+    const { approval_id } = await queueEmailApproval(env as never, {
+      kind: "email_send", mailbox: "agent-a@shiba.dev", payload: { ...SEND_PAYLOAD, attachments },
+    });
+    sqlite.prepare("UPDATE files SET sha256=? WHERE id=?").run("b".repeat(64), file.id);
+    await approve(instance, approval_id, true);
+    await settled();
+    expect(send).not.toHaveBeenCalled();
+    const decided = instance.state.pendingApprovals?.find((a) => a.approvalId === approval_id);
+    expect(decided?.execution?.status).toBe("failed");
+  });
+
+  it("refuses a malformed attachment list at intake", async () => {
+    const { env } = await withFiles();
+    await expect(queueEmailApproval(env as never, {
+      kind: "email_send", mailbox: "agent-a@shiba.dev", payload: { ...SEND_PAYLOAD, attachments: [{ file_id: "x" }] },
+    })).rejects.toThrow(/400/);
+  });
+});

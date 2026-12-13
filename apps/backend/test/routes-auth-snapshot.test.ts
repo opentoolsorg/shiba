@@ -182,6 +182,9 @@ const ROUTES: RouteCase[] = [
 
   // -- Pre-gate: handleShare first pass (share-routes.ts) --
   get("/api/share/file/not-a-real-token", 404, "public share-file lookup; unknown token → 404"),
+  get(`/p/v/${"a".repeat(64)}/`, 404, "hosted page file: token capability, never the Access gate; flag off → 404"),
+  get("/p/page_0123456789abcdef01234567/", 404, "hosted page entry checks its own session; flag off → 404"),
+  get("/api/pages", 401, "hosted-pages-routes"),
   post("/api/share", 401, "handler's own isAuthorizedRequest check"),
   get("/api/share", 405, "handler: POST only"),
 
@@ -318,6 +321,7 @@ const ROUTES: RouteCase[] = [
   get("/api/personal-execution/computers", 401, "personal-execution-routes"),
   get("/api/team-model-sessions", 401, "team-model-routes"),
   get("/api/workspaces", 401, "team-workspaces-routes"),
+  get("/api/workspace-behaviour", 401, "workspace-behaviour-routes"),
   get("/api/workspaces/ws_1", 401, "team-workspaces-routes"),
   get("/api/workspaces/ws_1/events", 401, "workspace-events-routes"),
   get("/api/workspaces/ws_1/work", 401, "team-work-routes"),

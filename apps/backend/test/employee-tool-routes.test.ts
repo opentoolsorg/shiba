@@ -52,7 +52,8 @@ import type { Env } from "../src/env.js";
 import { createCustomAgent, getCustomAgentById } from "../src/custom-agents-store.js";
 import { importEmployeeBundle, previewEmployeeBundle } from "../src/employee-bundles-store.js";
 import { handleEmployeeTools } from "../src/employee-tool-routes.js";
-import { createEmployeeRunTools } from "../src/employee-run-tools.js";
+import { createEmployeeRunTools, resolveAppToolsEmployeeContext } from "../src/employee-run-tools.js";
+import { createCustomApi } from "../src/custom-api-store.js";
 import {
   beginCapabilityInvocation,
   claimEmployeeActionInvocation,
@@ -222,6 +223,28 @@ describe("employee tool local workflow", () => {
     authState.dashboard = false;
     expect((await handleEmployeeTools(callRequest(employee.id, "integrations.execute", args), bindings))?.status).toBe(403);
     expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an explicit account choice unless the granted account carries that nickname", async () => {
+    authState.dashboard = true;
+    const bindings = env();
+    const employee = await createCustomAgent(bindings, "self-hosted", "connector-account", { name: "Connector", instructions: "Use GitHub", harness: "opencode" });
+    tokenState.scopes = ["integrations:read", "integrations:execute"];
+    expect((await handleEmployeeTools(policyRequest(employee.id, { "mcp:shiba:integrations.execute": ["github"] }), bindings))?.status).toBe(200);
+    authState.dashboard = false;
+    integrations.executeTool.mockClear();
+    const args = { toolkitSlug: "github", toolSlug: "github.create_issue", arguments: { title: "From work" }, account: "work GitHub" };
+    const refused = await handleEmployeeTools(callRequest(employee.id, "integrations.execute", args), bindings);
+    expect(refused?.status).toBe(409);
+    expect(await refused?.json()).toEqual({ ok: false, error: "integration_account_not_granted" });
+    const { upsertPersonalConnectorFromProvider, updateConnectorLabels } = await import("../src/extensions/connectors-store.js");
+    const rowId = await upsertPersonalConnectorFromProvider(bindings, "self-hosted", authState.account, {
+      id: `connection:${authState.account}`, provider: "openconnector", providerKey: "github", identityLabel: null, executionReady: true,
+    });
+    expect(await updateConnectorLabels(bindings, "self-hosted", authState.account, rowId!, { nickname: "Work GitHub" })).toEqual({ ok: true });
+    const pending = await handleEmployeeTools(callRequest(employee.id, "integrations.execute", args), bindings);
+    expect(pending?.status).toBe(202);
+    expect(integrations.executeTool).not.toHaveBeenCalled();
   });
 
   it.each(["provider_failure", "revoked_during_lookup", "wrong_service"])("reports %s through the public MCP tool without an unauthorized write", async (scenario) => {
@@ -602,6 +625,50 @@ describe("employee tool local workflow", () => {
     expect(afterProfileChange).toMatchObject({ status: "pending_approval", employeeVersion: 3 });
     expect(afterProfileChange.approvalId).not.toBe(approvalA);
     expect(orchestrator.requests).toHaveLength(0);
+  });
+
+  it("routes a custom API write through the requester's dashboard approval before it is sent", async () => {
+    tokenState.principal = "owner@example.test";
+    const bindings = { ...env(), MODEL_CREDENTIAL_KEY: "ab".repeat(32), SHIBA_CUSTOM_API: "1" } as unknown as Env;
+    const employee = await createCustomAgent(bindings, "self-hosted", "api-clerk", { name: "API clerk", instructions: "Use the shop API." });
+    const api = await createCustomApi(bindings, { orgId: "self-hosted", actorId: "owner@example.test", name: "Shop",
+      baseUrl: "https://shop.example.com/api", authScheme: "bearer", credential: "tok_live_secret",
+      operations: [{ key: "close_order", method: "POST", pathTemplate: "/orders/{id}/close", description: "Close an order", paramsSchema: {} }] });
+    const toolName = api.operations[0]!.toolName;
+    const contextA = appSession("owner@example.test", employee.id);
+    const tools = createEmployeeRunTools(bindings, () => employee.id, () => contextA, () => "self-hosted", () => "owner@example.test",
+      undefined, () => resolveAppToolsEmployeeContext(bindings, contextA));
+    const lazyCall = tools.tool_call as unknown as { execute: (input: { name: string; args: Record<string, unknown> }, options: { toolCallId: string }) => Promise<Record<string, unknown>> };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ closed: true }));
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      const pending = await lazyCall.execute({ name: toolName, args: { id: "ord_7" } }, { toolCallId: "call-1" });
+      expect(pending).toMatchObject({ status: "pending_approval", request: { method: "POST", url: "https://shop.example.com/api/orders/ord_7/close" } });
+      expect(fetchImpl).not.toHaveBeenCalled();
+      const approvalId = String(pending.approvalId);
+
+      authState.dashboard = true;
+      const owner = { "CF-Access-Authenticated-User-Email": "owner@example.test" };
+      const listed = await handleEmployeeTools(new Request("https://x/api/employee-tools/approvals", { headers: owner }), bindings);
+      expect(await listed?.json()).toMatchObject({ approvals: [expect.objectContaining({ approvalId,
+        payload: expect.objectContaining({ kind: "custom_api_request", request: expect.objectContaining({ url: "https://shop.example.com/api/orders/ord_7/close" }) }) })] });
+      vi.mocked(resolveUserId).mockResolvedValueOnce("someone-else@example.test");
+      const hidden = await handleEmployeeTools(new Request("https://x/api/employee-tools/approvals", { headers: owner }), bindings);
+      expect(await hidden?.json()).toMatchObject({ approvals: [] });
+      const decide = (body: Record<string, unknown>) => handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", ...owner }, body: JSON.stringify({ employeeId: employee.id, ...body }),
+      }), bindings);
+      expect((await decide({ approved: true, alwaysApprove: true }))?.status).toBe(400);
+      expect(await (await decide({ approved: true }))?.json()).toMatchObject({ status: "approved" });
+      authState.dashboard = false;
+
+      expect(await lazyCall.execute({ name: toolName, args: { id: "ord_7" } }, { toolCallId: "call-2" })).toMatchObject({ status: "succeeded" });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(await lazyCall.execute({ name: toolName, args: { id: "ord_7" } }, { toolCallId: "call-3" })).toMatchObject({ status: "replayed" });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("reconsents expired unused writes while consumed and unknown receipts fence replay", async () => {

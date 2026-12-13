@@ -6,6 +6,8 @@
  * Signature verification itself lives in src/slack.ts (Agent 7); this
  * module only wires the command to the orchestrator.
  */
+import { chatCommandHelpText, parseChatCommand } from "@shiba/shared";
+import { chatCommandsEnabled } from "./chat-commands.js";
 import { orchestratorFor } from "./platform/do-resolver.js";
 import { seenDelivery } from "./automations-stub.js";
 import type { Env } from "./env.js";
@@ -245,6 +247,17 @@ export async function handleSlackCommand(
   }
   if (already) {
     return Response.json({ response_type: "ephemeral", text: "Already processed." });
+  }
+  // A slash command has no thread, so only help answers here; the thread
+  // commands point at the thread they control. None of them queues work.
+  const command = chatCommandsEnabled(env) ? parseChatCommand(params.get("text") ?? "", { slashArgument: true }) : null;
+  if (command) {
+    return Response.json({
+      response_type: "ephemeral",
+      text: command.name === "help"
+        ? chatCommandHelpText()
+        : `Send !${command.name} as a reply in the task's thread. It applies to that thread only.`,
+    });
   }
   let parsed: ParsedSlackCommand;
   try {

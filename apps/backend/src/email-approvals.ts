@@ -9,6 +9,7 @@
  * against `record.payload` alone — a queued draft is immutable by then
  * anyway, so the send path never re-reads it.
  */
+import { loadEmailAttachments, parseFrozenEmailAttachments } from "./email-attachments.js";
 import { orchestratorFor, orchestratorNameFor, type DoScope } from "./platform/do-resolver.js";
 import type { Env } from "./env.js";
 import { mailboxStub, registeredMailbox } from "./mailbox-do.js";
@@ -26,7 +27,7 @@ export interface EmailApprovalRequest {
   mailbox: string;
   /**
    * Frozen executor input: `{to_addr, subject, body_text, thread_id?,
-   * draft_id?, in_reply_to_email_id?}` for `email_send`,
+   * draft_id?, in_reply_to_email_id?, attachments?}` for `email_send`,
    * `{email_id, subject?, from_addr?}` for `email_delete`. The approve
    * path executes this payload exactly as written — never caller-
    * supplied at release time.
@@ -323,6 +324,13 @@ async function sendApprovedEmail(
   if (!env.SEND_EMAIL) {
     throw new Error("SEND_EMAIL binding is not configured — enable Email Sending.");
   }
+  // Attachments are part of the decision: load and digest-check every
+  // frozen file before the draft claim, so a changed file sends nothing.
+  const frozenAttachments = fields.attachments === undefined ? [] : parseFrozenEmailAttachments(fields.attachments);
+  if (frozenAttachments === null) {
+    throw new InputError("email approval payload carries malformed attachments.");
+  }
+  const attachments = await loadEmailAttachments(env, frozenAttachments);
   const draftId = typeof fields.draft_id === "string" ? fields.draft_id.trim() : "";
   if (draftId !== "") {
     // Claim the draft before anything reaches the wire: the `queued` →
@@ -349,6 +357,7 @@ async function sendApprovedEmail(
     subject,
     text: bodyText,
     ...(threading !== undefined ? { headers: threading.headers } : {}),
+    ...(attachments.length ? { attachments } : {}),
   });
   progress.transmitted = true;
   // Everything below is bookkeeping over a mail that already left: a

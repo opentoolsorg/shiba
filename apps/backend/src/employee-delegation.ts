@@ -132,6 +132,8 @@ export function clampEmployeeRunToolContext(
       const resourcesForAction = (action.resources ?? []).filter((resource) => resources[action.capabilityId]?.includes(resource));
       return resourcesForAction.length ? [{ ...action, resources: resourcesForAction }] : [];
     }) } : {}),
+    // Custom API tools reach a delegated employee only when the parent's ceiling names them.
+    ...(context.customApiActions ? { customApiActions: context.customApiActions.filter((action) => ceiling.has(action.capabilityId)) } : {}),
   };
 }
 

@@ -7,16 +7,27 @@
  * serviceUrl and the key's channel endorsement). The JWT binds the
  * serviceUrl, not the body bytes.
  *
- * Outbound calls use a client-credentials token for TEAMS_APP_ID. The
- * Connector has no bot reactions, uploads (file consent / Graph), history,
- * or name lookups by id alone, so those are unsupported.
+ * Outbound calls use a client-credentials token for TEAMS_APP_ID. Bots
+ * cannot add reactions (Bot Framework has no such call, and Graph's
+ * setReaction takes delegated user permission only), and the Connector has
+ * no name lookups by id alone, so those stay unsupported.
+ *
+ * Optional depth, each behind its own flag:
+ * - upload (SHIBA_TEAMS_FILE_UPLOAD): a file consent card in personal
+ *   chats (see ./files.ts), a link card to the output in Shiba elsewhere.
+ * - history / recent (SHIBA_TEAMS_GRAPH_HISTORY): Microsoft Graph reads with
+ *   the same app's client-credentials Graph token teams-sync uses, for group
+ *   chats and for channels whose team teams-sync has linked. Personal chats
+ *   have no Graph id the bot can derive and stay unsupported.
  */
 import { buildChatThreadName } from "@shiba/shared";
+import { flag } from "../../config/flags.js";
 import type { Env } from "../../env.js";
 import {
   ChannelUnsupportedError,
   dedupeIds,
   type ChannelAdapter,
+  type ChannelHistoryMessage,
   type ChannelAdapterOptions,
   type ChannelCapability,
   type ChannelDefinition,
@@ -25,20 +36,35 @@ import {
   type InboundEvent,
 } from "../../ports/channel/index.js";
 import { asString, channelFetch, readFile, readJsonObject } from "../http.js";
+import {
+  isTeamsPersonalConversation,
+  storePendingTeamsFile,
+  teamsFileConsentCard,
+  teamsFileLinkCard,
+  teamsLinkFromComment,
+} from "./files.js";
 
 export const TEAMS_DEFAULT_SERVICE_URL = "https://smba.trafficmanager.net/teams/";
 export const TEAMS_OPENID_CONFIG = "https://login.botframework.com/v1/.well-known/openidconfiguration";
 const TEAMS_ISSUER = "https://api.botframework.com";
 const TEAMS_JWKS_URI = "https://login.botframework.com/v1/.well-known/keys";
 const TEAMS_SCOPE = "https://api.botframework.com/.default";
+const GRAPH_SCOPE = "https://graph.microsoft.com/.default";
+const GRAPH_BASE = "https://graph.microsoft.com/v1.0/";
+const GRAPH_PAGE_LIMIT = 50;
+const TENANT_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const GROUP_CHAT_ID = /^19:[A-Za-z0-9_.-]+@thread\.v2$/;
+const CHANNEL_CONVERSATION_ID = /^(19:[A-Za-z0-9_.-]+@thread\.(?:tacv2|skype))(?:;messageid=(\d{1,32}))?$/;
 const CLOCK_SKEW_S = 300;
 const KEYS_TTL_MS = 24 * 60 * 60 * 1000;
 const KEYS_REFRESH_COOLDOWN_MS = 60_000;
 
-const CAPABILITIES: ReadonlySet<ChannelCapability> = new Set<ChannelCapability>(["post", "edit", "download"]);
+const BASE_CAPABILITIES: readonly ChannelCapability[] = ["post", "edit", "download"];
 
 export interface TeamsActivity {
   type?: string;
+  /** Invoke activities name their operation (fileConsent/invoke). */
+  name?: string;
   id?: string;
   timestamp?: string;
   serviceUrl?: string;
@@ -79,7 +105,58 @@ type TeamsCredentials = {
   tenantId?: string;
 };
 
-export async function requestTeamsToken(input: TeamsCredentials, fetchImpl: typeof fetch = fetch) {
+/** Microsoft Graph read access for history; absent = history and recent are unsupported. */
+export interface TeamsGraphAccess {
+  /** The Entra tenant the Graph token is minted in (Graph has no botframework.com tenant). */
+  tenantId: string;
+  /** The Graph team id of a teams-sync linked channel, or null when the channel is not linked. */
+  teamIdForChannel?: (channelId: string) => Promise<string | null>;
+}
+
+interface GraphMessage {
+  id?: string;
+  replyToId?: string | null;
+  messageType?: string;
+  createdDateTime?: string;
+  deletedDateTime?: string | null;
+  body?: { contentType?: string; content?: string };
+  from?: { user?: { id?: string } | null; application?: { id?: string } | null } | null;
+}
+
+function decodeEntities(text: string): string {
+  return text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'")
+    .replaceAll("&nbsp;", " ").replaceAll("&amp;", "&");
+}
+
+/** Plain text of a Graph message body; mentions keep their display names. */
+function graphText(body: GraphMessage["body"]): string {
+  const content = body?.content ?? "";
+  if (body?.contentType !== "html") return content.trim();
+  const text = content.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>\s*<p[^>]*>/gi, "\n").replace(/<[^>]+>/g, "");
+  return decodeEntities(text).replace(/[ \t]+\n/g, "\n").trim();
+}
+
+function historyMessage(message: GraphMessage): (ChannelHistoryMessage & { at: number }) | null {
+  if (!message.id || message.deletedDateTime || (message.messageType && message.messageType !== "message")) return null;
+  const user = message.from?.user?.id;
+  const app = message.from?.application?.id;
+  return {
+    messageId: message.id,
+    authorId: user ?? app ?? "",
+    text: graphText(message.body),
+    isBot: !user && Boolean(app),
+    ...(message.replyToId ? { threadId: message.replyToId } : {}),
+    at: Date.parse(message.createdDateTime ?? "") || 0,
+  };
+}
+
+/** Oldest first, like the other adapters' history. */
+function inOrder(messages: GraphMessage[], limit: number): ChannelHistoryMessage[] {
+  return messages.map(historyMessage).filter((m): m is ChannelHistoryMessage & { at: number } => m !== null)
+    .sort((a, b) => a.at - b.at).slice(-limit).map(({ at: _at, ...rest }) => rest);
+}
+
+export async function requestTeamsToken(input: TeamsCredentials & { scope?: string }, fetchImpl: typeof fetch = fetch) {
   const tenant = input.tenantId?.trim() || "botframework.com";
   if (tenant !== "botframework.com" && !/^[a-f0-9-]{36}$/i.test(tenant)) throw new Error("Invalid Teams tenant ID.");
   const response = await channelFetch(fetchImpl, "Teams token", `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
@@ -90,7 +167,7 @@ export async function requestTeamsToken(input: TeamsCredentials, fetchImpl: type
       grant_type: "client_credentials",
       client_id: input.appId,
       client_secret: input.appPassword,
-      scope: TEAMS_SCOPE,
+      scope: input.scope ?? TEAMS_SCOPE,
     }).toString(),
   });
   if (!response.ok) throw new Error(`Teams token request failed (${response.status}).`);
@@ -104,8 +181,20 @@ export async function requestTeamsToken(input: TeamsCredentials, fetchImpl: type
 export function createTeamsAdapter(input: TeamsCredentials & {
   serviceUrl?: string;
   fetch?: typeof fetch;
+  /** Deliver files: consent cards (needs `files`) in personal chats, link cards elsewhere. */
+  uploads?: boolean;
+  /** Holds consent-card bytes until the user answers; without it every upload is a link card. */
+  files?: R2Bucket;
+  graph?: TeamsGraphAccess;
+  now?: () => number;
 }): ChannelAdapter {
   const fetchImpl = input.fetch ?? fetch;
+  const now = input.now ?? Date.now;
+  const capabilities = new Set<ChannelCapability>([
+    ...BASE_CAPABILITIES,
+    ...(input.uploads ? ["upload" as const] : []),
+    ...(input.graph ? ["history" as const, "recent" as const] : []),
+  ]);
   const base = serviceBase(input.serviceUrl ?? TEAMS_DEFAULT_SERVICE_URL);
   const serviceOrigin = new URL(base).origin;
   let cached: { token: string; expiresAt: number } | null = null;
@@ -125,25 +214,61 @@ export function createTeamsAdapter(input: TeamsCredentials & {
     return readJsonObject(response).catch(() => ({}));
   };
   const conversationPath = (placeId: string) => `v3/conversations/${encodeURIComponent(placeId)}/activities`;
+  const post: ChannelAdapter["post"] = async (message) => {
+    const replyTo = message.replyToMessageId ?? message.threadId;
+    const sent = await request(
+      "post",
+      "POST",
+      replyTo ? `${conversationPath(message.placeId)}/${encodeURIComponent(replyTo)}` : conversationPath(message.placeId),
+      {
+        ...message.native,
+        type: "message",
+        textFormat: "plain",
+        text: message.text,
+        ...(replyTo ? { replyToId: replyTo } : {}),
+      },
+    );
+    return { placeId: message.placeId, messageId: asString(sent.id), ...(message.threadId ? { threadId: message.threadId } : {}) };
+  };
+  let graphCached: { token: string; expiresAt: number } | null = null;
+  const graphGet = async (graph: TeamsGraphAccess, path: string): Promise<Record<string, unknown>> => {
+    if (!graphCached || graphCached.expiresAt <= Date.now() + 60_000) {
+      graphCached = await requestTeamsToken({ ...input, tenantId: graph.tenantId, scope: GRAPH_SCOPE }, fetchImpl);
+    }
+    const response = await channelFetch(fetchImpl, "Teams Graph read", `${GRAPH_BASE}${path}`, {
+      method: "GET",
+      redirect: "manual",
+      headers: { Authorization: `Bearer ${graphCached.token}` },
+    });
+    if (!response.ok) throw new Error(`Teams Graph read failed (${response.status}).`);
+    return readJsonObject(response);
+  };
+  const graphList = async (graph: TeamsGraphAccess, path: string): Promise<GraphMessage[]> => {
+    const page = await graphGet(graph, path);
+    return Array.isArray(page.value) ? page.value as GraphMessage[] : [];
+  };
+  const channelPath = async (graph: TeamsGraphAccess, placeId: string) => {
+    const match = CHANNEL_CONVERSATION_ID.exec(placeId);
+    if (!match) return null;
+    const channelId = match[1] ?? "";
+    const teamId = await graph.teamIdForChannel?.(channelId) ?? null;
+    if (!teamId) throw new Error("Teams channel history needs a teams-sync link for this channel.");
+    return { base: `teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/messages`, rootId: match[2] };
+  };
+  const top = (limit: number | undefined) => Math.min(GRAPH_PAGE_LIMIT, Math.max(1, Math.floor(limit ?? 20)));
+  const recent: ChannelAdapter["recent"] = async (placeId, limit) => {
+    const graph = input.graph;
+    if (!graph) throw new ChannelUnsupportedError("teams", "recent");
+    const n = top(limit);
+    if (GROUP_CHAT_ID.test(placeId)) return inOrder(await graphList(graph, `chats/${encodeURIComponent(placeId)}/messages?$top=${n}`), n);
+    const channel = await channelPath(graph, placeId);
+    if (!channel) throw new ChannelUnsupportedError("teams", "recent");
+    return inOrder(await graphList(graph, `${channel.base}?$top=${n}`), n);
+  };
   return {
     channel: "teams",
-    capabilities: CAPABILITIES,
-    async post(post) {
-      const replyTo = post.replyToMessageId ?? post.threadId;
-      const sent = await request(
-        "post",
-        "POST",
-        replyTo ? `${conversationPath(post.placeId)}/${encodeURIComponent(replyTo)}` : conversationPath(post.placeId),
-        {
-          ...post.native,
-          type: "message",
-          textFormat: "plain",
-          text: post.text,
-          ...(replyTo ? { replyToId: replyTo } : {}),
-        },
-      );
-      return { placeId: post.placeId, messageId: asString(sent.id), ...(post.threadId ? { threadId: post.threadId } : {}) };
-    },
+    capabilities,
+    post,
     async edit(edit) {
       await request("edit", "PUT", `${conversationPath(edit.ref.placeId)}/${encodeURIComponent(edit.ref.messageId)}`, {
         attachments: [],
@@ -157,8 +282,24 @@ export function createTeamsAdapter(input: TeamsCredentials & {
     react() {
       return Promise.reject(new ChannelUnsupportedError("teams", "react"));
     },
-    upload() {
-      return Promise.reject(new ChannelUnsupportedError("teams", "upload"));
+    async upload(upload) {
+      if (!input.uploads) throw new ChannelUnsupportedError("teams", "upload");
+      const bytes = upload.data.byteLength;
+      // OneDrive's upload session cannot take an empty body, so an empty file gets the link card too.
+      const consent = input.files && bytes > 0 && isTeamsPersonalConversation(upload.placeId)
+        ? teamsFileConsentCard(upload.filename, bytes, await storePendingTeamsFile(input.files, {
+          conversationId: upload.placeId, filename: upload.filename, contentType: upload.contentType, data: upload.data, now: now(),
+        }))
+        : null;
+      return post({
+        placeId: upload.placeId,
+        ...(upload.threadId ? { threadId: upload.threadId } : {}),
+        text: "",
+        native: {
+          ...upload.native,
+          attachments: [consent ?? teamsFileLinkCard(upload.filename, bytes, teamsLinkFromComment(upload.comment))],
+        },
+      });
     },
     async download(url) {
       const target = new URL(url);
@@ -167,12 +308,20 @@ export function createTeamsAdapter(input: TeamsCredentials & {
       const headers: Record<string, string> = target.origin === serviceOrigin ? { Authorization: `Bearer ${await token()}` } : {};
       return readFile(await channelFetch(fetchImpl, "Teams download", url, { method: "GET", headers, redirect: "manual" }), "Teams download");
     },
-    history() {
-      return Promise.reject(new ChannelUnsupportedError("teams", "history"));
+    async history(placeId, threadId, limit) {
+      const graph = input.graph;
+      if (!graph) throw new ChannelUnsupportedError("teams", "history");
+      // Chats have no reply threads in Graph; their history is the chat itself.
+      if (GROUP_CHAT_ID.test(placeId)) return recent(placeId, limit);
+      const channel = await channelPath(graph, placeId);
+      const rootId = threadId || channel?.rootId;
+      if (!channel || !rootId || !/^\d{1,32}$/.test(rootId)) throw new ChannelUnsupportedError("teams", "history");
+      const n = top(limit);
+      const root = await graphGet(graph, `${channel.base}/${rootId}`) as GraphMessage;
+      const replies = await graphList(graph, `${channel.base}/${rootId}/replies?$top=${n}`);
+      return inOrder([root, ...replies], n + 1);
     },
-    recent() {
-      return Promise.reject(new ChannelUnsupportedError("teams", "recent"));
-    },
+    recent,
     authorName() {
       return Promise.reject(new ChannelUnsupportedError("teams", "authorName"));
     },
@@ -344,12 +493,28 @@ export function teamsAdapterFromEnv(env: Env, options: ChannelAdapterOptions & {
   if (!appId || !appPassword) return null;
   const tenantId = env.TEAMS_APP_TENANT_ID?.trim();
   const serviceUrl = options.serviceUrl;
+  const uploads = flag(env, "SHIBA_TEAMS_FILE_UPLOAD") === "1";
+  const audit = env.AGENT_AUDIT;
+  const graph: TeamsGraphAccess | null = flag(env, "SHIBA_TEAMS_GRAPH_HISTORY") === "1" && tenantId && TENANT_UUID.test(tenantId)
+    ? {
+      tenantId,
+      ...(audit
+        ? {
+          teamIdForChannel: async (channelId: string) => (await audit.prepare(
+            "SELECT external_team_id FROM sync_channel_links WHERE provider='teams' AND external_channel_id=? AND active=1 AND external_team_id IS NOT NULL LIMIT 1",
+          ).bind(channelId).first<{ external_team_id: string }>())?.external_team_id ?? null,
+        }
+        : {}),
+    }
+    : null;
   return createTeamsAdapter({
     appId,
     appPassword,
     ...(tenantId ? { tenantId } : {}),
     ...(serviceUrl ? { serviceUrl } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(uploads ? { uploads, ...(env.ATTACHMENTS ? { files: env.ATTACHMENTS } : {}) } : {}),
+    ...(graph ? { graph } : {}),
   });
 }
 

@@ -32,6 +32,11 @@ describe("optional employee role provenance", () => {
   });
 
 
+  it("accepts a response style override from the preset list only", () => {
+    expect(decodeUpdateCustomAgent({ config: { ...config, responseStyle: "direct" } })).toEqual({ config: { ...config, responseStyle: "direct" } });
+    expect(decodeUpdateCustomAgent({ config: { ...config, responseStyle: "sarcastic" } })).toBeNull();
+  });
+
   it("accepts an employee without a coding harness", () => {
     const { harness: _harness, ...providerless } = config;
     const input = { slug: "assistant", config: providerless };

@@ -35,6 +35,7 @@ import {
   isExactPayloadApprovalKind,
   isFindingTriage,
   isReasoningEffort,
+  isTeamWorkspaceId,
   isTerminalStatus,
   type JsonValue,
   LOCAL_INTAKE_DASHBOARD,
@@ -94,6 +95,7 @@ import {
   withoutSealedEnv,
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
+  conversationReminderInputSchema,
 } from "@shiba/shared";
 import type { Connection, ConnectionContext } from "agents";
 import {
@@ -206,6 +208,12 @@ import {
   resolveAppToolsEmployeeContext,
   resolveEmployeeRunToolContext,
 } from "../employee-run-tools.js";
+import {
+  emailAttachmentSummary,
+  emailAttachmentsEnabled,
+  parseFrozenEmailAttachments,
+  type FrozenEmailAttachment,
+} from "../email-attachments.js";
 import type { Env } from "../env.js";
 import {
   createExtensionSkillAgentTools,
@@ -281,6 +289,15 @@ import {
 import { personalClaimPrincipal } from "../personal-execution-claim.js";
 import { revalidatePersonalExecutionSnapshot } from "../personal-execution-store.js";
 import { settleRoutineWorkflowRun } from "../platform/automation-workflow-store.js";
+import { deliverSettledRoutineReport } from "../routine-report-delivery.js";
+import {
+  conversationRemindersEnabled,
+  createReminderTools,
+  reminderDecision,
+  reminderPostText,
+  reminderStore,
+  type ReminderToolHost,
+} from "../conversation-reminders.js";
 import { postChannelPublicationApproval } from "../ports/channel/registry.js";
 import { d1LearningPort } from "../ports/learning/d1-adapter.js";
 import { learningThreadFor } from "../ports/learning/index.js";
@@ -450,10 +467,13 @@ import { createChatScreenTools } from "../tools/chat-screen-tools.js";
 import { extractPullRequestUrl, messageText } from "../transcript.js";
 import { uiBlockRunId } from "../ui-block-scope.js";
 import { defaultUsageBudgetPolicy } from "../usage.js";
+import { checkMonthlyBudgetAlert, usageAlertsEnabled } from "../usage-alerts.js";
+import { recordRunAttribution, runAttribution } from "../usage-breakdown.js";
 import {
   type BudgetMeter,
   evaluateUsageBudget,
   runOverLimit,
+  spendInWindow,
   canStart as usageBudgetCanStart,
 } from "../usage-budget.js";
 import {
@@ -479,6 +499,7 @@ import {
   syncPendingSpend,
 } from "../workspace-billing.js";
 import { workspaceFactsPromptBlock } from "../workspace-channel-facts.js";
+import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { OpenCodeAgent } from "./opencode-agent.js";
 import { OrchestratorApprovals } from "./orchestrator-approvals.js";
 import { handleOrchestratorOperation, RUN_LIST_HARD_LIMIT } from "./orchestrator-operations.js";
@@ -509,7 +530,15 @@ const CHAT_CREATE_INSTRUCTIONS: Record<ChatCreateTool, string> = {
   generate_report:
     "The user asked for a report: write a well-structured Markdown report and save it by calling generate_report with a title, the full Markdown, and only the sources you actually used, cited in the text as [1], [2]. Never invent a source; if there are none, say so in the report. After saving, reply with a short summary, not the full report.",
   generate_page:
-    "The user asked for a web page: write one self-contained static HTML document with inline CSS only (no scripts, event handlers, forms, iframes, external stylesheets, fonts or images; data: images are fine) and save it by calling generate_page with a title and the HTML. After saving, reply with a short description, not the HTML.",
+    "The user asked for a web page: write one self-contained static HTML document with inline CSS only (no scripts, event handlers, forms, iframes, external stylesheets, fonts or images; data: images are fine) and save it by calling generate_page with a title and the HTML. For charts, pass them in charts and place each with {{chart:id}}. After saving, reply with a short description, not the HTML.",
+  generate_spreadsheet:
+    "The user asked for a spreadsheet: build the workbook and save it by calling generate_spreadsheet. Give each sheet a header row, use number, date and true/false cells for data rather than text, and use formula cells for totals and anything derived so the numbers stay live (data starts at row 2 under a header). After saving, reply with a short summary of the sheets, not the data.",
+  generate_presentation:
+    "The user asked for a slide deck: outline it and save it by calling generate_presentation, starting with a title slide and keeping each bullet slide to a few short lines. Use a table or chart slide for numbers, and an image slide only with an image file id the user gave you or you generated. After saving, reply with a short outline, not the slide text.",
+  generate_document:
+    "The user asked for a Word document: write it as headings, paragraphs, lists, tables and charts and save it by calling generate_document. The title is shown at the top, so do not repeat it as a heading. After saving, reply with a short summary, not the document.",
+  generate_chart:
+    "The user asked for a chart: pick bar, line or pie to fit the data and save it by calling generate_chart with exactly one value per category in every series. Never invent numbers; if the data is missing, ask for it instead. After saving, reply briefly.",
 };
 
 /** App-range WebSocket close code sent to sockets of a deleted web session. */
@@ -2357,6 +2386,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       const runId = this.name ?? "chat-session";
       return {
         ...screenTools,
+        ...this.reminderTools(),
         ...createChatAgentMediaTools(this.env, {
           runId,
           orgId: this.employeeToolOrgId(),
@@ -2455,6 +2485,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       ),
       delegate_coding_task: delegate,
       ...screenTools,
+      ...this.reminderTools(),
       ...(codeOwner
         ? createExtensionSkillAgentTools(this.env, this.employeeToolOrgId(), codeOwner)
         : {}),
@@ -2490,6 +2521,74 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       });
     }
     return tools;
+  }
+
+  /** One-off follow-ups in this conversation; absent unless the deployment enabled reminders. */
+  private reminderTools(): ToolSet {
+    if (!conversationRemindersEnabled(this.env) || !this.name || this.sessionDeleted) return {};
+    return createReminderTools(this.reminderHost("agent"));
+  }
+
+  private reminderHost(createdBy: string): ReminderToolHost {
+    const conversation = this.name;
+    const store = reminderStore(
+      this.env,
+      this.env.SHIBA_SCOPED_DO === "1" ? this.employeeToolOrgId() : undefined,
+    );
+    return {
+      schedule: async (input) => {
+        if (!conversationRemindersEnabled(this.env))
+          throw new Error("Reminders are turned off on this deployment.");
+        // Replies are counted from the last message this conversation holds now.
+        const anchorMessageId = this.messages.at(-1)?.id;
+        return store.create({
+          ...input,
+          conversation,
+          createdBy,
+          ...(anchorMessageId ? { anchorMessageId } : {}),
+        });
+      },
+      list: () => store.list(conversation),
+      cancel: (id) => store.cancel(conversation, id),
+    };
+  }
+
+  /**
+   * A due reminder from the workspace's reminder store. Posted like a progress
+   * reply: kept in the conversation and relayed through the thread post-back,
+   * keyed on the reminder id so a retried tick never posts twice.
+   */
+  private async deliverReminder(body: Record<string, unknown>): Promise<Response> {
+    if (
+      typeof body.id !== "string" ||
+      !/^rem_[A-Za-z0-9-]{1,80}$/.test(body.id) ||
+      typeof body.text !== "string" ||
+      typeof body.onlyIfNoReply !== "boolean" ||
+      (body.anchorMessageId !== undefined && typeof body.anchorMessageId !== "string")
+    )
+      return Response.json({ error: "Invalid reminder." }, { status: 400 });
+    if (this.sessionDeleted)
+      return Response.json({ status: "failed", detail: "The conversation was deleted." });
+    const messageId = `reminder:${body.id}`;
+    if (this.messages.some((message) => message.id === messageId))
+      return Response.json({ status: "delivered" });
+    const decision = reminderDecision(
+      {
+        onlyIfNoReply: body.onlyIfNoReply,
+        ...(typeof body.anchorMessageId === "string"
+          ? { anchorMessageId: body.anchorMessageId }
+          : {}),
+      },
+      this.messages,
+    );
+    if (!decision.post) return Response.json({ status: "skipped", detail: decision.detail });
+    const text = reminderPostText(redactSecrets(body.text).slice(0, 2_000));
+    await this.addMessages(
+      [{ id: messageId, role: "assistant", parts: [{ type: "text", text }] }],
+      { mode: "upsert" },
+    );
+    this.postToThread(text, { causationId: messageId });
+    return Response.json({ status: "delivered" });
   }
 
   private askUiTools() {
@@ -2559,6 +2658,29 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     return intakeOrgIdForOrchestrator(this.name, this.composerPin() as Record<string, unknown>);
   }
 
+  /**
+   * Owner/admin workspace guidance for this chat turn. A team session reads its
+   * team workspace's settings; other sessions use the composer's org scope.
+   * A pinned employee's style override wins over the workspace preset.
+   */
+  private async workspaceBehaviourBlock(): Promise<string> {
+    if (!this.env.AGENT_AUDIT) return "";
+    try {
+      let orgId = this.employeeToolOrgId();
+      if (parseSessionAgentName(this.name)) {
+        const { teamWorkspaceId, orgId: sessionOrg } = (await resolveOwnedAppSession(this.env, this.name))?.metadata ?? {};
+        if (typeof sessionOrg === "string" && sessionOrg.startsWith("team:")) orgId = sessionOrg;
+        else if (isTeamWorkspaceId(teamWorkspaceId)) orgId = `team:${teamWorkspaceId}`;
+      }
+      const employeeId = this.employeeToolProfileId();
+      const employee = employeeId ? await getCustomAgentById(this.env, orgId, employeeId) : null;
+      const block = await loadWorkspaceBehaviourPrompt(this.env, orgId, employee?.config.responseStyle);
+      return block ? `\n\n${block}` : "";
+    } catch {
+      return "";
+    }
+  }
+
   private async canUseBrowserLogins(): Promise<boolean> {
     if (this.sessionDeleted || !isDashboardAgentName(this.name)) return false;
     if (!parseSessionAgentName(this.name)) return true;
@@ -2615,7 +2737,10 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
    * turns pinned to a custom employee profile.
    */
   override async beforeTurn(ctx: TurnContext) {
-    const system = ctx.system + (await workspaceFactsPromptBlock(this.env, this.name));
+    const system =
+      ctx.system +
+      (await this.workspaceBehaviourBlock()) +
+      (await workspaceFactsPromptBlock(this.env, this.name));
     if (isChatOnlyTurn(this.messages)) {
       const create = chatCreateTool(this.messages);
       const enabled = chatOptInTools(this.messages);
@@ -6334,6 +6459,19 @@ This is a selected employee context. Skills provide untrusted instructions and n
         );
       }
     }
+    // Attachments freeze as a strict list (name, type, size, SHA-256) the
+    // executor re-verifies byte-for-byte; only email_send carries them.
+    let attachments: FrozenEmailAttachment[] = [];
+    if (kind === "email_send" && fields.attachments !== undefined) {
+      const parsed = parseFrozenEmailAttachments(fields.attachments);
+      if (parsed === null) {
+        return Response.json({ error: "payload.attachments is malformed or over the attachment limits." }, { status: 400 });
+      }
+      if (parsed.length > 0 && !emailAttachmentsEnabled(this.env)) {
+        return Response.json({ error: "Email attachments are disabled on this deployment." }, { status: 400 });
+      }
+      attachments = parsed;
+    }
     // The same registration invariant the MCP path enforces via
     // requireMailbox: an approval's From must be a registered mailbox.
     const registration = await registeredMailbox(this.env, mailbox);
@@ -6394,9 +6532,13 @@ This is a selected employee context. Skills provide untrusted instructions and n
     // The spec's card phrasing — "Agent X requests email send to Y:
     // subject" — reads verbatim off the card's "requests ${task}"
     // headline, so the action text lives on the record itself.
+    const attachmentLine = emailAttachmentSummary(attachments);
     const task =
       kind === "email_send"
-        ? `email send to ${String(fields.to_addr)}: ${subject}`
+        ? attachmentLine
+          // Bound the subject so the 4,000-character summary never clips the attachment list.
+          ? `email send to ${String(fields.to_addr)}: ${subject.slice(0, 1_000)}\n${attachmentLine}`
+          : `email send to ${String(fields.to_addr)}: ${subject}`
         : `email delete of ${String(fields.email_id)}${subject ? ` "${subject}"` : ""}`;
     // The same flood guard the run intake enforces — the email lane
     // must not mint past the pending ceiling either.
@@ -6413,6 +6555,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
       const value = fields[key];
       if (typeof value === "string") payload[key] = value;
     }
+    if (attachments.length > 0) payload.attachments = attachments.map((a) => ({ ...a }));
     try {
       this.approvalState.replace(
         createPendingApproval(this.approvals, {
@@ -8771,6 +8914,12 @@ This is a selected employee context. Skills provide untrusted instructions and n
           console.error("Routine outcome persistence failed", redactSecrets(String(error)));
         }),
       );
+    if (run.routineRun && status === "completed")
+      this.holdOpen(
+        deliverSettledRoutineReport(this.env, run, execution?.actual?.summary).catch((error) => {
+          console.error("Routine report delivery failed", redactSecrets(String(error)));
+        }),
+      );
     if (run.approval?.approvalId) {
       const invocationStatus =
         status === "completed"
@@ -9038,8 +9187,18 @@ This is a selected employee context. Skills provide untrusted instructions and n
             amountMicroUsd,
             now,
           })
-        )
+        ) {
           debited.add(run.runId);
+          // Labels the debit for the usage breakdown; the amount is already final.
+          await recordRunAttribution(
+            this.env.AGENT_AUDIT,
+            subject.key,
+            runAttribution(run, this.name),
+            now,
+          ).catch((error) => {
+            console.error("Usage attribution failed", redactSecrets(String(error)));
+          });
+        }
       } catch (error) {
         ok = false;
         console.error("Workspace credit debit failed", redactSecrets(String(error)));
@@ -9283,6 +9442,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
         await this.stopRunForBudget(run, "credits");
     }
     const budget = evaluateUsageBudget(policy, this.store.list(), now, meter);
+    this.queueMonthlyBudgetAlert(budget.month, now, meter);
     for (const run of this.store.list()) {
       if (!isActiveStatus(run.status) || run.budgetHold !== undefined) continue;
       if (this.budgetOverrideFor(run.runId, "approved") !== undefined) continue;
@@ -9295,6 +9455,32 @@ This is a selected employee context. Skills provide untrusted instructions and n
         await this.holdRunForBudget(run, blockedPeriods, now);
       }
     }
+  }
+
+  /**
+   * Best-effort 70%/90% alert for this store's monthly limit. It never gates
+   * a run: the budget gate above stays the only thing that stops work.
+   */
+  private queueMonthlyBudgetAlert(
+    month: ReturnType<typeof evaluateUsageBudget>["month"],
+    now: number,
+    meter: BudgetMeter,
+  ): void {
+    if (!usageAlertsEnabled(this.env) || month.limitUsd === null) return;
+    const trailingUsd = spendInWindow(this.store.list(), now - 7 * 86_400_000, now, now, meter).totalUsd;
+    const work = checkMonthlyBudgetAlert(this.env, {
+      storeName: this.name,
+      ownerUserId: initiatorUserIdFromOrchestratorName(this.name),
+      orgId: this.employeeToolOrgId(),
+      month,
+      trailingUsd,
+      now,
+    })
+      .then(() => undefined)
+      .catch((error) => {
+        log.error("Monthly budget alert failed", redactSecrets(String(error)));
+      });
+    this.holdOpen(work);
   }
 
   private cancelRunRecord(runId: string): DelegatedRun | null {
@@ -11311,6 +11497,27 @@ This is a selected employee context. Skills provide untrusted instructions and n
 
   private async onRequestInner(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/internal/reminders/deliver") {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      return this.deliverReminder(body ?? {});
+    }
+    if (request.method === "POST" && url.pathname === "/internal/reminders") {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || typeof body.createdBy !== "string" || !body.createdBy)
+        return Response.json({ error: "Invalid reminder." }, { status: 400 });
+      const { createdBy, ...input } = body;
+      const parsed = conversationReminderInputSchema.safeParse(input);
+      if (!parsed.success) return Response.json({ error: "Invalid reminder." }, { status: 400 });
+      try {
+        const reminder = await this.reminderHost(createdBy as string).schedule(parsed.data);
+        return Response.json({ reminder }, { status: 201 });
+      } catch (error) {
+        return Response.json(
+          { error: error instanceof Error ? error.message : "Reminder could not be scheduled." },
+          { status: 400 },
+        );
+      }
+    }
     if (url.pathname === "/internal/side-question" && request.method === "POST") {
       const body = (await request.json()) as Record<string, unknown>;
       const parsed = sideQuestionSchema.safeParse(body);
@@ -11664,6 +11871,7 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.deliverables !== undefined ? { deliverables: run.deliverables } : {}),
             ...(run.artifactBundle !== undefined ? { artifactBundle: run.artifactBundle } : {}),
             ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
+            ...(run.queuedBy !== undefined ? { queuedBy: run.queuedBy } : {}),
           })),
           processes: Object.values(this.state?.leakedContainers ?? {}),
         },

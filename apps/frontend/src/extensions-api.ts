@@ -10,6 +10,10 @@ export interface WorkspaceConnector {
   provider: WorkspaceConnectorProvider;
   scope: ExtensionScope;
   identityLabel?: string | null;
+  /** The owner's name for this account, such as "work Gmail". */
+  nickname?: string | null;
+  /** The owner's default account for this app. */
+  isDefault?: boolean;
   archivedAt?: number;
 }
 
@@ -232,6 +236,25 @@ export const extensionsApi = {
         if (!existing) throw new Error("Connector not found");
         const updated = { ...existing, scope };
         saveConnectorsStore(store.map((c) => (c.id === id ? updated : c)));
+        return { connector: updated };
+      },
+    );
+  },
+
+  /** Name an account or make it the default for its app. Only the owner can. */
+  labelConnector(id: string, input: { nickname?: string | null; isDefault?: true }): Promise<{ connector: WorkspaceConnector }> {
+    return requestJson<{ connector: WorkspaceConnector }>(
+      `${connectorsBase}/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      () => {
+        const store = getConnectorsStore();
+        const existing = store.find((c) => c.id === id);
+        if (!existing) throw new Error("Connector not found");
+        const updated = { ...existing, ...input };
+        saveConnectorsStore(store.map((c) => {
+          if (c.id === id) return updated;
+          return input.isDefault && c.providerKey === existing.providerKey ? { ...c, isDefault: false } : c;
+        }));
         return { connector: updated };
       },
     );

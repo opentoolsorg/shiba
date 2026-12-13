@@ -144,14 +144,16 @@ export function createTelegramAdapter(input: {
   };
 }
 
-interface TelegramUser { id?: number; username?: string; first_name?: string; is_bot?: boolean }
-interface TelegramMessage {
+export interface TelegramUser { id?: number; username?: string; first_name?: string; is_bot?: boolean }
+export interface TelegramMessage {
   message_id?: number;
   message_thread_id?: number;
   chat?: { id?: number; type?: string };
   from?: TelegramUser;
   text?: string;
   entities?: Array<{ type?: string; offset?: number; length?: number; user?: TelegramUser }>;
+  /** The message this one answers; only its author is read. */
+  reply_to_message?: { from?: TelegramUser };
 }
 
 export function telegramDisplayName(user: { username?: string; first_name?: string; id?: number } | undefined): string {

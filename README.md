@@ -110,10 +110,12 @@ A model response is not completion. Shiba records the plan, authority, runtime, 
 | --- | --- | --- |
 | Slack | `/shiba`, `@shiba`, signed events and interactions, approval cards, thread continuity, progress and outcome replies, optional result files, and room mirroring. | No P3 live workspace verification is claimed. |
 | Discord | `/shiba`, signed interactions, approval buttons, channel progress and outcome replies. | Narrower continuation, file delivery, and room integration behavior than Slack. |
-| Microsoft Teams | Mention or direct-message intake, signed Bot Framework activities, Adaptive Card approval, and outcome replies. | No publication approval in Teams. Reactions, history, uploads, and lookups are limited by the current adapter. |
+| Microsoft Teams | Mention or direct-message intake, signed Bot Framework activities, Adaptive Card approval, and outcome replies. Optional result files (consent card in one-to-one chats, sign-in link card elsewhere) and Graph history for group chats and linked channels. | No publication approval in Teams. Bots cannot add reactions; one-to-one chat history and name lookups are unsupported. |
+| Telegram | `/shiba` commands, and optionally plain messages in private chats or when the bot is mentioned or replied to in a group, with approval buttons, progress, outcome replies and result files. | The Bot API has no message history, so Shiba cannot read earlier chat messages. |
+| Email | Mailbox and per-employee intake with approval in the dashboard or Slack; approval-gated outbound mail, optionally with Shiba file attachments listed on the approval. | Email can never approve. Intake ignores inbound attachments. |
 | Dashboard | Full workspace, employees, approvals, runs, artifacts, integrations, automations, credits, and review surfaces. | Live end-to-end cloud execution remains unverified. |
 
-Detailed setup lives in [Slack](apps/web/src/content/docs/docs/slack.mdx), [Discord](apps/web/src/content/docs/docs/discord.mdx), and [Microsoft Teams setup](apps/web/src/content/docs/docs/teams-setup.md).
+Detailed setup lives in [Slack](apps/web/src/content/docs/docs/slack.mdx), [Discord](apps/web/src/content/docs/docs/discord.mdx), [Microsoft Teams setup](apps/web/src/content/docs/docs/teams-setup.md), [Telegram setup](apps/web/src/content/docs/docs/telegram-setup.md), and [Email](apps/web/src/content/docs/docs/email.md).
 
 ## Workspace credits
 

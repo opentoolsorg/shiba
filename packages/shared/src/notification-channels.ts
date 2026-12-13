@@ -2,7 +2,13 @@ import { z } from "zod";
 
 /** Notification fanout contracts. APNs/FCM/Expo are reserved channel ids; only webpush, slack and email have Worker adapters now. */
 
-export const notificationEventKindSchema = z.enum(["approval-needed", "run-finished", "question"]);
+export const notificationEventKindSchema = z.enum([
+  "approval-needed",
+  "run-finished",
+  "question",
+  "usage-alert",
+  "check-in",
+]);
 export type NotificationEventKind = z.infer<typeof notificationEventKindSchema>;
 
 export const notificationChannelIdSchema = z.enum([

@@ -27,6 +27,7 @@ import { ReasonNetworkSetup } from "./ReasonNetworkSetup";
 import type { IntegrationBindingInputs } from "../integration-connection-bindings";
 import { SkillsView } from "./SkillsView";
 import { ExtensionMcpServersView } from "./ExtensionMcpServersView";
+import { CustomApisView } from "./CustomApisView";
 import { WorkspaceConnectorsPanel } from "./WorkspaceConnectorsPanel";
 import { MainCard, type Scope } from "./ui/ContextPanel";
 import { ViewHeader } from "./ui/ViewChrome";
@@ -159,7 +160,7 @@ function linearChip(linear: SetupStatus["linear"] | undefined, loading: boolean)
   return <ToneChip tone="neutral" label="Not set up" />;
 }
 
-type IntegrationTab = "marketplace" | "skills" | "mcp" | "connectors" | "logins" | "templates" | "plugins" | "memory";
+type IntegrationTab = "marketplace" | "skills" | "mcp" | "apis" | "connectors" | "logins" | "templates" | "plugins" | "memory";
 
 interface IntegrationsViewProps {
   onNavigate?: (view: AppNavView) => void;
@@ -254,6 +255,7 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
   const [showCombinedSlack, setShowCombinedSlack] = useState(false);
   const [showStripeSlack, setShowStripeSlack] = useState(false);
   const [showBrowserLogins, setShowBrowserLogins] = useState(false);
+  const [showCustomApis, setShowCustomApis] = useState(false);
   return <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-4">
     <WorkspaceCapabilityMarketplace workspaceId={props.workspaceId} onNavigate={props.onNavigate} />
     <section className="space-y-3 px-4 pt-4">
@@ -261,6 +263,12 @@ function WorkspaceIntegrationSettings(props: IntegrationsViewProps & { workspace
         {showBrowserLogins ? "Close browser logins" : "Browser logins"}
       </button>
       {showBrowserLogins ? <BrowserLoginVault workspaceId={props.workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole} /> : null}
+    </section>
+    <section className="space-y-3 px-4">
+      <button type="button" aria-expanded={showCustomApis} className="min-h-11 border border-(--line) bg-(--card) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => setShowCustomApis((shown) => !shown)}>
+        {showCustomApis ? "Close custom APIs" : "Custom APIs"}
+      </button>
+      {showCustomApis ? <CustomApisView workspaceId={props.workspaceId} /> : null}
     </section>
     <IntegrationsSetupCard workspaceId={props.workspaceId} />
     <section className="px-4">
@@ -368,6 +376,7 @@ function PersonalIntegrationsView({
       const val = params.get("integration") || params.get("view") || params.get("tab");
       if (val === "skills") return "skills";
       if (val === "mcp" || val === "mcps") return "mcp";
+      if (val === "apis" || val === "custom-apis") return "apis";
       if (val === "connectors" || val === "integrations") return "connectors";
       if (val === "logins") return "logins";
       if (val === "templates") return "templates";
@@ -734,6 +743,7 @@ function PersonalIntegrationsView({
     plugins: { crumb: "Plugins", title: "Static plugin packages", copy: "Paste Hermes, OpenClaw, Grok, or ChatGPT-style declarative manifests. Shiba translates metadata into a reviewed employee bundle; package code never runs." },
     skills: { crumb: "Skills", title: "Skills", copy: "Review the instructions and saved procedures available to your agents." },
     mcp: { crumb: "MCP Servers", title: "MCP servers", copy: "Review configured MCP servers and their available tools." },
+    apis: { crumb: "Custom APIs", title: "Custom APIs", copy: "Register any REST API, turn its operations into employee tools, and choose Ask, Auto or Off for each one." },
     connectors: { crumb: "Connectors", title: "Connect your workspace", copy: "Connect apps, review their tools, then decide which agents may use them." },
     logins: { crumb: "Saved logins", title: "Saved logins", copy: "Review browser login vault entries available to approved employee work." },
     memory: { crumb: "Memory", title: "Memory sources", copy: "Memory is built into Shiba, inspectable, editable, and forgettable. Add facts and private sources in Memory; they are not third-party plugin packages." },
@@ -824,7 +834,7 @@ function PersonalIntegrationsView({
         ) : null}
         {activeTab !== "marketplace" ? <Tabs className="flex min-h-0 flex-1 flex-col" value={activeTab} onValueChange={(next) => { if (next) selectTab(next as typeof activeTab); }}>
           <TabsList aria-label="Integration category" className="shrink-0 gap-1 overflow-x-auto bg-(--panel) px-4 lg:px-8">
-            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
+            {([['templates', 'Templates'], ['plugins', 'Plugins'], ['skills', 'Skills'], ['mcp', 'MCP servers'], ['apis', 'Custom APIs'], ['connectors', 'Connectors'], ['memory', 'Memory'], ['logins', 'Saved logins']] as const).map(([id, label]) => (
               <TabsTab key={id} value={id} className="min-h-11 shrink-0 px-3 text-xs font-semibold data-selected:text-(--text-link)">
                 {label}
               </TabsTab>
@@ -890,7 +900,7 @@ function PersonalIntegrationsView({
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 lg:px-8">
             <BrowserLoginVault key={actorId ?? "personal"} />
           </div>
-        ) : activeTab === "skills" ? <SkillsView embedded scope={scope} /> : activeTab === "mcp" ? <ExtensionMcpServersView scope={scope} /> : showCapabilityCatalog ? (
+        ) : activeTab === "skills" ? <SkillsView embedded scope={scope} /> : activeTab === "mcp" ? <ExtensionMcpServersView scope={scope} /> : activeTab === "apis" ? <CustomApisView /> : showCapabilityCatalog ? (
         <div className="min-h-0 flex-1">
           {providersError ? <p className="border-b border-(--border-1) px-4 py-2 text-xs text-(--warning-fg)" role="status">{providersError} Provider state may be stale. Retry refresh before relying on the last displayed state.</p> : null}
           {toolDirectoryError ? <p className="border-b border-(--border-1) px-4 py-2 text-xs text-(--warning-fg)" role="status">{toolDirectoryError} MCP schemas are withheld from the dashboard directory.</p> : null}

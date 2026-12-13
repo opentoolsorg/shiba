@@ -4,6 +4,7 @@ import type { SlackEventCallbackBody } from "../src/slack-events.js";
 import { escapeMrkdwn } from "../src/slack-approval.js";
 import { createCustomAgent } from "../src/custom-agents-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+import { runsOrchestrator } from "./helpers/runs-orchestrator.js";
 
 const REPO = "https://github.com/owner/repo";
 const THREAD = "slack:T1:C1:1758217392.000100";
@@ -606,5 +607,83 @@ describe("explicit Slack ephemeral workspace intake", () => {
     const card = JSON.stringify(postMessage.mock.calls[0]?.[0].blocks);
     expect(card).toContain("Workspace research-1");
     expect(card).not.toContain("publish a pull request");
+  });
+});
+
+describe("Slack chat commands", () => {
+  function commandEnv(overrides: Record<string, unknown> = {}) {
+    return env({ AGENT_AUDIT: customAgentD1().database, SHIBA_CHAT_COMMANDS: "1", SLACK_APPROVERS: "U1", ...overrides });
+  }
+
+  it("stops the thread's active run for an approver and queues nothing", async () => {
+    const { stub, cancelled } = runsOrchestrator([{ runId: "r1", status: "running" }]);
+    const queueRun = vi.fn<QueueRun>();
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    await handleSlackEvent(mention({ text: "<@U0> !stop" }), commandEnv(), {
+      queueRun, postMessage, threadOrchestrator: async () => stub,
+    });
+    expect(cancelled).toEqual(["r1"]);
+    expect(queueRun).not.toHaveBeenCalled();
+    expect(postMessage.mock.calls[0]?.[0]).toMatchObject({ threadTs: "1758217392.000100", text: "Stopped the run in this thread." });
+  });
+
+  it("refuses !stop from someone outside SLACK_APPROVERS", async () => {
+    const { stub, cancelled } = runsOrchestrator([{ runId: "r1", status: "running" }]);
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    await handleSlackEvent(mention({ user: "U2", text: "<@U0> !stop" }), commandEnv(), {
+      postMessage, threadOrchestrator: async () => stub,
+    });
+    expect(cancelled).toEqual([]);
+    expect(postMessage.mock.calls[0]?.[0].text).toMatch(/approver list/);
+  });
+
+  it("drops the plain message copy of a mentioned command", async () => {
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    const bufferMessage = vi.fn(async () => ({ buffered: true }));
+    await handleSlackEvent({
+      ...mention({ type: "message", thread_ts: "1758217392.000100", ts: "1758217393.000200", text: "<@U0> !mute" }),
+      authorizations: [{ is_bot: true, user_id: "U0" }],
+    }, commandEnv(), { postMessage, bufferMessage });
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(bufferMessage).not.toHaveBeenCalled();
+  });
+
+  it("ignores unmentioned follow-ups in a muted thread", async () => {
+    const environment = commandEnv();
+    await handleSlackEvent(mention({ type: "message", thread_ts: "1758217392.000100", ts: "1758217393.000200", text: "!mute" }), environment, {
+      postMessage: async () => {},
+    });
+    const bufferMessage = vi.fn(async () => ({ buffered: true }));
+    await handleSlackEvent(mention({ type: "message", thread_ts: "1758217392.000100", ts: "1758217394.000300", text: "and the edge cases" }), environment, {
+      bufferMessage, postMessage: async () => {},
+    });
+    expect(bufferMessage).not.toHaveBeenCalled();
+  });
+
+  it("mutes the thread of a message that gets a chequered-flag reaction", async () => {
+    const environment = commandEnv();
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    await handleSlackEvent({
+      type: "event_callback", event_id: "EvR", team_id: "T1",
+      event: { type: "reaction_added", user: "U2", reaction: "checkered_flag", item: { type: "message", channel: "C1", ts: "1758217393.000200" } },
+    }, environment, { postMessage, resolveMessageThread: async () => "1758217392.000100" });
+    expect(postMessage.mock.calls[0]?.[0]).toMatchObject({ threadTs: "1758217392.000100", text: expect.stringMatching(/^Muted/) });
+    const bufferMessage = vi.fn(async () => ({ buffered: true }));
+    await handleSlackEvent(mention({ type: "message", thread_ts: "1758217392.000100", ts: "1758217394.000300", text: "more" }), environment, {
+      bufferMessage, postMessage: async () => {},
+    });
+    expect(bufferMessage).not.toHaveBeenCalled();
+  });
+
+  it("freezes a !deep tier into the next approval once", async () => {
+    const environment = commandEnv();
+    await handleSlackEvent(mention({ text: "<@U0> !deep" }), environment, { postMessage: async () => {} });
+    const queueRun = vi.fn<QueueRun>(async () => ({ approvalId: "appr_1" }));
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    await handleSlackEvent(mention({ event_id: "Ev2" }), environment, { queueRun, postMessage, fetchThread: async () => [] });
+    expect(queueRun.mock.calls[0]?.[0]).toMatchObject({ reasoningEffort: "high" });
+    expect(JSON.stringify(postMessage.mock.calls[0]?.[0].blocks)).toContain("Reasoning effort");
+    await handleSlackEvent(mention(), environment, { queueRun, postMessage, fetchThread: async () => [] });
+    expect(queueRun.mock.calls[1]?.[0]).not.toHaveProperty("reasoningEffort");
   });
 });

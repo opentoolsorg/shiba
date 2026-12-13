@@ -1,4 +1,4 @@
-import { BookOpen, Download, FileText, Maximize2, PanelsTopLeft, X } from "lucide-react";
+import { BarChart3, BookOpen, Download, FileSpreadsheet, FileText, Maximize2, PanelsTopLeft, Presentation, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { MarkdownPreview } from "./TaskDetailSections";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/Dialog";
@@ -118,5 +118,59 @@ export function GeneratedDocumentCard({ kind, output }: { kind: GeneratedDocumen
     <h3 className="wrap-break-word text-base font-semibold text-(--fg)">{artifact.title}</h3>
     {!report && <PagePreview artifact={artifact} />}
     <DocumentActions document={artifact} />
+  </article>;
+}
+
+/** Office files and charts generated in Chat: downloadable, with an image preview for charts only. */
+export type GeneratedFileKind = "spreadsheet" | "presentation" | "document" | "chart";
+
+const GENERATED_FILES: Record<GeneratedFileKind, { label: string; mime: string; extension: string; Icon: typeof FileText }> = {
+  spreadsheet: { label: "Spreadsheet", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", extension: "xlsx", Icon: FileSpreadsheet },
+  presentation: { label: "Slide deck", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", extension: "pptx", Icon: Presentation },
+  document: { label: "Word document", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", extension: "docx", Icon: FileText },
+  chart: { label: "Chart", mime: "image/svg+xml", extension: "svg", Icon: BarChart3 },
+};
+
+export const GENERATED_FILE_TOOLS: Record<string, GeneratedFileKind> = {
+  generate_spreadsheet: "spreadsheet", generate_presentation: "presentation", generate_document: "document", generate_chart: "chart",
+};
+
+export function generatedFileKind(value: unknown): GeneratedFileKind | null {
+  return typeof value === "string" && Object.hasOwn(GENERATED_FILES, value) ? value as GeneratedFileKind : null;
+}
+
+/** True when a listed file's mime type is the one its generated kind is saved as. */
+export function isGeneratedFileMime(kind: GeneratedFileKind, mime: unknown): boolean {
+  return GENERATED_FILES[kind].mime === mime;
+}
+
+export function generatedFileLabel(kind: GeneratedFileKind): string {
+  return GENERATED_FILES[kind].label;
+}
+
+export function GeneratedFileIcon({ kind, size }: { kind: GeneratedFileKind; size: number }) {
+  const { Icon } = GENERATED_FILES[kind];
+  return <Icon aria-hidden="true" size={size} className="text-(--muted-foreground-2)" />;
+}
+
+export function GeneratedFileCard({ kind, output }: { kind: GeneratedFileKind; output: unknown }) {
+  if (!output || typeof output !== "object") return null;
+  const result = output as Record<string, unknown>;
+  if (result.ok === false && typeof result.error === "string") return <p className="wrap-break-word text-sm text-(--destructive)">{result.error}</p>;
+  const format = GENERATED_FILES[kind];
+  if (result.ok !== true || result.kind !== kind || result.mime !== format.mime || !isDocumentArtifactId(result.artifactId) ||
+      typeof result.title !== "string" || !result.title.trim() || !isCount(result.bytes)) return null;
+  const href = `/api/files/${result.artifactId}/download`;
+  const count = kind === "spreadsheet" && isCount(result.sheets) ? `${result.sheets} ${result.sheets === 1 ? "sheet" : "sheets"}`
+    : kind === "presentation" && isCount(result.slides) ? `${result.slides} ${result.slides === 1 ? "slide" : "slides"}` : null;
+  return <article className="flex min-w-0 w-full max-w-2xl flex-col gap-3 border border-(--border-1) bg-(--card) p-4">
+    <div className="flex items-center gap-2 text-xs text-(--muted-foreground-2)">
+      <format.Icon aria-hidden="true" size={16} />
+      <span>{format.label}</span>
+      {count && <span className="border-l border-(--border-1) pl-2">{count}</span>}
+    </div>
+    <h3 className="wrap-break-word text-base font-semibold text-(--fg)">{result.title}</h3>
+    {kind === "chart" && <img src={href} alt={result.title} loading="lazy" className="max-h-[60dvh] w-full bg-white object-contain" />}
+    <a className={`${action} self-start`} download={`${result.title}.${format.extension}`} href={href}><Download aria-hidden="true" size={14} />Download .{format.extension}</a>
   </article>;
 }

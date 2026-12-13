@@ -39,6 +39,25 @@ describe("Outputs gallery", () => {
     expect(preview.getAttribute("sandbox")).toBe("");
   });
 
+  it("lists generated spreadsheets, decks, Word documents and charts with downloads from their file ids", async () => {
+    const office = (letter: string, documentKind: string, mime: string, title: string) => ({ ...report, id: `file_${letter.repeat(24)}`, documentKind, mime, title, downloadPath: "/not-a-file" });
+    const files = [
+      office("1", "spreadsheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Budget.xlsx"),
+      office("2", "presentation", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "Deck.pptx"),
+      office("3", "document", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Memo.docx"),
+      office("4", "chart", "image/svg+xml", "Mix.svg"),
+      office("5", "chart", "text/html", "Forged.svg"),
+    ];
+    api(files);
+    render(<OutputsView />);
+    fireEvent.click(screen.getByRole("button", { name: "Documents" }));
+    for (const label of ["Spreadsheet", "Slide deck", "Word document", "Chart"]) expect(await screen.findByText(label)).toBeTruthy();
+    expect(screen.getByText("Document unavailable")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /Download/i }).map((a) => a.getAttribute("href"))).toEqual(files.slice(0, 4).map((file) => `/api/files/${file.id}/download`));
+    expect(screen.getByAltText("Mix.svg").getAttribute("src")).toBe(`/api/files/${files[3]!.id}/download`);
+    expect(screen.queryByAltText("Forged.svg")).toBeNull();
+  });
+
   it("does not use an invalid document's download path as a link or a media preview", async () => {
     api([
       { ...report, id: "file_invalid" },

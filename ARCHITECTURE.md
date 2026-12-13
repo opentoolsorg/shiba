@@ -81,6 +81,14 @@ carry the owning dashboard session where one exists. Source-read failures set
 item caps set `truncated`, so partial coverage is never represented as an
 unqualified all-clear.
 
+Proactive check-ins (`SHIBA_CHECKINS`, `notifications/checkins*.ts`) are a
+read-only digest over the same sources: the `checkins.tick` scheduled job finds
+members whose chosen slot is due in their own time zone, claims the slot in
+`checkin_deliveries` (one send per slot), reads approvals they can decide, runs,
+tasks, today's schedules and owner/admin credit state, builds text without a
+model call, and delivers through `workspace_notifications` plus the existing
+notification outbox. Empty digests send nothing; nothing approves or starts work.
+
 ## Architectural spine
 
 ```text

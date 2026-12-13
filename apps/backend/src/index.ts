@@ -130,6 +130,15 @@ export default {
       const response = await withRequestTiming(request, async () => {
     env = withTimingDatabase(env);
     try {
+      // The optional pages host serves hosted page files and nothing else:
+      // no dashboard, API, session or identity handling ever runs there.
+      if (env.PAGES_HOST) {
+        const pages = await import("./pages/hosted-pages-serve.js");
+        if (pages.isPagesHostRequest(request, env)) {
+          recordRoute("pagesHost");
+          return await pages.servePagesHost(request, env);
+        }
+      }
       // A one-purpose Worker capability, verified before any identity or D1 lookup.
       // No dashboard, model or Durable Object execution authority is inherited.
       const capabilityResponse = await dispatchRoutes(

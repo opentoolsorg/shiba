@@ -6,6 +6,7 @@ import { generateVideo, videoCapability, videoInputSchema } from "./video-gen.js
 import { generateImage } from "./image-gen.js";
 import { imageInputSchema } from "./image-models.js";
 import { pageInputSchema, reportInputSchema, saveGeneratedDocument } from "./document-gen.js";
+import { chartInputSchema, presentationInputSchema, saveOfficeFile, spreadsheetInputSchema, wordDocumentInputSchema } from "./office-gen.js";
 import { WEB_SEARCH_DESCRIPTION, runWebSearch, webSearchConfigured, webSearchInputSchema, webSearchQueries } from "./web-search.js";
 import { DEFAULT_WEB_SEARCH_BUDGET, incrementToolUsage } from "./tool-usage-store.js";
 import { selectorRequiresSubmitApproval } from "./browser-url.js";
@@ -197,9 +198,31 @@ export function createChatAgentMediaTools(env: Env, ctx: ChatAgentToolsContext):
         execute: async (input) => saveGeneratedDocument(env, "report", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
       }),
       generate_page: tool({
-        description: "Save a self-contained static HTML page you wrote (inline CSS only, no scripts or remote resources) as a private file the user can preview and download.",
+        description: "Save a self-contained static HTML page you wrote (inline CSS only, no scripts or remote resources) as a private file the user can preview and download. " +
+          "To include bar, line or pie charts, list them in charts and put {{chart:id}} where each belongs; they are drawn as inline SVG.",
         inputSchema: pageInputSchema,
         execute: async (input) => saveGeneratedDocument(env, "page", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
+      }),
+      generate_spreadsheet: tool({
+        description: "Save an Excel workbook (.xlsx) as a private file the user can download. Each sheet has an optional header row (styled and frozen, so data starts at row 2), " +
+          "rows of typed cells, and per-column number formats and widths. Use {\"formula\":\"SUM(B2:B9)\"} for live formulas with A1 references; Excel computes them on open.",
+        inputSchema: spreadsheetInputSchema,
+        execute: async (input) => saveOfficeFile(env, "spreadsheet", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
+      }),
+      generate_presentation: tool({
+        description: "Save a 16:9 PowerPoint deck (.pptx) as a private file the user can download. Slides are title, bullets, image (an existing PNG or JPEG file id), table, or chart (an editable native chart).",
+        inputSchema: presentationInputSchema,
+        execute: async (input) => saveOfficeFile(env, "presentation", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
+      }),
+      generate_document: tool({
+        description: "Save a Word document (.docx) as a private file the user can download, built from headings, paragraphs, bulleted or numbered lists, tables, editable charts, images (existing PNG or JPEG file ids) and page breaks.",
+        inputSchema: wordDocumentInputSchema,
+        execute: async (input) => saveOfficeFile(env, "document", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
+      }),
+      generate_chart: tool({
+        description: "Save a bar, line or pie chart drawn from your data as an SVG image file the user can view and download.",
+        inputSchema: chartInputSchema,
+        execute: async (input) => saveOfficeFile(env, "chart", input, { runId, userId, workspaceId: orgId.replace(/^team:/, "") }),
       }),
     } : {}),
   };

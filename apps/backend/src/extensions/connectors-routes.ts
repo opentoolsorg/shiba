@@ -15,10 +15,12 @@ import {
   archiveWorkspaceConnector,
   createWorkspaceConnector,
   listWorkspaceConnectors,
+  normalizeConnectorNickname,
   removeWorkspaceConnector,
   resolveConnectorWorkspaceId,
   restoreWorkspaceConnector,
   syncPersonalConnectorsFromProvider,
+  updateConnectorLabels,
 } from "./connectors-store.js";
 
 const BASE = "/api/v1/extensions/connectors";
@@ -64,6 +66,8 @@ function toApiConnector(row: Awaited<ReturnType<typeof listWorkspaceConnectors>>
     providerKey: row.providerKey,
     scope: row.scope,
     identityLabel: row.identityLabel ?? null,
+    nickname: row.nickname ?? null,
+    isDefault: row.isDefault === true,
     ...(row.archivedAt !== undefined ? { archivedAt: row.archivedAt } : {}),
   };
 }
@@ -220,7 +224,23 @@ export async function handleExtensionConnectors(ctx: V1Context): Promise<Respons
     return result.ok ? Response.json({ ok: true }) : mutationFailure(result);
   }
   if (!action && ctx.request.method === "PATCH") {
-    return Response.json({ error: "Use workspace app consent to share connectors with the workspace." }, { status: 409 });
+    const body = await jsonBody(ctx.request);
+    if (!body) return badRequest("A JSON object is required.");
+    if (body.scope !== undefined) {
+      return Response.json({ error: "Use workspace app consent to share connectors with the workspace." }, { status: 409 });
+    }
+    const keys = Object.keys(body);
+    if (!keys.length || keys.some((key) => key !== "nickname" && key !== "isDefault")) return badRequest("Only nickname and isDefault can change.");
+    const nickname = body.nickname === undefined ? undefined : normalizeConnectorNickname(body.nickname);
+    if (body.nickname !== undefined && nickname === undefined) {
+      return badRequest("A nickname has 1 to 40 letters, digits, spaces or . _ - ' ( ) and starts with a letter or digit.");
+    }
+    if (body.isDefault !== undefined && body.isDefault !== true) return badRequest("isDefault can only be set to true; choose another account as default instead.");
+    const result = await updateConnectorLabels(ctx.env, registryWorkspaceId, userId, id, {
+      ...(nickname !== undefined ? { nickname } : {}),
+      ...(body.isDefault === true ? { isDefault: true } : {}),
+    });
+    return result.ok ? Response.json({ ok: true }) : mutationFailure(result);
   }
 
   return Response.json({ error: "Method not allowed." }, { status: 405 });

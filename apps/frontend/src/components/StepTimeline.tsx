@@ -19,7 +19,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties }
 import { Check, ChevronRight, Copy, LoaderCircle, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { ApprovalCard } from "./ApprovalCard";
 import { RetainedDraftCard } from "./RetainedDraftCard";
-import { GeneratedDocumentCard, GeneratedImageCard } from "./GeneratedDocumentCard";
+import { GENERATED_FILE_TOOLS, GeneratedDocumentCard, GeneratedFileCard, GeneratedImageCard } from "./GeneratedDocumentCard";
 import { SearchSourcesCard, searchSources } from "./SearchSourcesCard";
 import { generatedVideoSource, VideoArtifactPlayer } from "./VideoArtifactPlayer";
 import { ShibaMark } from "./ShibaMark";
@@ -173,7 +173,7 @@ interface RunProblem {
   outcome: "failed" | "rejected";
 }
 
-const DELIVERABLE_TOOLS = new Set(["generate_report", "generate_page", "generate_image", "generate_video", "employee_retain_draft"]);
+const DELIVERABLE_TOOLS = new Set(["generate_report", "generate_page", "generate_image", "generate_video", "employee_retain_draft", ...Object.keys(GENERATED_FILE_TOOLS)]);
 
 function isDeliverablePart(part: ToolPart): boolean {
   if (!isToolUIPart(part) || getToolPartState(part) !== "complete") return false;
@@ -581,7 +581,8 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
             const documentKind = state === "complete" && (tool === "generate_report" || tool === "generate_page")
               ? tool === "generate_report" ? "report" : "page" : null;
             const generatedImage = state === "complete" && tool === "generate_image";
-            const output = documentKind || generatedImage ? null : renderToolOutput(part);
+            const fileKind = state === "complete" && Object.hasOwn(GENERATED_FILE_TOOLS, tool) ? GENERATED_FILE_TOOLS[tool]! : null;
+            const output = documentKind || generatedImage || fileKind ? null : renderToolOutput(part);
             const lookupOutput = state === "complete" && searchSources(tool, getToolOutput(part))
               ? getToolOutput(part) : null;
             const callId = getToolCallId(part);
@@ -623,7 +624,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                     {rejected ? "Rejected" : state}
                   </span>
                 </div>
-                {documentKind ? <GeneratedDocumentCard kind={documentKind} output={getToolOutput(part)} /> : generatedImage ? <GeneratedImageCard output={getToolOutput(part)} prompt={(getToolInput(part) as { prompt?: unknown } | undefined)?.prompt} /> : videoSource ? <VideoArtifactPlayer src={videoSource} /> : retainedDraft ? <RetainedDraftCard output={retainedDraft} /> : lookupOutput ? <SearchSourcesCard tool={tool} output={lookupOutput} /> : output !== null && output !== "" ? (
+                {documentKind ? <GeneratedDocumentCard kind={documentKind} output={getToolOutput(part)} /> : fileKind ? <GeneratedFileCard kind={fileKind} output={getToolOutput(part)} /> : generatedImage ? <GeneratedImageCard output={getToolOutput(part)} prompt={(getToolInput(part) as { prompt?: unknown } | undefined)?.prompt} /> : videoSource ? <VideoArtifactPlayer src={videoSource} /> : retainedDraft ? <RetainedDraftCard output={retainedDraft} /> : lookupOutput ? <SearchSourcesCard tool={tool} output={lookupOutput} /> : output !== null && output !== "" ? (
                   <details className="max-w-[92%] md:max-w-[85%] group">
                     <summary className="cursor-pointer text-[12px] font-mono text-(--muted-foreground-2) hover:text-(--fg) transition-colors select-none">
                       Output

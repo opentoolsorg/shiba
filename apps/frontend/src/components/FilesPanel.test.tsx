@@ -6,7 +6,7 @@ import { FilesPanel } from "./FilesPanel";
 afterEach(cleanup);
 
 describe("FilesPanel", () => {
-  it("renders the four rows, marks the active one, and reports selection", () => {
+  it("renders the five rows, marks the active one, and reports selection", () => {
     const onSelect = vi.fn();
     render(<FilesPanel scope="personal" onScopeChange={vi.fn()} active="notes" onSelect={onSelect} />);
 
@@ -14,6 +14,7 @@ describe("FilesPanel", () => {
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Files",
       "Notes",
+      "Pages",
       "Projects",
       "Outputs",
     ]);

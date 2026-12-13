@@ -42,7 +42,19 @@ export interface Env {
   /** Optional isolated offline desktop namespace; absent means unavailable. */
   ComputerSession?: DurableObjectNamespace<import("./computer-session.js").ComputerSession>;
   SHIBA_SHARED_COMPUTER?: string;
+  /** Default-off delivery of completed routine reports outside the dashboard. */
+  SHIBA_ROUTINE_DELIVERY?: string;
+  /** Default-off one-off reminders posted back into a conversation. */
+  SHIBA_CONVERSATION_REMINDERS?: string;
   SHIBA_SHARED_COMPUTER_IMAGE?: string;
+  /** Default-off hosted pages (`/api/pages`, `publish_page`, `/p/` serving). */
+  SHIBA_HOSTED_PAGES?: string;
+  /**
+   * Optional hostname (no scheme) that serves hosted pages instead of the
+   * dashboard host. Route it to this Worker without Cloudflare Access; the
+   * Worker serves only page files there. Empty = pages share the dashboard host.
+   */
+  PAGES_HOST?: string;
   /** Default-off bounded standing reads through an operator-pinned service. */
   FOUNDER_AUTOMATIC_READS_ENABLED?: string;
   /** Separate opt-in native-owner restricted Stripe read lane. */
@@ -259,11 +271,17 @@ export interface Env {
   SHIBA_TEAM_MODEL_SESSIONS?: string;
   /** Server-derived collaboration agent realtime presence. Exactly "1" enables; default off. */
   SHIBA_AGENT_PRESENCE_V2?: string;
+  /** In-chat control commands (!stop, !fast, !deep, !mute, !unmute, !help) in channel intakes. Exactly "1" enables; default off. */
+  SHIBA_CHAT_COMMANDS?: string;
+  /** Connect links posted in chat when a run needs an app account. Exactly "1" enables; default off. */
+  SHIBA_CONNECT_FROM_CHAT?: string;
   /**
    * Pending-approvals candidate index: "off" (default) | "shadow" | "on".
    * "on" is treated exactly like "shadow"; /api/approvals never serves from the index.
    */
   SHIBA_APPROVAL_INDEX?: string;
+  /** Proactive check-ins and the weekly digest: "1" lets the job tick send them. Default off. */
+  SHIBA_CHECKINS?: string;
   /** Exact supported Workers AI model; changes invalidate prior funding grants. */
   SHIBA_TEAM_MODEL_MODEL?: string;
   /** Reason Network local companion dispatch is explicitly disabled unless set to "1". */
@@ -350,6 +368,14 @@ export interface Env {
   WEBPUSH_VAPID_SUBJECT?: string;
   /** Set to "0" to disable automatically attaching outputs to source chat threads. */
   SHIBA_CHANNEL_OUTPUT_DELIVERY?: string;
+  /** "1" accepts free-text Telegram task requests (private chats, addressed group messages). */
+  SHIBA_TELEGRAM_FREE_TEXT?: string;
+  /** "1" delivers run output files into Teams conversations. */
+  SHIBA_TEAMS_FILE_UPLOAD?: string;
+  /** "1" lets the Teams adapter read history through Microsoft Graph. */
+  SHIBA_TEAMS_GRAPH_HISTORY?: string;
+  /** "1" lets approved outbound email carry frozen workspace file attachments. */
+  SHIBA_EMAIL_ATTACHMENTS?: string;
   /** Managed installations are opt-in; credentials stay in encrypted Worker storage. */
   SLACK_INSTALLATIONS_ENABLED?: string;
   /** Explicit operator opt-in for separately consented private coworker notices. */
@@ -714,8 +740,16 @@ export interface Env {
   WEB_SEARCH_PROVIDER?: string;
   /** Video generation is disabled unless explicitly enabled. */
   SHIBA_VIDEO_GENERATION?: string;
+  /** Exactly "1" sends 70%/90% credit and monthly budget alerts to owners and admins. */
+  SHIBA_USAGE_ALERTS?: string;
+  /** Custom REST API integrations; "1" enables them (default off). */
+  SHIBA_CUSTOM_API?: string;
   /** Explicit opt-in backend; uses the signed-in owner’s personal Google key. */
   SHIBA_VIDEO_BACKEND?: string;
+  /** "1" enables the operator-configured remote skills catalog; the built-in catalog is always on. */
+  SHIBA_SKILLS_MARKETPLACE?: string;
+  /** Public https JSON index for the remote skills catalog. */
+  SHIBA_SKILLS_CATALOG_URL?: string;
   /** Speech synthesis provider for `/api/voice/speak`; empty or `none` disables the lane. */
   TTS_PROVIDER?: string;
 

@@ -53,6 +53,7 @@ describe("completed run delivery", () => {
     ["slack", "slack:T123:C456:1710000000.000100", "C456", "1710000000.000100"],
     ["discord", "discord:456", "456", undefined],
     ["telegram", "telegram:-100456:7", "-100456", "7"],
+    ["teams", "teams:task-abc", "teams:task-abc", undefined],
   ] as const)("uploads captured bytes and records the %s thread receipt exactly once", async (channel, origin, placeId, threadId) => {
     const { env, resolve, adapter, objects } = fixture(channel);
     await Promise.all([

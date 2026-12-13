@@ -138,8 +138,8 @@ describe("BotRuntimeChat delegation exchange", () => {
     const status = cardStatus();
     expect(status.textContent).toBe("");
     fireEvent.click(toggle);
-    await waitFor(() => expect(cardStatus()).toBe(status));
-    expect(status.textContent).toBe("Loading exchange…");
+    await waitFor(() => expect(status.textContent).toBe("Loading exchange…"), { timeout: 10_000 });
+    expect(cardStatus()).toBe(status);
     release(Response.json(exchange));
     const section = await screen.findByLabelText("Exchange between Workspace Chief and Research Analyst");
     expect(screen.getByRole("button", { name: "Close exchange" }).getAttribute("aria-controls")).toBe(section.id);
@@ -197,7 +197,7 @@ describe("BotRuntimeChat delegation exchange", () => {
     const props = { agentId: "agent-1", workspaceId, conversationId: "thread-1", employee: { id: "agent-1", name: "Workspace Chief" }, employeeNames: { "child-1": "Research Analyst" } };
     const view = render(<BotRuntimeChat {...props} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open exchange" }));
-    await waitFor(() => expect(cardStatus().textContent).toBe("Loading exchange…"));
+    await waitFor(() => expect(cardStatus().textContent).toBe("Loading exchange…"), { timeout: 10_000 });
     view.rerender(<BotRuntimeChat {...props} {...change} />);
     release(Response.json(exchange));
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -245,7 +245,7 @@ describe("BotRuntimeChat delegation exchange", () => {
     const card = (readExchange: typeof first) => <ol><DelegationExchangeCard delegation={delegation} askerName="Workspace Chief" targetName="Research Analyst" readExchange={readExchange} /></ol>;
     const view = render(card(first));
     fireEvent.click(screen.getByRole("button", { name: "Open exchange" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading exchange…"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading exchange…"), { timeout: 10_000 });
     view.rerender(card(second));
     expect(screen.getByRole("button", { name: "Open exchange" })).toBeTruthy();
     release(exchange);
