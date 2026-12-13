@@ -6,13 +6,14 @@ import { type Scope } from "./ui/ContextPanel";
 
 export interface ExtensionMcpServersViewProps {
   scope?: Scope;
+  workspaceId?: string;
 }
 
 /**
  * ExtensionMcpServersView — MCP hub under More > Extensions.
  * Curated connections and external MCP registry; the host view supplies the card.
  */
-export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServersViewProps = {}): JSX.Element {
+export function ExtensionMcpServersView({ scope = "personal", workspaceId }: ExtensionMcpServersViewProps = {}): JSX.Element {
   const [revision, setRevision] = useState(0);
   const addFormRef = useRef<HTMLDivElement>(null);
 
@@ -83,10 +84,10 @@ export function ExtensionMcpServersView({ scope = "personal" }: ExtensionMcpServ
             </div>
           </section>
 
-          <CuratedMcpConnections onChanged={() => setRevision((value) => value + 1)} />
+          <CuratedMcpConnections workspaceId={workspaceId} onChanged={() => setRevision((value) => value + 1)} />
 
           <div ref={addFormRef}>
-            <ExternalMcpManagement key={revision} />
+            <ExternalMcpManagement key={`${revision}:${workspaceId ?? "personal"}`} workspaceId={workspaceId} />
           </div>
         </div>
       </div>

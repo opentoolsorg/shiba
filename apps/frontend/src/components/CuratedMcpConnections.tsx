@@ -17,12 +17,15 @@ type CatalogConnection = {
   endpoint: string;
 };
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(url: string, init?: RequestInit, workspaceId?: string): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (workspaceId) headers.set("X-Shiba-Workspace", workspaceId);
+  if (init?.body && !headers.has("content-type")) headers.set("content-type", "application/json");
   const response = await fetch(url, {
     credentials: "same-origin",
     cache: "no-store",
     ...init,
-    ...(init?.body ? { headers: { "content-type": "application/json", ...init.headers } } : {}),
+    headers,
   });
   const value = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(externalMcpErrorMessage(value.error, `Request failed (${response.status})`));
@@ -30,7 +33,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Connect curated vendor MCPs (OAuth or bearer fallback) from Integrations. */
-export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void }): JSX.Element {
+export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: () => void; workspaceId?: string }): JSX.Element {
   const changed = useRef(onChanged); changed.current = onChanged;
   const [connections, setConnections] = useState<CatalogConnection[]>([]);
   const [labels, setLabels] = useState<Record<string, string>>({});
@@ -43,11 +46,12 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
   const [oauthLinks, setOauthLinks] = useState<Record<string, string>>({});
 
   const vendors = CURATED_MCP_VENDORS.filter((vendor) => role === "all" || roleCapabilityRecommendations(role).mcpCatalogIds.includes(vendor.catalogId));
+  const scopedRequest = useCallback(<T,>(url: string, init?: RequestInit) => request<T>(url, init, workspaceId), [workspaceId]);
 
   const refresh = useCallback(async () => {
-    const body = await request<{ connections?: CatalogConnection[] }>("/api/v1/mcp/catalog-connections");
+    const body = await scopedRequest<{ connections?: CatalogConnection[] }>("/api/v1/mcp/catalog-connections");
     setConnections(Array.isArray(body.connections) ? body.connections : []);
-  }, []);
+  }, [scopedRequest]);
 
   useEffect(() => {
     void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
@@ -116,7 +120,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                     className="border border-(--border-1) px-2 py-0.5 font-mono text-[12px] hover:border-(--accent-border) disabled:opacity-50"
                     onClick={() =>
                       void run(`revoke-${connection.id}`, async () => {
-                        await request(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
+                        await scopedRequest(`/api/v1/mcp/servers/${connection.id}/revoke`, { method: "POST", body: "{}" });
                       }, "Connection revoked.")
                     }
                   >
@@ -204,7 +208,7 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                     if (target.protocol !== "https:" || target.username || target.password || target.hash) throw new Error("OAuth returned an unsafe redirect URL.");
                     setOauthLinks((current) => ({ ...current, [vendor.catalogId]: target.href }));
                     } catch (cause) {
-                      await request(`/api/v1/mcp/servers/${created.server.id}`, { method: "DELETE" }).catch(() => {});
+                      await scopedRequest(`/api/v1/mcp/servers/${created.server.id}`, { method: "DELETE" }).catch(() => {});
                       throw cause;
                     }
                   },
@@ -237,15 +241,15 @@ export function CuratedMcpConnections({ onChanged }: { onChanged?: () => void })
                         credentialRef: null,
                       }),
                     });
-                    await request(`/api/v1/mcp/servers/${created.server.id}/bearer`, {
+                    await scopedRequest(`/api/v1/mcp/servers/${created.server.id}/bearer`, {
                       method: "POST",
                       body: JSON.stringify({ token: bearer[vendor.catalogId] }),
                     }).catch(async (cause: unknown) => {
-                      await request(`/api/v1/mcp/servers/${created.server.id}`, { method: "DELETE" }).catch(() => {});
+                      await scopedRequest(`/api/v1/mcp/servers/${created.server.id}`, { method: "DELETE" }).catch(() => {});
                       throw cause;
                     });
                     setBearer((current) => ({ ...current, [vendor.catalogId]: "" }));
-                    await request(`/api/v1/mcp/servers/${created.server.id}/discover`, { method: "POST", body: "{}" });
+                    await scopedRequest(`/api/v1/mcp/servers/${created.server.id}/discover`, { method: "POST", body: "{}" });
                   },
                   "Bearer saved — discover tools below in External MCP.",
                 )
