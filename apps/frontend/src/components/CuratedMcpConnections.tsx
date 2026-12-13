@@ -44,12 +44,15 @@ export function CuratedMcpConnections({ onChanged, workspaceId }: { onChanged?: 
   const [notice, setNotice] = useState<string | null>(null);
   const [role, setRole] = useState<CapabilityRoleFilter>("all");
   const [oauthLinks, setOauthLinks] = useState<Record<string, string>>({});
+  const refreshEpoch = useRef(0);
 
   const vendors = CURATED_MCP_VENDORS.filter((vendor) => role === "all" || roleCapabilityRecommendations(role).mcpCatalogIds.includes(vendor.catalogId));
   const scopedRequest = useCallback(<T,>(url: string, init?: RequestInit) => request<T>(url, init, workspaceId), [workspaceId]);
 
   const refresh = useCallback(async () => {
+    const epoch = ++refreshEpoch.current;
     const body = await scopedRequest<{ connections?: CatalogConnection[] }>("/api/v1/mcp/catalog-connections");
+    if (epoch !== refreshEpoch.current) return;
     setConnections(Array.isArray(body.connections) ? body.connections : []);
   }, [scopedRequest]);
 
