@@ -55,6 +55,12 @@ async function resolveBearerRecord(env: Env, bearer: string): Promise<TokenRecor
 
 const DASHBOARD_API_SCOPES = [...API_KEY_SCOPES] as Scope[];
 
+/** Human dashboard email identity is canonical lowercase; API-key principals stay exact. */
+function dashboardPrincipal(userId: string): string {
+  const trimmed = userId.trim();
+  return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed;
+}
+
 export async function authorizeV1Request(request: Request, env: Env): Promise<V1Principal | null> {
   const bearer = bearerToken(request);
   if (request.headers.has("authorization")) {
@@ -90,7 +96,7 @@ export async function authorizeV1Request(request: Request, env: Env): Promise<V1
     return null;
   }
   return {
-    principal: (await resolveUserId(request, env)) ?? "default",
+    principal: dashboardPrincipal((await resolveUserId(request, env)) ?? "default"),
     orgId: "self-hosted",
     scopes: DASHBOARD_API_SCOPES,
   };
