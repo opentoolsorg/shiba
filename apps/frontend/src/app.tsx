@@ -5052,6 +5052,17 @@ export function App(): React.JSX.Element {
     );
   }
 
+  // Workspace-sensitive panels and breadcrumbs must never render a personal
+  // scope while first-run seeding and membership verification are still deciding it.
+  if (teamIdentityAvailable && !teamDirectory.error && !workspaceAuthorityReady) {
+    return (
+      <SessionPending
+        message="Checking workspace access…"
+        slowMessage="Workspace access is taking longer than usual…"
+      />
+    );
+  }
+
   const bannerMessage = !online
     ? "You're offline. Changes will sync when the network returns."
     : identityIssue === "unreachable"

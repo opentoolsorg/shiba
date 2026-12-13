@@ -416,6 +416,15 @@ export const ROUTES: readonly RouteEntry[] = [
     "Single-use connect link from chat; bound to one person, never starts a sign-in or action.",
   ),
   route(
+    "workspaceEventsResponse",
+    "authenticated",
+    "*",
+    "^/api/workspaces/[^/]+/events$",
+    "session",
+    handlers.workspaceEventsResponse,
+    "Specific live-update route stays ahead of the generic workspace handler.",
+  ),
+  route(
     "workspaceResponse",
     "authenticated",
     "*",
@@ -539,15 +548,6 @@ export const ROUTES: readonly RouteEntry[] = [
     "^/api/(?:whoami$|email/openapi\\.json$|setup/|agents$|model-config)",
     "session",
     handlers.metaResponse,
-  ),
-  route(
-    "workspaceEventsResponse",
-    "authenticated",
-    "*",
-    "^/api/workspaces/[^/]+/events$",
-    "session",
-    handlers.workspaceEventsResponse,
-    "Existing precedence: workspace handler consumes this path first.",
   ),
   route(
     "teamOnboardingTask",

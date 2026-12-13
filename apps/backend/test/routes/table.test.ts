@@ -972,8 +972,8 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "workspaceEventsResponse",
-      "agentResponse apiMiss assets sandboxResponse",
-      "Earlier adapter retains precedence and may fall through to later handlers.",
+      "agentResponse apiMiss assets sandboxResponse workspaceResponse",
+      "The specific live-update route stays ahead of generic workspace routing and may fall through to later handlers.",
     ],
     [
       "workspaceIntegrationResponse",
@@ -982,8 +982,8 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "workspaceResponse",
-      "agentResponse apiMiss assets sandboxResponse workspaceEventsResponse",
-      "Existing workspace handler consumes the events route before its later adapter.",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
   ].flatMap(([earlier, later, reason]) =>
     (later ?? "").split(" ").map((id) => [`${earlier} > ${id}`, reason ?? ""]),
