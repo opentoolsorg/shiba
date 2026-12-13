@@ -58,15 +58,30 @@
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     // Server-derived working/waiting-on-approval/idle agent presence is opt-in.
     "SHIBA_AGENT_PRESENCE_V2": "0",
+    // In-chat control commands (!stop, !fast, !deep, !mute, !unmute, !help) in channel intakes are opt-in.
+    "SHIBA_CHAT_COMMANDS": "0",
+    // Single-use Connect links in chat threads when a run needs an app account.
+    "SHIBA_CONNECT_FROM_CHAT": "0",
     // Pending-approvals candidate index: off | shadow | on. "on" still serves the full fan-out.
     "SHIBA_APPROVAL_INDEX": "off",
     // Emergency stop for deployment-funded inference (AI Gateway, Workers AI team turns). "1" = stopped.
     "SHIBA_HOSTED_PROVIDER_KILL_SWITCH": "0",
     // 1 = every lane stops at zero credits; 0 = plan subscriptions and paired computers are exempt.
     "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS": "1",
+    "SHIBA_USAGE_ALERTS": "0",
+    "SHIBA_CUSTOM_API": "0",
+    "SHIBA_SKILLS_MARKETPLACE": "0",
+    "SHIBA_SKILLS_CATALOG_URL": "",
+    "SHIBA_CHECKINS": "0",
     // Optional features remain unavailable without separately reviewed bindings and setup.
     "SHIBA_SHARED_COMPUTER": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
+    // Routine report delivery and conversation reminders post outside the dashboard; off until enabled.
+    "SHIBA_ROUTINE_DELIVERY": "0",
+    "SHIBA_CONVERSATION_REMINDERS": "0",
+    // Hosted pages are off until an operator opts in; PAGES_HOST is an optional separate serving host.
+    "SHIBA_HOSTED_PAGES": "0",
+    "PAGES_HOST": "",
     "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
     "FOUNDER_STRIPE_READS_ENABLED": "false",
     "FOUNDER_META_READS_ENABLED": "false",
@@ -78,6 +93,10 @@
     "OPEN_CONNECTOR_READ_MANIFEST_SHA256": "",
     "SLACK_INSTALLATIONS_ENABLED": "false",
     "SHIBA_CHANNEL_OUTPUT_DELIVERY": "1",
+    "SHIBA_TELEGRAM_FREE_TEXT": "0",
+    "SHIBA_TEAMS_FILE_UPLOAD": "0",
+    "SHIBA_TEAMS_GRAPH_HISTORY": "0",
+    "SHIBA_EMAIL_ATTACHMENTS": "0",
     "SLACK_COWORKER_PRIVATE_STATUS_ENABLED": "false",
     "SLACK_OAUTH_APP_ID": "",
     "SLACK_OAUTH_CLIENT_ID": "",

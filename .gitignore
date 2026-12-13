@@ -77,3 +77,6 @@ extensions/*/*.js
 # @shiba/selfhost publishes JavaScript generated from src/ by scripts/build.ts.
 packages/selfhost/bin/
 packages/selfhost/lib/
+
+# TypeScript incremental build info
+*.tsbuildinfo

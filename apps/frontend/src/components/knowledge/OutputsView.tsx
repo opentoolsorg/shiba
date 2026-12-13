@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState, type JSX, type FormEvent } from "react";
 import { Download, FileArchive, FileText, MessageSquare, PanelsTopLeft } from "lucide-react";
 import type { AppNavView } from "../AppNavRail";
-import { DocumentActions, isDocumentArtifactId, type GeneratedDocument } from "../GeneratedDocumentCard";
+import { DocumentActions, GeneratedFileIcon, generatedFileKind, generatedFileLabel, isDocumentArtifactId, isGeneratedFileMime, type GeneratedDocument, type GeneratedFileKind } from "../GeneratedDocumentCard";
 import { LoadErrorState } from "../LoadErrorState";
 import { MainCard } from "../ui/ContextPanel";
 import { VideoArtifactPlayer } from "../VideoArtifactPlayer";
@@ -14,7 +14,7 @@ interface OutputItem {
   downloadPath: string;
   createdAt: number;
   runId?: string;
-  documentKind?: GeneratedDocument["kind"];
+  documentKind?: GeneratedDocument["kind"] | GeneratedFileKind;
   media?: { kind: "image" | "video"; mode: string; label: string; prompt: string; aspectRatio: string; durationSeconds?: number; width?: number; height?: number };
 }
 
@@ -157,10 +157,21 @@ function OutputTile({ item, documentsOnly, onOpenEvidence }: { item: OutputItem;
       (item.documentKind === "report" && item.mime === "text/markdown") ||
       (item.documentKind === "page" && item.mime === "text/html")
     ) ? { artifactId: item.id, kind: item.documentKind, title: item.title } : null;
-    const Icon = document?.kind === "page" ? PanelsTopLeft : FileText;
-    preview = <Icon aria-hidden="true" size={32} className="text-(--muted-foreground-2)" />;
-    label = document ? (document.kind === "page" ? "Web page" : "Report") : "Document unavailable";
-    if (document) actions = <DocumentActions document={document} compact />;
+    const listedKind = item.kind === "output" && isDocumentArtifactId(item.id) ? generatedFileKind(item.documentKind) : null;
+    const fileKind = listedKind && isGeneratedFileMime(listedKind, item.mime) ? listedKind : null;
+    if (fileKind) {
+      const href = `/api/files/${item.id}/download`;
+      preview = fileKind === "chart"
+        ? <img src={href} alt={item.title} loading="lazy" className="aspect-video w-full bg-white object-contain" />
+        : <GeneratedFileIcon kind={fileKind} size={32} />;
+      label = generatedFileLabel(fileKind);
+      actions = <a download className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-(--border-1) px-3 text-xs" href={href}><Download size={12} /> Download</a>;
+    } else {
+      const Icon = document?.kind === "page" ? PanelsTopLeft : FileText;
+      preview = <Icon aria-hidden="true" size={32} className="text-(--muted-foreground-2)" />;
+      label = document ? (document.kind === "page" ? "Web page" : "Report") : "Document unavailable";
+      if (document) actions = <DocumentActions document={document} compact />;
+    }
   } else {
     preview = image ? <img src={item.downloadPath} alt={item.media?.prompt ?? item.title} loading="lazy" className="aspect-video w-full object-contain" />
       : archive ? <FileArchive aria-hidden="true" size={32} className="text-(--muted-foreground-2)" />

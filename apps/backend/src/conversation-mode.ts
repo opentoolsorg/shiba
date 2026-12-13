@@ -37,7 +37,10 @@ export function chatOptInTools(messages: readonly unknown[] | undefined): ChatOp
 }
 
 /** One generation a Chat user can pick for a single message; each maps to exactly one tool. */
-export const CHAT_CREATE_TOOLS = { image: "generate_image", video: "generate_video", report: "generate_report", page: "generate_page" } as const;
+export const CHAT_CREATE_TOOLS = {
+  image: "generate_image", video: "generate_video", report: "generate_report", page: "generate_page",
+  spreadsheet: "generate_spreadsheet", slides: "generate_presentation", document: "generate_document", chart: "generate_chart",
+} as const;
 export type ChatCreateTool = (typeof CHAT_CREATE_TOOLS)[keyof typeof CHAT_CREATE_TOOLS];
 
 /** The generation tool the latest Chat user turn explicitly chose, or null. */

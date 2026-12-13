@@ -176,3 +176,59 @@ it("retains a legacy run's branch and employee, and keeps explicit artifact targ
   const target = { kind: "artifact-workspace" as const, workspaceName: "Reports", expectedDeliverables: ["report.md"] };
   expect(routineSourceFromRun({ ...run, repoUrl: "", executionTarget: target }).executionTarget).toEqual(target);
 });
+
+it("saves a verified delivery target for a scheduled routine and shows delivery receipts", async () => {
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PUT" ? Response.json({ automation: { id: "weekly" } }) : Response.json({ runs: [] }));
+  vi.stubGlobal("fetch", fetchMock);
+  const changed = vi.fn();
+  render(<RoutinesList routines={[{ ...routine, id: "weekly", deliveryReceipts: [{ runId: "run-1", target: "slack:C0123", status: "skipped", detail: "The Slack channel is shared outside the workspace.", at: 1 }] }]} onChanged={changed} />);
+  expect(screen.getByText("The Slack channel is shared outside the workspace.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Edit delivery" }));
+  fireEvent.change(screen.getByLabelText("Where"), { target: { value: "email" } });
+  fireEvent.change(screen.getByLabelText("Destination"), { target: { value: "not an address" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(screen.getByRole("alert").textContent).toBe("Enter a valid email.");
+  fireEvent.change(screen.getByLabelText("Destination"), { target: { value: "Owner@Example.com" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save delivery" }));
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(fetchMock).toHaveBeenCalledWith("/api/automations/weekly/delivery", expect.objectContaining({
+    method: "PUT", body: JSON.stringify({ delivery: [{ kind: "email", address: "owner@example.com" }] }),
+  }));
+});
+
+it("lists upcoming reminders and cancels one", async () => {
+  const reminder = { id: "rem_1", conversation: "web:user", text: "Check the invoice", dueAt: Date.UTC(2026, 11, 13, 9), onlyIfNoReply: true, createdAt: 1, createdBy: "agent", status: "scheduled" };
+  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => url === "/api/reminders"
+    ? Response.json({ enabled: true, reminders: fetchMock.mock.calls.some(([, call]) => call?.method === "DELETE") ? [] : [reminder] })
+    : Response.json({ ok: true, runs: [] }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<RoutinesList routines={[]} onChanged={() => {}} showReminders />);
+  expect(await screen.findByText("Check the invoice")).toBeTruthy();
+  expect(screen.getByText(/only if nobody replied/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel reminder: Check the invoice" }));
+  await waitFor(() => expect(screen.queryByText("Check the invoice")).toBeNull());
+  expect(fetchMock).toHaveBeenCalledWith("/api/reminders/rem_1", { method: "DELETE" });
+});
+
+it("creates a report routine from a written prompt, then saves its delivery", async () => {
+  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => url === "/api/automations"
+    ? Response.json({ automation: { id: "report" } }, { status: 201 })
+    : Response.json({ automation: { id: "report" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const changed = vi.fn();
+  render(<RoutinesList routines={[]} onChanged={changed} employees={[{ id: "employee", name: "Analyst" }]} />);
+  fireEvent.click(screen.getByRole("button", { name: "New report routine" }));
+  fireEvent.change(screen.getByLabelText("What should the report cover?"), { target: { value: "Summarize open support tickets" } });
+  fireEvent.change(screen.getByLabelText("Cadence"), { target: { value: "weekdays" } });
+  fireEvent.change(screen.getByLabelText("Destination"), { target: { value: "c0123abcd" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create routine" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  const created = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+  expect(created).toMatchObject({ prompt: "Summarize open support tickets", name: "Summarize open support tickets",
+    executionTarget: { kind: "artifact-workspace", workspaceName: "Routine reports", expectedDeliverables: [] },
+    triggers: [{ kind: "schedule", cron: "0 9 * * 1-5" }] });
+  expect(fetchMock.mock.calls[1]).toEqual(["/api/automations/report/delivery", expect.objectContaining({ body: JSON.stringify({ delivery: [{ kind: "slack", channelId: "C0123ABCD" }] }) })]);
+  expect(changed).toHaveBeenCalledOnce();
+});

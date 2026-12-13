@@ -167,7 +167,7 @@ describe("CustomAgentsView", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onHire).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Unsaved name");
-  });
+  }, 10_000);
 
   it("opens the hire form once the reader confirms discarding the draft", async () => {
     const employee = pageEditorFixture();

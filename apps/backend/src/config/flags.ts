@@ -72,6 +72,34 @@ const DEFINITIONS = [
       "Pinned sha256 container image for shared computers (name@sha256:<64 hex>). Unset = the lane reports shared_computer_image_unavailable.",
   },
   {
+    name: "SHIBA_CHAT_COMMANDS",
+    source: "var",
+    default: "0",
+    description:
+      "When \"1\", Slack, Discord, Teams and Telegram intakes answer !stop, !fast, !deep, !mute, !unmute and !help. Commands never queue a run or mint an approval; !stop needs the channel's approver allowlist.",
+  },
+  {
+    name: "SHIBA_ROUTINE_DELIVERY",
+    source: "var",
+    default: "0",
+    description:
+      "When \"1\", a completed scheduled routine run posts its report to verified Slack, Teams or member email targets after its approved run. Absent = reports stay in the dashboard.",
+  },
+  {
+    name: "SHIBA_CONVERSATION_REMINDERS",
+    source: "var",
+    default: "0",
+    description:
+      "When \"1\", employees and members can schedule one-off reminders that post back into the same conversation (at most 15 per conversation, up to one year ahead).",
+  },
+  {
+    name: "SHIBA_HOSTED_PAGES",
+    source: "var",
+    default: "0",
+    description:
+      "\"1\" opens hosted pages: /api/pages, the publish_page employee tool and page serving under /p/. Public links still need an owner or admin approval per version. Set PAGES_HOST to serve pages from a separate hostname.",
+  },
+  {
     name: "SHIBA_ROUTER_CLASSIFY",
     source: "var",
     default: "0",
@@ -237,6 +265,32 @@ const DEFINITIONS = [
     description: "Video generation is disabled unless explicitly enabled.",
   },
   {
+    name: "SHIBA_USAGE_ALERTS",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" notifies workspace owners and admins once when prepaid credits or a monthly budget pass 70% and 90% used, in the dashboard and through their registered Web Push, Slack or email endpoints.",
+  },
+  {
+    name: "SHIBA_CUSTOM_API",
+    source: "var",
+    default: "0",
+    description: "Custom REST API integrations (admin-registered operations as employee tools) are disabled unless explicitly enabled.",
+  },
+  {
+    name: "SHIBA_SKILLS_MARKETPLACE",
+    source: "var",
+    default: "0",
+    description:
+      "\"1\" lets the skills marketplace read the operator-configured remote catalog at SHIBA_SKILLS_CATALOG_URL. The built-in catalog and uploads do not depend on it.",
+  },
+  {
+    name: "SHIBA_SKILLS_CATALOG_URL",
+    source: "var",
+    description:
+      "Public https URL of a shiba.skill-catalog.v1 JSON index. Read only when SHIBA_SKILLS_MARKETPLACE=1; size-capped, redirects refused, and every bundle sha256 verified.",
+  },
+  {
     name: "SHIBA_AGENT_PRESENCE_V2",
     source: "var",
     default: "0",
@@ -244,11 +298,53 @@ const DEFINITIONS = [
       "Exactly \"1\" publishes server-derived collaboration agent presence (working/waiting-on-approval/idle) on room realtime sockets. Default off preserves human-only presence.",
   },
   {
+    name: "SHIBA_CHECKINS",
+    source: "var",
+    default: "0",
+    description:
+      "When \"1\", the 5-minute job tick sends members' opted-in check-ins and the owner/admin weekly digest through the existing notification paths. Built from Shiba state without a model call; never approves or starts work.",
+  },
+  {
+    name: "SHIBA_CONNECT_FROM_CHAT",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" lets a chat run (Slack, Teams, Discord, Telegram) that stops on a missing app account post a single-use, person-bound Connect link in the same thread. Default off keeps the plain refusal.",
+  },
+  {
     name: "SHIBA_APPROVAL_INDEX",
     source: "var",
     default: "off",
     description:
       "off | shadow | on. Controls the pending-approvals candidate index. shadow maintains the index and compares it with the full fan-out in logs; on is treated exactly like shadow, and nothing serves /api/approvals from the index. Default off keeps the write hook and shadow read inert.",
+  },
+  {
+    name: "SHIBA_TELEGRAM_FREE_TEXT",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" treats plain text in a private Telegram chat, and group text that @mentions or replies to the bot, as a task request on the same approval path as /shiba. Default off keeps the command-only intake.",
+  },
+  {
+    name: "SHIBA_TEAMS_FILE_UPLOAD",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" delivers approved run output files into Teams: a file consent card in personal chats, a sign-in link card in group chats and channels. Default off keeps outputs in the dashboard.",
+  },
+  {
+    name: "SHIBA_TEAMS_GRAPH_HISTORY",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" lets the Teams adapter read group chat and linked channel history through Microsoft Graph with the Teams app's client-credentials token. Needs Graph read permissions granted in the tenant.",
+  },
+  {
+    name: "SHIBA_EMAIL_ATTACHMENTS",
+    source: "var",
+    default: "0",
+    description:
+      "Exactly \"1\" lets send_email and send_reply freeze workspace files as attachments into the email approval; the approved send attaches exactly those bytes. Default off refuses attachments.",
   },
   {
     name: "VAULT_KEYRING",

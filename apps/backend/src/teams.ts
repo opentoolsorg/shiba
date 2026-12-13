@@ -11,12 +11,16 @@
  *
  * The Connector retries slow responses, so an authenticated activity is
  * acked at once and the work runs behind `ctx.waitUntil`, deduped on its id.
+ * A `fileConsent/invoke` (the user answering a result-file consent card)
+ * takes the same authentication, tenant, generation and dedupe path.
  */
-import { parseDecisionData } from "@shiba/shared";
+import { chatCommandHelpText, parseChatCommand, parseDecisionData } from "@shiba/shared";
 import { sha256Hex } from "./agent-tokens.js";
+import { chatCommandsEnabled, runChatCommand } from "./chat-commands.js";
 import {
   CARD_TASK_LIMIT,
   chatApprovalText,
+  chatOrchestratorResolver,
   createSeenRing,
   decideChatApproval,
   decisionLine,
@@ -26,7 +30,9 @@ import {
 } from "./chat-lane.js";
 import { chatEmployeeQueueExtras, chatEmployeeRosterText, isChatEmployeeRosterCommand, resolveChatEmployeeFromText } from "./chat-employee.js";
 import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
-import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
+import { completeTeamsFileConsent, TEAMS_FILE_CONSENT_INVOKE } from "./channels/teams/files.js";
+import { flag } from "./config/flags.js";
+import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsConversationThreads, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
 import type { ChannelAdapter, ChannelTransport, InboundAction, InboundMessage } from "./ports/channel/index.js";
 import type { Env } from "./env.js";
 import { redactSecrets } from "./security.js";
@@ -69,17 +75,40 @@ type ActivityContext = {
   recipientId: string;
 };
 
+/** Chat-command state for one Teams conversation (a channel thread or a chat). */
+export function teamsControlKey(conversationId: string): string {
+  return `teams:conversation:${conversationId}`;
+}
+
 async function handleMessage(message: InboundMessage, context: ActivityContext): Promise<void> {
   const { env, adapter, deps, settings, generation, deliveryKey, activity, botId, recipientId } = context;
   const addressed = message.isDirect || message.mentionedUserIds.includes(botId);
   if (!addressed) return;
   let text = stripTeamsMentions(message.text);
-  if (COMMAND.test(text)) text = text.replace(COMMAND, "").trim();
+  const commandWord = COMMAND.test(text);
+  if (commandWord) text = text.replace(COMMAND, "").trim();
   const address = teamsReplyAddress(message.placeId, settings.tenantId, botId, recipientId);
   const reply = (body: string, native?: Record<string, unknown>) =>
     adapter.post({ placeId: message.placeId, replyToMessageId: message.messageId, text: body, native: { ...address, ...native } });
+  const controlKey = teamsControlKey(message.placeId);
+  const command = chatCommandsEnabled(env) ? parseChatCommand(text, { slashArgument: commandWord }) : null;
+  if (command) {
+    const aadObjectId = typeof activity.from?.aadObjectId === "string" ? activity.from.aadObjectId : "";
+    const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
+    await reply(await runChatCommand(env, {
+      command,
+      controlKey,
+      actor: `teams:${aadObjectId || message.authorId}`,
+      // The JWT authenticates the Connector, not the human: same allowlist as Approve.
+      canStop: isApprover(aadObjectId, parseApproverAllowlist(env.TEAMS_APPROVERS)),
+      orchestrators: async () => Promise.all((await teamsConversationThreads(env, generation, message.placeId)).map((key) => resolve(key))),
+      slashCommand: "shiba",
+    }));
+    return;
+  }
   if (!text || HELP.test(text)) {
-    await reply(`${TEAMS_USAGE}\nNothing runs until someone on the approver list presses Approve.`);
+    const commands = chatCommandsEnabled(env) ? `\n\n${chatCommandHelpText({ slashCommand: "shiba" })}` : "";
+    await reply(`${TEAMS_USAGE}\nNothing runs until someone on the approver list presses Approve.${commands}`);
     return;
   }
   if (isChatEmployeeRosterCommand(text)) {
@@ -132,6 +161,7 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
     userId: message.authorId,
     harness: employeeExtras?.ok && employeeExtras.extras.harness ? employeeExtras.extras.harness : env.TEAMS_AGENT_HARNESS ?? env.AGENT_HARNESS,
     publishPullRequest,
+    controlKey,
     ...(employeeExtras?.ok
       ? {
           orgId: employeeExtras.extras.orgId,
@@ -201,6 +231,26 @@ async function handleAction(action: InboundAction, context: ActivityContext): Pr
 }
 
 /**
+ * Finish a file consent answer from a personal chat. The card's pointer is
+ * redeemable only in the conversation it was posted to; with the flag off
+ * or no bucket the answer is ignored and the pending bytes expire.
+ */
+async function handleFileConsent(context: ActivityContext): Promise<void> {
+  const { env, adapter, settings, activity, botId, recipientId } = context;
+  const bucket = env.ATTACHMENTS;
+  if (flag(env, "SHIBA_TEAMS_FILE_UPLOAD") !== "1" || !bucket) return;
+  await completeTeamsFileConsent({
+    bucket,
+    value: activity.value,
+    conversationId: activity.conversation.id,
+    ...(typeof activity.replyToId === "string" && ACTIVITY_ID.test(activity.replyToId) ? { replyToId: activity.replyToId } : {}),
+    adapter,
+    native: teamsReplyAddress(activity.conversation.id, settings.tenantId, botId, recipientId),
+    now: Date.now(),
+  });
+}
+
+/**
  * Handle POST /api/teams/messages. Returns null for any other path or method
  * so the Worker can fall through to the remaining routes.
  */
@@ -233,15 +283,20 @@ export async function handleTeamsMessages(
     await recordTeamsInstallation(env, settings, activity);
     return new Response("", { status: 200 });
   }
-  const inbound = transport.parse(rawBody);
+  // A file consent answer is an invoke, not a message; it carries no task.
+  const consent = activity.type === "invoke" && activity.name === TEAMS_FILE_CONSENT_INVOKE;
+  const inbound = consent ? null : transport.parse(rawBody);
+  const placeId = consent ? activity.conversation?.id : inbound?.placeId;
+  const deliveryId = consent ? activity.id : inbound?.deliveryId;
   const botId = activity.recipient?.id;
   const recipientId = activity.from?.id;
-  if (!inbound?.conversationKey || !ACTIVITY_ID.test(inbound.placeId) || typeof inbound.deliveryId !== "string" || !ACTIVITY_ID.test(inbound.deliveryId) ||
+  if ((!consent && !inbound?.conversationKey) || typeof placeId !== "string" || !ACTIVITY_ID.test(placeId) ||
+    typeof deliveryId !== "string" || !ACTIVITY_ID.test(deliveryId) ||
     !isTeamsServiceUrl(activity.serviceUrl) || typeof botId !== "string" || typeof recipientId !== "string" ||
     !ACTIVITY_ID.test(botId) || !ACTIVITY_ID.test(recipientId) || botId === recipientId) return new Response("", { status: 200 });
   const generation = await teamsGeneration(env, settings);
   if (!generation) return new Response("", { status: 200 });
-  const key = await sha256Hex(JSON.stringify([settings.tenantId, settings.appId.toLowerCase(), inbound.placeId, inbound.deliveryId]));
+  const key = await sha256Hex(JSON.stringify([settings.tenantId, settings.appId.toLowerCase(), placeId, deliveryId]));
   if (seenActivities.has(key)) return new Response("", { status: 200 });
   if (deps.dedupe) {
     try {
@@ -260,11 +315,13 @@ export async function handleTeamsMessages(
   if (!adapter) return new Response("", { status: 200 });
   const context = {
     env, settings, generation, deliveryKey: key, adapter, deps, botId, recipientId,
-    activity: { ...activity, id: inbound.deliveryId, serviceUrl: activity.serviceUrl, conversation: { id: inbound.placeId } },
+    activity: { ...activity, id: deliveryId, serviceUrl: activity.serviceUrl, conversation: { id: placeId } },
   };
-  const work = (inbound.kind === "action"
-    ? handleAction(inbound, context)
-    : handleMessage(inbound, context)
+  const work = (inbound === null
+    ? handleFileConsent(context)
+    : inbound.kind === "action"
+      ? handleAction(inbound, context)
+      : handleMessage(inbound, context)
   ).catch((error: unknown) => {
     console.error("Teams activity failed", redactSecrets(String(error)));
   });

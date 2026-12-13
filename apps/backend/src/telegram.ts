@@ -8,16 +8,20 @@
  *
  * `/shiba <repo-url> <task>` queues a pending approval on the chat's
  * orchestrator (`telegram:{chatId}`) and replies with an inline-keyboard
- * card. The button data is a pointer: only TELEGRAM_APPROVERS user ids may
+ * card. With SHIBA_TELEGRAM_FREE_TEXT=1, plain text in a private chat and
+ * group text that @mentions or replies to the bot take the same path, the
+ * way a Slack DM does; other group chatter stays ignored. The button data is a pointer: only TELEGRAM_APPROVERS user ids may
  * press it, and the orchestrator honors it only while it is still pending.
  *
  * Telegram redelivers on any non-2xx, so an authenticated update is acked
  * at once and the work runs behind `ctx.waitUntil`, deduped on `update_id`.
  */
-import { buildCompactDecisionData, buildDecisionData, parseChatThreadName, parseDecisionData } from "@shiba/shared";
+import { buildCompactDecisionData, buildDecisionData, chatCommandHelpText, parseChatCommand, parseChatThreadName, parseDecisionData } from "@shiba/shared";
+import { chatCommandsEnabled, runChatCommand } from "./chat-commands.js";
 import {
   CARD_TASK_LIMIT,
   chatApprovalText,
+  chatOrchestratorResolver,
   chatTaskChunks,
   createSeenRing,
   decideChatApproval,
@@ -32,7 +36,9 @@ import {
   TELEGRAM_SECRET_HEADER,
   telegramTransport,
   type TelegramCall,
+  type TelegramMessage,
 } from "./channels/telegram/index.js";
+import { flag } from "./config/flags.js";
 import type { ChannelAdapter, InboundAction, InboundMessage } from "./ports/channel/index.js";
 import { chatEmployeeQueueExtras, resolveChatEmployeeFromText } from "./chat-employee.js";
 import type { Env } from "./env.js";
@@ -50,10 +56,13 @@ const COMMAND = /^\/shiba(?:@\w+)?(?=\s|$)/i;
 const HELP = /^\/(?:start|help)(?:@\w+)?(?=\s|$)/i;
 
 const seenUpdates = createSeenRing(1000);
+/** getMe usernames by bot id; a bot's username only changes through BotFather. */
+const botUsernames = new Map<string, string>();
 
 /** Test hook: reset the dedupe ring between tests. */
 export function clearSeenTelegramUpdates(): void {
   seenUpdates.clear();
+  botUsernames.clear();
 }
 
 export interface TelegramUpdate {
@@ -143,7 +152,47 @@ export async function postTelegramPublicationApproval(
   return true;
 }
 
-async function handleMessage(message: InboundMessage, env: Env, adapter: ChannelAdapter, deps: TelegramDeps): Promise<void> {
+/** The bot's own user id is the token's numeric prefix. */
+function telegramBotId(token: string): string {
+  const id = token.split(":", 1)[0] ?? "";
+  return NUMERIC_ID.test(id) ? id : "";
+}
+
+async function telegramBotUsername(botId: string, call: TelegramCall): Promise<string> {
+  const cached = botUsernames.get(botId);
+  if (cached !== undefined) return cached;
+  const me = (await call("getMe", {}).catch(() => null)) as { result?: { username?: unknown } } | null;
+  const username = typeof me?.result?.username === "string" && /^\w{1,64}$/.test(me.result.username) ? me.result.username : "";
+  if (username) botUsernames.set(botId, username);
+  return username;
+}
+
+/**
+ * The task text of a free-text request, or null when the message is not
+ * addressed to Shiba. Private chats are always addressed; in a group only a
+ * reply to the bot or an @mention of it is. Other slash commands never are.
+ */
+async function freeTextRequest(message: InboundMessage, text: string, botId: string, call: TelegramCall): Promise<string | null> {
+  if (message.isBot || !botId || text.startsWith("/")) return null;
+  if (message.isDirect) return text;
+  const raw = message.raw as TelegramMessage;
+  const repliedToBot = String(raw.reply_to_message?.from?.id ?? "") === botId;
+  const textMention = message.mentionedUserIds.includes(botId);
+  const hasMention = (raw.entities ?? []).some((entity) => entity.type === "mention");
+  const username = hasMention ? await telegramBotUsername(botId, call) : "";
+  const named = username !== "" && message.mentionedUserIds.some((id) => id.toLowerCase() === username.toLowerCase());
+  if (!repliedToBot && !textMention && !named) return null;
+  if (!named) return text;
+  return text.replace(new RegExp(`(^|[^\\w@])@${username}\\b`, "gi"), "$1").replace(/\s+/g, " ").trim();
+}
+
+async function handleMessage(
+  message: InboundMessage,
+  env: Env,
+  adapter: ChannelAdapter,
+  deps: TelegramDeps,
+  bot: { id: string; call: TelegramCall },
+): Promise<void> {
   const chatId = message.placeId;
   const text = message.text.trim();
   if (!NUMERIC_ID.test(chatId) || !NUMERIC_ID.test(message.messageId)) return;
@@ -155,16 +204,47 @@ async function handleMessage(message: InboundMessage, env: Env, adapter: Channel
       text: body.text,
       ...(body.reply_markup ? { native: { reply_markup: body.reply_markup } } : {}),
     });
+  if (chatCommandsEnabled(env)) {
+    const command = COMMAND.test(text)
+      ? parseChatCommand(text.replace(COMMAND, ""), { slashArgument: true })
+      : parseChatCommand(text);
+    if (command) {
+      const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
+      await reply({
+        text: await runChatCommand(env, {
+          command,
+          controlKey: message.conversationKey,
+          actor: `telegram:${message.authorId}`,
+          canStop: isApprover(message.authorId, parseApproverAllowlist(env.TELEGRAM_APPROVERS)),
+          orchestrators: async () => [await resolve(message.conversationKey)],
+          slashCommand: "/shiba",
+        }),
+      });
+      return;
+    }
+  }
   if (await tryAnswerUiBlockFallback(env, message.conversationKey, message.authorId, text.replace(COMMAND, "").trim())) {
     await reply({ text: "Answer recorded." });
     return;
   }
   if (HELP.test(text)) {
-    await reply({ text: `${TELEGRAM_USAGE}\nNothing runs until someone on the approver list presses Approve.` });
+    const commands = chatCommandsEnabled(env) ? `\n\n${chatCommandHelpText({ slashCommand: "/shiba" })}` : "";
+    await reply({ text: `${TELEGRAM_USAGE}\nNothing runs until someone on the approver list presses Approve.${commands}` });
     return;
   }
-  if (!COMMAND.test(text)) return;
-  const command = text.replace(COMMAND, "").trim();
+  let command: string;
+  if (COMMAND.test(text)) {
+    command = text.replace(COMMAND, "").trim();
+  } else {
+    if (flag(env, "SHIBA_TELEGRAM_FREE_TEXT") !== "1") return;
+    const request = await freeTextRequest(message, text, bot.id, bot.call);
+    if (request === null) return;
+    if (!request) {
+      await reply({ text: `${TELEGRAM_USAGE}\nNothing runs until someone on the approver list presses Approve.` });
+      return;
+    }
+    command = request;
+  }
   const parsed = parseChatTaskRequest({
     text: command,
     conversationId: chatId,
@@ -185,6 +265,7 @@ async function handleMessage(message: InboundMessage, env: Env, adapter: Channel
     userId: message.authorId,
     harness: env.TELEGRAM_AGENT_HARNESS ?? env.AGENT_HARNESS,
     publishPullRequest: true,
+    controlKey: message.conversationKey,
   };
   if (employee.kind === "ok") {
     if (!request.task) {
@@ -328,7 +409,7 @@ export async function handleTelegramWebhook(
   const work = (inbound?.kind === "action"
     ? handleCallback(inbound, env, call, adapter, deps)
     : inbound?.kind === "message"
-      ? handleMessage(inbound, env, adapter, deps)
+      ? handleMessage(inbound, env, adapter, deps, { id: telegramBotId(token), call })
       : Promise.resolve()
   ).catch((error: unknown) => {
     log.error("Telegram update failed", redactSecrets(String(error)));

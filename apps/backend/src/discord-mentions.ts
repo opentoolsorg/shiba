@@ -5,14 +5,16 @@
  * buttons come back through the signed interactions endpoint, so approval
  * keeps the DISCORD_APPROVERS check and the orchestrator's pending gate.
  */
-import { buildChatThreadName } from "@shiba/shared";
+import { buildChatThreadName, parseChatCommand } from "@shiba/shared";
 import { seenDelivery } from "./automations-stub.js";
 import { createDiscordAdapter, NO_MENTIONS } from "./channels/discord/index.js";
-import { queueChatRun, type ResolveOrchestrator } from "./chat-lane.js";
+import { chatOrchestratorResolver, queueChatRun, type ResolveOrchestrator } from "./chat-lane.js";
+import { chatCommandsEnabled, runChatCommand } from "./chat-commands.js";
 import { discordApprovalCard, discordTaskFollowUps, prepareDiscordTask, stripDiscordMentions } from "./discord.js";
 import { checkDiscordGuildAccess, discordOAuthConfigured } from "./discord-installations.js";
 import type { Env } from "./env.js";
 import type { ChannelAdapter } from "./ports/channel/index.js";
+import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
 
 export interface DiscordGatewayMessage {
   id: string;
@@ -25,7 +27,7 @@ export interface DiscordGatewayMessage {
 }
 
 export interface DiscordMentionResult {
-  outcome: "queued" | "ignored" | "rejected" | "failed";
+  outcome: "queued" | "command" | "ignored" | "rejected" | "failed";
   reason?: string;
   approvalId?: string;
 }
@@ -80,6 +82,19 @@ export async function handleDiscordMention(
   }
 
   const text = stripDiscordMentions(message.content ?? "");
+  const command = chatCommandsEnabled(env) ? parseChatCommand(text) : null;
+  if (command) {
+    const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
+    await reply(await runChatCommand(env, {
+      command,
+      controlKey: threadKey,
+      actor: `discord:${message.author.id}`,
+      canStop: isApprover(message.author.id, parseApproverAllowlist(env.DISCORD_APPROVERS)),
+      orchestrators: async () => [await resolve(threadKey)],
+      slashCommand: "/shiba task:",
+    }), { allowed_mentions: NO_MENTIONS });
+    return { outcome: "command", reason: command.name };
+  }
   if (!text) {
     await reply("Mention me with a task, for example: @Shiba fix the flaky login test https://github.com/owner/repo");
     return { outcome: "rejected", reason: "empty task" };

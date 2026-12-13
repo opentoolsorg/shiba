@@ -2,7 +2,18 @@
  * Mention dispatch (PLAN T13/T14/T16). Events already acked; this runs in waitUntil.
  * No bot token → no in-thread card and no run. No repo → ask, no run.
  */
+import { CHAT_MUTE_REACTION, parseChatCommand, type ReasoningEffort } from "@shiba/shared";
 import type { Env } from "./env.js";
+import {
+  chatCommandsEnabled,
+  consumeChatReplyTier,
+  isChatThreadMuted,
+  pendingChatReplyEffort,
+  runChatCommand,
+  setChatThreadMuted,
+  type ChatCommandOrchestrator,
+} from "./chat-commands.js";
+import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
 import { tryAnswerUiBlockFallback } from "./ui-block-fallback.js";
 import { redactSecrets } from "./security.js";
 import { postSlackMessageWithReceipt, updateSlackMessage, deleteSlackMessage, addSlackReaction, SLACK_POST_TIMEOUT_MS } from "./slack.js";
@@ -41,6 +52,7 @@ import {
   resolveChatEmployeeFromText,
 } from "./chat-employee.js";
 import { requestSlackMedia } from "./slack-media-output.js";
+import { slackMentions } from "./channels/slack/index.js";
 
 import { isSlackMessageTimestamp, signSlackBufferRequest, type BufferedSlackMessage } from "./slack-turn-buffer.js";
 import { log } from "./obs/log.js";
@@ -64,6 +76,7 @@ export interface SlackMentionDeps {
     harness: string;
     workspaceTarget?: import("@shiba/shared").WorkspaceTarget;
     publishPullRequest?: boolean;
+    reasoningEffort?: ReasoningEffort;
   }) => Promise<SlackMentionQueueResult>;
   postMessage?: (input: {
     channel: string;
@@ -76,6 +89,10 @@ export interface SlackMentionDeps {
   deleteMessage?: (input: { channel: string; ts: string }) => Promise<void>;
   addReaction?: (input: { channel: string; timestamp: string; name: string }) => Promise<void>;
   fetchThread?: (channel: string, threadTs: string) => Promise<SlackThreadMessage[]>;
+  /** The thread's orchestrator, for `!stop`; defaults to the Slack thread stub. */
+  threadOrchestrator?: () => Promise<ChatCommandOrchestrator>;
+  /** Thread root of a reacted message; defaults to conversations.replies. */
+  resolveMessageThread?: (channel: string, ts: string) => Promise<string | null>;
   /** Injected in tests to mock the TypeSafe API call for intent classification. */
   typeSafeFetch?: MentionFetchImpl;
 }
@@ -288,11 +305,59 @@ export function intentHint(classification: SlackMentionIntentResult | null): str
 }
 
 
+/** Bot user ids this delivery was authorized for. */
+function slackBotUserIds(body: SlackEventCallbackBody): string[] {
+  if (!Array.isArray(body.authorizations)) return [];
+  return body.authorizations.flatMap((auth: unknown) => {
+    if (auth === null || typeof auth !== "object") return [];
+    const row = auth as Record<string, unknown>;
+    return row.is_bot === true && typeof row.user_id === "string" ? [row.user_id] : [];
+  });
+}
+
+async function defaultResolveMessageThread(token: string, channel: string, ts: string): Promise<string | null> {
+  const json = await slackApiGet(token, SLACK_REPLIES, { channel, ts, limit: "1" });
+  const first = Array.isArray(json.messages) ? json.messages[0] as { ts?: unknown; thread_ts?: unknown } | undefined : undefined;
+  if (!first || first.ts !== ts) return null;
+  return isSlackMessageTimestamp(first.thread_ts) ? first.thread_ts : ts;
+}
+
+/**
+ * A chequered-flag reaction on a message mutes its thread, the same as
+ * sending `!mute` there. Returns true when the event was a reaction.
+ */
+async function handleSlackMuteReaction(body: SlackEventCallbackBody, env: Env, deps: SlackMentionDeps): Promise<boolean> {
+  const event = body.event;
+  if (event?.type !== "reaction_added") return false;
+  if (!chatCommandsEnabled(env) || event.reaction !== CHAT_MUTE_REACTION) return true;
+  const item = event.item as { type?: unknown; channel?: unknown; ts?: unknown } | undefined;
+  const userId = typeof event.user === "string" ? event.user : "";
+  const teamId = typeof body.team_id === "string" ? body.team_id : "";
+  const channelId = typeof item?.channel === "string" ? item.channel : "";
+  if (item?.type !== "message" || !userId || !teamId || !channelId || !isSlackMessageTimestamp(item.ts)) return true;
+  if (slackBotUserIds(body).includes(userId)) return true;
+  const token = env.SLACK_BOT_TOKEN?.trim() ?? "";
+  const resolve = deps.resolveMessageThread ?? (token ? (channel: string, ts: string) => defaultResolveMessageThread(token, channel, ts) : undefined);
+  if (!resolve) return true;
+  try {
+    const threadTs = await resolve(channelId, item.ts);
+    if (!threadTs) return true;
+    await setChatThreadMuted(env, buildSlackThreadName(teamId, channelId, threadTs), true, `slack:${userId}`);
+    const text = "Muted. I won't answer follow-ups in this thread unless someone mentions me. Send !unmute to undo.";
+    if (deps.postMessage) await deps.postMessage({ channel: channelId, threadTs, text });
+    else await deliverSlackThreadReply(env, { teamId, channelId, threadTs }, `event:${body.event_id}`, { text });
+  } catch (error) {
+    log.error("Slack mute reaction failed", redactSecrets(String(error)));
+  }
+  return true;
+}
+
 export async function handleSlackEvent(
   body: SlackEventCallbackBody,
   env: Env,
   deps: SlackMentionDeps = {},
 ): Promise<void> {
+  if (await handleSlackMuteReaction(body, env, deps)) return;
   // Mentions, direct messages and engaged thread replies can start work.
   const reply = asThreadReply(body.event);
   const event = asAppMention(body.event) ?? asDirectMessage(body.event) ?? reply;
@@ -333,6 +398,27 @@ export async function handleSlackEvent(
     catch (error) { console.error("Slack message post failed", redactSecrets(String(error))); }
   };
   const strippedMentionText = stripMentionMarkersKeepLines(mentionText);
+  const threadName = buildSlackThreadName(teamId, channelId, threadTs);
+  const command = chatCommandsEnabled(env) ? parseChatCommand(strippedMentionText) : null;
+  if (command) {
+    // Slack also delivers a bot mention as a plain message event; the
+    // app_mention copy carries the command, so the duplicate is dropped.
+    const botIds = slackBotUserIds(body);
+    if (event.type === "message" && slackMentions(mentionText).some((id) => botIds.includes(id))) return;
+    const text = await runChatCommand(env, {
+      command,
+      controlKey: threadName,
+      actor: `slack:${userId}`,
+      canStop: isApprover(userId, parseApproverAllowlist(env.SLACK_APPROVERS)),
+      orchestrators: async () => [deps.threadOrchestrator
+        ? await deps.threadOrchestrator()
+        : await getSlackThreadStub<ChatCommandOrchestrator>(env, { teamId, channelId, threadTs })],
+    });
+    await postMessage({ channel: channelId, threadTs, text });
+    return;
+  }
+  // A muted thread ignores unmentioned follow-ups; a mention still reaches it.
+  if (event.type === "message" && event.thread_ts && await isChatThreadMuted(env, threadName)) return;
   if (isChatEmployeeRosterCommand(strippedMentionText)) {
     await postMessage({ channel: channelId, threadTs, text: await chatEmployeeRosterText(env) });
     return;
@@ -506,6 +592,8 @@ ${taskForRun}` : taskForRun;
   const harness = continuation?.harness ?? (employeeExtras?.ok && employeeExtras.extras.harness
     ? employeeExtras.extras.harness
     : resolveSlackHarness(env));
+  // A `!fast`/`!deep` tier freezes into this approval, so the card shows it.
+  const tier = await pendingChatReplyEffort(env, threadKey, harness);
   const payload = { ...buildSlackRunPayload({
     repoUrl,
     ...(workspaceTarget ? { workspaceTarget } : {}),
@@ -527,7 +615,7 @@ ${taskForRun}` : taskForRun;
           publishPullRequest: employeeExtras.extras.publishPullRequest,
         }
       : {}),
-  }), ...(continuation ?? {}) };
+  }), ...(continuation ?? {}), ...(tier ? { reasoningEffort: tier.effort } : {}) };
   const queueRun =
     deps.queueRun ??
     (async (input) => {
@@ -562,7 +650,9 @@ ${taskForRun}` : taskForRun;
       channelId,
       userId,
       harness,
+      ...(tier ? { reasoningEffort: tier.effort } : {}),
     });
+    if (tier) await consumeChatReplyTier(env, threadKey, tier.tier);
     const liveCanvasUrl = buildSlackCanvasUrl(env, { threadKey, approvalId });
     const canvasUrl = liveCanvasUrl ?? slackCanvasUrl(env.WORKER_HOSTNAME);
     await postMessage({
@@ -587,6 +677,7 @@ ${taskForRun}` : taskForRun;
         ...(approvalInputHash ? { inputHash: approvalInputHash } : {}),
         ...(approvalExpiresAt ? { expiresAt: approvalExpiresAt } : {}),
         ...(employeeExtras?.ok ? { employeeLabel: employeeExtras.extras.employeeLabel } : {}),
+        ...(tier ? { reasoningEffort: tier.effort } : {}),
       }),
     });
   } catch (error) {

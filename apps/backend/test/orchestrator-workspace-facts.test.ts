@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 import { WorkspaceChannelFactsStore } from "../src/workspace-channel-facts.js";
+import { saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
 import type { Env } from "../src/env.js";
 import { WorkOrchestrator } from "../src/agents/orchestrator.js";
 
@@ -31,6 +32,20 @@ describe("coordinator workspace facts system instructions", () => {
       expect(result.instructions).toContain("Alex owns billing");
       expect(ctx.system).toBe(system);
       expect(instance.state).toEqual({});
+    } finally { f.sqlite.close(); }
+  });
+
+  it("adds owner/admin workspace guidance with its provenance before workspace facts", async () => {
+    const f = customAgentD1();
+    try {
+      await saveWorkspaceBehaviour({ AGENT_AUDIT: f.database } as Env, "self-hosted", {
+        expectedVersion: 0, instructions: "Quote prices only from the price list.", responseStyle: "direct",
+        brand: { primaryColor: "", accentColor: "", fontFamily: "", voice: "" },
+      }, "owner@example.test");
+      const result = await host({ AGENT_AUDIT: f.database } as Env).beforeTurn({ system: "original", tools: {} } as Parameters<WorkOrchestrator["beforeTurn"]>[0]);
+      expect(result.instructions).toMatch(/^original\n\n<workspace_context>\n/);
+      expect(result.instructions).toContain("Quote prices only from the price list.");
+      expect(result.instructions).toContain("never approves an action");
     } finally { f.sqlite.close(); }
   });
 

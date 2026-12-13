@@ -1229,6 +1229,12 @@ export class Memory {
       const limit = limitParam(url.searchParams.get("limit"));
       return json({ sessions: this.store.listSessions({ agent, limit }) });
     }
+    if (request.method === "DELETE") {
+      // Owner memory wipe: only an exact agent scope, never the whole log.
+      const agent = agentParam(url);
+      if (!agent || agent === MEMORY_REGISTRY_NAME) throw new InputError("agent is required.");
+      return json({ deleted: this.store.deleteSessionsForAgent(agent) });
+    }
     if (request.method === "POST") {
       const body = await this.jsonBody(request);
       // Same contract as bank(): a non-string caller id is a 400, not a

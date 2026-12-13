@@ -25,7 +25,7 @@ export async function isTeamDeploymentOperator(request: Request, env: Env): Prom
 
 const ownApi = [
   /^\/api\/observability$/,
-  /^\/api\/memory\/(?:facts(?:\/[^/]+)?|sessions|sources(?:\/[^/]+)?|projects(?:\/[^/]+)?|recall)\/?$/,
+  /^\/api\/memory\/(?:facts(?:\/[^/]+)?|sessions|sources(?:\/[^/]+)?|projects(?:\/[^/]+)?|recall|export|wipe)\/?$/,
 ];
 const workspaceApi = [
   /^\/api\/collaboration(?:\/|$)/,
@@ -54,8 +54,9 @@ const workspaceApi = [
   /^\/api\/onboarding\/progress(?:\/team-task)?\/?$/,
   /^\/api\/governance(?:\/|$)/,
   /^\/api\/share(?:\/|$)/,
-  /^\/api\/(?:files|notes|projects)(?:\/|$)/,
+  /^\/api\/(?:files|notes|pages|projects)(?:\/|$)/,
   /^\/api\/library$/,
+  /^\/api\/workspace-behaviour(?:\/|$)/,
 ];
 
 /**

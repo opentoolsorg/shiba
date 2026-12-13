@@ -5,7 +5,7 @@
  * and never renders optimistic state.
  */
 
-import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, WorkspaceBilling } from "@shiba/shared";
+import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, UsageBreakdown, UsageBreakdownPeriod, WorkspaceBilling } from "@shiba/shared";
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
@@ -432,6 +432,17 @@ export function useWorkspaceBilling(
   workspaceId?: string | null,
 ): { state: LoadState<{ billing?: WorkspaceBilling }>; reload: () => void } {
   return useApiJson<{ billing?: WorkspaceBilling }>(billingPath("/api/billing", sessionId, sessionApiAvailable, workspaceId));
+}
+
+/** GET /api/usage/breakdown — spend by person, employee, thread, automation and model. */
+export function useUsageBreakdown(
+  sessionId: string,
+  sessionApiAvailable: boolean,
+  days: UsageBreakdownPeriod,
+  workspaceId?: string | null,
+): { state: LoadState<{ breakdown?: UsageBreakdown | null; reason?: string }>; reload: () => void } {
+  const base = billingPath("/api/usage/breakdown", sessionId, sessionApiAvailable, workspaceId);
+  return useApiJson<{ breakdown?: UsageBreakdown | null; reason?: string }>(`${base}${base.includes("?") ? "&" : "?"}days=${days}`);
 }
 
 /** POST a billing action and return the Stripe-hosted URL to open. Throws with the Worker's message. */

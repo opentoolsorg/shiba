@@ -326,6 +326,25 @@ describe("Discord journey (fixture, real Worker routes)", () => {
     expect(f.discord.some((call) => call.method === "PATCH" && JSON.stringify(call.body).includes("Rejected by"))).toBe(true);
   });
 
+  it("answers a mentioned chat command in the channel and refuses stop from a non-approver", async () => {
+    const f = await fixture();
+    f.env.SHIBA_CHAT_COMMANDS = "1";
+    const host = f.orchestrator(`discord:${CHANNEL}`);
+    await f.install();
+    f.discord.length = 0;
+
+    const outcome = await handleDiscordMention(f.env as never, {
+      id: "920000000000000001", channel_id: CHANNEL, guild_id: GUILD,
+      content: `<@${BOT_USER}> !stop`, author: { id: REQUESTER },
+      mentions: [{ id: BOT_USER }],
+    }, BOT_USER, { seen: async () => false });
+    expect(outcome).toEqual({ outcome: "command", reason: "stop" });
+    const body = channelPosts(f.discord)[0]!.body as { content: string; allowed_mentions: unknown };
+    expect(body.content).toBe("Only people on this channel's approver list can stop work here.");
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(host.state.runs).toHaveLength(0);
+  });
+
   it("tells the user when a mention cannot queue because dedupe is unavailable", async () => {
     const f = await fixture();
     await f.install();

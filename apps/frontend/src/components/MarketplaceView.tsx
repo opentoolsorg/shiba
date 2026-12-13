@@ -5,7 +5,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { ExtensionMcpServersView } from "./ExtensionMcpServersView";
 import { FounderSkillLibrary } from "./FounderSkillLibrary";
 import { MarketplaceApps, type MarketplaceConnectionsState } from "./MarketplaceApps";
-import { SkillLibraryCards } from "./SkillLibraryCards";
+import { SkillMarketplace } from "./SkillMarketplace";
 
 type MarketplaceSurface = "apps" | "agents" | "skills" | "plugins" | "mcps" | "hooks" | "rules" | "memory";
 const surfaces: MarketplaceSurface[] = ["apps", "agents", "skills", "plugins", "mcps", "hooks", "rules", "memory"];
@@ -56,9 +56,9 @@ function AgentsMarketplace({ onOpenAgents, onUseTemplate }: { onOpenAgents?: () 
 
 function SkillsMarketplace({ workspaceId, actorId, workspaceRole, onOpenSkills }: { workspaceId?: string; actorId?: string | null; workspaceRole?: TeamWorkspaceRole; onOpenSkills?: () => void }): JSX.Element {
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-8">
-    <Header title="Skills" subtitle="Install reusable skill templates, review founder setup templates, and manage the skills already attached to your account." action={<button type="button" onClick={onOpenSkills} className={secondaryButton}>Open skills manager</button>} />
+    <Header title="Skills" subtitle="Browse skill bundles, read their full instructions, and install them for review into your team workspace or personal account." action={<button type="button" onClick={onOpenSkills} className={secondaryButton}>Open skills manager</button>} />
     <p className="text-xs text-(--muted-foreground-2)">Installing a skill does not grant tool access or employee permission. Scheduling and connector use remain approval-gated.</p>
-    <SkillLibraryCards />
+    <SkillMarketplace workspaceId={workspaceId} canManage={workspaceRole === "owner" || workspaceRole === "admin"} onOpenSkills={onOpenSkills} />
     <FounderSkillLibrary workspaceId={workspaceId} actorId={actorId ?? undefined} canManage={workspaceRole === "owner" || workspaceRole === "admin"} />
   </div>;
 }

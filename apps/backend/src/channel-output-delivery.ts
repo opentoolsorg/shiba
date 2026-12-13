@@ -1,4 +1,5 @@
 import { deliverableMediaType, isSafeDeliverablePath, parseChatThreadName, type DelegatedRun } from "@shiba/shared";
+import { teamsTaskOutputAdapter } from "./channels/teams/connection.js";
 import { createChannelAdapter } from "./ports/channel/registry.js";
 import type { ChannelAdapter, ChannelMessageRef } from "./ports/channel/index.js";
 import type { Env } from "./env.js";
@@ -8,11 +9,13 @@ import { verifySlackBotInstallation } from "./slack.js";
 import { parseSlackThreadName } from "./slack-thread.js";
 
 const MIB = 1024 * 1024;
-const UPLOAD_LIMIT = { slack: 32 * MIB, discord: 20 * MIB, telegram: 32 * MIB };
+const UPLOAD_LIMIT = { slack: 32 * MIB, discord: 20 * MIB, telegram: 32 * MIB, teams: 32 * MIB };
 
 export type OutputDestination =
   | { channel: "slack"; placeId: string; threadId: string; teamId: string }
-  | { channel: "discord" | "telegram"; placeId: string; threadId?: string };
+  | { channel: "discord" | "telegram"; placeId: string; threadId?: string }
+  /** placeId is the Teams task thread key; its saved Connector reply address is resolved at send time. */
+  | { channel: "teams"; placeId: string; threadId?: undefined };
 
 export function channelOutputDestination(name: string): OutputDestination | null {
   const slack = parseSlackThreadName(name);
@@ -22,6 +25,7 @@ export function channelOutputDestination(name: string): OutputDestination | null
   const ids = parseChatThreadName(name);
   if (ids?.platform === "discord") return { channel: "discord", placeId: ids.conversationId };
   if (ids?.platform === "telegram") return { channel: "telegram", placeId: ids.conversationId, ...(ids.topicId ? { threadId: ids.topicId } : {}) };
+  if (ids?.platform === "teams") return { channel: "teams", placeId: name };
   return null;
 }
 
@@ -33,6 +37,7 @@ export function channelOutputsEnabled(env: Pick<Env, "SHIBA_CHANNEL_OUTPUT_DELIV
 export type OutputAdapter = Pick<ChannelAdapter, "channel" | "upload" | "post"> & { canUpload?: boolean };
 
 export async function channelOutputAdapter(env: Env, destination: OutputDestination): Promise<OutputAdapter | null> {
+  if (destination.channel === "teams") return teamsTaskOutputAdapter(env, destination.placeId);
   let canUpload: boolean | undefined;
   if (destination.channel === "slack") {
     const token = env.SLACK_BOT_TOKEN?.trim();
@@ -51,11 +56,16 @@ export async function channelOutputAdapter(env: Env, destination: OutputDestinat
   return adapter && (canUpload === undefined ? adapter : { ...adapter, canUpload });
 }
 
-export function outputDashboardUrl(env: Pick<Env, "WORKER_HOSTNAME">, kind: "runs" | "outputs"): string {
+/** The https dashboard origin that links posted in chat point at. */
+export function dashboardOrigin(env: Pick<Env, "WORKER_HOSTNAME">): string {
   const host = env.WORKER_HOSTNAME?.trim() || "app.tryshiba.dev";
   const base = new URL(host.includes("://") ? host : `https://${host}`);
   if (base.protocol !== "https:" || base.username || base.password) throw new Error("Invalid dashboard origin.");
-  return new URL(kind === "runs" ? "/work/" : "/outputs/", base.origin).href;
+  return base.origin;
+}
+
+export function outputDashboardUrl(env: Pick<Env, "WORKER_HOSTNAME">, kind: "runs" | "outputs"): string {
+  return new URL(kind === "runs" ? "/work/" : "/outputs/", dashboardOrigin(env)).href;
 }
 
 export async function claimChannelOutput(bucket: R2Bucket, parts: readonly string[]): Promise<string | null> {

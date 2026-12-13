@@ -23,6 +23,7 @@ import { useTheme } from "./ThemeProvider";
 import { RadioControl, RadioDot, RadioGroupRoot } from "./ui/Controls";
 import { useSavedRepos, saveRepo, removeRepo } from "../saved";
 import { NotificationPrefsSection } from "./settings/NotificationPrefsSection";
+import { CheckinsSection } from "./settings/CheckinsSection";
 import { SlackImportSection } from "./settings/SlackImportSection";
 import { SlackSyncSection } from "./settings/SlackSyncSection";
 import { TeamsSyncSection } from "./settings/TeamsSyncSection";
@@ -1097,8 +1098,9 @@ export function SettingsSectionBody({
 
   if (section === "notifications") {
     return (
-      <SectionShell title="Notifications" description="In-app alerts for mentions, thread replies, and approvals.">
+      <SectionShell title="Notifications" description="In-app alerts for mentions, thread replies, and approvals, plus scheduled check-ins.">
         <NotificationPrefsSection onNavigate={onNavigate} />
+        <CheckinsSection workspaceId={slackSyncWorkspaceId} />
       </SectionShell>
     );
   }

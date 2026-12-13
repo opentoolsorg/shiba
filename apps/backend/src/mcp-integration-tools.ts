@@ -6,7 +6,12 @@ import { dispatchEmployeeToolForPrincipal } from "./employee-tool-routes.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 
 const service = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
-const base = z.object({ toolkitSlug: service, employeeId: z.string().min(1).max(120).optional() });
+/**
+ * `account` names the connected account by its owner's nickname. It is a
+ * check, not a selector: dispatch refuses the call unless the employee's
+ * granted connection carries that nickname. Omitted means the granted account.
+ */
+const base = z.object({ toolkitSlug: service, employeeId: z.string().min(1).max(120).optional(), account: z.string().trim().min(1).max(40).optional() });
 const search = base.extend({ query: z.string().max(200).optional(), limit: z.number().int().min(1).max(50).optional() }).strict();
 /** The public MCP search carries the employee read identity as its own field, never inside the dispatched action args. */
 const publicSearch = search.extend({ readRequestId: z.string().regex(/^[A-Za-z0-9_-]{1,96}$/).optional() });
@@ -59,7 +64,7 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
         ...(revalidate ? { beforeDispatch: revalidate } : {}), ...(signal ? { signal } : {}), ...(approvedUntil !== undefined ? { approvedUntil } : {}) });
       return { ...result({ ...output }), ...(!output.ok ? { isError: true } : {}) };
     }, {
-      description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves.",
+      description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves. Optional account names the owner's account nickname (for example \"work Gmail\"); the call is refused unless the granted account has that nickname.",
       inputSchema: (isSearch ? publicSearch : execute).shape,
       annotations: { readOnlyHint: isSearch, destructiveHint: !isSearch },
     });

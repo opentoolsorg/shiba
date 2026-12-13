@@ -1,6 +1,7 @@
 import type { Env } from "./env.js";
 import { listLibrarySkills } from "./skill-library/index.js";
 import { installLibrarySkill, uninstallLibrarySkill } from "./skill-library/install.js";
+import { handleSkillMarketplace } from "./skill-library/marketplace-routes.js";
 import { listSkillInstalls } from "./skill-library-store.js";
 import { getSkill } from "./skills-store.js";
 import { resolveOrgForApiRequest, type ResolvedOrgAuth } from "./org-request-auth.js";
@@ -9,7 +10,10 @@ import { resolveUserId } from "./request-auth.js";
 import { methodNotAllowed } from "./route-utils.js";
 import { requireV1Read, requireV1Write, v1Forbidden } from "./v1-auth.js";
 
-/** Curated skill library under `/api/skills/library/*` — must run before `handleSkills`. */
+/**
+ * Curated skill library under `/api/skills/library/*` — must run before `handleSkills`.
+ * The marketplace (`bundles`, `uploads`) shares this route's authentication.
+ */
 export async function handleSkillLibrary(request: Request, env: Env): Promise<Response | null> {
   if (!new URL(request.url).pathname.startsWith("/api/skills/library")) return null;
   const auth = await resolveOrgForApiRequest(request, env);
@@ -32,6 +36,8 @@ async function handleLibraryRoutes(request: Request, env: Env, auth: ResolvedOrg
   }
 
   const rest = url.pathname.replace(/^\/api\/skills\/library\/?/, "");
+  const marketplace = await handleSkillMarketplace(request, env, rest, { orgId: auth.orgId, ownerId, mutationOptions });
+  if (marketplace) return marketplace;
   if (rest === "" || rest === "/") {
     if (request.method !== "GET") return methodNotAllowed();
     const installs = await listSkillInstalls(env, auth.orgId, ownerId);

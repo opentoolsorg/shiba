@@ -264,3 +264,77 @@ describe("owner-scoped memory API routing", () => {
     expect(forwarded).toEqual([]);
   });
 });
+
+describe("owner memory export and wipe", () => {
+  function fixture() {
+    const facts = new Map<string, Array<Record<string, unknown>>>([
+      ["alice@example.test", [
+        { id: "f1", fact: "Prefers short status notes.", source: "manual", embedding_id: "f1", created_at: 1_700_000_000_000, ttl: null, agent: "alice@example.test" },
+        { id: "f2", fact: "Owns the billing rollout.", source: "run", embedding_id: null, created_at: 1_700_000_100_000, ttl: null, agent: "alice@example.test" },
+      ]],
+      ["bob@example.test", [{ id: "b1", fact: "Bob private fact.", source: "manual", embedding_id: null, created_at: 1, ttl: null, agent: "bob@example.test" }]],
+    ]);
+    const sessions = [
+      { id: "s1", agent: "alice@example.test", started_at: 1_700_000_000_000, summary: "Alice planned the launch." },
+      { id: "s2", agent: "bob@example.test", started_at: 1, summary: "Bob session." },
+    ];
+    const calls: Array<{ name: string; method: string; url: string }> = [];
+    const namespace = {
+      idFromName(name: string) { return name; },
+      get(name: string) {
+        return {
+          fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = input instanceof Request ? input : new Request(input, init);
+            const url = new URL(request.url);
+            calls.push({ name, method: request.method, url: url.pathname + url.search });
+            const agent = name === "global" ? url.searchParams.get("agent") ?? "" : name;
+            if (url.pathname.endsWith("/facts") && request.method === "GET") return Response.json({ facts: facts.get(agent) ?? [] });
+            if (url.pathname.includes("/facts/") && request.method === "DELETE") {
+              const id = decodeURIComponent(url.pathname.split("/").pop() ?? "");
+              facts.set(agent, (facts.get(agent) ?? []).filter((fact) => fact.id !== id));
+              return Response.json({ forgotten: true });
+            }
+            if (url.pathname.endsWith("/sessions") && request.method === "GET") return Response.json({ sessions: sessions.filter((row) => row.agent === agent) });
+            if (url.pathname.endsWith("/sessions") && request.method === "DELETE") return Response.json({ deleted: sessions.filter((row) => row.agent === agent).length });
+            return Response.json({ error: "unexpected" }, { status: 500 });
+          },
+        };
+      },
+    };
+    const env = { Memory: namespace, REQUIRE_ACCESS: "1" } as unknown as Env;
+    const headers = { "CF-Access-Authenticated-User-Email": "alice@example.test", Origin: "https://app.test", "Content-Type": "application/json" };
+    return { env, facts, calls, headers };
+  }
+
+  it("exports only the caller's facts and sessions as a JSON or Markdown download", async () => {
+    const { env, headers } = fixture();
+    const json = await handleMemory(new Request("https://app.test/api/memory/export?format=json&agent=bob@example.test", { headers }), env);
+    expect(json?.headers.get("Content-Disposition")).toMatch(/^attachment; filename="shiba-memory-\d{4}-\d{2}-\d{2}\.json"$/);
+    const body = await json!.json() as { owner: string; facts: Array<Record<string, unknown>>; sessions: unknown[]; truncated: boolean };
+    expect(body).toMatchObject({ owner: "alice@example.test", truncated: false, sessions: [{ id: "s1", summary: "Alice planned the launch." }] });
+    expect(body.facts.map((fact) => fact.id)).toEqual(["f1", "f2"]);
+    expect(JSON.stringify(body)).not.toMatch(/Bob|embedding_id/);
+    const markdown = await handleMemory(new Request("https://app.test/api/memory/export?format=markdown", { headers }), env);
+    const text = await markdown!.text();
+    expect(text).toContain("# Shiba memory export");
+    expect(text).toContain("- Owns the billing rollout.");
+    expect(text).not.toContain("Bob");
+    expect((await handleMemory(new Request("https://app.test/api/memory/export?format=csv", { headers }), env))?.status).toBe(400);
+  });
+
+  it("wipes only after the typed phrase, from the owner's own session, and only the owner's partition", async () => {
+    const { env, facts, calls, headers } = fixture();
+    const wipe = (body: unknown, extra: Record<string, string> = {}) => handleMemory(new Request("https://app.test/api/memory/wipe", {
+      method: "POST", headers: { ...headers, ...extra }, body: JSON.stringify(body),
+    }), env);
+    expect((await wipe({ confirm: "yes" }))?.status).toBe(400);
+    expect((await wipe({ confirm: "wipe my memory" }, { Authorization: "Bearer key" }))?.status).toBe(403);
+    expect(calls).toEqual([]);
+    const response = await wipe({ confirm: "wipe my memory" });
+    expect(await response!.json()).toEqual({ deletedFacts: 2, deletedSessions: 1, complete: true });
+    expect(facts.get("alice@example.test")).toEqual([]);
+    expect(facts.get("bob@example.test")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "DELETE").map((call) => call.name)).toEqual(["alice@example.test", "alice@example.test", "global"]);
+    expect(calls.at(-1)?.url).toBe("/internal/memory/sessions?agent=alice%40example.test");
+  });
+});

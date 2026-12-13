@@ -76,6 +76,7 @@ export interface CustomAgentEmailRouting {
 
 import type { AgentMascotLook, CustomAgentMascotPreset } from "./agent-mascot.js";
 import type { AgentAvatarChoice } from "./agent-avatar.js";
+import type { ResponseStylePreset } from "./workspace-behaviour.js";
 
 export {
   AGENT_AVATAR_COATS,
@@ -143,6 +144,8 @@ export interface CustomAgentConfig {
   /** The chosen editable role template, retained when the bot is renamed. */
   roleTemplateId?: CustomAgentRoleTemplateId;
   instructions: string;
+  /** Overrides the workspace response style for this employee; unset follows the workspace. */
+  responseStyle?: ResponseStylePreset;
   /**
    * A chosen avatar: a gallery variant at a brand coat, or an uploaded portrait
    * by file id. Absent means the role mark the bot is seeded with still applies.

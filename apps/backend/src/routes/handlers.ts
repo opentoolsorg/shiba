@@ -85,6 +85,7 @@ import { handleTeamsSync } from "../teams-sync-routes.js";
 import { handleTelegramWebhook } from "../telegram.js";
 import { handleTrigger } from "../trigger.js";
 import { handleUsage } from "../usage-routes.js";
+import { handleUsageBreakdown } from "../usage-breakdown-routes.js";
 import { handleVoiceRoutes } from "../voice-routes.js";
 import { handleWaitlist } from "../waitlist.js";
 import {
@@ -275,6 +276,10 @@ export const handlers = {
     const { request, env } = context;
     return (await import("../ui-block-routes.js")).handleUiBlocks(request, env);
   },
+  async connectLinkResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../connect-link-routes.js")).handleConnectLinks(request, env);
+  },
   async teamModelResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../team-model-routes.js")).handleTeamModelSessions(request, env);
@@ -306,6 +311,10 @@ export const handlers = {
   async workspaceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleTeamWorkspaces(request, env);
+  },
+  async workspaceBehaviourResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../workspace-behaviour-routes.js")).handleWorkspaceBehaviour(request, env);
   },
   async governanceResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -374,6 +383,10 @@ export const handlers = {
   async customEndpointResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../custom-endpoint-routes.js")).handleCustomEndpoints(request, env);
+  },
+  async customApiResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../custom-api-routes.js")).handleCustomApis(request, env);
   },
   async capabilityCatalogResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
@@ -589,6 +602,10 @@ export const handlers = {
     const { request, env } = context;
     return handleUsage(request, env);
   },
+  async usageBreakdownResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleUsageBreakdown(request, env);
+  },
   async billingResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleWorkspaceBilling(request, env);
@@ -635,6 +652,18 @@ export const handlers = {
   },
   async fileAppPreviewResponse({ request, env, url }: RequestContext): Promise<Response> {
     return handleFileAppPreview(request, env, url.pathname.split("/")[3] ?? "");
+  },
+  async hostedPagesResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../pages/hosted-pages-routes.js")).handleHostedPages(request, env);
+  },
+  async hostedPageFileResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../pages/hosted-pages-serve.js")).serveHostedPageFile(request, env, { onPagesHost: false });
+  },
+  async hostedPageOpenResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../pages/hosted-pages-serve.js")).openHostedPage(request, env);
   },
   async notesResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

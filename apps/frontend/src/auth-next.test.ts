@@ -9,8 +9,15 @@ describe("signInReturnPath", () => {
     expect(signInReturnPath(`?next=${encodeURIComponent(next)}`, ORIGIN)).toBe(next);
   });
 
+  it("returns a private hosted page the Worker redirected from", () => {
+    expect(signInReturnPath(`?next=${encodeURIComponent("/p/page_0123456789abcdef01234567/")}`, ORIGIN))
+      .toBe("/p/page_0123456789abcdef01234567/");
+  });
+
   it.each([
     "",
+    `?next=${encodeURIComponent("/p/page_0123456789abcdef01234567/../../api/runs")}`,
+    `?next=${encodeURIComponent("/p/v/0123/index.html")}`,
     "?next=",
     "?next=https://evil.example/oauth/authorize",
     "?next=//evil.example",

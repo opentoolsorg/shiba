@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { universalLinkTarget } from "../universal-links";
 import { Toaster } from "sonner";
 import { App } from "../app";
@@ -8,8 +8,10 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "../components/ThemeProvider";
 import { ConfirmHost } from "../components/ui/ConfirmDialog";
 import { BootstrapVerificationCallback } from "../components/BootstrapVerificationPanel";
+import { connectLinkTokenFromHash } from "@shiba/shared";
 
 const QuickPanel = lazy(() => import("../components/QuickPanel").then((module) => ({ default: module.QuickPanel })));
+const ConnectLinkPage = lazy(() => import("../components/ConnectLinkPage").then((module) => ({ default: module.ConnectLinkPage })));
 const SlackRunCanvas = lazy(() => import("../components/SlackRunCanvas").then((module) => ({ default: module.SlackRunCanvas })));
 
 export const Route = createFileRoute("/$")({
@@ -41,6 +43,10 @@ function UniversalLinkRedirect({ target }: { target: string }) {
 }
 
 export function DashboardContent({ pathname, search }: { pathname: string; search: string }) {
+  // Read once: the page clears the fragment after redeeming, and must stay mounted.
+  const [connectLinkToken] = useState(() => (pathname === "/integrations" || pathname === "/integrations/") && typeof window !== "undefined"
+    ? connectLinkTokenFromHash(window.location.hash)
+    : null);
   const universalTarget = universalLinkTarget(pathname);
   if (universalTarget) return <UniversalLinkRedirect target={universalTarget} />;
   if (/^\/auth\/(?:forgot|reset)\/?$/.test(pathname)) {
@@ -49,6 +55,7 @@ export function DashboardContent({ pathname, search }: { pathname: string; searc
   if ((pathname === "/app" || pathname === "/app/") && new URLSearchParams(search).get("verify") === "bootstrap") {
     return <BootstrapVerificationCallback />;
   }
+  if (connectLinkToken) return <Suspense fallback={null}><ConnectLinkPage token={connectLinkToken} /></Suspense>;
   if (pathname === "/quick-panel" || pathname === "/quick-panel/") return <Suspense fallback={<RouteLoading label="Loading quick panel…" />}><QuickPanel /></Suspense>;
   return pathname === "/slack-canvas" || pathname === "/slack-canvas/"
     ? <Suspense fallback={<RouteLoading label="Loading Slack canvas…" />}><SlackRunCanvas search={search} /></Suspense>

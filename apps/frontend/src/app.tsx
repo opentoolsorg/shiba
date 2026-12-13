@@ -8,6 +8,7 @@ import {
   MAX_RUN_ATTACHMENTS_TOTAL_BYTES,
   type OnboardingStepStatus,
   onboardingTaskText,
+  type ReasoningEffort,
   type RunAttachment,
   type TeamOnboardingTask,
 } from "@shiba/shared";
@@ -186,6 +187,7 @@ import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus
 import {
   type ComposerSubmissionInput,
   composerTargetFields,
+  dashboardCommandOutcome,
   decideComposerSubmission,
   orchestratorTaskMessage,
   resolveComposerTarget,
@@ -233,6 +235,7 @@ const FilesView = lazyView(() => import("./components/knowledge/FilesView").then
 const LibraryView = lazyView(() => import("./components/knowledge/LibraryView").then((m) => ({ default: m.LibraryView })));
 const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
 const OutputsView = lazyView(() => import("./components/knowledge/OutputsView").then((m) => ({ default: m.OutputsView })));
+const PagesView = lazyView(() => import("./components/knowledge/PagesView").then((m) => ({ default: m.PagesView })));
 const ProjectsView = lazyView(() => import("./components/knowledge/ProjectsView").then((m) => ({ default: m.ProjectsView })));
 const MemoryTab = lazyView(() => import("./components/MemoryTab").then((m) => ({ default: m.MemoryTab })));
 const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => ({ default: m.SpacesView })));
@@ -532,6 +535,7 @@ function settingsSectionFromSearch(search: string): string {
 const AREA_HEADER_VIEWS: readonly MainView[] = [
   "files",
   "notes",
+  "pages",
   "projects",
   "outputs",
   "team",
@@ -557,6 +561,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "files",
   "library",
   "notes",
+  "pages",
   "projects",
   "settings",
 ];
@@ -1161,6 +1166,8 @@ export function App(): React.JSX.Element {
 
   const submitFailed = useRef(false);
   const submitInFlight = useRef(false);
+  // `!fast` / `!deep` change the effort picker for one work task, then restore it.
+  const oneShotEffort = useRef<{ previous: ReasoningEffort | "" } | null>(null);
   // Same request body => same commandId, so a retried POST dedupes server-side.
   const runCommand = useRef<{
     key: string;
@@ -3158,6 +3165,24 @@ export function App(): React.JSX.Element {
         setNotice(submission.notice);
         return;
       }
+      if (submission.kind === "command") {
+        const outcome = dashboardCommandOutcome(submission.command, {
+          harness,
+          streaming: chatResponseActive,
+        });
+        if (outcome.stop) {
+          chatQueueStopVersion.current += 1;
+          setChatQueuePaused(true);
+          void chat.stop();
+        }
+        if (outcome.effort) {
+          oneShotEffort.current ??= { previous: reasoningEffort };
+          updateWorkDraft({ reasoningEffort: outcome.effort });
+        }
+        setTask("");
+        setNotice(outcome.notice);
+        return;
+      }
       if (submission.kind === "chat") {
         return sendChatText(task, options);
       }
@@ -3192,6 +3217,11 @@ export function App(): React.JSX.Element {
           setIsSubmitting(false);
         }
         return;
+      }
+      // The plan above already froze this task's effort; the picker goes back now.
+      if (oneShotEffort.current) {
+        updateWorkDraft({ reasoningEffort: oneShotEffort.current.previous });
+        oneShotEffort.current = null;
       }
       if (submission.kind === "queue-run") {
         setNotice(null);
@@ -3499,6 +3529,8 @@ export function App(): React.JSX.Element {
       localComputersError,
       sendChatText,
       resetWorkDraft,
+      chatResponseActive,
+      updateWorkDraft,
     ],
   );
 
@@ -5131,7 +5163,7 @@ export function App(): React.JSX.Element {
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
-  } else if (["files", "notes", "projects", "outputs"].includes(mainView)) {
+  } else if (["files", "notes", "pages", "projects", "outputs"].includes(mainView)) {
     destinationPanel = (
       <FilesPanel
         {...panelProps}
@@ -6390,7 +6422,7 @@ export function App(): React.JSX.Element {
                                   d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                 />
                               </svg>
-                              <div className="wrap-break-word">{notice}</div>
+                              <div className="wrap-break-word whitespace-pre-line">{notice}</div>
                             </div>
                           ) : null}
                           {chat.error ? (
@@ -7094,6 +7126,8 @@ export function App(): React.JSX.Element {
                   openView(view);
                 }}
               />
+            ) : mainView === "pages" ? (
+              <PagesView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} />
             ) : mainView === "projects" ? (
               <ProjectsView
                 key={teamWorkspaceId || "personal"}

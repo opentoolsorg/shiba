@@ -1,7 +1,9 @@
 import type { TeamWorkspaceDetail, TeamWorkspaceSummary } from "@shiba/shared";
 import type { JSX } from "react";
 import { SettingsCard, SettingsFacts, SettingsNote, SettingsPageFrame, ReadBoundary, settingsActionClass } from "./SettingsPageChrome";
+import { MemoryControls } from "./MemoryControls";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
+import { WorkspaceBehaviourSettings } from "./WorkspaceBehaviour";
 
 export const formatDay = (ms: number): string =>
   new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -90,8 +92,10 @@ function PersonalWorkspaceFacts({ onSelectWorkspace }: { onSelectWorkspace?: (wo
 
 export function WorkspaceSettings({ workspaceId, onOpenTeam, onSelectWorkspace }: { workspaceId?: string; onOpenTeam: () => void; onSelectWorkspace?: (workspaceId: string) => void }): JSX.Element {
   return (
-    <SettingsPageFrame title="Workspace" description="The workspace this session is acting in, read from the workspace record.">
+    <SettingsPageFrame title="Workspace" description="The workspace this session is acting in, how its employees write, and your own memory.">
       {workspaceId ? <TeamWorkspaceFacts workspaceId={workspaceId} onOpenTeam={onOpenTeam} /> : <PersonalWorkspaceFacts onSelectWorkspace={onSelectWorkspace} />}
+      <WorkspaceBehaviourSettings workspaceId={workspaceId} />
+      <MemoryControls />
     </SettingsPageFrame>
   );
 }

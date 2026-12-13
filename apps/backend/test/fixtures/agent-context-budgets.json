@@ -7,6 +7,14 @@
     "instructions": 1630,
     "tools": 2
   },
+  "chat-chart": {
+    "instructions": 1550,
+    "tools": 9100
+  },
+  "chat-document": {
+    "instructions": 1550,
+    "tools": 11850
+  },
   "chat-image": {
     "instructions": 1400,
     "tools": 8100
@@ -17,7 +25,7 @@
   },
   "chat-page": {
     "instructions": 1640,
-    "tools": 8200
+    "tools": 9600
   },
   "chat-report": {
     "instructions": 1650,
@@ -26,6 +34,14 @@
   "chat-report-lookups": {
     "instructions": 1820,
     "tools": 2910
+  },
+  "chat-slides": {
+    "instructions": 1650,
+    "tools": 11150
+  },
+  "chat-spreadsheet": {
+    "instructions": 1700,
+    "tools": 10200
   },
   "chat-text": {
     "instructions": 960,

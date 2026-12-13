@@ -598,3 +598,80 @@ describe("watched schedules", () => {
     expect(watchFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("conversation reminders and routine delivery in the workspace object", () => {
+  function makeReminderDo(flags: Record<string, string> = { SHIBA_CONVERSATION_REMINDERS: "1" }, items: Automation[] = []) {
+    const storage = new FakeStorage();
+    storage.data.set("state", { items });
+    const automation = new Automations({ storage } as unknown as DurableObjectState, { AUTOMATIONS_ENABLED: "true", ...flags } as unknown as Env);
+    return { automation, storage };
+  }
+
+  async function create(automation: Automations, conversation: string, dueAt: number) {
+    return automation.fetch(new Request("https://internal/internal/reminders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation, createdBy: "agent", text: "Check the invoice", dueAt, onlyIfNoReply: true, anchorMessageId: "m1" }),
+    }));
+  }
+
+  it("refuses to store a reminder while the flag is off", async () => {
+    const { automation } = makeReminderDo({});
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    expect((await create(automation, "discord:9", NOW + 3_600_000)).status).toBe(409);
+  });
+
+  it("creates, lists per conversation, and cancels a reminder", async () => {
+    const { automation } = makeReminderDo();
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    const created = await create(automation, "discord:9", NOW + 3_600_000);
+    expect(created.status).toBe(201);
+    const { reminder } = await created.json() as { reminder: { id: string } };
+    await create(automation, "discord:other", NOW + 3_600_000);
+    const listed = await (await automation.fetch(new Request("https://internal/internal/reminders?conversation=discord%3A9"))).json() as { reminders: unknown[] };
+    expect(listed.reminders).toEqual([expect.objectContaining({ id: reminder.id, anchorMessageId: "m1", status: "scheduled" })]);
+    const wrongConversation = await automation.fetch(new Request("https://internal/internal/reminders/cancel", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: reminder.id, conversation: "discord:other" }),
+    }));
+    expect(wrongConversation.status).toBe(404);
+    expect((await automation.fetch(new Request(`https://internal/api/reminders/${reminder.id}`, { method: "DELETE" }))).status).toBe(200);
+    const all = await (await automation.fetch(new Request("https://internal/api/reminders"))).json() as { reminders: { id: string; status: string }[] };
+    expect(all.reminders.find((item) => item.id === reminder.id)?.status).toBe("cancelled");
+  });
+
+  it("delivers a due reminder through its conversation once and retries an unreachable one", async () => {
+    const { automation, storage } = makeReminderDo();
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    await create(automation, "discord:9", NOW + 120_000);
+    await create(automation, "discord:down", NOW + 120_000);
+    const delivered = vi.fn(async () => Response.json({ status: "delivered" }));
+    const resolve = vi.fn(async (conversation: string) => conversation === "discord:9"
+      ? { fetch: delivered }
+      : { fetch: async () => { throw new Error("unreachable"); } });
+    expect(await automation.fireDueReminders(NOW + 60_000, resolve)).toBe(0);
+    expect(await automation.fireDueReminders(NOW + 180_000, resolve)).toBe(1);
+    expect(await automation.fireDueReminders(NOW + 240_000, resolve)).toBe(0);
+    expect(delivered).toHaveBeenCalledOnce();
+    const body = await (delivered.mock.calls[0] as unknown as [Request])[0].json();
+    expect(body).toMatchObject({ text: "Check the invoice", onlyIfNoReply: true, anchorMessageId: "m1" });
+    expect(await automation.fireDueReminders(NOW + 120_000 + 25 * 3_600_000, resolve)).toBe(1);
+    const saved = await storage.get<{ conversation: string; status: string }[]>("conversation-reminders");
+    expect(saved?.map((item) => [item.conversation, item.status])).toEqual([["discord:9", "delivered"], ["discord:down", "failed"]]);
+  });
+
+  it("stores verified delivery targets only on a scheduled routine", async () => {
+    const scheduled = createAutomation({ id: "report", prompt: "Weekly report", repoUrl: REPO, triggers: [{ kind: "schedule", cron: "0 9 * * 1" }] }).automation;
+    const manual = createAutomation({ id: "manual", prompt: "Manual", repoUrl: REPO, triggers: [{ kind: "manual" }] }).automation;
+    const { automation, storage } = makeReminderDo({}, [scheduled, manual]);
+    const put = (id: string, delivery: unknown[]) => automation.fetch(new Request(`https://internal/internal/automations/${id}/delivery`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delivery, owner: "Owner@Example.com" }),
+    }));
+    expect((await put("manual", [{ kind: "dashboard" }])).status).toBe(400);
+    expect((await put("report", [{ kind: "email", address: "owner@example.com" }])).status).toBe(200);
+    const saved = (await storage.get<AutomationsState>("state"))?.items.find((item) => item.id === "report");
+    expect(saved).toMatchObject({ delivery: [{ kind: "email", address: "owner@example.com" }], deliveryOwner: "owner@example.com" });
+    expect((await put("report", [])).status).toBe(200);
+    const cleared = (await storage.get<AutomationsState>("state"))?.items.find((item) => item.id === "report");
+    expect(cleared?.delivery).toBeUndefined();
+    expect(cleared?.deliveryOwner).toBeUndefined();
+  });
+});

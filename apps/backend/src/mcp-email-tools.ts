@@ -41,6 +41,7 @@ import {
   queueEmailApproval,
   type EmailApprovalResult,
 } from "./email-approvals.js";
+import { EMAIL_ATTACHMENT_MAX_FILES, emailAttachmentsEnabled, freezeEmailAttachments, type FrozenEmailAttachment } from "./email-attachments.js";
 import type { Env } from "./env.js";
 import { mailboxDirectoryStub, mailboxStub, registeredMailbox } from "./mailbox-do.js";
 import {
@@ -723,14 +724,39 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
     },
   );
 
+  /**
+   * Workspace file ids to attach. Each freezes by name, type, size and
+   * SHA-256 into the approval, so the approver sees the list and the
+   * release sends exactly those bytes.
+   */
+  const attachmentsField = z.array(idField).max(EMAIL_ATTACHMENT_MAX_FILES).optional();
+  // Parsing always reads `attachments` so a request carrying them is refused
+  // while the flag is off instead of silently sent without them; the field is
+  // only advertised to agents when the deployment can send attachments.
+  const advertisedAttachments: Record<string, typeof attachmentsField> = emailAttachmentsEnabled(env)
+    ? { attachments: attachmentsField.describe("Workspace file ids to attach; the approval lists them.") }
+    : {};
+  const frozenAttachments = async (
+    ids: readonly string[] | undefined,
+    principal: Parameters<typeof orgIdForRecord>[0],
+  ): Promise<{ attachments?: FrozenEmailAttachment[] }> => {
+    const list = await freezeEmailAttachments(env, ids ?? [], {
+      workspaceId: orgIdForRecord(principal).replace(/^team:/, ""),
+      principal: principal.principal,
+    });
+    return list.length > 0 ? { attachments: list } : {};
+  };
+
   const sendEmailFields = {
     draft_id: idField.optional(),
     mailbox: mailboxField.optional(),
     to: addressField("to").optional(),
     subject: nonEmptyField("subject").optional(),
     body: nonEmptyField("body").optional(),
+    attachments: attachmentsField,
   };
   const sendEmailSchema = z.object(sendEmailFields);
+  const { attachments: _parsedOnly, ...sendEmailAdvertised } = sendEmailFields;
   registry.registerTool(
     "send_email",
     SEND,
@@ -768,6 +794,9 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
             `Draft ${draft.id} is not editable (status: ${draft.status}).`,
           );
         }
+        // Resolve attachments before the CAS: a bad file id leaves the
+        // draft editable instead of locked behind a failed mint.
+        const draftAttachments = await frozenAttachments(input.attachments, ctx.principal);
         // Lock the row FIRST — the CAS-then-mint order the dashboard's
         // draft send uses (index.ts queueDraftSend). Two racing
         // send_email(draft_id) calls cannot both mint an approval: the
@@ -799,6 +828,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
                 ? { in_reply_to_email_id: queued.in_reply_to_email_id }
                 : {}),
               draft_id: queued.id,
+              ...draftAttachments,
             },
           }, { workspaceId: orgIdForRecord(ctx.principal) });
         } catch (error) {
@@ -836,6 +866,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
         );
       }
       await requireMailbox(env, input.mailbox, ctx.principal.principal);
+      const composedAttachments = await frozenAttachments(input.attachments, ctx.principal);
       const approval = await queueEmailApproval(env, {
         kind: "email_send",
         mailbox: input.mailbox,
@@ -843,6 +874,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
           to_addr: input.to,
           subject: input.subject,
           body_text: input.body,
+          ...composedAttachments,
         },
       }, { workspaceId: orgIdForRecord(ctx.principal) });
       return jsonResult({
@@ -855,7 +887,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
     {
       description:
         "Queue an email for sending — never sends directly; returns a pending approval.",
-      inputSchema: sendEmailFields,
+      inputSchema: { ...sendEmailAdvertised, ...advertisedAttachments },
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
   );
@@ -863,12 +895,13 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
   const sendReplySchema = z.object({
     email_id: idField,
     body: z.string().min(1),
+    attachments: attachmentsField,
   });
   registry.registerTool(
     "send_reply",
     SEND,
     async (args, ctx) => {
-      const { email_id, body: text } = parseArgs(sendReplySchema, args);
+      const { email_id, body: text, attachments } = parseArgs(sendReplySchema, args);
       // Same fail-fast as send_email: no pending approval when the
       // bridge that would execute it is not wired.
       if (!emailApprovalBridgeReady(env)) {
@@ -881,6 +914,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
         throw new InputError(`Email not found: ${email_id}`);
       }
       const { email } = hit.value;
+      const replyAttachments = await frozenAttachments(attachments, ctx.principal);
       const approval = await queueEmailApproval(env, {
         kind: "email_send",
         mailbox: hit.mailbox,
@@ -890,6 +924,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
           body_text: text,
           thread_id: email.thread_id,
           in_reply_to_email_id: email.id,
+          ...replyAttachments,
         },
       }, { workspaceId: orgIdForRecord(ctx.principal) });
       return jsonResult({
@@ -903,7 +938,7 @@ export function registerEmailTools(registry: ToolRegistry, env: Env): void {
     {
       description:
         "Queue a reply for sending — never sends directly; returns a pending approval.",
-      inputSchema: { email_id: idField, body: z.string().min(1) },
+      inputSchema: { email_id: idField, body: z.string().min(1), ...advertisedAttachments },
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
   );

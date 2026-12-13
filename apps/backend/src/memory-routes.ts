@@ -15,6 +15,7 @@ import { memoryWikiIndex, projectMemoryWiki, type MemoryWikiFactRow } from "./me
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { hasSameOriginIntent, methodNotAllowed } from "./route-utils.js";
 import { InputError } from "./security.js";
+import { MEMORY_EXPORT_FORMATS, MEMORY_WIPE_CONFIRMATION, type SessionRecord } from "@shiba/shared";
 
 const MEMORY_DO_BASE = "https://internal/internal/memory";
 const WIKI_MEMORY_LIMIT = 500;
@@ -40,6 +41,103 @@ async function readWikiRows(env: Env, legacyAgent: string): Promise<Response | {
   return { facts, sessions };
 }
 
+function markdownLine(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+/** Portable copy of the owner's memory: facts and session summaries, newest first. */
+export function renderMemoryExportMarkdown(
+  owner: string,
+  facts: MemoryWikiFactRow[],
+  sessions: SessionRecord[],
+  exportedAt: number,
+): string {
+  const lines = [
+    "# Shiba memory export",
+    "",
+    `Owner: ${markdownLine(owner)}`,
+    `Exported: ${new Date(exportedAt).toISOString()}`,
+    "",
+    `## Facts (${facts.length})`,
+    "",
+    ...(facts.length
+      ? facts.map((fact) => `- ${markdownLine(fact.fact)} _(source: ${markdownLine(fact.source)}, saved ${new Date(fact.created_at).toISOString()}${fact.ttl ? `, expires ${new Date(fact.ttl).toISOString()}` : ""})_`)
+      : ["No facts saved."]),
+    "",
+    `## Sessions (${sessions.length})`,
+    "",
+    ...(sessions.length
+      ? sessions.map((session) => `- ${new Date(session.started_at).toISOString()}: ${markdownLine(session.summary)}`)
+      : ["No session summaries saved."]),
+    "",
+  ];
+  return lines.join("\n");
+}
+
+async function exportOwnerMemory(env: Env, legacyAgent: string, url: URL): Promise<Response> {
+  const format = url.searchParams.get("format") ?? "json";
+  if (!(MEMORY_EXPORT_FORMATS as readonly string[]).includes(format)) {
+    return Response.json({ error: "format must be json or markdown." }, { status: 400 });
+  }
+  const rows = await readWikiRows(env, legacyAgent);
+  if (rows instanceof Response) return rows;
+  const exportedAt = Date.now();
+  const day = new Date(exportedAt).toISOString().slice(0, 10);
+  const headers = {
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": `attachment; filename="shiba-memory-${day}.${format === "json" ? "json" : "md"}"`,
+  };
+  if (format === "markdown") {
+    return new Response(renderMemoryExportMarkdown(legacyAgent, rows.facts, rows.sessions, exportedAt), {
+      headers: { ...headers, "Content-Type": "text/markdown; charset=utf-8" },
+    });
+  }
+  const facts = rows.facts.map(({ id, fact, source, created_at, ttl }) => ({ id, fact, source, created_at, ttl }));
+  const sessions = rows.sessions.map(({ id, started_at, summary }) => ({ id, started_at, summary }));
+  return new Response(JSON.stringify({
+    kind: "shiba.memory-export", version: 1, owner: legacyAgent, exportedAt,
+    // The export reads at most WIKI_MEMORY_LIMIT rows of each kind.
+    truncated: facts.length >= WIKI_MEMORY_LIMIT || sessions.length >= WIKI_MEMORY_LIMIT,
+    facts, sessions,
+  }, null, 2), {
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+/** Bounded so one request cannot loop forever on a store that keeps refilling. */
+const WIPE_MAX_PASSES = 20;
+
+async function wipeOwnerMemory(request: Request, env: Env, legacyAgent: string): Promise<Response> {
+  if (request.method !== "POST") return methodNotAllowed();
+  const body = (await request.json().catch(() => null)) as { confirm?: unknown } | null;
+  if (body?.confirm !== MEMORY_WIPE_CONFIRMATION) {
+    return Response.json({ error: `Type "${MEMORY_WIPE_CONFIRMATION}" to confirm.` }, { status: 400 });
+  }
+  const stub = memoryStub(env, legacyAgent);
+  let deletedFacts = 0;
+  let complete = false;
+  for (let pass = 0; pass < WIPE_MAX_PASSES; pass += 1) {
+    const listed = await stub.fetch(`${MEMORY_DO_BASE}/facts?limit=${WIKI_MEMORY_LIMIT}`);
+    if (!listed.ok) return Response.json({ error: "Memory is unavailable. Nothing more was deleted.", deletedFacts }, { status: 502 });
+    const { facts } = (await listed.json().catch(() => ({}))) as { facts?: Array<{ id?: unknown }> };
+    const ids = (Array.isArray(facts) ? facts : []).map((fact) => fact.id).filter((id): id is string => typeof id === "string");
+    if (!ids.length) { complete = true; break; }
+    for (const id of ids) {
+      const removed = await stub.fetch(`${MEMORY_DO_BASE}/facts/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (removed.ok) deletedFacts += 1;
+      else if (removed.status !== 404) return Response.json({ error: "A memory fact could not be deleted. Try the wipe again.", deletedFacts }, { status: 502 });
+    }
+  }
+  const sessions = await memoryRegistryStub(env).fetch(
+    `${MEMORY_DO_BASE}/sessions?${new URLSearchParams({ agent: legacyAgent }).toString()}`,
+    { method: "DELETE" },
+  );
+  if (!sessions.ok) return Response.json({ error: "Session summaries could not be deleted. Try the wipe again.", deletedFacts }, { status: 502 });
+  const { deleted } = (await sessions.json().catch(() => ({}))) as { deleted?: unknown };
+  return Response.json({ deletedFacts, deletedSessions: typeof deleted === "number" ? deleted : 0, complete });
+}
+
 function decodePathSegment(value: string): string | null {
   try {
     return decodeURIComponent(value);
@@ -62,7 +160,11 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
   const wikiSubject = /^\/api\/memory\/wiki\/subjects\/([^/]+)$/.exec(pathname)?.[1];
   const wikiDay = /^\/api\/memory\/wiki\/daily\/([^/]+)$/.exec(pathname)?.[1];
   const wiki = wikiIndex || wikiSubject !== undefined || wikiDay !== undefined;
+  const ownerExport = pathname === "/api/memory/export";
+  const ownerWipe = pathname === "/api/memory/wipe";
   if (
+    !ownerExport &&
+    !ownerWipe &&
     pathname !== "/api/memory/facts" &&
     pathname !== "/api/memory/sessions" &&
     factId === undefined &&
@@ -157,6 +259,14 @@ export async function handleMemory(request: Request, env: Env): Promise<Response
       { error: "No owner-scoped legacy memory partition exists." },
       { status: 404 },
     );
+  }
+  if (ownerExport || ownerWipe) {
+    // Export and wipe act on the caller's own memory partition only, and only
+    // from their own signed-in session: an API credential cannot take or erase it.
+    if (request.headers.has("authorization")) {
+      return Response.json({ error: "Memory export and wipe require your own signed-in session." }, { status: 403 });
+    }
+    return ownerExport ? exportOwnerMemory(env, legacyAgent, url) : wipeOwnerMemory(request, env, legacyAgent);
   }
   if (wiki) {
     const rows = await readWikiRows(env, legacyAgent);

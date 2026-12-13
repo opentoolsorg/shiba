@@ -14,12 +14,14 @@
  * custom_id is a pointer: only DISCORD_APPROVERS may press it, and the
  * orchestrator honors it only while the approval is still pending.
  */
-import { buildChatThreadName, parseDecisionData, parseEmployeeDecisionData } from "@shiba/shared";
+import { buildChatThreadName, parseChatCommand, parseDecisionData, parseEmployeeDecisionData } from "@shiba/shared";
 import { seenDelivery } from "./automations-stub.js";
 import { decisionButtons, DISCORD_INTERACTION, discordTransport } from "./channels/discord/index.js";
+import { chatCommandsEnabled, runChatCommand } from "./chat-commands.js";
 import {
   CARD_TASK_LIMIT,
   chatApprovalText,
+  chatOrchestratorResolver,
   chatTaskChunks,
   decideChatApproval,
   decisionLine,
@@ -121,6 +123,7 @@ export async function prepareDiscordTask(
         ...(extras.extras.executionTarget ? { executionTarget: extras.extras.executionTarget } : {}),
         publishPullRequest: extras.extras.publishPullRequest,
         employeeLabel: extras.extras.employeeLabel,
+        controlKey: input.threadKey,
       },
     };
   }
@@ -134,6 +137,7 @@ export async function prepareDiscordTask(
       userId: input.userId,
       harness: env.DISCORD_AGENT_HARNESS ?? env.AGENT_HARNESS,
       publishPullRequest: true,
+      controlKey: input.threadKey,
     },
   };
 }
@@ -262,6 +266,24 @@ export async function handleDiscordInteractions(
       if (!text) return ephemeral("That message has no text Shiba can use as a task.");
     } else {
       text = option("task");
+      const command = chatCommandsEnabled(env) ? parseChatCommand(text, { slashArgument: true }) : null;
+      if (command) {
+        const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
+        const answer = () => runChatCommand(env, {
+          command,
+          controlKey: threadKey,
+          actor: `discord:${userId}`,
+          canStop: isApprover(userId, parseApproverAllowlist(env.DISCORD_APPROVERS)),
+          orchestrators: async () => [await resolve(threadKey)],
+          slashCommand: "/shiba task:",
+        });
+        if (command.name !== "stop") return ephemeral(await answer());
+        // Cancelling can outlast Discord's 3s window: defer privately, then edit.
+        await schedule(async () => {
+          await send("PATCH", `${webhook}/messages/@original`, { content: await answer(), allowed_mentions: NO_MENTIONS });
+        });
+        return Response.json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       if (await tryAnswerUiBlockFallback(env, threadKey, userId, text)) return ephemeral("Answer recorded.");
     }
     const prepared = await prepareDiscordTask(env, {

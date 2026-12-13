@@ -1,4 +1,4 @@
-import type { ExecutionTarget } from "@shiba/shared";
+import { routineDeliveryTargetSchema, type ConversationReminder, type ExecutionTarget, type RoutineDeliveryReceipt, type RoutineDeliveryTarget } from "@shiba/shared";
 
 export interface RoutineSource {
   prompt: string;
@@ -25,6 +25,35 @@ export interface RoutineRecord extends RoutineSource {
   triggers: { kind: string; cron?: string; timezone?: string; runWhen?: string; watch?: { kind: "url"; url: string } }[];
   /** Set by GET /api/automations/:id: recent test runs and what each refused. */
   testRuns?: RoutineTestRun[];
+  /** Where a finished scheduled run's report is posted, besides Tasks. */
+  delivery?: RoutineDeliveryTarget[];
+  deliveryReceipts?: RoutineDeliveryReceipt[];
+}
+
+export type { ConversationReminder, RoutineDeliveryReceipt, RoutineDeliveryTarget };
+
+export type DeliveryKind = "slack" | "teams" | "email";
+
+/** Build one external delivery target from the editor's kind and text. */
+export function parseDeliveryTarget(kind: DeliveryKind, value: string): RoutineDeliveryTarget | null {
+  const text = value.trim();
+  const candidate = kind === "slack" ? { kind, channelId: text.toUpperCase() } : kind === "teams" ? { kind, threadKey: text } : { kind, address: text };
+  const parsed = routineDeliveryTargetSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : null;
+}
+
+export function deliveryTargetLabel(target: RoutineDeliveryTarget): string {
+  switch (target.kind) {
+    case "dashboard": return "Tasks";
+    case "slack": return `Slack ${target.channelId}`;
+    case "teams": return "Teams conversation";
+    case "email": return target.address;
+  }
+}
+
+/** Source of a report routine started from Routines rather than from an existing task. */
+export function reportRoutineSource(prompt: string, workspaceId: string = crypto.randomUUID()): RoutineSource {
+  return { prompt, executionTarget: { kind: "artifact-workspace", workspaceName: "Routine reports", workspaceId, expectedDeliverables: [] } };
 }
 
 export interface RoutineTestRun {

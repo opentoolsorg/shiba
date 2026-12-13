@@ -1,6 +1,7 @@
 import { buildDecisionData, isTeamWorkspaceId } from "@shiba/shared";
+import { flag } from "../../config/flags.js";
 import type { Env } from "../../env.js";
-import type { ChannelAdapter } from "../../ports/channel/index.js";
+import type { ChannelAdapter, ChannelMessageRef } from "../../ports/channel/index.js";
 import { isTeamsServiceUrl, teamsAdapterFromEnv, type TeamsActivity } from "./index.js";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -87,6 +88,14 @@ export async function teamsApprovalThread(env: Env, generation: string, conversa
     .bind(approvalId, generation, conversationId).first<{ thread_key: string; card_activity_id: string | null }>();
 }
 
+/** Task orchestrators started from one conversation under the current connection, newest first. */
+export async function teamsConversationThreads(env: Env, generation: string, conversationId: string, limit = 20): Promise<string[]> {
+  const rows = await env.AGENT_AUDIT.prepare(`SELECT thread_key FROM teams_task_replies
+    WHERE generation=? AND conversation_id=? ORDER BY rowid DESC LIMIT ?`)
+    .bind(generation, conversationId, limit).all<{ thread_key: string }>();
+  return (rows.results ?? []).map((row) => row.thread_key);
+}
+
 export async function saveTeamsCard(env: Env, threadKey: string, cardActivityId: string) {
   await env.AGENT_AUDIT.prepare("UPDATE teams_task_replies SET card_activity_id=? WHERE thread_key=?")
     .bind(cardActivityId, threadKey).run();
@@ -117,15 +126,49 @@ export function teamsApprovalCard(text: string, approvalId: string): Record<stri
   };
 }
 
+/** The saved Connector reply address of one Teams task thread, under the live connection. */
+async function teamsTaskDestination(env: Env, settings: Settings, threadKey: string): Promise<TeamsReply | null> {
+  const destination = await env.AGENT_AUDIT.prepare(`SELECT r.* FROM teams_task_replies r JOIN teams_connections c
+    ON c.generation=r.generation WHERE r.thread_key=? AND c.workspace_id=? AND c.app_id=? AND c.tenant_id=?`)
+    .bind(threadKey, ...teamsSettingsKey(settings)).first<TeamsReply>();
+  if (!destination) return null;
+  if (!isTeamsServiceUrl(destination.service_url)) throw new Error("Invalid saved Teams Connector service URL.");
+  return destination;
+}
+
+/**
+ * Output delivery into the conversation that asked for a Teams task. The
+ * returned refs name the task thread key, the place output delivery
+ * addressed; null while SHIBA_TEAMS_FILE_UPLOAD is off or the thread has no
+ * live reply address.
+ */
+export async function teamsTaskOutputAdapter(env: Env, threadKey: string): Promise<Pick<ChannelAdapter, "channel" | "post" | "upload"> | null> {
+  if (flag(env, "SHIBA_TEAMS_FILE_UPLOAD") !== "1") return null;
+  const settings = teamsSettings(env);
+  if (!settings) return null;
+  const destination = await teamsTaskDestination(env, settings, threadKey);
+  if (!destination) return null;
+  const adapter = teamsAdapterFromEnv(env, { serviceUrl: destination.service_url });
+  if (!adapter?.capabilities.has("upload")) return null;
+  const native = teamsReplyAddress(destination.conversation_id, settings.tenantId, destination.bot_id, destination.recipient_id);
+  const local = (ref: ChannelMessageRef): ChannelMessageRef => ({ placeId: threadKey, messageId: ref.messageId });
+  return {
+    channel: "teams",
+    post: async (input) => local(await adapter.post({
+      placeId: destination.conversation_id, replyToMessageId: destination.activity_id, text: input.text.slice(0, 4000), native,
+    })),
+    upload: async (input) => local(await adapter.upload({
+      ...input, placeId: destination.conversation_id, threadId: destination.activity_id, native,
+    })),
+  };
+}
+
 /** Post the second publication approval and repoint this conversation's active approval pointer at it. */
 export async function postTeamsPublicationApproval(env: Env, threadKey: string, text: string, approvalId: string, deps: { adapter?: ChannelAdapter } = {}): Promise<boolean> {
   const settings = teamsSettings(env);
   if (!settings) return false;
-  const destination = await env.AGENT_AUDIT.prepare(`SELECT r.* FROM teams_task_replies r JOIN teams_connections c
-    ON c.generation=r.generation WHERE r.thread_key=? AND c.workspace_id=? AND c.app_id=? AND c.tenant_id=?`)
-    .bind(threadKey, ...teamsSettingsKey(settings)).first<TeamsReply>();
+  const destination = await teamsTaskDestination(env, settings, threadKey);
   if (!destination) return false;
-  if (!isTeamsServiceUrl(destination.service_url)) throw new Error("Invalid saved Teams Connector service URL.");
   const adapter = deps.adapter ?? teamsAdapterFromEnv(env, { serviceUrl: destination.service_url });
   if (!adapter) throw new Error("Teams Connector is not configured.");
   await replaceTeamsApproval(env, threadKey, approvalId);
@@ -145,11 +188,8 @@ export async function postTeamsPublicationApproval(env: Env, threadKey: string, 
 export async function postTeamsTaskReply(env: Env, threadKey: string, text: string): Promise<void> {
   const settings = teamsSettings(env);
   if (!settings) return;
-  const destination = await env.AGENT_AUDIT.prepare(`SELECT r.* FROM teams_task_replies r JOIN teams_connections c
-    ON c.generation=r.generation WHERE r.thread_key=? AND c.workspace_id=? AND c.app_id=? AND c.tenant_id=?`)
-    .bind(threadKey, ...teamsSettingsKey(settings)).first<TeamsReply>();
+  const destination = await teamsTaskDestination(env, settings, threadKey);
   if (!destination) return;
-  if (!isTeamsServiceUrl(destination.service_url)) throw new Error("Invalid saved Teams Connector service URL.");
   const adapter = teamsAdapterFromEnv(env, { serviceUrl: destination.service_url });
   if (!adapter) throw new Error("Teams Connector is not configured.");
   await adapter.post({

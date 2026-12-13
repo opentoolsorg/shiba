@@ -11,6 +11,8 @@ For example:
 
 Skills guide an employee's work. They do not connect accounts, install tools, or approve actions.
 
+To install ready-made skills or upload your own `SKILL.md` files, use the [skills marketplace](/docs/skills-marketplace/).
+
 ## Reuse instructions during work
 
 Open **Skills** and choose **New Skill**. In a team workspace, select **Team instruction skills** first; creating or managing shared instructions requires an owner or admin role. Give the skill a clear name and review its instructions before enabling it.

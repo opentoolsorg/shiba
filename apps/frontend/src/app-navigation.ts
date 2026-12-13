@@ -24,6 +24,7 @@ export type AppNavView =
   | "files"
   | "library"
   | "notes"
+  | "pages"
   | "projects"
   | "outputs"
   | "automations"
@@ -79,6 +80,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
   { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
   { id: "notes", label: "Notes", description: "Markdown notes with slash commands" },
+  { id: "pages", label: "Pages", description: "Hosted pages, dashboards and reports" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
   { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
@@ -114,7 +116,7 @@ const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
   { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
-  { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "projects", "outputs"] },
+  { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "pages", "projects", "outputs"] },
   { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "marketplace", "skills", "agents", "spaces", "inbox"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
   { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "memory", "providers", "remote", "analytics"] },

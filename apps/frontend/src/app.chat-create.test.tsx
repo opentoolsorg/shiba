@@ -101,10 +101,10 @@ it("leaves the Create choice out by default and offers one choice per output kin
   render(<App />);
   await waitForComposerReady();
   expect(await send("Just chatting")).toEqual({ text: "Just chatting", metadata });
-  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page"]));
+  await waitFor(() => expect(within(menu().getByRole("group", { name: "Create one output, this message only" })).getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Image", "Video", "Report", "Page", "Spreadsheet", "Slides", "Document", "Chart"]));
 });
 
-it.each(["image", "video", "report", "page"])("sends exactly one Create choice (%s) for one message and keeps lookup choices independent", async (choice) => {
+it.each(["image", "video", "report", "page", "spreadsheet", "slides", "document", "chart"])("sends exactly one Create choice (%s) for one message and keeps lookup choices independent", async (choice) => {
   render(<App />);
   await waitForComposerReady();
   turnOnLookups();

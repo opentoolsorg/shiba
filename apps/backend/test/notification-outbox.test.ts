@@ -60,6 +60,20 @@ describe("notification outbox fanout", () => {
     ).toBe("sent");
   });
 
+  it("delivers spend alerts with a link to the usage page", async () => {
+    const { env, sent } = fixture(async () => {});
+    await registerNotificationEndpoint(env, "owner@example.test", { channel: "email", endpoint: "owner@example.test" });
+    await queueWorkspaceNotification(env, {
+      workspaceId: "self-hosted",
+      kind: "usage.alert",
+      entityId: "usage_1",
+      payload: { title: "Workspace credits 70% used", body: "$7.00 of $10.00 used." },
+      userIds: ["owner@example.test"],
+    });
+    expect(await processNotificationOutbox(env)).toBe(1);
+    expect(JSON.stringify(sent[0])).toContain("shiba://usage/usage_1");
+  });
+
   it("honors the dashboard Agent approvals preference for team workspace fanout", async () => {
     const { env, db, sent } = fixture(async () => {});
     await registerNotificationEndpoint(env, "owner@example.test", {

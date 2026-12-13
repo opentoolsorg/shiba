@@ -304,6 +304,8 @@ function eventKind(kind: string): NotificationEventKind | null {
   if (kind === "run.completed" || kind === "run.failed" || kind === "run.cancelled")
     return "run-finished";
   if (kind === "ui_block.asked" || kind === "ask_user.asked") return "question";
+  if (kind === "usage.alert") return "usage-alert";
+  if (kind === "checkin.digest") return "check-in";
   return null;
 }
 
@@ -472,7 +474,15 @@ export async function fanoutWorkspaceNotification(
     if (endpoints.length === 0) continue;
     const notificationId = input.notificationId ?? `ntf_${crypto.randomUUID()}`;
     const entityPath =
-      kind === "approval-needed" ? "approvals" : kind === "question" ? "threads" : "runs";
+      kind === "approval-needed"
+        ? "approvals"
+        : kind === "question"
+          ? "threads"
+          : kind === "usage-alert"
+            ? "usage"
+          : kind === "check-in"
+            ? "checkins"
+            : "runs";
     const notification: ShibaNotification = {
       notificationId,
       kind,
@@ -485,7 +495,11 @@ export async function fanoutWorkspaceNotification(
             ? "Approval needed"
             : kind === "run-finished"
               ? "Run finished"
-              : "Question from Shiba",
+              : kind === "usage-alert"
+                ? "Workspace spend alert"
+              : kind === "check-in"
+                ? "Shiba check-in"
+                : "Question from Shiba",
       body:
         typeof payload.body === "string"
           ? payload.body.slice(0, 1000)

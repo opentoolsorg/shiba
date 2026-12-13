@@ -11,6 +11,7 @@ import {
   setWorkspaceNotificationPrefs,
 } from "./notifications-store.js";
 import { log } from "../obs/log.js";
+import { handleCheckinSettings } from "./checkins-routes.js";
 
 const PREFIX = "/api/workspace-notifications";
 
@@ -58,6 +59,10 @@ export async function handleNotifications(request: Request, env: Env): Promise<R
         ...(typeof body.agentApprovals === "boolean" ? { agentApprovals: body.agentApprovals } : {}),
       }, Date.now());
       return json({ prefs });
+    }
+    if (path[0] === "checkins") {
+      const checkins = await handleCheckinSettings(env, scope, path.slice(1), request);
+      if (checkins) return checkins;
     }
     if (path.length === 2 && path[1] === "read" && request.method === "POST") {
       const changed = await markWorkspaceNotificationRead(env, scope, path[0]!, Date.now());

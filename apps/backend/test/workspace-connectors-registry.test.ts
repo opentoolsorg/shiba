@@ -85,6 +85,30 @@ describe("workspace connectors registry", () => {
     expect(body.connectors).toMatchObject([{ provider: "openconnector", providerKey: "linear", scope: "personal", identityLabel: "Linear account" }]);
   });
 
+  it("lets the owner nickname accounts and move the per-app default", async () => {
+    const f = fixture();
+    const connection = (id: string) => ({ id, providerKey: "gmail", provider: "openconnector" as const, identityLabel: null, executionReady: true });
+    const first = await upsertPersonalConnectorFromProvider(f.env, "self-hosted", "alice", connection("ocg_gmail_work"));
+    const second = await upsertPersonalConnectorFromProvider(f.env, "self-hosted", "alice", connection("ocg_gmail_home"));
+    const read = async () => ((await (await f.send("/api/v1/extensions/connectors?view=personal"))!.json()) as {
+      connectors: Array<{ id: string; nickname: string | null; isDefault: boolean }> }).connectors;
+    // The first account kept for an app becomes the default.
+    expect((await read()).map((row) => [row.id, row.isDefault]).sort()).toEqual([[first, true], [second, false]].sort());
+
+    expect((await f.send(`/api/v1/extensions/connectors/${first}`, "PATCH", { nickname: "  work   Gmail " }))?.status).toBe(200);
+    expect((await f.send(`/api/v1/extensions/connectors/${second}`, "PATCH", { nickname: "Work gmail" }))?.status).toBe(409);
+    expect((await f.send(`/api/v1/extensions/connectors/${second}`, "PATCH", { nickname: "<b>" }))?.status).toBe(400);
+    expect((await f.send(`/api/v1/extensions/connectors/${second}`, "PATCH", { nickname: "home Gmail", isDefault: true }))?.status).toBe(200);
+    const rows = await read();
+    expect(rows.find((row) => row.id === first)).toMatchObject({ nickname: "work Gmail", isDefault: false });
+    expect(rows.find((row) => row.id === second)).toMatchObject({ nickname: "home Gmail", isDefault: true });
+
+    // Labels are the owner's alone, and sharing still needs workspace consent.
+    expect((await f.send(`/api/v1/extensions/connectors/${first}`, "PATCH", { scope: "workspace" }))?.status).toBe(409);
+    f.setPrincipal({ principal: "bob", orgId: "self-hosted", scopes: ["api:read", "api:write"] });
+    expect((await f.send(`/api/v1/extensions/connectors/${first}`, "PATCH", { nickname: "mine now" }))?.status).toBe(403);
+  });
+
   it("proves no legacy 0008 reader remains in backend source", async () => {
     const { readdirSync, readFileSync: read } = await import("node:fs");
     const { join } = await import("node:path");

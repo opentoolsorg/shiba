@@ -238,6 +238,7 @@ describe("orchestrator credit ledger", () => {
   function creditDb(options: { creditedMicroUsd?: number; accountCreatedAt?: number | null; failReads?: number; failWrites?: boolean } = {}) {
     const state = {
       debits: new Map<string, { runId: string; amount: number }>(),
+      attribution: new Map<string, unknown[]>(),
       pending: new Map<string, number>(),
       creditedMicroUsd: options.creditedMicroUsd ?? 0,
       accountCreatedAt: options.accountCreatedAt === undefined ? 0 : options.accountCreatedAt,
@@ -269,6 +270,12 @@ describe("orchestrator credit ledger", () => {
         const [entryId, , runId, amount] = params as [string, string, string, number];
         if (state.debits.has(entryId)) return { changes: 0 };
         state.debits.set(entryId, { runId, amount });
+        return { changes: 1 };
+      }
+      if (sql.includes("INSERT OR IGNORE INTO workspace_billing_run_attribution")) {
+        const key = `${String(params[0])}/${String(params[1])}`;
+        if (state.attribution.has(key)) return { changes: 0 };
+        state.attribution.set(key, params.slice(2, 7));
         return { changes: 1 };
       }
       maybeFailWrite();
@@ -336,6 +343,18 @@ describe("orchestrator credit ledger", () => {
     expect([...db.state.debits.values()].map((entry) => entry.amount)).toEqual([2_000_000]);
     await instance.settleCreditDebits(11_000);
     expect(db.state.debits.size).toBe(1);
+  });
+
+  it("labels each new debit with who and what it paid for", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const run = finished("r1", 2, {
+      customAgentId: "emp_1", routineRun: { automationId: "auto_1", test: false },
+      route: { purpose: "coding", connectionId: null, modelId: "anthropic/claude-sonnet-5-5", harness: "claude-code", policyVersion: 1 },
+    });
+    await ledgerHost([run], db).settleCreditDebits(10_000);
+    expect([...db.state.attribution.values()]).toEqual([
+      ["owner@example.test", "emp_1", "session:default", "auto_1", "anthropic/claude-sonnet-5-5"],
+    ]);
   });
 
   it("never debits runs that started before billing existed for the payer", async () => {

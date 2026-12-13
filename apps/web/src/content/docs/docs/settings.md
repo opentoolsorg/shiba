@@ -27,7 +27,7 @@ These pages read the workspace you selected in the workspace switcher.
 
 | Page | What it does |
 | --- | --- |
-| **Workspace** | Your role in the personal workspace, and the team workspaces you belong to. |
+| **Workspace** | Your role in the personal workspace, and the team workspaces you belong to. Owners and admins also set [workspace behaviour and brand](/docs/workspace-behaviour/) here, and you can export or wipe your own memory. |
 | **Members** | Members, roles, and pending invitations. Only owners and admins see the invitation list. |
 | **Connections** | App accounts you own and app accounts shared with the workspace, with their reported state. |
 | **Billing** | Credit balance, spend, and top-up history. |
@@ -40,7 +40,7 @@ These pages read the workspace you selected in the workspace switcher.
 | --- | --- |
 | **Automations** | Read-only. Whether automations are enabled, and the emergency stop state. |
 | **Mailbox** | Read-only. Mailbox address, outbound binding, and delivery health. |
-| **Notifications** | Mentions, thread replies, and employee approvals, saved as you toggle them, plus browser push. The page states that preferences do not grant approval. |
+| **Notifications** | Mentions, thread replies, and employee approvals, saved as you toggle them, plus browser push. Also your [check-in](/docs/check-ins/) times and, for owners and admins, the weekly digest and its time-saved estimate. The page states that preferences do not grant approval. |
 
 ## Deployment
 

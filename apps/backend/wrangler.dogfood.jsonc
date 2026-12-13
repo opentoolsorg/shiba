@@ -30,6 +30,17 @@
     "SHIBA_PERSONAL_LOCAL_EXECUTION": "0",
     "SHIBA_TEAM_MODEL_SESSIONS": "0",
     "SHIBA_AGENT_PRESENCE_V2": "0",
+    "SHIBA_CHAT_COMMANDS": "0",
+    "SHIBA_CONNECT_FROM_CHAT": "0",
+    "SHIBA_ROUTINE_DELIVERY": "0",
+    "SHIBA_CONVERSATION_REMINDERS": "0",
+    "SHIBA_HOSTED_PAGES": "0",
+    "PAGES_HOST": "",
+    "SHIBA_USAGE_ALERTS": "0",
+    "SHIBA_CUSTOM_API": "0",
+    "SHIBA_SKILLS_MARKETPLACE": "0",
+    "SHIBA_SKILLS_CATALOG_URL": "",
+    "SHIBA_CHECKINS": "0",
     // Dogfood-only shadow rollout (PRI-41 follow-up): maintain the candidate
     // index and log agreement without serving reads from it. wrangler.jsonc
     // (production) stays "off".
@@ -47,6 +58,10 @@
     "OPEN_CONNECTOR_READ_MANIFEST_SHA256": "",
     "SLACK_INSTALLATIONS_ENABLED": "false",
     "SHIBA_CHANNEL_OUTPUT_DELIVERY": "1",
+    "SHIBA_TELEGRAM_FREE_TEXT": "0",
+    "SHIBA_TEAMS_FILE_UPLOAD": "0",
+    "SHIBA_TEAMS_GRAPH_HISTORY": "0",
+    "SHIBA_EMAIL_ATTACHMENTS": "0",
     "SLACK_COWORKER_PRIVATE_STATUS_ENABLED": "false",
     "SLACK_OAUTH_APP_ID": "",
     "SLACK_OAUTH_CLIENT_ID": "",

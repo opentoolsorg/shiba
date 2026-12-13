@@ -67,6 +67,15 @@ Use **Undo latest change** to reverse the newest visible create, update, or dele
 
 After every five completed turns, a low-cost configured review model can maintain thread memory with bounded add, update, or forget operations and can retain skill suggestions. Transcript text is untrusted input and redacted before review. These suggestions are memory records for a person to inspect, not automatic skill installation or new tool authority.
 
+## Export or wipe your memory
+
+Your own saved facts and session summaries can be exported or deleted from **Settings → Workspace → Your memory**. These controls act only on the memory of the person who is signed in. API keys cannot export or wipe memory.
+
+- **Export JSON** downloads a machine-readable file. **Export Markdown** downloads a file to read. Each export holds up to 500 facts and 500 session summaries. The file says when the export was cut short.
+- **Wipe memory** permanently deletes your saved facts and session summaries. Type `wipe my memory` to confirm. Wiping does not change library sources, employee working memory, or work that was already approved.
+
+Developers can call `GET /api/memory/export?format=json|markdown` and `POST /api/memory/wipe` with `{ "confirm": "wipe my memory" }` from a signed-in browser session. The wipe must be a same-origin request.
+
 ## Share deliberately
 
 Owner-private sources, shared room messages, employee instructions, and workspace skills have different audiences. When you intentionally use private context in shared work, review the resulting brief and output for information that audience should not receive. Room membership does not grant access to the original private library.

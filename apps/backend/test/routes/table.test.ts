@@ -15,6 +15,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   shell: "GET serves a static shell or redirects marketing content.",
   "shell-head": "HEAD serves the same static shell or redirect.",
   "share-read": "Unexpired share token grants read-only capability access.",
+  hostedPageFile:
+    "Hosted page files are served only for an unguessable view or share token that is rechecked per request.",
   "oauth-public": "OAuth clients require anonymous discovery, registration and grant exchange.",
   "waitlist-signup": "Anonymous POST signup; other methods remain gated at ingress.",
   health: "Read-only GET/HEAD liveness; other methods remain gated at ingress.",
@@ -40,6 +42,7 @@ const PATHS = [
   "/api/dev/oauth-loopback",
   "/",
   "/settings/",
+  "/pages/",
   "/knowledge/wiki",
   "/docs/intro",
   "/auth/reset",
@@ -75,10 +78,12 @@ const PATHS = [
   "/api/palette/bots",
   "/api/runs/run/ask-user/pending",
   "/api/runs/run/ui-blocks",
+  "/api/connect-links/redeem",
   "/api/learning/settings",
   "/api/governance/employees/emp/access",
   "/api/admin/flags",
   "/api/workspaces",
+  "/api/workspace-behaviour",
   "/api/workspaces/ws_one/events",
   "/api/governance",
   "/api/governanceX",
@@ -103,6 +108,7 @@ const PATHS = [
   "/api/providers",
   "/api/custom-endpoints",
   "/api/custom-endpoints/ep_0123456789abcdef",
+  "/api/custom-apis",
   "/api/capabilities",
   "/api/api-keys",
   "/api/webhooks",
@@ -149,6 +155,7 @@ const PATHS = [
   "/api/v1/tasks",
   "/links/approvals/one",
   "/api/usage",
+  "/api/usage/breakdown",
   "/api/billing",
   "/api/billing/checkout",
   "/api/billing/stripe/webhook",
@@ -169,6 +176,11 @@ const PATHS = [
   "/api/library",
   "/api/files/file_0123456789abcdef01234567/app-preview",
   "/api/notes",
+  "/api/pages",
+  "/api/pages/page_0123456789abcdef01234567/versions",
+  "/p/v/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/index.html",
+  "/p/s/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/",
+  "/p/page_0123456789abcdef01234567/",
   "/api/knowledge/search",
   "/api/projects",
   "/api/outputs",
@@ -183,6 +195,8 @@ const PATHS = [
   "/api/slack/interact",
   "/api/automations/one/trigger",
   "/api/automations",
+  "/api/reminders",
+  "/api/reminders/rem_1",
   "/api/github/webhook",
   "/api/linear/webhook",
   "/api/integrations/github/status",
@@ -208,6 +222,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "customEndpointResponse",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "customApiResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
@@ -307,6 +326,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "reminders",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
       "betterAuthResponse",
       "agentResponse apiMiss assets sandboxResponse subscriptionAuthResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -358,6 +382,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "computersResponse",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "connectLinkResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
@@ -562,6 +591,21 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "hostedPagesResponse",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "hostedPageFile",
+      "agentResponse assets sandboxResponse",
+      "Hosted page ingress answers its own token paths before later adapters see them.",
+    ],
+    [
+      "hostedPageOpen",
+      "agentResponse assets sandboxResponse",
+      "Hosted page ingress answers its own entry path before later adapters see them.",
+    ],
+    [
       "notificationsResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -683,7 +727,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook denResponse discordResponse e2eEvidenceResponse enrollment filesResponse inboxResponse integrationsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook denResponse discordResponse e2eEvidenceResponse enrollment filesResponse hostedPagesResponse inboxResponse integrationsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [
@@ -872,6 +916,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "usageBreakdown",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
       "userOpenAiSubscriptionResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -914,6 +963,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     [
       "workResponse",
       "agentResponse apiMiss assets sandboxResponse workspaceResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "workspaceBehaviourResponse",
+      "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
