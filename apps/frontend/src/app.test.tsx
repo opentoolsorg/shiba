@@ -1534,6 +1534,37 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(createSession).toHaveBeenCalledOnce());
   });
 
+  it("keeps pinned employee shortcuts active after the command menu closes", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    const roomId = `room_${"b".repeat(24)}`;
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === "/api/palette/bots") return Response.json({ bots: [{ agentId: "fixer", actorId: "agent:fixer", name: "Talia", avatar: null, pinnedSlot: 1, preview: null, previewAt: null, roomId, threadRootId: null, state: "idle", unread: null }] });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [{ roomId, title: "Talia room", visibility: "private" }] });
+      if (path === `/api/collaboration/rooms/${roomId}`) return Response.json({ room: { roomId, title: "Talia room", visibility: "private" }, currentUserId: actor, members: [], messages: [], handoffs: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    await screen.findByRole("group", { name: "Work views" });
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true, shiftKey: true });
+    expect(window.location.pathname).toBe("/work/");
+
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    await screen.findByRole("option", { name: /Talia/ });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull());
+
+    fireEvent.keyDown(window, { key: "1", code: "Digit1", altKey: true, shiftKey: true });
+    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+  });
+
   it("creates one task from the new-task shortcut once the thread registry answers", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     const originalFetch = fetch;

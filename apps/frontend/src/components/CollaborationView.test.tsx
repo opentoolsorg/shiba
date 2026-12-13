@@ -54,6 +54,28 @@ describe("CollaborationView room loading", () => {
     resolveRoom(Response.json(roomDetail));
     await screen.findByText("Confidential room note");
   });
+
+  it("shows a failure state instead of loading after the selected room detail fails", async () => {
+    let detailAttempts = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.startsWith("/api/collaboration/rooms?") || path === "/api/collaboration/rooms") return Response.json({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") {
+        detailAttempts += 1;
+        return detailAttempts === 1
+          ? Response.json({ error: "fixture detail outage" }, { status: 500 })
+          : Response.json(roomDetail);
+      }
+      return Response.json({ agents: [], computers: [] });
+    }));
+    render(<CollaborationView initialRoomId="room-1" />);
+    const failure = await screen.findByText("Conversation could not load.");
+    expect(screen.queryByText("Loading conversation…")).toBeNull();
+    expect(failure).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Confidential room note")).toBeTruthy();
+    expect(detailAttempts).toBe(2);
+  });
 });
 
 describe("CollaborationView notification sources", () => {

@@ -560,6 +560,7 @@ function ScopedCollaborationView({
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
   const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
   const [detail, setDetail] = useState<RoomDetail | null>(null);
+  const [detailFailureRoomId, setDetailFailureRoomId] = useState<string | null>(null);
   const [messageSource, setMessageSource] = useState<{ roomId: string; messageId: string } | null>(null);
   const [pendingMessages, setPendingMessages] = useState<Array<Message & { roomId: string }>>([]);
   const [olderHistory, setOlderHistory] = useState<{ roomId: string; messages: Message[]; cursor: string | null } | null>(null);
@@ -739,6 +740,7 @@ function ScopedCollaborationView({
       clearRoomDrafts();
       setMessageSource(null);
       setDetail(null);
+      setDetailFailureRoomId(null);
       setActiveRoomId("");
       setRooms((current) => current.filter((room) => room.roomId !== roomId));
       setRetryableError(false);
@@ -761,14 +763,18 @@ function ScopedCollaborationView({
     onRefresh: (roomId) => {
       if (activeRoomRef.current !== roomId || revokedRooms.current.has(roomId)) return;
       const epoch = ++roomReadEpoch.current;
+      setDetailFailureRoomId(null);
       void api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`)
         .then((loaded) => {
-          if (isCurrentRoomRead(epoch, roomId)) setDetail(mergeRoomDetail(loaded));
+          if (!isCurrentRoomRead(epoch, roomId)) return;
+          setDetail(mergeRoomDetail(loaded));
+          setDetailFailureRoomId(null);
         })
         .catch((cause) => {
           if (!isCurrentRoomRead(epoch, roomId)) return;
           if (isMembershipLost(cause)) loseRoomAccess(roomId);
           else {
+            setDetailFailureRoomId(roomId);
             setError(cause instanceof Error ? cause.message : String(cause));
             setRetryableError(true);
           }
@@ -835,18 +841,24 @@ function ScopedCollaborationView({
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
         if (selected !== previousRoomId || !selected) setDetail(null);
-        if (!selected) return;
+        if (!selected) {
+          setDetailFailureRoomId(null);
+          return;
+        }
+        setDetailFailureRoomId(null);
         const loaded = await api<RoomDetail>(
           `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
         );
         if (!isCurrentRoomRead(epoch, selected)) return;
         setDetail(mergeRoomDetail(loaded));
+        setDetailFailureRoomId(null);
         setError("");
         setRetryableError(false);
       } catch (cause) {
         if (!isCurrentRoomRead(epoch, selected)) return;
         if (isMembershipLost(cause)) loseRoomAccess(selected);
         else {
+          if (selected) setDetailFailureRoomId(selected);
           setError(cause instanceof Error ? cause.message : String(cause));
           setRetryableError(true);
         }
@@ -909,19 +921,25 @@ function ScopedCollaborationView({
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
         if (selected) {
+            setDetailFailureRoomId(null);
           const loaded = await api<RoomDetail>(
             `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
           );
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
           setDetail(mergeRoomDetail(loaded));
+          setDetailFailureRoomId(null);
           setError("");
           setRetryableError(false);
-        } else if (!cancelled && isCurrentRoomRead(epoch, "")) setDetail(null);
+        } else if (!cancelled && isCurrentRoomRead(epoch, "")) {
+          setDetail(null);
+          setDetailFailureRoomId(null);
+        }
       } catch (cause) {
         if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
         if (isMembershipLost(cause)) {
           loseRoomAccess(selected);
         } else if (!cancelled) {
+          if (selected) setDetailFailureRoomId(selected);
           setError(cause instanceof Error ? cause.message : String(cause));
           setRetryableError(true);
         }
@@ -1719,6 +1737,7 @@ function ScopedCollaborationView({
               if (tab === "saved") {
                 setMessageSource(null);
                 setDetail(null);
+                setDetailFailureRoomId(null);
                 activeRoomRef.current = "";
                 setActiveRoomId("");
               }
@@ -1733,6 +1752,7 @@ function ScopedCollaborationView({
               activeRoomRef.current = roomId;
               setMessageSource(null);
               setDetail(null);
+              setDetailFailureRoomId(null);
               setActiveRoomId(roomId);
             }}
           />
@@ -2894,9 +2914,15 @@ function ScopedCollaborationView({
                 </div>
               </>
             ) : activeRoomId ? (
-              <div role="status" className="m-auto p-8 text-center text-sm text-(--ink-2)">
-                Loading conversation…
-              </div>
+              detailFailureRoomId === activeRoomId ? (
+                <div role="alert" className="m-auto p-8 text-center text-sm text-(--ink-2)">
+                  Conversation could not load.
+                </div>
+              ) : (
+                <div role="status" className="m-auto p-8 text-center text-sm text-(--ink-2)">
+                  Loading conversation…
+                </div>
+              )
             ) : (
               <div className="m-auto p-8 text-center text-sm text-(--ink-2)">
                 Choose a group chat or create one for your team.

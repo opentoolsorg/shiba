@@ -398,7 +398,7 @@ describe("bot profile tabs", () => {
 
   it("shows the saved version and the real computer state", async () => {
     const { container } = render(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} />);
-    expect(within(container).getByText("v3")).toBeTruthy();
+    expect(await within(container).findByText("v3")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     expect(await screen.findByText("opencode")).toBeTruthy();
     expect(screen.getByText("None paired")).toBeTruthy();
@@ -539,9 +539,10 @@ describe("bot panel workflows", () => {
     expect((screen.getByLabelText(/What this employee should do/) as HTMLTextAreaElement).value).toBe("Changed elsewhere.");
   });
 
-  it("disables every edit control when the panel has no save path", () => {
+  it("disables every edit control when the panel has no save path", async () => {
     render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} editing={false} />);
     fireEvent.click(screen.getByRole("tab", { name: "Library" }));
+    await screen.findByText("research/report.md");
     expect(screen.queryByRole("button", { name: "Attach a file" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Details" }));
@@ -549,7 +550,7 @@ describe("bot panel workflows", () => {
     expect((screen.getByLabelText(/What this employee should do/) as HTMLTextAreaElement).readOnly).toBe(true);
   });
 
-  it("shows this employee's approved runs on the Computer tab and opens one", () => {
+  it("shows this employee's approved runs on the Computer tab and opens one", async () => {
     const onOpenRun = vi.fn();
     render(<AgentDetailsPanel
       agent={withFiles}
@@ -563,7 +564,7 @@ describe("bot panel workflows", () => {
       ]}
     />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    const runs = within(screen.getByRole("region", { name: "Approved runs" }));
+    const runs = within(await screen.findByRole("region", { name: "Approved runs" }));
     expect(runs.getByText("completed")).toBeTruthy();
     expect(runs.getByText("Write the brief")).toBeTruthy();
     fireEvent.click(runs.getAllByRole("button", { name: "Open this run" })[0]!);
@@ -571,10 +572,10 @@ describe("bot panel workflows", () => {
     expect(screen.getByText("1 task waiting for approval.")).toBeTruthy();
   });
 
-  it("says a persistent employee computer does not exist instead of offering a fake power control", () => {
+  it("says a persistent employee computer does not exist instead of offering a fake power control", async () => {
     render(<AgentDetailsPanel agent={withFiles} onClose={vi.fn()} onEdit={vi.fn()} />);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
-    expect(screen.getByText(/A persistent employee computer/)).toBeTruthy();
+    expect(await screen.findByText(/A persistent employee computer/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /wake|start|power|take over/i })).toBeNull();
   });
 
@@ -653,7 +654,7 @@ describe("threadless bot page", () => {
 describe("bot run scope", () => {
   const openTab = (name: "Library" | "Computer") => fireEvent.click(screen.getByRole("tab", { name }));
 
-  it("names the thread its runs came from and the threads it cannot see", () => {
+  it("names the thread its runs came from and the threads it cannot see", async () => {
     render(
       <AgentDetailsPanel
         agent={agent}
@@ -664,24 +665,24 @@ describe("bot run scope", () => {
       />,
     );
     openTab("Computer");
-    expect(screen.getByText("Runs started in Competitor brief.")).toBeTruthy();
+    expect(await screen.findByText("Runs started in Competitor brief.")).toBeTruthy();
     expect(screen.getByText(/This employee's 2 other threads keep their own runs/)).toBeTruthy();
   });
 
-  it("keeps a read that has not landed apart from a verified empty one", () => {
+  it("keeps a read that has not landed apart from a verified empty one", async () => {
     const panel = (state: "loading" | "error" | "ready") => (
       <AgentDetailsPanel agent={agent} onClose={vi.fn()} onEdit={vi.fn()} runsScope={{ state, otherThreadCount: 0 }} />
     );
     const { rerender } = render(panel("loading"));
     openTab("Computer");
-    expect(screen.getByText("Loading this employee's runs…")).toBeTruthy();
+    expect(await screen.findByText("Loading this employee's runs…")).toBeTruthy();
     rerender(panel("error"));
     expect(screen.getByText(/could not be read just now/)).toBeTruthy();
     rerender(panel("ready"));
     expect(screen.getByText(/No run from this employee yet/)).toBeTruthy();
   });
 
-  it("carries the owning session on a captured file link", () => {
+  it("carries the owning session on a captured file link", async () => {
     render(
       <AgentDetailsPanel
         agent={agent}
@@ -692,12 +693,12 @@ describe("bot run scope", () => {
       />,
     );
     openTab("Library");
-    const link = screen.getByRole("link", { name: "Download reports/brief.md" });
+    const link = await screen.findByRole("link", { name: "Download reports/brief.md" });
     expect(link.getAttribute("href")).toBe("/api/runs/run-9/deliverables/2?session=named-thread");
     expect(screen.getByText(/Files captured from runs this employee started in Competitor brief/)).toBeTruthy();
   });
 
-  it("leaves the default session out of the link, which needs no selector", () => {
+  it("leaves the default session out of the link, which needs no selector", async () => {
     render(
       <AgentDetailsPanel
         agent={agent}
@@ -707,6 +708,6 @@ describe("bot run scope", () => {
       />,
     );
     openTab("Library");
-    expect(screen.getByRole("link", { name: "Download reports/brief.md" }).getAttribute("href")).toBe("/api/runs/run-9/deliverables/0");
+    expect((await screen.findByRole("link", { name: "Download reports/brief.md" })).getAttribute("href")).toBe("/api/runs/run-9/deliverables/0");
   });
 });
