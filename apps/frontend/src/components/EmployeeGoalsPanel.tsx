@@ -10,6 +10,7 @@ import type { CustomAgentWire } from "./CustomAgentsView";
 import { GoalDeliverableVersions } from "./GoalDeliverableVersions";
 import { RunDeliverables } from "./RunDeliverables";
 import { RunFailureDetails } from "./RunFailureDetails";
+import { RoomApprovalReview } from "./RoomApprovalReview";
 import { StoredApprovalCard } from "./WorkspacePanel";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState, type ApprovalScope, type ClaimAction } from "../state/approvals";
 import { confirmAction } from "./ui/ConfirmDialog";
@@ -75,7 +76,13 @@ function linkText(link: EmployeeGoalDetail["links"][number]): string {
 }
 
 /** Workspace-scoped goal ledger. Execution is requested only through a frozen human approval. */
-export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: CustomAgentWire; workspaceId?: string }): JSX.Element {
+export function EmployeeGoalsPanel({ employee, workspaceId, workspaceName, actorId, onOpenHandoff }: {
+  employee: CustomAgentWire;
+  workspaceId?: string;
+  workspaceName?: string;
+  actorId?: string;
+  onOpenHandoff?: (roomId: string, handoffId: string) => void;
+}): JSX.Element {
   const [items, setItems] = useState<EmployeeGoalListItem[]>([]);
   const [listState, setListState] = useState<LoadState>("loading");
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
@@ -166,7 +173,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
     [workspaceId],
   );
   const pendingApprovalId = detail?.execution?.state === "approval_pending" ? detail.execution.approvalId : null;
-  const goalApprovals = useApprovalsState(refresh, pendingApprovalId !== null, false, {
+  const goalApprovals = useApprovalsState(refresh, pendingApprovalId !== null && workspaceId === undefined, false, {
     scope: approvalScope,
     onDecisionOutcome: (outcome) => {
       if (outcome.status === "conflict") setError("Someone is already working on this branch. Queue, start a new branch, or cancel.");
@@ -292,10 +299,14 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
   };
 
   const editable = detail !== null && (detail.goal.state === "planning" || detail.goal.state === "blocked");
-  const executable = detail !== null && editable && workspaceId === undefined &&
+  const executable = detail !== null && editable &&
     detail.readiness.state === "ready" && detail.currentPlan.plan.executionLaneKind === "artifact-workspace";
+  const projectedGoal = (goal: EmployeeGoalListItem["goal"]) =>
+    detail?.goal.goalId === goal.goalId && detail.goal.revision >= goal.revision ? detail.goal : goal;
+  const projectedReadiness = (item: EmployeeGoalListItem) =>
+    detail?.goal.goalId === item.goal.goalId && detail.goal.revision >= item.goal.revision ? detail.readiness : item.readiness;
   return <div className="flex flex-col gap-4">
-    <p className={`text-xs ${MUTED}`}>Goals record ownership, plan history, and linked execution evidence. Requesting execution freezes the plan into a normal approval card; no sandbox starts until a human approves that card.</p>
+    <p className={`text-xs ${MUTED}`}>Goals record ownership, plan history, and linked execution evidence. Requesting execution freezes the plan into {workspaceId === undefined ? "a normal approval card" : "a shared-room approval"}; no sandbox starts until a human approves it.</p>
     {error ? <p role="alert" className="text-xs text-(--danger-fg)">{error}</p> : null}
 
     <form aria-label="Create employee goal" onSubmit={createGoal} className={`${CARD} grid gap-3`}>
@@ -335,7 +346,7 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
         {items.map((item) => <button key={item.goal.goalId} type="button" onClick={() => setSelectedGoalId(item.goal.goalId)}
           className={`min-h-11 rounded-button border px-3 text-left text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${selectedGoalId === item.goal.goalId ? "border-(--accent-border) bg-(--primary-soft)" : "border-(--border-1) bg-(--bg)"}`}>
           <span className="block truncate font-medium text-(--fg)">{item.goal.outcome}</span>
-          <span className={`mt-1 block ${readinessClass(item.readiness.state)}`}>{item.goal.state} · readiness {item.readiness.state}</span>
+          <span className={`mt-1 block ${readinessClass(projectedReadiness(item).state)}`}>{projectedGoal(item.goal).state} · readiness {projectedReadiness(item).state}</span>
         </button>)}
       </div>
 
@@ -385,11 +396,19 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
               </div>
               {executable ? <button type="button" className={PRIMARY} disabled={busy} onClick={executeGoal}>Request approval to execute</button> : null}
             </div>
-            {workspaceId !== undefined ? <p className={`text-xs ${MUTED}`}>Team goal execution is not available in this slice; use an approved shared-room handoff.</p> : null}
-            {!workspaceId && detail.currentPlan.plan.executionLaneKind !== "artifact-workspace" ? <p className={`text-xs ${MUTED}`}>Only workspace-file goal execution is implemented here; other lanes remain explicit non-goals.</p> : null}
+            {detail.currentPlan.plan.executionLaneKind !== "artifact-workspace" ? <p className={`text-xs ${MUTED}`}>Only workspace-file goal execution is implemented here; other lanes remain explicit non-goals.</p> : null}
+            {workspaceId !== undefined ? <p className={`text-xs ${MUTED}`}>Team execution creates a dedicated shared-room handoff. The requesting human still approves the exact frozen input before any work starts.</p> : null}
             {detail.execution ? <>
               <p className="text-xs text-(--fg)">Execution state: <span className="font-medium">{detail.execution.state}</span>{detail.execution.runStatus ? ` · run ${detail.execution.runStatus}` : ""}</p>
-              {detail.execution.state === "approval_pending" && goalApproval ? <StoredApprovalCard
+              {detail.execution.state === "approval_pending" && workspaceId !== undefined && detail.execution.roomId && detail.execution.roomHandoffId && actorId ? <RoomApprovalReview
+                workspaceId={workspaceId}
+                {...(workspaceName ? { workspaceName } : {})}
+                roomId={detail.execution.roomId}
+                handoffId={detail.execution.roomHandoffId}
+                actorId={actorId}
+                onDecided={() => setRefresh((value) => value + 1)}
+              /> : null}
+              {detail.execution.state === "approval_pending" && workspaceId === undefined && goalApproval ? <StoredApprovalCard
                 approval={goalApproval}
                 decided={goalApprovalDecision !== undefined}
                 decision={goalApprovalDecision}
@@ -397,17 +416,19 @@ export function EmployeeGoalsPanel({ employee, workspaceId }: { employee: Custom
                 conflict={goalApprovals.decisions.conflicts[goalApproval.approvalId] ?? null}
                 onClaimChoice={(choice) => void decideGoalApproval(goalApproval, choice !== "cancel", choice)}
               /> : null}
-              {detail.execution.state === "approval_pending" && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-(--danger-fg)">Approvals are unavailable: {goalApprovals.error}</p> : null}
-              {detail.execution.state === "approval_pending" && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
+              {detail.execution.state === "approval_pending" && workspaceId === undefined && !goalApproval && goalApprovals.error ? <p role="alert" className="text-xs text-(--danger-fg)">Approvals are unavailable: {goalApprovals.error}</p> : null}
+              {detail.execution.state === "approval_pending" && workspaceId === undefined && !goalApproval && !goalApprovals.error ? <p className={`text-xs ${MUTED}`}>The approval is queued. Open Approvals if it does not appear here.</p> : null}
+              {detail.execution.state === "approval_pending" && workspaceId !== undefined && !(detail.execution.roomId && detail.execution.roomHandoffId) ? <p className={`text-xs ${MUTED}`}>The approval is queued in the shared room. Refresh, or open it from Team chat if you have room access.</p> : null}
+              {detail.execution.roomId && detail.execution.roomHandoffId && onOpenHandoff ? <div><button type="button" className={ACTION} onClick={() => onOpenHandoff(detail.execution?.roomId ?? "", detail.execution?.roomHandoffId ?? "")}>Open shared room</button></div> : null}
               {detail.execution.summary ? <p className={`text-xs ${MUTED}`}>{detail.execution.summary}</p> : null}
               {detail.execution.error ? <p className="text-xs text-(--danger-fg)">{detail.execution.error}</p> : null}
               {detail.execution.state === "failed" ? <RunFailureDetails detail={detail.execution.errorDetail} reason={detail.execution.error} /> : null}
-              <RunDeliverables
+              {workspaceId === undefined ? <RunDeliverables
                 runId={detail.execution.runId}
                 status={detail.execution.runStatus ?? "pending"}
                 expected={detail.goal.deliverableContract.requiredPaths}
                 deliverables={detail.execution.deliverables ?? []}
-              />
+              /> : <p className={`text-xs ${MUTED}`}>Shared deliverables are reviewed and downloaded inside the room after the employee explicitly publishes them there.</p>}
               <div><button type="button" className={ACTION} disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh goal state</button></div>
             </> : <p className={`text-xs ${MUTED}`}>No approval or run is linked yet.</p>}
             {workspaceId === undefined ? <GoalDeliverableVersions key={detail.goal.goalId} goalId={detail.goal.goalId} refreshKey={refresh} /> : null}

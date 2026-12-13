@@ -40,9 +40,11 @@ Leave **Response style** on **Workspace default** to follow the workspace's [beh
 
 Use **Edit bot** to change the profile later. Use [skills](/docs/skills/) for a checklist or writing guide you want to reuse across employees.
 
-## Give it a task
+## Give it a task or goal
 
-Select **Launch bot** and describe the outcome. Choose an artifact workspace for files without a repository, a repository for codebase work, or employee tools and supplied context when the needed app permissions are available.
+Select **Launch bot** and describe the outcome for a conversation-led task. Choose an artifact workspace for files without a repository, a repository for codebase work, or employee tools and supplied context when the needed app permissions are available.
+
+For outcome-owned work, open the employee's **Goals** section and record the outcome, required files, materials, success criteria, and first plan. A ready workspace-file goal can request approval-backed execution in personal and team workspaces. Team execution creates a dedicated shared-room handoff; you still approve the exact frozen input before work starts. Read [Employee goals](/docs/employee-goals/) before relying on that flow.
 
 Review the exact request before approving a workspace run. The employee's instructions guide its work; they never replace your approval or grant access to an app.
 
@@ -66,4 +68,4 @@ A shared task in a team workspace offers **Open employee page**, which opens the
 
 Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
 
-Next: [Give your first task](/docs/getting-started/) or [review threads and results](/docs/dashboard/).
+Next: [Set an employee goal](/docs/employee-goals/), [give your first task](/docs/getting-started/), or [review threads and results](/docs/dashboard/).

@@ -120,6 +120,12 @@ test("the native first-run flow keeps the employee and its thread across a resta
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     await page.getByRole("navigation", { name: "Workspace areas", exact: true }).waitFor();
 
+    // Organization workspaces are intentionally selected first for a new account. This
+    // journey covers the personal first-run flow, so make that scope choice explicitly.
+    await page.getByRole("button", { name: "native-owner@example.test · workspace" }).click();
+    await page.getByRole("menuitemradio", { name: "native-owner's workspace" }).waitFor();
+    await page.getByRole("menuitemradio", { name: "Personal workspace" }).click();
+
     await page.goto(`${fixture.origin}/threads/`);
 
     // Step 1: pick a role. The heading announces the position through the step line.

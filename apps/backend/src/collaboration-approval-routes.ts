@@ -11,6 +11,7 @@ import type { Env } from "./env.js";
 import { isAuthorizedRequest, requireApplicationJson, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
 import { resolveTeamCollaborationScope } from "./team-collaboration-scope.js";
 import { resolvePersonalExecutionOwner, resolvePersonalExecutionGrant } from "./personal-execution-store.js";
+import { hasCurrentTeamGoalExecutionLineage } from "./employee-goals-store.js";
 
 const ROUTE = /^\/api\/collaboration\/rooms\/(room_[a-f0-9]{24})\/handoffs\/([A-Za-z0-9_-]{1,100})\/approval$/;
 const INPUT_HASH = /^[a-f0-9]{64}$/;
@@ -55,7 +56,7 @@ function boundApproval(approval: PendingApproval | undefined, scope: Collaborati
     typeof approval.repoUrl === "string" && Number.isFinite(approval.createdAt));
 }
 
-async function current(request: Request, env: Env, scope: CollaborationScope, owner: string, original: CollaborationHandoffRow, approval: PendingApproval): Promise<boolean> {
+async function current(request: Request, env: Env, scope: CollaborationScope, owner: string, original: CollaborationHandoffRow, approval: PendingApproval, requireGoalLineage = true): Promise<boolean> {
   if (approval.personalExecution) {
     const native = await resolvePersonalExecutionOwner(request, env);
     const snapshot = approval.personalExecution;
@@ -68,6 +69,9 @@ async function current(request: Request, env: Env, scope: CollaborationScope, ow
   if (!fresh || fresh.userId !== scope.userId || fresh.tenantId !== scope.tenantId || fresh.workspaceId !== scope.workspaceId ||
     (await resolveUserId(request, env)) !== owner || !await canReadCollaborationRoom(env, { ...scope, roomId: original.roomId }, scope.userId)) return false;
   const handoff = await getCollaborationHandoff(env, scope, original.handoffId);
+  if (requireGoalLineage && handoff?.handoffId.startsWith("goal_") &&
+      (!handoff.approvalId || !handoff.runId ||
+        !await hasCurrentTeamGoalExecutionLineage(env, handoff.workspaceId, handoff.handoffId, handoff.approvalId, handoff.runId))) return false;
   const member = await getCollaborationMembership(env, scope, original.roomId, humanActorId(scope.userId));
   if (!member || member.actorKind !== "human" || !member.capabilities.includes("approval.decide")) return false;
   if (!ownsHandoff(handoff, scope, owner, original.roomId) || handoff.approvalId !== original.approvalId ||
@@ -136,7 +140,7 @@ export async function handleCollaborationApproval(request: Request, env: Env): P
     if (!resolved.ok) return unavailable(resolved.status >= 500 ? 503 : 409);
     const result = await resolved.json() as { result?: string };
     if (result.result !== (decision.approved ? "approved" : "rejected")) return unavailable();
-    if (!await current(request, env, scope, owner, handoff, approval)) return unavailable();
+    if (!await current(request, env, scope, owner, handoff, approval, false)) return unavailable();
     if (!decision.approved) await cancelRejectedCollaborationHandoff(env, scope, handoff.handoffId, Date.now());
     return json({ result: result.result, approvalId: approval.approvalId, inputHash });
   } catch { return unavailable(503); }

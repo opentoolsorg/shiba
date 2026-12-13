@@ -60,6 +60,8 @@ Today a member signed in to a team workspace cannot write instruction skills, re
 
 Keep the brief, result, and follow-up decisions in the right thread or room. An authorized person still needs to approve the specific workspace run or external action when required.
 
+An employee's **Goals** section can carry team-owned outcome plans. A ready workspace-file goal can request execution directly: Shiba creates a dedicated shared room with only the requesting person and the exact pinned employee, then queues the room-handoff approval there. The room is not opened to the whole workspace automatically. Goal status is visible to authorized workspace viewers, while detailed output and shared deliverables stay behind room access. Team repository execution is not implemented yet. Read [Employee goals](/docs/employee-goals/) for the exact approval, retry, and review contract.
+
 Start with one employee and one reviewable task before expanding the workflow. Multiple profiles do not establish an unattended team or automatic handoffs between employees. Named employee-to-employee coordination is review-only and cannot currently be enabled for execution. Optional funded text sessions, personal execution, and shared computers are separate paths with their own limits; see [Product status](/docs/product-status/).
 
 Next: [Set up an AI employee](/docs/employees/), [reuse skills](/docs/skills/), or [understand approvals](/docs/approval-gates/).

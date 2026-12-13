@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runInputHash, type EmployeeGoalCreateInput, type EmployeeGoalDetail, type EmployeeGoalPlan } from "@shiba/shared";
 import type { Env } from "../src/env.js";
@@ -13,6 +14,7 @@ vi.mock("../src/request-auth.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: vi.fn(async () => auth.authorized),
   resolveUserId: vi.fn(async () => auth.userId),
+  resolveRequestIdentity: vi.fn(async () => ({ userId: auth.userId, authorized: auth.authorized })),
 }));
 vi.mock("../src/runs-routes.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/runs-routes.js")>(),
@@ -55,7 +57,7 @@ function input(leadEmployeeId: string, overrides: Partial<EmployeeGoalCreateInpu
 }
 async function fixture() {
   const { database, sqlite } = customAgentD1();
-  const env = { AGENT_AUDIT: database, AI_GATEWAY_TOKEN: "configured" } as unknown as Env;
+  const env = { AGENT_AUDIT: database, AI_GATEWAY_TOKEN: "configured", INTERNAL_SIGNING_KEY: "fixture-team-goal-signing-key-32chars" } as unknown as Env;
   const employee = await createCustomAgent(env, "self-hosted", "researcher", {
     name: "Researcher", instructions: "Research carefully.", roleTemplateId: "research",
   });
@@ -247,9 +249,196 @@ describe("employee goal routes", () => {
     const replayed = await json<EmployeeGoalDetail & { deduped: boolean }>(must(replay));
     expect(replayed.deduped).toBe(true);
     expect(replayed.links).toHaveLength(2);
-    expect(runQueue.queue).toHaveBeenCalledTimes(2);
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
   });
 
+
+  it("fails closed when team execution signing is unavailable", async () => {
+    const f = await fixture();
+    const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
+    const teamOrg = `team:${workspace.workspaceId}`;
+    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-researcher-signing", {
+      name: "Team Researcher", instructions: "Research carefully.", roleTemplateId: "research",
+    });
+    const headers = { "X-Shiba-Workspace": workspace.workspaceId };
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id), headers), f.env)));
+    delete (f.env as { INTERNAL_SIGNING_KEY?: string }).INTERNAL_SIGNING_KEY;
+    const detail = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET", undefined, headers), f.env)));
+    expect(detail.readiness.state).toBe("blocked");
+    expect(detail.readiness.reasons).toEqual([expect.objectContaining({ code: "unsupported_requirement", message: expect.stringContaining("internal signing key") })]);
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }, headers), f.env);
+    expect(response?.status).toBe(409);
+    expect(await json<{ code?: string }>(must(response))).toMatchObject({ code: "goal_not_ready" });
+    expect(runQueue.queue).not.toHaveBeenCalled();
+  });
+
+  it("requests team artifact execution through an exact shared-room handoff and dedupes retries", async () => {
+    const f = await fixture();
+    const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
+    const invite = await createTeamWorkspaceInvitation(f.env, workspace.workspaceId, alice, { email: bob, role: "member" }, 150);
+    await acceptTeamWorkspaceInvitation(f.env, bob, invite.token, 160);
+    const teamOrg = `team:${workspace.workspaceId}`;
+    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-researcher-execute", {
+      name: "Team Researcher", instructions: "Research carefully.", roleTemplateId: "research",
+    });
+    f.sqlite.prepare("INSERT INTO employee_access(tenant_id,workspace_id,employee_id,principal_kind,principal_id,principal_name,level) VALUES ('self-hosted',?,?,'user',?,?,'chat')")
+      .run(workspace.workspaceId, teamEmployee.id, bob, bob);
+    const headers = { "X-Shiba-Workspace": workspace.workspaceId };
+    const created = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id, {
+      materials: [{ id: "brief", kind: "manual_fact", reference: "Audience is operators." }],
+    }), headers), f.env)));
+    const sessionHeaders = {
+      ...headers,
+      cookie: "shiba-session=test-session",
+      "cf-access-authenticated-user-email": alice,
+    };
+    const response = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }, sessionHeaders), f.env);
+    expect(response?.status).toBe(200);
+    const body = await json<EmployeeGoalDetail & { approvalId: string; runId: string; roomId: string; roomHandoffId: string; deduped: boolean }>(must(response));
+    expect(body).toMatchObject({
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+      deduped: false,
+    });
+    expect(body.roomId).toMatch(/^room_[a-f0-9]{24}$/);
+    expect(body.roomHandoffId).toMatch(/^goal_[a-f0-9]{32}$/);
+    const publicMetadataSeed = createHash("sha256").update([
+      "shiba-team-goal-execution/v1",
+      workspace.workspaceId,
+      created.goal.goalId,
+      String(created.goal.revision),
+    ].join("\n")).digest("hex");
+    expect(body.roomId).not.toBe(`room_${publicMetadataSeed.slice(0, 24)}`);
+    expect(body.roomHandoffId).not.toBe(`goal_${publicMetadataSeed.slice(24, 56)}`);
+    expect(body.goal.state).toBe("awaiting_approval");
+    expect(body.execution).toMatchObject({
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+      roomId: body.roomId,
+      roomHandoffId: body.roomHandoffId,
+    });
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
+    const queuedRequest = runQueue.queue.mock.calls[0]?.[0] as Request;
+    expect(queuedRequest.headers.get("cookie")).toBe("shiba-session=test-session");
+    expect(queuedRequest.headers.get("cf-access-authenticated-user-email")).toBe(alice);
+    expect(queuedRequest.headers.get("x-shiba-workspace")).toBe(workspace.workspaceId);
+    expect(queuedRequest.headers.get("authorization")).toBeNull();
+    expect(queuedRequest.headers.get("x-shiba-agent-principal")).toBeNull();
+    const queuedInput = runQueue.queue.mock.calls[0]?.[2] as {
+      task: string; customAgentId: string; profileVersion: number; commandId: string;
+      collaborationHandoffId: string; executorAgentName: string;
+      executionTarget: { kind: string; expectedDeliverables: string[] };
+    };
+    expect(queuedInput).toMatchObject({
+      customAgentId: teamEmployee.id,
+      profileVersion: 1,
+      commandId: body.roomHandoffId,
+      collaborationHandoffId: body.roomHandoffId,
+    });
+    expect(queuedInput.executorAgentName).toMatch(new RegExp(`^web:${alice.replace(/[.@]/g, "\\$&")}:[0-9a-f-]{36}$`));
+    expect(queuedInput.executionTarget).toMatchObject({ kind: "artifact-workspace", expectedDeliverables: ["research/report.md", "research/sources.json"] });
+    expect(queuedInput.task).toContain("Produce a sourced research brief.");
+    expect(queuedInput.task).toContain("Audience is operators.");
+
+    const handoff = f.sqlite.prepare(`SELECT room_id,handoff_id,task_id,sender_user_id,sender_actor_id,recipient_user_id,recipient_actor_id,profile_version,approval_id,run_id,remaining_budget,granted_capabilities_json
+      FROM collaboration_handoffs WHERE handoff_id=?`).get(body.roomHandoffId) as Record<string, unknown>;
+    expect(handoff).toMatchObject({
+      room_id: body.roomId,
+      handoff_id: body.roomHandoffId,
+      sender_user_id: alice,
+      sender_actor_id: `human:${alice}`,
+      recipient_user_id: alice,
+      recipient_actor_id: `agent:${teamEmployee.id}`,
+      profile_version: 1,
+      approval_id: "approval-1",
+      run_id: "agent-tool:approval-1",
+      remaining_budget: 0,
+    });
+    expect(JSON.parse(String(handoff.granted_capabilities_json))).toEqual(["room.read", "message.send"]);
+    expect((f.sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_memberships WHERE room_id=? AND status='active'").get(body.roomId) as { count: number }).count).toBe(2);
+
+    const replay = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }, sessionHeaders), f.env);
+    expect(replay?.status).toBe(200);
+    const replayed = await json<EmployeeGoalDetail & { approvalId: string; runId: string; deduped: boolean }>(must(replay));
+    expect(replayed).toMatchObject({
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+      deduped: true,
+    });
+    expect(replayed.execution).toMatchObject({
+      approvalId: "approval-1",
+      runId: "agent-tool:approval-1",
+      roomId: body.roomId,
+      roomHandoffId: body.roomHandoffId,
+    });
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
+
+    auth.userId = bob;
+    const crossMemberReplay = await handleEmployeeGoals(request(`/${created.goal.goalId}/execute`, "POST", {
+      expectedRevision: created.goal.revision,
+    }, headers), f.env);
+    expect(crossMemberReplay?.status).toBe(200);
+    const crossMemberReplayBody = await json<EmployeeGoalDetail & { approvalId: string; deduped: boolean; roomId?: string }>(must(crossMemberReplay));
+    expect(crossMemberReplayBody).toMatchObject({ approvalId: "approval-1", deduped: true });
+    expect(crossMemberReplayBody.roomId).toBeUndefined();
+    expect(crossMemberReplayBody.execution?.roomId).toBeUndefined();
+    expect(crossMemberReplayBody.execution?.roomHandoffId).toBeUndefined();
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
+
+    auth.userId = alice;
+    const executorAgentName = queuedInput.executorAgentName;
+    routing.getAgentByName.mockResolvedValue({
+      fetch: vi.fn(async (input: string | Request) => requestUrl(input).includes("/api/approvals/approval-1")
+        ? Response.json({
+            approval: {
+              approvalId: "approval-1",
+              status: "approved",
+              threadKey: executorAgentName,
+              collaborationHandoffId: body.roomHandoffId,
+              customAgentId: teamEmployee.id,
+              customAgentVersion: 1,
+            },
+          })
+        : Response.json({
+            run: {
+              runId: "agent-tool:approval-1",
+              status: "completed",
+              summary: "Shared draft captured.",
+              collaborationHandoffId: body.roomHandoffId,
+              customAgentId: teamEmployee.id,
+              customAgentVersion: 1,
+              deliverables: [
+                { path: "research/report.md", mediaType: "text/markdown", bytes: 20, sha256: "a".repeat(64), review: { status: "approved" } },
+                { path: "research/sources.json", mediaType: "application/json", bytes: 20, sha256: "b".repeat(64), review: { status: "approved" } },
+              ],
+            },
+          })),
+    });
+    const projected = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET", undefined, headers), f.env)));
+    expect(routing.getAgentByName).toHaveBeenCalledWith(f.env.WorkOrchestrator, executorAgentName);
+    expect(projected.execution).toMatchObject({
+      state: "completed",
+      runStatus: "completed",
+      summary: "Shared draft captured.",
+      roomId: body.roomId,
+      roomHandoffId: body.roomHandoffId,
+    });
+
+    auth.userId = bob;
+    const viewer = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request(`/${created.goal.goalId}`, "GET", undefined, headers), f.env)));
+    expect(viewer.execution?.state).toBe("completed");
+    expect(viewer.execution?.summary).toBeUndefined();
+    expect(viewer.execution?.deliverables).toBeUndefined();
+    expect(viewer.execution?.roomId).toBeUndefined();
+    expect(viewer.execution?.roomHandoffId).toBeUndefined();
+    expect(viewer.links.some((link) => link.kind === "room_handoff")).toBe(false);
+  });
 
   it("projects linked run evidence into goal review and terminal states", async () => {
     const f = await fixture();
@@ -330,7 +519,7 @@ describe("employee goal routes", () => {
     expect(body.links).toHaveLength(2);
   });
 
-  it("refuses execution for team goals, unready goals, wrong lanes, and stale revisions without queueing", async () => {
+  it("refuses execution for unready goals, unsupported lanes, and stale revisions without queueing", async () => {
     const f = await fixture();
     const createdResponse = await handleEmployeeGoals(request("", "POST", input(f.employee.id)), f.env);
     const created = await json<EmployeeGoalDetail>(must(createdResponse));
@@ -361,16 +550,16 @@ describe("employee goal routes", () => {
 
     const workspace = await createTeamWorkspace(f.env, alice, { name: "Team" }, 100);
     const teamOrg = `team:${workspace.workspaceId}`;
-    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-researcher-execute", {
-      name: "Team Researcher", instructions: "Research carefully.", roleTemplateId: "research",
+    const teamEmployee = await createCustomAgent(f.env, teamOrg, "team-engineer-execute", {
+      name: "Team Engineer", instructions: "Make focused repository changes.", roleTemplateId: "engineering",
     });
     const headers = { "X-Shiba-Workspace": workspace.workspaceId };
-    const teamCreated = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", input(teamEmployee.id), headers), f.env)));
+    const teamCreated = await json<EmployeeGoalDetail>(must(await handleEmployeeGoals(request("", "POST", repositoryInput(teamEmployee.id), headers), f.env)));
     const teamResult = await handleEmployeeGoals(request(`/${teamCreated.goal.goalId}/execute`, "POST", {
       expectedRevision: teamCreated.goal.revision,
     }, headers), f.env);
     expect(teamResult?.status).toBe(409);
-    expect(await json<{ code?: string }>(must(teamResult))).toMatchObject({ code: "team_goal_execution_unavailable" });
+    expect(await json<{ code?: string }>(must(teamResult))).toMatchObject({ code: "lane_unimplemented" });
     expect(runQueue.queue).not.toHaveBeenCalled();
   });
 
@@ -423,8 +612,7 @@ describe("employee goal routes", () => {
     }), f.env);
     expect(replay?.status).toBe(200);
     expect((await json<EmployeeGoalDetail & { deduped: boolean }>(must(replay))).deduped).toBe(true);
-    expect(runQueue.queue).toHaveBeenCalledTimes(2);
-    expect((runQueue.queue.mock.calls[1]?.[2] as { commandId: string }).commandId).toBe(queuedInput.commandId);
+    expect(runQueue.queue).toHaveBeenCalledTimes(1);
   });
 
   it("projects repository diff, changed files, test evidence, and review state across reloads", async () => {

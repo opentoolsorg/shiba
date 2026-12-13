@@ -37,7 +37,7 @@ Lists binding **names** only; never store values in git.
 | `GMAIL_CLIENT_SECRET` | optional | undocumented | Gmail read-only connection |
 | `GMAIL_TOKEN_KEY` | optional | 32 cryptographically random bytes as 64 hex chars. Keep stable: changing this key makes existing encrypted refresh tokens unreadable; disconnect/reconnect. | Gmail read-only connection |
 | `GOOGLE_ANTIGRAVITY_CLIENT_SECRET` | optional | — Google OAuth client secret for Antigravity / Cloud Code Assist PKCE. | Antigravity / Gemini Providers card |
-| `INTERNAL_SIGNING_KEY` | optional | Edge identity signing: HMAC key for Worker→DO vouched-header requests (X-Agent-Principal / X-Shiba-Intake) and the parent→child dispatch seal. Unset = header-trust fallback plus MODEL_CREDENTIAL_KEY dispatch signing, each with a once-per-isolate warning; set = dedicated key for both. | Signed intake headers and artifact downloads |
+| `INTERNAL_SIGNING_KEY` | optional | Edge identity signing: HMAC key for Worker→DO vouched-header requests (X-Agent-Principal / X-Shiba-Intake) and the parent→child dispatch seal. Unset = header-trust fallback plus MODEL_CREDENTIAL_KEY dispatch signing, each with a once-per-isolate warning; set = dedicated key for both. Direct team goal execution requires this key so room/handoff ids cannot be precomputed from public metadata. | Signed intake headers, artifact downloads, and direct team goal execution |
 | `LINEAR_API_KEY` | optional | undocumented | Linear agent sessions and webhooks |
 | `LINEAR_DEFAULT_REPO_URL` | optional | undocumented | Linear agent sessions and webhooks |
 | `LINEAR_OAUTH_ACCESS_TOKEN` | optional | Optional Linear OAuth access token. | Linear agent sessions and webhooks |

@@ -6,6 +6,15 @@ import type { EmployeeGoalDetail } from "@shiba/shared";
 import { EmployeePage } from "./employees/EmployeePage";
 import type { CustomAgentWire } from "./CustomAgentsView";
 
+vi.mock("./RoomApprovalReview", () => ({
+  RoomApprovalReview: (props: { onDecided?: (result: "approved" | "rejected") => void }) => (
+    <>
+      <div>Shared-room approval review</div>
+      <button type="button" onClick={() => props.onDecided?.("approved")}>Approve room handoff</button>
+    </>
+  ),
+}));
+
 vi.mock("./WorkspacePanel", async (importOriginal) => {
   const original = await importOriginal<typeof import("./WorkspacePanel")>();
   return {
@@ -86,8 +95,17 @@ function stubGoals(detailBody = detail()) {
   return fetchMock;
 }
 
-async function openGoals(workspaceId?: string) {
-  render(<EmployeePage employee={employee} workspaceId={workspaceId} section="goals" onBack={() => undefined} onSelectSection={() => undefined} />);
+async function openGoals(workspaceId?: string, options: { onOpenHandoff?: (roomId: string, handoffId: string) => void } = {}) {
+  render(<EmployeePage
+    employee={employee}
+    workspaceId={workspaceId}
+    workspaceName={workspaceId ? "Team" : undefined}
+    actorId="owner@example.test"
+    section="goals"
+    onBack={() => undefined}
+    onSelectSection={() => undefined}
+    {...(options.onOpenHandoff ? { onOpenHandoff: options.onOpenHandoff } : {})}
+  />);
   await screen.findByText("Goals for Researcher");
 }
 
@@ -127,7 +145,7 @@ describe("EmployeeGoalsPanel", () => {
       executionLimits: {},
     });
     expect(body).not.toHaveProperty("roleTemplateId");
-    expect(screen.getByText(/no sandbox starts until a human approves that card/)).toBeTruthy();
+    expect(screen.getByText(/no sandbox starts until a human approves it/)).toBeTruthy();
   });
 
 
@@ -143,6 +161,22 @@ describe("EmployeeGoalsPanel", () => {
     expect(await screen.findByText("The provider key didn't work — check it in Settings and try again.")).toBeTruthy();
     expect(screen.getByLabelText("Technical failure details").textContent).toBe("401 Unauthorized: invalid x-api-key [redacted]");
   });
+  it("projects reconciled detail state into a stale goal list row", async () => {
+    const failedDetail = detail({
+      goal: { ...detail().goal, state: "failed", revision: 5, updatedAt: 3_000 },
+      execution: { approvalId: "approval-1", runId: "agent-tool:approval-1", state: "failed", runStatus: "error", error: "Workspace setup failed." },
+    });
+    const staleListGoal = { ...failedDetail.goal, state: "awaiting_approval" as const, revision: 4 };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/employee-goals/ego_1")) return Response.json(failedDetail);
+      return Response.json({ goals: [{ goal: staleListGoal, readiness: failedDetail.readiness }] });
+    }));
+    await openGoals();
+    expect(await screen.findByRole("button", { name: /failed · readiness blocked/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /awaiting_approval · readiness blocked/ })).toBeNull();
+  });
+
   it("requests approval-backed execution for a ready personal artifact-workspace goal", async () => {
     const readyDetail = detail({
       links: [],
@@ -191,6 +225,49 @@ describe("EmployeeGoalsPanel", () => {
     expect(decisionBody).toMatchObject({ threadKey: "owner@example.test", approvalId: "approval-1", approved: true });
     // Regression: employee-goal decisions must be hash-bound like the canonical dashboard path.
     expect(decisionBody.expectedInputHash).toBe(storedApprovalInputHash(frozenApproval as never));
+  });
+
+
+  it("requests team execution through the shared-room review lane without personal approvals or downloads", async () => {
+    const readyDetail = detail({
+      goal: { ...detail().goal, workspaceId: "ws_team", orgId: "team:ws_team" },
+      links: [],
+      readiness: { state: "ready", reasons: [] },
+    });
+    let currentDetail = readyDetail;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.endsWith("/execute")) {
+        currentDetail = {
+          ...readyDetail,
+          goal: { ...readyDetail.goal, state: "awaiting_approval", revision: 5 },
+          execution: {
+            approvalId: "approval-1",
+            runId: "agent-tool:approval-1",
+            roomId: "room_0123456789abcdef01234567",
+            roomHandoffId: "goal_0123456789abcdef0123456789abcdef",
+            state: "approval_pending",
+            runStatus: "pending",
+          },
+        };
+        return Response.json(currentDetail);
+      }
+      if (url.includes("/api/employee-goals/ego_1")) return Response.json(currentDetail);
+      return Response.json({ goals: [{ goal: readyDetail.goal, readiness: readyDetail.readiness }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const openHandoff = vi.fn();
+    await openGoals("ws_team", { onOpenHandoff: openHandoff });
+    expect(await screen.findByText(/Team execution creates a dedicated shared-room handoff/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Request approval to execute" }));
+    expect(await screen.findByText("Shared-room approval review")).toBeTruthy();
+    expect(screen.getByText(/Shared deliverables are reviewed and downloaded inside the room/)).toBeTruthy();
+    expect(screen.queryByText("Awaiting captured file")).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/approvals")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Open shared room" }));
+    expect(openHandoff).toHaveBeenCalledWith("room_0123456789abcdef01234567", "goal_0123456789abcdef0123456789abcdef");
+    fireEvent.click(screen.getByRole("button", { name: "Approve room handoff" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/employee-goals/ego_1")).length).toBeGreaterThan(1));
   });
 
   it("saves plan edits as a new immutable version using the current CAS revision", async () => {
@@ -280,7 +357,7 @@ describe("EmployeeGoalsPanel", () => {
     const fetchMock = stubPendingGoal((call) => call === 1
       ? Response.json({ error: "Branch is claimed.", code: "repo_claim_conflict", conflict: claimConflict }, { status: 409 })
       : Response.json({ result: "approved" }));
-    await openGoals("ws_team");
+    await openGoals();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("button", { name: "Queue after it" })).toBeTruthy();
     expect((await screen.findByRole("alert")).textContent).toContain("Someone is already working on this branch");
@@ -291,13 +368,13 @@ describe("EmployeeGoalsPanel", () => {
     expect(JSON.parse(String(first[1]?.body))).not.toHaveProperty("claimAction");
     expect(JSON.parse(String(second[1]?.body))).toMatchObject({ approvalId: "approval-1", approved: true, claimAction: "queue" });
     expect(JSON.parse(String(second[1]?.body)).expectedInputHash).toBe(JSON.parse(String(first[1]?.body)).expectedInputHash);
-    expect(second[1]?.headers).toMatchObject({ "X-Shiba-Workspace": "ws_team" });
+    expect(second[1]?.headers).not.toHaveProperty("X-Shiba-Workspace");
   });
 
   it("disables the goal's busy controls while a decision is in flight and re-enables them once it settles", async () => {
     let settle: (response: Response) => void = () => {};
     stubPendingGoal(() => new Promise<Response>((resolve) => { settle = resolve; }));
-    await openGoals("ws_team");
+    await openGoals();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect((await screen.findByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Approved" }) as HTMLButtonElement).disabled).toBe(true);
@@ -309,7 +386,7 @@ describe("EmployeeGoalsPanel", () => {
 
   it("does not re-send a recorded decision and leaves the goal's controls enabled", async () => {
     const fetchMock = stubPendingGoal(() => Response.json({ result: "approved" }));
-    await openGoals("ws_team");
+    await openGoals();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(false));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Repeat decision" })));
@@ -324,7 +401,7 @@ describe("EmployeeGoalsPanel", () => {
   ])("re-enables the goal's busy controls after %s", async (_label, respond) => {
     let settle: (response: Response) => void = () => {};
     stubPendingGoal(() => new Promise<Response>((resolve) => { settle = resolve; }));
-    await openGoals("ws_team");
+    await openGoals();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await screen.findByRole("button", { name: "Save planning goal" });
     expect((screen.getByRole("button", { name: "Save planning goal" }) as HTMLButtonElement).disabled).toBe(true);
@@ -335,7 +412,7 @@ describe("EmployeeGoalsPanel", () => {
 
   it("shows approvals as unavailable while the pending goal approval cannot be read", async () => {
     stubPendingGoal(() => Response.json({ result: "approved" }), 500);
-    await openGoals("ws_team");
+    await openGoals();
     expect(await screen.findByText(/Approvals are unavailable/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });

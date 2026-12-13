@@ -44,7 +44,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: async (_namespace: unknown, n
 const OWNER = "owner@example.test", MEMBER = "member@example.test", ROOM = `room_${"a".repeat(24)}`, HANDOFF = "handoff-approved", APPROVAL = "approval-exact";
 const SESSION = "11111111-1111-4111-8111-111111111111", EXECUTOR = buildSessionAgentName(OWNER, SESSION);
 beforeEach(() => { state.approval = null; state.names.length = 0; state.calls.length = 0; state.decisions = 0; state.duringRead = undefined; state.duringWrite = undefined; });
-async function fixture() {
+async function fixture(handoffId = HANDOFF) {
   const { database, sqlite } = customAgentD1();
   const env = { AGENT_AUDIT: database, WorkOrchestrator: {}, INTERNAL_SIGNING_KEY: "fixture-internal-worker-signing-key" } as unknown as Env;
   const workspace = await createTeamWorkspace(env, OWNER, { name: "Team" });
@@ -56,22 +56,22 @@ async function fixture() {
   await createCollaborationRoom(env, scope, { roomId: ROOM, title: "Reports", visibility: "shared", createdAt: 1 });
   await addCollaborationMember(env, scope, ROOM, { userId: MEMBER, actorId: humanActorId(MEMBER), kind: "human", displayName: "Member", createdAt: 2 });
   await addCollaborationMember(env, scope, ROOM, { userId: OWNER, actorId: `agent:${profile.id}`, kind: "agent", displayName: "Reporter", profileVersion: 1, createdAt: 2 });
-  const handoff: CollaborationHandoffRow = { ...scope, handoffId: HANDOFF, roomId: ROOM, taskId: "report",
+  const handoff: CollaborationHandoffRow = { ...scope, handoffId, roomId: ROOM, taskId: "report",
     senderUserId: OWNER, senderActorId: humanActorId(OWNER), recipientUserId: OWNER, recipientActorId: `agent:${profile.id}`,
-    parentHandoffId: null, rootHandoffId: HANDOFF, depth: 0, ancestorHandoffIds: [], remainingBudget: 0, grantedCapabilities: ["room.read"],
+    parentHandoffId: null, rootHandoffId: handoffId, depth: 0, ancestorHandoffIds: [], remainingBudget: 0, grantedCapabilities: ["room.read"],
     profileVersion: 1, status: "active", createdAt: 3, cancelledAt: null };
   expect(await createRootCollaborationHandoff(env, scope, handoff)).not.toBeNull();
   const note = await createCollaborationMemory(env, scope, ROOM, { id: "ctx_report", title: "Deadline", content: "The report is due Tuesday." });
-  const frozen = await freezeCollaborationContext(env, scope, ROOM, HANDOFF, "Prepare the report.", [], [{ id: note.id, version: 1, sha256: note.sha256 }]);
-  await bindCollaborationContextApproval(env, HANDOFF, APPROVAL, frozen.task);
-  await pinCollaborationHandoffExecutor(env, scope, HANDOFF, EXECUTOR);
-  await linkCollaborationHandoffRun(env, scope, HANDOFF, APPROVAL, `agent-tool:${APPROVAL}`);
+  const frozen = await freezeCollaborationContext(env, scope, ROOM, handoffId, "Prepare the report.", [], [{ id: note.id, version: 1, sha256: note.sha256 }]);
+  await bindCollaborationContextApproval(env, handoffId, APPROVAL, frozen.task);
+  await pinCollaborationHandoffExecutor(env, scope, handoffId, EXECUTOR);
+  await linkCollaborationHandoffRun(env, scope, handoffId, APPROVAL, `agent-tool:${APPROVAL}`);
   state.approval = { approvalId: APPROVAL, threadKey: EXECUTOR, kind: "run", task: frozen.task, repoUrl: "https://github.com/example/repo",
     baseBranch: "main", publishPullRequest: false, runtime: "sandbox", status: "pending", createdAt: Date.now(),
-    customAgentId: profile.id, customAgentVersion: 1, collaborationHandoffId: HANDOFF, orgId,
+    customAgentId: profile.id, customAgentVersion: 1, collaborationHandoffId: handoffId, orgId,
     expectedDeliverables: ["report.md"], envNames: ["REPORT_MODE"], envDigest: "d".repeat(64), envSealed: "fixture-encrypted-never-public" };
   const hash = () => runInputHash({ ...state.approval!, baseBranch: state.approval!.baseBranch ?? "main", publishPullRequest: state.approval!.publishPullRequest ?? false });
-  const send = (method = "GET", body?: unknown, user = OWNER, headers: Record<string, string> = {}) => handleCollaborationApproval(new Request(`https://dashboard.test/api/collaboration/rooms/${ROOM}/handoffs/${HANDOFF}/approval`, {
+  const send = (method = "GET", body?: unknown, user = OWNER, headers: Record<string, string> = {}) => handleCollaborationApproval(new Request(`https://dashboard.test/api/collaboration/rooms/${ROOM}/handoffs/${handoffId}/approval`, {
     method, headers: { Cookie: "fixture-human", "X-Fixture-User": user, "X-Shiba-Workspace": workspace.workspaceId, origin: "https://dashboard.test", "Content-Type": "application/json", ...headers },
     ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
   }), env);
@@ -79,6 +79,36 @@ async function fixture() {
 }
 
 describe("requester-only collaboration run approval", () => {
+  it("keeps goal handoff approvals unavailable until exact current goal lineage exists", async () => {
+    const goalHandoff = `goal_${"c".repeat(32)}`;
+    const f = await fixture(goalHandoff);
+    expect((await f.send())?.status).toBe(409);
+
+    const orgId = `team:${f.workspace.workspaceId}`;
+    f.sqlite.prepare(`INSERT INTO employee_goals
+      (tenant_id,org_id,workspace_id,goal_id,owner_user_id,lead_employee_id,lead_employee_version,outcome,materials_json,deliverable_contract_json,success_criteria_json,execution_limits_json,state,current_plan_version,revision,created_at,updated_at,cancelled_at,cancel_reason)
+      VALUES ('self-hosted',?,?,?,?,?,1,'Produce the report.','[]','{}','[]','{}','planning',1,1,1,1,null,null)`)
+      .run(orgId, f.workspace.workspaceId, "goal-exact", OWNER, f.profile.id);
+    for (const [linkId, kind, referenceId] of [
+      ["link-approval", "approval", APPROVAL],
+      ["link-run", "run", `agent-tool:${APPROVAL}`],
+      ["link-handoff", "room_handoff", goalHandoff],
+    ] as const) {
+      f.sqlite.prepare(`INSERT INTO employee_goal_links
+        (tenant_id,org_id,workspace_id,goal_id,link_id,kind,reference_id,created_by_user_id,created_at)
+        VALUES ('self-hosted',?,?,?,?,?,?,?,1)`)
+        .run(orgId, f.workspace.workspaceId, "goal-exact", linkId, kind, referenceId, OWNER);
+    }
+    expect((await f.send())?.status).toBe(409);
+
+    f.sqlite.prepare("UPDATE employee_goals SET state='awaiting_approval' WHERE goal_id='goal-exact'").run();
+    expect((await f.send())?.status).toBe(200);
+
+    f.sqlite.prepare("UPDATE employee_goals SET state='cancelled' WHERE goal_id='goal-exact'").run();
+    const rejected = await f.send("POST", { expectedInputHash: f.hash(), reviewed: true, approved: true });
+    expect(rejected?.status).toBe(409);
+    expect(state.decisions).toBe(0);
+  });
   it("requires the frozen native account UUID for a personal card and decision, including an identically named Access user", async () => {
     const f = await fixture();
     const snapshot: PersonalExecutionSnapshot = { version: 1, grantId: `plex_${"a".repeat(32)}`, grantVersion: 1,

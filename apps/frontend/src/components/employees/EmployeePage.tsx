@@ -61,6 +61,8 @@ export interface EmployeePageProps {
   onCreateSharedTask?: (title: string, patch: WorkTaskPatch) => Promise<unknown> | unknown;
   onUpdateSharedTask?: (id: string, patch: WorkTaskPatch) => unknown;
   onOpenSharedTask?: (task: TeamWorkItem) => void;
+  /** Opens the exact team room handoff that owns a goal execution. */
+  onOpenHandoff?: (roomId: string, handoffId: string) => void;
   runs?: readonly RetainedRun[];
 }
 
@@ -80,7 +82,7 @@ export function EmployeePage(props: EmployeePageProps): JSX.Element {
 function EmployeePageBody({
   employee, employees, section = "profile", status, actorId, workspaceId, workspaceName, workspaceMembers, onBack, onSelectSection, onOpenEmployee, onChat, onEdit, onRestored, onChanged,
   onOpenToolPolicy, onOpenOutputs, onOpenMemory, onInspectRun, onOpenThread, threads, threadsLoading, threadsUnavailable,
-  sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, runs,
+  sharedTasks, sharedTasksLoading, onCreateSharedTask, onUpdateSharedTask, onOpenSharedTask, onOpenHandoff, runs,
 }: EmployeePageProps): JSX.Element {
   const { config } = employee;
   const archived = employee.archivedAt !== undefined;
@@ -161,7 +163,13 @@ function EmployeePageBody({
         threads={threads} threadsLoading={threadsLoading} threadsUnavailable={threadsUnavailable} onOpenThread={onOpenThread}
         sharedTasks={sharedTasks} sharedTasksLoading={sharedTasksLoading} onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask}
         runs={runs} onInspectRun={onInspectRun} onOpenOutputs={onOpenOutputs} onOpenMemory={onOpenMemory} /> : null}
-      {section === "goals" ? <EmployeeGoalsPanel employee={employee} workspaceId={workspaceId} /> : null}
+      {section === "goals" ? <EmployeeGoalsPanel
+        employee={employee}
+        workspaceId={workspaceId}
+        workspaceName={workspaceName}
+        actorId={actorId}
+        {...(onOpenHandoff ? { onOpenHandoff } : {})}
+      /> : null}
       {section === "tools" ? <EmployeeToolsSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} /> : null}
       {section === "access" ? <EmployeeAccessSection employeeId={employee.id} workspaceId={workspaceId} policy={policy} onOpenToolPolicy={onOpenToolPolicy} onAccessChange={refreshAccess} /> : null}
     </div>
