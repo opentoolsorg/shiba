@@ -55,6 +55,32 @@ describe("collab v2 channels and dms", () => {
     expect((await f.send(`/channels/${created.channel.roomId}/leave`, "POST"))?.status).toBe(200);
   });
 
+  it("lists a room once and counts distinct actors when one user has human and agent memberships", async () => {
+    const f = fixture();
+    const created = await (await f.send("/channels", "POST", { title: "Agent staffed" }))!.json() as { channel: { roomId: string } };
+    f.sqlite.prepare(
+      `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      COLLAB_TENANT_ID,
+      COLLAB_WORKSPACE_ID,
+      created.channel.roomId,
+      authState.userId,
+      "Coding Coworker",
+      "agent:writer",
+      "agent",
+      "agent",
+      "active",
+      "[]",
+      1,
+      1,
+    );
+    const listed = await (await f.send("/rooms?kind=channel"))!.json() as { rooms: Array<{ roomId: string; memberCount?: number }> };
+    const matches = listed.rooms.filter((room) => room.roomId === created.channel.roomId);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.memberCount).toBe(2);
+  });
+
   it("reports only actual membership writes when a channel join is repeated", async () => {
     const { database } = customAgentD1();
     const env = { AGENT_AUDIT: database } as unknown as Env;
