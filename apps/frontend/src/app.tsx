@@ -185,6 +185,7 @@ import {
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
 import {
+  CHAT_ATTACHMENT_NOTICE,
   type ComposerSubmissionInput,
   composerTargetFields,
   dashboardCommandOutcome,
@@ -1058,6 +1059,9 @@ export function App(): React.JSX.Element {
     const next = attachmentsRef.current.filter((a) => a.name !== name);
     attachmentsRef.current = next;
     updateWorkDraft({ attachments: next });
+    if (next.length === 0) {
+      setNotice((current) => current === CHAT_ATTACHMENT_NOTICE ? null : current);
+    }
   }, [updateWorkDraft]);
   // Persistent workspace panel removed from the thread view; functionality promoted to standalone views.
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false);
@@ -6837,6 +6841,10 @@ export function App(): React.JSX.Element {
                                     : [...current, id],
                                 )
                               }
+                              attachments={attachments}
+                              attachmentsUploading={attachmentsUploading}
+                              onAttachFiles={attachFiles}
+                              onRemoveAttachment={removeAttachment}
                             />
                           </div>
                         ) : (
