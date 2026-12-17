@@ -893,8 +893,12 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Attach chat fixture file" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/attachments"), expect.objectContaining({ method: "POST" })));
     expect(await screen.findByText("notes.txt")).toBeTruthy();
+    await editChatDraft("Use the attached notes");
+    fireEvent.submit(screen.getByTestId("chat-composer"));
+    expect(await screen.findByText(/Attachments are supported for sandbox work tasks/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove notes.txt" }));
     await waitFor(() => expect(screen.queryByText("notes.txt")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Attachments are supported for sandbox work tasks/)).toBeNull());
   });
 
   it("seals environment variables and attaches files on a cloud artifact task", async () => {
