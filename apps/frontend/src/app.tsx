@@ -5902,8 +5902,8 @@ export function App(): React.JSX.Element {
                     onRetrySharedTasks={sharedWork.reload}
                     workspaceHumanReviewers={sharedWork.reviewerCandidates}
                     onCreateTask={(title, patch) => sharedWork.create(title, patch)}
-                    onUpdateTask={(id, patch) => {
-                      void sharedWork.update(id, patch);
+                    onUpdateTask={(id, patch, expectedVersion) => {
+                      void sharedWork.update(id, patch, expectedVersion);
                     }}
                     onArchiveTask={(id) => sharedWork.archive(id)}
                     onCommentTask={(id, text) => sharedWork.comment(id, text)}

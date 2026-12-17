@@ -38,7 +38,7 @@ export interface TaskDetailPanelProps {
   /** Candidate parents for "Inside"; the task itself is excluded. */
   tasks?: readonly TeamWorkItem[];
   onChange(patch: WorkTaskPatch): void;
-  onComment?(text: string): void;
+  onComment?(text: string): unknown;
   onArchive(): void;
   onClose(): void;
   /** Opens the approval review. The panel never approves or rejects inline. */
@@ -138,12 +138,21 @@ function ProposalDecision({
   task: TeamWorkItem;
   agent?: TaskDetailAgent;
   onApprove(): void;
-  onDismiss(reason: string): void;
+  onDismiss(reason: string): void | Promise<void>;
 }) {
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
+  const [dismissalPending, setDismissalPending] = useState(false);
   const [now] = useState(() => Date.now());
   const agentName = agent?.name ?? (task.createdBy?.startsWith("agent:") ? task.createdBy.slice("agent:".length) : "An agent");
+  const confirmDismissal = async () => {
+    setDismissalPending(true);
+    try {
+      await onDismiss(reason.trim());
+    } finally {
+      setDismissalPending(false);
+    }
+  };
   return (
     <section aria-labelledby={`${id}-proposal`} className="mt-6 rounded-xl border border-sky-300/70 bg-(--section) p-4 text-[13px] dark:border-sky-500/40" data-testid="work-proposal-card">
       <div className="flex items-center gap-2 font-medium text-(--fg)">
@@ -163,8 +172,9 @@ function ProposalDecision({
             rows={2}
             maxLength={500}
             value={reason}
+            disabled={dismissalPending}
             onChange={(event) => setReason(event.target.value)}
-            className="min-h-14 w-full resize-y rounded-md border border-(--border-1) bg-transparent p-2 text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+            className="min-h-14 w-full resize-y rounded-md border border-(--border-1) bg-transparent p-2 text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) disabled:opacity-60"
           />
         </div>
       ) : null}
@@ -176,8 +186,8 @@ function ProposalDecision({
           </>
         ) : (
           <>
-            <button type="button" onClick={() => onDismiss(reason.trim())} className={primaryButtonClass}>Dismiss proposal</button>
-            <button type="button" onClick={() => { setDismissing(false); setReason(""); }} className={viewButtonClass}>Cancel</button>
+            <button type="button" disabled={dismissalPending} onClick={() => void confirmDismissal()} className={`${primaryButtonClass} disabled:opacity-50`}>Dismiss proposal</button>
+            <button type="button" disabled={dismissalPending} onClick={() => { setDismissing(false); setReason(""); }} className={`${viewButtonClass} disabled:opacity-50`}>Cancel</button>
           </>
         )}
       </div>

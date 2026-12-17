@@ -74,8 +74,8 @@ const send = async (workspaceId: string, path: string, method: string, body: unk
 };
 export const createTaskRequest = (ws: string, title: string, patch: WorkTaskPatch = {}) =>
   send(ws, "", "POST", { title, ...patch });
-export const updateTaskRequest = (ws: string, id: string, patch: WorkTaskPatch) =>
-  send(ws, `/${encodeURIComponent(id)}`, "PATCH", { patch });
+export const updateTaskRequest = (ws: string, id: string, patch: WorkTaskPatch, expectedVersion?: number) =>
+  send(ws, `/${encodeURIComponent(id)}`, "PATCH", { patch, ...(expectedVersion === undefined ? {} : { expectedVersion }) });
 export const archiveTaskRequest = (ws: string, id: string) =>
   send(ws, `/${encodeURIComponent(id)}/archive`, "POST", {});
 export type TaskReviewDecision = { decision: "approve" } | { decision: "send-back"; reason: string };
@@ -198,7 +198,7 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
     [workspaceId, run, put],
   );
   const update = useCallback(
-    (id: string, patch: WorkTaskPatch) =>
+    (id: string, patch: WorkTaskPatch, expectedVersion?: number) =>
       run(
         id,
         (t) => {
@@ -206,7 +206,7 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
           const rank = optimisticMoveRank(mergedRef.current, id, patch, t);
           return rank === undefined ? updated : { ...updated, rank };
         },
-        () => updateTaskRequest(workspaceId, id, patch),
+        () => updateTaskRequest(workspaceId, id, patch, expectedVersion),
       ),
     [workspaceId, run],
   );

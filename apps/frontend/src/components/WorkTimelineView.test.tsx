@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkTimelineView } from "./WorkTimelineView";
 
@@ -46,6 +46,25 @@ describe("WorkTimelineView", () => {
     );
     expect(screen.getByText("Nothing here")).toBeTruthy();
     expect(screen.getByText("Nothing dated yet.")).toBeTruthy();
+  });
+
+  it("tracks scrolling when the scroller first appears after an empty state", async () => {
+    const tasks = Array.from({ length: 100 }, (_, index) => ({
+      id: `t${index}`,
+      title: `Task ${String(index).padStart(2, "0")}`,
+      status: "todo",
+    }));
+    const { rerender } = render(<WorkTimelineView tasks={[]} onOpen={vi.fn()} />);
+    rerender(<WorkTimelineView tasks={tasks} onOpen={vi.fn()} />);
+    const scroller = screen.getByTestId("timeline-scroller");
+    Object.defineProperties(scroller, {
+      clientHeight: { value: 800, configurable: true },
+      clientWidth: { value: 1000, configurable: true },
+      scrollTop: { value: 3000, configurable: true },
+    });
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(screen.queryByText("Task 00")).toBeNull());
+    expect(screen.getByText("Task 80")).toBeTruthy();
   });
 
   it("draws Monday week labels, weekday letters and a Today pill", () => {
@@ -205,6 +224,43 @@ describe("WorkTimelineView", () => {
     fireEvent.pointerMove(window, { clientX: 100 + DAY_W });
     fireEvent.pointerUp(window, { clientX: 100 + DAY_W });
     expect(onUpdateDates).toHaveBeenCalledWith("move", { startDate: "2026-11-04", endDate: "2026-11-06" });
+  });
+
+  it("cancels a drag when the task dates change underneath it", () => {
+    const onUpdateDates = vi.fn();
+    const initial = [{ id: "move", title: "Move me", status: "todo", startDate: "2026-11-03", endDate: "2026-11-05" }];
+    const { rerender } = render(
+      <WorkTimelineView tasks={initial} onOpen={vi.fn()} onUpdateDates={onUpdateDates} />,
+    );
+    const el = bar("Move me, Nov 3 to Nov 5");
+    fireEvent.pointerDown(el, { button: 0, clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 100 + DAY_W });
+    rerender(
+      <WorkTimelineView
+        tasks={[{ ...initial[0]!, startDate: "2026-11-04" }]}
+        onOpen={vi.fn()}
+        onUpdateDates={onUpdateDates}
+      />,
+    );
+    fireEvent.pointerUp(window, { clientX: 100 + DAY_W });
+    expect(onUpdateDates).not.toHaveBeenCalled();
+    expect(screen.getByText("Task dates changed while dragging. Drag cancelled.")).toBeTruthy();
+  });
+
+  it("passes the task version with a drag update when one is known", () => {
+    const onUpdateDates = vi.fn();
+    render(
+      <WorkTimelineView
+        tasks={[{ id: "move", title: "Move me", status: "todo", startDate: "2026-11-03", endDate: "2026-11-05", version: 7 }]}
+        onOpen={vi.fn()}
+        onUpdateDates={onUpdateDates}
+      />,
+    );
+    const el = bar("Move me, Nov 3 to Nov 5");
+    fireEvent.pointerDown(el, { button: 0, clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 100 + DAY_W });
+    fireEvent.pointerUp(window, { clientX: 100 + DAY_W });
+    expect(onUpdateDates).toHaveBeenCalledWith("move", { startDate: "2026-11-04", endDate: "2026-11-06" }, 7);
   });
 
   it("cancels a dragged bar without persisting the preview dates", () => {

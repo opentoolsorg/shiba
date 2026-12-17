@@ -121,7 +121,7 @@ export interface WorkViewProps {
   onScopeChange?: (scope: WorkScope) => void;
   /** Workspace scope: resolves to the created task, or null on failure (draft is kept). `patch` holds only optional fields the user filled in. */
   onCreateTask?: (title: string, patch?: WorkTaskPatch) => Promise<TeamWorkItem | null>;
-  onUpdateTask?: (id: string, patch: WorkTaskPatch) => unknown;
+  onUpdateTask?: (id: string, patch: WorkTaskPatch, expectedVersion?: number) => unknown;
   onArchiveTask?: (id: string) => unknown;
   onCommentTask?: (id: string, text: string) => unknown;
   /** Opens an employee owner's page with the task brief; only offered for tasks whose owner the viewer may chat with. */
@@ -985,7 +985,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
                   tasks={tasks.map((task) => ({ ...task, canSchedule: task.roomId === "" && !task.archived }))}
                   selectedId={selected?.id}
                   onOpen={onTaskChange}
-                  onUpdateDates={onUpdateTask ? (id, patch) => onUpdateTask(id, patch) : undefined}
+                  onUpdateDates={onUpdateTask ? (id, patch, expectedVersion) => onUpdateTask(id, patch, expectedVersion) : undefined}
                   className="h-full"
                 />
               </div>

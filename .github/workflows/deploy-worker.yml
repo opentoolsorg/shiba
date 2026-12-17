@@ -63,10 +63,15 @@ jobs:
           SLACK_CANVAS_OWNERS: ${{ vars.SLACK_CANVAS_OWNERS || '[]' }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
         # Both stage configs preserve existing Worker secrets and undeclared
-        # vars with keep_vars.
+        # vars with keep_vars. Real deploys apply the append-only D1 history
+        # before replacing the Worker; plans remain read-only dry runs.
         run: |
           if [ "$DEPLOY_OPERATION" = "plan" ]; then
             node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler --plan
+          elif [ "$ALCHEMY_STAGE" = "dogfood" ]; then
+            node scripts/apply-remote-d1-migrations.ts --database=shiba-audit-dogfood --config=apps/backend/wrangler.dogfood.jsonc
+            node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
           else
+            node scripts/apply-remote-d1-migrations.ts --database=shiba-audit --config=apps/backend/wrangler.jsonc
             node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
           fi

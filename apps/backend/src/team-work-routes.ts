@@ -72,6 +72,7 @@ const DECISION_BODY = z.discriminatedUnion("decision", [
 ]);
 const PATCH_BODY = z.object({
   patch: PATCH_FIELDS.strict().refine((patch) => Object.keys(patch).length > 0, "Patch must change at least one field."),
+  expectedVersion,
 }).strict();
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: {
   "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
@@ -260,14 +261,15 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
       await publishTask(env, workspaceId, task, "task.updated", userId);
       return json({ task: (await storedItems(env, workspaceId, userId, [task], authority.admin))[0] });
     }
-    const { title, ...fields } = taskId === undefined ? parse(CREATE_BODY, body) : { title: undefined, ...parse(PATCH_BODY, body).patch };
+    const patchEnvelope = taskId === undefined ? null : parse(PATCH_BODY, body);
+    const { title, ...fields } = taskId === undefined ? parse(CREATE_BODY, body) : { title: undefined, ...patchEnvelope!.patch };
     for (const person of [fields.ownerId, fields.reviewerId]) {
       if (person?.startsWith("human:") && !await getTeamWorkspaceMembership(env, workspaceId, person.slice("human:".length))) {
         return json({ error: "Owner and reviewer must be workspace members." }, 400);
       }
     }
     if (taskId !== undefined) {
-      const updated = await updateTeamWorkTask(env, workspaceId, taskId, actorId, { title, ...fields }, authority);
+      const updated = await updateTeamWorkTask(env, workspaceId, taskId, actorId, { title, ...fields }, authority, patchEnvelope?.expectedVersion);
       void upsertWorkspaceSearchDoc(env, workspaceId, updated.taskId, "task", updated.title, updated.objective ?? "", updated.updatedAt);
       await publishTask(env, workspaceId, updated, "task.updated", userId);
       return json({ task: (await storedItems(env, workspaceId, userId, [updated], authority.admin))[0] });

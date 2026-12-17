@@ -192,6 +192,25 @@ describe("TaskDetailPanel", () => {
     await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
   });
 
+  it("blocks cancellation and repeated dismissal while proposal feedback is pending", async () => {
+    let finishComment!: () => void;
+    const onComment = vi.fn(() => new Promise<void>((resolve) => { finishComment = resolve; }));
+    setup({
+      task: task({ status: "proposed", createdBy: "agent:coding-coworker" }),
+      onComment,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.change(screen.getByLabelText(/Why not/), { target: { value: "Not this quarter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(screen.getByRole("button", { name: "Dismiss proposal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByLabelText(/Why not/)).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(onComment).toHaveBeenCalledOnce();
+    finishComment();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Dismiss proposal" })).not.toBeDisabled());
+  });
+
   it("debounces title edits into a single patch and flushes on blur-sm", () => {
     vi.useFakeTimers();
     const { onChange } = setup();

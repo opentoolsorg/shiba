@@ -131,6 +131,29 @@ describe("lane 5 workspace work ordering and dependencies", () => {
     expect((await f.send("GET")).body.tasks.find((task) => task.id === dependent.id)?.waitingOn).toEqual([blocker.id, "Legal review"]);
   });
 
+  it("rejects a stale expectedVersion before applying a task patch", async () => {
+    const f = await fixture();
+    const task = await f.create("Dated task");
+    const renamed = await f.send("PATCH", `/${task.id}`, { patch: { title: "Renamed" }, expectedVersion: task.version });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.task.version).toBe((task.version ?? 1) + 1);
+
+    const stale = await f.send("PATCH", `/${task.id}`, {
+      patch: { startDate: "2026-01-05", endDate: "2026-01-06" },
+      expectedVersion: task.version,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toBe("Task changed since you opened it; review the latest version and retry.");
+    expect((await f.send("GET")).body.tasks.find((row) => row.id === task.id)?.startDate).toBeUndefined();
+
+    const current = await f.send("PATCH", `/${task.id}`, {
+      patch: { startDate: "2026-01-05", endDate: "2026-01-06" },
+      expectedVersion: renamed.body.task.version,
+    });
+    expect(current.status).toBe(200);
+    expect(current.body.task.startDate).toBe("2026-01-05");
+  });
+
   it("keeps carried archived blockers valid without allowing new archived dependencies", async () => {
     const f = await fixture();
     const blocker = await f.create("Old blocker");

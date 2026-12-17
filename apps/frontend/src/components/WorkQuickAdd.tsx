@@ -199,7 +199,8 @@ function ComposerSchedule({ draft, disabled, patch }: { draft: Draft; disabled: 
 
 function ComposerDependencies({ draft, tasks, disabled, patch }: { draft: Draft; tasks: readonly { id: string; title: string }[]; disabled: boolean; patch(value: Partial<Draft>): void }) {
   const [query, setQuery] = useState("");
-  const filtered = tasks.filter((task) => (task.title || "Untitled task").toLowerCase().includes(query.trim().toLowerCase()));
+  const persistedTasks = tasks.filter((task) => !task.id.startsWith("pending-"));
+  const filtered = persistedTasks.filter((task) => (task.title || "Untitled task").toLowerCase().includes(query.trim().toLowerCase()));
   const toggle = (id: string) => patch({ dependsOn: draft.dependsOn.includes(id) ? draft.dependsOn.filter((entry) => entry !== id) : [...draft.dependsOn, id] });
   return (
     <PopoverButton label={draft.dependsOn.length ? `Depends on (${draft.dependsOn.length})` : "Depends on"} icon={<GitBranch className="size-3.5" />} count={draft.dependsOn.length} disabled={disabled}>
@@ -394,6 +395,7 @@ function requestFor(draft: Draft): { title: string; patch: WorkTaskPatch } | { e
   if (title.length > 200) return { error: "Keep the first line under 200 characters." };
   if (draft.start && draft.end && draft.start > draft.end) return { error: "Start date must be on or before the end date." };
   const objective = lines.slice(1).join("\n").trim();
+  const dependsOn = draft.dependsOn.filter((id) => !id.startsWith("pending-"));
   return {
     title,
     patch: {
@@ -403,7 +405,7 @@ function requestFor(draft: Draft): { title: string; patch: WorkTaskPatch } | { e
       ...(draft.reviewer ? { reviewerId: draft.reviewer } : {}),
       ...(draft.start ? { startDate: draft.start } : {}),
       ...(draft.end ? { endDate: draft.end } : {}),
-      ...(draft.dependsOn.length ? { waitingOn: draft.dependsOn } : {}),
+      ...(dependsOn.length ? { waitingOn: dependsOn } : {}),
       ...(draft.context.length ? { context: draft.context } : {}),
       ...(objective ? { objective } : {}),
     },

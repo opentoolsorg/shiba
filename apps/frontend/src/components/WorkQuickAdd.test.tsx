@@ -184,6 +184,16 @@ describe("WorkQuickAdd", () => {
     expect(getInput().value).toBe("Draft with details");
   });
 
+  it("excludes optimistic pending tasks from dependency choices", () => {
+    render(<WorkQuickAdd onSubmit={vi.fn()} fields={{ owners: [], tasks: [
+      { id: "pending-1", title: "Still saving" },
+      { id: "task_a", title: "Write spec" },
+    ] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Depends on" }));
+    expect(screen.queryByRole("button", { name: /Still saving/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Write spec/ })).toBeTruthy();
+  });
+
   it("sends composer assignee, reviewer, schedule, dependency, context, status and priority fields", () => {
     const onSubmit = vi.fn();
     const fields = {

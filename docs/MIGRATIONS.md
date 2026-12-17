@@ -11,6 +11,10 @@ pnpm -C apps/backend exec wrangler d1 migrations apply AGENT_AUDIT --local
 Request handlers assume the schema is installed. Durable Object local SQLite
 belongs to each object's lifecycle and is independent of these D1 migrations.
 
+The automatic production deploy workflow applies pending live or dogfood migrations
+before replacing a real Worker. Manual plans stay read-only, and preview creation still
+applies migrations only to its isolated preview database.
+
 Migrations are append-only. Never rename or edit an applied migration: D1 records
 filenames, and existing databases must keep their history. In particular, both
 `0036_slack_coworker_private_status.sql` and `0036_team_work_tasks.sql` have already

@@ -277,8 +277,11 @@ export function teamWorkReviewAuthorityError(
   return null;
 }
 
-export async function updateTeamWorkTask(env: StoreEnv, workspaceId: string, taskId: string, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority, now = Date.now()): Promise<TeamWorkTask> {
+export async function updateTeamWorkTask(env: StoreEnv, workspaceId: string, taskId: string, actorId: string, patch: TeamWorkTaskPatch, authority: TeamWorkReviewAuthority, expectedVersion?: number, now = Date.now()): Promise<TeamWorkTask> {
   const task = await current(env, workspaceId, taskId);
+  if (expectedVersion !== undefined && task.version !== expectedVersion) {
+    throw new TeamWorkTaskError("Task changed since you opened it; review the latest version and retry.", 409);
+  }
   assertProposalTransition(task, actorId, patch.status);
   const denied = teamWorkReviewAuthorityError(task, actorId, patch, authority);
   if (denied) throw denied;

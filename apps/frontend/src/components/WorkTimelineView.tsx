@@ -28,6 +28,7 @@ export interface WorkTimelineTask {
   rank?: number;
   createdAt?: number;
   updatedAt?: number;
+  version?: number;
   waitingOn?: string[];
   doneWhen?: string[];
   blocked?: boolean;
@@ -41,7 +42,7 @@ export interface WorkTimelineViewProps {
   /** Legacy path for surfaces that open the editor instead of saving dates directly. */
   onSchedule?(id: string): void;
   /** Persists start/end dates; enables drag, resize, keyboard scheduling and click-to-schedule. */
-  onUpdateDates?(id: string, patch: { startDate: string; endDate: string }): void;
+  onUpdateDates?(id: string, patch: { startDate: string; endDate: string }, expectedVersion?: number): void;
   selectedId?: string;
   className?: string;
   emptyTitle?: string;
@@ -62,7 +63,7 @@ const DAY_LETTERS = "SMTWTFS";
 type Span = { start: string; end: string };
 type TimelineRange = { start: string; days: number };
 type DragMode = "move" | "start" | "end";
-type DragState = { id: string; mode: DragMode; startX: number; base: Span; moved: boolean };
+type DragState = { id: string; mode: DragMode; startX: number; base: Span; baseVersion?: number; moved: boolean };
 type TimelineRow =
   | { kind: "objective"; item: WorkTimelineTask; span: Span | null; childCount: number }
   | { kind: "task"; item: WorkTimelineTask; span: Span | null; indented: boolean; groupId: string | null };
@@ -178,6 +179,18 @@ function applyDrag(span: Span, mode: DragMode, deltaDays: number): Span {
 
 function sameSpan(a: Span | null, b: Span | null): boolean {
   return a?.start === b?.start && a?.end === b?.end;
+}
+
+function dragScheduleChanged(state: DragState, tasks: readonly WorkTimelineTask[]): boolean {
+  const item = tasks.find((task) => task.id === state.id);
+  return !item || !sameSpan(spanOf(item), state.base);
+}
+
+type UpdateDates = NonNullable<WorkTimelineViewProps["onUpdateDates"]>;
+function updateDates(update: UpdateDates, id: string, span: Span, expectedVersion?: number): void {
+  const patch = { startDate: span.start, endDate: span.end };
+  if (expectedVersion === undefined) update(id, patch);
+  else update(id, patch, expectedVersion);
 }
 
 function fitDayWidth(available: number, days: number): number {
@@ -407,7 +420,7 @@ function TimelineRowView({
   onOpen(id: string): void;
   onReview?(id: string): void;
   onSchedule?(id: string): void;
-  onUpdateDates?(id: string, patch: { startDate: string; endDate: string }): void;
+  onUpdateDates?(id: string, patch: { startDate: string; endDate: string }, expectedVersion?: number): void;
   beginDrag(event: PointerEvent, item: WorkTimelineTask, span: Span, mode: DragMode): void;
   keyMove(event: KeyboardEvent, item: WorkTimelineTask, span: Span): void;
   wasDragged(): boolean;
@@ -439,14 +452,14 @@ function TimelineRowView({
             onClick={(event) => {
               const bounds = event.currentTarget.getBoundingClientRect();
               const date = dayAtX(event.clientX - bounds.left, range, dayWidth);
-              onUpdateDates(item.id, { startDate: date, endDate: date });
+              updateDates(onUpdateDates, item.id, { start: date, end: date }, item.version);
             }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" && event.key !== " ") return;
               event.preventDefault();
               const end = addDays(range.start, range.days);
               const date = today >= range.start && today < end ? today : range.start;
-              onUpdateDates(item.id, { startDate: date, endDate: date });
+              updateDates(onUpdateDates, item.id, { start: date, end: date }, item.version);
             }}
           >
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-(--muted-foreground-2) opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
@@ -487,6 +500,11 @@ export function WorkTimelineView({
   emptyDescription = "Add a task below. It lands in Todo.",
 }: WorkTimelineViewProps): JSX.Element {
   const scroller = useRef<HTMLDivElement>(null);
+  const [scrollerNode, setScrollerNode] = useState<HTMLDivElement | null>(null);
+  const bindScroller = useCallback((node: HTMLDivElement | null) => {
+    scroller.current = node;
+    setScrollerNode(node);
+  }, []);
   const today = toWorkDate(new Date());
   const allRows = useMemo(() => buildRows(tasks), [tasks]);
   const range = useMemo(() => rangeFor(allRows, today), [allRows, today]);
@@ -498,6 +516,8 @@ export function WorkTimelineView({
   const [preview, setPreview] = useState<{ id: string; span: Span } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const drag = useRef<DragState | null>(null);
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
   const dragged = useRef(false);
   const scrolled = useRef(false);
   const refocus = useRef<string | null>(null);
@@ -507,33 +527,31 @@ export function WorkTimelineView({
   const dayWidth = fitDayWidth(viewport.width - labelWidth, range.days);
 
   useLayoutEffect(() => {
-    const node = scroller.current;
-    if (node) setViewport({ top: node.scrollTop, height: node.clientHeight, width: node.clientWidth });
-  }, []);
+    if (scrollerNode) setViewport({ top: scrollerNode.scrollTop, height: scrollerNode.clientHeight, width: scrollerNode.clientWidth });
+  }, [scrollerNode]);
 
   useLayoutEffect(() => {
-    if (scrolled.current || !scroller.current || !viewport.width) return;
+    if (scrolled.current || !scrollerNode || !viewport.width) return;
     scrolled.current = true;
-    scroller.current.scrollLeft = Math.max(0, diffDays(range.start, today) * dayWidth - 120);
-  }, [dayWidth, range.start, today, viewport.width]);
+    scrollerNode.scrollLeft = Math.max(0, diffDays(range.start, today) * dayWidth - 120);
+  }, [dayWidth, range.start, scrollerNode, today, viewport.width]);
 
   useEffect(() => {
-    const node = scroller.current;
-    if (!node) return;
+    if (!scrollerNode) return;
     let frame = 0;
     const measure = () => {
       window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => setViewport({ top: node.scrollTop, height: node.clientHeight, width: node.clientWidth }));
+      frame = window.requestAnimationFrame(() => setViewport({ top: scrollerNode.scrollTop, height: scrollerNode.clientHeight, width: scrollerNode.clientWidth }));
     };
-    node.addEventListener("scroll", measure, { passive: true });
+    scrollerNode.addEventListener("scroll", measure, { passive: true });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(node);
+    observer?.observe(scrollerNode);
     return () => {
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
-      node.removeEventListener("scroll", measure);
+      scrollerNode.removeEventListener("scroll", measure);
     };
-  }, []);
+  }, [scrollerNode]);
 
   useEffect(() => {
     const id = refocus.current;
@@ -543,9 +561,18 @@ export function WorkTimelineView({
     refocus.current = null;
   });
 
-  const commit = useCallback((id: string, span: Span) => {
-    onUpdateDates?.(id, { startDate: span.start, endDate: span.end });
+  const commit = useCallback((id: string, span: Span, expectedVersion?: number) => {
+    if (onUpdateDates) updateDates(onUpdateDates, id, span, expectedVersion);
   }, [onUpdateDates]);
+
+  useEffect(() => {
+    const state = drag.current;
+    if (state && dragScheduleChanged(state, tasks)) {
+      drag.current = null;
+      setPreview(null);
+      setAnnouncement("Task dates changed while dragging. Drag cancelled.");
+    }
+  }, [tasks]);
 
   useEffect(() => {
     function move(event: globalThis.PointerEvent) {
@@ -563,7 +590,11 @@ export function WorkTimelineView({
       if (state.moved) {
         dragged.current = true;
         const next = applyDrag(state.base, state.mode, Math.round((event.clientX - state.startX) / dayWidth));
-        if (!sameSpan(next, state.base)) commit(state.id, next);
+        if (dragScheduleChanged(state, tasksRef.current)) {
+          setAnnouncement("Task dates changed while dragging. Drag cancelled.");
+        } else if (!sameSpan(next, state.base)) {
+          commit(state.id, next, state.baseVersion);
+        }
         window.setTimeout(() => { dragged.current = false }, 0);
       }
       setPreview(null);
@@ -586,7 +617,7 @@ export function WorkTimelineView({
   function beginDrag(event: PointerEvent, item: WorkTimelineTask, span: Span, mode: DragMode) {
     if (event.button !== 0 || !onUpdateDates || item.canSchedule === false) return;
     event.stopPropagation();
-    drag.current = { id: item.id, mode, startX: event.clientX, base: span, moved: false };
+    drag.current = { id: item.id, mode, startX: event.clientX, base: span, baseVersion: item.version, moved: false };
   }
 
   function keyMove(event: KeyboardEvent, item: WorkTimelineTask, span: Span) {
@@ -602,7 +633,7 @@ export function WorkTimelineView({
     if (sameSpan(next, span)) return;
     setAnnouncement(`${item.title}: ${formatRange(next, today)}`);
     refocus.current = item.id;
-    commit(item.id, next);
+    commit(item.id, next, item.version);
   }
 
   const arrows = useMemo(() => {
@@ -650,7 +681,7 @@ export function WorkTimelineView({
   const showDayLetters = dayWidth >= 14;
 
   return (
-    <div ref={scroller} data-testid="timeline-scroller" className={`relative h-full w-full min-w-0 max-w-full overflow-auto ${className}`.trim()}>
+    <div ref={bindScroller} data-testid="timeline-scroller" className={`relative h-full w-full min-w-0 max-w-full overflow-auto ${className}`.trim()}>
       <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
       <div className="relative" style={{ width: labelWidth + width }}>
         <div className="sticky top-0 z-20 flex bg-(--card)" style={{ height: HEADER }}>
