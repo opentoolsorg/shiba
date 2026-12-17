@@ -139,7 +139,7 @@ function AssigneeSlot({
   const avatar = <OwnerAvatar owner={owner} agents={agents} forceAgent={task.assigneeKind === "agent"} />;
   if (!editable || !onChange) return avatar;
   return (
-    <span className="relative z-10 grid size-7 place-items-center" onClick={(event) => event.stopPropagation()}>
+    <span className="relative z-10 grid size-7 place-items-center" onClickCapture={(event) => event.stopPropagation()}>
       <WorkOwnerMenuPicker
         value={id}
         owners={owners}
@@ -353,7 +353,7 @@ export function WorkListView({
                         className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
                         {editable ? (
-                          <span className="relative z-10 grid size-6 shrink-0 place-items-center" onClick={(event) => event.stopPropagation()}>
+                          <span className="relative z-10 grid size-6 shrink-0 place-items-center" onClickCapture={(event) => event.stopPropagation()}>
                             <WorkStatusMenuPicker
                               value={planningStatusForGroup(group.id)}
                               label={`Status of ${task.title}`}
@@ -382,7 +382,7 @@ export function WorkListView({
                             <input
                               aria-label={`Rename ${task.title}`}
                               value={editingTitle}
-                              autoFocus
+                              ref={(input) => input?.focus()}
                               onChange={(event) => setEditingTitle(event.target.value)}
                               onClick={(event) => event.stopPropagation()}
                               onKeyDown={(event) => {

@@ -421,11 +421,6 @@ function TimelineRowView({
       <div
         className="relative shrink-0"
         style={{ width, backgroundImage: "linear-gradient(to right, color-mix(in srgb, var(--border-1) 55%, transparent) 1px, transparent 1px)", backgroundSize: `${7 * dayWidth}px 100%` }}
-        onClick={(event) => {
-          if (row.kind !== "task" || span || !editable || !onUpdateDates || event.target !== event.currentTarget) return;
-          const date = dayAtX(event.nativeEvent.offsetX, range, dayWidth);
-          onUpdateDates(item.id, { startDate: date, endDate: date });
-        }}
       >
         {layout && row.kind === "objective" ? (
           <div className="absolute top-[15px] h-2.5 rounded-[3px] bg-zinc-800/80 dark:bg-zinc-100/75" style={{ left: layout.left, width: layout.width }} data-testid="work-objective-bar" aria-hidden>
@@ -436,9 +431,32 @@ function TimelineRowView({
         {layout && span && row.kind === "task" ? (
           <TaskBar item={item} span={span} base={row.span ?? span} live={live} layout={layout} dayWidth={dayWidth} selected={selected} editable={editable} today={today} onOpen={onOpen} beginDrag={beginDrag} keyMove={keyMove} wasDragged={wasDragged} />
         ) : null}
-        {!span && row.kind === "task" ? (
+        {!span && row.kind === "task" && editable && onUpdateDates ? (
+          <button
+            type="button"
+            aria-label={`Schedule ${item.title || "Untitled task"}`}
+            className="absolute inset-0 cursor-pointer text-left"
+            onClick={(event) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const date = dayAtX(event.clientX - bounds.left, range, dayWidth);
+              onUpdateDates(item.id, { startDate: date, endDate: date });
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              const end = addDays(range.start, range.days);
+              const date = today >= range.start && today < end ? today : range.start;
+              onUpdateDates(item.id, { startDate: date, endDate: date });
+            }}
+          >
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-(--muted-foreground-2) opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+              No dates. Choose a day to schedule it.
+            </span>
+          </button>
+        ) : null}
+        {!span && row.kind === "task" && !editable ? (
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-(--muted-foreground-2) opacity-0 transition-opacity group-hover/row:opacity-100">
-            {editable ? "No dates. Click a day to schedule it." : "No dates"}
+            No dates
           </span>
         ) : null}
         {!span && row.kind === "task" && !editable && onSchedule && item.canSchedule ? (

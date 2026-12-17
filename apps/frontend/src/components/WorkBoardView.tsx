@@ -311,7 +311,7 @@ function BoardCard({
   const positionable = task.status === status;
   const canMove = Boolean(movable && positionable);
   return (
-    <article
+    <div
       role="button"
       tabIndex={0}
       draggable={canMove}
@@ -344,7 +344,7 @@ function BoardCard({
         {canMove ? (
           <span
             className="relative z-10 grid h-5 w-5 place-items-center opacity-50 transition-opacity hover:opacity-100 focus-within:opacity-100"
-            onClick={(event) => event.stopPropagation()}
+            onClickCapture={(event) => event.stopPropagation()}
           >
             <WorkStatusMenuPicker
               value={status}
@@ -365,7 +365,7 @@ function BoardCard({
           <AssigneeSlot task={task} agents={agents} />
         </span>
       </div>
-    </article>
+    </div>
   );
 }
 
