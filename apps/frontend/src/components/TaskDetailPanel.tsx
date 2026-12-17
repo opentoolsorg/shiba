@@ -181,7 +181,7 @@ function ProposalDecision({
       <div className="mt-3 flex flex-wrap gap-2">
         {!dismissing ? (
           <>
-            <button type="button" onClick={onApprove} className={primaryButtonClass}>Approve into Todo</button>
+            <button type="button" disabled={dismissalPending} onClick={onApprove} className={`${primaryButtonClass} disabled:opacity-50`}>Approve into Todo</button>
             <button type="button" onClick={() => setDismissing(true)} className={viewButtonClass}>Dismiss</button>
           </>
         ) : (
