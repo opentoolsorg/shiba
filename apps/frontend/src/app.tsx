@@ -6837,6 +6837,10 @@ export function App(): React.JSX.Element {
                                     : [...current, id],
                                 )
                               }
+                              attachments={attachments}
+                              attachmentsUploading={attachmentsUploading}
+                              onAttachFiles={attachFiles}
+                              onRemoveAttachment={removeAttachment}
                             />
                           </div>
                         ) : (

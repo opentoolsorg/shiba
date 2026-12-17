@@ -82,6 +82,7 @@ vi.mock("./components/TaskComposer", () => ({ TaskComposer: ({
 </form> }));
 vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
   value, onChange, onPrepareWork, onSubmit, onStop, lookups, onToggleLookup, streaming, queue, busy,
+  attachments, onAttachFiles, onRemoveAttachment,
 }: ComponentProps<typeof import("./components/ChatMessageComposer").ChatMessageComposer>) => {
   // Mirrors the real composer's streaming-time contract so app-level wiring
   // (enqueue, drain, pause) is exercised here; the component's own rendering
@@ -110,6 +111,13 @@ vi.mock("./components/ChatMessageComposer", () => ({ ChatMessageComposer: ({
           if (value.trim()) event.currentTarget.closest("form")?.requestSubmit();
         }
       }} />
+      {onAttachFiles ? <button type="button" onClick={() => onAttachFiles([new File(["fixture-bytes"], "notes.txt", { type: "text/plain" })])}>Attach chat fixture file</button> : null}
+      {attachments?.map((file) => (
+        <span key={file.name}>
+          {file.name}
+          {onRemoveAttachment ? <button type="button" onClick={() => onRemoveAttachment(file.name)}>Remove {file.name}</button> : null}
+        </span>
+      ))}
       {onPrepareWork ? <button type="button" onClick={onPrepareWork}>Turn into task</button> : null}
       <button type="button" onClick={onStop}>Stop response</button>
       {lookups?.filter((lookup) => lookup.id === "browser").map((lookup) => (
@@ -868,6 +876,25 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(queued).toHaveLength(1));
     expect(queued[0]?.executionTarget?.kind).toBe("artifact-workspace");
     expect(queued[0]?.runSetup).toBeUndefined();
+  });
+
+  it("uploads and removes a file from the initial chat composer draft", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path.startsWith("/api/runs/attachments") && options?.method === "POST") {
+        return Response.json({ name: "notes.txt", sha256: "a".repeat(64), size: 13 });
+      }
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Attach chat fixture file" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/runs/attachments"), expect.objectContaining({ method: "POST" })));
+    expect(await screen.findByText("notes.txt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove notes.txt" }));
+    await waitFor(() => expect(screen.queryByText("notes.txt")).toBeNull());
   });
 
   it("seals environment variables and attaches files on a cloud artifact task", async () => {
