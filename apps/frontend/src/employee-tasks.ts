@@ -1,6 +1,6 @@
 import type { TeamWorkItem } from "./team-work-items";
 
-const ACTIVE_QUEUE_STATUSES = new Set<TeamWorkItem["status"]>(["backlog", "todo", "queued", "in-progress", "running", "in-review", "needs-approval", "unknown"]);
+const ACTIVE_QUEUE_STATUSES = new Set<TeamWorkItem["status"]>(["proposed", "backlog", "todo", "queued", "in-progress", "running", "in-review", "needs-approval", "unknown"]);
 
 export function taskBelongsToEmployee(task: TeamWorkItem, employeeId: string): boolean {
   const actorId = task.assigneeActorId ?? task.ownerId;

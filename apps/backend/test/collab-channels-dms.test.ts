@@ -55,6 +55,32 @@ describe("collab v2 channels and dms", () => {
     expect((await f.send(`/channels/${created.channel.roomId}/leave`, "POST"))?.status).toBe(200);
   });
 
+  it("lists a room once and counts distinct actors when one user has human and agent memberships", async () => {
+    const f = fixture();
+    const created = await (await f.send("/channels", "POST", { title: "Agent staffed" }))!.json() as { channel: { roomId: string } };
+    f.sqlite.prepare(
+      `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      COLLAB_TENANT_ID,
+      COLLAB_WORKSPACE_ID,
+      created.channel.roomId,
+      authState.userId,
+      "Coding Coworker",
+      "agent:writer",
+      "agent",
+      "agent",
+      "active",
+      "[]",
+      1,
+      1,
+    );
+    const listed = await (await f.send("/rooms?kind=channel"))!.json() as { rooms: Array<{ roomId: string; memberCount?: number }> };
+    const matches = listed.rooms.filter((room) => room.roomId === created.channel.roomId);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.memberCount).toBe(2);
+  });
+
   it("reports only actual membership writes when a channel join is repeated", async () => {
     const { database } = customAgentD1();
     const env = { AGENT_AUDIT: database } as unknown as Env;
@@ -75,6 +101,42 @@ describe("collab v2 channels and dms", () => {
     const second = await (await f.send("/dms", "POST", { userId: "member@example.test" }))!.json() as { dm: { roomId: string } };
     expect(second.dm.roomId).toBe(first.dm.roomId);
     expect(first.dm.dmKey).toMatch(/^dm:/);
+  });
+
+
+  it("archives and unarchives a room only for the member who chose it", async () => {
+    const f = fixture();
+    const created = await (await f.send("/channels", "POST", { title: "Operations" }))!.json() as { channel: { roomId: string } };
+    const roomId = created.channel.roomId;
+    authState.userId = "member@example.test";
+    expect((await f.send(`/channels/${roomId}/join`, "POST"))?.status).toBe(201);
+
+    authState.userId = "owner@example.test";
+    const archived = await f.send(`/rooms/${roomId}/archive`, "POST");
+    expect(archived?.status).toBe(200);
+    const archiveBody = await archived!.json() as { archivedAt: number | null };
+    expect(typeof archiveBody.archivedAt).toBe("number");
+
+    const ownerList = await (await f.send("/rooms?kind=channel"))!.json() as { rooms: Array<{ roomId: string }> };
+    expect(ownerList.rooms.some((room) => room.roomId === roomId)).toBe(false);
+    const ownerAll = await (await f.send("/rooms?kind=channel&includeArchived=1"))!.json() as { rooms: Array<{ roomId: string; archivedAt: number | null }> };
+    expect(ownerAll.rooms.find((room) => room.roomId === roomId)?.archivedAt).toBe(archiveBody.archivedAt);
+
+    authState.userId = "member@example.test";
+    const memberList = await (await f.send("/rooms?kind=channel"))!.json() as { rooms: Array<{ roomId: string; archivedAt: number | null }> };
+    const memberRoom = memberList.rooms.find((room) => room.roomId === roomId);
+    expect(memberRoom).toBeTruthy();
+    expect(memberRoom?.archivedAt).toBeNull();
+
+    authState.userId = "outsider@example.test";
+    expect((await f.send(`/rooms/${roomId}/archive`, "POST"))?.status).toBe(404);
+
+    authState.userId = "owner@example.test";
+    const restored = await f.send(`/rooms/${roomId}/archive`, "DELETE");
+    expect(restored?.status).toBe(200);
+    expect((await restored!.json() as { archivedAt: number | null }).archivedAt).toBeNull();
+    const relisted = await (await f.send("/rooms?kind=channel"))!.json() as { rooms: Array<{ roomId: string }> };
+    expect(relisted.rooms.some((room) => room.roomId === roomId)).toBe(true);
   });
 
   it("keeps DM messages, unread counts and realtime authority private to its members", async () => {
