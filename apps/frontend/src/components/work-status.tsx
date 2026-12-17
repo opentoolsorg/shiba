@@ -1,14 +1,5 @@
 export type PlanningStatus = "proposed" | "backlog" | "todo" | "in-progress" | "in-review" | "done";
 
-export const PLANNING_STATUS_LABELS: Record<PlanningStatus, string> = {
-  proposed: "Proposed",
-  backlog: "Backlog",
-  todo: "Todo",
-  "in-progress": "In progress",
-  "in-review": "In review",
-  done: "Done",
-};
-
 export const STATUS_TONE: Record<PlanningStatus, string> = {
   proposed: "text-sky-600 dark:text-sky-400",
   backlog: "text-zinc-400 dark:text-zinc-500",

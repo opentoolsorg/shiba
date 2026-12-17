@@ -139,7 +139,7 @@ function AssigneeSlot({
   const avatar = <OwnerAvatar owner={owner} agents={agents} forceAgent={task.assigneeKind === "agent"} />;
   if (!editable || !onChange) return avatar;
   return (
-    <span className="relative z-10 grid size-7 place-items-center" onClickCapture={(event) => event.stopPropagation()}>
+    <span className="relative z-10 grid size-7 place-items-center">
       <WorkOwnerMenuPicker
         value={id}
         owners={owners}
@@ -353,7 +353,7 @@ export function WorkListView({
                         className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
                         {editable ? (
-                          <span className="relative z-10 grid size-6 shrink-0 place-items-center" onClickCapture={(event) => event.stopPropagation()}>
+                          <span className="relative z-10 grid size-6 shrink-0 place-items-center">
                             <WorkStatusMenuPicker
                               value={planningStatusForGroup(group.id)}
                               label={`Status of ${task.title}`}

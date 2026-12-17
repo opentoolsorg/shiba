@@ -54,8 +54,3 @@ export function dueTone(dueDate: string | null | undefined, done: boolean, today
   return days <= 3 ? "soon" : "later";
 }
 
-export function taskDateSpan(startDate: string | null | undefined, endDate: string | null | undefined): { start: string; end: string } | null {
-  const start = startDate ?? endDate;
-  const end = endDate ?? startDate;
-  return start && end ? { start, end } : null;
-}

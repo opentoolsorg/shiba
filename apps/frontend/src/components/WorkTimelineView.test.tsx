@@ -263,9 +263,7 @@ describe("WorkTimelineView", () => {
         onUpdateDates={onUpdateDates}
       />,
     );
-    const row = screen.getByTestId("work-timeline-row");
-    const grid = row.querySelector<HTMLElement>(".relative.shrink-0")!;
-    fireEvent.click(grid);
+    fireEvent.click(screen.getByRole("button", { name: "Schedule Undated" }));
     expect(onUpdateDates).toHaveBeenCalledWith("empty", { startDate: "2026-10-26", endDate: "2026-10-26" });
   });
 

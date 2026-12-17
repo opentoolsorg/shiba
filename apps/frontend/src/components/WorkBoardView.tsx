@@ -344,7 +344,6 @@ function BoardCard({
         {canMove ? (
           <span
             className="relative z-10 grid h-5 w-5 place-items-center opacity-50 transition-opacity hover:opacity-100 focus-within:opacity-100"
-            onClickCapture={(event) => event.stopPropagation()}
           >
             <WorkStatusMenuPicker
               value={status}
