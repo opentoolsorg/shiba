@@ -15,7 +15,7 @@ import { signInternalRequest } from "./edge-identity.js";
 import type { Env } from "./env.js";
 import { isAuthorizedRequest, requireJsonContentType, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
 import {
-  archiveTeamWorkTask, commentTeamWorkTask, createTeamWorkTask, decideTeamWorkTaskReview, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, teamWorkReviewAuthorityError, updateTeamWorkTask,
+  archiveTeamWorkTask, assertTeamWorkCreateMove, assertTeamWorkDependencies, commentTeamWorkTask, createTeamWorkTask, decideTeamWorkTaskReview, getTeamWorkTask, listTeamWorkTasks, TeamWorkTaskError, teamWorkReviewAuthorityError, updateTeamWorkTask,
   type TeamWorkActivityEntry, type TeamWorkTask, type TeamWorkTaskPriority, type TeamWorkTaskStatus,
 } from "./team-work-tasks-store.js";
 import { resolveChatEmployeeId } from "./governance/employee-access.js";
@@ -37,8 +37,9 @@ export interface TeamWorkItemDto {
   status: "queued" | "needs-approval" | "running" | "completed" | "blocked" | "cancelled" | "unknown" | TeamWorkTaskStatus;
   updatedAt: number; createdAt?: number; runId?: string; approvalRequired?: boolean; viewerCanApprove: boolean; resultAvailable?: boolean;
   priority?: TeamWorkTaskPriority; ownerId?: string; reviewerId?: string; startDate?: string; endDate?: string; parentId?: string;
-  blocked?: boolean; objective?: string; waitingOn?: string[]; context?: string[]; doneWhen?: string[];
-  activity?: TeamWorkActivityEntry[]; archived?: boolean; viewerIsAdmin?: boolean; version?: number;
+  blocked?: boolean; rank?: number; objective?: string; waitingOn?: string[]; context?: string[]; doneWhen?: string[];
+  activity?: TeamWorkActivityEntry[]; archived?: boolean; viewerIsAdmin?: boolean; version?: number; createdBy?: string;
+  proposalReason?: string; proposalConversationId?: string;
   /** Set only when the owner is an employee this viewer may chat with; the client never infers chat access. */
   ownerConversation?: { ownerId: string; employeeId: string };
 }
@@ -52,11 +53,12 @@ const actorRef = z.string().regex(/^(human|agent):\S{1,320}$/)
   .transform((actor) => actor.startsWith("human:") ? actor.toLowerCase() : actor);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Invalid date.");
 const PATCH_FIELDS = z.object({
-  title: line(200), status: z.enum(["backlog", "todo", "in-progress", "in-review", "done", "cancelled"]),
+  title: line(200), status: z.enum(["proposed", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"]),
   priority: z.enum(["none", "low", "medium", "high", "urgent"]), blocked: z.boolean(),
   ownerId: actorRef.nullable(), reviewerId: actorRef.nullable(), startDate: day.nullable(), endDate: day.nullable(),
   parentId: z.string().regex(/^task_[a-f0-9]{24}$/).nullable(), objective: z.string().trim().max(4000).nullable(),
   waitingOn: lines, context: lines, doneWhen: lines,
+  afterId: z.string().regex(/^task_[a-f0-9]{24}$/).nullable(), beforeId: z.string().regex(/^task_[a-f0-9]{24}$/).nullable(),
 }).partial();
 const CREATE_BODY = PATCH_FIELDS.extend({ title: line(200) }).strict();
 const COMMENT_BODY = z.object({ text: line(4000) }).strict();
@@ -173,10 +175,11 @@ function storedItem(task: TeamWorkTask, viewerIsAdmin: boolean, employeeId: stri
     id: task.taskId, workspaceId: task.workspaceId, roomId: "", roomTitle: "", title: task.title,
     assigneeKind: owner?.startsWith("agent:") ? "agent" : "human", assigneeActorId: owner,
     assigneeUserId: owner?.startsWith("human:") ? owner.slice("human:".length) : undefined,
-    status: task.status, updatedAt: task.updatedAt, createdAt: task.createdAt, version: task.version, viewerCanApprove: false, priority: task.priority, ownerId: owner,
+    status: task.status, updatedAt: task.updatedAt, createdAt: task.createdAt, version: task.version, viewerCanApprove: false, priority: task.priority, ownerId: owner, rank: task.rank,
     reviewerId: task.reviewerId ?? undefined, startDate: task.startDate ?? undefined, endDate: task.endDate ?? undefined,
     parentId: task.parentId ?? undefined, blocked: task.blocked, viewerIsAdmin, objective: task.objective ?? undefined,
     waitingOn: task.waitingOn, context: task.context, doneWhen: task.doneWhen, activity: task.activity, archived: task.archived,
+    createdBy: task.createdBy, proposalReason: task.proposalReason ?? undefined, proposalConversationId: task.proposalConversationId ?? undefined,
     ownerConversation: owner && employeeId ? { ownerId: owner, employeeId } : undefined,
   };
 }
@@ -193,7 +196,8 @@ async function publishTask(env: Env, workspaceId: string, task: TeamWorkTask, ki
   const patch: WorkspaceTaskPatch = {
     id: task.taskId, workspaceId, title: task.title, status: task.status, priority: task.priority,
     ownerId: task.ownerId, reviewerId: task.reviewerId, startDate: task.startDate, endDate: task.endDate,
-    parentId: task.parentId, blocked: task.blocked, archived: task.archived, updatedAt: task.updatedAt, version: task.version,
+    parentId: task.parentId, blocked: task.blocked, archived: task.archived, updatedAt: task.updatedAt, version: task.version, rank: task.rank,
+    createdBy: task.createdBy, proposalReason: task.proposalReason, proposalConversationId: task.proposalConversationId,
   };
   try {
     const members = await getTeamWorkspace(env, workspaceId, userId);
@@ -269,11 +273,14 @@ async function mutateTeamWork(request: Request, env: Env, workspaceId: string, t
       return json({ task: (await storedItems(env, workspaceId, userId, [updated], authority.admin))[0] });
     }
     // Pre-check what the follow-up update would reject so a failed create leaves no half-made task.
+    if (fields.status === "proposed") return json({ error: "Only an agent can propose a task." }, 400);
     const denied = teamWorkReviewAuthorityError({ status: "todo", reviewerId: null }, actorId, fields, authority);
     if (denied) throw denied;
     if (fields.startDate && fields.endDate && fields.startDate > fields.endDate) return json({ error: "Start date must be on or before the end date." }, 400);
     const parent = fields.parentId ? await getTeamWorkTask(env, workspaceId, fields.parentId) : null;
     if (fields.parentId && (!parent || parent.archived)) return json({ error: "Parent task not found." }, 400);
+    if (fields.waitingOn) await assertTeamWorkDependencies(env, workspaceId, "", fields.waitingOn);
+    await assertTeamWorkCreateMove(env, workspaceId, "todo", fields);
     const created = await createTeamWorkTask(env, workspaceId, actorId, title ?? "");
     const task = Object.keys(fields).length ? await updateTeamWorkTask(env, workspaceId, created.taskId, actorId, fields, authority) : created;
     void upsertWorkspaceSearchDoc(env, workspaceId, task.taskId, "task", task.title, task.objective ?? "", task.updatedAt);

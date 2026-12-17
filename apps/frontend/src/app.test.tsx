@@ -1392,7 +1392,7 @@ describe("app Work and Threads routing", () => {
   it("keeps a quick-add draft in the composer after creating and navigating to a thread", async () => {
     window.history.replaceState(null, "", "/work/");
     render(<App />);
-    const input = await screen.findByRole("textbox", { name: "Write a task…" });
+    const input = await screen.findByRole("textbox", { name: "Describe a task" });
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({ cache: "no-store" })));
     await act(async () => {});
     fireEvent.change(input, { target: { value: "Investigate latency" } });
@@ -1425,7 +1425,7 @@ describe("app Work and Threads routing", () => {
     });
     try {
       render(<App />);
-      const input = await screen.findByRole("textbox", { name: "Write a task…" });
+      const input = await screen.findByRole("textbox", { name: "Describe a task" });
       await waitFor(() => expect(finishSessions).toBeTypeOf("function"));
       await act(async () => finishSessions(Response.json({ sessions: [] })));
       fireEvent.change(input, { target: { value: "Keep this task without storage" } });
@@ -1441,7 +1441,7 @@ describe("app Work and Threads routing", () => {
     }
   });
 
-  it.each([503, 404])("preserves the current draft when quick-add session creation returns %s", async (status) => {
+  it.each([503, 404])("keeps a failed quick-add submission retryable when session creation returns %s", async (status) => {
     writeDraft(composerDraftScope("test-operator", "default"), "Original unfinished task");
     const originalFetch = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
@@ -1449,13 +1449,15 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const input = await screen.findByRole("textbox", { name: "Write a task…" });
+    const input = await screen.findByRole("textbox", { name: "Describe a task" });
     await act(async () => {});
     fireEvent.change(input, { target: { value: "Different quick task" } });
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.objectContaining({ method: "POST" })));
     await act(async () => {});
-    expect((screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement).value).toBe("Different quick task");
+    expect((screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement).value).toBe("");
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t add “Different quick task”");
+    expect(screen.getByRole("button", { name: "Retry Different quick task" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     expect((await screen.findByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Original unfinished task");
     expect(readDraft(composerDraftScope("test-operator", "default"))).toBe("Original unfinished task");
@@ -1476,7 +1478,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     const newTask = await screen.findByRole("button", { name: "New task" }) as HTMLButtonElement;
-    const input = screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement;
+    const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     // Creation opens once the thread registry has answered; the burst must land on that state.
     await waitFor(() => expect(newTask.disabled || input.disabled).toBe(false));
     fireEvent.change(input, { target: { value: "Keep quick-add draft" } });
@@ -1489,9 +1491,9 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(newTask);
     expect(createSession).toHaveBeenCalledOnce();
     await act(async () => finish(Response.json({}, { status: 503 })));
-    expect(input.value).toBe("Keep quick-add draft");
     expect(readDraft(composerDraftScope("test-operator", "default"))).toBe("Existing thread draft");
-    fireEvent.submit(form);
+    expect(input.value).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry Keep quick-add draft" }));
     expect(createSession).toHaveBeenCalledTimes(2);
     await act(async () => finish(Response.json({ session: { id: "mixed-thread", name: "New thread", agentName: "new-agent", updatedAt: 1 } })));
     expect((await screen.findByRole("textbox", { name: "Task draft" }) as HTMLTextAreaElement).value).toBe("Keep quick-add draft");
@@ -1509,7 +1511,7 @@ describe("app Work and Threads routing", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
       if (String(url) === "/api/sessions" && options?.method === "POST") return createSession();
       if (String(url) === "/api/sessions") {
-        const controls = document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button[aria-label="New task"], textarea[aria-label="Write a task…"]');
+        const controls = document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button[aria-label="New task"], textarea[aria-label="Describe a task"]');
         liveAtRegistryRead.push(...[...controls].filter((control) => !control.disabled).map((control) => control.getAttribute("aria-label")!));
         await registry;
         return Response.json({ sessions: [], defaultSessionId: "default" });
@@ -1518,7 +1520,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     const newTask = await screen.findByRole("button", { name: "New task" }) as HTMLButtonElement;
-    const input = screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement;
+    const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions", expect.not.objectContaining({ method: "POST" })));
     expect(liveAtRegistryRead).toEqual([]);
     expect(newTask.disabled).toBe(true);
@@ -1664,7 +1666,7 @@ describe("app Work and Threads routing", () => {
     const newTask = await screen.findByRole("button", { name: "New task" }) as HTMLButtonElement;
     await screen.findByText("Session creation is unavailable on this server.");
     expect(newTask.disabled).toBe(true);
-    expect((screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(newTask);
     expect(createSession).not.toHaveBeenCalled();
   });
@@ -1734,7 +1736,7 @@ describe("app Work and Threads routing", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Get started, 0 of 5 done" }));
     fireEvent.click(screen.getByRole("button", { name: /Prepare your first task/ }));
     await waitFor(() => expect(window.location.pathname).toBe("/work/"));
-    await screen.findByRole("textbox", { name: "Write a task…" });
+    await screen.findByRole("textbox", { name: "Describe a task" });
     await screen.findByRole("button", { name: "Get started, 1 of 5 done" });
     await waitFor(() => expect(readChecklist(id).done).toContain("first-task"));
 
@@ -1894,20 +1896,20 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Add details" }));
-    const assignee = screen.getByRole("combobox", { name: "Assignee" });
-    const builderOption = await within(assignee).findByRole<HTMLOptionElement>("option", { name: "Builder" });
-    fireEvent.change(assignee, { target: { value: builderOption.value } });
-    const title = screen.getByRole("textbox", { name: "Write a task…" });
+    fireEvent.click(await screen.findByRole("button", { name: "Assignee" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Builder" }));
+    const title = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(title, { target: { value: task.title } });
     fireEvent.keyDown(title, { key: "Enter" });
-    await waitFor(() => expect(createTask).toHaveBeenCalledExactlyOnceWith({ title: task.title, ownerId: builderActor }));
+    await waitFor(() => expect(createTask).toHaveBeenCalledExactlyOnceWith({ title: task.title, status: "todo", priority: "medium", ownerId: builderActor }));
     await waitFor(() => expect(title).toHaveProperty("value", ""));
 
     const list = screen.getByRole("region", { name: "List view" });
-    const row = within(list).getByRole("button", { name: /^Ship the release\b/ });
-    expect(within(row).getByRole("img", { name: "Builder" })).toBeTruthy();
-    fireEvent.click(row);
+    const rowTitle = within(list).getByRole("button", { name: /^Ship the release\b/ });
+    const row = rowTitle.closest("[role='row']");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByRole("button", { name: "Owner of Ship the release: Builder" })).toBeTruthy();
+    fireEvent.click(rowTitle);
     const detail = await screen.findByRole("complementary", { name: "Task details" });
     expect(within(detail).getByRole("combobox", { name: "Owner" })).toHaveProperty("value", builderActor);
     const reviewerSelect = within(detail).getByRole("combobox", { name: "Reviewer" });

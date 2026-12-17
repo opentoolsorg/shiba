@@ -243,7 +243,7 @@ describe("WorkView", () => {
     const onQuickAddTask = vi.fn().mockResolvedValue(true);
     render(<WorkView runs={mockRuns} onQuickAddTask={onQuickAddTask} />);
 
-    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    const input = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(input, { target: { value: "Investigate latency spikes" } });
     fireEvent.submit(input.closest("form")!);
 
@@ -251,36 +251,46 @@ describe("WorkView", () => {
     await waitFor(() => expect((input as HTMLInputElement).value).toBe(""));
   });
 
-  it("retains failed quick-add text, blocks rapid resubmission, and clears only after a successful retry", async () => {
-    let finish!: (success: boolean) => void;
-    const onQuickAddTask = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  it("keeps multiline quick-add details in the personal task draft", async () => {
+    const onQuickAddTask = vi.fn().mockResolvedValue(true);
     render(<WorkView onQuickAddTask={onQuickAddTask} />);
-    const input = screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement;
+
+    const input = screen.getByRole("textbox", { name: "Describe a task" });
+    fireEvent.change(input, { target: { value: "Investigate latency spikes\nCompare the slow traces\nInclude the deploy window" } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(onQuickAddTask).toHaveBeenCalledWith("Investigate latency spikes\nCompare the slow traces\nInclude the deploy window");
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe(""));
+  });
+
+  it("clears quick-add optimistically and keeps a failed submission retryable", async () => {
+    const onQuickAddTask = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<WorkView onQuickAddTask={onQuickAddTask} />);
+    const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
+    input.focus();
     fireEvent.change(input, { target: { value: "Keep this draft" } });
-    const form = input.closest("form")!;
-    fireEvent.submit(form);
-    fireEvent.submit(form);
+    fireEvent.submit(input.closest("form")!);
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t add “Keep this draft”");
     expect(onQuickAddTask).toHaveBeenCalledOnce();
-    expect(input.readOnly).toBe(true);
-    expect(input.value).toBe("Keep this draft");
-    await act(async () => finish(false));
-    expect(input.value).toBe("Keep this draft");
-    expect(input.disabled).toBe(false);
-    fireEvent.submit(form);
-    expect(onQuickAddTask).toHaveBeenCalledTimes(2);
-    await act(async () => finish(true));
+    fireEvent.click(screen.getByRole("button", { name: "Retry Keep this draft" }));
+    await waitFor(() => expect(onQuickAddTask).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(input.value).toBe("");
   });
 
-  it("keeps a rejected quick-add draft and reports the failure", async () => {
+  it("keeps a rejected quick-add submission as a retry card without locking the composer", async () => {
     render(<WorkView onQuickAddTask={vi.fn().mockRejectedValue(new Error("Offline"))} />);
-    const input = screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement;
+    const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Keep this offline draft" } });
     await act(async () => {
       fireEvent.submit(input.closest("form")!);
     });
-    expect((await screen.findByRole("alert")).textContent).toContain("Your draft has been kept");
-    expect(input.value).toBe("Keep this offline draft");
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t add “Keep this offline draft”");
+    expect(screen.getByRole("button", { name: "Retry Keep this offline draft" })).toBeTruthy();
+    expect(input.value).toBe("");
     expect(input.disabled).toBe(false);
   });
 
@@ -515,30 +525,31 @@ describe("WorkView", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("restores a deep-linked task and archives it", () => {
+  it("restores a deep-linked task and archives it", async () => {
     window.history.replaceState(null, "", `/work?task=${sharedTask.id}`);
     const onArchiveTask = vi.fn();
     render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onArchiveTask={onArchiveTask} />);
     expect(screen.getByLabelText("Task details")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Archive task" }));
     expect(onArchiveTask).toHaveBeenCalledWith(sharedTask.id);
-    expect(screen.queryByLabelText("Task details")).toBeNull();
+    await waitFor(() => expect(screen.queryByLabelText("Task details")).toBeNull());
   });
 
-  it("toggles done and creates workspace tasks from the quick-add bar", async () => {
+  it("marks workspace tasks done and creates them from the quick-add bar", async () => {
     const onUpdateTask = vi.fn();
     const onCreateTask = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ ...sharedTask, id: "new" });
     render(<WorkView workspaceId="workspace-1" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} />);
-    fireEvent.click(screen.getByRole("button", { name: `Mark ${sharedTask.title} done` }));
+    fireEvent.click(screen.getByRole("button", { name: `Status of ${sharedTask.title}: Todo` }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Done" }));
     expect(onUpdateTask).toHaveBeenCalledWith(sharedTask.id, { status: "done" });
-    const input = screen.getByRole("textbox", { name: "Write a task…" }) as HTMLInputElement;
+    const input = screen.getByRole("textbox", { name: "Describe a task" }) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Draft the launch post" } });
     await act(async () => { fireEvent.submit(input.closest("form")!); });
-    expect(onCreateTask).toHaveBeenCalledWith("Draft the launch post");
-    expect(input.value).toBe("Draft the launch post");
-    await act(async () => { fireEvent.submit(input.closest("form")!); });
-    await waitFor(() => expect(input.value).toBe(""));
-    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    expect(onCreateTask).toHaveBeenCalledWith("Draft the launch post", { status: "todo", priority: "medium" });
+    expect(input.value).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Retry Draft the launch post" }));
+    await waitFor(() => expect(onCreateTask).toHaveBeenCalledTimes(2));
+    fireEvent.keyDown(document, { key: "c" });
     expect(document.activeElement).toBe(input);
   });
 
@@ -556,20 +567,21 @@ describe("WorkView", () => {
     const onUpdateTask = vi.fn();
     const onCreateTask = vi.fn().mockResolvedValue({ ...sharedTask, id: "new" });
     const { rerender } = render(<WorkView workspaceId="workspace-1" view="list" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} onCreateTask={onCreateTask} agents={[{ id: "agent:coder", name: "Coder" }]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write a task…" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
-    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "agent:coder" } });
-    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    fireEvent.keyDown(document, { key: "c" });
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assignee" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coder" }));
+    const input = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(input, { target: { value: "Plan the launch" } });
     await act(async () => { fireEvent.submit(input.closest("form")!); });
-    expect(onCreateTask).toHaveBeenCalledWith("Plan the launch", { ownerId: "agent:coder" });
+    expect(onCreateTask).toHaveBeenCalledWith("Plan the launch", { status: "todo", priority: "medium", ownerId: "agent:coder" });
     rerender(<WorkView workspaceId="workspace-1" view="board" sharedTasks={[sharedTask]} onUpdateTask={onUpdateTask} />);
     expect(screen.getByText("Moving a card changes planning status only; execution approval stays separate.")).toBeTruthy();
     const planningTask = { ...sharedTask, id: `task_${"1".repeat(24)}`, title: "Plan the release", roomId: "", roomTitle: "" };
     rerender(<WorkView workspaceId="workspace-1" view="timeline" sharedTasks={[sharedTask, planningTask]} onUpdateTask={onUpdateTask} />);
     expect(screen.queryByRole("button", { name: `Schedule a task: ${sharedTask.title}` })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: `Schedule a task: ${planningTask.title}` }));
+    expect(screen.queryByRole("button", { name: `Schedule a task: ${planningTask.title}` })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${planningTask.title}`) }));
     expect(within(screen.getByLabelText("Task details")).getByLabelText("Start date")).toBeTruthy();
   });
 
@@ -704,34 +716,37 @@ describe("WorkView", () => {
       return onUpdateTask;
     };
 
-    it("blocks every control that would set it done for a member who is not the reviewer", () => {
+    it("blocks every control that would set it done for a member who is not the reviewer", async () => {
       const onUpdateTask = mount(reviewedTask());
-      const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
-      expect(toggle.disabled).toBe(true);
-      fireEvent.click(toggle);
+      const menuHasDone = async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Status of Locked copy: In progress" }));
+        const present = screen.queryByRole("menuitemradio", { name: "Done" }) !== null;
+        fireEvent.keyDown(document, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        return present;
+      };
+      expect(await menuHasDone()).toBe(false);
       fireEvent.click(within(screen.getByRole("navigation", { name: "Work pages" })).getByRole("button", { name: "Board" }));
-      const menu = screen.getByRole("combobox", { name: "Status of Locked copy" }) as HTMLSelectElement;
-      expect(Array.from(menu.options).map((option) => option.value)).not.toContain("done");
+      expect(await menuHasDone()).toBe(false);
       const store = new Map<string, string>();
       const dataTransfer = { setData: (k: string, v: string) => store.set(k, v), getData: (k: string) => store.get(k) ?? "" };
       fireEvent.dragStart(screen.getByTestId("board-card-task_locked"), { dataTransfer });
       fireEvent.drop(screen.getByTestId("board-column-done"), { dataTransfer });
-      fireEvent.click(within(screen.getByTestId("board-card-task_locked")).getByRole("button", { name: "Locked copy" }));
+      fireEvent.click(screen.getByTestId("board-card-task_locked"));
       const panelStatus = screen.getByLabelText("Status") as HTMLSelectElement;
       expect(Array.from(panelStatus.options).map((option) => option.value)).not.toContain("done");
       expect(onUpdateTask).not.toHaveBeenCalled();
     });
 
-    it("keeps Done available to the reviewer, to an admin and on tasks without a reviewer", () => {
+    it("keeps Done available to the reviewer, to an admin and on tasks without a reviewer", async () => {
       for (const [task, actor] of [
         [reviewedTask({ reviewerId: "human:me" }), "human:me"],
         [reviewedTask({ viewerIsAdmin: true }), "human:me"],
         [reviewedTask({ reviewerId: undefined }), "human:me"],
       ] as const) {
         const onUpdateTask = mount(task);
-        const toggle = within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Mark Locked copy done" }) as HTMLButtonElement;
-        expect(toggle.disabled).toBe(false);
-        fireEvent.click(toggle);
+        fireEvent.click(within(screen.getByRole("region", { name: "List view" })).getByRole("button", { name: "Status of Locked copy: In progress" }));
+        fireEvent.click(await screen.findByRole("menuitemradio", { name: "Done" }));
         expect(onUpdateTask).toHaveBeenCalledWith("task_locked", { status: "done" });
         cleanup();
         expect(actor).toBe("human:me");
