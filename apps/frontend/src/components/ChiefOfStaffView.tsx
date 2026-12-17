@@ -60,15 +60,15 @@ export function ChiefOfStaffView({ employees = [], user, chiefName = "Shiba", on
                   const role = employeeRole(employee.slug, employee.config?.roleTemplateId);
                   const body = <>
                     <AgentAvatar id={employee.slug ?? employee.id} name={name} mascotPreset={employee.config?.mascotPreset} look={employee.config?.look} role={role} size={40} decorative />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-(--fg)">{name}</span><span className={`block truncate text-xs ${MUTED}`}>{employee.role || employeeRoleLabel(role)}</span></span>
+                    <span className="w-full min-w-0"><span className="block truncate text-sm font-semibold text-(--fg)">{name}</span><span className={`block truncate text-xs ${MUTED}`}>{employee.role || employeeRoleLabel(role)}</span></span>
                   </>;
-                  return <li key={employee.id} className="relative w-60 shrink-0 px-3 pt-4">
+                  return <li key={employee.id} className="relative w-56 shrink-0 px-3 pt-4">
                     <span aria-hidden="true" className="absolute left-1/2 top-0 h-4 w-px bg-(--border-2)" />
                     {employees.length > 1 && index > 0 ? <span aria-hidden="true" className="absolute left-0 top-0 h-px w-1/2 bg-(--border-2)" /> : null}
                     {employees.length > 1 && index < employees.length - 1 ? <span aria-hidden="true" className="absolute right-0 top-0 h-px w-1/2 bg-(--border-2)" /> : null}
                     {onOpenEmployee
-                      ? <button type="button" onClick={() => onOpenEmployee(employee.id)} className={`${CARD} flex min-h-11 w-full items-center gap-3 p-3 text-left hover:bg-(--card-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)`}>{body}</button>
-                      : <div className={`${CARD} flex min-h-11 items-center gap-3 p-3`}>{body}</div>}</li>;
+                      ? <button type="button" onClick={() => onOpenEmployee(employee.id)} className={`${CARD} flex min-h-11 w-full flex-col items-center gap-2 p-3 text-center hover:bg-(--card-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)`}>{body}</button>
+                      : <div className={`${CARD} flex min-h-11 flex-col items-center gap-2 p-3 text-center`}>{body}</div>}</li>;
                 })}
               </ol>
             </div>
