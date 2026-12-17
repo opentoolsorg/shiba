@@ -55,6 +55,7 @@ interface Room {
   kind?: CollabRoomKind;
   unreadCount?: number;
   lastMessageSeq?: number;
+  archivedAt?: number | null;
 }
 
 type RoomListTab = CollabRoomKind | "saved";
@@ -70,7 +71,7 @@ async function loadRoomsForTab<T extends { rooms: Room[] }>(
   tab: CollabRoomKind,
 ): Promise<Room[]> {
   try {
-    const listed = await api<T>(`/api/collaboration/rooms?kind=${encodeURIComponent(tab)}`);
+    const listed = await api<T>(`/api/collaboration/rooms?kind=${encodeURIComponent(tab)}&includeArchived=1`);
     if (Array.isArray(listed.rooms)) return listed.rooms;
   } catch {
     // Older deployments and test mocks may omit the kind query route.
@@ -831,12 +832,13 @@ function ScopedCollaborationView({
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (!isCurrentRoomRead(epoch, previousRoomId)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
+        const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current));
         setTabUnread((current) => ({
           ...current,
-          [roomListTab]: availableRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
+          [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
-        selected = roomId || (revokedRooms.current.size ? "" : availableRooms[0]?.roomId) || "";
+        selected = roomId || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
@@ -911,12 +913,13 @@ function ScopedCollaborationView({
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (cancelled || !isCurrentRoomRead(epoch, activeRoomRef.current)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
+        const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current));
         setTabUnread((current) => ({
           ...current,
-          [roomListTab]: availableRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
+          [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
-        selected = activeRoomRef.current || (revokedRooms.current.size ? "" : availableRooms[0]?.roomId) || "";
+        selected = activeRoomRef.current || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
@@ -1311,6 +1314,27 @@ function ScopedCollaborationView({
       },
     }).finally(() => setBusy(false));
   };
+
+
+  const changeRoomArchive = useCallback((room: Room, archived: boolean) => {
+    if (room.roomId.startsWith("pending_") || busy) return;
+    const previous = room.archivedAt ?? null;
+    const optimistic = archived ? Date.now() : null;
+    setBusy(true);
+    setError("");
+    setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: optimistic } : item));
+    void api<{ archivedAt: number | null }>(
+      `/api/collaboration/rooms/${encodeURIComponent(room.roomId)}/archive`,
+      request(archived ? "POST" : "DELETE"),
+    ).then((result) => {
+      setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: result.archivedAt } : item));
+    }).catch((cause) => {
+      setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: previous } : item));
+      const text = cause instanceof Error ? cause.message : String(cause);
+      setError(text);
+      toast.error(text);
+    }).finally(() => setBusy(false));
+  }, [api, busy]);
 
   const startDirectMessage = async (userId: string) => {
     const sourceRoomId = activeRoomRef.current;
@@ -1746,6 +1770,7 @@ function ScopedCollaborationView({
             onTitle={setRoomTitle}
             onVisibility={setRoomVisibility}
             onOpenSaved={openRoomMessage}
+            onSetRoomArchived={changeRoomArchive}
             onSelectRoom={(roomId) => {
               if (activeRoomRef.current === roomId) return;
               roomReadEpoch.current++;
