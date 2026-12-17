@@ -5901,12 +5901,8 @@ export function App(): React.JSX.Element {
                     onUpdateTask={(id, patch) => {
                       void sharedWork.update(id, patch);
                     }}
-                    onArchiveTask={(id) => {
-                      void sharedWork.archive(id);
-                    }}
-                    onCommentTask={(id, text) => {
-                      void sharedWork.comment(id, text);
-                    }}
+                    onArchiveTask={(id) => sharedWork.archive(id)}
+                    onCommentTask={(id, text) => sharedWork.comment(id, text)}
                     agents={
                       teamWorkspaceId
                         ? mentionableAgents.map((agent) => ({ ...agent, id: `agent:${agent.id}` }))

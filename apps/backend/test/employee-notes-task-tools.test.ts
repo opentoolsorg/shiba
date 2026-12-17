@@ -6,7 +6,7 @@ import { dispatchEmployeeToolForPrincipal, handleEmployeeTools } from "../src/em
 import { getEmployeeActionApproval, listEmployeeActionApprovals, replaceEmployeeToolGrants } from "../src/employee-tool-store.js";
 import { setEmployeeToolLevel } from "../src/employee-tool-levels.js";
 import { createNote, updateNoteMarkdown } from "../src/notes/notes-store.js";
-import { createTeamWorkTask } from "../src/team-work-tasks-store.js";
+import { archiveTeamWorkTask, commentTeamWorkTask, createTeamWorkTask } from "../src/team-work-tasks-store.js";
 import { ORCHESTRATOR_PRINCIPAL } from "../src/codemode-principal.js";
 import { createToolRegistry } from "../src/mcp-gateway.js";
 import { registerAllMcpTools } from "../src/mcp-tool-registration.js";
@@ -289,6 +289,23 @@ describe("employee task tools", () => {
     expect(routing.runs).toHaveLength(0);
   });
 
+  it("validates positioned creation before inserting the task", async () => {
+    const f = await fixture({ team: true, capabilities: TASK_CAPABILITIES });
+    const anchor = await createTeamWorkTask(f.env, f.workspaceId, `human:${MEMBER}`, "Todo anchor");
+    const input = { title: "Broken positioned create", status: "backlog", afterId: anchor.taskId };
+
+    const pendingCreate = await f.call("tasks_create", input);
+    expect(pendingCreate.status).toBe(202);
+    expect((await f.decide(String(((await pendingCreate.json()) as ToolBody).approvalId)))?.status).toBe(200);
+
+    const created = await f.call("tasks_create", input);
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as ToolBody;
+    expect(body.result?.isError).toBe(true);
+    expect(body.result?.content?.[0]?.text).toBe("Move neighbour not found in the target column.");
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM team_work_tasks WHERE workspace_id=?").get(f.workspaceId)).toEqual({ n: 1 });
+  });
+
   it("assigning a task to an employee records the owner and starts nothing", async () => {
     const f = await fixture({ team: true, capabilities: ["mcp:shiba:tasks_update"] });
     const task = await createTeamWorkTask(f.env, f.workspaceId, `human:${MEMBER}`, "Assign me");
@@ -308,6 +325,71 @@ describe("employee task tools", () => {
     expect(routing.runs).toHaveLength(0);
     expect(await listEmployeeActionApprovals(f.env, { orgId: f.orgId, status: "approved", limit: 10 })).toHaveLength(1);
     expect(await getEmployeeActionApproval(f.env, { orgId: f.orgId, employeeId: f.employee.id, approvalId: String(approvalId) })).toMatchObject({ action: "tasks_update" });
+  });
+
+  it("creates agent proposals with a reason, reviewer and no execution, but never lets the agent approve one", async () => {
+    const f = await fixture({ team: true, capabilities: TASK_CAPABILITIES });
+    const input = {
+      title: "Follow up with waiting customers",
+      status: "proposed",
+      proposalReason: "Three customers are waiting for a reply.",
+      proposalConversationId: "conversation-1",
+    };
+
+    const pendingCreate = await f.call("tasks_create", input);
+    expect(pendingCreate.status).toBe(202);
+    const createBody = (await pendingCreate.json()) as ToolBody;
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM team_work_tasks WHERE workspace_id=?").get(f.workspaceId)).toEqual({ n: 0 });
+    expect((await f.decide(String(createBody.approvalId)))?.status).toBe(200);
+
+    const created = await f.call("tasks_create", input);
+    expect(created.status).toBe(200);
+    const task = ((await created.json()) as ToolBody).result?.structuredContent?.task as {
+      taskId: string; status: string; ownerId: string; reviewerId: string; createdBy: string;
+      proposalReason: string; proposalConversationId: string;
+    };
+    expect(task).toMatchObject({
+      status: "proposed",
+      ownerId: `agent:${f.employee.id}`,
+      reviewerId: `human:${MEMBER}`,
+      createdBy: `agent:${f.employee.id}`,
+      proposalReason: "Three customers are waiting for a reply.",
+      proposalConversationId: "conversation-1",
+    });
+    expect(routing.runs).toHaveLength(0);
+
+    const approvalAttempt = { taskId: task.taskId, patch: { status: "todo" } };
+    const pendingUpdate = await f.call("tasks_update", approvalAttempt);
+    expect(pendingUpdate.status).toBe(202);
+    expect((await f.decide(String(((await pendingUpdate.json()) as ToolBody).approvalId)))?.status).toBe(200);
+    const updated = await f.call("tasks_update", approvalAttempt);
+    expect(updated.status).toBe(200);
+    const updatedBody = (await updated.json()) as ToolBody;
+    expect(updatedBody.result?.isError).toBe(true);
+    expect(updatedBody.result?.content?.[0]?.text).toBe("Only a person can approve a proposed task.");
+    expect(f.sqlite.prepare("SELECT status FROM team_work_tasks WHERE task_id=?").get(task.taskId)).toEqual({ status: "proposed" });
+  });
+
+  it("returns archived proposals with dismissal feedback to their proposing agent", async () => {
+    const f = await fixture({ team: true, capabilities: ["mcp:shiba:tasks_list"] });
+    const actorId = `agent:${f.employee.id}`;
+    const proposal = await createTeamWorkTask(f.env, f.workspaceId, actorId, "Follow up with customers", 10, "proposed", { reason: "Customers are waiting." });
+    const other = await createTeamWorkTask(f.env, f.workspaceId, "agent:other", "Another proposal", 11, "proposed", { reason: "Not mine." });
+    await commentTeamWorkTask(f.env, f.workspaceId, proposal.taskId, `human:${MEMBER}`, "Dismissed: Not this quarter", 12);
+    await archiveTeamWorkTask(f.env, f.workspaceId, proposal.taskId, `human:${MEMBER}`, 13);
+    await archiveTeamWorkTask(f.env, f.workspaceId, other.taskId, `human:${MEMBER}`, 14);
+
+    const listed = await f.call("tasks_list", {});
+    expect(listed.status).toBe(200);
+    const body = (await listed.json()) as ToolBody;
+    const content = body.result?.structuredContent as {
+      tasks: Array<{ taskId: string }>;
+      dismissedProposals: Array<{ taskId: string; archived: boolean; activity: Array<{ text: string }> }>;
+    };
+    expect(content.tasks.some((task) => task.taskId === proposal.taskId)).toBe(false);
+    expect(content.dismissedProposals.map((task) => task.taskId)).toEqual([proposal.taskId]);
+    expect(content.dismissedProposals[0]?.archived).toBe(true);
+    expect(content.dismissedProposals[0]?.activity.map((entry) => entry.text)).toContain("Dismissed: Not this quarter");
   });
 
   it("refuses a task call from a non-member of the workspace", async () => {

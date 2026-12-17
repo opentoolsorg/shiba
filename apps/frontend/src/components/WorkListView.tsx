@@ -1,14 +1,25 @@
-import { ChevronRight, ListChecks } from "lucide-react";
+import { ChevronDown, ListChecks } from "lucide-react";
 import { type JSX, type KeyboardEvent, useState } from "react";
-import type { TeamWorkItem } from "../team-work-items";
-import { avatarStatusFromTask } from "../agent-mascots";
-import { AgentAvatar } from "./AgentAvatar";
+import { teamWorkReviewerActor, type TeamWorkItem, type TeamWorkReviewerCandidate } from "../team-work-items";
 import type { TaskDetailAgent } from "./TaskDetailPanel";
 import { viewButtonClass } from "./ui/ViewChrome";
+import { sortByWorkOrder } from "./work-order";
+import { OwnerAvatar, WorkOwnerMenuPicker, WorkStatusMenuPicker } from "./work-pickers";
+import { dueTone, formatWorkDate, isWorkDate, toWorkDate } from "./work-dates";
+import { type PlanningStatus, WorkStatusGlyph } from "./work-status";
 
-export type WorkListGroup = "backlog" | "todo" | "in_progress" | "in_review" | "done";
+export type WorkListGroup = "proposed" | "backlog" | "todo" | "in_progress" | "in_review" | "done";
+
+export function planningStatusForGroup(group: WorkListGroup): PlanningStatus {
+  return group.replace("_", "-") as PlanningStatus;
+}
+
+export function groupForPlanningStatus(status: PlanningStatus): WorkListGroup {
+  return status.replace("-", "_") as WorkListGroup;
+}
 
 export const WORK_LIST_GROUPS: readonly { id: WorkListGroup; label: string }[] = [
+  { id: "proposed", label: "Proposed" },
   { id: "in_review", label: "In review" },
   { id: "in_progress", label: "In progress" },
   { id: "todo", label: "Todo" },
@@ -29,6 +40,8 @@ export function isFailedStatus(status: string | undefined): boolean {
 /** Maps the server's run-oriented status onto the five planning groups. */
 export function workListGroup(status: string): WorkListGroup {
   switch (status.toLowerCase().replace(/[\s-]/g, "_")) {
+    case "proposed":
+      return "proposed";
     case "backlog":
     case "unknown":
       return "backlog";
@@ -48,6 +61,10 @@ export function workListGroup(status: string): WorkListGroup {
   }
 }
 
+function planningStatus(group: WorkListGroup): PlanningStatus {
+  return group.replace("_", "-") as PlanningStatus;
+}
+
 export function WorkStatusIcon({
   group,
   className = "size-4",
@@ -55,100 +72,84 @@ export function WorkStatusIcon({
   group: WorkStatusGroup;
   className?: string;
 }): JSX.Element {
+  if (group !== "failed") return <WorkStatusGlyph status={planningStatus(group)} size={16} className={className} />;
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className={`shrink-0 ${className}`}>
-      {group === "backlog" ? (
-        <circle
-          cx="8"
-          cy="8"
-          r="6"
-          fill="none"
-          strokeWidth="1.5"
-          strokeDasharray="2.4 2"
-          className="stroke-(--muted)"
-        />
-      ) : group === "todo" ? (
-        <circle
-          cx="8"
-          cy="8"
-          r="6"
-          fill="none"
-          strokeWidth="1.5"
-          className="stroke-(--muted)"
-        />
-      ) : group === "in_progress" ? (
-        <g className="stroke-(--warning-fg) fill-(--warning-fg)">
-          <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
-          <path d="M8 4a4 4 0 0 1 0 8z" stroke="none" />
-        </g>
-      ) : group === "in_review" ? (
-        <g className="stroke-(--accent) fill-(--accent)">
-          <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
-          <circle cx="8" cy="8" r="2.5" stroke="none" />
-        </g>
-      ) : group === "failed" ? (
-        <g className="stroke-(--destructive)">
-          <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
-          <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" fill="none" strokeWidth="1.5" strokeLinecap="round" />
-        </g>
-      ) : (
-        <g>
-          <circle cx="8" cy="8" r="7" className="fill-(--success)" />
-          <path
-            d="M5 8.2l2 2 4-4.2"
-            fill="none"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="stroke-white"
-          />
-        </g>
-      )}
+      <g className="stroke-(--destructive)">
+        <circle cx="8" cy="8" r="6" fill="none" strokeWidth="1.5" />
+        <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" fill="none" strokeWidth="1.5" strokeLinecap="round" />
+      </g>
     </svg>
   );
 }
 
-
-function dueLabel(value?: string): string | null {
-  if (!value) return null;
-  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
-  if (!Number.isFinite(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+function dueLabel(task: TeamWorkItem): { label: string; className: string } | null {
+  if (!task.endDate || !isWorkDate(task.endDate) || workListGroup(task.status) === "done") return null;
+  const today = toWorkDate(new Date());
+  const tone = dueTone(task.endDate, false, today);
+  const tones = {
+    overdue: "text-red-600 dark:text-red-400",
+    soon: "text-amber-600 dark:text-amber-400",
+    later: "text-(--muted-foreground-2)",
+    none: "text-(--muted-foreground-2)",
+  } as const;
+  return { label: formatWorkDate(task.endDate, today), className: tones[tone] };
 }
 
-function taskStateLabel(task: TeamWorkItem): { label: string; className: string } | null {
-  if (task.blocked || task.status === "blocked") return { label: "Blocked", className: "text-(--danger-fg)" };
-  if (workListGroup(task.status) === "in_review") return { label: "Ready for review", className: "text-(--accent)" };
-  return null;
+function Tag({ children, tone }: { children: string; tone: "danger" | "attention" }) {
+  const tones = {
+    danger: "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400",
+    attention: "bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400",
+  } as const;
+  return <span className={`inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-[5px] px-1.5 text-[11.5px] ${tones[tone]}`}>{children}</span>;
 }
 
-function WorkRowMetadata({ task }: { task: TeamWorkItem }): JSX.Element {
-  const state = taskStateLabel(task);
-  const due = dueLabel(task.endDate);
-  if (!state && !task.roomTitle && !due) return <span className="hidden sm:block" />;
+function WorkRowMetadata({ task, tasks, viewerActorId }: { task: TeamWorkItem; tasks: readonly TeamWorkItem[]; viewerActorId?: string }): JSX.Element {
+  const due = dueLabel(task);
+  const parent = task.parentId ? tasks.find((item) => item.id === task.parentId) : undefined;
+  const readyForReview = workListGroup(task.status) === "in_review" && (viewerActorId === undefined || teamWorkReviewerActor(task) === viewerActorId);
+  if (!task.blocked && !readyForReview && !parent && !task.roomTitle && !due) return <span className="hidden sm:block" />;
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs sm:flex-nowrap sm:justify-end">
-      {state ? <span className={`shrink-0 font-medium ${state.className}`}>{state.label}</span> : null}
-      {task.roomTitle ? <span className="hidden max-w-40 truncate sm:inline text-(--muted)" title={task.roomTitle}>{task.roomTitle}</span> : null}
-      {due ? <span className="shrink-0 tabular-nums text-(--muted)">{due}</span> : null}
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:flex-nowrap sm:justify-end">
+      {task.blocked || task.status === "blocked" ? <Tag tone="danger">Blocked</Tag> : null}
+      {readyForReview ? <Tag tone="attention">Ready for review</Tag> : null}
+      {parent ? <span className="hidden max-w-32 truncate text-(--muted-foreground-2) lg:inline" title={parent.title}>in {parent.title}</span> : null}
+      {task.roomTitle ? <span className="hidden max-w-40 truncate text-(--muted-foreground-2) sm:inline" title={task.roomTitle}>{task.roomTitle}</span> : null}
+      {due ? <span className={`shrink-0 tabular-nums ${due.className}`}>{due.label}</span> : null}
     </span>
   );
 }
 
-function AssigneeSlot({ task, agents }: { task: TeamWorkItem; agents: readonly TaskDetailAgent[] }): JSX.Element {
+function AssigneeSlot({
+  task,
+  agents,
+  owners,
+  editable,
+  onChange,
+}: {
+  task: TeamWorkItem;
+  agents: readonly TaskDetailAgent[];
+  owners: readonly TeamWorkReviewerCandidate[];
+  editable: boolean;
+  onChange?: (ownerId: string | null) => void;
+}): JSX.Element {
   const id = task.assigneeActorId ?? task.assigneeUserId ?? task.ownerId;
-  const name = task.assigneeName ?? id;
-  if (!id || !name) {
-    return (
-      <span
-        role="img"
-        aria-label="Unassigned"
-        className="size-5 shrink-0 rounded-full border border-dashed border-(--border-3)"
+  const name = task.assigneeName ?? owners.find((owner) => owner.id === id)?.name ?? id;
+  const owner = id && name ? owners.find((candidate) => candidate.id === id) ?? { id, name } : null;
+  const avatar = <OwnerAvatar owner={owner} agents={agents} forceAgent={task.assigneeKind === "agent"} />;
+  if (!editable || !onChange) return avatar;
+  return (
+    <span className="relative z-10 grid size-7 place-items-center">
+      <WorkOwnerMenuPicker
+        value={id}
+        owners={owners}
+        agents={agents}
+        label={`Owner of ${task.title}`}
+        trigger={avatar}
+        onChange={onChange}
       />
-    );
-  }
-  const agent = agents.find((item) => item.id === id);
-  return <AgentAvatar id={id} name={name} mascotPreset={agent?.mascotPreset} look={agent?.look} role={agent?.role} status={avatarStatusFromTask(task.status)} size={20} />;
+    </span>
+  );
 }
 
 /** Footer prompt shared by the team and personal lists; the handler only opens the create flow. */
@@ -166,13 +167,15 @@ export function WorkListFooter({ onNewTask }: { onNewTask: () => void }): JSX.El
 export interface WorkListViewProps {
   tasks: TeamWorkItem[];
   agents?: readonly TaskDetailAgent[];
+  owners?: readonly TeamWorkReviewerCandidate[];
   selectedId?: string;
+  viewerActorId?: string;
   onOpen: (id: string) => void;
   onToggleDone: (id: string) => void;
-  /** False when only a reviewer or admin may mark the task done; its done toggle is then disabled. */
+  /** Updates a workspace task; enables status changes, inline rename and assignee selection. */
+  onUpdateTask?: (id: string, patch: { status?: TeamWorkItem["status"]; title?: string; ownerId?: string | null }) => void;
+  /** False when only a reviewer or admin may mark the task done; Done is then unavailable. */
   canComplete?: (task: TeamWorkItem) => boolean;
-  /** Renders the "Describe a new task" footer; omit when creating is unavailable. */
-  onNewTask?: () => void;
   /** First load has not answered yet: show a placeholder, never the empty state. */
   loading?: boolean;
   /** Load failure; replaces the list so stale or empty data is never presented as real. */
@@ -184,22 +187,29 @@ export interface WorkListViewProps {
   onClearQuery?: () => void;
 }
 
+const PAGE_SIZE = 100;
+
 export function WorkListView({
   tasks,
   agents = [],
+  owners = [],
   selectedId,
+  viewerActorId,
   onOpen,
   onToggleDone,
+  onUpdateTask,
   canComplete,
-  onNewTask,
   loading = false,
   error,
   onRetry,
   query = "",
   onClearQuery,
 }: WorkListViewProps): JSX.Element {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<WorkListGroup>>(new Set());
-  const visible = tasks.filter((task) => !task.archived);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<WorkListGroup>>(new Set(["done"]));
+  const [shown, setShown] = useState<Partial<Record<WorkListGroup, number>>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const visible = sortByWorkOrder(tasks.filter((task) => !task.archived));
   const searchText = query.trim();
 
   if (error) {
@@ -245,14 +255,7 @@ export function WorkListView({
         ) : (
           <>
             <p className="text-sm font-medium text-(--fg)">No tasks yet</p>
-            {onNewTask ? (
-              <>
-                <p className="text-xs text-(--muted-foreground-1)">New tasks land in Todo.</p>
-                <button type="button" onClick={onNewTask} className={viewButtonClass}>
-                  Describe a new task
-                </button>
-              </>
-            ) : null}
+            <p className="text-xs text-(--muted-foreground-1)">Describe a task below. It lands in Todo.</p>
           </>
         )}
       </section>
@@ -277,6 +280,19 @@ export function WorkListView({
     ]?.focus();
   };
 
+  const changeStatus = (task: TeamWorkItem, group: WorkListGroup) => {
+    if (group === workListGroup(task.status)) return;
+    if (group === "done" && canComplete?.(task) === false) return;
+    if (onUpdateTask) onUpdateTask(task.id, { status: group.replace("_", "-") as TeamWorkItem["status"] });
+    else if (group === "done" || workListGroup(task.status) === "done") onToggleDone(task.id);
+  };
+
+  const commitRename = (task: TeamWorkItem) => {
+    const title = editingTitle.trim();
+    setEditingId(null);
+    if (title && title !== task.title) onUpdateTask?.(task.id, { title });
+  };
+
   return (
     <section
       aria-label="Task list"
@@ -284,76 +300,146 @@ export function WorkListView({
       onKeyDown={moveFocus}
     >
       {WORK_LIST_GROUPS.map((group) => {
-        const rows = visible.filter((task) => workListGroup(task.status) === group.id);
+        const rows = sortByWorkOrder(visible.filter((task) => workListGroup(task.status) === group.id));
         if (rows.length === 0) return null;
         const open = !collapsed.has(group.id);
+        const limit = shown[group.id] ?? PAGE_SIZE;
         const listId = `work-list-group-${group.id}`;
         return (
-          <div key={group.id} className="mb-1">
+          <div key={group.id} className="mb-1" role="rowgroup" data-testid={`work-group-${group.id}`}>
             <button
               type="button"
               aria-expanded={open}
               aria-controls={listId}
               onClick={() => toggleGroup(group.id)}
-              className="flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs font-medium text-(--fg) hover:bg-(--panel) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)"
+              className="flex w-full items-center gap-2.5 px-6 pb-1.5 pt-5 text-left text-[13px] font-medium text-(--fg) hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)"
             >
-              <ChevronRight
+              <ChevronDown
                 aria-hidden="true"
-                className={`size-3.5 text-(--muted-foreground-3) motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
+                className={`size-3.5 text-(--muted-foreground-3) motion-safe:transition-transform ${open ? "" : "-rotate-90"}`}
               />
-              <WorkStatusIcon group={group.id} className="size-3.5" />
+              <WorkStatusIcon group={group.id} className="size-4" />
               <span>{group.label}</span>
-              <span className="tabular-nums text-(--muted-foreground-3)">{rows.length}</span>
+              <span className="font-normal tabular-nums text-(--muted-foreground-3)">{rows.length}</span>
+              {group.id === "proposed" ? <span className="hidden truncate font-normal text-(--muted-foreground-2) sm:inline">Agents want to do these. Approve to start them.</span> : null}
             </button>
             {open ? (
               <ul id={listId} aria-label={group.label}>
-                {rows.map((task) => {
+                {rows.slice(0, limit).map((task) => {
                   const selected = task.id === selectedId;
                   const done = group.id === "done";
+                  const editable = Boolean(onUpdateTask);
+                  const editing = editingId === task.id;
                   return (
-                    <li
-                      key={task.id}
-                      className={`flex items-start gap-2 px-4 sm:items-center ${selected ? "bg-(--panel)" : "hover:bg-(--surface-subtle)"}`}
-                    >
-                      <button
-                        type="button"
-                        aria-label={
-                          done ? `Mark ${task.title} not done` : `Mark ${task.title} done`
-                        }
-                        aria-pressed={done}
-                        disabled={!done && canComplete?.(task) === false}
-                        title={!done && canComplete?.(task) === false ? "Only the reviewer or a workspace admin can mark this done" : undefined}
-                        onClick={() => onToggleDone(task.id)}
-                        className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-(--border-3) hover:bg-(--panel) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:mt-0"
-                      >
-                        <WorkStatusIcon group={group.id} />
-                      </button>
-                      <button
-                        type="button"
+                    <li key={task.id}>
+                      <div
+                        role="row"
+                        tabIndex={0}
                         data-work-row
-                        aria-current={selected ? "true" : undefined}
-                        onClick={() => onOpen(task.id)}
-                        className="flex min-w-0 flex-1 items-start gap-3 rounded py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) sm:items-center"
+                        data-task-id={task.id}
+                        aria-selected={selected}
+                        onClick={() => { if (!editing) onOpen(task.id); }}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            onOpen(task.id);
+                          } else if (event.key === "F2" && editable) {
+                            event.preventDefault();
+                            setEditingId(task.id);
+                            setEditingTitle(task.title);
+                          }
+                        }}
+                        className={`flex h-10 cursor-pointer items-center gap-3 px-6 transition-colors hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) ${selected ? "bg-(--panel)" : ""}`}
                       >
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
-                          <span
-                            className={`min-w-0 flex-1 truncate text-sm ${done ? "text-(--muted-foreground-1)" : "text-(--fg)"}`}
-                          >
-                            {task.title || "Untitled task"}
+                        {editable ? (
+                          <span className="relative z-10 grid size-6 shrink-0 place-items-center">
+                            <WorkStatusMenuPicker
+                              value={planningStatusForGroup(group.id)}
+                              label={`Status of ${task.title}`}
+                              options={WORK_LIST_GROUPS.filter((option) => (option.id !== "proposed" || group.id === "proposed") && (option.id !== "done" || group.id === "done" || canComplete?.(task) !== false)).map((option) => ({ value: planningStatusForGroup(option.id), label: option.label }))}
+                              onChange={(next) => changeStatus(task, groupForPlanningStatus(next))}
+                            />
                           </span>
-                          <WorkRowMetadata task={task} />
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={done ? `Mark ${task.title} not done` : `Mark ${task.title} done`}
+                            aria-pressed={done}
+                            disabled={!done && canComplete?.(task) === false}
+                            title={!done && canComplete?.(task) === false ? "Only the reviewer or a workspace admin can mark this done" : undefined}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onToggleDone(task.id);
+                            }}
+                            className="relative z-10 grid size-6 shrink-0 place-items-center rounded-full hover:bg-(--surface-subtle) disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)"
+                          >
+                            <WorkStatusIcon group={group.id} className="size-4" />
+                          </button>
+                        )}
+                        <span className="flex min-w-0 flex-1 items-center gap-3">
+                          {editing ? (
+                            <input
+                              aria-label={`Rename ${task.title}`}
+                              value={editingTitle}
+                              ref={(input) => input?.focus()}
+                              onChange={(event) => setEditingTitle(event.target.value)}
+                              onClick={(event) => event.stopPropagation()}
+                              onKeyDown={(event) => {
+                                event.stopPropagation();
+                                if (event.key === "Enter") commitRename(task);
+                                if (event.key === "Escape") setEditingId(null);
+                              }}
+                              onBlur={() => commitRename(task)}
+                              className="h-7 min-w-0 flex-1 rounded-md border border-(--border-3) bg-(--card) px-2 text-sm text-(--fg) outline-hidden focus:ring-2 focus:ring-(--ring)"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className={`min-w-0 flex-1 truncate rounded-sm text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring) ${done ? "text-(--muted-foreground-1) line-through decoration-(--muted-foreground-3)" : "text-(--fg)"}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onOpen(task.id);
+                              }}
+                              onDoubleClick={(event) => {
+                                if (!editable) return;
+                                event.stopPropagation();
+                                setEditingId(task.id);
+                                setEditingTitle(task.title);
+                              }}
+                            >
+                              {task.title || "Untitled task"}
+                            </button>
+                          )}
+                          <WorkRowMetadata task={task} tasks={visible} viewerActorId={viewerActorId} />
                         </span>
-                        <AssigneeSlot task={task} agents={agents} />
-                      </button>
+                        <AssigneeSlot
+                          task={task}
+                          agents={agents}
+                          owners={owners}
+                          editable={editable}
+                          onChange={onUpdateTask ? (ownerId) => onUpdateTask(task.id, { ownerId }) : undefined}
+                        />
+                      </div>
                     </li>
                   );
                 })}
+                {rows.length > limit ? (
+                  <li className="px-6 py-1">
+                    <button
+                      type="button"
+                      onClick={() => setShown((current) => ({ ...current, [group.id]: limit + PAGE_SIZE }))}
+                      className="rounded-md px-2 py-1 text-xs text-(--muted-foreground-1) hover:bg-(--surface-subtle) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)"
+                    >
+                      Show {Math.min(PAGE_SIZE, rows.length - limit)} more
+                    </button>
+                  </li>
+                ) : null}
               </ul>
             ) : null}
           </div>
         );
       })}
-      {onNewTask ? <WorkListFooter onNewTask={onNewTask} /> : null}
     </section>
   );
 }
