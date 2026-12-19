@@ -9,7 +9,17 @@ describe("quoteForReply", () => {
   });
 
   it("keeps the existing draft after the quote", () => {
-    expect(quoteForReply("Ship it", "  Why Friday? ")).toBe("> Ship it\n\nWhy Friday?");
+    expect(quoteForReply("Ship it", "  Why Friday? ")).toBe("> Ship it\n\n  Why Friday? ");
+  });
+
+  it("keeps an earlier quote apart when replying twice", () => {
+    expect(quoteForReply("B", quoteForReply("A", ""))).toBe("> B\n\n> A\n\n");
+  });
+
+  it("never splits an emoji at the excerpt boundary", () => {
+    const quoted = quoteForReply(`${"a".repeat(REPLY_QUOTE_MAX_LENGTH - 1)}😀tail`, "");
+    expect(quoted).toBe(`> ${"a".repeat(REPLY_QUOTE_MAX_LENGTH - 1)}…\n\n`);
+    expect(() => encodeURIComponent(quoted)).not.toThrow();
   });
 
   it("cuts a long reply to a marked excerpt", () => {
