@@ -291,10 +291,12 @@ export function runStartedAt(run: Pick<DelegatedRun, "createdAt" | "signals">): 
 
 /**
  * What one run costs the deployment: metered compute always, and model spend
- * unless a plan subscription or a paired local daemon carried it.
+ * unless the client paid the provider itself: a plan subscription, a paired
+ * local daemon, or the client's own model key (`clientFundedModel`, from
+ * resolveModelFunding in model-funding.ts).
  */
-export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter): number {
-  const userFunded = run.authAccount !== undefined || run.runtime === "local";
+export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter, clientFundedModel = false): number {
+  const userFunded = clientFundedModel || run.authAccount !== undefined || run.runtime === "local";
   return (userFunded ? 0 : run.usage?.costUsd ?? 0) + meter(run, now).costUsd;
 }
 

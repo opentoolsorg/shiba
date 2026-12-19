@@ -1,0 +1,195 @@
+import type { DelegatedRun } from "@shiba/shared";
+import { describe, expect, it, vi } from "vitest";
+import { type EgressEnv, forwardOpenAI } from "../src/egress.js";
+import type { Env } from "../src/env.js";
+import {
+  CLIENT_MODEL_KEYS_ONLY_MESSAGE,
+  clientModelKeysOnly,
+  resolveModelFunding,
+} from "../src/model-funding.js";
+import { setOrgModelKey } from "../src/org-model-keys-store.js";
+import { assertModelRunPreflight } from "../src/run-preflight.js";
+import { putUserProviderSecret } from "../src/user-provider-keys.js";
+import { runCreditCostUsd } from "../src/workspace-billing.js";
+
+const HEX_KEY = "ab".repeat(32);
+const TEAM_ORG = `team:ws_${"a1".repeat(12)}`;
+const CLIENT_ONLY = { SHIBA_CLIENT_MODEL_KEYS_ONLY: "1" };
+
+/** In-memory org_secrets table, the only D1 shape these paths read and write. */
+class FakeD1 {
+  private rows = new Map<string, Record<string, unknown>>();
+  prepare(sql: string) {
+    return {
+      bind: (...params: unknown[]) => ({
+        run: async () => {
+          if (sql.includes("INSERT INTO org_secrets")) {
+            const [orgId, kind, name, cipher, last4, updatedAt] = params;
+            this.rows.set(`${orgId}:${kind}:${name}`, {
+              org_id: orgId,
+              kind,
+              name,
+              cipher,
+              last4,
+              updated_at: updatedAt,
+            });
+          }
+          return { success: true, results: [], meta: {} };
+        },
+        first: async <T>() => {
+          if (!sql.includes("FROM org_secrets")) return null;
+          const [orgId, kind, name] = params;
+          return (this.rows.get(`${orgId}:${kind}:${name}`) as T) ?? null;
+        },
+        all: async () => ({ success: true, results: [], meta: {} }),
+      }),
+    };
+  }
+}
+
+function env(overrides: Partial<Env> = {}): Env {
+  const records = new Map<string, string>();
+  return {
+    GATEWAY_ID: "default",
+    INTERNAL_SIGNING_KEY: HEX_KEY,
+    ORCHESTRATOR_MODEL: "",
+    CODING_MODEL: "openai/gpt-5.3-codex",
+    AI_GATEWAY_TOKEN: "gateway-token",
+    MODEL_CREDENTIAL_KEY: HEX_KEY,
+    AGENT_AUDIT: new FakeD1() as unknown as D1Database,
+    AGENT_TOKENS: {
+      get: async (key: string) => records.get(key) ?? null,
+      put: async (key: string, value: string) => {
+        records.set(key, value);
+      },
+      delete: async () => undefined,
+      list: async () => ({ keys: [] }),
+    } as unknown as KVNamespace,
+    ...overrides,
+  } as Env;
+}
+
+const route = (modelId: string, connectionId: string | null = null) => ({
+  purpose: "coding" as const,
+  connectionId,
+  modelId,
+  harness: "codex-acp",
+  policyVersion: 0,
+});
+
+describe("client-owned model keys", () => {
+  it("is off unless an admin sets 1, true or on", () => {
+    expect(clientModelKeysOnly({})).toBe(false);
+    expect(clientModelKeysOnly({ SHIBA_CLIENT_MODEL_KEYS_ONLY: "0" })).toBe(false);
+    for (const value of ["1", "true", " ON "]) {
+      expect(clientModelKeysOnly({ SHIBA_CLIENT_MODEL_KEYS_ONLY: value })).toBe(true);
+    }
+  });
+
+  it("names who pays the model for each kind of access", async () => {
+    const configured = env();
+    const openai = route("openai/gpt-5.3-codex");
+    expect(await resolveModelFunding(configured, { route: openai, authAccount: "plan" })).toBe(
+      "client",
+    );
+    expect(await resolveModelFunding(configured, { route: openai, runtime: "local" })).toBe(
+      "client",
+    );
+    expect(
+      await resolveModelFunding(configured, {
+        route: route("openai/gpt-5.3-codex", "conn_shared"),
+      }),
+    ).toBe("deployment");
+    expect(
+      await resolveModelFunding(configured, { route: openai, initiatorUserId: "member-1" }),
+    ).toBe("deployment");
+
+    await putUserProviderSecret(configured, "member-1", "openai-api", "sk-personal");
+    expect(
+      await resolveModelFunding(configured, { route: openai, initiatorUserId: "member-1" }),
+    ).toBe("client");
+  });
+
+  it("counts a team workspace's own key as the client's, and the self-hosted org key as the deployment's", async () => {
+    const configured = env();
+    await setOrgModelKey(configured, TEAM_ORG, "xai", "xai-team-key");
+    await setOrgModelKey(configured, "self-hosted", "xai", "xai-operator-key");
+    const grok = route("xai/grok-4");
+    expect(await resolveModelFunding(configured, { route: grok, orgId: TEAM_ORG })).toBe("client");
+    expect(await resolveModelFunding(configured, { route: grok, orgId: "self-hosted" })).toBe(
+      "deployment",
+    );
+  });
+
+  it("refuses a deployment-funded run at intake and keeps the client's own key working", async () => {
+    const strict = env(CLIENT_ONLY);
+    const snapshot = {
+      connections: [],
+      policy: { version: 0, models: {}, updatedAt: 0 },
+      connectionOrder: [],
+    };
+    const params = {
+      harness: "codex-acp",
+      codingModel: "openai/gpt-5.3-codex",
+      route: route("openai/gpt-5.3-codex"),
+    };
+    await expect(assertModelRunPreflight(env(), params, snapshot)).resolves.toBeUndefined();
+    await expect(assertModelRunPreflight(strict, params, snapshot)).rejects.toThrow(
+      CLIENT_MODEL_KEYS_ONLY_MESSAGE,
+    );
+
+    await putUserProviderSecret(strict, "member-1", "openai-api", "sk-personal");
+    await expect(
+      assertModelRunPreflight(strict, { ...params, initiatorUserId: "member-1" }, snapshot),
+    ).resolves.toBeUndefined();
+  });
+
+  it("refuses deployment-paid egress before the provider is called", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const d1 = new FakeD1();
+      const keyEnv = { AGENT_AUDIT: d1 as unknown as D1Database, MODEL_CREDENTIAL_KEY: HEX_KEY };
+      await setOrgModelKey(keyEnv, TEAM_ORG, "openai", "sk-team-key");
+      await setOrgModelKey(keyEnv, "self-hosted", "openai", "sk-operator-key");
+      const egress = {
+        AI: {
+          gateway: () => ({ getUrl: async () => "https://gateway.example.com/openai" }),
+        } as unknown as EgressEnv["AI"],
+        GATEWAY_ID: "default",
+        AI_GATEWAY_TOKEN: "gw-token",
+        ...keyEnv,
+        ...CLIENT_ONLY,
+      } as EgressEnv;
+      const request = () =>
+        new Request("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+
+      for (const ctx of [
+        undefined,
+        { orgId: "self-hosted" },
+        { orgId: TEAM_ORG, gatewayByokAlias: "shared-openai" },
+      ]) {
+        const refused = await forwardOpenAI(request(), egress, ctx);
+        expect(refused.status).toBe(503);
+        expect(refused.headers.get("x-shiba-error")).toBe("client_model_keys_only");
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      expect((await forwardOpenAI(request(), egress, { orgId: TEAM_ORG })).status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("charges compute only when the client paid the model", () => {
+    const run = {
+      runId: "run-1",
+      status: "completed",
+      usage: { costUsd: 2 },
+    } as unknown as DelegatedRun;
+    const meter = () => ({ costUsd: 0.25 }) as ReturnType<Parameters<typeof runCreditCostUsd>[2]>;
+    expect(runCreditCostUsd(run, 0, meter)).toBe(2.25);
+    expect(runCreditCostUsd(run, 0, meter, true)).toBe(0.25);
+  });
+});

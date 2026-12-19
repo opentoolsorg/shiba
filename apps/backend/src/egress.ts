@@ -8,6 +8,7 @@
 
 import { authFlowPermitsSubscriptionEgress } from "@shiba/auth";
 import { DRY_RUN_REFUSAL, dryRunAllowsRepositoryRequest, isCustomEndpointId } from "@shiba/shared";
+import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import { chatGptAuthStub } from "./chatgpt-auth-do.js";
 import {
   parseResolvedCodexCredential,
@@ -21,6 +22,7 @@ import {
   hostedProviderStoppedResponse,
   isHostedProviderAccessStopped,
 } from "./hosted-provider-kill-switch.js";
+import { clientModelKeysOnly, clientModelKeysOnlyResponse } from "./model-funding.js";
 import { log } from "./obs/log.js";
 import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
 import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
@@ -39,6 +41,7 @@ export type EgressEnv = Pick<
   | "GATEWAY_ID"
   | "AI_GATEWAY_TOKEN"
   | "SHIBA_HOSTED_PROVIDER_KILL_SWITCH"
+  | "SHIBA_CLIENT_MODEL_KEYS_ONLY"
   | "GITHUB_TOKEN"
   | "CLAUDE_SUBSCRIPTION_TOKEN"
   | "CODEX_SUBSCRIPTION_AUTH_JSON"
@@ -225,6 +228,8 @@ async function forwardProvider(
   const kind = kindForHost(host);
   if (gatewayByokAlias) {
     if (isHostedProviderAccessStopped(env)) return hostedProviderStoppedResponse();
+    // Model connections are deployment-owned, so their BYOK key is the deployment's spend.
+    if (clientModelKeysOnly(env)) return clientModelKeysOnlyResponse();
     const slug = GATEWAY_PROVIDERS[host];
     if (!slug) {
       return new Response("Approved connection cannot reach this provider host.", { status: 403 });
@@ -297,20 +302,38 @@ async function forwardProvider(
     if (env.AI_GATEWAY_TOKEN) headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
 
     // If org has configured a native API key for this provider, inject its header.
+    let orgKeyInjected = false;
     if (orgId && env.AGENT_AUDIT) {
       if (host === "api.anthropic.com") {
         const key = await getDecryptedOrgModelKey(env, orgId, "anthropic");
-        if (key) headers.set("x-api-key", key);
+        if (key) {
+          headers.set("x-api-key", key);
+          orgKeyInjected = true;
+        }
       } else if (host === "api.openai.com") {
         const key = await getDecryptedOrgModelKey(env, orgId, "openai");
-        if (key) headers.set("authorization", `Bearer ${key}`);
+        if (key) {
+          headers.set("authorization", `Bearer ${key}`);
+          orgKeyInjected = true;
+        }
       } else if (host === "api.x.ai") {
         const key = await getDecryptedOrgModelKey(env, orgId, "xai");
-        if (key) headers.set("authorization", `Bearer ${key}`);
+        if (key) {
+          headers.set("authorization", `Bearer ${key}`);
+          orgKeyInjected = true;
+        }
       } else if (host === "generativelanguage.googleapis.com") {
         const key = await getDecryptedOrgModelKey(env, orgId, "google");
-        if (key) headers.set("x-goog-api-key", key);
+        if (key) {
+          headers.set("x-goog-api-key", key);
+          orgKeyInjected = true;
+        }
       }
+    }
+
+    // Only a team workspace's own key is client-owned; anything else here is deployment spend.
+    if (clientModelKeysOnly(env) && !(orgKeyInjected && teamWorkspaceFromOrgId(orgId) !== null)) {
+      return clientModelKeysOnlyResponse();
     }
 
     // The gateway injects its stored BYOK credential if no native auth header was set; preserve body/stream.

@@ -353,6 +353,7 @@ import {
   canReleaseOutputArchiveCapacity,
   releaseRunOutputArchiveCapacity,
 } from "../run-output-archive-release.js";
+import { type ModelFunding, resolveModelFunding } from "../model-funding.js";
 import { assertRunPreflight } from "../run-preflight.js";
 import { restartDisposition } from "../run-resume.js";
 import { publishRunRoomEvent, type RunRoomIdentity } from "../run-room-events.js";
@@ -945,6 +946,8 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   private warmedRunCode: import("ai").Tool | null | undefined;
   private specialistTurn: { turnId: string; budget: SpecialistTurnBudget } | undefined;
   private publicationReviewInFlight?: Map<string, Promise<void>>;
+  /** Who paid each run's model calls, read once at its first credit sweep. */
+  private modelFundingByRun?: Map<string, ModelFunding>;
   private screenOperations?: Set<string>;
   private screenStreams?: Set<string>;
   override runAgentTool<Input = unknown>(
@@ -9167,8 +9170,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
         // What matters is when the work actually dispatched: a run queued before
         // billing existed but approved afterwards is charged.
         if (runStartedAt(run) < start) continue;
+        const clientFundedModel = (await this.runModelFunding(run)) === "client";
         const amountMicroUsd = Math.round(
-          runCreditCostUsd(run, now, this.usageBudgetMeter()) * 1_000_000,
+          runCreditCostUsd(run, now, this.usageBudgetMeter(), clientFundedModel) * 1_000_000,
         );
         if (isActiveStatus(run.status)) {
           const rows = active.get(subject.key) ?? [];
@@ -9213,6 +9217,33 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
     }
     return ok;
+  }
+
+  /**
+   * Whether the client paid the provider for this run's model calls. Read once
+   * per run and kept, so a key removed after the run does not change its bill.
+   * A lookup failure keeps the previous behaviour: the deployment paid.
+   */
+  private async runModelFunding(run: DelegatedRun): Promise<ModelFunding> {
+    this.modelFundingByRun ??= new Map();
+    const known = this.modelFundingByRun.get(run.runId);
+    if (known !== undefined) return known;
+    // Unknown funding bills as the deployment's, the pre-existing behaviour.
+    let funding: ModelFunding = "deployment";
+    try {
+      funding = await resolveModelFunding(this.env, {
+        ...(run.route ? { route: run.route } : {}),
+        ...(run.authAccount !== undefined ? { authAccount: run.authAccount } : {}),
+        ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
+        ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
+        initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
+      });
+    } catch {
+      funding = "deployment";
+    }
+    if (this.modelFundingByRun.size >= 1_000) this.modelFundingByRun.clear();
+    this.modelFundingByRun.set(run.runId, funding);
+    return funding;
   }
 
   private usageBudgetMeter(): BudgetMeter {

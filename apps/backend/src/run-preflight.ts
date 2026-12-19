@@ -15,10 +15,16 @@ import {
 } from "./hosted-provider-kill-switch.js";
 import type { ApprovedRoute } from "./model-connections.js";
 import { validateConnectionModel } from "./model-connections.js";
+import {
+  CLIENT_MODEL_KEYS_ONLY_MESSAGE,
+  clientModelKeysOnly,
+  PERSONAL_KEY_KINDS,
+  resolveModelFunding,
+} from "./model-funding.js";
 import type { ModelConfigSnapshot } from "./model-policy.js";
 import type { CodingTaskInput } from "./opencode-input.js";
 import { assertSandboxRunPreflight, DEFAULT_CODING_RUN_FEATURES } from "./sandbox/preflight.js";
-import { readUserProviderSecret, type UserSecretKind } from "./user-provider-keys.js";
+import { readUserProviderSecret } from "./user-provider-keys.js";
 import { userOAuthStatus, userProviderOAuthReady } from "./user-provider-oauth-store.js";
 
 export interface RunPreflightInput {
@@ -104,24 +110,7 @@ export async function assertModelRunPreflight(
   }
 
   const localDaemon = params.runtime === "local";
-  const personalKinds: Record<string, UserSecretKind> = {
-    openai: "openai-api",
-    anthropic: "anthropic-api",
-    google: "google",
-    xai: "xai",
-    openrouter: "openrouter",
-    groq: "groq",
-    "github-copilot": "copilot",
-    opencode: "opencode",
-    "kimi-code": "kimi",
-    meta: "meta",
-    deepseek: "deepseek",
-    zai: "zai",
-    minimax: "minimax",
-    qwen: "qwen",
-    mistral: "mistral",
-  };
-  const keyKind = personalKinds[params.codingModel.split("/")[0]!];
+  const keyKind = PERSONAL_KEY_KINDS[params.codingModel.split("/")[0]!];
   const personalKey =
     params.initiatorUserId && keyKind
       ? await readUserProviderSecret(env, params.initiatorUserId, keyKind)
@@ -147,6 +136,20 @@ export async function assertModelRunPreflight(
     !customEndpoint &&
     (params.route.connectionId !== null ||
       (catalog?.credential.kind === "ai-gateway-byok" && !personalKey && !personalOAuth));
+  if (
+    clientModelKeysOnly(env) &&
+    !verifyStandinEnabled(env) &&
+    (await resolveModelFunding(env, {
+      route: params.route,
+      codingModel: params.codingModel,
+      ...(params.authAccount !== undefined ? { authAccount: params.authAccount } : {}),
+      ...(params.runtime !== undefined ? { runtime: params.runtime } : {}),
+      ...(params.orgId !== undefined ? { orgId: params.orgId } : {}),
+      ...(params.initiatorUserId !== undefined ? { initiatorUserId: params.initiatorUserId } : {}),
+    })) === "deployment"
+  ) {
+    throw new Error(CLIENT_MODEL_KEYS_ONLY_MESSAGE);
+  }
   if (hostedGateway && isHostedProviderAccessStopped(env)) {
     throw new Error(
       `${HOSTED_PROVIDER_KILL_SWITCH_MESSAGE} Connect your own provider in Settings → Providers, or ask an admin to clear SHIBA_HOSTED_PROVIDER_KILL_SWITCH.`,
