@@ -8,7 +8,6 @@
  * only. The dashboard never chooses a price id or a credit amount.
  */
 import {
-  isPaidWorkspacePlanId,
   type PaidWorkspacePlanId,
   WORKSPACE_PLANS,
   WORKSPACE_TRIAL_DAYS,
@@ -214,20 +213,7 @@ export async function subjectForSubscription(
   return row?.owner ?? null;
 }
 
-/** Plan credits granted to a subject, in micro-USD. */
-export async function grantedMicroUsd(db: D1Database, subject: string): Promise<number> {
-  const row = await db
-    .prepare(
-      "SELECT COALESCE(SUM(amount_micro_usd), 0) AS total FROM workspace_billing_grants WHERE subject=?",
-    )
-    .bind(subject)
-    .first<{ total: number }>();
-  return row?.total ?? 0;
-}
-
 /** Credits granted for one paid month of a plan, in micro-USD. */
 export function monthlyGrantMicroUsd(plan: PaidWorkspacePlanId): number {
   return WORKSPACE_PLANS[plan].creditUsd * MICRO;
 }
-
-export { isPaidWorkspacePlanId };
