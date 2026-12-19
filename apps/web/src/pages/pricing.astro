@@ -1,0 +1,70 @@
+---
+import SalesPage from '../components/marketing/SalesPage.astro';
+import { WORKSPACE_PLANS, WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
+
+const description = 'Shiba Cloud plans are priced per organization, not per person. Bring your own AI model keys and pay your provider directly. Credits cover compute such as task sandboxes.';
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Shiba Cloud pricing',
+  description,
+  url: 'https://tryshiba.dev/pricing/',
+};
+
+const { trial, starter, business, scale } = WORKSPACE_PLANS;
+const plans = [
+  { ...trial, price: 'Free', term: `for ${WORKSPACE_TRIAL_DAYS} days`, credits: `$${trial.creditUsd} of compute credits` },
+  ...[starter, business, scale].map((plan) => ({ ...plan, price: `$${plan.priceUsd}`, term: 'per month', credits: `$${plan.creditUsd} of credits each month` })),
+];
+---
+<SalesPage
+  title="Shiba Cloud pricing"
+  description={description}
+  path="/pricing/"
+  eyebrow="Pricing"
+  heading="Shiba Cloud pricing"
+  lead="Plans are per organization, not per person. You bring your own AI model keys or plan subscription and pay your provider directly. Credits cover compute such as task sandboxes."
+  schema={schema}
+>
+  <section aria-labelledby="plans-title">
+    <h2 id="plans-title">Plans</h2>
+    <div class="sales-grid plans-grid">
+      {plans.map((plan) => (
+        <article class="sales-card" aria-labelledby={`plan-${plan.id}`}>
+          <h3 id={`plan-${plan.id}`}>{plan.name}</h3>
+          <p class="sales-price">{plan.price} <span class="plan-term">{plan.term}</span></p>
+          <ul class="sales-list">
+            <li>Up to {plan.maxPeople} people</li>
+            <li>{plan.credits}</li>
+          </ul>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section aria-labelledby="credits-title">
+    <h2 id="credits-title">Credits and self-hosting</h2>
+    <p>You can buy extra credits at any time. Unused plan credits stay on your account.</p>
+    <p>Self-hosting Shiba stays free under its license. See <a href="/licensing/">what the license permits</a>.</p>
+  </section>
+
+  <section aria-labelledby="setup-title">
+    <h2 id="setup-title">Workflow setup</h2>
+    <p>We can set up a ready AI workflow for you from $1,500, with ongoing care at $300 a month.</p>
+    <div class="sales-actions">
+      <a href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">Contact us on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+</SalesPage>
+
+<style>
+  p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .plan-term { color: var(--ink-2); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+  section .sales-grid.plans-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 1100px) {
+    section .sales-grid.plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    section .sales-grid.plans-grid { grid-template-columns: 1fr; }
+  }
+</style>

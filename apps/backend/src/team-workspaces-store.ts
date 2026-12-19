@@ -5,7 +5,30 @@ import {
 } from "@shiba/shared";
 import { COLLAB_TENANT_ID, ensureCollaborationSchema } from "./collaboration-store.js";
 import type { Env } from "./env.js";
+import { TEAM_BILLING_PREFIX } from "./billing-subject.js";
 import { randomHex } from "./mailbox-store.js";
+
+/**
+ * A plan caps active members plus pending, unexpired invitations. With no
+ * plan row only the existing limits apply. Binds: tenant, workspace, tenant,
+ * workspace, now, billing subject.
+ */
+const NO_PLAN_CAP = 2_147_483_647;
+const PLAN_SEATS_SQL = `((SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND status='active')
+  + (SELECT COUNT(*) FROM team_workspace_invitations WHERE tenant_id=? AND workspace_id=? AND status='pending' AND expires_at>?))
+  < COALESCE((SELECT max_people FROM workspace_plans WHERE owner=?), ${NO_PLAN_CAP})`;
+
+async function planPeopleCap(env: StoreEnv, workspace: string): Promise<number | null> {
+  const row = await env.AGENT_AUDIT.prepare("SELECT max_people FROM workspace_plans WHERE owner=?").bind(`${TEAM_BILLING_PREFIX}${workspace}`).first<{ max_people: number }>();
+  return row?.max_people ?? null;
+}
+
+async function seatsTaken(env: StoreEnv, workspace: string, now: number): Promise<number> {
+  const row = await env.AGENT_AUDIT.prepare(`SELECT (SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND status='active')
+    + (SELECT COUNT(*) FROM team_workspace_invitations WHERE tenant_id=? AND workspace_id=? AND status='pending' AND expires_at>?) AS taken`)
+    .bind(COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, now).first<{ taken: number }>();
+  return row?.taken ?? 0;
+}
 
 type StoreEnv = Pick<Env, "AGENT_AUDIT">;
 interface MemberRow { workspace_id: string; user_id: string; role: TeamWorkspaceRole; version: number; joined_at: number; display_name?: string | null }
@@ -136,8 +159,12 @@ export async function createTeamWorkspaceInvitation(env: StoreEnv, workspaceId: 
   await ensureTeamWorkspacesSchema(env);
   const workspace = id(workspaceId), user = human(userId), email = normalizeTeamWorkspaceEmail(input.email), invitedRole = role(input.role);
   const token = randomHex(32), tokenHash = await hashToken(token), invitationId = `wsi_${randomHex(12)}`;
-  const result = await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_invitations(tenant_id,workspace_id,invitation_id,token_hash,email,role,issuer_user_id,issuer_version,status,created_at,expires_at) SELECT ?,?,?,?,?,?,?,issuer.version,'pending',?,? FROM team_workspace_memberships issuer WHERE issuer.tenant_id=? AND issuer.workspace_id=? AND issuer.user_id=? AND issuer.status='active' AND (issuer.role='owner' OR (issuer.role='admin' AND ?='member')) AND (SELECT COUNT(*) FROM team_workspace_invitations WHERE tenant_id=? AND workspace_id=?)<100 AND (SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=?)<100`).bind(COLLAB_TENANT_ID, workspace, invitationId, tokenHash, email, invitedRole, user, now, now + TEAM_WORKSPACE_INVITATION_TTL_MS, COLLAB_TENANT_ID, workspace, user, invitedRole, COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace).run();
-  if (!changed(result)) throw new TeamWorkspaceError("Invitation denied or workspace capacity reached.", 409);
+  const result = await env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_invitations(tenant_id,workspace_id,invitation_id,token_hash,email,role,issuer_user_id,issuer_version,status,created_at,expires_at) SELECT ?,?,?,?,?,?,?,issuer.version,'pending',?,? FROM team_workspace_memberships issuer WHERE issuer.tenant_id=? AND issuer.workspace_id=? AND issuer.user_id=? AND issuer.status='active' AND (issuer.role='owner' OR (issuer.role='admin' AND ?='member')) AND (SELECT COUNT(*) FROM team_workspace_invitations WHERE tenant_id=? AND workspace_id=?)<100 AND (SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=?)<100 AND ${PLAN_SEATS_SQL}`).bind(COLLAB_TENANT_ID, workspace, invitationId, tokenHash, email, invitedRole, user, now, now + TEAM_WORKSPACE_INVITATION_TTL_MS, COLLAB_TENANT_ID, workspace, user, invitedRole, COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, COLLAB_TENANT_ID, workspace, now, `${TEAM_BILLING_PREFIX}${workspace}`).run();
+  if (!changed(result)) {
+    const cap = await planPeopleCap(env, workspace);
+    if (cap !== null && await seatsTaken(env, workspace, now) >= cap) throw new TeamWorkspaceError(`This workspace's plan allows ${cap} people, counting pending invitations. Upgrade the plan to invite more.`, 409);
+    throw new TeamWorkspaceError("Invitation denied or workspace capacity reached.", 409);
+  }
   return { token, invitation: { invitationId, workspaceId: workspace, email, role: invitedRole, issuerUserId: user, createdAt: now, expiresAt: now + TEAM_WORKSPACE_INVITATION_TTL_MS, status: "pending" } };
 }
 export async function revokeTeamWorkspaceInvitation(env: StoreEnv, workspaceId: string, userId: string, invitationId: string, now = Date.now()): Promise<void> {
@@ -152,7 +179,7 @@ export async function acceptTeamWorkspaceInvitation(env: StoreEnv, userId: strin
   const tokenHash = await hashToken(token);
   // One D1 transaction: consumption only follows a successful conditional membership grant.
   const result = await env.AGENT_AUDIT.batch([
-    env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) SELECT invitation.tenant_id,invitation.workspace_id,?,invitation.role,'active',1,? FROM team_workspace_invitations invitation JOIN team_workspace_memberships issuer ON issuer.tenant_id=invitation.tenant_id AND issuer.workspace_id=invitation.workspace_id AND issuer.user_id=invitation.issuer_user_id WHERE invitation.tenant_id=? AND invitation.token_hash=? AND invitation.email=? AND invitation.status='pending' AND invitation.expires_at>? AND issuer.status='active' AND issuer.version=invitation.issuer_version AND (issuer.role='owner' OR (issuer.role='admin' AND invitation.role='member')) AND (SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND user_id=? AND status='active')<50 AND ((SELECT COUNT(*) FROM team_workspace_memberships m WHERE m.tenant_id=invitation.tenant_id AND m.workspace_id=invitation.workspace_id)<100 OR EXISTS(SELECT 1 FROM team_workspace_memberships m WHERE m.tenant_id=invitation.tenant_id AND m.workspace_id=invitation.workspace_id AND m.user_id=?)) ON CONFLICT(tenant_id,workspace_id,user_id) DO UPDATE SET role=excluded.role,status='active',version=team_workspace_memberships.version+1,joined_at=excluded.joined_at,removed_at=NULL,mutation_id=NULL WHERE team_workspace_memberships.status='removed'`).bind(user, now, COLLAB_TENANT_ID, tokenHash, user, now, COLLAB_TENANT_ID, user, user),
+    env.AGENT_AUDIT.prepare(`INSERT INTO team_workspace_memberships(tenant_id,workspace_id,user_id,role,status,version,joined_at) SELECT invitation.tenant_id,invitation.workspace_id,?,invitation.role,'active',1,? FROM team_workspace_invitations invitation JOIN team_workspace_memberships issuer ON issuer.tenant_id=invitation.tenant_id AND issuer.workspace_id=invitation.workspace_id AND issuer.user_id=invitation.issuer_user_id WHERE invitation.tenant_id=? AND invitation.token_hash=? AND invitation.email=? AND invitation.status='pending' AND invitation.expires_at>? AND issuer.status='active' AND issuer.version=invitation.issuer_version AND (issuer.role='owner' OR (issuer.role='admin' AND invitation.role='member')) AND (SELECT COUNT(*) FROM team_workspace_memberships WHERE tenant_id=? AND user_id=? AND status='active')<50 AND ((SELECT COUNT(*) FROM team_workspace_memberships m WHERE m.tenant_id=invitation.tenant_id AND m.workspace_id=invitation.workspace_id)<100 OR EXISTS(SELECT 1 FROM team_workspace_memberships m WHERE m.tenant_id=invitation.tenant_id AND m.workspace_id=invitation.workspace_id AND m.user_id=?)) AND (SELECT COUNT(*) FROM team_workspace_memberships m WHERE m.tenant_id=invitation.tenant_id AND m.workspace_id=invitation.workspace_id AND m.status='active')<COALESCE((SELECT p.max_people FROM workspace_plans p WHERE p.owner='team:'||invitation.workspace_id),${NO_PLAN_CAP}) ON CONFLICT(tenant_id,workspace_id,user_id) DO UPDATE SET role=excluded.role,status='active',version=team_workspace_memberships.version+1,joined_at=excluded.joined_at,removed_at=NULL,mutation_id=NULL WHERE team_workspace_memberships.status='removed'`).bind(user, now, COLLAB_TENANT_ID, tokenHash, user, now, COLLAB_TENANT_ID, user, user),
     env.AGENT_AUDIT.prepare(`UPDATE team_workspace_invitations SET status='accepted',accepted_by_user_id=?,accepted_at=? WHERE tenant_id=? AND token_hash=? AND email=? AND status='pending' AND changes()=1`).bind(user, now, COLLAB_TENANT_ID, tokenHash, user),
   ]);
   if (!changed(result[0]) || !changed(result[1])) throw new TeamWorkspaceError("Invitation unavailable.", 404);

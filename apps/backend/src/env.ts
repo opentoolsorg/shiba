@@ -524,6 +524,13 @@ export interface Env {
   STRIPE_WEBHOOK_SECRET?: string;
   /** Optional. Stripe Billing Portal configuration id (bpc_…); unset uses the account default. */
   STRIPE_PORTAL_CONFIGURATION_ID?: string;
+  /**
+   * Optional. Stripe recurring price ids (price_…) for the Shiba Cloud plans.
+   * A plan whose price is unset cannot be bought; the trial needs none.
+   */
+  STRIPE_PRICE_STARTER?: string;
+  STRIPE_PRICE_BUSINESS?: string;
+  STRIPE_PRICE_SCALE?: string;
   /** Worker-only root for purpose-derived internal signatures. */
   INTERNAL_SIGNING_KEY?: string;
   /** Optional dedicated HS256 secret for paired-device access JWTs; falls back to BETTER_AUTH_SECRET or INTERNAL_SIGNING_KEY in self-hosted single-worker deployments. */

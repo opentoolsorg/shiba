@@ -4,15 +4,20 @@
  * and the Stripe-hosted URLs it is sent to.
  */
 import { useState, type JSX } from "react";
-import type { WorkspaceBilling, WorkspaceTopUp } from "@shiba/shared";
+import { WORKSPACE_PLANS, WORKSPACE_TRIAL_DAYS, type PaidWorkspacePlanId, type WorkspaceBilling, type WorkspacePlan, type WorkspaceTopUp } from "@shiba/shared";
 import { LoadErrorState } from "./LoadErrorState";
 import { ToneChip, type ChipTone } from "./ToneChip";
 import { viewButtonClass } from "./ui/ViewChrome";
-import { openWorkspaceBillingPortal, startWorkspaceTopUp, useWorkspaceBilling } from "../live-status";
+import { openWorkspaceBillingPortal, startWorkspacePlanCheckout, startWorkspacePlanTrial, startWorkspaceTopUp, useWorkspaceBilling } from "../live-status";
 
 const PRESETS = [10, 25, 100] as const;
 const TOP_UP_TONE: Record<WorkspaceTopUp["status"], ChipTone> = { succeeded: "ok", pending: "pending", failed: "danger", expired: "neutral" };
 const TOP_UP_LABEL: Record<WorkspaceTopUp["status"], string> = { succeeded: "Paid", pending: "Waiting for Stripe", failed: "Failed", expired: "Expired" };
+
+const PAID_PLANS: readonly PaidWorkspacePlanId[] = ["starter", "business", "scale"];
+const PLAN_STATUS_TONE: Record<WorkspacePlan["status"], ChipTone> = { trialing: "pending", active: "ok", past_due: "danger", canceled: "neutral", expired: "neutral" };
+const PLAN_STATUS_LABEL: Record<WorkspacePlan["status"], string> = { trialing: "Trial", active: "Active", past_due: "Payment overdue", canceled: "Cancelled", expired: "Trial ended" };
+const PLAN_PERIOD_LABEL: Record<WorkspacePlan["status"], string> = { trialing: "Trial ends", active: "Renews", past_due: "Renews", canceled: "Ended", expired: "Trial ended" };
 
 const usd = (n: number): string => `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(2)}`;
 const day = (ms: number): string => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -37,7 +42,7 @@ export function WorkspaceBillingCard({ sessionId, sessionApiAvailable, workspace
   }
   const data = billing.state.data.billing;
   if (data === undefined) return null;
-  return <BillingShell mode={data.mode}>{data.enabled ? <BillingBody billing={data} sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} workspaceId={workspaceId} canManage={canManage} /> : <BillingOff missing={data.missing} />}</BillingShell>;
+  return <BillingShell mode={data.mode}>{data.enabled ? <BillingBody billing={data} sessionId={sessionId} sessionApiAvailable={sessionApiAvailable} workspaceId={workspaceId} canManage={canManage} onChanged={billing.reload} /> : <BillingOff missing={data.missing} />}</BillingShell>;
 }
 
 function BillingShell({ mode, children }: { mode?: WorkspaceBilling["mode"]; children: JSX.Element }): JSX.Element {
@@ -70,7 +75,7 @@ function BillingOff({ missing }: { missing: string[] }): JSX.Element {
   );
 }
 
-function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, canManage }: { billing: WorkspaceBilling; sessionId: string; sessionApiAvailable: boolean; workspaceId: string | null; canManage: boolean }): JSX.Element {
+function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, canManage, onChanged }: { billing: WorkspaceBilling; sessionId: string; sessionApiAvailable: boolean; workspaceId: string | null; canManage: boolean; onChanged: () => void }): JSX.Element {
   const [amount, setAmount] = useState<string>("25");
   const [busy, setBusy] = useState<"checkout" | "portal" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +121,10 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
         </button> : null}
       </div>
 
+      {billing.plan !== undefined ? (
+        <PlanSection plan={billing.plan} canManage={canManage} paths={{ sessionId, sessionApiAvailable, workspaceId }} onChanged={onChanged} />
+      ) : null}
+
       {canManage ? <fieldset className="flex flex-col gap-2 border-t border-(--border-1) pt-3">
         <legend className="text-xs font-semibold text-(--fg)">Add credits</legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -153,6 +162,87 @@ function BillingBody({ billing, sessionId, sessionApiAvailable, workspaceId, can
           </ul>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+interface BillingPaths { sessionId: string; sessionApiAvailable: boolean; workspaceId: string | null }
+
+function PlanSection({ plan, canManage, paths, onChanged }: { plan: WorkspacePlan | null; canManage: boolean; paths: BillingPaths; onChanged: () => void }): JSX.Element {
+  const [busy, setBusy] = useState<"trial" | PaidWorkspacePlanId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const livePaid = plan !== null && plan.plan !== "trial" && (plan.status === "active" || plan.status === "past_due");
+
+  const fail = (reason: unknown): void => {
+    setError(reason instanceof Error ? reason.message : String(reason));
+    setBusy(null);
+  };
+  const startTrial = (): void => {
+    setBusy("trial");
+    setError(null);
+    void startWorkspacePlanTrial(paths.sessionId, paths.sessionApiAvailable, paths.workspaceId)
+      .then(() => {
+        setBusy(null);
+        onChanged();
+      })
+      .catch(fail);
+  };
+  const choose = (id: PaidWorkspacePlanId): void => {
+    setBusy(id);
+    setError(null);
+    void startWorkspacePlanCheckout(id, paths.sessionId, paths.sessionApiAvailable, paths.workspaceId)
+      .then((url) => window.location.assign(url))
+      .catch(fail);
+  };
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-(--border-1) pt-3">
+      <p className="text-xs font-semibold text-(--fg)">Plan</p>
+      {plan === null ? (
+        <p className="text-[12px] text-(--muted-foreground-1)">This workspace has no plan yet. Plans are per organization, not per person.</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-(--fg)">{WORKSPACE_PLANS[plan.plan].name}</span>
+            <ToneChip tone={PLAN_STATUS_TONE[plan.status]} label={PLAN_STATUS_LABEL[plan.status]} />
+          </div>
+          <p className="text-[12px] tabular-nums text-(--muted-foreground-1)">
+            Up to {plan.maxPeople} people · {usd(plan.monthlyCreditUsd)} credits {plan.plan === "trial" ? "included" : "each month"}
+            {plan.periodEnd !== null ? ` · ${PLAN_PERIOD_LABEL[plan.status]} ${day(plan.periodEnd)}` : ""}
+          </p>
+        </div>
+      )}
+
+      {canManage && plan === null ? (
+        <div>
+          <button type="button" className={viewButtonClass} disabled={busy !== null} onClick={startTrial}>
+            {busy === "trial" ? "Starting trial…" : `Start ${WORKSPACE_TRIAL_DAYS}-day trial`}
+          </button>
+        </div>
+      ) : null}
+
+      {canManage && !livePaid ? (
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {PAID_PLANS.map((id) => {
+            const option = WORKSPACE_PLANS[id];
+            return (
+              <li key={id} className="flex flex-col gap-2 rounded-lg border border-(--border-1) p-3">
+                <div>
+                  <div className="text-xs font-semibold text-(--fg)">{option.name}</div>
+                  <div className="text-[12px] tabular-nums text-(--fg)">${option.priceUsd}/month</div>
+                  <div className="text-[12px] tabular-nums text-(--muted-foreground-1)">${option.creditUsd} credits each month · up to {option.maxPeople} people</div>
+                </div>
+                <button type="button" className={viewButtonClass} disabled={busy !== null} onClick={() => choose(id)}>
+                  {busy === id ? "Opening checkout…" : `Choose ${option.name}`}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {canManage && livePaid ? <p className="text-[12px] text-(--muted-foreground-1)">To change or cancel your plan, use Manage billing.</p> : null}
+      {error !== null ? <p className="text-[12px] text-rose-600 dark:text-rose-400">Couldn&apos;t update the plan: {error}</p> : null}
     </div>
   );
 }

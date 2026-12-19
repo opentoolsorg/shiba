@@ -46,6 +46,7 @@ export async function GET() {
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/
 - Licensing: ${SITE}/licensing/
+- Pricing: ${SITE}/pricing/
 - About the project: ${SITE}/about/
 - Marketplace (employee templates, plugins, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/
