@@ -142,7 +142,6 @@ export async function assertModelRunPreflight(
     (await resolveModelFunding(env, {
       route: params.route,
       codingModel: params.codingModel,
-      ...(params.authAccount !== undefined ? { authAccount: params.authAccount } : {}),
       ...(params.runtime !== undefined ? { runtime: params.runtime } : {}),
       ...(params.orgId !== undefined ? { orgId: params.orgId } : {}),
       ...(params.initiatorUserId !== undefined ? { initiatorUserId: params.initiatorUserId } : {}),

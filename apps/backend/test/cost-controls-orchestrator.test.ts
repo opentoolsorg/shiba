@@ -336,6 +336,18 @@ describe("orchestrator credit ledger", () => {
     status: "completed", queuedBy: "owner@example.test", usage: { costUsd }, ...extra,
   });
 
+  it("bills a run by the funding answer it first stored, then forgets it", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const kv = new Map<string, unknown>([["model-funding:client-run", "client"]]);
+    const instance = ledgerHost([finished("client-run", 2), finished("shared-run", 2)], db);
+    Object.assign(instance, { ctx: { storage: { kv: { get: (key: string) => kv.get(key), put: (key: string, value: unknown) => kv.set(key, value), delete: (key: string) => kv.delete(key) } } } });
+    await instance.settleCreditDebits(10_000);
+    // The client's own key paid the model, so only compute (none here) is charged.
+    expect([...db.state.debits.values()].map((entry) => entry.amount)).toEqual([2_000_000]);
+    expect(kv.get("model-funding:client-run")).toBe("client");
+    expect(kv.has("model-funding:shared-run")).toBe(false);
+  });
+
   it("debits a settled run once, so a repeated sweep cannot bill it twice", async () => {
     const db = creditDb({ creditedMicroUsd: 5_000_000 });
     const instance = ledgerHost([finished("r1", 2)], db);
