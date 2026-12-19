@@ -225,3 +225,20 @@ describe("ChatMessageComposer", () => {
     expect(onCreateChange).toHaveBeenLastCalledWith(undefined);
   });
 });
+
+describe("ChatMessageComposer key hints", () => {
+  const base = { onChange: vi.fn(), onSubmit: vi.fn(), onStop: vi.fn(), onRetry: vi.fn(), busy: false, failed: false };
+
+  it("shows the send keys only once there is a draft", () => {
+    const view = render(<ChatMessageComposer value="" streaming={false} {...base} />);
+    expect(screen.queryByTestId("composer-key-hint")).toBeNull();
+    view.rerender(<ChatMessageComposer value="Draft" streaming={false} {...base} />);
+    expect(screen.getByTestId("composer-key-hint").textContent).toBe("↵ send · ⇧↵ new line");
+  });
+
+  it("says Enter queues while a response streams", () => {
+    const queue = { items: [], paused: false, onEnqueue: vi.fn(), onEditItem: vi.fn(), onRemoveItem: vi.fn() };
+    render(<ChatMessageComposer value="Next question" streaming queue={queue} {...base} />);
+    expect(screen.getByTestId("composer-key-hint").textContent).toBe("· ↵ queue");
+  });
+});
