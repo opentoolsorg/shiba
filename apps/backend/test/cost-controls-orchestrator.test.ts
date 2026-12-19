@@ -348,6 +348,20 @@ describe("orchestrator credit ledger", () => {
     expect(kv.has("model-funding:shared-run")).toBe(false);
   });
 
+  it("stores a run's funding answer only after it dispatched", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const kv = new Map<string, unknown>();
+    const queued = { ...finished("queued-run", 0), status: "running" as const, signals: [] };
+    const instance = ledgerHost([queued], db);
+    Object.assign(instance, { ctx: { storage: { kv: { get: (key: string) => kv.get(key), put: (key: string, value: unknown) => kv.set(key, value), delete: (key: string) => kv.delete(key) } } } });
+    await instance.settleCreditDebits(10_000);
+    // A key added before the first model call can still change who pays.
+    expect(kv.has("model-funding:queued-run")).toBe(false);
+    instance.state.runs = [{ ...queued, signals: [{ kind: "sandbox.ready", at: 2_000 }] }];
+    await instance.settleCreditDebits(11_000);
+    expect(kv.get("model-funding:queued-run")).toBe("deployment");
+  });
+
   it("debits a settled run once, so a repeated sweep cannot bill it twice", async () => {
     const db = creditDb({ creditedMicroUsd: 5_000_000 });
     const instance = ledgerHost([finished("r1", 2)], db);
