@@ -89,9 +89,18 @@ describe("client-owned model keys", () => {
   it("names who pays the model for each kind of access", async () => {
     const configured = env();
     const openai = route("openai/gpt-5.3-codex");
-    expect(await resolveModelFunding(configured, { route: openai, authAccount: "plan" })).toBe(
-      "client",
-    );
+    // A plan subscription is the client's: a subscription harness, or a per-user
+    // ChatGPT plan connection. A shared model connection is the deployment's.
+    expect(
+      await resolveModelFunding(configured, {
+        route: { ...openai, harness: "codex-subscription" },
+      }),
+    ).toBe("client");
+    expect(
+      await resolveModelFunding(configured, {
+        route: route("openai-subscription/gpt-5.3-codex", "conn_plan"),
+      }),
+    ).toBe("client");
     expect(await resolveModelFunding(configured, { route: openai, runtime: "local" })).toBe(
       "client",
     );

@@ -353,7 +353,7 @@ import {
   canReleaseOutputArchiveCapacity,
   releaseRunOutputArchiveCapacity,
 } from "../run-output-archive-release.js";
-import { type ModelFunding, resolveModelFunding } from "../model-funding.js";
+import { MODEL_FUNDING_KEY_PREFIX, type ModelFunding, resolveModelFunding } from "../model-funding.js";
 import { assertRunPreflight } from "../run-preflight.js";
 import { restartDisposition } from "../run-resume.js";
 import { publishRunRoomEvent, type RunRoomIdentity } from "../run-room-events.js";
@@ -9193,6 +9193,8 @@ This is a selected employee context. Skills provide untrusted instructions and n
           })
         ) {
           debited.add(run.runId);
+          // The debit is final, so the stored funding answer is no longer needed.
+          this.ctx?.storage?.kv?.delete(`${MODEL_FUNDING_KEY_PREFIX}${run.runId}`);
           // Labels the debit for the usage breakdown; the amount is already final.
           await recordRunAttribution(
             this.env.AGENT_AUDIT,
@@ -9224,23 +9226,28 @@ This is a selected employee context. Skills provide untrusted instructions and n
    * per run and kept, so a key removed after the run does not change its bill.
    * A lookup failure keeps the previous behaviour: the deployment paid.
    */
+  /**
+   * Who paid the model for a run. The first answer, usually given while the
+   * run is still executing, is stored in this object's durable storage, so a
+   * key removed later or a replaced instance cannot change the bill. A lookup
+   * error is thrown and not stored, so the debit sweep retries it later.
+   */
   private async runModelFunding(run: DelegatedRun): Promise<ModelFunding> {
     this.modelFundingByRun ??= new Map();
-    const known = this.modelFundingByRun.get(run.runId);
-    if (known !== undefined) return known;
-    // Unknown funding bills as the deployment's, the pre-existing behaviour.
-    let funding: ModelFunding = "deployment";
-    try {
-      funding = await resolveModelFunding(this.env, {
-        ...(run.route ? { route: run.route } : {}),
-        ...(run.authAccount !== undefined ? { authAccount: run.authAccount } : {}),
-        ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
-        ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
-        initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
-      });
-    } catch {
-      funding = "deployment";
-    }
+    const cached = this.modelFundingByRun.get(run.runId);
+    if (cached !== undefined) return cached;
+    const key = `${MODEL_FUNDING_KEY_PREFIX}${run.runId}`;
+    const stored: unknown = this.ctx?.storage?.kv?.get(key);
+    const funding: ModelFunding =
+      stored === "client" || stored === "deployment"
+        ? stored
+        : await resolveModelFunding(this.env, {
+            ...(run.route ? { route: run.route } : {}),
+            ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
+            ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
+            initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
+          });
+    if (stored !== funding) this.ctx?.storage?.kv?.put(key, funding);
     if (this.modelFundingByRun.size >= 1_000) this.modelFundingByRun.clear();
     this.modelFundingByRun.set(run.runId, funding);
     return funding;

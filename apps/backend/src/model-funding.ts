@@ -2,7 +2,7 @@
  * Who pays the model provider for a run's model calls.
  *
  * "client" means the customer's own access: a plan subscription
- * (`authAccount`), a paired local computer, a custom endpoint the user
+ * harness or subscription connection, a paired local computer, a custom endpoint the user
  * registered, the initiator's own provider key or xAI sign-in, or a model key
  * that a team workspace stored for itself. "deployment" means the operator's
  * AI Gateway token or a deployment-owned model connection.
@@ -56,9 +56,8 @@ export function modelProvider(modelId: string | undefined): string {
 }
 
 export interface ModelFundingInput {
-  route?: Pick<ApprovedRoute, "connectionId" | "modelId" | "customEndpoint">;
+  route?: Pick<ApprovedRoute, "connectionId" | "modelId" | "customEndpoint" | "harness">;
   codingModel?: string;
-  authAccount?: string;
   runtime?: string;
   orgId?: string;
   initiatorUserId?: string | null;
@@ -84,18 +83,36 @@ export async function teamModelKeyConfigured(
   return (await getOrgModelKeyStatus(env, team, provider)).configured;
 }
 
+/** Durable-storage key prefix for a run's first funding answer (orchestrator). */
+export const MODEL_FUNDING_KEY_PREFIX = "model-funding:";
+
+/** Harnesses that sign in with the client's own plan subscription. */
+const SUBSCRIPTION_HARNESSES = new Set([
+  "claude-subscription",
+  "codex-subscription",
+  "cursor-subscription",
+]);
+
+/**
+ * True when the run rides a plan subscription lane: a subscription harness, or
+ * a model in a `*-subscription` namespace such as a connected ChatGPT plan.
+ * An account name alone is not evidence of a subscription.
+ */
+function subscriptionLane(input: ModelFundingInput): boolean {
+  const harness = input.route?.harness;
+  if (harness !== undefined && SUBSCRIPTION_HARNESSES.has(harness)) return true;
+  return modelProvider(input.route?.modelId ?? input.codingModel).endsWith("-subscription");
+}
+
 export async function resolveModelFunding(
   env: Env,
   input: ModelFundingInput,
 ): Promise<ModelFunding> {
-  if (
-    input.authAccount?.trim() ||
-    input.runtime === "local" ||
-    input.route?.customEndpoint !== undefined
-  ) {
-    return "client";
-  }
-  // Model connections are deployment-owned (model-connections.ts).
+  if (input.runtime === "local" || input.route?.customEndpoint !== undefined) return "client";
+  // A plan subscription is the client's own, whether named by account or by a
+  // per-user subscription connection.
+  if (subscriptionLane(input)) return "client";
+  // Other model connections are deployment-owned (model-connections.ts).
   if (input.route?.connectionId) return "deployment";
   const provider = modelProvider(input.route?.modelId ?? input.codingModel);
   const kind = PERSONAL_KEY_KINDS[provider];
