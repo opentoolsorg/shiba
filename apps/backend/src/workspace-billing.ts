@@ -7,7 +7,7 @@
  * Stripe keys stay in the Worker: the dashboard sees balances and legit
  * Stripe-hosted URLs, never a key, a customer id or a Checkout Session id.
  */
-import { WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
+import { isActiveStatus, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
 import type { Env } from "./env.js";
 import type { BudgetMeter } from "./usage-budget.js";
 
@@ -287,6 +287,14 @@ export function runStartedAt(run: Pick<DelegatedRun, "createdAt" | "signals">): 
     if ((signal.kind === "sandbox.ready" || signal.kind === "harness.started") && signal.at > started) started = signal.at;
   }
   return started;
+}
+
+/**
+ * True once a run has started work (a sandbox was ready or a harness started)
+ * or has finished. Before that, nothing has called a model yet.
+ */
+export function runDispatched(run: Pick<DelegatedRun, "status" | "signals">): boolean {
+  return !isActiveStatus(run.status) || (run.signals ?? []).some((signal) => signal.kind === "sandbox.ready" || signal.kind === "harness.started");
 }
 
 /**

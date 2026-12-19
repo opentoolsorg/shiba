@@ -496,6 +496,7 @@ import {
   recordedRunDebits,
   recordRunDebit,
   runCreditCostUsd,
+  runDispatched,
   runStartedAt,
   syncPendingSpend,
 } from "../workspace-billing.js";
@@ -9227,9 +9228,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
    * A lookup failure keeps the previous behaviour: the deployment paid.
    */
   /**
-   * Who paid the model for a run. The first answer, usually given while the
-   * run is still executing, is stored in this object's durable storage, so a
-   * key removed later or a replaced instance cannot change the bill. A lookup
+   * Who paid the model for a run. The first answer after the run dispatched
+   * is stored in this object's durable storage, so a key removed later or a
+   * replaced instance cannot change the bill. A lookup
    * error is thrown and not stored, so the debit sweep retries it later.
    */
   private async runModelFunding(run: DelegatedRun): Promise<ModelFunding> {
@@ -9247,6 +9248,9 @@ This is a selected employee context. Skills provide untrusted instructions and n
             ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
             initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
           });
+    // Before dispatch the credentials can still change ahead of the first
+    // model call, so the answer is kept only once the run has started.
+    if (!runDispatched(run)) return funding;
     if (stored !== funding) this.ctx?.storage?.kv?.put(key, funding);
     if (this.modelFundingByRun.size >= 1_000) this.modelFundingByRun.clear();
     this.modelFundingByRun.set(run.runId, funding);
