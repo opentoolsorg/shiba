@@ -250,3 +250,19 @@ describe("finished run summary row", () => {
     expect(screen.getAllByText(/Video generation timed out/).length).toBeGreaterThan(0);
   });
 });
+
+describe("reply to a message", () => {
+  const reply = { id: "reply-1", role: "assistant" as const, parts: [{ type: "text" as const, text: "Ship it on Friday." }] };
+
+  it("hands the reply text to the composer when Reply is offered", () => {
+    const onReply = vi.fn();
+    render(<StepTimeline messages={[reply]} isStreaming={false} pendingApprovals={[]} decisions={{}} onDecideApproval={vi.fn()} onReply={onReply} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reply to this message" }));
+    expect(onReply).toHaveBeenCalledWith("Ship it on Friday.");
+  });
+
+  it("shows no Reply action without a handler", () => {
+    render(<StepTimeline messages={[reply]} isStreaming={false} pendingApprovals={[]} decisions={{}} onDecideApproval={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Reply to this message" })).toBeNull();
+  });
+});

@@ -950,6 +950,24 @@ describe("app Work and Threads routing", () => {
     expect(new URLSearchParams(window.location.search).has("prompt")).toBe(false);
   });
 
+  it("quotes an employee reply into the chat draft without sending it", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/threads/");
+    const previous = mocks.chat.messages;
+    mocks.chat.messages = [{ id: "reply-1", role: "assistant", parts: [{ type: "text", text: "Ship it on Friday." }] }] as never;
+    try {
+      render(<App />);
+      const draft = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Task draft" });
+      await waitFor(() => expect(draft.disabled).toBe(false));
+      fireEvent.change(draft, { target: { value: "Why Friday?" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Reply to this message" }));
+      await waitFor(() => expect(draft.value).toBe("> Ship it on Friday.\n\nWhy Friday?"));
+      expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      mocks.chat.messages = previous;
+    }
+  });
+
   it("waits for a recovering turn before asking for chat suggestions", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/threads/");
