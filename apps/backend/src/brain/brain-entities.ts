@@ -10,6 +10,8 @@ import { decideMatch, type MatchEntity } from "./brain-match.js";
 import type { BrainStore } from "./brain-store.js";
 import { brainAliasOf, brainNameKey } from "./brain-text.js";
 
+const IDENTITY_SCAN_LIMIT = 2000;
+
 export interface ResolvedEntity {
   entityId: string | null;
   created: boolean;
@@ -28,11 +30,23 @@ export async function resolveEntity(
     const alias = brainAliasOf(raw);
     return alias && alias.kind !== "name" ? [alias] : [];
   });
+  const nameHits = await store.entitiesByName(workspaceId, name, kind);
+  const aliasHits = await store.entitiesByAliases(workspaceId, aliases);
+  // A name a person taught ("Countess" for Ada Lovelace, or their pick of a record for "Priya")
+  // counts when no record has this exact name. An exact name still wins, so two records that
+  // share a name stay a question for a person.
+  const nameAlias = brainAliasOf(name);
+  if (!nameHits.length && nameAlias?.kind === "name")
+    aliasHits.push(
+      ...(await store.entitiesByAliases(workspaceId, [nameAlias])).filter(
+        (entity) => entity.kind === kind,
+      ),
+    );
   const decision = decideMatch({
     kind,
     name,
-    aliasHits: await store.entitiesByAliases(workspaceId, aliases),
-    nameHits: await store.entitiesByName(workspaceId, name, kind),
+    aliasHits,
+    nameHits,
     prefixHits: await store.entitiesByPrefix(workspaceId, name, kind),
   });
   if (decision.type === "unresolved")
@@ -62,11 +76,13 @@ async function seedChatIdentity(
     display_name: string;
   };
   const rows = await env.AGENT_AUDIT.prepare(
-    "SELECT provider, external_user_id, shiba_user_id, display_name FROM sync_identities WHERE workspace_id=? AND display_name IS NOT NULL LIMIT 500",
+    `SELECT provider, external_user_id, shiba_user_id, display_name FROM sync_identities WHERE workspace_id=? AND display_name IS NOT NULL LIMIT ${IDENTITY_SCAN_LIMIT + 1}`,
   )
     .bind(collaborationWorkspaceFor(workspaceId))
     .all<Identity>()
     .catch(() => ({ results: [] as Identity[] }));
+  // A cut scan cannot prove the name is unique, so it links nothing.
+  if (rows.results.length > IDENTITY_SCAN_LIMIT) return;
   const key = brainNameKey(name);
   const matches = rows.results.filter((row) => brainNameKey(row.display_name) === key);
   if (matches.length !== 1) return;

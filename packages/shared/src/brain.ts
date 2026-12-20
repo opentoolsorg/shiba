@@ -254,3 +254,11 @@ export const BRAIN_SEARCH_TOOL_NAME = "brain_search" as const;
 export const BRAIN_RELATED_TOOL_NAME = "brain_related" as const;
 export const BRAIN_SAME_ENTITY_TOOL_NAME = "brain_same_entity" as const;
 export const BRAIN_REMEMBER_TOOL_NAME = "brain_remember" as const;
+/** Every brain tool a chat employee can get (each only when the flag is on and it is registered). */
+export const BRAIN_CHAT_TOOL_NAMES = [
+  BRAIN_LOOKUP_TOOL_NAME,
+  BRAIN_SEARCH_TOOL_NAME,
+  BRAIN_RELATED_TOOL_NAME,
+  BRAIN_SAME_ENTITY_TOOL_NAME,
+  BRAIN_REMEMBER_TOOL_NAME,
+] as const;

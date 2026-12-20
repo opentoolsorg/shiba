@@ -49,7 +49,17 @@ export class BrainAccess {
     >,
   ): Promise<SourceInfo> {
     const confirmed = claim.confirmed_at !== null && claim.confirmed_at !== undefined;
-    const key = `${claim.source_kind}:${claim.source_id}:${claim.source_version}:${confirmed ? "c" : "u"}`;
+    // Person facts share an author id and version 1 across scopes, so the key also holds the
+    // workspace, scope and author: one decision must never serve a fact with other access.
+    const key = [
+      claim.workspace_id,
+      claim.source_kind,
+      claim.source_id,
+      claim.source_version,
+      claim.source_scope,
+      claim.source_created_by,
+      confirmed ? "c" : "u",
+    ].join("\u0000");
     let pending = this.cache.get(key);
     if (!pending) {
       pending = this.check(claim).catch(() => ({ visible: false, name: null }));

@@ -251,10 +251,12 @@ export class BrainReader {
         filter: { workspace: this.workspaceId, kind: "brain" },
       });
       // Vectors are keyed by claim text hash, so one vector can stand for several claims.
-      const hashes = (matches.matches ?? []).flatMap((item) => {
+      const hashes: string[] = [];
+      for (const item of matches.matches ?? []) {
         const hash = (item.metadata as { textHash?: unknown } | undefined)?.textHash;
-        return typeof hash === "string" && brainVectorId(hash) === item.id ? [hash] : [];
-      });
+        if (typeof hash === "string" && (await brainVectorId(this.workspaceId, hash)) === item.id)
+          hashes.push(hash);
+      }
       const rows = await this.store.claimsByTextHashes(this.workspaceId, hashes);
       const order = new Map(hashes.map((hash, index) => [hash, index]));
       return rows.sort((a, b) => (order.get(a.text_hash) ?? 0) - (order.get(b.text_hash) ?? 0));

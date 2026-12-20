@@ -104,8 +104,9 @@ export function claimTextHash(text: string): Promise<string> {
   return sha256Hex(text);
 }
 
-export function brainVectorId(textHash: string): string {
-  return `bvec_${textHash.slice(0, 48)}`;
+/** Vector ids hold the workspace too: the same text in two workspaces gets two vectors. */
+export async function brainVectorId(workspaceId: string, textHash: string): Promise<string> {
+  return `bvec_${(await sha256Hex(`${workspaceId}:${textHash}`)).slice(0, 48)}`;
 }
 
 export class BrainStore {
@@ -174,15 +175,19 @@ export class BrainStore {
     kind: BrainEntityKind,
   ): Promise<MatchEntity[]> {
     const tokens = brainNameKey(name).split(" ").filter(Boolean);
-    if (!tokens.length) return [];
-    const first = tokens[0]!;
+    const first = tokens[0];
+    const last = tokens.at(-1);
+    if (!first || !last) return [];
+    // First word ("Ada" → "Ada Lovelace"), last word ("Lovelace" → "Ada Lovelace"), or the
+    // record's name inside a longer one. partialNameMatch makes the final call.
     const rows = await this.db
       .prepare(
         `SELECT id,kind,name FROM brain_entities
-       WHERE workspace_id=? AND status='active' AND kind=? AND (name_key=? OR name_key LIKE ? || ' %' OR ? LIKE name_key || ' %')
+       WHERE workspace_id=? AND status='active' AND kind=?
+         AND (name_key=? OR name_key LIKE ? || ' %' OR name_key LIKE '% ' || ? OR ? LIKE name_key || ' %')
        LIMIT 20`,
       )
-      .bind(workspaceId, kind, first, first, brainNameKey(name))
+      .bind(workspaceId, kind, first, first, last, brainNameKey(name))
       .all<BrainEntityRow>();
     return rows.results.map(toMatch);
   }
@@ -272,8 +277,19 @@ export class BrainStore {
     ]);
   }
 
-  /** True when this fact was dismissed, or already exists (pending or kept) anywhere in the workspace. */
-  async knownFingerprint(workspaceId: string, fingerprint: string): Promise<boolean> {
+  /**
+   * True when this fact was dismissed anywhere in the workspace, or the same source already
+   * holds it: in this version, as a fact a person confirmed that is still live, or (for a room,
+   * which has no versions) still waiting for review. Each source keeps its own copy, so archiving
+   * one file never hides a fact that another readable source also states. A history copy does
+   * not block a later version that states the old value again, and a stale pending copy from an
+   * older version does not block the newer version's copy.
+   */
+  async knownFingerprint(
+    workspaceId: string,
+    fingerprint: string,
+    source: { kind: BrainSourceKind; id: string; version: number },
+  ): Promise<boolean> {
     const dismissed = await this.db
       .prepare("SELECT 1 AS hit FROM brain_dismissed WHERE workspace_id=? AND fingerprint=?")
       .bind(workspaceId, fingerprint)
@@ -281,9 +297,14 @@ export class BrainStore {
     if (dismissed) return true;
     const existing = await this.db
       .prepare(
-        "SELECT 1 AS hit FROM brain_claims WHERE workspace_id=? AND fingerprint=? AND status<>'rejected' LIMIT 1",
+        `SELECT 1 AS hit FROM brain_claims
+         WHERE workspace_id=? AND fingerprint=? AND source_kind=? AND source_id=? AND status<>'rejected'
+           AND (source_version=?
+             OR (confirmed_at IS NOT NULL AND status<>'history')
+             OR (source_kind='room' AND status IN ('pending','unresolved')))
+         LIMIT 1`,
       )
-      .bind(workspaceId, fingerprint)
+      .bind(workspaceId, fingerprint, source.kind, source.id, source.version)
       .first<{ hit: number }>();
     return Boolean(existing);
   }
@@ -372,6 +393,28 @@ export class BrainStore {
         .bind(row.workspace_id, row.text_hash)
         .run();
     }
+  }
+
+  /** Remove the marker only while no live claim uses the text. Returns true when it was removed. */
+  async removeOrphanVector(workspaceId: string, textHash: string): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `DELETE FROM brain_vectors WHERE workspace_id=? AND text_hash=?
+         AND NOT EXISTS (SELECT 1 FROM brain_claims c WHERE c.workspace_id=? AND c.text_hash=? AND c.status IN ('current','conflict'))`,
+      )
+      .bind(workspaceId, textHash, workspaceId, textHash)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  /** A live claim with this text, if any (used to rebuild a vector that cleanup removed). */
+  async liveClaimByTextHash(workspaceId: string, textHash: string): Promise<BrainClaimRow | null> {
+    return this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND text_hash=? AND status IN ('current','conflict') LIMIT 1`,
+      )
+      .bind(workspaceId, textHash)
+      .first<BrainClaimRow>();
   }
 
   /** Live claims whose text matches one of these vectors. */
@@ -539,32 +582,47 @@ export class BrainStore {
       .run();
   }
 
-  /** Human merge: aliases and claims move to the surviving entity; the merged one keeps a pointer. */
-  async mergeEntities(workspaceId: string, fromId: string, intoId: string): Promise<void> {
+  /**
+   * Human merge: aliases and claims move to the surviving entity; the merged one keeps a pointer.
+   * One batch (one transaction). The first statement marks `from` merged only while both records
+   * are still active; every later statement runs only if that mark holds. So of two opposing
+   * merges (A into B, B into A) only the first applies, and a stale merge moves nothing.
+   * Returns false when the merge did not apply.
+   */
+  async mergeEntities(workspaceId: string, fromId: string, intoId: string): Promise<boolean> {
+    if (fromId === intoId) return false;
     const now = this.now();
-    await this.db.batch([
+    const merged = `EXISTS (SELECT 1 FROM brain_entities m WHERE m.workspace_id=? AND m.id=? AND m.status='merged' AND m.merged_into=?)`;
+    const results = await this.db.batch([
       this.db
         .prepare(
-          "UPDATE OR IGNORE brain_aliases SET entity_id=? WHERE workspace_id=? AND entity_id=?",
+          `UPDATE brain_entities SET status='merged', merged_into=?, updated_at=?
+           WHERE workspace_id=? AND id=? AND status='active'
+             AND EXISTS (SELECT 1 FROM brain_entities t WHERE t.workspace_id=? AND t.id=? AND t.status='active')`,
         )
-        .bind(intoId, workspaceId, fromId),
-      this.db
-        .prepare("UPDATE brain_claims SET entity_id=? WHERE workspace_id=? AND entity_id=?")
-        .bind(intoId, workspaceId, fromId),
+        .bind(intoId, now, workspaceId, fromId, workspaceId, intoId),
       this.db
         .prepare(
-          "UPDATE brain_claims SET object_entity_id=? WHERE workspace_id=? AND object_entity_id=?",
+          `UPDATE OR IGNORE brain_aliases SET entity_id=? WHERE workspace_id=? AND entity_id=? AND ${merged}`,
         )
-        .bind(intoId, workspaceId, fromId),
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
       this.db
         .prepare(
-          "UPDATE brain_entities SET status='merged', merged_into=?, updated_at=? WHERE workspace_id=? AND id=? AND status='active'",
+          `UPDATE brain_claims SET entity_id=? WHERE workspace_id=? AND entity_id=? AND ${merged}`,
         )
-        .bind(intoId, now, workspaceId, fromId),
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
       this.db
-        .prepare("UPDATE brain_entities SET updated_at=? WHERE workspace_id=? AND id=?")
-        .bind(now, workspaceId, intoId),
+        .prepare(
+          `UPDATE brain_claims SET object_entity_id=? WHERE workspace_id=? AND object_entity_id=? AND ${merged}`,
+        )
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
+      this.db
+        .prepare(
+          `UPDATE brain_entities SET updated_at=? WHERE workspace_id=? AND id=? AND ${merged}`,
+        )
+        .bind(now, workspaceId, intoId, workspaceId, fromId, intoId),
     ]);
+    return (results[0]?.meta?.changes ?? 0) > 0;
   }
 
   async resolveClaim(workspaceId: string, claimId: string, entityId: string): Promise<void> {
@@ -576,11 +634,16 @@ export class BrainStore {
       .run();
   }
 
-  /** A person's edit: new value, new fingerprint and text hash. The caller confirms the claim. */
+  /**
+   * A person's edit: new value, new fingerprint and text hash. The caller confirms the claim.
+   * `objectEntityId` replaces the linked record together with the value, so a `reports_to`
+   * edit never keeps pointing at the old person.
+   */
   async editClaimValue(
     workspaceId: string,
     claimId: string,
     value: string,
+    objectEntityId: string | null,
   ): Promise<BrainClaimRow | null> {
     const claim = await this.claim(workspaceId, claimId);
     if (!claim) return null;
@@ -590,9 +653,9 @@ export class BrainStore {
     await this.db.batch([
       this.db
         .prepare(
-          "UPDATE brain_claims SET value=?, fingerprint=?, text_hash=? WHERE workspace_id=? AND id=?",
+          "UPDATE brain_claims SET value=?, object_entity_id=?, fingerprint=?, text_hash=? WHERE workspace_id=? AND id=?",
         )
-        .bind(value, fingerprint, textHash, workspaceId, claimId),
+        .bind(value, objectEntityId, fingerprint, textHash, workspaceId, claimId),
       this.db.prepare("UPDATE brain_claims_fts SET text=? WHERE claim_id=?").bind(text, claimId),
     ]);
     return this.claim(workspaceId, claimId);

@@ -197,7 +197,13 @@ export async function runBrainExtraction(
       claim.predicate,
       value,
     );
-    if (await store.knownFingerprint(message.workspaceId, fingerprint)) {
+    if (
+      await store.knownFingerprint(message.workspaceId, fingerprint, {
+        kind: message.sourceKind,
+        id: message.sourceId,
+        version: message.version,
+      })
+    ) {
       result.known += 1;
       continue;
     }
@@ -242,6 +248,12 @@ export async function runBrainExtraction(
     });
     if (subject.entityId) result.pending += 1;
     else result.unresolved += 1;
+  }
+  // A newer version can land while this job inserts. Its claims win: drop this version's
+  // unconfirmed rows, so nothing stale waits for review.
+  if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message))) {
+    await store.retireSource(message.sourceKind, message.sourceId, message.version);
+    return { ...empty, skipped: "stale" };
   }
   return result;
 }

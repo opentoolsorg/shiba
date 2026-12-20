@@ -91,3 +91,61 @@ export function decideFreshness(
   if (newestOlder && decision.status === "current") decision.supersedes = newestOlder.id;
   return decision;
 }
+
+/**
+ * Recompute the statuses of one entity's live claims for one single-value predicate from
+ * scratch. `decideFreshness` handles one new claim; this handles any order of changes
+ * (two acceptances at once, a dismissed conflict, a merge, an edit), so every path ends in
+ * the same state for the same claims. Returns only the claims whose status or invalidAt
+ * changes. Multi-value predicates are never changed.
+ */
+export function reconcileSingleValue(
+  claims: Array<FreshnessClaim & { invalidAt: number | null }>,
+): Array<{ id: string; status: "current" | "history" | "conflict"; invalidAt: number | null }> {
+  const live = claims.filter(
+    (claim) =>
+      isSingleValuePredicate(claim.predicate) &&
+      (claim.status === "current" || claim.status === "conflict"),
+  );
+  if (live.length < 2) {
+    return live
+      .filter((claim) => claim.status !== "current" || claim.invalidAt !== null)
+      .map((claim) => ({ id: claim.id, status: "current" as const, invalidAt: null }));
+  }
+  const ordered = [...live].sort((a, b) => b.statedAt - a.statedAt || a.id.localeCompare(b.id));
+  const newest = ordered[0]!;
+  // Values in dispute: the newest value, plus differing values from other sources stated
+  // within the conflict window of it.
+  const disputed = ordered.filter(
+    (claim) =>
+      sameValue(claim.value, newest.value) ||
+      (newest.statedAt - claim.statedAt < BRAIN_CONFLICT_WINDOW_MS &&
+        !(claim.sourceKind === newest.sourceKind && claim.sourceId === newest.sourceId)),
+  );
+  const conflict = disputed.some((claim) => !sameValue(claim.value, newest.value));
+  const disputedIds = new Set(disputed.map((claim) => claim.id));
+  const changes: Array<{
+    id: string;
+    status: "current" | "history" | "conflict";
+    invalidAt: number | null;
+  }> = [];
+  for (const claim of ordered) {
+    let status: "current" | "history" | "conflict";
+    let invalidAt: number | null = null;
+    if (disputedIds.has(claim.id)) {
+      status = conflict ? "conflict" : "current";
+    } else {
+      status = "history";
+      // It stopped being true when the next newer, different value was stated.
+      const newer = ordered.filter(
+        (other) => other.statedAt > claim.statedAt && !sameValue(other.value, claim.value),
+      );
+      invalidAt = newer.length
+        ? Math.min(...newer.map((other) => other.statedAt))
+        : newest.statedAt;
+    }
+    if (status !== claim.status || invalidAt !== claim.invalidAt)
+      changes.push({ id: claim.id, status, invalidAt });
+  }
+  return changes;
+}

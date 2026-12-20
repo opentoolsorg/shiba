@@ -1,9 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reconcileBrainGroup } from "../src/brain/brain-confirm.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { BrainReader } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
+import { BrainStore } from "../src/brain/brain-store.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -313,5 +315,131 @@ describe("company brain routes", () => {
     const block = await brainThreadContextBlock(f.env, "slack:T1:C1:1700000000.000100");
     expect(block).toContain("Globex");
     expect(block).not.toContain("Account owner");
+  });
+
+  it("keeps a personal fact private even after a workspace fact by the same author was read", async () => {
+    const f = await fixture();
+    const fact = (value: string, scope: "personal" | "workspace") => ({
+      action: "state_fact",
+      fact: { subject: "Falcon", subjectKind: "project", predicate: "note", value, scope },
+    });
+    await f.call("/api/brain/corrections", "POST", fact("Shared note", "workspace"));
+    await f.call("/api/brain/corrections", "POST", fact("Private note", "personal"));
+    const list = await f.call("/api/brain/entities", "GET", undefined, BEN);
+    const id = list.body.entities[0].id as string;
+    const seen = await f.call(`/api/brain/entities/${id}`, "GET", undefined, BEN);
+    expect(seen.body.claims.map((claim: { value: string }) => claim.value)).toEqual([
+      "Shared note",
+    ]);
+  });
+
+  it("applies only the first of two opposing merges and reconciles the merged values", async () => {
+    const f = await fixture();
+    const state = (subject: string, value: string) =>
+      f.call("/api/brain/corrections", "POST", {
+        action: "state_fact",
+        fact: { subject, subjectKind: "project", predicate: "status", value },
+      });
+    await state("Falcon", "On track");
+    await state("Project Falcon", "Blocked");
+    const ids = Object.fromEntries(
+      (
+        (await f.call("/api/brain/entities")).body.entities as Array<{ id: string; name: string }>
+      ).map((entity) => [entity.name, entity.id]),
+    );
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    expect(await store.mergeEntities(f.workspaceId, ids.Falcon!, ids["Project Falcon"]!)).toBe(
+      true,
+    );
+    // The opposing merge is stale now and moves nothing.
+    expect(await store.mergeEntities(f.workspaceId, ids["Project Falcon"]!, ids.Falcon!)).toBe(
+      false,
+    );
+    expect(
+      (
+        await f.call("/api/brain/corrections", "POST", {
+          action: "merge",
+          entityId: ids["Project Falcon"],
+          intoEntityId: ids.Falcon,
+        })
+      ).status,
+    ).toBe(400);
+    await reconcileBrainGroup(store, f.workspaceId, ids["Project Falcon"]!, "status");
+    const statuses = f.sqlite
+      .prepare("SELECT value, status FROM brain_claims WHERE predicate='status' ORDER BY value")
+      .all();
+    // Both were stated by one person within seconds, so the newer one wins.
+    expect(statuses).toEqual([
+      { value: "Blocked", status: "current" },
+      { value: "On track", status: "history" },
+    ]);
+  });
+
+  it("makes the other value current when one side of a conflict is dismissed", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const insert = (id: string, value: string, sourceId: string) =>
+      f.sqlite
+        .prepare(
+          `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+           VALUES (?,?,?,'Falcon','status',?,'person',?,1,'workspace',?,?,'conflict',?,?,?,?,?)`,
+        )
+        .run(
+          id,
+          f.workspaceId,
+          entity,
+          value,
+          sourceId,
+          sourceId,
+          1000,
+          `fp-${id}`,
+          `th-${id}`,
+          ADA,
+          1,
+          1,
+        );
+    insert("c1", "On track", ADA);
+    insert("c2", "Blocked", BEN);
+    const dismissed = await f.call("/api/brain/corrections", "POST", {
+      action: "dismiss_claim",
+      claimId: "c2",
+    });
+    expect(dismissed.status).toBe(200);
+    expect(f.sqlite.prepare("SELECT status FROM brain_claims WHERE id='c1'").get()).toEqual({
+      status: "current",
+    });
+  });
+
+  it("points an edited relationship at the record its new value names", async () => {
+    const f = await fixture();
+    const fact = (subject: string, value: string, object?: string) =>
+      f.call("/api/brain/corrections", "POST", {
+        action: "state_fact",
+        fact: {
+          subject,
+          subjectKind: "person",
+          predicate: object ? "reports_to" : "role",
+          value,
+          ...(object ? { object, objectKind: "person" } : {}),
+        },
+      });
+    await fact("Carol King", "Designer");
+    const saved = await fact("Ada Lovelace", "Bob Stone", "Bob Stone");
+    const carol = f.sqlite
+      .prepare("SELECT id FROM brain_entities WHERE name='Carol King'")
+      .get() as {
+      id: string;
+    };
+    await f.call("/api/brain/corrections", "POST", {
+      action: "edit_claim",
+      claimId: saved.body.claimId,
+      value: "Carol King",
+    });
+    expect(
+      f.sqlite
+        .prepare("SELECT value, object_entity_id FROM brain_claims WHERE id=?")
+        .get(saved.body.claimId),
+    ).toEqual({ value: "Carol King", object_entity_id: carol.id });
   });
 });

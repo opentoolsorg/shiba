@@ -3,10 +3,15 @@
  * accepts it or states it: freshness rules run then, and the claim is embedded after the write.
  * Embeddings are keyed by the claim text's hash, so an unchanged text reuses its vector.
  */
-import { BRAIN_LINK_PREDICATES, type BrainStatedFact } from "@shiba/shared";
+import { BRAIN_LINK_PREDICATES, type BrainPredicate, type BrainStatedFact } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
-import { decideFreshness, type FreshnessClaim } from "./brain-freshness.js";
+import {
+  decideFreshness,
+  type FreshnessClaim,
+  isSingleValuePredicate,
+  reconcileSingleValue,
+} from "./brain-freshness.js";
 import {
   type BrainClaimRow,
   type BrainStore,
@@ -44,7 +49,7 @@ export async function embedClaimText(
     if (!values?.length) return;
     await env.MEMORY_VECTORS.upsert([
       {
-        id: brainVectorId(claim.text_hash),
+        id: await brainVectorId(claim.workspace_id, claim.text_hash),
         values,
         metadata: { kind: "brain", workspace: claim.workspace_id, textHash: claim.text_hash },
       },
@@ -59,13 +64,56 @@ export async function embedClaimText(
   }
 }
 
-/** Remove vectors no live claim uses. Best effort; reads never trust a vector without its D1 row. */
+/**
+ * Remove vectors no live claim uses. Best effort; reads never trust a vector without its D1 row.
+ * A fact can become live again while this runs (someone accepts or states it), so each marker
+ * goes only while it is still unused, and a text that is live again after the delete is embedded
+ * again.
+ */
 export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<void> {
   if (!env.MEMORY_VECTORS) return;
-  const orphans = await store.orphanVectors();
-  if (!orphans.length) return;
-  await env.MEMORY_VECTORS.deleteByIds(orphans.map((row) => brainVectorId(row.text_hash)));
-  await store.removeVectors(orphans);
+  const removed: Array<{ workspace_id: string; text_hash: string }> = [];
+  for (const row of await store.orphanVectors())
+    if (await store.removeOrphanVector(row.workspace_id, row.text_hash)) removed.push(row);
+  if (!removed.length) return;
+  await env.MEMORY_VECTORS.deleteByIds(
+    await Promise.all(removed.map((row) => brainVectorId(row.workspace_id, row.text_hash))),
+  );
+  for (const row of removed) {
+    const live = await store.liveClaimByTextHash(row.workspace_id, row.text_hash);
+    if (!live) continue;
+    await store.removeVectors([row]);
+    await embedClaimText(env, store, live);
+  }
+}
+
+/**
+ * Recompute one entity's live statuses for one single-value predicate. Every path that changes
+ * those claims (accept, dismiss, merge, edit) ends here, so two changes at the same time still
+ * end in one current value: the last reconcile sees both writes.
+ */
+export async function reconcileBrainGroup(
+  store: BrainStore,
+  workspaceId: string,
+  entityId: string,
+  predicate: BrainPredicate,
+): Promise<void> {
+  if (!isSingleValuePredicate(predicate)) return;
+  const live = await store.liveClaims(workspaceId, entityId, predicate);
+  const changes = reconcileSingleValue(
+    live.map((row) => ({
+      id: row.id,
+      predicate: row.predicate,
+      value: row.value,
+      statedAt: row.stated_at,
+      sourceKind: row.source_kind,
+      sourceId: row.source_id,
+      status: row.status,
+      invalidAt: row.invalid_at,
+    })),
+  );
+  for (const change of changes)
+    await store.updateClaimStatus(change.id, change.status, change.invalidAt);
 }
 
 /** Accept one pending claim: run freshness against live claims, mark it confirmed, embed it. */
@@ -106,7 +154,9 @@ export async function acceptBrainClaim(
   for (const update of decision.updates)
     await store.updateClaimStatus(update.id, update.status, update.invalidAt);
   await store.confirmClaim(workspaceId, claim.id, actorUserId, decision);
-  const confirmed = (await store.claim(workspaceId, claim.id))!;
+  await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
+  const confirmed = await store.claim(workspaceId, claim.id);
+  if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
   if (confirmed.status !== "history") await embedClaimText(env, store, confirmed);
   return confirmed;
 }

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseBrainExtraction } from "../src/brain/brain-extract.js";
+import { extractBrainClaims, parseBrainExtraction } from "../src/brain/brain-extract.js";
 import {
   BRAIN_CONFLICT_WINDOW_MS,
   decideFreshness,
   type FreshnessClaim,
+  reconcileSingleValue,
 } from "../src/brain/brain-freshness.js";
 import { decideMatch, decideSameEntity, partialNameMatch } from "../src/brain/brain-match.js";
+import { roomWindowEnd } from "../src/brain/brain-rooms.js";
 import { brainAliasOf, brainNameKey } from "../src/brain/brain-text.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -199,5 +201,94 @@ describe("brain extraction parsing", () => {
       },
     ]);
     expect(() => parseBrainExtraction("no json here")).toThrow(/no JSON object/);
+  });
+});
+
+describe("brain group reconcile", () => {
+  const claim = (
+    id: string,
+    value: string,
+    statedAt: number,
+    sourceId: string,
+    status = "current",
+  ) => ({
+    ...live({ id, value, statedAt, sourceId, status: status as FreshnessClaim["status"] }),
+    invalidAt: null,
+  });
+
+  it("leaves one current value when two acceptances landed at the same time", () => {
+    expect(
+      reconcileSingleValue([
+        claim("a", "Engineer", 1 * DAY, "f1"),
+        claim("b", "Manager", 4 * DAY, "f2"),
+      ]),
+    ).toEqual([{ id: "a", status: "history", invalidAt: 4 * DAY }]);
+  });
+
+  it("marks differing values from two sources within a day as a conflict", () => {
+    expect(
+      reconcileSingleValue([
+        claim("a", "Engineer", 4 * DAY, "f1"),
+        claim("b", "Manager", 4 * DAY + 60_000, "f2"),
+      ]),
+    ).toEqual([
+      { id: "b", status: "conflict", invalidAt: null },
+      { id: "a", status: "conflict", invalidAt: null },
+    ]);
+  });
+
+  it("makes the other side current again once one side of a conflict is gone", () => {
+    expect(reconcileSingleValue([claim("b", "Manager", 4 * DAY, "f2", "conflict")])).toEqual([
+      { id: "b", status: "current", invalidAt: null },
+    ]);
+  });
+
+  it("lets a newer value from the same source win inside the window", () => {
+    expect(
+      reconcileSingleValue([
+        claim("a", "Engineer", 4 * DAY, "f1"),
+        claim("b", "Manager", 4 * DAY + 60_000, "f1"),
+      ]),
+    ).toEqual([{ id: "a", status: "history", invalidAt: 4 * DAY + 60_000 }]);
+  });
+});
+
+describe("brain room windows", () => {
+  it("ends a window before the extraction budget is used up", () => {
+    const rows = [1, 2, 3, 4].map((at) => ({ created_at: at, chars: 400 }));
+    expect(roomWindowEnd(rows, 1000)).toBe(2);
+  });
+
+  it("never splits messages that share a time across two windows", () => {
+    const rows = [
+      { created_at: 1, chars: 100 },
+      { created_at: 2, chars: 300 },
+      { created_at: 2, chars: 300 },
+    ];
+    expect(roomWindowEnd(rows, 700)).toBe(1);
+    expect(roomWindowEnd(rows.slice(1), 300)).toBe(2);
+  });
+});
+
+describe("brain extraction model output", () => {
+  const run = (answer: unknown) =>
+    extractBrainClaims({ AI: { run: async () => answer } as never }, "notes", "Ada leads Atlas.");
+
+  it("reads the chat-completion shape", async () => {
+    const claims = await run({
+      choices: [
+        {
+          message: {
+            content:
+              '{"claims":[{"subject":"Ada","subjectKind":"person","predicate":"role","value":"Lead"}]}',
+          },
+        },
+      ],
+    });
+    expect(claims.map((item) => item.value)).toEqual(["Lead"]);
+  });
+
+  it("treats a reply with no text as a failure, so the queue retries", async () => {
+    await expect(run({ response: "" })).rejects.toThrow(/no text/);
   });
 });

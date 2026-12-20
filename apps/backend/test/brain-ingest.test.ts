@@ -359,6 +359,71 @@ describe("company brain extraction and reads", () => {
     expect(after.found && after.entity.claims.map((claim) => claim.value)).toEqual(["Designer"]);
   });
 
+  it("takes an old value again when a later version states it", async () => {
+    const f = await fixture();
+    const file = await f.ingest("workspace", [role("Engineer", "2026-01-01")]);
+    await f.acceptAll();
+    const bump = async (version: number, value: string, statedOn: string) => {
+      f.sqlite.prepare("UPDATE files SET version=? WHERE id=?").run(version, file.id);
+      f.sqlite
+        .prepare("UPDATE knowledge_chunks SET version=? WHERE source_id=?")
+        .run(version, file.id);
+      f.replies.push([role(value, statedOn)]);
+      await runBrainExtraction(f.env, {
+        type: "brain-extract",
+        workspaceId: f.workspaceId,
+        sourceKind: "file",
+        sourceId: file.id,
+        version,
+      });
+      await f.acceptAll();
+    };
+    await bump(2, "Manager", "2026-02-01");
+    await bump(3, "Engineer", "2026-03-01");
+    const rows = f.sqlite
+      .prepare("SELECT value, status FROM brain_claims ORDER BY stated_at")
+      .all();
+    expect(rows).toEqual([
+      { value: "Engineer", status: "history" },
+      { value: "Manager", status: "history" },
+      { value: "Engineer", status: "current" },
+    ]);
+  });
+
+  it("keeps each source's copy of the same fact, so archiving one source never hides it", async () => {
+    const f = await fixture();
+    await f.ingest("workspace", [role("Engineer")]);
+    await f.ingest("workspace", [role("Engineer")]);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE value='Engineer'").get(),
+    ).toEqual({ n: 2 });
+  });
+
+  it("asks about a bare surname and uses a name a person taught", async () => {
+    const f = await fixture();
+    await f.ingest("workspace", [role("Engineer")]);
+    await f.acceptAll();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const ada = f.sqlite
+      .prepare("SELECT id FROM brain_entities WHERE name='Ada Lovelace'")
+      .get() as { id: string };
+    await f.ingest("workspace", [{ ...role("Architect"), subject: "Lovelace" }]);
+    const open = await new BrainReader(f.env, ADA, f.workspaceId).openItems();
+    expect(open.unresolved).toEqual([
+      expect.objectContaining({
+        subject: "Lovelace",
+        candidates: [{ entityId: ada.id, name: "Ada Lovelace" }],
+      }),
+    ]);
+    await store.addAlias(f.workspaceId, { kind: "name", value: "countess" }, ada.id);
+    await f.ingest("workspace", [{ ...role("Mathematician"), subject: "Countess" }]);
+    expect(
+      f.sqlite
+        .prepare("SELECT entity_id, status FROM brain_claims WHERE value='Mathematician'")
+        .get(),
+    ).toEqual({ entity_id: ada.id, status: "pending" });
+  });
+
   it("saves a fact a person states at once, and refuses an ambiguous name", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);

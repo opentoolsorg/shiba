@@ -6,7 +6,13 @@
  */
 
 import type { MeetingCaptureStatus } from "@shiba/shared";
-import { type BrainCorrection, brainCorrectionSchema, brainEntityKindSchema } from "@shiba/shared";
+import {
+  BRAIN_LINK_PREDICATES,
+  BRAIN_SINGLE_VALUE_PREDICATES,
+  type BrainCorrection,
+  brainCorrectionSchema,
+  brainEntityKindSchema,
+} from "@shiba/shared";
 import type { Env } from "../env.js";
 import { enqueueIngestion } from "../knowledge/knowledge-ingestion.js";
 import { meetingKey } from "../meeting-capture.js";
@@ -17,6 +23,7 @@ import {
   acceptBrainClaim,
   BrainConfirmError,
   embedClaimText,
+  reconcileBrainGroup,
   stateBrainFact,
 } from "./brain-confirm.js";
 import { companyBrainEnabled } from "./brain-ingest.js";
@@ -57,6 +64,9 @@ async function applyCorrection(
         if (claim.confirmed_at !== null && claim.status !== "conflict")
           return json({ error: "A confirmed fact can be edited, not dismissed." }, 409);
         await store.dismissClaim(workspaceId, correction.claimId, actor);
+        // A dismissed side of a disagreement leaves the other value current again.
+        if (claim.entity_id)
+          await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
         break;
       }
       case "merge": {
@@ -71,9 +81,14 @@ async function applyCorrection(
           !(await reader.entityKnown(into.id))
         )
           return json({ error: "Record not found." }, 404);
+        if (from.id === into.id) return json({ error: "Pick two different records." }, 400);
         if (from.kind !== into.kind)
           return json({ error: "Only records of the same kind can be merged." }, 400);
-        await store.mergeEntities(workspaceId, from.id, into.id);
+        if (!(await store.mergeEntities(workspaceId, from.id, into.id)))
+          return json({ error: "One of these records changed. Reload and try again." }, 409);
+        // The merged record's single values now compete with the surviving record's.
+        for (const predicate of BRAIN_SINGLE_VALUE_PREDICATES)
+          await reconcileBrainGroup(store, workspaceId, into.id, predicate);
         break;
       }
       case "resolve_claim": {
@@ -98,7 +113,19 @@ async function applyCorrection(
         const claim = await visibleClaim(correction.claimId);
         if (!claim || !["pending", "current", "conflict"].includes(claim.status))
           return json({ error: "Fact not found." }, 404);
-        await store.editClaimValue(workspaceId, claim.id, correction.value);
+        // A linked fact points at the record its new value names, or at none.
+        let objectEntityId: string | null = null;
+        if (
+          claim.object_entity_id &&
+          (BRAIN_LINK_PREDICATES as readonly string[]).includes(claim.predicate)
+        ) {
+          const old = await store.entity(workspaceId, claim.object_entity_id);
+          const hits = old
+            ? await store.entitiesByName(workspaceId, correction.value, old.kind)
+            : [];
+          objectEntityId = hits.length === 1 ? (hits[0]?.id ?? null) : null;
+        }
+        await store.editClaimValue(workspaceId, claim.id, correction.value, objectEntityId);
         if (claim.status === "pending")
           await acceptBrainClaim(env, store, workspaceId, claim.id, actor);
         else {
@@ -109,6 +136,8 @@ async function applyCorrection(
             invalidAt: edited.invalid_at,
             supersedes: edited.supersedes,
           });
+          if (claim.entity_id)
+            await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
           await embedClaimText(env, store, edited);
         }
         break;

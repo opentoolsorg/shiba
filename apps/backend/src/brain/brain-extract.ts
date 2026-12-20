@@ -49,6 +49,12 @@ function modelText(response: unknown): string {
     if (record.response && typeof record.response === "object")
       return JSON.stringify(record.response);
     if (typeof record.text === "string") return record.text;
+    // Chat-completion shape, as some Workers AI models answer (see ports/learning/review.ts).
+    const choices = (response as { choices?: unknown }).choices;
+    const choice = Array.isArray(choices)
+      ? (choices[0] as { message?: { content?: unknown } } | undefined)
+      : undefined;
+    if (typeof choice?.message?.content === "string") return choice.message.content;
   }
   return "";
 }
@@ -103,6 +109,8 @@ export async function extractBrainClaims(
     } as never,
   );
   const output = modelText(result);
-  if (!output.trim()) return [];
+  // The prompt always asks for {"claims": [...]}, so no text is a failed call, not "no facts".
+  // Throwing keeps the source's earlier claims and lets the queue retry.
+  if (!output.trim()) throw new Error("Brain extraction returned no text.");
   return parseBrainExtraction(output);
 }

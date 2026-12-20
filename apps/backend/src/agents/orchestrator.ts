@@ -16,6 +16,7 @@ import {
   APPROVAL_STALE_HASH_REFUSAL,
   approvalEventInput,
   approvalExpiryAt,
+  BRAIN_CHAT_TOOL_NAMES,
   COMPUTER_TOOL_NAMES,
   type ContainerBudgetConfig,
   canSpawnSubagentAt,
@@ -2766,6 +2767,9 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
           : [name],
       );
       if (this.selectedChatComputer()) names.push(...COMPUTER_TOOL_NAMES, "screen_run_steps");
+      // The company card in the prompt points at the brain tools, so chat turns get them too.
+      // They are registered only when SHIBA_COMPANY_BRAIN=1; brain_remember still asks first.
+      names.push(...BRAIN_CHAT_TOOL_NAMES);
       return {
         activeTools: [...names, ...(create ? [create] : [])].filter((name) => name in ctx.tools),
         instructions: system,
