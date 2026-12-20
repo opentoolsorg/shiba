@@ -161,6 +161,16 @@ describe("client-owned model keys", () => {
     await expect(
       assertModelRunPreflight(strict, { ...params, initiatorUserId: "member-1" }, snapshot),
     ).resolves.toBeUndefined();
+
+    // An OpenCode Go run with the member's own OpenCode key is the client's.
+    const go = {
+      harness: "opencode",
+      codingModel: "opencode-go/deepseek-v3.2",
+      route: { ...route("opencode-go/deepseek-v3.2"), harness: "opencode" },
+      initiatorUserId: "member-1",
+    };
+    await putUserProviderSecret(strict, "member-1", "opencode", "sk-opencode");
+    await expect(assertModelRunPreflight(strict, go, snapshot)).resolves.toBeUndefined();
   });
 
   it("refuses deployment-paid egress before the provider is called", async () => {
