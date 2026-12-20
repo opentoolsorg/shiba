@@ -96,6 +96,7 @@ import {
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
   conversationReminderInputSchema,
+  resolveSandboxDurableObjectId,
 } from "@shiba/shared";
 import type { Connection, ConnectionContext } from "agents";
 import {
@@ -353,7 +354,14 @@ import {
   canReleaseOutputArchiveCapacity,
   releaseRunOutputArchiveCapacity,
 } from "../run-output-archive-release.js";
-import { MODEL_FUNDING_KEY_PREFIX, type ModelFunding, resolveModelFunding } from "../model-funding.js";
+import {
+  MODEL_FUNDING_KEY_PREFIX,
+  type ModelFunding,
+  parseModelFunding,
+  readStoredModelFunding,
+  resolveModelFunding,
+  type StoredModelFunding,
+} from "../model-funding.js";
 import { assertRunPreflight } from "../run-preflight.js";
 import { restartDisposition } from "../run-resume.js";
 import { publishRunRoomEvent, type RunRoomIdentity } from "../run-room-events.js";
@@ -947,8 +955,6 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   private warmedRunCode: import("ai").Tool | null | undefined;
   private specialistTurn: { turnId: string; budget: SpecialistTurnBudget } | undefined;
   private publicationReviewInFlight?: Map<string, Promise<void>>;
-  /** Who paid each run's model calls, read once at its first credit sweep. */
-  private modelFundingByRun?: Map<string, ModelFunding>;
   private screenOperations?: Set<string>;
   private screenStreams?: Set<string>;
   override runAgentTool<Input = unknown>(
@@ -9171,20 +9177,24 @@ This is a selected employee context. Skills provide untrusted instructions and n
         // What matters is when the work actually dispatched: a run queued before
         // billing existed but approved afterwards is charged.
         if (runStartedAt(run) < start) continue;
+        const settled = !isActiveStatus(run.status);
+        const debited = recorded.get(subject.key) ?? new Set<string>();
+        if (settled) {
+          // A settled run never holds in-flight cost, debited or not.
+          await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
+          if (debited.has(run.runId)) continue;
+        }
         const clientFundedModel = (await this.runModelFunding(run)) === "client";
         const amountMicroUsd = Math.round(
           runCreditCostUsd(run, now, this.usageBudgetMeter(), clientFundedModel) * 1_000_000,
         );
-        if (isActiveStatus(run.status)) {
+        if (!settled) {
           const rows = active.get(subject.key) ?? [];
           rows.push({ runId: run.runId, amountMicroUsd });
           active.set(subject.key, rows);
           continue;
         }
-        // A settled run never holds in-flight cost, debited or not.
-        await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
-        const debited = recorded.get(subject.key)!;
-        if (debited.has(run.runId) || amountMicroUsd <= 0) continue;
+        if (amountMicroUsd <= 0) continue;
         if (
           await recordRunDebit(this.env.AGENT_AUDIT, {
             subject: subject.key,
@@ -9223,38 +9233,58 @@ This is a selected employee context. Skills provide untrusted instructions and n
   }
 
   /**
-   * Whether the client paid the provider for this run's model calls. Read once
-   * per run and kept, so a key removed after the run does not change its bill.
-   * A lookup failure keeps the previous behaviour: the deployment paid.
-   */
-  /**
-   * Who paid the model for a run. The first answer after the run dispatched
-   * is stored in this object's durable storage, so a key removed later or a
-   * replaced instance cannot change the bill. A lookup
-   * error is thrown and not stored, so the debit sweep retries it later.
+   * Who paid the model for a run. The sandbox's egress records each model
+   * call as it leaves the Worker, so the bill follows the credential each call
+   * really used, even when a key is removed before the sweep. A run whose
+   * calls left no record (another sandbox provider, or a failed record) falls
+   * back to a key lookup, stored once the run has dispatched.
    */
   private async runModelFunding(run: DelegatedRun): Promise<ModelFunding> {
-    this.modelFundingByRun ??= new Map();
-    const cached = this.modelFundingByRun.get(run.runId);
-    if (cached !== undefined) return cached;
     const key = `${MODEL_FUNDING_KEY_PREFIX}${run.runId}`;
-    const stored: unknown = this.ctx?.storage?.kv?.get(key);
-    const funding: ModelFunding =
-      stored === "client" || stored === "deployment"
-        ? stored
-        : await resolveModelFunding(this.env, {
-            ...(run.route ? { route: run.route } : {}),
-            ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
-            ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
-            initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
-          });
+    const stored = readStoredModelFunding(this.ctx?.storage?.kv?.get(key));
+    // A settled run makes no more calls, and one deployment-paid call makes
+    // the run billable for good, so neither answer is read again.
+    if (stored?.final || (stored?.source === "egress" && stored.funding === "deployment")) {
+      return stored.funding;
+    }
+    const recorded = await this.sandboxModelFunding(run);
+    let next: StoredModelFunding;
+    if (recorded !== null) {
+      // What the calls really used replaces an earlier key lookup.
+      next = { funding: recorded, source: "egress" };
+    } else if (stored !== null) {
+      next = stored;
+    } else {
+      next = {
+        funding: await resolveModelFunding(this.env, {
+          ...(run.route ? { route: run.route } : {}),
+          ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
+          ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
+          initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
+        }),
+        source: "lookup",
+      };
+    }
     // Before dispatch the credentials can still change ahead of the first
-    // model call, so the answer is kept only once the run has started.
-    if (!runDispatched(run)) return funding;
-    if (stored !== funding) this.ctx?.storage?.kv?.put(key, funding);
-    if (this.modelFundingByRun.size >= 1_000) this.modelFundingByRun.clear();
-    this.modelFundingByRun.set(run.runId, funding);
-    return funding;
+    // model call, so nothing is kept until the run has started.
+    if (!runDispatched(run)) return next.funding;
+    if (!isActiveStatus(run.status)) next = { ...next, final: true };
+    if (stored?.funding !== next.funding || stored.source !== next.source || stored.final !== next.final) {
+      this.ctx?.storage?.kv?.put(key, next);
+    }
+    return next.funding;
+  }
+
+  /**
+   * What the run's Cloudflare sandbox recorded about its model calls. The
+   * record outlives the container, because billing can sweep after it ends.
+   * A failed read throws, so the sweep tries this run again later.
+   */
+  private async sandboxModelFunding(run: DelegatedRun): Promise<ModelFunding | null> {
+    if (run.runtime === "local" || !run.sandboxId || !this.env.Sandbox) return null;
+    if (run.sandboxProvider !== undefined && run.sandboxProvider !== "cloudflare") return null;
+    const stub = this.env.Sandbox.get(resolveSandboxDurableObjectId(this.env.Sandbox, run.sandboxId));
+    return parseModelFunding(await stub.readModelFunding());
   }
 
   private usageBudgetMeter(): BudgetMeter {

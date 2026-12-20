@@ -1,6 +1,9 @@
 import { resolveSandboxDurableObjectId } from "@shiba/shared";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Env } from "../env.js";
+import type { ModelFunding } from "../model-funding.js";
+import { log } from "../obs/log.js";
+import { redactSecrets } from "../security.js";
 import { dispatchOutboundRequest } from "./outbound-dispatch.js";
 import type { Sandbox } from "../adapters/sandbox/cloudflare/durable-object.js";
 
@@ -17,6 +20,15 @@ export class SandboxOutbound extends WorkerEntrypoint<Env, SandboxOutboundProps>
     const id = resolveSandboxDurableObjectId(this.env.Sandbox, this.ctx.props.sandboxId);
     const stub = this.env.Sandbox.get(id) as DurableObjectStub<Sandbox>;
     const config = await stub.getOutboundConfig();
-    return dispatchOutboundRequest(request, this.env, config);
+    // A failed record must not stop the client's model call; billing then
+    // falls back to a key lookup for this run.
+    const recordModelFunding = async (funding: ModelFunding): Promise<void> => {
+      try {
+        await stub.recordModelFunding(funding);
+      } catch (error) {
+        log.error("Model funding record failed", redactSecrets(String(error)));
+      }
+    };
+    return dispatchOutboundRequest(request, this.env, config, recordModelFunding);
   }
 }

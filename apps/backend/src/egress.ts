@@ -22,7 +22,11 @@ import {
   hostedProviderStoppedResponse,
   isHostedProviderAccessStopped,
 } from "./hosted-provider-kill-switch.js";
-import { clientModelKeysOnly, clientModelKeysOnlyResponse } from "./model-funding.js";
+import {
+  clientModelKeysOnly,
+  clientModelKeysOnlyResponse,
+  type ModelFunding,
+} from "./model-funding.js";
 import { log } from "./obs/log.js";
 import { getDecryptedOrgModelKey } from "./org-model-keys-store.js";
 import { sanitizeContainerHeaders, stripCredentialParams } from "./provider-gateway.js";
@@ -74,6 +78,19 @@ export interface OutboundHandlerCtx {
   initiatorUserId?: string;
   /** Frozen AI Gateway BYOK alias from the approved model connection. */
   gatewayByokAlias?: string;
+  /**
+   * Records who pays for one model call, just before it leaves the Worker.
+   * The run is billed from these records, not from a later key lookup.
+   */
+  recordModelFunding?: (funding: ModelFunding) => Promise<void>;
+}
+
+/** Passes one model call's funding to the run's recorder, when there is one. */
+async function reportModelFunding(
+  ctx: OutboundHandlerCtx | string | undefined,
+  funding: ModelFunding,
+): Promise<void> {
+  if (typeof ctx === "object") await ctx.recordModelFunding?.(funding);
 }
 
 function credentialExchangeAllowed(ctx?: OutboundHandlerCtx): boolean {
@@ -243,6 +260,7 @@ async function forwardProvider(
       if (env.AI_GATEWAY_TOKEN)
         headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
       headers.set("cf-aig-byok-alias", gatewayByokAlias);
+      await reportModelFunding(ctx, "deployment");
       return await fetch(target, {
         method: request.method,
         headers,
@@ -264,7 +282,15 @@ async function forwardProvider(
       (host === "api.deepseek.com"
         ? await readProviderSecretForOrg(env, orgId, "opencode", providerCredentialUser(ctx))
         : null);
-    if (secret) return fetchWithUserKey(request, host, kind, secret);
+    if (secret) {
+      // The initiator's own key, or a key a team workspace saved for itself, is
+      // client spend. A key saved under any other org is the operator's.
+      const clientKey =
+        (typeof ctx === "object" && Boolean(ctx.initiatorUserId?.trim())) ||
+        teamWorkspaceFromOrgId(orgId) !== null;
+      await reportModelFunding(ctx, clientKey ? "client" : "deployment");
+      return fetchWithUserKey(request, host, kind, secret);
+    }
     if (typeof ctx === "object" && ctx?.initiatorUserId) {
       return new Response("Connect this provider in Settings → Providers.", { status: 503 });
     }
@@ -332,9 +358,9 @@ async function forwardProvider(
     }
 
     // Only a team workspace's own key is client-owned; anything else here is deployment spend.
-    if (clientModelKeysOnly(env) && !(orgKeyInjected && teamWorkspaceFromOrgId(orgId) !== null)) {
-      return clientModelKeysOnlyResponse();
-    }
+    const teamKey = orgKeyInjected && teamWorkspaceFromOrgId(orgId) !== null;
+    if (clientModelKeysOnly(env) && !teamKey) return clientModelKeysOnlyResponse();
+    await reportModelFunding(ctx, teamKey ? "client" : "deployment");
 
     // The gateway injects its stored BYOK credential if no native auth header was set; preserve body/stream.
     return await fetch(target, {
@@ -980,11 +1006,15 @@ export async function forwardXaiUser(
     return new Response("Invalid xAI destination.", { status: 403 });
   }
   if (!auth) {
-    return forwardXAI(request, env, ctx?.orgId);
+    return forwardXAI(request, env, {
+      ...(ctx?.orgId ? { orgId: ctx.orgId } : {}),
+      ...(ctx?.recordModelFunding ? { recordModelFunding: ctx.recordModelFunding } : {}),
+    });
   }
   target.search = stripCredentialParams(target.search);
   const headers = outboundHeaders(request);
   headers.set("Authorization", `Bearer ${auth.accessToken}`);
+  await reportModelFunding(ctx, "client");
   try {
     return await fetch(target, {
       method: request.method,
