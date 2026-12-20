@@ -6,7 +6,7 @@ Code lives in `apps/backend/src/agent-builder/`. Wire contracts live in `package
 
 ## Flow
 
-1. **Scan** (`POST /api/agent-builder/scan`): collect work events from the last 28 days. Sources are the caller's own runs (routine, child and review runs excluded), turns in the caller's employee threads (`learning_turns`), and company brain claims when the `brain_claims` table exists. `pattern-cluster.ts` groups events by word overlap and keeps groups with 3 or more events across 2 or more weeks. Hours per week are an estimate and always ship with their basis.
+1. **Scan** (`POST /api/agent-builder/scan`): collect work events from the last 28 days. Sources are the caller's own runs (routine, child and review runs excluded), and turns in the caller's employee threads (`learning_turns`). Company brain claims join through the `WorkEventSource` hook once the brain's tables land. `pattern-cluster.ts` groups events by word overlap and keeps groups with 3 or more events across 2 or more weeks. Hours per week are an estimate and always ship with their basis.
 2. **Propose**: for the top 3 open patterns, `proposal-draft.ts` asks the orchestrator model for a job, result and done-when, checked with zod. Tools outside a read-only list are dropped. Without a model or a valid answer, a plain fallback draft is used.
 3. **Map**: `proposal-map.ts` turns a proposal into a `CustomAgentConfig` (`approvalPolicy: "standard"`, no `toolScopes`) and an artifact-workspace routine with a schedule trigger and `enabled: false`. The Automations object validates it with `createAutomation`, exactly like a dashboard routine.
 4. **Replay** (`POST /proposals/:id/test`): pick the 5 newest cases of the pattern and queue each as a dry-run test run through the Automations object's internal `replay-run` path. Every write is refused by the existing dry-run egress check. Each run still mints its own approval. The owner pastes or reviews the output, `replay.ts` compares it with the team's result, and the owner rates each case.
@@ -26,7 +26,7 @@ Grants stop by themselves on a failed, aborted or rejected run (reconciled in `a
 - A proposal never grants authority. Map it only through `proposalToAgent()`. Never set `auto_approve`, `toolScopes` or `enabled: true` from a proposal.
 - `ALWAYS_APPROVE_ACTIONS` in `agent-trust.ts` (money, deletes, new recipients or channels, public posts, sharing, signing, account security, merges, browser and computer actions, delegation) are refused at grant time and again at check time. Do not shorten the list.
 - Never put pattern evidence or brain claim text into agent instructions or a routine prompt. Replay tasks quote case text inside `<case>` as data.
-- The brain reader in `pattern-sources.ts` assumes `brain_claims(id, workspace_id, predicate, object_text, stated_at, status)` from the brain design. Update it when the brain migration lands; until then it returns nothing.
+- Brain claims are not read yet. Add a `WorkEventSource` to `EXTRA_SOURCES` in `builder-routes.ts` when the brain migration lands; it must keep each claim's source access check.
 - The replay `asOf` time is in the task text only. The brain tools do not filter by `asOf` yet.
 - Agent output for a replay case is posted by the owner (`/cases/:id/output`). Reading it from the run's deliverables automatically is pending.
 - Migrations `0104_agent_builder.sql` and `0105_agent_trust.sql` were numbered before the brain PR. Whichever merges second renumbers.

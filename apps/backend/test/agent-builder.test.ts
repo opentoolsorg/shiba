@@ -10,7 +10,7 @@ import { createAutomation } from "../src/automations.js";
 import { BuilderStore } from "../src/agent-builder/builder-store.js";
 import { captureEdit, changedShare, editSummary } from "../src/agent-builder/edit-capture.js";
 import { cadenceOf, findPatterns, type WorkEvent } from "../src/agent-builder/pattern-cluster.js";
-import { brainClaimEvents, runEvents } from "../src/agent-builder/pattern-sources.js";
+import { runEvents } from "../src/agent-builder/pattern-sources.js";
 import { fallbackProposalFields, parseProposalAnswer, templateFor } from "../src/agent-builder/proposal-draft.js";
 import { proposalToAgent } from "../src/agent-builder/proposal-map.js";
 import { allCasesRated, judgeByOverlap, pickReplayCases, replayTask } from "../src/agent-builder/replay.js";
@@ -117,10 +117,6 @@ describe("pattern finding", () => {
     expect(events[0]!.text).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789AB");
   });
 
-  it("reads nothing from the brain before its tables exist", async () => {
-    const { database } = customAgentD1();
-    expect(await brainClaimEvents(database, "self-hosted", 0)).toEqual([]);
-  });
 });
 
 describe("agent proposals", () => {

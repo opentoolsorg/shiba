@@ -32,7 +32,7 @@ import { ownedWorkspaceRuns } from "../team-work-routes.js";
 import { BuilderStore, builderId } from "./builder-store.js";
 import { captureEdit } from "./edit-capture.js";
 import { findPatterns } from "./pattern-cluster.js";
-import { brainClaimEvents, learningTurnEvents, runEvents, runResultText, scanSince } from "./pattern-sources.js";
+import { learningTurnEvents, runEvents, runResultText, scanSince, type WorkEventSource } from "./pattern-sources.js";
 import { draftProposalFields } from "./proposal-draft.js";
 import { proposalToAgent } from "./proposal-map.js";
 import { allCasesRated, judgeReplay, pickReplayCases, replayTask } from "./replay.js";
@@ -64,6 +64,9 @@ async function readBody(request: Request): Promise<unknown> {
   return request.json().catch(() => null);
 }
 
+/** Extra work-event sources, such as the company brain once it lands. Empty for now. */
+const EXTRA_SOURCES: readonly WorkEventSource[] = [];
+
 /** Run a full scan for the caller: collect events, find patterns, draft up to 3 proposals. */
 async function scan(request: Request, env: Env, scope: Scope, store: BuilderStore, now: number) {
   const since = scanSince(now);
@@ -73,8 +76,8 @@ async function scan(request: Request, env: Env, scope: Scope, store: BuilderStor
   const events = [
     ...runEvents(runs, scope.ownerId, since),
     ...(await learningTurnEvents(db, scope.workspaceId, scope.ownerId, since).catch(() => [])),
-    ...(await brainClaimEvents(db, scope.workspaceId, since)),
   ];
+  for (const source of EXTRA_SOURCES) events.push(...(await source(scope.workspaceId, since).catch(() => [])));
   const candidates = findPatterns(events);
   const patterns = [];
   for (const candidate of candidates) {

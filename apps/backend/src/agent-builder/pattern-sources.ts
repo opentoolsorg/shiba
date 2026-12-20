@@ -1,7 +1,7 @@
 /**
  * Work events for pattern finding. Each source keeps its own access rule:
  * runs come from the caller's own orchestrator, learning turns from threads
- * the caller owns, and brain claims only from the caller's workspace.
+ * the caller owns. Other sources, such as the company brain, plug in through WorkEventSource.
  */
 import { AGENT_BUILDER_LIMITS } from "@shiba/shared";
 import { redactContextImportText } from "../owner-memory-ingestion.js";
@@ -58,35 +58,11 @@ export async function learningTurnEvents(db: D1Database, workspaceId: string, ow
 }
 
 /**
- * The company brain's `brain_claims` columns this reader uses, taken from the
- * brain design doc: id, workspace_id, predicate, object_text, stated_at and
- * status. The brain is built on a separate branch; until its migration lands
- * the table is absent and this returns nothing.
+ * A source of work events that lives outside this module, such as the company
+ * brain. The brain is built on a separate branch; its claims join the scan
+ * through this hook once its tables exist in a migration.
  */
-const BRAIN_CLAIM_READ_COLUMNS = "id, predicate, object_text, stated_at";
-const BRAIN_WORK_PREDICATES = ["decision", "deadline", "status", "note", "works_on", "owns"] as const;
-
-export async function brainClaimEvents(db: D1Database, workspaceId: string, since: number): Promise<WorkEvent[]> {
-  const table = await db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'brain_claims'`).first<Row>()
-    .catch(() => null);
-  if (!table) return [];
-  try {
-    const marks = BRAIN_WORK_PREDICATES.map(() => "?").join(",");
-    const rows = await db.prepare(`SELECT ${BRAIN_CLAIM_READ_COLUMNS} FROM brain_claims
-      WHERE workspace_id = ? AND status IN ('current','history') AND predicate IN (${marks}) AND stated_at >= ?
-      ORDER BY stated_at DESC LIMIT 500`).bind(workspaceId, ...BRAIN_WORK_PREDICATES, since).all<Row>();
-    return (rows.results ?? []).map((row) => ({
-      sourceKind: "brain_claim" as const,
-      sourceId: String(row.id),
-      actorId: "workspace",
-      text: redactContextImportText(`${String(row.predicate)}: ${String(row.object_text ?? "")}`).slice(0, 2_000),
-      at: Number(row.stated_at),
-    }));
-  } catch {
-    // A brain schema that differs from the design doc must not break the scan.
-    return [];
-  }
-}
+export type WorkEventSource = (workspaceId: string, since: number) => Promise<WorkEvent[]>;
 
 /** The text a person produced for a run: its newest status or result milestone. */
 export async function runResultText(db: D1Database, runId: string): Promise<string | null> {
