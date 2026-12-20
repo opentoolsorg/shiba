@@ -80,17 +80,29 @@ export interface OutboundHandlerCtx {
   gatewayByokAlias?: string;
   /**
    * Records who pays for one model call, just before it leaves the Worker.
-   * The run is billed from these records, not from a later key lookup.
+   * The run is billed from these records, not from a later key lookup. It
+   * throws when a deployment-paid call could not be recorded.
    */
   recordModelFunding?: (funding: ModelFunding) => Promise<void>;
 }
 
-/** Passes one model call's funding to the run's recorder, when there is one. */
+/**
+ * Passes one model call's funding to the run's recorder, when there is one.
+ * Returns a refusal when the record failed, so an unbilled call never leaves.
+ */
 async function reportModelFunding(
   ctx: OutboundHandlerCtx | string | undefined,
   funding: ModelFunding,
-): Promise<void> {
-  if (typeof ctx === "object") await ctx.recordModelFunding?.(funding);
+): Promise<Response | null> {
+  if (typeof ctx !== "object" || !ctx.recordModelFunding) return null;
+  try {
+    await ctx.recordModelFunding(funding);
+    return null;
+  } catch {
+    return new Response("Could not record who pays for this model call. Try again.", {
+      status: 503,
+    });
+  }
 }
 
 function credentialExchangeAllowed(ctx?: OutboundHandlerCtx): boolean {
@@ -260,7 +272,8 @@ async function forwardProvider(
       if (env.AI_GATEWAY_TOKEN)
         headers.set("cf-aig-authorization", `Bearer ${env.AI_GATEWAY_TOKEN}`);
       headers.set("cf-aig-byok-alias", gatewayByokAlias);
-      await reportModelFunding(ctx, "deployment");
+      const unrecorded = await reportModelFunding(ctx, "deployment");
+      if (unrecorded) return unrecorded;
       return await fetch(target, {
         method: request.method,
         headers,
@@ -288,7 +301,9 @@ async function forwardProvider(
       const clientKey =
         (typeof ctx === "object" && Boolean(ctx.initiatorUserId?.trim())) ||
         teamWorkspaceFromOrgId(orgId) !== null;
-      await reportModelFunding(ctx, clientKey ? "client" : "deployment");
+      if (!clientKey && clientModelKeysOnly(env)) return clientModelKeysOnlyResponse();
+      const unrecorded = await reportModelFunding(ctx, clientKey ? "client" : "deployment");
+      if (unrecorded) return unrecorded;
       return fetchWithUserKey(request, host, kind, secret);
     }
     if (typeof ctx === "object" && ctx?.initiatorUserId) {
@@ -360,7 +375,8 @@ async function forwardProvider(
     // Only a team workspace's own key is client-owned; anything else here is deployment spend.
     const teamKey = orgKeyInjected && teamWorkspaceFromOrgId(orgId) !== null;
     if (clientModelKeysOnly(env) && !teamKey) return clientModelKeysOnlyResponse();
-    await reportModelFunding(ctx, teamKey ? "client" : "deployment");
+    const unrecorded = await reportModelFunding(ctx, teamKey ? "client" : "deployment");
+    if (unrecorded) return unrecorded;
 
     // The gateway injects its stored BYOK credential if no native auth header was set; preserve body/stream.
     return await fetch(target, {
@@ -1014,7 +1030,8 @@ export async function forwardXaiUser(
   target.search = stripCredentialParams(target.search);
   const headers = outboundHeaders(request);
   headers.set("Authorization", `Bearer ${auth.accessToken}`);
-  await reportModelFunding(ctx, "client");
+  const unrecorded = await reportModelFunding(ctx, "client");
+  if (unrecorded) return unrecorded;
   try {
     return await fetch(target, {
       method: request.method,

@@ -20,13 +20,16 @@ export class SandboxOutbound extends WorkerEntrypoint<Env, SandboxOutboundProps>
     const id = resolveSandboxDurableObjectId(this.env.Sandbox, this.ctx.props.sandboxId);
     const stub = this.env.Sandbox.get(id) as DurableObjectStub<Sandbox>;
     const config = await stub.getOutboundConfig();
-    // A failed record must not stop the client's model call; billing then
-    // falls back to a key lookup for this run.
+    // A failed client record does not stop the client's own call: one
+    // deployment record already makes the run billable, and with no record the
+    // run falls back to a key lookup. A failed deployment record stops the
+    // call, because an older client record would leave it unbilled.
     const recordModelFunding = async (funding: ModelFunding): Promise<void> => {
       try {
         await stub.recordModelFunding(funding);
       } catch (error) {
         log.error("Model funding record failed", redactSecrets(String(error)));
+        if (funding === "deployment") throw error;
       }
     };
     return dispatchOutboundRequest(request, this.env, config, recordModelFunding);

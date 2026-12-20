@@ -35,6 +35,8 @@ export const PERSONAL_KEY_KINDS: Readonly<Record<string, UserSecretKind>> = {
   groq: "groq",
   "github-copilot": "copilot",
   opencode: "opencode",
+  // OpenCode Go models reach opencode.ai with the same personal key.
+  "opencode-go": "opencode",
   "kimi-code": "kimi",
   meta: "meta",
   deepseek: "deepseek",
