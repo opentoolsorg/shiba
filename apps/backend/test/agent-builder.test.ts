@@ -10,7 +10,8 @@ import { createAutomation } from "../src/automations.js";
 import { BuilderStore } from "../src/agent-builder/builder-store.js";
 import { captureEdit, changedShare, editSummary } from "../src/agent-builder/edit-capture.js";
 import { cadenceOf, findPatterns, type WorkEvent } from "../src/agent-builder/pattern-cluster.js";
-import { runEvents } from "../src/agent-builder/pattern-sources.js";
+import { brainClaimEvents, brainWorkspaceFor, runEvents } from "../src/agent-builder/pattern-sources.js";
+import type { Env } from "../src/env.js";
 import { fallbackProposalFields, parseProposalAnswer, templateFor } from "../src/agent-builder/proposal-draft.js";
 import { proposalToAgent } from "../src/agent-builder/proposal-map.js";
 import { allCasesRated, judgeByOverlap, pickReplayCases, replayTask } from "../src/agent-builder/replay.js";
@@ -117,6 +118,21 @@ describe("pattern finding", () => {
     expect(events[0]!.text).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789AB");
   });
 
+});
+
+describe("brain claims as work events", () => {
+  it("reads only accepted claims the caller can see", async () => {
+    const { database, sqlite } = customAgentD1();
+    const insert = sqlite.prepare(`INSERT INTO brain_claims (id, workspace_id, subject, predicate, value, source_kind, source_id, source_version,
+      source_scope, source_created_by, stated_at, status, fingerprint, text_hash, created_at) VALUES (?, 'self-hosted', 'Acme', 'status', ?, 'person', ?, 1, ?, ?, ?, ?, ?, 'h', ?)`);
+    insert.run("c1", "weekly report sent", "s1", "workspace", "teammate@example.test", NOW - DAY, "current", "f1", NOW);
+    insert.run("c2", "private note", "s2", "personal", "teammate@example.test", NOW - DAY, "current", "f2", NOW);
+    insert.run("c3", "not reviewed", "s3", "workspace", "teammate@example.test", NOW - DAY, "pending", "f3", NOW);
+    const events = await brainClaimEvents({ AGENT_AUDIT: database } as unknown as Env, "self-hosted", "owner@example.test", NOW - 7 * DAY);
+    expect(events.map((event) => event.sourceId)).toEqual(["c1"]);
+    expect(events[0]).toMatchObject({ sourceKind: "brain_claim", text: "Acme status: weekly report sent" });
+    expect(brainWorkspaceFor("team:ws_abc")).toBe("ws_abc");
+  });
 });
 
 describe("agent proposals", () => {

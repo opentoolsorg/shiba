@@ -1,9 +1,13 @@
 /**
  * Work events for pattern finding. Each source keeps its own access rule:
  * runs come from the caller's own orchestrator, learning turns from threads
- * the caller owns. Other sources, such as the company brain, plug in through WorkEventSource.
+ * the caller owns, and brain claims only when the brain's own source check
+ * lets the caller see them.
  */
 import { AGENT_BUILDER_LIMITS } from "@shiba/shared";
+import { BrainAccess } from "../brain/brain-access.js";
+import type { BrainClaimRow } from "../brain/brain-store.js";
+import type { Env } from "../env.js";
 import { redactContextImportText } from "../owner-memory-ingestion.js";
 import type { WorkEvent } from "./pattern-cluster.js";
 
@@ -57,12 +61,32 @@ export async function learningTurnEvents(db: D1Database, workspaceId: string, ow
   }));
 }
 
+const BRAIN_WORK_PREDICATES = ["decision", "deadline", "status", "note", "works_on", "owns"] as const;
+
+/** Brain workspace ids drop the `team:` prefix that org ids carry. */
+export function brainWorkspaceFor(orgId: string): string {
+  return orgId.startsWith("team:") ? orgId.slice("team:".length) : orgId;
+}
+
 /**
- * A source of work events that lives outside this module, such as the company
- * brain. The brain is built on a separate branch; its claims join the scan
- * through this hook once its tables exist in a migration.
+ * Accepted brain claims the caller may see, as work events. Pending, rejected
+ * and unresolved claims are left out, and every claim passes the brain's own
+ * per-source access check, so a pattern never shows a fact its owner cannot read.
  */
-export type WorkEventSource = (workspaceId: string, since: number) => Promise<WorkEvent[]>;
+export async function brainClaimEvents(env: Env, orgId: string, viewerUserId: string, since: number): Promise<WorkEvent[]> {
+  const marks = BRAIN_WORK_PREDICATES.map(() => "?").join(",");
+  const rows = await env.AGENT_AUDIT.prepare(`SELECT * FROM brain_claims
+    WHERE workspace_id = ? AND status IN ('current','history') AND predicate IN (${marks}) AND stated_at >= ?
+    ORDER BY stated_at DESC LIMIT 500`).bind(brainWorkspaceFor(orgId), ...BRAIN_WORK_PREDICATES, since).all<BrainClaimRow>();
+  const visible = await new BrainAccess(env, viewerUserId).filter(rows.results ?? []);
+  return visible.map((claim) => ({
+    sourceKind: "brain_claim" as const,
+    sourceId: claim.id,
+    actorId: claim.source_created_by,
+    text: redactContextImportText(`${claim.subject} ${claim.predicate}: ${claim.value}`).slice(0, 2_000),
+    at: claim.stated_at,
+  }));
+}
 
 /** The text a person produced for a run: its newest status or result milestone. */
 export async function runResultText(db: D1Database, runId: string): Promise<string | null> {
