@@ -83,8 +83,47 @@ export async function teamModelKeyConfigured(
   return (await getOrgModelKeyStatus(env, team, provider)).configured;
 }
 
-/** Durable-storage key prefix for a run's first funding answer (orchestrator). */
+/** Durable-storage key prefix for a run's funding answer (orchestrator). */
 export const MODEL_FUNDING_KEY_PREFIX = "model-funding:";
+
+/** Sandbox Durable Object key for the funding of the model calls its egress sent. */
+export const SANDBOX_MODEL_FUNDING_KEY = "model-funding:v1";
+
+/**
+ * Folds one model call into a run's funding: one call the deployment paid
+ * makes the whole run's model cost billable.
+ */
+export function mergeModelFunding(
+  previous: ModelFunding | null,
+  next: ModelFunding,
+): ModelFunding {
+  return previous === "deployment" ? "deployment" : next;
+}
+
+/**
+ * The orchestrator's stored answer for one run: from the sandbox's egress
+ * records, or from a key lookup when the calls left no record.
+ */
+export interface StoredModelFunding {
+  funding: ModelFunding;
+  source: "egress" | "lookup";
+  /** Set once the run has settled, so later sweeps do not read the sandbox again. */
+  final?: true;
+}
+
+/** A stored run answer, or null for anything else. */
+export function readStoredModelFunding(value: unknown): StoredModelFunding | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { funding, source } = value as { funding?: unknown; source?: unknown };
+  const parsed = parseModelFunding(funding);
+  if (parsed === null || (source !== "egress" && source !== "lookup")) return null;
+  return { funding: parsed, source, ...((value as { final?: unknown }).final === true ? { final: true } : {}) };
+}
+
+/** A stored funding value, or null for anything else. */
+export function parseModelFunding(value: unknown): ModelFunding | null {
+  return value === "client" || value === "deployment" ? value : null;
+}
 
 /** Harnesses that sign in with the client's own plan subscription. */
 const SUBSCRIPTION_HARNESSES = new Set([

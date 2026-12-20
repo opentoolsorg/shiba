@@ -1,6 +1,8 @@
 import type { DelegatedRun } from "@shiba/shared";
 import { describe, expect, it, vi } from "vitest";
 import { type EgressEnv, forwardOpenAI } from "../src/egress.js";
+import { dispatchOutboundRequest } from "../src/sandbox/outbound-dispatch.js";
+import { defaultOutboundConfig } from "../src/sandbox/outbound-config.js";
 import type { Env } from "../src/env.js";
 import {
   CLIENT_MODEL_KEYS_ONLY_MESSAGE,
@@ -189,6 +191,54 @@ describe("client-owned model keys", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("records who paid each model call as it leaves the Worker", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("ok")));
+    try {
+      const base = env();
+      const keyEnv = { AGENT_AUDIT: base.AGENT_AUDIT, MODEL_CREDENTIAL_KEY: HEX_KEY };
+      await setOrgModelKey(keyEnv, TEAM_ORG, "openai", "sk-team-key");
+      await setOrgModelKey(keyEnv, "self-hosted", "openai", "sk-operator-key");
+      await putUserProviderSecret(base, "member-1", "openai-api", "sk-personal");
+      const egress = {
+        ...base,
+        AI: {
+          gateway: () => ({ getUrl: async () => "https://gateway.example.com/openai" }),
+        } as unknown as EgressEnv["AI"],
+      } as EgressEnv;
+      const call = async (ctx: Record<string, string>) => {
+        const seen: string[] = [];
+        const recordModelFunding = async (funding: string) => {
+          seen.push(funding);
+        };
+        const request = new Request("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+        expect((await forwardOpenAI(request, egress, { ...ctx, recordModelFunding })).status).toBe(200);
+        return seen;
+      };
+      expect(await call({ orgId: TEAM_ORG })).toEqual(["client"]);
+      expect(await call({ orgId: "self-hosted" })).toEqual(["deployment"]);
+      expect(await call({ orgId: TEAM_ORG, gatewayByokAlias: "shared-openai" })).toEqual(["deployment"]);
+      expect(await call({ initiatorUserId: "member-1" })).toEqual(["client"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("records a plan subscription call as the client's, before its handler runs", async () => {
+    const seen: string[] = [];
+    const config = defaultOutboundConfig();
+    config.allowedHosts.push("api.cursor.sh");
+    config.outboundByHost["api.cursor.sh"] = { kind: "named", handler: "cursorSubscription" };
+    await dispatchOutboundRequest(
+      new Request("https://api.cursor.sh/v1/chat", { method: "POST", body: "{}" }),
+      { SHIBA_CURSOR_SUBSCRIPTION: "0" } as EgressEnv,
+      config,
+      async (funding) => {
+        seen.push(funding);
+      },
+    );
+    expect(seen).toEqual(["client"]);
   });
 
   it("charges compute only when the client paid the model", () => {
