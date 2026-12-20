@@ -38,7 +38,7 @@ export function brainPromptSafe(value: string): string {
   );
 }
 
-export function brainId(prefix: "bent" | "bclm" | "bcor"): string {
+export function brainId(prefix: "bent" | "bclm" | "bcor" | "blck" | "bmrg"): string {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return `${prefix}_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }

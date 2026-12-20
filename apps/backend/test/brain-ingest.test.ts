@@ -1,11 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptBrainClaim, stateBrainFact } from "../src/brain/brain-confirm.js";
+import { acceptBrainClaim, pruneBrainVectors, stateBrainFact } from "../src/brain/brain-confirm.js";
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { parseBrainExtractMessage, runBrainExtraction } from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
-import { BrainStore } from "../src/brain/brain-store.js";
+import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
 import { registerBrainMcpTools } from "../src/brain/brain-tool.js";
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
@@ -489,6 +489,39 @@ describe("company brain extraction and reads", () => {
       f.env.AI.run as unknown as { mock: { calls: Array<[string, { text?: string[] }]> } }
     ).mock.calls.filter(([, input]) => Array.isArray(input.text));
     expect(embedCalls).toHaveLength(1);
+  });
+
+  it("rebuilds a vector that cleanup deleted while the fact became live again", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const claim = await stateBrainFact(f.env, store, f.workspaceId, ADA, {
+      subject: "Falcon",
+      subjectKind: "project",
+      predicate: "status",
+      value: "On track",
+    });
+    const vectorId = await brainVectorId(f.workspaceId, claim.text_hash);
+    expect(f.vectors.has(vectorId)).toBe(true);
+    // The fact stops being live, so cleanup takes its vector.
+    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(claim.id);
+    const deleteByIds = vi.mocked(f.env.MEMORY_VECTORS.deleteByIds);
+    deleteByIds.mockImplementationOnce(async (ids: string[]) => {
+      // Someone states the fact again: it is live and its own embedding has run, but its
+      // marker write is still on the way.
+      f.sqlite.prepare("UPDATE brain_claims SET status='current' WHERE id=?").run(claim.id);
+      for (const id of ids) f.vectors.delete(id);
+      return { mutationId: "m", count: ids.length } as never;
+    });
+    const liveClaim = store.liveClaimByTextHash.bind(store);
+    store.liveClaimByTextHash = async (workspaceId, textHash) => {
+      const row = await liveClaim(workspaceId, textHash);
+      // The late marker write lands before cleanup rebuilds.
+      await store.addVector(workspaceId, textHash);
+      return row;
+    };
+    await pruneBrainVectors(f.env, store);
+    expect(f.vectors.has(vectorId)).toBe(true);
+    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(true);
   });
 
   it("only parses brain messages from the shared ingest queue", () => {

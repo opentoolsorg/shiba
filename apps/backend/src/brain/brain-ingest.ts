@@ -25,9 +25,41 @@ import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
-import { extractBrainClaims } from "./brain-extract.js";
+import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
+/** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
+const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
+/** A Slack message holds at most 40,000 characters; this many parts cover it with room to spare. */
+const BRAIN_ROOM_MAX_PARTS = 4;
+
+/**
+ * Split text into parts of at most `size` characters, on line breaks where it can and inside a
+ * line only when one line is longer than `size`. At most `BRAIN_ROOM_MAX_PARTS` parts.
+ */
+export function splitBrainText(text: string, size: number): string[] {
+  const parts: string[] = [];
+  let current = "";
+  for (const line of text.split("\n")) {
+    const pieces: string[] = [];
+    for (let start = 0; start < line.length || start === 0; start += size) {
+      pieces.push(line.slice(start, start + size));
+      if (line.length <= size) break;
+    }
+    for (const piece of pieces) {
+      const joined = current ? `${current}\n${piece}` : piece;
+      if (joined.length <= size) current = joined;
+      else {
+        if (current) parts.push(current);
+        current = piece;
+      }
+    }
+  }
+  if (current) parts.push(current);
+  if (parts.length > BRAIN_ROOM_MAX_PARTS)
+    console.error("brain room text has more parts than one job reads", parts.length);
+  return parts.slice(0, BRAIN_ROOM_MAX_PARTS);
+}
 
 export function companyBrainEnabled(env: unknown): boolean {
   return flag(env, "SHIBA_COMPANY_BRAIN") === "1";
@@ -120,17 +152,10 @@ async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<S
      LEFT JOIN sync_identities si ON si.workspace_id = m.workspace_id AND si.provider = 'slack' AND si.external_user_id = m.source_slack_user_id
      LEFT JOIN collaboration_memberships cm ON cm.tenant_id = m.tenant_id AND cm.workspace_id = m.workspace_id AND cm.room_id = m.room_id AND cm.actor_id = m.sender_actor_id
      WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.deleted_at IS NULL AND m.sender_kind='human'
-       AND m.created_at > ? AND m.created_at <= ?
-     ORDER BY m.created_at, m.message_id LIMIT ?`,
+       AND m.message_id IN (SELECT value FROM json_each(?))
+     ORDER BY m.created_at, m.message_id`,
   )
-    .bind(
-      COLLAB_TENANT_ID,
-      workspaceId,
-      message.sourceId,
-      message.since ?? 0,
-      message.until ?? Date.now(),
-      BRAIN_ROOM_BATCH_MESSAGES,
-    )
+    .bind(COLLAB_TENANT_ID, workspaceId, message.sourceId, JSON.stringify(message.messageIds ?? []))
     .all<{
       body: string;
       created_at: number;
@@ -178,7 +203,14 @@ export async function runBrainExtraction(
       ? await roomSourceText(env, message)
       : await knowledgeSourceText(env, message);
   if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
-  const claims = await extract(env, source.label, source.text);
+  // A room window holds at most one message longer than the budget; read such text in parts,
+  // so nothing past the budget is cut. Files and notes keep one call per version.
+  const claims: BrainExtractedClaim[] = [];
+  const parts =
+    message.sourceKind === "room"
+      ? splitBrainText(source.text, BRAIN_ROOM_PART_CHARS)
+      : [source.text];
+  for (const part of parts) claims.push(...(await extract(env, source.label, part)));
   // Fence again: the model call can outlast an edit, archive or a newer version.
   if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))
     return { ...empty, skipped: "stale" };

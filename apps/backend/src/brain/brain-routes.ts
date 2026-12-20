@@ -22,7 +22,7 @@ import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../req
 import {
   acceptBrainClaim,
   BrainConfirmError,
-  embedClaimText,
+  confirmEditedBrainClaim,
   reconcileBrainGroup,
   stateBrainFact,
 } from "./brain-confirm.js";
@@ -129,16 +129,9 @@ async function applyCorrection(
         if (claim.status === "pending")
           await acceptBrainClaim(env, store, workspaceId, claim.id, actor);
         else {
-          // An edit of a live fact is the person's word: keep its status, mark it confirmed, embed the new text.
-          const edited = (await store.claim(workspaceId, claim.id))!;
-          await store.confirmClaim(workspaceId, claim.id, actor, {
-            status: "current",
-            invalidAt: edited.invalid_at,
-            supersedes: edited.supersedes,
-          });
-          if (claim.entity_id)
-            await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
-          await embedClaimText(env, store, edited);
+          // An edit of a live fact is the person's word: it stays live and is marked confirmed;
+          // its group's freshness and the confirmation land together, then the new text is embedded.
+          await confirmEditedBrainClaim(env, store, workspaceId, claim.id, actor);
         }
         break;
       }

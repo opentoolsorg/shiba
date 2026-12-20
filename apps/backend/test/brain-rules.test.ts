@@ -6,8 +6,9 @@ import {
   type FreshnessClaim,
   reconcileSingleValue,
 } from "../src/brain/brain-freshness.js";
+import { splitBrainText } from "../src/brain/brain-ingest.js";
 import { decideMatch, decideSameEntity, partialNameMatch } from "../src/brain/brain-match.js";
-import { roomWindowEnd } from "../src/brain/brain-rooms.js";
+import { roomWindowSize } from "../src/brain/brain-rooms.js";
 import { brainAliasOf, brainNameKey } from "../src/brain/brain-text.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -255,33 +256,30 @@ describe("brain group reconcile", () => {
 
 describe("brain room windows", () => {
   it("ends a window before the extraction budget is used up", () => {
-    const rows = [1, 2, 3, 4].map((at) => ({ created_at: at, chars: 400 }));
-    expect(roomWindowEnd(rows, 1000)).toBe(2);
+    const rows = [1, 2, 3, 4].map(() => ({ chars: 400 }));
+    expect(roomWindowSize(rows, 1000)).toBe(2);
   });
 
-  it("never splits messages that share a time across two windows", () => {
-    const rows = [
-      { created_at: 1, chars: 100 },
-      { created_at: 2, chars: 300 },
-      { created_at: 2, chars: 300 },
-    ];
-    expect(roomWindowEnd(rows, 700)).toBe(1);
-    expect(roomWindowEnd(rows.slice(1), 300)).toBe(2);
+  it("always takes the first message, even one longer than the budget", () => {
+    expect(roomWindowSize([{ chars: 5000 }, { chars: 10 }], 1000)).toBe(1);
   });
 
-  it("does not split a shared time at the message limit", () => {
-    const rows = [
-      { created_at: 1, chars: 10 },
-      { created_at: 2, chars: 10 },
-      { created_at: 2, chars: 10 },
-    ];
-    expect(roomWindowEnd(rows, 10_000, 2)).toBe(1);
+  it("stops at the message limit", () => {
+    expect(roomWindowSize([{ chars: 1 }, { chars: 1 }, { chars: 1 }], 10_000, 2)).toBe(2);
+  });
+
+  it("splits long text into parts on line breaks, and inside a line only when it must", () => {
+    expect(splitBrainText("aa\nbb\ncc", 5)).toEqual(["aa\nbb", "cc"]);
+    expect(splitBrainText("abcdefghij", 4)).toEqual(["abcd", "efgh", "ij"]);
+    const parts = splitBrainText(`intro\n${"x".repeat(9)}END`, 6);
+    expect(parts.join("")).toBe(`intro${"x".repeat(9)}END`);
+    expect(parts.every((part) => part.length <= 6)).toBe(true);
   });
 });
 
 describe("brain extraction model output", () => {
   const run = (answer: unknown) =>
-    extractBrainClaims({ AI: { run: async () => answer } as never }, "notes", "Ada leads Atlas.");
+    extractBrainClaims({ AI: { run: async () => answer } } as never, "notes", "Ada leads Atlas.");
 
   it("reads the chat-completion shape", async () => {
     const claims = await run({

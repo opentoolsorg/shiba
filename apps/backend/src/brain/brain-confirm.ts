@@ -2,16 +2,15 @@
  * The person step. Extraction only proposes (`pending`). A claim becomes live when a person
  * accepts it or states it: freshness rules run then, and the claim is embedded after the write.
  * Embeddings are keyed by the claim text's hash, so an unchanged text reuses its vector.
+ *
+ * Every status change of one record's predicate group goes through `settleBrainGroup`: it reads
+ * the group, computes all statuses from scratch, and writes them (with the confirmation, if any)
+ * in one batch under the group's lock token. A change that raced another reads again.
  */
 import { BRAIN_LINK_PREDICATES, type BrainPredicate, type BrainStatedFact } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
-import {
-  decideFreshness,
-  type FreshnessClaim,
-  isSingleValuePredicate,
-  reconcileSingleValue,
-} from "./brain-freshness.js";
+import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
 import {
   type BrainClaimRow,
   type BrainStore,
@@ -22,6 +21,8 @@ import {
 } from "./brain-store.js";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
+/** Tries before a group change gives up because others keep changing the same group. */
+const GROUP_ATTEMPTS = 5;
 
 export class BrainConfirmError extends Error {
   constructor(
@@ -33,14 +34,18 @@ export class BrainConfirmError extends Error {
   }
 }
 
-/** Embed after the write. A text hash that already has a vector is reused, not embedded again. */
+/**
+ * Embed after the write. A text hash that already has a vector is reused, not embedded again,
+ * unless `force` is set: cleanup forces it, because a marker can exist for a vector it deleted.
+ */
 export async function embedClaimText(
   env: Env,
   store: BrainStore,
   claim: Pick<BrainClaimRow, "workspace_id" | "text_hash" | "subject" | "predicate" | "value">,
+  options: { force?: boolean } = {},
 ): Promise<void> {
   if (!env.AI || !env.MEMORY_VECTORS) return;
-  if (await store.hasVector(claim.workspace_id, claim.text_hash)) return;
+  if (!options.force && (await store.hasVector(claim.workspace_id, claim.text_hash))) return;
   try {
     const result = (await env.AI.run(EMBEDDING_MODEL, {
       text: [claimSearchText(claim.subject, claim.predicate, claim.value)],
@@ -66,9 +71,9 @@ export async function embedClaimText(
 
 /**
  * Remove vectors no live claim uses. Best effort; reads never trust a vector without its D1 row.
- * A fact can become live again while this runs (someone accepts or states it), so each marker
- * goes only while it is still unused, and a text that is live again after the delete is embedded
- * again.
+ * A fact can become live again while this runs (someone accepts or states it), and its own
+ * embedding can write the marker after this delete. So each marker goes only while it is still
+ * unused, and every text that is live after the delete is embedded again, marker or not.
  */
 export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<void> {
   if (!env.MEMORY_VECTORS) return;
@@ -81,16 +86,92 @@ export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<vo
   );
   for (const row of removed) {
     const live = await store.liveClaimByTextHash(row.workspace_id, row.text_hash);
-    if (!live) continue;
-    await store.removeVectors([row]);
-    await embedClaimText(env, store, live);
+    if (live) await embedClaimText(env, store, live, { force: true });
   }
+}
+
+type GroupClaim = Parameters<typeof reconcileSingleValue>[0][number];
+
+function groupClaim(row: BrainClaimRow): GroupClaim {
+  return {
+    id: row.id,
+    predicate: row.predicate,
+    value: row.value,
+    statedAt: row.stated_at,
+    sourceKind: row.source_kind,
+    sourceId: row.source_id,
+    status: row.status,
+    invalidAt: row.invalid_at,
+  };
+}
+
+/**
+ * Recompute one group's statuses and write them in one batch under the group lock. With
+ * `confirm`, the claim must still have the status the caller expects (`pending` to accept,
+ * `live` to confirm an edited live fact); it is confirmed in the same batch, with the status
+ * the recompute gives it. Returns `changed` when that claim changed under us; nothing is
+ * written then.
+ */
+async function settleBrainGroup(
+  store: BrainStore,
+  workspaceId: string,
+  entityId: string,
+  predicate: BrainPredicate,
+  confirm?: { claimId: string; actorUserId: string; from: "pending" | "live" },
+): Promise<"applied" | "changed"> {
+  const from = confirm?.from === "pending" ? ["pending"] : ["current", "conflict"];
+  for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
+    const token = await store.groupToken(workspaceId, entityId, predicate);
+    const claims = (await store.liveClaims(workspaceId, entityId, predicate)).map(groupClaim);
+    let incoming: GroupClaim | null = null;
+    if (confirm) {
+      const row = await store.claim(workspaceId, confirm.claimId);
+      if (!row || !from.includes(row.status)) return "changed";
+      incoming = claims.find((claim) => claim.id === row.id) ?? null;
+      if (!incoming) {
+        // A pending claim joins the group as if live; the recompute decides its status.
+        incoming = { ...groupClaim(row), status: "current", invalidAt: null };
+        claims.push(incoming);
+      }
+    }
+    const changes = reconcileSingleValue(claims);
+    const own = incoming ? changes.find((change) => change.id === incoming.id) : undefined;
+    const others = changes.filter((change) => change.id !== incoming?.id);
+    let confirmStep: Parameters<BrainStore["commitGroup"]>[5] = null;
+    if (confirm && incoming) {
+      const status = own?.status ?? (incoming.status === "conflict" ? "conflict" : "current");
+      // The newest older value this claim replaces, if it ends up current.
+      const replaced = others
+        .filter((change) => change.status === "history")
+        .map((change) => claims.find((claim) => claim.id === change.id)!)
+        .filter((claim) => claim.statedAt <= incoming.statedAt)
+        .sort((a, b) => b.statedAt - a.statedAt)[0];
+      confirmStep = {
+        claimId: confirm.claimId,
+        actorUserId: confirm.actorUserId,
+        status,
+        invalidAt: own ? own.invalidAt : null,
+        supersedes: status === "current" ? (replaced?.id ?? null) : null,
+        from,
+      };
+    }
+    const outcome = await store.commitGroup(
+      workspaceId,
+      entityId,
+      predicate,
+      token,
+      others,
+      confirmStep,
+    );
+    if (outcome !== "locked") return outcome;
+  }
+  throw new BrainConfirmError("Someone else is changing this record. Try again.", 409);
 }
 
 /**
  * Recompute one entity's live statuses for one single-value predicate. Every path that changes
- * those claims (accept, dismiss, merge, edit) ends here, so two changes at the same time still
- * end in one current value: the last reconcile sees both writes.
+ * those claims (accept, dismiss, merge, edit) ends here or in an accept, and each write runs
+ * under the group lock, so the last change to commit has read every earlier one.
  */
 export async function reconcileBrainGroup(
   store: BrainStore,
@@ -99,24 +180,39 @@ export async function reconcileBrainGroup(
   predicate: BrainPredicate,
 ): Promise<void> {
   if (!isSingleValuePredicate(predicate)) return;
-  const live = await store.liveClaims(workspaceId, entityId, predicate);
-  const changes = reconcileSingleValue(
-    live.map((row) => ({
-      id: row.id,
-      predicate: row.predicate,
-      value: row.value,
-      statedAt: row.stated_at,
-      sourceKind: row.source_kind,
-      sourceId: row.source_id,
-      status: row.status,
-      invalidAt: row.invalid_at,
-    })),
-  );
-  for (const change of changes)
-    await store.updateClaimStatus(change.id, change.status, change.invalidAt);
+  await settleBrainGroup(store, workspaceId, entityId, predicate);
 }
 
-/** Accept one pending claim: run freshness against live claims, mark it confirmed, embed it. */
+/**
+ * Confirm a live fact a person just edited: keep it live, give it the status its group now
+ * gives it, and embed the new text. Freshness and the confirmation land in one batch.
+ */
+export async function confirmEditedBrainClaim(
+  env: Env,
+  store: BrainStore,
+  workspaceId: string,
+  claimId: string,
+  actorUserId: string,
+): Promise<BrainClaimRow> {
+  const claim = await store.claim(workspaceId, claimId);
+  if (!claim?.entity_id) throw new BrainConfirmError("Fact not found.", 404);
+  const outcome = await settleBrainGroup(store, workspaceId, claim.entity_id, claim.predicate, {
+    claimId,
+    actorUserId,
+    from: "live",
+  });
+  if (outcome === "changed")
+    throw new BrainConfirmError("This fact changed. Reload and try again.", 409);
+  const confirmed = await store.claim(workspaceId, claimId);
+  if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
+  await embedClaimText(env, store, confirmed);
+  return confirmed;
+}
+
+/**
+ * Accept one pending claim: freshness against the live claims and the confirmation land in one
+ * batch, then the claim is embedded. Nothing changes when the batch cannot apply.
+ */
 export async function acceptBrainClaim(
   env: Env,
   store: BrainStore,
@@ -129,32 +225,13 @@ export async function acceptBrainClaim(
     throw new BrainConfirmError("Only a pending fact can be accepted.", 409);
   if (!claim.entity_id)
     throw new BrainConfirmError("Pick the record this fact belongs to first.", 409);
-  const live = await store.liveClaims(workspaceId, claim.entity_id, claim.predicate);
-  const existing: FreshnessClaim[] = live
-    .filter((row) => row.id !== claim.id)
-    .map((row) => ({
-      id: row.id,
-      predicate: row.predicate,
-      value: row.value,
-      statedAt: row.stated_at,
-      sourceKind: row.source_kind,
-      sourceId: row.source_id,
-      status: row.status,
-    }));
-  const decision = decideFreshness(
-    {
-      predicate: claim.predicate,
-      value: claim.value,
-      statedAt: claim.stated_at,
-      sourceKind: claim.source_kind,
-      sourceId: claim.source_id,
-    },
-    existing,
-  );
-  for (const update of decision.updates)
-    await store.updateClaimStatus(update.id, update.status, update.invalidAt);
-  await store.confirmClaim(workspaceId, claim.id, actorUserId, decision);
-  await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
+  const outcome = await settleBrainGroup(store, workspaceId, claim.entity_id, claim.predicate, {
+    claimId,
+    actorUserId,
+    from: "pending",
+  });
+  if (outcome === "changed")
+    throw new BrainConfirmError("Only a pending fact can be accepted.", 409);
   const confirmed = await store.claim(workspaceId, claim.id);
   if (!confirmed) throw new BrainConfirmError("Fact not found.", 404);
   if (confirmed.status !== "history") await embedClaimText(env, store, confirmed);

@@ -1,7 +1,9 @@
 /**
- * `brain.rooms` scheduled job: for each synced Slack or Teams room, queue one brain
- * extraction job for the human messages that arrived since the last read. The cursor
- * (`brain_source_cursors`) only moves after the job is queued or has run.
+ * `brain.rooms` scheduled job: for each synced Slack or Teams room, queue one brain extraction
+ * job for human messages the brain has not read yet. Reads go by message id, not by time:
+ * a Slack retry can store an older message after newer ones, so each visit looks back a day
+ * from the newest message read and skips only the ids already queued (`brain_room_reads`).
+ * The ids are recorded only after the job is queued or has run.
  */
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import type { Env } from "../env.js";
@@ -16,22 +18,26 @@ import {
 import { BrainStore } from "./brain-store.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
-/** Leave the newest minute alone so messages with the same timestamp land in one window. */
+/** Leave the newest minute alone, so a message edited right after it was sent is read once. */
 export const BRAIN_ROOM_SETTLE_MS = 60_000;
+/**
+ * How far back each visit looks for messages that arrived late. Slack retries a failed event
+ * for about an hour; a message that arrives more than a day after its own time is not read.
+ */
+export const BRAIN_ROOM_LATE_MS = 24 * 60 * 60 * 1000;
 /** Room for the date and author name the extraction text puts before each message. */
 const LINE_OVERHEAD_CHARS = 80;
 
 /**
- * The last message time a window can take within the extraction budget. Messages that share a
- * time stay in one window, because the cursor is a time: if the budget would split them, the
- * window ends before them (or, when they are the first messages, takes them all). The same holds
- * at the message limit: callers pass one row more than the limit, so a split there shows.
+ * How many of these messages (oldest first) one job takes: as many as fit the extraction
+ * budget, and always the first one. A first message longer than the budget goes alone, and the
+ * job reads it in parts, so no text is cut.
  */
-export function roomWindowEnd(
-  rows: Array<{ created_at: number; chars: number }>,
+export function roomWindowSize(
+  rows: Array<{ chars: number }>,
   budgetChars: number,
   maxRows = BRAIN_ROOM_BATCH_MESSAGES,
-): number | undefined {
+): number {
   let budget = budgetChars;
   let fitted = 0;
   for (const row of rows) {
@@ -40,23 +46,15 @@ export function roomWindowEnd(
     budget -= cost;
     fitted += 1;
   }
-  if (!fitted) return undefined;
-  const end = rows[fitted - 1]!.created_at;
-  if (fitted === rows.length || rows[fitted]!.created_at !== end) return end;
-  const earlier = rows
-    .slice(0, fitted)
-    .filter((row) => row.created_at < end)
-    .at(-1);
-  return earlier ? earlier.created_at : end;
+  return fitted;
 }
 
 export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number> {
   if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return 0;
   const store = new BrainStore(env.AGENT_AUDIT, () => now);
-  // Only rooms whose backfill is done: backfill writes older messages after newer ones, and the
-  // cursor is a message time, so it would skip them. A room that finishes backfill starts from
-  // its first message. The least recently read rooms go first, so quiet rooms cannot fill
-  // every tick.
+  // Only rooms whose backfill is done: backfill brings in a room's whole history, older than the
+  // look-back, so a room that finishes backfill starts from its first message. The least
+  // recently visited rooms go first, so quiet rooms cannot fill every tick.
   const links = await env.AGENT_AUDIT.prepare(
     `SELECT l.workspace_id, l.room_id FROM sync_channel_links l
      LEFT JOIN brain_source_cursors c ON c.room_id = l.room_id
@@ -69,30 +67,33 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
   let queued = 0;
   for (const link of links.results) {
     const workspaceId = brainWorkspaceForCollaboration(link.workspace_id);
-    const since = await store.roomCursor(workspaceId, link.room_id);
-    const settled = now - BRAIN_ROOM_SETTLE_MS;
-    const window = await env.AGENT_AUDIT.prepare(
-      `SELECT created_at, length(body) AS chars FROM collaboration_messages
-       WHERE tenant_id=? AND workspace_id=? AND room_id=? AND deleted_at IS NULL AND sender_kind='human'
-         AND created_at > ? AND created_at <= ?
-       ORDER BY created_at LIMIT ?`,
+    const newestRead = await store.roomCursor(workspaceId, link.room_id);
+    const unread = await env.AGENT_AUDIT.prepare(
+      `SELECT m.message_id, m.created_at, length(m.body) AS chars FROM collaboration_messages m
+       WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.deleted_at IS NULL AND m.sender_kind='human'
+         AND m.created_at > ? AND m.created_at <= ?
+         AND NOT EXISTS (SELECT 1 FROM brain_room_reads r
+           WHERE r.workspace_id=? AND r.room_id=? AND r.message_id=m.message_id)
+       ORDER BY m.created_at, m.message_id LIMIT ?`,
     )
       .bind(
         COLLAB_TENANT_ID,
         link.workspace_id,
         link.room_id,
-        since,
-        settled,
-        // One extra row shows whether the last message's time continues past the batch.
-        BRAIN_ROOM_BATCH_MESSAGES + 1,
+        Math.max(0, newestRead - BRAIN_ROOM_LATE_MS),
+        now - BRAIN_ROOM_SETTLE_MS,
+        workspaceId,
+        link.room_id,
+        BRAIN_ROOM_BATCH_MESSAGES,
       )
-      .all<{ created_at: number; chars: number }>();
-    // Stop the window where the extraction text would be cut, so no message is skipped: the
-    // cursor moves only past messages the model reads. A window always takes its first message.
-    const until = roomWindowEnd(window.results, BRAIN_EXTRACT_MAX_INPUT_CHARS);
-    if (until === undefined) {
+      .all<{ message_id: string; created_at: number; chars: number }>();
+    const window = unread.results.slice(
+      0,
+      roomWindowSize(unread.results, BRAIN_EXTRACT_MAX_INPUT_CHARS),
+    );
+    if (!window.length) {
       // Nothing new: note the visit so this room goes to the back of the queue.
-      await store.setRoomCursor(workspaceId, link.room_id, since);
+      await store.markRoomRead(workspaceId, link.room_id, [], BRAIN_ROOM_LATE_MS);
       continue;
     }
     const message = {
@@ -100,9 +101,8 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
       workspaceId,
       sourceKind: "room" as const,
       sourceId: link.room_id,
-      version: until,
-      since,
-      until,
+      version: Math.max(1, ...window.map((row) => row.created_at)),
+      messageIds: window.map((row) => row.message_id),
     };
     try {
       if (env.INGEST_QUEUE) await enqueue("INGEST_QUEUE", message, env);
@@ -114,7 +114,7 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
       );
       continue;
     }
-    await store.setRoomCursor(workspaceId, link.room_id, until);
+    await store.markRoomRead(workspaceId, link.room_id, window, BRAIN_ROOM_LATE_MS);
     queued += 1;
   }
   return queued;

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { reconcileBrainGroup } from "../src/brain/brain-confirm.js";
+import { acceptBrainClaim, reconcileBrainGroup } from "../src/brain/brain-confirm.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { BrainReader } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
@@ -104,6 +104,86 @@ async function fixture() {
     return { status: response!.status, body: (await response!.json()) as Record<string, any> };
   };
   return { env, sqlite, workspaceId, call, replies, objects };
+}
+
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+/** A synced Slack room whose backfill is done, with Ada as a member. */
+async function syncedRoom(f: Fixture) {
+  const scope: CollaborationScope = {
+    tenantId: "self-hosted",
+    workspaceId: f.workspaceId,
+    userId: ADA,
+  };
+  const roomId = `room_${"c".repeat(24)}`;
+  await createCollaborationRoom(f.env, scope, {
+    roomId,
+    title: "#ops",
+    visibility: "private",
+    createdAt: 1,
+  });
+  await addCollaborationMember(f.env, scope, roomId, {
+    userId: ADA,
+    actorId: humanActorId(ADA),
+    displayName: ADA,
+    kind: "human",
+    createdAt: 2,
+  });
+  f.sqlite
+    .prepare(`INSERT INTO sync_connections (connection_id,tenant_id,workspace_id,provider,external_workspace_id,status,connected_by_user_id,connected_at,updated_at)
+    VALUES ('conn1','self-hosted',?,'slack','T1','connected',?,1,1)`)
+    .run(f.workspaceId, ADA);
+  f.sqlite
+    .prepare(`INSERT INTO sync_channel_links (link_id,tenant_id,workspace_id,provider,connection_id,external_channel_id,room_id,state,created_by_user_id,created_at,updated_at)
+    VALUES ('link1','self-hosted',?,'slack','conn1','C1',?,'syncing',?,1,1)`)
+    .run(f.workspaceId, roomId, ADA);
+  const post =
+    f.sqlite.prepare(`INSERT INTO collaboration_messages (tenant_id,workspace_id,room_id,message_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
+    VALUES ('self-hosted',?,?,?,?,?,'human',?,?)`);
+  const say = (messageId: string, body: string, createdAt: number) =>
+    post.run(f.workspaceId, roomId, messageId, ADA, humanActorId(ADA), body, createdAt);
+  /** Every message text the extraction model was shown. */
+  const prompts = () =>
+    vi
+      .mocked(f.env.AI.run)
+      .mock.calls.map(([, input]) => JSON.stringify(input))
+      .filter((text) => text.includes("messages"));
+  return { roomId, say, prompts };
+}
+
+/** Two pending status claims for one project, from two people, an hour apart. */
+async function twoPendingStatuses(f: Fixture) {
+  const store = new BrainStore(f.env.AGENT_AUDIT);
+  const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+  const pending = async (value: string, sourceId: string, statedAt: number) =>
+    store.insertClaim({
+      workspaceId: f.workspaceId,
+      entityId: entity,
+      subject: "Falcon",
+      predicate: "status",
+      value,
+      objectEntityId: null,
+      sourceKind: "person",
+      sourceId,
+      sourceVersion: 1,
+      sourceScope: "workspace",
+      sourceCreatedBy: sourceId,
+      statedAt,
+      invalidAt: null,
+      status: "pending",
+      supersedes: null,
+      fingerprint: `fp-${value}`,
+      textHash: `th-${value}`,
+      confirmedBy: null,
+      confirmedAt: null,
+    });
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const a = await pending("On track", ADA, 10 * DAY_MS);
+  const b = await pending("Blocked", BEN, 10 * DAY_MS + 60 * 60 * 1000);
+  const status = (id: string) =>
+    (f.sqlite.prepare("SELECT status FROM brain_claims WHERE id=?").get(id) as { status: string })
+      .status;
+  return { store, entity, a, b, status };
 }
 
 describe("company brain routes", () => {
@@ -373,6 +453,114 @@ describe("company brain routes", () => {
       { value: "Blocked", status: "current" },
       { value: "On track", status: "history" },
     ]);
+  });
+
+  it("reads a room message that arrives late with an older time", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say("m1", "Falcon ships on Friday.", now - 5 * 60_000);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    // A Slack retry stores the message with its own, older time, after the newer one was read.
+    room.say("m0", "Globex renewed for two years.", now - 30 * 60_000);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(room.prompts().some((text) => text.includes("Globex renewed"))).toBe(true);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+  });
+
+  it("reads every message when more than one window shares one stored time", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    const at = now - 5 * 60_000;
+    for (let index = 0; index < 205; index += 1)
+      room.say(`m${String(index).padStart(3, "0")}`, `note ${index} done`, at);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(await tickBrainRooms(f.env, now)).toBe(0);
+    const text = room.prompts().join("\n");
+    for (let index = 0; index < 205; index += 1) expect(text).toContain(`note ${index} done`);
+  });
+
+  it("reads a room message longer than the budget in parts, to its last line", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say(
+      "m1",
+      `${"Falcon status line. ".repeat(1500)}\nFINAL: Falcon is paused.`,
+      now - 5 * 60_000,
+    );
+    room.say("m2", "Globex wants weekly reports.", now - 4 * 60_000);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    const first = room.prompts();
+    expect(first.length).toBeGreaterThan(1);
+    expect(first.some((text) => text.includes("FINAL: Falcon is paused."))).toBe(true);
+    // The short message after it gets its own window, so it is read too.
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(room.prompts().some((text) => text.includes("Globex wants weekly reports."))).toBe(true);
+  });
+
+  it("ends two acceptances at the same time in the state either order gives", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    const commit = g.store.commitGroup.bind(g.store);
+    let raced = false;
+    g.store.commitGroup = async (...args) => {
+      if (!raced) {
+        raced = true;
+        // B is accepted after A read the group and before A writes.
+        await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+      }
+      return commit(...args);
+    };
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    // Two values from two people an hour apart disagree; neither may stay current alone.
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
+  it("changes nothing when the fact being accepted is dismissed at the same time", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    f.sqlite.prepare("UPDATE brain_claims SET source_id=? WHERE id=?").run(ADA, g.b);
+    expect(g.status(g.a)).toBe("current");
+    const commit = g.store.commitGroup.bind(g.store);
+    let raced = false;
+    g.store.commitGroup = async (...args) => {
+      if (!raced) {
+        raced = true;
+        await g.store.dismissClaim(f.workspaceId, g.b, BEN);
+      }
+      return commit(...args);
+    };
+    await expect(acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, ADA)).rejects.toMatchObject({
+      status: 409,
+    });
+    // The newer value never landed, so the older one is still current.
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["current", "rejected"]);
+  });
+
+  it("moves nothing when the same merge runs again after the first one", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const from = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const into = await store.createEntity(f.workspaceId, "project", "Project Falcon");
+    expect(await store.mergeEntities(f.workspaceId, from, into)).toBe(true);
+    // A row that reached the merged record after the first merge, e.g. from a request that
+    // resolved it just before.
+    f.sqlite
+      .prepare(`INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,created_at)
+        VALUES ('late',?,?,'Falcon','note','Late note','person',?,1,'workspace',?,1,'pending','fp-late','th-late',1)`)
+      .run(f.workspaceId, from, ADA, ADA);
+    const before = f.sqlite.prepare("SELECT updated_at FROM brain_entities WHERE id=?").get(into);
+    expect(await store.mergeEntities(f.workspaceId, from, into)).toBe(false);
+    expect(f.sqlite.prepare("SELECT entity_id FROM brain_claims WHERE id='late'").get()).toEqual({
+      entity_id: from,
+    });
+    expect(f.sqlite.prepare("SELECT updated_at FROM brain_entities WHERE id=?").get(into)).toEqual(
+      before,
+    );
   });
 
   it("makes the other value current when one side of a conflict is dismissed", async () => {

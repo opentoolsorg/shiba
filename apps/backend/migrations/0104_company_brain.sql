@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS brain_entities (
   shiba_user_id TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','merged','archived')),
   merged_into TEXT,
+  -- Set by the merge batch that merged this record; the batch's later statements run only under it.
+  merge_token TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -94,13 +96,39 @@ CREATE VIRTUAL TABLE IF NOT EXISTS brain_claims_fts USING fts5(
   text
 );
 
--- Last room message the brain has read, per synced room.
+-- Newest room message time the brain has read, per synced room. updated_at orders the rooms,
+-- so the least recently visited room goes first.
 CREATE TABLE IF NOT EXISTS brain_source_cursors (
   workspace_id TEXT NOT NULL,
   room_id TEXT NOT NULL,
   last_message_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (workspace_id, room_id)
+);
+
+-- Room messages the brain has queued, by id. A message that arrives late (a Slack retry keeps
+-- its original time) is still read, because the job looks back a day and skips only these ids.
+-- Rows older than that look-back are removed.
+CREATE TABLE IF NOT EXISTS brain_room_reads (
+  workspace_id TEXT NOT NULL,
+  room_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (workspace_id, room_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS brain_room_reads_age ON brain_room_reads(workspace_id, room_id, created_at);
+
+-- One row per record and predicate. Every change to the statuses of that group runs in one
+-- batch whose first statement swaps this token from the value the change read; the other
+-- statements run only under the new token. A change that read an old token writes nothing
+-- and reads again.
+CREATE TABLE IF NOT EXISTS brain_group_locks (
+  workspace_id TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  predicate TEXT NOT NULL,
+  token TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (workspace_id, entity_id, predicate)
 );
 
 -- Human fixes. Matching reads these so a split or merge sticks.

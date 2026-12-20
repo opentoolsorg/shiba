@@ -96,9 +96,8 @@ export const brainExtractMessageSchema = z
     sourceKind: brainExtractSourceKindSchema,
     sourceId: z.string().min(1).max(200),
     version: z.number().int().positive(),
-    /** Rooms only: message window the job reads, oldest first. */
-    since: z.number().int().nonnegative().optional(),
-    until: z.number().int().nonnegative().optional(),
+    /** Rooms only: the ids of the messages the job reads. */
+    messageIds: z.array(z.string().min(1).max(200)).min(1).max(200).optional(),
   })
   .strict();
 export type BrainExtractMessage = z.infer<typeof brainExtractMessageSchema>;

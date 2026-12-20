@@ -328,31 +328,98 @@ export class BrainStore {
     ]);
   }
 
-  /** Mark a claim as accepted or stated by a person, with the status its freshness decision gave. */
-  async confirmClaim(
+  /** The group's current lock token, or null before its first change. */
+  async groupToken(
     workspaceId: string,
-    claimId: string,
-    actorUserId: string,
-    decision: {
+    entityId: string,
+    predicate: BrainPredicate,
+  ): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        "SELECT token FROM brain_group_locks WHERE workspace_id=? AND entity_id=? AND predicate=?",
+      )
+      .bind(workspaceId, entityId, predicate)
+      .first<{ token: string }>();
+    return row?.token ?? null;
+  }
+
+  /**
+   * Write one group's status changes, and optionally confirm one claim, in one batch (one
+   * transaction). The first statement swaps the group token from `expected` to a new one; every
+   * later statement runs only under the new token, and, with `confirm`, only while that claim
+   * still has one of the statuses the caller read. So the writes land together or not at all.
+   * - `locked`: another change committed after the read; nothing was written. Read again.
+   * - `changed`: the claim to confirm changed status since the read; nothing was written.
+   * - `applied`: all writes landed.
+   */
+  async commitGroup(
+    workspaceId: string,
+    entityId: string,
+    predicate: BrainPredicate,
+    expected: string | null,
+    changes: Array<{
+      id: string;
+      status: "current" | "history" | "conflict";
+      invalidAt: number | null;
+    }>,
+    confirm: {
+      claimId: string;
+      actorUserId: string;
       status: "current" | "history" | "conflict";
       invalidAt: number | null;
       supersedes: string | null;
-    },
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=? WHERE workspace_id=? AND id=?`,
-      )
-      .bind(
-        decision.status,
-        decision.invalidAt,
-        decision.supersedes,
-        actorUserId,
-        this.now(),
-        workspaceId,
-        claimId,
-      )
-      .run();
+      from: readonly string[];
+    } | null,
+  ): Promise<"locked" | "changed" | "applied"> {
+    const token = brainId("blck");
+    const now = this.now();
+    const held =
+      "EXISTS (SELECT 1 FROM brain_group_locks k WHERE k.workspace_id=? AND k.entity_id=? AND k.predicate=? AND k.token=?)";
+    const heldArgs = [workspaceId, entityId, predicate, token];
+    const fromJson = JSON.stringify(confirm?.from ?? []);
+    const still = confirm
+      ? " AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.status IN (SELECT value FROM json_each(?)))"
+      : "";
+    const stillArgs = confirm ? [workspaceId, confirm.claimId, fromJson] : [];
+    const statements = [
+      this.db
+        .prepare(
+          `INSERT INTO brain_group_locks (workspace_id,entity_id,predicate,token,updated_at) VALUES (?,?,?,?,?)
+           ON CONFLICT(workspace_id,entity_id,predicate) DO UPDATE SET token=excluded.token, updated_at=excluded.updated_at
+           WHERE brain_group_locks.token IS ?`,
+        )
+        .bind(workspaceId, entityId, predicate, token, now, expected),
+      ...changes.map((change) =>
+        this.db
+          .prepare(
+            `UPDATE brain_claims SET status=?, invalid_at=? WHERE workspace_id=? AND id=? AND ${held}${still}`,
+          )
+          .bind(change.status, change.invalidAt, workspaceId, change.id, ...heldArgs, ...stillArgs),
+      ),
+    ];
+    if (confirm)
+      statements.push(
+        this.db
+          .prepare(
+            `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?
+             WHERE workspace_id=? AND id=? AND status IN (SELECT value FROM json_each(?)) AND ${held}`,
+          )
+          .bind(
+            confirm.status,
+            confirm.invalidAt,
+            confirm.supersedes,
+            confirm.actorUserId,
+            now,
+            workspaceId,
+            confirm.claimId,
+            fromJson,
+            ...heldArgs,
+          ),
+      );
+    const results = await this.db.batch(statements);
+    if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
+    if (confirm && !((results.at(-1)?.meta?.changes ?? 0) > 0)) return "changed";
+    return "applied";
   }
 
   async hasVector(workspaceId: string, textHash: string): Promise<boolean> {
@@ -384,15 +451,6 @@ export class BrainStore {
       .bind(limit)
       .all<{ workspace_id: string; text_hash: string }>();
     return rows.results;
-  }
-
-  async removeVectors(rows: Array<{ workspace_id: string; text_hash: string }>): Promise<void> {
-    for (const row of rows) {
-      await this.db
-        .prepare("DELETE FROM brain_vectors WHERE workspace_id=? AND text_hash=?")
-        .bind(row.workspace_id, row.text_hash)
-        .run();
-    }
   }
 
   /** Remove the marker only while no live claim uses the text. Returns true when it was removed. */
@@ -465,17 +523,6 @@ export class BrainStore {
         .bind(id, claim.workspaceId, claimSearchText(claim.subject, claim.predicate, claim.value)),
     ]);
     return id;
-  }
-
-  async updateClaimStatus(
-    id: string,
-    status: "history" | "conflict" | "current",
-    invalidAt: number | null,
-  ): Promise<void> {
-    await this.db
-      .prepare("UPDATE brain_claims SET status=?, invalid_at=? WHERE id=?")
-      .bind(status, invalidAt, id)
-      .run();
   }
 
   async claim(workspaceId: string, id: string): Promise<BrainClaimRow | null> {
@@ -584,43 +631,46 @@ export class BrainStore {
 
   /**
    * Human merge: aliases and claims move to the surviving entity; the merged one keeps a pointer.
-   * One batch (one transaction). The first statement marks `from` merged only while both records
-   * are still active; every later statement runs only if that mark holds. So of two opposing
-   * merges (A into B, B into A) only the first applies, and a stale merge moves nothing.
+   * One batch (one transaction). The first statement marks `from` merged, with this batch's own
+   * token, only while both records are still active; every later statement runs only under that
+   * token. So of two opposing merges (A into B, B into A) only the first applies, and a repeated
+   * or stale merge of A into B moves nothing, not even rows added to A after the first merge.
    * Returns false when the merge did not apply.
    */
   async mergeEntities(workspaceId: string, fromId: string, intoId: string): Promise<boolean> {
     if (fromId === intoId) return false;
     const now = this.now();
-    const merged = `EXISTS (SELECT 1 FROM brain_entities m WHERE m.workspace_id=? AND m.id=? AND m.status='merged' AND m.merged_into=?)`;
+    const token = brainId("bmrg");
+    const merged =
+      "EXISTS (SELECT 1 FROM brain_entities m WHERE m.workspace_id=? AND m.id=? AND m.merge_token=?)";
     const results = await this.db.batch([
       this.db
         .prepare(
-          `UPDATE brain_entities SET status='merged', merged_into=?, updated_at=?
+          `UPDATE brain_entities SET status='merged', merged_into=?, merge_token=?, updated_at=?
            WHERE workspace_id=? AND id=? AND status='active'
              AND EXISTS (SELECT 1 FROM brain_entities t WHERE t.workspace_id=? AND t.id=? AND t.status='active')`,
         )
-        .bind(intoId, now, workspaceId, fromId, workspaceId, intoId),
+        .bind(intoId, token, now, workspaceId, fromId, workspaceId, intoId),
       this.db
         .prepare(
           `UPDATE OR IGNORE brain_aliases SET entity_id=? WHERE workspace_id=? AND entity_id=? AND ${merged}`,
         )
-        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, token),
       this.db
         .prepare(
           `UPDATE brain_claims SET entity_id=? WHERE workspace_id=? AND entity_id=? AND ${merged}`,
         )
-        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, token),
       this.db
         .prepare(
           `UPDATE brain_claims SET object_entity_id=? WHERE workspace_id=? AND object_entity_id=? AND ${merged}`,
         )
-        .bind(intoId, workspaceId, fromId, workspaceId, fromId, intoId),
+        .bind(intoId, workspaceId, fromId, workspaceId, fromId, token),
       this.db
         .prepare(
           `UPDATE brain_entities SET updated_at=? WHERE workspace_id=? AND id=? AND ${merged}`,
         )
-        .bind(now, workspaceId, intoId, workspaceId, fromId, intoId),
+        .bind(now, workspaceId, intoId, workspaceId, fromId, token),
     ]);
     return (results[0]?.meta?.changes ?? 0) > 0;
   }
@@ -671,13 +721,38 @@ export class BrainStore {
     return row?.last_message_at ?? 0;
   }
 
-  async setRoomCursor(workspaceId: string, roomId: string, lastMessageAt: number): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO brain_source_cursors (workspace_id,room_id,last_message_at,updated_at) VALUES (?,?,?,?)
-       ON CONFLICT(workspace_id,room_id) DO UPDATE SET last_message_at=MAX(last_message_at, excluded.last_message_at), updated_at=excluded.updated_at`,
-      )
-      .bind(workspaceId, roomId, lastMessageAt, this.now())
-      .run();
+  /**
+   * Note a room visit. With messages, record their ids as read and move the cursor to the
+   * newest message time; ids older than the look-back go, since no window reads that far back.
+   */
+  async markRoomRead(
+    workspaceId: string,
+    roomId: string,
+    messages: Array<{ message_id: string; created_at: number }>,
+    lookBackMs: number,
+  ): Promise<void> {
+    const now = this.now();
+    const newest = messages.reduce((top, row) => Math.max(top, row.created_at), 0);
+    await this.db.batch([
+      ...messages.map((row) =>
+        this.db
+          .prepare(
+            "INSERT OR IGNORE INTO brain_room_reads (workspace_id,room_id,message_id,created_at) VALUES (?,?,?,?)",
+          )
+          .bind(workspaceId, roomId, row.message_id, row.created_at),
+      ),
+      this.db
+        .prepare(
+          `INSERT INTO brain_source_cursors (workspace_id,room_id,last_message_at,updated_at) VALUES (?,?,?,?)
+         ON CONFLICT(workspace_id,room_id) DO UPDATE SET last_message_at=MAX(last_message_at, excluded.last_message_at), updated_at=excluded.updated_at`,
+        )
+        .bind(workspaceId, roomId, newest, now),
+      this.db
+        .prepare(
+          `DELETE FROM brain_room_reads WHERE workspace_id=? AND room_id=? AND created_at <
+           (SELECT last_message_at FROM brain_source_cursors WHERE workspace_id=? AND room_id=?) - ?`,
+        )
+        .bind(workspaceId, roomId, workspaceId, roomId, lookBackMs),
+    ]);
   }
 }
