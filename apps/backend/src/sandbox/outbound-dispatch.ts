@@ -30,6 +30,7 @@ import {
   forwardXAI,
   forwardXaiUser,
   forwardZai,
+  reportModelFunding,
 } from "../egress.js";
 import type { NamedOutboundHandler, OutboundConfig, OutboundHostRule } from "./outbound-config.js";
 
@@ -165,8 +166,9 @@ export async function dispatchOutboundRequest(
     ...(rule.params ? { params: rule.params } : {}),
     ...(recordModelFunding ? { recordModelFunding } : {}),
   };
-  if (recordModelFunding && CLIENT_MODEL_HANDLERS.has(rule.handler)) {
-    await recordModelFunding("client");
+  if (CLIENT_MODEL_HANDLERS.has(rule.handler)) {
+    const unrecorded = await reportModelFunding(ctx, "client");
+    if (unrecorded) return unrecorded;
   }
   return handler(request, env, ctx);
 }

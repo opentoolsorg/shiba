@@ -251,7 +251,7 @@ describe("client-owned model keys", () => {
     }
   });
 
-  it("refuses a deployment-paid call whose funding record failed", async () => {
+  it("refuses any model call whose funding record failed", async () => {
     const fetchMock = vi.fn(async () => new Response("ok"));
     vi.stubGlobal("fetch", fetchMock);
     try {
@@ -271,6 +271,20 @@ describe("client-owned model keys", () => {
         },
       );
       expect(failed.status).toBe(503);
+      // The client's own key is refused too: without a record, a key removed
+      // later would bill this run as if the deployment paid.
+      await putUserProviderSecret(egress as Env, "member-1", "openai-api", "sk-personal");
+      const own = await forwardOpenAI(
+        new Request("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }),
+        egress,
+        {
+          initiatorUserId: "member-1",
+          recordModelFunding: async () => {
+            throw new Error("sandbox unreachable");
+          },
+        },
+      );
+      expect(own.status).toBe(503);
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -291,6 +305,15 @@ describe("client-owned model keys", () => {
       },
     );
     expect(seen).toEqual(["client"]);
+    const refused = await dispatchOutboundRequest(
+      new Request("https://api.cursor.sh/v1/chat", { method: "POST", body: "{}" }),
+      { SHIBA_CURSOR_SUBSCRIPTION: "0" } as EgressEnv,
+      config,
+      async () => {
+        throw new Error("sandbox unreachable");
+      },
+    );
+    expect(refused.status).toBe(503);
   });
 
   it("charges compute only when the client paid the model", () => {
