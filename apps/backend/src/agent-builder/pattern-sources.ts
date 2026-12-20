@@ -58,11 +58,12 @@ export async function learningTurnEvents(db: D1Database, workspaceId: string, ow
 }
 
 /**
- * Columns this reader expects from the company brain's `brain_claims` table,
- * taken from the brain design doc. The brain is built on a separate branch;
- * until its migration lands the table is absent and this returns nothing.
+ * The company brain's `brain_claims` columns this reader uses, taken from the
+ * brain design doc: id, workspace_id, predicate, object_text, stated_at and
+ * status. The brain is built on a separate branch; until its migration lands
+ * the table is absent and this returns nothing.
  */
-export const BRAIN_CLAIM_COLUMNS = ["id", "workspace_id", "predicate", "object_text", "stated_at", "status", "invalid_at"] as const;
+const BRAIN_CLAIM_READ_COLUMNS = "id, predicate, object_text, stated_at";
 const BRAIN_WORK_PREDICATES = ["decision", "deadline", "status", "note", "works_on", "owns"] as const;
 
 export async function brainClaimEvents(db: D1Database, workspaceId: string, since: number): Promise<WorkEvent[]> {
@@ -71,7 +72,7 @@ export async function brainClaimEvents(db: D1Database, workspaceId: string, sinc
   if (!table) return [];
   try {
     const marks = BRAIN_WORK_PREDICATES.map(() => "?").join(",");
-    const rows = await db.prepare(`SELECT id, predicate, object_text, stated_at FROM brain_claims
+    const rows = await db.prepare(`SELECT ${BRAIN_CLAIM_READ_COLUMNS} FROM brain_claims
       WHERE workspace_id = ? AND status IN ('current','history') AND predicate IN (${marks}) AND stated_at >= ?
       ORDER BY stated_at DESC LIMIT 500`).bind(workspaceId, ...BRAIN_WORK_PREDICATES, since).all<Row>();
     return (rows.results ?? []).map((row) => ({

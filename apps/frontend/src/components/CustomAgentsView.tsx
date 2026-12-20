@@ -19,6 +19,7 @@ import { codingModelOptions, type ConnectionOption } from "../live-status";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, type EmployeeTemplate } from "../employee-templates";
 import { AgentAvatar as MascotAvatar } from "./AgentAvatar";
 import { AgentTemplatesCatalog } from "./AgentTemplatesCatalog";
+import { SuggestedAgentsPanel } from "./agent-builder/SuggestedAgentsPanel";
 import { AgentAvatar } from "./AgentExperience";
 import type { AgentTemplate, EmployeeAccessLevel, TeamWorkspaceMember, TeamWorkspaceRole } from "@shiba/shared";
 import { PrimaryBotPicker } from "./collab/PrimaryBotPicker";
@@ -44,8 +45,8 @@ const QUIET_BTN =
   "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-(--radius-button) border border-(--border-1) bg-(--card) px-3 text-[13px] font-medium text-(--fg) hover:bg-(--card-hover) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:min-h-11";
 const ICON_BTN =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-(--radius-button) text-(--muted-foreground-1) hover:bg-(--card-hover) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) disabled:opacity-50 touch:size-11";
-type EmployeesTab = "active" | "archived" | "templates";
-const EMPLOYEE_TABS: readonly (readonly [EmployeesTab, string])[] = [["active", "Active"], ["archived", "Archived"], ["templates", "Templates"]];
+type EmployeesTab = "active" | "archived" | "templates" | "suggested";
+const EMPLOYEE_TABS: readonly (readonly [EmployeesTab, string])[] = [["active", "Active"], ["archived", "Archived"], ["templates", "Templates"], ["suggested", "Suggested"]];
 const ROLE_FILTER_ALL = "all";
 /**
  * One line a person can read on a roster card. Instructions are a system prompt,
@@ -1230,7 +1231,9 @@ function ScopedCustomAgentsView({
                       <button type="button" className={BTN_PRIMARY} onClick={() => onOpenToolPolicy(createdAgentForToolSetup.id)}>Set up tool access</button>
                     </div>
                   ) : null}
-                  {tab === "templates" ? (
+                  {tab === "suggested" ? (
+                    <SuggestedAgentsPanel workspaceId={workspaceId} />
+                  ) : tab === "templates" ? (
           <AgentTemplatesCatalog workspaceId={workspaceId} onUse={async (template: AgentTemplate, savedConfig?: CustomAgentConfig) => {
                       if (!isActive()) return;
                       // Email routing is employee- and address-specific. Cloning a saved

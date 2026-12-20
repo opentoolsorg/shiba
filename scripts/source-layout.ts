@@ -34,6 +34,8 @@ function filesUnder(directory: string, prefix = ""): string[] {
 
 function classify(relative: string, source: string): Domain {
   if (overrides.has(relative)) return overrides.get(relative)!;
+  // Agent builder: suggested hires, replay tests and trusted mode belong to employees.
+  if (relative.startsWith("agent-builder/")) return "employee";
   if (relative.startsWith("founder/") || path.basename(relative).startsWith("founder-")) return "founder";
   const name = path.basename(relative).toLowerCase();
   const text = `${name} ${source.slice(0, 1200).toLowerCase()}`;
