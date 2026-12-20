@@ -81,6 +81,7 @@ const PATHS = [
   "/api/runs/run/ui-blocks",
   "/api/connect-links/redeem",
   "/api/learning/settings",
+  "/api/agent-builder/scan",
   "/api/governance/employees/emp/access",
   "/api/admin/flags",
   "/api/workspaces",
@@ -238,6 +239,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "adminFlagsResponse",
+      "agentResponse apiMiss assets sandboxResponse",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
+      "agentBuilderResponse",
       "agentResponse apiMiss assets sandboxResponse",
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],

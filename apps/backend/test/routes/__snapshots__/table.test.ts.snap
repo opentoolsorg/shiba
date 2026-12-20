@@ -38,6 +38,7 @@ chromeBrowserResponse | authenticated | * | ^/api/chrome-browser/(?:pending|resu
 personalExecutionResponse | authenticated | * | ^/api/personal-execution(?:/|$) | session |
 teamModelResponse | authenticated | * | ^/api/team-model-sessions(?:/|$) | session |
 learningResponse | authenticated | * | ^/api/learning(?:/|$) | session |
+agentBuilderResponse | authenticated | * | ^/api/agent-builder(?:/|$) | session | Suggested agents, replay tests and trusted mode; every routine run still needs approval.
 operationalInboxResponse | authenticated | * | ^/api/operational-inbox$ | session | Read-only operational aggregation; mutations stay on owning surfaces.
 workResponse | authenticated | * | ^/api/(?:needs-you(?:/dismiss)?$|workspaces/[^/]+/work) | session |
 primaryBotResponse | authenticated | * | ^/api/workspaces/[^/]+/primary-bot | session |

@@ -268,6 +268,7 @@ export class Automations {
       const pendingIds = new Set((approvals.approvals ?? []).map((item) => item.approvalId).filter((id): id is string => Boolean(id)));
       const decided = new Map((approvals.decided ?? []).flatMap((item) => item.approvalId ? [[item.approvalId, item.status ?? "unknown"] as const] : []));
       const runStatuses = new Map((runs.runs ?? []).flatMap((item) => item.runId && item.status ? [[item.runId, item.status] as const] : []));
+      const trustProblems: Array<{ automation: Automation; outcome: "error" | "aborted" | "rejected" }> = [];
       await this.ctx.storage.transaction(async (transaction) => {
         const latest = await transaction.get<AutomationsState>("state") ?? { items: [] };
         const items = latest.items.map((automation) => {
@@ -293,6 +294,9 @@ export class Automations {
             }
             if (!outcome || occurrence.outcome === outcome) return occurrence;
             changed = true;
+            if ((outcome === "error" || outcome === "aborted" || outcome === "rejected") && automation.customAgentPin) {
+              trustProblems.push({ automation, outcome });
+            }
             const status: ScheduleOccurrence["status"] = outcome === "approval-pending" ? "queued" : outcome;
             return { ...occurrence, status, outcome, updatedAt: nowMs };
           });
@@ -302,12 +306,37 @@ export class Automations {
           await transaction.put("state", { items } satisfies AutomationsState);
         }
       });
+      await this.stopTrustOnProblems(trustProblems, nowMs);
     } catch {
       // A read-side reconciliation failure must not stall schedule dispatch;
       // the last known outcome and stable command receipt remain available.
     }
   }
 
+
+  /**
+   * Trusted mode fallback: a failed, aborted or rejected run of an agent's
+   * routine stops that agent's trust grants. Best effort; it never blocks
+   * schedule reconciliation.
+   */
+  private async stopTrustOnProblems(
+    problems: ReadonlyArray<{ automation: Automation; outcome: "error" | "aborted" | "rejected" }>,
+    nowMs: number,
+  ): Promise<void> {
+    if (problems.length === 0 || !this.env.AGENT_AUDIT) return;
+    try {
+      const { applyTrustFallback } = await import("./agent-builder/trust-check.js");
+      for (const { automation, outcome } of problems) {
+        const pin = automation.customAgentPin;
+        if (!pin) continue;
+        await applyTrustFallback(this.env.AGENT_AUDIT, { workspaceId: pin.orgId, employeeId: pin.id }, {
+          kind: outcome === "rejected" ? "approval_rejected" : "run_failed",
+        }, "trust:system", nowMs);
+      }
+    } catch {
+      // Trust bookkeeping must not stall routines; grants are re-checked on every use.
+    }
+  }
 
   /** Lease and evaluate watched schedules before they can wake a model. */
   private async gateWatchedSchedules(
@@ -1511,6 +1540,41 @@ export class Automations {
         return Response.json({
           error: error instanceof Error ? error.message : "Test run could not be queued.",
         }, { status: 502 });
+      }
+    }
+    // Agent builder replay: a test run with a server-built case task. Reached
+    // only through the Worker's internal stub, never through a public route.
+    const replayId = /^\/internal\/automations\/([^/]+)\/replay-run\/?$/.exec(url.pathname)?.[1];
+    if (replayId && request.method === "POST") {
+      let id: string;
+      try { id = decodeURIComponent(replayId); }
+      catch { return Response.json({ error: "Automation not found." }, { status: 404 }); }
+      const automation = (await this.load()).get(id);
+      if (!automation) return Response.json({ error: "Automation not found." }, { status: 404 });
+      if (!automationsEnabled(this.env.AUTOMATIONS_ENABLED)) {
+        return Response.json({ error: "Automations are disabled globally." }, { status: 409 });
+      }
+      const body = await request.json().catch(() => null) as { task?: unknown } | null;
+      const task = typeof body?.task === "string" ? body.task.trim().slice(0, MAX_APPROVED_TASK_CHARS) : "";
+      if (!task) return Response.json({ error: "Replay task is required." }, { status: 400 });
+      try {
+        const queued = await queueOnOrchestrator(await this.orchestrator(), {
+          routineRun: { automationId: automation.id, test: true, dryRun: true },
+          repoUrl: automation.repoUrl,
+          ...(automation.executionTarget !== undefined ? { executionTarget: automation.executionTarget } : {}),
+          task,
+          publishPullRequest: false,
+          threadKey: automationThreadKey(automation.id),
+          ...(automation.customAgentId ? { customAgentId: automation.customAgentId } : {}),
+          ...(automation.customAgentPin ? {
+            expectedCustomAgentVersion: automation.customAgentPin.version,
+            orgId: automation.customAgentPin.orgId,
+          } : {}),
+          ...(this.env.SHIBA_SCOPED_DO === "1" ? { orgId: this.scope.workspaceId } : {}),
+        }, this.env);
+        return Response.json({ ok: true, id: automation.id, approvalId: queued.approvalId, dryRun: true });
+      } catch (error) {
+        return Response.json({ error: error instanceof Error ? error.message : "Replay run could not be queued." }, { status: 502 });
       }
     }
     const manualId = /^\/api\/automations\/([^/]+)\/run\/?$/.exec(url.pathname)?.[1];

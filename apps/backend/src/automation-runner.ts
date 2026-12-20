@@ -446,6 +446,22 @@ async function commitAutomationFire(
         orgId: automation.customAgentPin.orgId,
       } : {}),
     };
+    if (deps.env?.AGENT_AUDIT && automation.customAgentPin) {
+      // Trusted mode, shadow enforcement: record whether a trust grant would
+      // cover this run. The run still waits for its human approval below.
+      const pin = automation.customAgentPin;
+      await import("./agent-builder/trust-check.js")
+        .then(async ({ checkRunTrust }) => checkRunTrust(deps.env!.AGENT_AUDIT!, {
+          workspaceId: pin.orgId,
+          employeeId: pin.id,
+          automationId: automation.id,
+          configSha256: pin.configSha256,
+          runRef: commandId,
+          inputSha256: await sha256Hex(task),
+          now: nowMs,
+        }))
+        .catch(() => undefined);
+    }
     let resolvedQueued: { approvalId: string; deduped?: boolean };
     if (deps.env?.AGENT_AUDIT) {
       const { startAutomationRunWorkflow } = await import("./platform/automation-run-runner.js");

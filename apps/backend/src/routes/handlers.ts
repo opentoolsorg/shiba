@@ -273,6 +273,10 @@ export const handlers = {
     const { request, env } = context;
     return (await import("../learning-routes.js")).handleLearning(request, env);
   },
+  async agentBuilderResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return (await import("../agent-builder/builder-routes.js")).handleAgentBuilder(request, env);
+  },
   async uiBlockResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../ui-block-routes.js")).handleUiBlocks(request, env);

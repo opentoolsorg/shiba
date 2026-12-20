@@ -350,6 +350,15 @@ export const ROUTES: readonly RouteEntry[] = [
     handlers.learningResponse,
   ),
   route(
+    "agentBuilderResponse",
+    "authenticated",
+    "*",
+    "^/api/agent-builder(?:/|$)",
+    "session",
+    handlers.agentBuilderResponse,
+    "Suggested agents, replay tests and trusted mode; every routine run still needs approval.",
+  ),
+  route(
     "operationalInboxResponse",
     "authenticated",
     "*",

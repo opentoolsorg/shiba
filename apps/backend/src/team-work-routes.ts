@@ -362,7 +362,7 @@ export async function handleTeamWork(request: Request, env: Env): Promise<Respon
 const OWNED_RUN_CAP = 100;
 
 /** Runs on the caller's orchestrator, limited to the workspace they asked about. */
-async function ownedWorkspaceRuns(env: Env, agentName: string, workspaceId: string | null): Promise<SuggestionRun[]> {
+export async function ownedWorkspaceRuns(env: Env, agentName: string, workspaceId: string | null): Promise<SuggestionRun[]> {
   if (!env.WorkOrchestrator) return [];
   try {
     const stub = await getAgentByName(env.WorkOrchestrator, agentName);
