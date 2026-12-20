@@ -157,11 +157,16 @@ async function applyCorrection(
       }
     }
   } catch (error) {
-    if (error instanceof BrainConfirmError)
+    if (error instanceof BrainConfirmError) {
+      // Name only the records this viewer can already see.
+      const candidates = [];
+      for (const candidate of error.candidates ?? [])
+        if (await reader.entityKnown(candidate.entityId)) candidates.push(candidate);
       return json(
-        { error: error.message, ...(error.candidates ? { candidates: error.candidates } : {}) },
+        { error: error.message, ...(error.candidates ? { candidates } : {}) },
         error.status,
       );
+    }
     throw error;
   }
   await store.recordCorrection(workspaceId, actor, correction.action, correction);

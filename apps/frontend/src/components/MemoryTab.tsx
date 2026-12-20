@@ -91,6 +91,8 @@ export interface MemoryTabProps {
   onForgetFact?: (factId: string) => void;
   onCountsChange?: (counts: Partial<{ facts: number; sessions: number; sources: number }>) => void;
   onNavigate?: (view: AppNavView) => void;
+  /** Selected team workspace; only the company brain view reads team data. */
+  workspaceId?: string;
   className?: string;
 }
 
@@ -609,7 +611,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         {viewMode === "wiki" ? <MemoryWikiView /> : null}
 
         {/* Company brain */}
-        {viewMode === "brain" ? <BrainView /> : null}
+        {viewMode === "brain" ? (
+          <BrainView key={props.workspaceId ?? "personal"} workspaceId={props.workspaceId} />
+        ) : null}
 
         {/* Sources View */}
         {viewMode === "sources" ? (

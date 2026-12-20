@@ -23,11 +23,20 @@ const claim = {
   createdAt: statedAt,
 };
 
-function mockFetch(calls: Array<{ url: string; body?: unknown }>) {
+function mockFetch(
+  calls: Array<{ url: string; body?: unknown; workspace?: string | null }>,
+  options: { pageFails?: boolean } = {},
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      calls.push({
+        url,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        workspace: new Headers(init?.headers).get("X-Shiba-Workspace"),
+      });
+      if (url === "/api/brain/entities/bent_1/page" && options.pageFails)
+        return Response.json({ error: "Record not found." }, { status: 404 });
       if (url === "/api/brain/entities")
         return Response.json({
           entities: [
@@ -92,5 +101,36 @@ describe("BrainView", () => {
     );
     expect(screen.getByText("<img src=x onerror=alert(1)> (doc, 2026-01-01)")).toBeTruthy();
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("sends the selected team workspace and lets a reviewer correct a value before accepting", async () => {
+    const calls: Array<{ url: string; body?: unknown; workspace?: string | null }> = [];
+    mockFetch(calls);
+    render(<BrainView workspaceId="ws_0123456789abcdef01234567" />);
+    expect(await screen.findByText("Needs your review (1)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Corrected value"), {
+      target: { value: "Head of platform" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save and accept" }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
+        action: "edit_claim",
+        claimId: "bclm_1",
+        value: "Head of platform",
+      }),
+    );
+    expect(calls.every((call) => call.workspace === "ws_0123456789abcdef01234567")).toBe(true);
+  });
+
+  it("shows a record page failure with a way to try again", async () => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    mockFetch(calls, { pageFails: true });
+    render(<BrainView />);
+    expect(await screen.findByText("Record not found.")).toBeTruthy();
+    const pageReads = () => calls.filter((call) => call.url.endsWith("/page")).length;
+    const before = pageReads();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(pageReads()).toBeGreaterThan(before));
   });
 });

@@ -24,17 +24,19 @@ const LINE_OVERHEAD_CHARS = 80;
 /**
  * The last message time a window can take within the extraction budget. Messages that share a
  * time stay in one window, because the cursor is a time: if the budget would split them, the
- * window ends before them (or, when they are the first messages, takes them all).
+ * window ends before them (or, when they are the first messages, takes them all). The same holds
+ * at the message limit: callers pass one row more than the limit, so a split there shows.
  */
 export function roomWindowEnd(
   rows: Array<{ created_at: number; chars: number }>,
   budgetChars: number,
+  maxRows = BRAIN_ROOM_BATCH_MESSAGES,
 ): number | undefined {
   let budget = budgetChars;
   let fitted = 0;
   for (const row of rows) {
     const cost = Number(row.chars) + LINE_OVERHEAD_CHARS;
-    if (fitted > 0 && cost > budget) break;
+    if (fitted >= maxRows || (fitted > 0 && cost > budget)) break;
     budget -= cost;
     fitted += 1;
   }
@@ -81,7 +83,8 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
         link.room_id,
         since,
         settled,
-        BRAIN_ROOM_BATCH_MESSAGES,
+        // One extra row shows whether the last message's time continues past the batch.
+        BRAIN_ROOM_BATCH_MESSAGES + 1,
       )
       .all<{ created_at: number; chars: number }>();
     // Stop the window where the extraction text would be cut, so no message is skipped: the

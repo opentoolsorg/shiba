@@ -359,6 +359,19 @@ describe("company brain extraction and reads", () => {
     expect(after.found && after.entity.claims.map((claim) => claim.value)).toEqual(["Designer"]);
   });
 
+  it("never names a record that only a private source supports as a candidate", async () => {
+    const f = await fixture();
+    await f.ingest("personal", [role("Engineer")]);
+    await f.acceptAll();
+    await f.ingest("workspace", [{ ...role("Architect"), subject: "Ada" }]);
+    const ben = await new BrainReader(f.env, BEN, f.workspaceId).openItems();
+    expect(ben.unresolved).toEqual([expect.objectContaining({ subject: "Ada", candidates: [] })]);
+    const ada = await new BrainReader(f.env, ADA, f.workspaceId).openItems();
+    expect(ada.unresolved[0]?.candidates).toEqual([
+      expect.objectContaining({ name: "Ada Lovelace" }),
+    ]);
+  });
+
   it("takes an old value again when a later version states it", async () => {
     const f = await fixture();
     const file = await f.ingest("workspace", [role("Engineer", "2026-01-01")]);

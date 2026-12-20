@@ -5078,7 +5078,11 @@ export function App(): React.JSX.Element {
   const panelProps = { scope, onScopeChange: handleScopeChange } as const;
   const isNavId = (id: string): id is AppNavView => isAppNavView(id);
   const privateData = privateDataEnabled && sessionRegistryOwner === orchestratorName;
-  const personalOnlyNotice = Boolean(teamWorkspaceId) && !TEAM_WORKSPACE_VIEWS.includes(mainView);
+  // The company brain is team data, so its memory subview works in a team workspace too.
+  const personalOnlyNotice =
+    Boolean(teamWorkspaceId) &&
+    !TEAM_WORKSPACE_VIEWS.includes(mainView) &&
+    !(mainView === "memory" && memoryView === "brain");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
@@ -7113,6 +7117,7 @@ export function App(): React.JSX.Element {
                 scope={scope}
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
+                workspaceId={teamWorkspaceId || undefined}
               />
             ) : mainView === "library" ? (
               <LibraryView

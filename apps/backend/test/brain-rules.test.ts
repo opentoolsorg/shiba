@@ -268,6 +268,15 @@ describe("brain room windows", () => {
     expect(roomWindowEnd(rows, 700)).toBe(1);
     expect(roomWindowEnd(rows.slice(1), 300)).toBe(2);
   });
+
+  it("does not split a shared time at the message limit", () => {
+    const rows = [
+      { created_at: 1, chars: 10 },
+      { created_at: 2, chars: 10 },
+      { created_at: 2, chars: 10 },
+    ];
+    expect(roomWindowEnd(rows, 10_000, 2)).toBe(1);
+  });
 });
 
 describe("brain extraction model output", () => {

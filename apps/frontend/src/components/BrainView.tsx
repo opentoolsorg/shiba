@@ -10,8 +10,9 @@ import type {
   BrainOpenItems,
   BrainPredicate,
 } from "@shiba/shared";
-import { Check, Network, Plus, RefreshCw, X } from "lucide-react";
+import { Check, Network, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { EmptyState } from "./ui/ContextPanel";
 
 const BUTTON =
@@ -50,8 +51,11 @@ export const PREDICATE_LABELS: Record<BrainPredicate, string> = {
   note: "Note",
 };
 
-async function brainJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function brainJson<T>(path: string, workspaceId?: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
+  // A team workspace is selected explicitly; every route rechecks membership.
+  for (const [name, value] of Object.entries(teamWorkspaceHeaders(workspaceId)))
+    headers.set(name, value);
   if (init?.body) headers.set("Content-Type", "application/json");
   const response = await fetch(path, {
     credentials: "same-origin",
@@ -138,6 +142,8 @@ function ReviewItem({
   candidates?: Array<{ entityId: string; name: string }>;
   onAction: (body: Record<string, unknown>) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(claim.value);
   return (
     <li
       className="rounded-xl border border-(--border-1) bg-(--card) p-3"
@@ -190,12 +196,48 @@ function ReviewItem({
           <X className="size-3.5" aria-hidden="true" />
           Dismiss
         </button>
+        {candidates ? null : (
+          <button
+            type="button"
+            className={BUTTON}
+            disabled={busy}
+            aria-expanded={editing}
+            onClick={() => setEditing((open) => !open)}
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+            Edit
+          </button>
+        )}
       </div>
+      {editing ? (
+        <form
+          className="mt-2 flex flex-wrap gap-2"
+          aria-label="Edit fact"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // Saving the corrected value also accepts the fact.
+            onAction({ action: "edit_claim", claimId: claim.id, value: draft.trim() });
+            setEditing(false);
+          }}
+        >
+          <input
+            className={FIELD}
+            aria-label="Corrected value"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            required
+            maxLength={400}
+          />
+          <button type="submit" className={PRIMARY} disabled={busy || !draft.trim()}>
+            Save and accept
+          </button>
+        </form>
+      ) : null}
     </li>
   );
 }
 
-function AddFactForm({ onSaved }: { onSaved: () => void }) {
+function AddFactForm({ onSaved, workspaceId }: { onSaved: () => void; workspaceId?: string }) {
   const [subject, setSubject] = useState("");
   const [subjectKind, setSubjectKind] = useState<BrainEntityKind>("person");
   const [predicate, setPredicate] = useState<BrainPredicate>("role");
@@ -210,7 +252,7 @@ function AddFactForm({ onSaved }: { onSaved: () => void }) {
         event.preventDefault();
         setSaving(true);
         setError(null);
-        brainJson("/api/brain/corrections", {
+        brainJson("/api/brain/corrections", workspaceId, {
           method: "POST",
           body: JSON.stringify({
             action: "state_fact",
@@ -229,7 +271,8 @@ function AddFactForm({ onSaved }: { onSaved: () => void }) {
       }}
     >
       <p className="text-xs font-semibold text-(--fg)">Add a fact you know</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      {/* Fields lock while a save runs, so the save never clears a newer draft. */}
+      <fieldset className="grid gap-2 sm:grid-cols-2" disabled={saving}>
         <input
           className={FIELD}
           aria-label="Name"
@@ -272,7 +315,7 @@ function AddFactForm({ onSaved }: { onSaved: () => void }) {
           required
           maxLength={400}
         />
-      </div>
+      </fieldset>
       {error ? (
         <p role="alert" className="text-xs text-rose-600">
           {error}
@@ -290,11 +333,13 @@ function AddFactForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-export function BrainView(): JSX.Element {
+export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.Element {
   const [entities, setEntities] = useState<BrainEntity[]>([]);
   const [open, setOpen] = useState<BrainOpenItems>({ pending: [], unresolved: [], conflicts: [] });
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [pageAttempt, setPageAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -304,8 +349,8 @@ export function BrainView(): JSX.Element {
     setError(null);
     try {
       const [list, items] = await Promise.all([
-        brainJson<{ entities: BrainEntity[] }>("/api/brain/entities"),
-        brainJson<BrainOpenItems>("/api/brain/open-items"),
+        brainJson<{ entities: BrainEntity[] }>("/api/brain/entities", workspaceId),
+        brainJson<BrainOpenItems>("/api/brain/open-items", workspaceId),
       ]);
       setEntities(list.entities);
       setOpen(items);
@@ -315,7 +360,7 @@ export function BrainView(): JSX.Element {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     void load();
@@ -327,29 +372,39 @@ export function BrainView(): JSX.Element {
       return;
     }
     let cancelled = false;
-    brainJson<{ markdown: string }>(`/api/brain/entities/${encodeURIComponent(selected)}/page`)
+    setPageError(null);
+    brainJson<{ markdown: string }>(
+      `/api/brain/entities/${encodeURIComponent(selected)}/page`,
+      workspaceId,
+    )
       .then((body) => {
         if (!cancelled) setPage(body.markdown);
       })
-      .catch(() => {
-        if (!cancelled) setPage(null);
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setPage(null);
+        setPageError(cause instanceof Error ? cause.message : "This record did not load.");
       });
     return () => {
       cancelled = true;
     };
-  }, [selected, entities]);
+    // pageAttempt reruns the read when the person presses Try again.
+  }, [selected, entities, workspaceId, pageAttempt]);
 
   const act = useCallback(
     (body: Record<string, unknown>) => {
       setBusy(true);
-      brainJson("/api/brain/corrections", { method: "POST", body: JSON.stringify(body) })
+      brainJson("/api/brain/corrections", workspaceId, {
+        method: "POST",
+        body: JSON.stringify(body),
+      })
         .then(load)
         .catch((cause: unknown) =>
           setError(cause instanceof Error ? cause.message : "That change did not save."),
         )
         .finally(() => setBusy(false));
     },
-    [load],
+    [load, workspaceId],
   );
 
   const grouped = useMemo(() => {
@@ -455,7 +510,19 @@ export function BrainView(): JSX.Element {
           )}
         </section>
         {page ? <BrainPage markdown={page} /> : null}
-        <AddFactForm onSaved={() => void load()} />
+        {pageError ? (
+          <div role="alert" className="flex items-center gap-2 text-xs text-rose-600">
+            <span>{pageError}</span>
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={() => setPageAttempt((attempt) => attempt + 1)}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
+        <AddFactForm onSaved={() => void load()} workspaceId={workspaceId} />
       </section>
     </div>
   );

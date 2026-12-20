@@ -361,7 +361,12 @@ export class BrainReader {
             ]),
           ).values(),
         ];
-        unresolved.push({ ...claim, subject: row.subject, candidates: unique.slice(0, 5) });
+        // A record that only private sources support stays hidden, even as a candidate name.
+        const visible = [];
+        for (const candidate of unique)
+          if (visible.length < 5 && (await this.entityKnown(candidate.entityId)))
+            visible.push(candidate);
+        unresolved.push({ ...claim, subject: row.subject, candidates: visible });
       } else if (row.entity_id) {
         conflicts.push({ ...claim, entityName: names.get(row.entity_id) ?? row.subject });
       }
