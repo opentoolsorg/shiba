@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { registerBrainMcpTools } from "../brain/brain-tool.js";
 import type { Env } from "../env.js";
 import type { ToolRegistry } from "../mcp-gateway.js";
 import { registerAskUserTool } from "./ws08-ask-user.js";
@@ -35,6 +36,7 @@ function browserProfileFor(ctx: { principal: { orgId?: string }; employeeContext
 /** Single MCP registration entry for WS10 agent media tools. */
 export function registerAgentMediaMcpTools(registry: ToolRegistry, env: Env): void {
   registerKnowledgeSearchTool(registry, env);
+  registerBrainMcpTools(registry, env);
   registerAskUserTool(registry, env);
   registerAskUiTool(registry, env);
 

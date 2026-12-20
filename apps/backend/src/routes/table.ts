@@ -1004,6 +1004,7 @@ export const ROUTES: readonly RouteEntry[] = [
     "session",
     handlers.knowledgeResponse,
   ),
+  route("brainResponse", "model", "*", "^/api/brain/", "session", handlers.brainResponse),
   route(
     "projectsResponse",
     "model",

@@ -188,7 +188,12 @@ export function isKnowledgeWikiPath(pathname: string): boolean {
   return pathname === "/knowledge/wiki" || pathname === "/knowledge/wiki/";
 }
 
+export function isKnowledgeBrainPath(pathname: string): boolean {
+  return pathname === "/knowledge/brain" || pathname === "/knowledge/brain/";
+}
+
 export function pathForMemoryView(view: string): string {
+  if (view === "brain") return "/knowledge/brain/";
   return view === "wiki" ? "/knowledge/wiki/" : pathForView("memory");
 }
 
@@ -202,7 +207,7 @@ function surfaceForTab(container: string, rawTab: string | null): AppNavView | n
 }
 
 export function readNavigationView(pathname: string, search: string): AppNavView | null {
-  if (isKnowledgeWikiPath(pathname)) return "memory";
+  if (isKnowledgeWikiPath(pathname) || isKnowledgeBrainPath(pathname)) return "memory";
   const params = new URLSearchParams(search);
   const segment = pathname.split("/")[1] ?? null;
   // Work's layout uses ?view=; it is not the legacy destination selector. A task

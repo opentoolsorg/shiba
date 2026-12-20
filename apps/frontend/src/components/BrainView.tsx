@@ -1,0 +1,462 @@
+/**
+ * BrainView — the company brain: a review queue for facts the extraction job found
+ * (accept, dismiss, pick the right record), the list of people, projects and customers,
+ * and a readable page per record built from its facts. Every fact names its source.
+ */
+import type {
+  BrainClaim,
+  BrainEntity,
+  BrainEntityKind,
+  BrainOpenItems,
+  BrainPredicate,
+} from "@shiba/shared";
+import { Check, Network, Plus, RefreshCw, X } from "lucide-react";
+import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { EmptyState } from "./ui/ContextPanel";
+
+const BUTTON =
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-(--border-1) bg-(--card) px-3 py-1.5 text-xs font-medium text-(--fg) transition-colors hover:bg-(--panel) disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const PRIMARY =
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-(--fg) px-3 py-1.5 text-xs font-medium text-(--bg) transition-colors disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+const FIELD =
+  "w-full rounded-lg border border-(--border-1) bg-(--card) px-2.5 py-1.5 text-xs text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)";
+
+const PREDICATES: BrainPredicate[] = [
+  "role",
+  "team",
+  "works_on",
+  "owns",
+  "reports_to",
+  "customer_of",
+  "status",
+  "deadline",
+  "decision",
+  "contact",
+  "note",
+];
+const KINDS: BrainEntityKind[] = ["person", "project", "customer", "team", "other"];
+
+export const PREDICATE_LABELS: Record<BrainPredicate, string> = {
+  role: "Role",
+  team: "Team",
+  works_on: "Works on",
+  owns: "Owns",
+  reports_to: "Reports to",
+  customer_of: "Customer of",
+  status: "Status",
+  deadline: "Deadline",
+  decision: "Decision",
+  contact: "Contact",
+  note: "Note",
+};
+
+async function brainJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body) headers.set("Content-Type", "application/json");
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...init,
+    headers,
+  });
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok)
+    throw new Error(
+      typeof body.error === "string" ? body.error : `Request failed: ${response.status}`,
+    );
+  return body;
+}
+
+function day(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function claimSourceLabel(
+  claim: Pick<BrainClaim, "sourceName" | "sourceKind" | "statedAt">,
+): string {
+  return `${claim.sourceName ?? claim.sourceKind} · ${day(claim.statedAt)}`;
+}
+
+/** Minimal renderer for the server's entity page markdown: headings, bullets with bold labels, text. */
+export function BrainPage({ markdown }: { markdown: string }): JSX.Element {
+  const unescape = (value: string) => value.replace(/\\([\\`*_[\]<>|#])/g, "$1");
+  const blocks = markdown.split("\n").filter((line) => line.trim() !== "");
+  return (
+    <article className="flex flex-col gap-2" aria-label="Record page">
+      {blocks.map((line, index) => {
+        const key = `${index}-${line.slice(0, 12)}`;
+        if (line.startsWith("# "))
+          return (
+            <h3 key={key} className="text-xl font-medium text-(--fg)">
+              {unescape(line.slice(2))}
+            </h3>
+          );
+        if (line.startsWith("## "))
+          return (
+            <h4 key={key} className="mt-3 text-sm font-semibold text-(--fg)">
+              {unescape(line.slice(3))}
+            </h4>
+          );
+        if (line.startsWith("- ")) {
+          const match = /^- \*\*(.+?):\*\* (.*)$/.exec(line);
+          return (
+            <p
+              key={key}
+              className="rounded-lg border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--fg)"
+            >
+              {match ? (
+                <>
+                  <span className="font-semibold">{unescape(match[1]!)}:</span>{" "}
+                  {unescape(match[2]!)}
+                </>
+              ) : (
+                unescape(line.slice(2))
+              )}
+            </p>
+          );
+        }
+        return (
+          <p key={key} className="text-xs text-(--muted-foreground-2)">
+            {unescape(line)}
+          </p>
+        );
+      })}
+    </article>
+  );
+}
+
+function ReviewItem({
+  claim,
+  subject,
+  onAction,
+  busy,
+  candidates,
+}: {
+  claim: BrainClaim;
+  subject: string;
+  busy: boolean;
+  candidates?: Array<{ entityId: string; name: string }>;
+  onAction: (body: Record<string, unknown>) => void;
+}) {
+  return (
+    <li
+      className="rounded-xl border border-(--border-1) bg-(--card) p-3"
+      data-testid="brain-review-item"
+    >
+      <p className="text-sm text-(--fg)">
+        <span className="font-semibold">{subject}</span> · {PREDICATE_LABELS[claim.predicate]}:{" "}
+        {claim.value}
+      </p>
+      <p className="mt-1 font-mono text-[12px] text-(--muted-foreground-2)">
+        {claimSourceLabel(claim)}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {candidates ? (
+          candidates.map((candidate) => (
+            <button
+              key={candidate.entityId}
+              type="button"
+              className={BUTTON}
+              disabled={busy}
+              onClick={() =>
+                onAction({
+                  action: "resolve_claim",
+                  claimId: claim.id,
+                  entityId: candidate.entityId,
+                })
+              }
+            >
+              <Check className="size-3.5" aria-hidden="true" />
+              This is {candidate.name}
+            </button>
+          ))
+        ) : (
+          <button
+            type="button"
+            className={PRIMARY}
+            disabled={busy}
+            onClick={() => onAction({ action: "accept_claim", claimId: claim.id })}
+          >
+            <Check className="size-3.5" aria-hidden="true" />
+            Accept
+          </button>
+        )}
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={busy}
+          onClick={() => onAction({ action: "dismiss_claim", claimId: claim.id })}
+        >
+          <X className="size-3.5" aria-hidden="true" />
+          Dismiss
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function AddFactForm({ onSaved }: { onSaved: () => void }) {
+  const [subject, setSubject] = useState("");
+  const [subjectKind, setSubjectKind] = useState<BrainEntityKind>("person");
+  const [predicate, setPredicate] = useState<BrainPredicate>("role");
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-xl border border-(--border-1) bg-(--surface-subtle) p-3"
+      aria-label="Add a fact"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSaving(true);
+        setError(null);
+        brainJson("/api/brain/corrections", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "state_fact",
+            fact: { subject, subjectKind, predicate, value },
+          }),
+        })
+          .then(() => {
+            setSubject("");
+            setValue("");
+            onSaved();
+          })
+          .catch((cause: unknown) =>
+            setError(cause instanceof Error ? cause.message : "Could not save the fact."),
+          )
+          .finally(() => setSaving(false));
+      }}
+    >
+      <p className="text-xs font-semibold text-(--fg)">Add a fact you know</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <input
+          className={FIELD}
+          aria-label="Name"
+          placeholder="Name, for example Ada Lovelace"
+          value={subject}
+          onChange={(event) => setSubject(event.target.value)}
+          required
+          maxLength={120}
+        />
+        <select
+          className={FIELD}
+          aria-label="Kind"
+          value={subjectKind}
+          onChange={(event) => setSubjectKind(event.target.value as BrainEntityKind)}
+        >
+          {KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {kind}
+            </option>
+          ))}
+        </select>
+        <select
+          className={FIELD}
+          aria-label="Fact type"
+          value={predicate}
+          onChange={(event) => setPredicate(event.target.value as BrainPredicate)}
+        >
+          {PREDICATES.map((item) => (
+            <option key={item} value={item}>
+              {PREDICATE_LABELS[item]}
+            </option>
+          ))}
+        </select>
+        <input
+          className={FIELD}
+          aria-label="Value"
+          placeholder="Value"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          required
+          maxLength={400}
+        />
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-rose-600">
+          {error}
+        </p>
+      ) : null}
+      <button
+        type="submit"
+        className={`${PRIMARY} self-start`}
+        disabled={saving || !subject.trim() || !value.trim()}
+      >
+        <Plus className="size-3.5" aria-hidden="true" />
+        Save fact
+      </button>
+    </form>
+  );
+}
+
+export function BrainView(): JSX.Element {
+  const [entities, setEntities] = useState<BrainEntity[]>([]);
+  const [open, setOpen] = useState<BrainOpenItems>({ pending: [], unresolved: [], conflicts: [] });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [page, setPage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [list, items] = await Promise.all([
+        brainJson<{ entities: BrainEntity[] }>("/api/brain/entities"),
+        brainJson<BrainOpenItems>("/api/brain/open-items"),
+      ]);
+      setEntities(list.entities);
+      setOpen(items);
+      setSelected((current) => current ?? list.entities[0]?.id ?? null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The company brain is unavailable.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!selected) {
+      setPage(null);
+      return;
+    }
+    let cancelled = false;
+    brainJson<{ markdown: string }>(`/api/brain/entities/${encodeURIComponent(selected)}/page`)
+      .then((body) => {
+        if (!cancelled) setPage(body.markdown);
+      })
+      .catch(() => {
+        if (!cancelled) setPage(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected, entities]);
+
+  const act = useCallback(
+    (body: Record<string, unknown>) => {
+      setBusy(true);
+      brainJson("/api/brain/corrections", { method: "POST", body: JSON.stringify(body) })
+        .then(load)
+        .catch((cause: unknown) =>
+          setError(cause instanceof Error ? cause.message : "That change did not save."),
+        )
+        .finally(() => setBusy(false));
+    },
+    [load],
+  );
+
+  const grouped = useMemo(() => {
+    const groups = new Map<BrainEntityKind, BrainEntity[]>();
+    for (const entity of entities)
+      groups.set(entity.kind, [...(groups.get(entity.kind) ?? []), entity]);
+    return KINDS.flatMap((kind) =>
+      groups.get(kind)?.length ? [[kind, groups.get(kind)!] as const] : [],
+    );
+  }, [entities]);
+
+  const reviewCount = open.pending.length + open.unresolved.length + open.conflicts.length;
+
+  if (error && !entities.length && !reviewCount) {
+    return <EmptyState icon={Network} title="Company brain is not available" description={error} />;
+  }
+
+  return (
+    <div
+      className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+      data-testid="brain-view"
+    >
+      <aside className="flex flex-col gap-3" aria-label="Records">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-(--fg)">Records ({entities.length})</p>
+          <button
+            type="button"
+            className={BUTTON}
+            onClick={() => void load()}
+            disabled={loading}
+            aria-label="Refresh"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        {grouped.length ? (
+          grouped.map(([kind, list]) => (
+            <div key={kind} className="flex flex-col gap-1">
+              <p className="font-mono text-[12px] uppercase text-(--muted-foreground-2)">{kind}</p>
+              {list.map((entity) => (
+                <button
+                  key={entity.id}
+                  type="button"
+                  onClick={() => setSelected(entity.id)}
+                  className={`rounded-lg px-2.5 py-1.5 text-left text-sm ${selected === entity.id ? "bg-(--panel) font-semibold text-(--fg)" : "text-(--muted-foreground-1) hover:bg-(--panel)"}`}
+                >
+                  {entity.name}
+                </button>
+              ))}
+            </div>
+          ))
+        ) : (
+          <p className="text-xs text-(--muted-foreground-2)">
+            {loading ? "Loading…" : "No accepted facts yet."}
+          </p>
+        )}
+      </aside>
+
+      <section className="flex flex-col gap-4">
+        {error ? (
+          <p role="alert" className="text-xs text-rose-600">
+            {error}
+          </p>
+        ) : null}
+        <section className="flex flex-col gap-2" aria-label="Review queue">
+          <p className="text-xs font-semibold text-(--fg)">Needs your review ({reviewCount})</p>
+          {reviewCount ? (
+            <ul className="flex flex-col gap-2">
+              {open.unresolved.map((claim) => (
+                <ReviewItem
+                  key={claim.id}
+                  claim={claim}
+                  subject={`${claim.subject} (which one?)`}
+                  candidates={claim.candidates}
+                  busy={busy}
+                  onAction={act}
+                />
+              ))}
+              {open.conflicts.map((claim) => (
+                <ReviewItem
+                  key={claim.id}
+                  claim={claim}
+                  subject={`${claim.entityName} (sources disagree)`}
+                  busy={busy}
+                  onAction={act}
+                />
+              ))}
+              {open.pending.map((claim) => (
+                <ReviewItem
+                  key={claim.id}
+                  claim={claim}
+                  subject={claim.subject}
+                  busy={busy}
+                  onAction={act}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-(--muted-foreground-2)">
+              Nothing waiting. New facts from files, notes, meetings and synced channels show here
+              first.
+            </p>
+          )}
+        </section>
+        {page ? <BrainPage markdown={page} /> : null}
+        <AddFactForm onSaved={() => void load()} />
+      </section>
+    </div>
+  );
+}

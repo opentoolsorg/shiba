@@ -143,6 +143,7 @@ import {
 } from "../artifact-metadata.js";
 import { audit } from "../audit.js";
 import { type BillingSubject, billingSubjectForRun } from "../billing-subject.js";
+import { brainCompanyCardBlock, brainThreadContextBlock } from "../brain/brain-context.js";
 import {
   finishCapabilityInvocationApproval,
   resolveCapabilityInvocationApproval,
@@ -2675,7 +2676,9 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
       const employeeId = this.employeeToolProfileId();
       const employee = employeeId ? await getCustomAgentById(this.env, orgId, employeeId) : null;
       const block = await loadWorkspaceBehaviourPrompt(this.env, orgId, employee?.config.responseStyle);
-      return block ? `\n\n${block}` : "";
+      // Company brain card + record index (names and ids only); empty unless SHIBA_COMPANY_BRAIN=1.
+      const card = await brainCompanyCardBlock(this.env, orgId);
+      return (block ? `\n\n${block}` : "") + card;
     } catch {
       return "";
     }
@@ -2740,7 +2743,8 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     const system =
       ctx.system +
       (await this.workspaceBehaviourBlock()) +
-      (await workspaceFactsPromptBlock(this.env, this.name));
+      (await workspaceFactsPromptBlock(this.env, this.name)) +
+      (await brainThreadContextBlock(this.env, this.name));
     if (isChatOnlyTurn(this.messages)) {
       const create = chatCreateTool(this.messages);
       const enabled = chatOptInTools(this.messages);

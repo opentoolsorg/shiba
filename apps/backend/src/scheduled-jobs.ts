@@ -58,6 +58,10 @@ const jobRunners = {
   "notifications.fanout": async (env: Env) => {
     await (await import("./notifications/channel-fanout.js")).processNotificationOutbox(env);
   },
+  "brain.rooms": async (env: Env, scheduledAt: number) => {
+    if (env.AGENT_AUDIT)
+      await (await import("./brain/brain-rooms.js")).tickBrainRooms(env, scheduledAt);
+  },
   "slack.sync-retry": async (env: Env) => {
     if (env.AGENT_AUDIT) await (await import("./slack-sync.js")).retrySlackSyncWork(env);
   },

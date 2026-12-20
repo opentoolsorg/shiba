@@ -68,6 +68,7 @@ export * from "./integration-featured-catalog.js";
 export * from "./integration-logos.js";
 export * from "./integrations-provider.js";
 export * from "./knowledge.js";
+export * from "./brain.js";
 export * from "./library.js";
 export * from "./local-fleet.js";
 export * from "./local-runtime.js";

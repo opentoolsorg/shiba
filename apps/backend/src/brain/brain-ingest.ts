@@ -1,0 +1,247 @@
+/**
+ * Brain extraction job: read one source version, extract claims, match entities and write
+ * them as `pending`. A person accepts or dismisses each one (`brain-confirm.ts`); only then
+ * do freshness rules run and the claim become searchable. A fact that was dismissed, or that
+ * already exists, is skipped by its fingerprint. A confirmed claim is never changed here.
+ *
+ * Triggers:
+ * - files and notes: the end of `runIngestionJob` (knowledge-ingestion.ts), after chunks commit;
+ *   a kept meeting summary is a note (`POST /api/brain/meetings/:id/keep`), so it follows this path;
+ * - synced Slack and Teams rooms: the `brain.rooms` scheduled job (`brain-rooms.ts`).
+ *
+ * The job keeps the version fence of `runIngestionJob`: it writes nothing when a newer
+ * version of a file or note exists.
+ */
+import {
+  BRAIN_LINK_PREDICATES,
+  type BrainExtractedClaim,
+  type BrainExtractMessage,
+  brainExtractMessageSchema,
+} from "@shiba/shared";
+import { COLLAB_TENANT_ID } from "../collaboration-store.js";
+import { flag } from "../config/flags.js";
+import type { Env } from "../env.js";
+import { enqueue, type QueuePayload } from "../platform/queues.js";
+import { collaborationWorkspaceFor } from "./brain-access.js";
+import { pruneBrainVectors } from "./brain-confirm.js";
+import { resolveEntity } from "./brain-entities.js";
+import { extractBrainClaims } from "./brain-extract.js";
+import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
+export const BRAIN_ROOM_BATCH_MESSAGES = 200;
+
+export function companyBrainEnabled(env: unknown): boolean {
+  return flag(env, "SHIBA_COMPANY_BRAIN") === "1";
+}
+
+interface SourceText {
+  text: string;
+  label: string;
+  scope: "personal" | "workspace";
+  createdBy: string;
+  /** Fallback statement time when a claim has no date of its own. */
+  statedAt: number;
+}
+
+export function parseBrainExtractMessage(body: unknown): BrainExtractMessage | null {
+  const wrapped = body as Partial<QueuePayload> | null;
+  const candidate =
+    wrapped && typeof wrapped === "object" && wrapped.kind === "INGEST_QUEUE" && wrapped.v === 1
+      ? wrapped.body
+      : body;
+  const parsed = brainExtractMessageSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Queue the job when the ingest queue exists; otherwise run it inline. Never throws into the caller. */
+export async function scheduleBrainExtraction(
+  env: Env,
+  message: BrainExtractMessage,
+): Promise<void> {
+  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return;
+  try {
+    if (env.INGEST_QUEUE)
+      await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
+    else await runBrainExtraction(env, message);
+  } catch (error) {
+    console.error(
+      "brain extraction could not be scheduled",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+async function knowledgeSourceText(
+  env: Env,
+  message: BrainExtractMessage,
+): Promise<SourceText | null> {
+  const table = message.sourceKind === "file" ? "files" : "notes";
+  const nameColumn = message.sourceKind === "file" ? "name" : "title";
+  const source = await env.AGENT_AUDIT.prepare(
+    `SELECT ${nameColumn} AS name, version, scope, created_by, updated_at FROM ${table} WHERE id=? AND workspace_id=? AND archived_at IS NULL`,
+  )
+    .bind(message.sourceId, message.workspaceId)
+    .first<{
+      name: string;
+      version: number;
+      scope: string;
+      created_by: string;
+      updated_at: number;
+    }>();
+  if (!source || Number(source.version) !== message.version) return null;
+  const chunks = await env.AGENT_AUDIT.prepare(
+    "SELECT text FROM knowledge_chunks WHERE source_kind=? AND source_id=? AND version=? ORDER BY ordinal",
+  )
+    .bind(message.sourceKind, message.sourceId, message.version)
+    .all<{ text: string }>();
+  const text = chunks.results.map((row) => row.text).join("\n");
+  if (!text.trim()) return null;
+  return {
+    text,
+    label: `${message.sourceKind} "${String(source.name).slice(0, 120)}"`,
+    scope: source.scope === "workspace" ? "workspace" : "personal",
+    createdBy: String(source.created_by),
+    statedAt: Number(source.updated_at) || Date.now(),
+  };
+}
+
+async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
+  const workspaceId = collaborationWorkspaceFor(message.workspaceId);
+  const room = await env.AGENT_AUDIT.prepare(
+    "SELECT title, created_by_user_id FROM collaboration_rooms WHERE tenant_id=? AND workspace_id=? AND room_id=?",
+  )
+    .bind(COLLAB_TENANT_ID, workspaceId, message.sourceId)
+    .first<{ title: string; created_by_user_id: string }>();
+  if (!room) return null;
+  const rows = await env.AGENT_AUDIT.prepare(
+    // Slack sync stores each author as a room membership with a display name; mirrored
+    // messages carry source_slack_user_id instead. Either gives the person's name.
+    `SELECT m.body, m.created_at, m.sender_user_id, COALESCE(si.display_name, cm.display_name) AS display_name
+     FROM collaboration_messages m
+     LEFT JOIN sync_identities si ON si.workspace_id = m.workspace_id AND si.provider = 'slack' AND si.external_user_id = m.source_slack_user_id
+     LEFT JOIN collaboration_memberships cm ON cm.tenant_id = m.tenant_id AND cm.workspace_id = m.workspace_id AND cm.room_id = m.room_id AND cm.actor_id = m.sender_actor_id
+     WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.deleted_at IS NULL AND m.sender_kind='human'
+       AND m.created_at > ? AND m.created_at <= ?
+     ORDER BY m.created_at, m.message_id LIMIT ?`,
+  )
+    .bind(
+      COLLAB_TENANT_ID,
+      workspaceId,
+      message.sourceId,
+      message.since ?? 0,
+      message.until ?? Date.now(),
+      BRAIN_ROOM_BATCH_MESSAGES,
+    )
+    .all<{
+      body: string;
+      created_at: number;
+      sender_user_id: string;
+      display_name: string | null;
+    }>();
+  if (!rows.results.length) return null;
+  const lines = rows.results.map(
+    (row) =>
+      `[${new Date(row.created_at).toISOString().slice(0, 10)}] ${row.display_name ?? row.sender_user_id}: ${row.body}`,
+  );
+  return {
+    text: lines.join("\n"),
+    label: `chat room "${String(room.title).slice(0, 120)}"`,
+    scope: "workspace",
+    createdBy: String(room.created_by_user_id),
+    statedAt: rows.results.at(-1)!.created_at,
+  };
+}
+
+function statedAtFor(claim: BrainExtractedClaim, fallback: number): number {
+  if (!claim.statedOn) return fallback;
+  const parsed = Date.parse(`${claim.statedOn}T00:00:00Z`);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export interface BrainExtractionResult {
+  pending: number;
+  unresolved: number;
+  known: number;
+  skipped?: "disabled" | "stale" | "empty";
+}
+
+export async function runBrainExtraction(
+  env: Env,
+  message: BrainExtractMessage,
+  extract: typeof extractBrainClaims = extractBrainClaims,
+): Promise<BrainExtractionResult> {
+  const empty = { pending: 0, unresolved: 0, known: 0 };
+  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return { ...empty, skipped: "disabled" };
+  const store = new BrainStore(env.AGENT_AUDIT);
+  await pruneBrainVectors(env, store).catch(() => undefined);
+  const source =
+    message.sourceKind === "room"
+      ? await roomSourceText(env, message)
+      : await knowledgeSourceText(env, message);
+  if (!source) return { ...empty, skipped: message.sourceKind === "room" ? "empty" : "stale" };
+  const claims = await extract(env, source.label, source.text);
+  // Fence again: the model call can outlast an edit, archive or a newer version.
+  if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))
+    return { ...empty, skipped: "stale" };
+  if (message.sourceKind !== "room")
+    await store.retireSource(message.sourceKind, message.sourceId, message.version);
+  const result = { ...empty };
+  for (const claim of claims) {
+    const value = (
+      claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
+        ? `${claim.value} (${claim.object})`
+        : claim.value
+    ).slice(0, 400);
+    const fingerprint = await claimFingerprint(
+      message.workspaceId,
+      claim.subject,
+      claim.predicate,
+      value,
+    );
+    if (await store.knownFingerprint(message.workspaceId, fingerprint)) {
+      result.known += 1;
+      continue;
+    }
+    const subject = await resolveEntity(
+      env,
+      store,
+      message.workspaceId,
+      claim.subject,
+      claim.subjectKind,
+      claim.aliases ?? [],
+    );
+    let objectEntityId: string | null = null;
+    if (
+      claim.object &&
+      claim.objectKind &&
+      (BRAIN_LINK_PREDICATES as readonly string[]).includes(claim.predicate)
+    ) {
+      objectEntityId = (
+        await resolveEntity(env, store, message.workspaceId, claim.object, claim.objectKind, [])
+      ).entityId;
+    }
+    await store.insertClaim({
+      workspaceId: message.workspaceId,
+      entityId: subject.entityId,
+      subject: claim.subject,
+      predicate: claim.predicate,
+      value,
+      objectEntityId,
+      sourceKind: message.sourceKind,
+      sourceId: message.sourceId,
+      sourceVersion: message.version,
+      sourceScope: source.scope,
+      sourceCreatedBy: source.createdBy,
+      statedAt: statedAtFor(claim, source.statedAt),
+      invalidAt: null,
+      status: subject.entityId ? "pending" : "unresolved",
+      supersedes: null,
+      fingerprint,
+      textHash: await claimTextHash(claimSearchText(claim.subject, claim.predicate, value)),
+      confirmedBy: null,
+      confirmedAt: null,
+    });
+    if (subject.entityId) result.pending += 1;
+    else result.unresolved += 1;
+  }
+  return result;
+}

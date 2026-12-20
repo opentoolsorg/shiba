@@ -8,6 +8,7 @@ import { Fragment, type JSX, useCallback, useEffect, useMemo, useRef, useState }
 import type { MemoryFact, MemorySession } from "../types";
 import { formatTimeAgo } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
+import { BrainView } from "./BrainView";
 import { MemoriesLoadingState } from "./knowledge/MemoriesLoadingState";
 import { MemorySourcesView } from "./MemorySourcesView";
 import { MemoryWikiView } from "./MemoryWikiView";
@@ -77,7 +78,7 @@ function memoryDateLabel(timestamp: number): string {
   return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
 
-export type MemoryViewMode = "facts" | "sessions" | "sources" | "wiki";
+export type MemoryViewMode = "facts" | "sessions" | "sources" | "wiki" | "brain";
 
 export interface MemoryTabProps {
   initialViewMode?: MemoryViewMode;
@@ -344,7 +345,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         ? "Workspace Sources"
         : viewMode === "wiki"
           ? "Wiki"
-          : "Recorded Sessions";
+          : viewMode === "brain"
+            ? "Company brain"
+            : "Recorded Sessions";
   const emptyFactsTitle = factFiltersActive
     ? "No facts match your filters"
     : searchActive
@@ -435,6 +438,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           </button>
           <button
             type="button"
+            onClick={() => handleSelectView("brain")}
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
+              viewMode === "brain"
+                ? "bg-(--card) text-(--fg) shadow-card font-semibold"
+                : "text-(--muted-foreground-1) hover:text-(--fg)"
+            }`}
+          >
+            Company brain
+          </button>
+          <button
+            type="button"
             onClick={() => handleSelectView("sources")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
               viewMode === "sources"
@@ -447,7 +461,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         </nav>
 
         {/* Search / Recall Bar */}
-        {viewMode !== "wiki" && (showSearchInput || viewMode !== "sources") ? (
+        {viewMode !== "wiki" && viewMode !== "brain" && (showSearchInput || viewMode !== "sources") ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -593,6 +607,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
         {/* Wiki View */}
         {viewMode === "wiki" ? <MemoryWikiView /> : null}
+
+        {/* Company brain */}
+        {viewMode === "brain" ? <BrainView /> : null}
 
         {/* Sources View */}
         {viewMode === "sources" ? (

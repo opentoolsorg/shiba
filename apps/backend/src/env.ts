@@ -42,6 +42,8 @@ export interface Env {
   /** Optional isolated offline desktop namespace; absent means unavailable. */
   ComputerSession?: DurableObjectNamespace<import("./computer-session.js").ComputerSession>;
   SHIBA_SHARED_COMPUTER?: string;
+  /** Default-off company brain extraction and read tools (`brain/`). */
+  SHIBA_COMPANY_BRAIN?: string;
   /** Default-off delivery of completed routine reports outside the dashboard. */
   SHIBA_ROUTINE_DELIVERY?: string;
   /** Default-off one-off reminders posted back into a conversation. */

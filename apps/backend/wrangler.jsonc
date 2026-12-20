@@ -75,6 +75,7 @@
     "SHIBA_CHECKINS": "0",
     // Optional features remain unavailable without separately reviewed bindings and setup.
     "SHIBA_SHARED_COMPUTER": "0",
+    "SHIBA_COMPANY_BRAIN": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
     // Routine report delivery and conversation reminders post outside the dashboard; off until enabled.
     "SHIBA_ROUTINE_DELIVERY": "0",

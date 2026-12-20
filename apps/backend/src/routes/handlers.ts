@@ -36,6 +36,7 @@ import { handleIntegrationsRoutes } from "../integrations-routes.js";
 import { handleKnowledgeOutputs } from "../knowledge/knowledge-outputs-routes.js";
 import { handleKnowledgeProjects } from "../knowledge/knowledge-projects-routes.js";
 import { handleKnowledge } from "../knowledge/knowledge-routes.js";
+import { handleBrain } from "../brain/brain-routes.js";
 import { handleLinearWebhook } from "../linear/routes.js";
 import { handleLocalAdapter, isLocalRuntimePath } from "../local-routes.js";
 import { handleMeetingRequest } from "../meeting-routes.js";
@@ -672,6 +673,10 @@ export const handlers = {
   async knowledgeResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return handleKnowledge(request, env);
+  },
+  async brainResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleBrain(request, env);
   },
   async projectsResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

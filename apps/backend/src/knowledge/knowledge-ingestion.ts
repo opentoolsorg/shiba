@@ -2,6 +2,7 @@ import type { IngestQueueMessage, KnowledgeScope } from "@shiba/shared";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
+import { scheduleBrainExtraction } from "../brain/brain-ingest.js";
 import type { Env } from "../env.js";
 import { randomHex } from "../mailbox-store.js";
 import { enqueue } from "../platform/queues.js";
@@ -343,6 +344,15 @@ export async function runIngestionJob(env: Env, message: IngestQueueMessage): Pr
       }).catch(() => {
         /* A delivery failure must not fail completed ingestion. */
       });
+    // Company brain reads the committed chunks of this exact version. Off unless
+    // SHIBA_COMPANY_BRAIN=1; a scheduling failure never fails ingestion.
+    await scheduleBrainExtraction(env, {
+      type: "brain-extract",
+      workspaceId: message.workspaceId,
+      sourceKind: message.sourceKind,
+      sourceId: message.sourceId,
+      version: message.version,
+    });
   } catch (error) {
     await markFailed(error);
     throw error;

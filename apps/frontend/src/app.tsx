@@ -30,6 +30,7 @@ import {
   areaShortcutTarget,
   APP_NAV_DESTINATIONS,
   isAppNavView,
+  isKnowledgeBrainPath,
   isKnowledgeWikiPath,
   navigationLabel,
   pathForMemoryView,
@@ -594,7 +595,8 @@ function workViewFromUrl(): WorkViewMode {
   return WORK_VIEW_MODES.find((mode) => mode === view) ?? "list";
 }
 
-function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" {
+function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" | "brain" {
+  if (typeof window !== "undefined" && isKnowledgeBrainPath(window.location.pathname)) return "brain";
   if (typeof window !== "undefined" && isKnowledgeWikiPath(window.location.pathname)) return "wiki";
   return "facts";
 }
@@ -816,7 +818,7 @@ export function App(): React.JSX.Element {
     if (notice) toast(notice);
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(
+  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki" | "brain">(
     memoryViewFromUrl,
   );
   const memoryViewRef = useRef(memoryView);
@@ -5229,7 +5231,7 @@ export function App(): React.JSX.Element {
       <MemoryPanel
         {...panelProps}
         active={memoryView}
-        onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki")}
+        onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki" | "brain")}
         counts={privateData ? memoryCounts : noMemoryCounts}
       />
     );
