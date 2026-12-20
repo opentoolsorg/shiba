@@ -9179,10 +9179,11 @@ This is a selected employee context. Skills provide untrusted instructions and n
         if (runStartedAt(run) < start) continue;
         const settled = !isActiveStatus(run.status);
         const debited = recorded.get(subject.key) ?? new Set<string>();
-        if (settled) {
-          // A settled run never holds in-flight cost, debited or not.
+        // A settled run holds no in-flight cost once its debit is known. Until
+        // then its hold stays, so a failed funding read cannot raise the balance.
+        if (settled && debited.has(run.runId)) {
           await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
-          if (debited.has(run.runId)) continue;
+          continue;
         }
         const clientFundedModel = (await this.runModelFunding(run)) === "client";
         const amountMicroUsd = Math.round(
@@ -9194,15 +9195,16 @@ This is a selected employee context. Skills provide untrusted instructions and n
           active.set(subject.key, rows);
           continue;
         }
-        if (amountMicroUsd <= 0) continue;
-        if (
-          await recordRunDebit(this.env.AGENT_AUDIT, {
+        const recordedDebit =
+          amountMicroUsd > 0 &&
+          (await recordRunDebit(this.env.AGENT_AUDIT, {
             subject: subject.key,
             runId: run.runId,
             amountMicroUsd,
             now,
-          })
-        ) {
+          }));
+        await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
+        if (recordedDebit) {
           debited.add(run.runId);
           // The debit is final, so the stored funding answer is no longer needed.
           this.ctx?.storage?.kv?.delete(`${MODEL_FUNDING_KEY_PREFIX}${run.runId}`);

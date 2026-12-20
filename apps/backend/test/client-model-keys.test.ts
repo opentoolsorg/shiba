@@ -119,6 +119,14 @@ describe("client-owned model keys", () => {
     expect(
       await resolveModelFunding(configured, { route: openai, initiatorUserId: "member-1" }),
     ).toBe("client");
+    // OpenCode Go models use the member's own OpenCode key.
+    await putUserProviderSecret(configured, "member-1", "opencode", "sk-opencode");
+    expect(
+      await resolveModelFunding(configured, {
+        route: route("opencode-go/deepseek-v3.2"),
+        initiatorUserId: "member-1",
+      }),
+    ).toBe("client");
   });
 
   it("counts a team workspace's own key as the client's, and the self-hosted org key as the deployment's", async () => {
@@ -188,6 +196,14 @@ describe("client-owned model keys", () => {
 
       expect((await forwardOpenAI(request(), egress, { orgId: TEAM_ORG })).status).toBe(200);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // A key saved under the deployment-wide org is the operator's, so a
+      // running shared sandbox cannot keep using it in strict mode.
+      const saved = env(CLIENT_ONLY);
+      await putUserProviderSecret(saved, "self-hosted", "openai-api", "sk-operator-saved");
+      const refused = await forwardOpenAI(request(), { ...egress, AGENT_TOKENS: saved.AGENT_TOKENS, AGENT_AUDIT: saved.AGENT_AUDIT } as EgressEnv, { orgId: "self-hosted" });
+      expect(refused.headers.get("x-shiba-error")).toBe("client_model_keys_only");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -220,6 +236,32 @@ describe("client-owned model keys", () => {
       expect(await call({ orgId: "self-hosted" })).toEqual(["deployment"]);
       expect(await call({ orgId: TEAM_ORG, gatewayByokAlias: "shared-openai" })).toEqual(["deployment"]);
       expect(await call({ initiatorUserId: "member-1" })).toEqual(["client"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses a deployment-paid call whose funding record failed", async () => {
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const egress = {
+        ...env(),
+        AI: {
+          gateway: () => ({ getUrl: async () => "https://gateway.example.com/openai" }),
+        } as unknown as EgressEnv["AI"],
+      } as EgressEnv;
+      const failed = await forwardOpenAI(
+        new Request("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }),
+        egress,
+        {
+          recordModelFunding: async () => {
+            throw new Error("sandbox unreachable");
+          },
+        },
+      );
+      expect(failed.status).toBe(503);
+      expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }

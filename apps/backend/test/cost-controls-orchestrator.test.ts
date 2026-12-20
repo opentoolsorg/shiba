@@ -422,12 +422,16 @@ describe("orchestrator credit ledger", () => {
     const instance = ledgerHost([finished("flaky-run", 2)], db);
     instance.env.Sandbox = sandboxes(recorded);
     Object.assign(instance, { ctx });
+    db.state.pending.set("user:owner@example.test/flaky-run", 1_500_000);
     expect(await instance.settleCreditDebits(10_000)).toBe(false);
     expect(db.state.debits.size).toBe(0);
+    // The run's hold stays until its bill is known, so the balance cannot rise.
+    expect([...db.state.pending.keys()]).toEqual(["user:owner@example.test/flaky-run"]);
     expect(kv.has("model-funding:flaky-run")).toBe(false);
     recorded["s-flaky-run"] = "client";
     expect(await instance.settleCreditDebits(11_000)).toBe(true);
     expect(db.state.debits.size).toBe(0);
+    expect(db.state.pending.size).toBe(0);
   });
 
   it("debits a settled run once, so a repeated sweep cannot bill it twice", async () => {
