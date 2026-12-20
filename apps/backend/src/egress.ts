@@ -81,16 +81,16 @@ export interface OutboundHandlerCtx {
   /**
    * Records who pays for one model call, just before it leaves the Worker.
    * The run is billed from these records, not from a later key lookup. It
-   * throws when a deployment-paid call could not be recorded.
+   * throws when the call could not be recorded.
    */
   recordModelFunding?: (funding: ModelFunding) => Promise<void>;
 }
 
 /**
  * Passes one model call's funding to the run's recorder, when there is one.
- * Returns a refusal when the record failed, so an unbilled call never leaves.
+ * Returns a refusal when the record failed, so an unrecorded call never leaves.
  */
-async function reportModelFunding(
+export async function reportModelFunding(
   ctx: OutboundHandlerCtx | string | undefined,
   funding: ModelFunding,
 ): Promise<Response | null> {
