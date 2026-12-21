@@ -2,37 +2,27 @@
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../../layouts/MarketingPage.astro';
 import PageTop from '../../../../components/site/PageTop.astro';
+import PageEnd from '../../../../components/site/PageEnd.astro';
 import PostFilters from '../../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../../components/blog/BlogListing.astro';
-import { pageCount, pageHref } from '../../../../lib/blog-listing';
+import { CATEGORY_COAT, filterCategories, pageCount, pageHref } from '../../../../lib/blog-listing';
 import { getPublishedPosts, type JournalPost } from '../../../../lib/journal';
-import type { Coat } from '../../../../lib/crew';
 
 type Category = JournalPost['data']['category'];
 
 export const getStaticPaths = (async () => {
 	const posts = await getPublishedPosts();
-	// Same filter set as the index: single-post topics are not offered as filters.
-	const filterable = (['guide', 'journal', 'note'] as const).filter(
-		(c) => posts.filter((p) => p.data.category === c).length >= 2,
-	);
 	const categories = [...new Set(posts.map((p) => p.data.category))];
-	return categories.map((category) => ({
-		params: { category },
-		props: {
-			category,
-			filterable,
-		},
-	}));
+	return categories.map((category) => ({ params: { category }, props: { category } }));
 }) satisfies GetStaticPaths;
 
 interface Props {
 	category: Category;
-	filterable: readonly Category[];
 }
 
-const { category, filterable } = Astro.props;
-const posts = (await getPublishedPosts()).filter((p) => p.data.category === category);
+const { category } = Astro.props;
+const all = await getPublishedPosts();
+const posts = all.filter((p) => p.data.category === category);
 const totalPages = pageCount(posts.length);
 const path = '/blog/category/' + category + '/';
 const categoryCopy = {
@@ -40,21 +30,18 @@ const categoryCopy = {
 		title: 'AI coding guides | Shiba Blog',
 		description: 'Step-by-step guides to AI coding tasks, approval workflows, and reviewing agent changes.',
 		heading: 'Guides',
-		coat: 'support',
 	},
 	journal: {
 		title: 'Shiba engineering notes | Shiba Blog',
 		description: "Engineering notes on Shiba's approval flow, security boundaries, and verification limits.",
 		heading: 'Engineering notes',
-		coat: 'engineering',
 	},
 	note: {
 		title: 'Self-hosted AI coding perspectives | Shiba Blog',
 		description: 'Practical perspectives on self-hosting AI coding tools, account ownership, and verification.',
 		heading: 'Perspectives',
-		coat: 'marketing',
 	},
-} satisfies Record<Category, { title: string; description: string; heading: string; coat: Coat }>;
+} satisfies Record<Category, { title: string; description: string; heading: string }>;
 const copy = categoryCopy[category];
 ---
 
@@ -71,10 +58,11 @@ const copy = categoryCopy[category];
 		{ name: copy.heading, path },
 	]}
 >
-	<PageTop title={copy.heading} lead={copy.description} coat={copy.coat} cta={false} />
+	<PageTop title={copy.heading} lead={copy.description} coat={CATEGORY_COAT[category]} cta={false} />
 	<section class="tight"><div class="wrap blog-page">
-		<PostFilters categories={filterable} current={category} />
+		<PostFilters categories={filterCategories(all)} current={category} />
 
 		<BlogListing posts={posts} page={1} base={'/blog/category/' + category} totalPages={totalPages} />
 	</div></section>
+	<PageEnd title="Read enough? Try one job." lead="Write it in your own words. Shiba shows you the plan first." />
 </MarketingPage>

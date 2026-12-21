@@ -39,7 +39,7 @@ if (!blog.includes('<h1>Blog</h1>')) {
 if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {
   throw new Error('Marketing navigation does not use the Blog label');
 }
-if (!blog.includes('-card.webp 800w')) throw new Error('Blog grid cards are missing generated 800px candidates');
+if (!blog.includes('class="post-art"') || /<img[^>]+\/blog\//.test(blog)) throw new Error('Blog cards do not use the covers drawn in code');
 const categoryLinks = [...blog.matchAll(/href="(\/blog\/category\/[^\"]+\/)"/g)].map((match) => match[1]);
 for (const route of categoryLinks) {
   const category = await readFile(join(dist, route, 'index.html'), 'utf8');
