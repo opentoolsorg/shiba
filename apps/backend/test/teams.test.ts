@@ -164,6 +164,18 @@ describe("handleTeamsMessages", () => {
     expect(runBodies.map((body) => body.repoUrl)).toEqual([REPO, "https://github.com/acme/docs"]);
   });
 
+  it("keeps a mentioned colleague's name in the task and drops only the bot's", async () => {
+    const { deps, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity({
+      text: `<at>Shiba</at> ${REPO} ask <at>Priya Rao</at> to review the plan`,
+      entities: [
+        { type: "mention", text: "<at>Shiba</at>", mentioned: { id: "28:bot", name: "Shiba" } },
+        { type: "mention", text: "<at>Priya Rao</at>", mentioned: { id: "29:priya", name: "Priya Rao" } },
+      ],
+    })), env, undefined, deps);
+    expect(runBodies[0]?.task).toBe("ask Priya Rao to review the plan");
+  });
+
   it("ignores channel chatter that does not address the bot", async () => {
     const { deps, posts, runBodies } = makeDeps();
     await handleTeamsMessages(post(activity({ text: `${REPO} fix it` })), env, undefined, deps);

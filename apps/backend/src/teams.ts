@@ -29,7 +29,7 @@ import {
   type ResolveOrchestrator,
 } from "./chat-lane.js";
 import { chatEmployeeQueueExtras, chatEmployeeRosterText, isChatEmployeeRosterCommand, resolveChatEmployeeFromText } from "./chat-employee.js";
-import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
+import { isTeamsServiceUrl, parseTeamsActivity, teamsAdapterFromEnv, teamsRequestText, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
 import { completeTeamsFileConsent, TEAMS_FILE_CONSENT_INVOKE } from "./channels/teams/files.js";
 import { flag } from "./config/flags.js";
 import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsConversationThreads, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
@@ -96,7 +96,7 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
   const { env, adapter, deps, settings, generation, deliveryKey, activity, botId, recipientId } = context;
   const addressed = message.isDirect || message.mentionedUserIds.includes(botId);
   if (!addressed) return;
-  let text = stripTeamsMentions(message.text);
+  let text = teamsRequestText(activity, botId);
   const commandWord = COMMAND.test(text);
   if (commandWord) text = text.replace(COMMAND, "").trim();
   const address = teamsReplyAddress(message.placeId, settings.tenantId, botId, recipientId);

@@ -54,7 +54,7 @@ Workspace admins can link one Teams channel to one Shiba room from the workspace
 
 ## 5. Try a task and check the approval
 
-In a channel or group chat, use the real Teams **@Shiba** mention; plain, unmentioned messages are ignored. For example:
+In a channel or group chat, use the real Teams **@Shiba** mention; plain, unmentioned messages are ignored. If you also mention a colleague, their name stays in the task text. Shiba does not notify them. For example:
 
 ```text
 @Shiba https://github.com/owner/repo Summarize how the tests are organized.

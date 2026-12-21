@@ -100,8 +100,21 @@ function serviceBase(serviceUrl: string): string {
 }
 
 /** Teams marks mentions inline as <at>Name</at>; ids live only in entities. */
-export function stripTeamsMentions(text: string): string {
+function stripTeamsMentions(text: string): string {
   return text.replace(/<at>[^<]*<\/at>/gi, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Task text of a message to the bot: the bot's own mention goes, and a mention
+ * of another person stays as that person's name, so "ask <at>Priya</at>" keeps its subject.
+ */
+export function teamsRequestText(activity: TeamsActivity, botId: string): string {
+  const label = (value: unknown) => typeof value === "string" ? value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "";
+  const people = new Set((Array.isArray(activity.entities) ? activity.entities : [])
+    .filter((entity) => entity?.type === "mention" && typeof entity.mentioned?.id === "string" && entity.mentioned.id !== botId)
+    .flatMap((entity) => [label(entity.text), label(entity.mentioned?.name)]).filter(Boolean));
+  return stripTeamsMentions((activity.text ?? "").replace(/<at>([^<]*)<\/at>/gi, (mention, name: string) =>
+    people.has(label(name)) ? ` ${label(name)} ` : mention));
 }
 
 /** Names inside <at>…</at>; the activity's entities carry the ids. */
