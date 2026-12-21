@@ -5,6 +5,7 @@ import {
   createTeamWorkspaceInvitation, getTeamWorkspace, listTeamWorkspaces,
   normalizeTeamWorkspaceEmail, renameTeamWorkspace, revokeTeamWorkspaceInvitation, TeamWorkspaceError,
 } from "./team-workspaces-store.js";
+import { endWorkspaceMemberConnections } from "./collaboration-room-access.js";
 import { sendWorkspaceInvitationEmail } from "./native-enrollment-email.js";
 
 const PREFIX = "/api/workspaces";
@@ -100,6 +101,7 @@ export async function handleTeamWorkspaces(request: Request, env: Env): Promise<
       let target: string;
       try { target = decodeURIComponent(match[3]); } catch { throw new TeamWorkspaceError("Invalid member identity."); }
       await changeTeamWorkspaceMember(env, workspaceId, user, target, { role: body.role, expectedVersion: body.expectedVersion, remove: request.method === "DELETE" });
+      if (request.method === "DELETE") await endWorkspaceMemberConnections(env, workspaceId, target);
       return json({ changed: true });
     }
     return json({ error: "Method not allowed." }, 405);
