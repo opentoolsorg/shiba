@@ -96,7 +96,9 @@ import {
   touchRoomPresence,
 } from "./collaboration-v2-store.js";
 import {
+  type CollabMessageMarks,
   followThread,
+  listMessageMarks,
   listSavedMessages,
   pinMessage,
   saveMessage,
@@ -114,6 +116,8 @@ import { log } from "./obs/log.js";
 const PREFIX = "/api/collaboration";
 const BODY_LIMIT = 16 * 1024;
 const MAX_MESSAGE_LENGTH = 5_000;
+/** The longest reaction name that the Slack mirror accepts. */
+const MAX_EMOJI_LENGTH = 100;
 
 export interface CollaborationRouteDeps {
   /** Testable intent sink; production records intents and never calls Slack. */
@@ -418,6 +422,17 @@ async function withMessageAttachments<T extends { messageId: string }>(
   return messages.map((message) => ({ ...message, attachments: attachmentsByMessage.get(message.messageId) ?? [] }));
 }
 
+async function withMessageMarks<T extends { messageId: string; deletedAt?: number | null }>(
+  env: Env,
+  scope: CollaborationScope,
+  roomId: string,
+  messages: T[],
+): Promise<Array<T & CollabMessageMarks>> {
+  const marks = await listMessageMarks(env, scope, roomId,
+    messages.flatMap((message) => message.deletedAt ? [] : [message.messageId]));
+  return messages.map((message) => ({ ...message, ...marks.get(message.messageId) }));
+}
+
 /** Internal Shiba task rooms. Identity and workspace scope are derived server-side. */
 export async function handleCollaboration(
   request: Request,
@@ -528,12 +543,13 @@ export async function handleCollaboration(
       const messageId = typeof body.messageId === "string" ? body.messageId : "";
       const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "";
       if (!roomId || !messageId || !emoji) return invalidBody("roomId, messageId and emoji are required.");
+      if (emoji.length > MAX_EMOJI_LENGTH) return invalidBody(`emoji must be 1–${MAX_EMOJI_LENGTH} characters.`);
       const result = await toggleReaction(env, scope, { roomId, messageId, emoji, createdAt: Date.now() });
       await (await import("./sync-outbound-hooks.js")).queueSyncOutboundOperationsForMutation(env, {
         tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
         senderUserId: scope.userId, kind: result.added ? "reaction_add" : "reaction_remove", emoji, now: Date.now(),
       }).catch(() => undefined);
-      return json(result, result.added ? 201 : 200);
+      return json({ roomId, ...result }, result.added ? 201 : 200);
     }
     if (path.length === 1 && path[0] === "reactions" && request.method === "DELETE") {
       const body = await bodyObject(request);
@@ -546,7 +562,7 @@ export async function handleCollaboration(
         tenantId: scope.tenantId, workspaceId: scope.workspaceId, roomId, messageId,
         senderUserId: scope.userId, kind: "reaction_remove", emoji, now: Date.now(),
       }).catch(() => undefined);
-      return json({ removed: result.removed });
+      return json({ roomId, removed: result.removed });
     }
     if (path.length === 1 && path[0] === "pins" && request.method === "POST") {
       const body = await bodyObject(request);
@@ -554,7 +570,7 @@ export async function handleCollaboration(
       const messageId = typeof body.messageId === "string" ? body.messageId : "";
       if (!roomId || !messageId) return invalidBody("roomId and messageId are required.");
       await pinMessage(env, scope, roomId, messageId, Date.now());
-      return json({ pinned: true }, 201);
+      return json({ roomId, pinned: true }, 201);
     }
     if (path.length === 1 && path[0] === "pins" && request.method === "DELETE") {
       const body = await bodyObject(request);
@@ -563,7 +579,7 @@ export async function handleCollaboration(
       if (!roomId || !messageId) return invalidBody("roomId and messageId are required.");
       const unpinned = await unpinMessage(env, scope, roomId, messageId);
       if (!unpinned) return json({ error: "Pin not found." }, 404);
-      return json({ unpinned: true });
+      return json({ roomId, unpinned: true });
     }
     if (path.length === 1 && path[0] === "saved" && request.method === "POST") {
       const body = await bodyObject(request);
@@ -864,8 +880,8 @@ export async function handleCollaboration(
       // Recheck after every output/body read, including previously cached replies.
       const readableHandoffs = new Set((await Promise.all(handoffs.map(async (handoff) =>
         await isCollaborationContextCurrent(env, handoff.handoffId) ? handoff.handoffId : null))).filter((id) => id !== null));
-      const messages = await withMessageAttachments(env, scope, roomId,
-        retained.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
+      const messages = await withMessageMarks(env, scope, roomId, await withMessageAttachments(env, scope, roomId,
+        retained.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId))));
       const currentHandoffs = handoffsWithExecution.map((handoff) => readableHandoffs.has(handoff.handoffId) ? handoff :
         { ...handoff, humanRequest: undefined, execution: { unavailable: true, runStatus: "unknown", error: "A selected shared source was revoked or changed." } });
       const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
@@ -1250,8 +1266,8 @@ export async function handleCollaboration(
         const handoff = await getCollaborationHandoff(env, scope, handoffId);
         return handoff?.roomId === roomId && await isCollaborationContextCurrent(env, handoffId) ? handoffId : null;
       }))).filter((id) => id !== null));
-      const messages = await withMessageAttachments(env, scope, roomId,
-        page.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId)));
+      const messages = await withMessageMarks(env, scope, roomId, await withMessageAttachments(env, scope, roomId,
+        page.messages.filter((message) => !message.sourceHandoffId || readableHandoffs.has(message.sourceHandoffId))));
       const latestAccess = await authorizeRoomAction(env, scope, roomId, humanActorId(scope.userId), "room.read");
       if ("response" in latestAccess && latestAccess.response) return latestAccess.response;
       return json({ messages, olderCursor: page.olderCursor });

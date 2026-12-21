@@ -1,13 +1,70 @@
+import type { CollabMessageReaction } from "@shiba/shared";
 import { CollaborationStoreError, type CollaborationScope } from "./collaboration-store.js";
 import { ensureCollabV2Migrated, ensureMember } from "./collaboration-v2-store.js";
 import type { Env } from "./env.js";
+
+/** A reaction or pin belongs to a message that this room still shows. */
+async function requireRoomMessage(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: CollaborationScope,
+  roomId: string,
+  messageId: string,
+): Promise<void> {
+  await ensureMember(env, scope, roomId);
+  const message = await env.AGENT_AUDIT.prepare(
+    "SELECT 1 FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=? AND deleted_at IS NULL",
+  )
+    .bind(scope.tenantId, scope.workspaceId, roomId, messageId)
+    .first();
+  if (!message) throw new CollaborationStoreError("Message not found.", 404);
+}
+
+export interface CollabMessageMarks {
+  reactions?: CollabMessageReaction[];
+  pinned?: true;
+}
+
+const MESSAGE_MARKS_LIMIT = 2_000;
+
+/** Reactions and pins for one page of messages, in one read. The caller checks room access. */
+export async function listMessageMarks(
+  env: Pick<Env, "AGENT_AUDIT">,
+  scope: CollaborationScope,
+  roomId: string,
+  messageIds: string[],
+): Promise<Map<string, CollabMessageMarks>> {
+  const marks = new Map<string, CollabMessageMarks>();
+  if (!messageIds.length) return marks;
+  const ids = JSON.stringify(messageIds);
+  const rows = await env.AGENT_AUDIT.prepare(
+    `SELECT message_id, NULL AS emoji, 0 AS count, 0 AS mine, 0 AS first_at FROM collaboration_pins
+      WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id IN (SELECT value FROM json_each(?))
+     UNION ALL
+     SELECT message_id, emoji, COUNT(*), MAX(user_id=?), MIN(created_at) FROM collaboration_reactions
+      WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id IN (SELECT value FROM json_each(?))
+      GROUP BY message_id, emoji
+     ORDER BY first_at, emoji LIMIT ${MESSAGE_MARKS_LIMIT}`,
+  )
+    .bind(
+      scope.tenantId, scope.workspaceId, roomId, ids,
+      scope.userId, scope.tenantId, scope.workspaceId, roomId, ids,
+    )
+    .all<{ message_id: string; emoji: string | null; count: number; mine: number }>();
+  for (const row of rows.results ?? []) {
+    const mark = marks.get(row.message_id) ?? {};
+    marks.set(row.message_id, mark);
+    if (row.emoji === null) mark.pinned = true;
+    else (mark.reactions ??= []).push({ emoji: row.emoji, count: Number(row.count), mine: Number(row.mine) === 1 });
+  }
+  return marks;
+}
 
 export async function toggleReaction(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
   input: { roomId: string; messageId: string; emoji: string; createdAt: number },
 ): Promise<{ added: boolean }> {
-  await ensureMember(env, scope, input.roomId);
+  await requireRoomMessage(env, scope, input.roomId, input.messageId);
   const existing = await env.AGENT_AUDIT.prepare(
     "SELECT 1 FROM collaboration_reactions WHERE tenant_id=? AND workspace_id=? AND message_id=? AND user_id=? AND emoji=?",
   )
@@ -38,9 +95,9 @@ export async function removeReaction(
 ): Promise<{ removed: boolean }> {
   await ensureMember(env, scope, input.roomId);
   const result = await env.AGENT_AUDIT.prepare(
-    "DELETE FROM collaboration_reactions WHERE tenant_id=? AND workspace_id=? AND message_id=? AND user_id=? AND emoji=?",
+    "DELETE FROM collaboration_reactions WHERE tenant_id=? AND workspace_id=? AND room_id=? AND message_id=? AND user_id=? AND emoji=?",
   )
-    .bind(scope.tenantId, scope.workspaceId, input.messageId, scope.userId, input.emoji)
+    .bind(scope.tenantId, scope.workspaceId, input.roomId, input.messageId, scope.userId, input.emoji)
     .run();
   return { removed: Number(result.meta?.changes ?? 0) === 1 };
 }
@@ -52,7 +109,7 @@ export async function pinMessage(
   messageId: string,
   createdAt: number,
 ): Promise<void> {
-  await ensureMember(env, scope, roomId);
+  await requireRoomMessage(env, scope, roomId, messageId);
   await env.AGENT_AUDIT.prepare(
     `INSERT INTO collaboration_pins (tenant_id,workspace_id,room_id,message_id,pinned_by_user_id,created_at)
      VALUES (?,?,?,?,?,?) ON CONFLICT(tenant_id,workspace_id,room_id,message_id) DO NOTHING`,

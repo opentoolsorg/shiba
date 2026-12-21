@@ -70,6 +70,14 @@ A message mirrored in from Slack or Teams (a `sync_message_map` row with directi
 
 Locked by `apps/backend/test/collaboration-message-edit-delete.test.ts` and `apps/frontend/src/components/CollaborationView.message-edit.test.tsx`.
 
+## Reactions and pins on room messages
+
+`POST` / `DELETE /api/collaboration/reactions` and `/api/collaboration/pins` name a `roomId` and a `messageId`. The caller must be an active member of that room. Adding a reaction or a pin needs a message that is in that room and is not deleted; any other id returns 404. An emoji is at most 100 characters.
+
+Both room reads return optional fields on each message: `reactions: [{ emoji, count, mine }]` and `pinned: true`. `mine` is about the reader, and no reader sees who else reacted. A message without them has neither field, and a tombstone shows none. One query reads them for the whole page, after the `room.read` check and before its recheck. A change sends the room the same content-free notice as an edit.
+
+Locked by `apps/backend/test/collab-reactions-pins-saved.test.ts` and `apps/backend/test/collaboration-room-realtime.test.ts`.
+
 ## Reading earlier room messages
 
 `GET /api/collaboration/rooms/:roomId` returns the newest 200 messages and `olderCursor`, which is `null` when those include the room's first message. `GET /api/collaboration/rooms/:roomId/messages?before=<cursor>&limit=<n>` returns the `n` messages (default 50, 1 to 100) immediately before the cursor, oldest first, and the next `olderCursor`. The cursor is an opaque position, `(created_at, message_id)`, so a page boundary inside one timestamp neither repeats nor skips a message. A malformed cursor or page size returns 400. The route runs the same `room.read` check as the room read, before and after the page is assembled, and the query repeats the active room and workspace membership conditions, so a caller outside the workspace, a workspace member outside a private room, or a member removed mid-read gets no messages. Edited messages and tombstones stay in their original place. A page carries its own attachments, and hides a run result whose handoff context is no longer current, like the room read.

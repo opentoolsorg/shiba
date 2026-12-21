@@ -73,7 +73,7 @@ export async function handleCollaborationWithRealtime(request: Request, env: Env
     } | null;
     const changedRoom = body?.room ?? body?.channel ?? body?.dm;
     let roomId = changedRoom?.roomId ?? url.pathname.match(/^\/api\/collaboration\/rooms\/([^/]+)(?:\/|$)/)?.[1];
-    if (!roomId && /^\/api\/collaboration\/handoffs\//.test(url.pathname)) {
+    if (!roomId && /^\/api\/collaboration\/(?:handoffs\/|(?:reactions|pins)$)/.test(url.pathname)) {
       roomId = body?.roomId ?? body?.handoff?.roomId;
     }
     if (roomId) {

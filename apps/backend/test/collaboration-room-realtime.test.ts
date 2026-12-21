@@ -494,6 +494,37 @@ describe("authenticated shared-room realtime", () => {
     expect(clients[2]!.events).toEqual([]);
   });
 
+  it("tells the room when a reaction or a pin changes, and stays quiet when the change is refused", async () => {
+    const { env, room, addSocket } = await fixture();
+    const teammate = await addSocket("teammate@example.test");
+    env.ConversationRoom = { getByName: () => room } as unknown as Env["ConversationRoom"];
+    const published: Array<Record<string, unknown>> = [];
+    env.WorkspaceEvents = { getByName: () => ({ fetch: async (request: Request) => {
+      published.push(await request.json() as Record<string, unknown>);
+      return Response.json({ ok: true });
+    } }) } as unknown as Env["WorkspaceEvents"];
+    const send = async (path: string, method: string, body: unknown) => (await handleCollaborationWithRealtime(new Request(`https://worker.test/api/collaboration${path}`, {
+      method, headers: { Origin: "https://worker.test", "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), env))!;
+    const posted = await (await send(`/rooms/${identity.roomId}/messages`, "POST", { body: "Ship it?" })).json() as { message: { messageId: string } };
+    const target = { roomId: identity.roomId, messageId: posted.message.messageId };
+    for (const [path, method, body, status] of [
+      ["/reactions", "POST", { ...target, emoji: "👍" }, 201],
+      ["/reactions", "DELETE", { ...target, emoji: "👍" }, 200],
+      ["/pins", "POST", target, 201],
+      ["/pins", "DELETE", target, 200],
+    ] as const) {
+      published.length = 0; teammate.events = [];
+      expect((await send(path, method, body)).status).toBe(status);
+      expect(teammate.events).toContainEqual({ type: "collaboration:refresh", roomId: identity.roomId });
+      expect(published).toEqual([expect.objectContaining({ kind: "collaboration.change", entityId: identity.roomId, audience: { roomId: identity.roomId } })]);
+    }
+    published.length = 0; teammate.events = [];
+    expect((await send("/reactions", "POST", { ...target, messageId: "msg_unknown", emoji: "👍" })).status).toBe(404);
+    expect(teammate.events).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
   it("publishes a room-list patch after create without requiring the room socket binding", async () => {
     const { env } = await fixture();
     const published: Array<Record<string, unknown>> = [];
