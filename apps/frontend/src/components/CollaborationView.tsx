@@ -1,7 +1,7 @@
 import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { optimisticMutation } from "../state/optimistic";
-import { useWorkspaceEvents } from "../state/workspace-events";
+import { useLiveRead, useWorkspaceEvents } from "../state/workspace-events";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
@@ -991,6 +991,7 @@ function ScopedCollaborationView({
     read.running = false;
   }, [api]);
 
+  const refreshUnreadLive = useLiveRead(() => void refreshUnread());
   const workspaceLive = useWorkspaceEvents({
     workspaceId: workspaceId ?? null,
     enabled: Boolean(workspaceId),
@@ -1005,7 +1006,7 @@ function ScopedCollaborationView({
           setRooms((current) => [...current.filter((item) => item.roomId !== room.roomId), { ...current.find((item) => item.roomId === room.roomId), ...room }]);
         }
       } else if (event.kind === "message.created") {
-        void refreshUnread();
+        refreshUnreadLive();
         if (event.entityId !== activeRoomRef.current) return;
         const message = event.payload?.message as Message | undefined;
         if (!message || typeof message.messageId !== "string" || typeof message.body !== "string" ||
@@ -1013,7 +1014,7 @@ function ScopedCollaborationView({
         patchMessage(event.entityId, message);
       } else if (event.kind === "collaboration.change" || event.kind === "room.message") {
         void refresh();
-        if (event.kind === "room.message") void refreshUnread();
+        if (event.kind === "room.message") refreshUnreadLive();
       }
     },
   });

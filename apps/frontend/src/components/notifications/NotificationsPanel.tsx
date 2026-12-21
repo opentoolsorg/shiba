@@ -1,7 +1,7 @@
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import type { WorkspaceNotification } from "@shiba/shared";
-import { useWorkspaceEvents } from "../../state/workspace-events";
+import { useLiveRead, useWorkspaceEvents } from "../../state/workspace-events";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../ui/Dialog";
 
 async function notificationsFetch<T>(
@@ -79,11 +79,12 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
       .then((body) => setItems(body.notifications ?? []))
       .catch(() => {});
   };
+  const reloadLive = useLiveRead(reloadQuietly);
   useWorkspaceEvents({
     workspaceId: workspaceId ?? null,
     enabled: Boolean(workspaceId),
     onReconnect: reloadQuietly,
-    onEvent: (event) => { if (event.kind === "message.created" || event.kind === "room.message") reloadQuietly(); },
+    onEvent: (event) => { if (event.kind === "message.created" || event.kind === "room.message") reloadLive(); },
   });
 
   const markRead = async (notificationId: string) => {

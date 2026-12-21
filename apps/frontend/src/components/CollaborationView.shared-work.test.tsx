@@ -552,6 +552,22 @@ describe("unread", () => {
     expect(team.readCursor.get(SUPPORT)).toBe(1);
   });
 
+  it("reads the counts and the bell at most once a second while messages keep arriving", async () => {
+    const { team } = await open();
+    vi.useFakeTimers();
+    const reads = (path: string) => team.calls.filter((call) => call.method === "GET" && call.path.startsWith(path)).length;
+    const [lists, bells] = [reads("/api/collaboration/rooms?kind=dm"), reads("/api/workspace-notifications")];
+    for (let sent = 0; sent < 10; sent++) {
+      team.post(BEN, SUPPORT, `Update ${sent}`);
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    }
+    expect(badge("Support")).toBe("1");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(badge("Support")).toBe("10");
+    expect(reads("/api/collaboration/rooms?kind=dm") - lists).toBe(2);
+    expect(reads("/api/workspace-notifications") - bells).toBe(2);
+  });
+
   it("does not leave the open room unread after Asha reads it", async () => {
     const { team } = await open((server) => { server.commit(BEN, LAUNCH, "One"); server.commit(BEN, LAUNCH, "Two"); });
     await waitFor(() => expect(badge("Launch")).toBe(""));
