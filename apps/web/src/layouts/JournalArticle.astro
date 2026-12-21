@@ -67,6 +67,7 @@ const articleSchema = {
 ---
 
 <MarketingPage
+	fresh
 	title={title + ' | Shiba Blog'}
 	description={description}
 	path={path}
@@ -82,9 +83,36 @@ const articleSchema = {
 		{ name: title, path },
 	]}
 >
-	<div class="reading-progress" aria-hidden="true"></div>
 	<article class="article-shell" id="top">
-		<div class="shell">
+		<div class="wrap">
+			<header class="article-head">
+				<h1 class="article-title">{title}</h1>
+				<p class="article-dek">{description}</p>
+				<p class="article-meta">
+					<time datetime={isoDay(pubDate)}>{formatPostDate(pubDate)}</time>
+					<span class="article-meta-sep" aria-hidden="true">·</span>
+					<span>{CATEGORY_LABEL[category]}</span>
+					<span class="article-meta-sep" aria-hidden="true">·</span>
+					<span>{minutes} min read</span>
+					<span class="article-meta-sep" aria-hidden="true">·</span>
+					<span>By Prince Pal</span>
+					{updatedDate && (
+						<>
+							<span class="article-meta-sep" aria-hidden="true">·</span>
+							<span>
+								Updated <time datetime={isoDay(updatedDate)}>{formatPostDate(updatedDate)}</time>
+							</span>
+						</>
+					)}
+				</p>
+				{hero && (
+					<figure class="article-hero">
+						<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" fetchpriority="high" />
+						<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="lazy" />
+					</figure>
+				)}
+			</header>
+
 			<div class="article-layout">
 				{toc.length > 0 && (
 					<aside class="article-toc-col">
@@ -106,34 +134,6 @@ const articleSchema = {
 				)}
 
 				<div class="article-main">
-					<header class="article-head">
-						<h1 class="article-title">{title}</h1>
-						<p class="article-dek">{description}</p>
-						<p class="article-meta">
-							<time datetime={isoDay(pubDate)}>{formatPostDate(pubDate)}</time>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>{CATEGORY_LABEL[category]}</span>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>{minutes} min read</span>
-							<span class="article-meta-sep" aria-hidden="true">·</span>
-							<span>By Prince Pal</span>
-							{updatedDate && (
-								<>
-									<span class="article-meta-sep" aria-hidden="true">·</span>
-									<span>
-										Updated <time datetime={isoDay(updatedDate)}>{formatPostDate(updatedDate)}</time>
-									</span>
-								</>
-							)}
-						</p>
-						{hero && (
-							<figure class="article-hero">
-								<img class="article-hero-light" src={hero.src} alt={articleImageAlt} width="1600" height="840" loading="eager" fetchpriority="high" />
-								<img class="article-hero-dark" src={darkHeroSrc} alt={articleImageAlt} width="1600" height="840" loading="lazy" />
-							</figure>
-						)}
-					</header>
-
 					<div class="prose">
 						<Content />
 					</div>
@@ -156,7 +156,7 @@ const articleSchema = {
 					)}
 
 					<p class="article-cta">
-						<a class="blog-cta" href="/waitlist/">Join the waitlist <span aria-hidden="true">→</span></a>
+						<a class="btn" href="/waitlist/">Join the waitlist <span aria-hidden="true">→</span></a>
 					</p>
 				</div>
 			</div>
@@ -165,22 +165,8 @@ const articleSchema = {
 </MarketingPage>
 
 <script>
-	// Progressive enhancement: reading progress bar, TOC scrollspy, and keyboard
-	// access to any code block or table that scrolls sideways.
-	const article = document.querySelector('.article-shell');
-	const bar = document.querySelector('.reading-progress');
-	if (article instanceof HTMLElement && bar instanceof HTMLElement) {
-		const updateProgress = () => {
-			const rect = article.getBoundingClientRect();
-			const total = rect.height - window.innerHeight;
-			const scrolled = -rect.top;
-			const progress = total > 0 ? Math.min(1, Math.max(0, scrolled / total)) : 0;
-			bar.style.transform = `scaleX(${progress})`;
-		};
-		window.addEventListener('scroll', updateProgress, { passive: true });
-		updateProgress();
-	}
-
+	// Progressive enhancement: TOC scrollspy, and keyboard access to any
+	// code block or table that scrolls sideways.
 	for (const region of document.querySelectorAll<HTMLElement>('.prose pre, .prose .nb-table-scroll')) {
 		if (region.scrollWidth <= region.clientWidth) continue;
 		region.tabIndex = 0;

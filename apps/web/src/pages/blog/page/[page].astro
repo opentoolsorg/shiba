@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../layouts/MarketingPage.astro';
+import PageTop from '../../../components/site/PageTop.astro';
 import PostFilters from '../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../components/blog/BlogListing.astro';
 import { pageCount, pageHref } from '../../../lib/blog-listing';
@@ -29,6 +30,7 @@ const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
 ---
 
 <MarketingPage
+	fresh
 	title={`Blog, page ${page} | Shiba Blog`}
 	description={`Page ${page} of ${totalPages} of the Shiba blog: guides, engineering notes and perspectives on approval gates, credential boundaries and reviewable AI work.`}
 	path={pageHref('/blog', page)}
@@ -40,17 +42,15 @@ const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
 		{ name: `Page ${page}`, path: pageHref('/blog', page) },
 	]}
 >
-	<div class="shell blog-page">
-		<header class="blog-intro">
-			<h1>Blog</h1>
-			<p class="blog-intro-lede">
-				Guides, engineering notes and perspectives on approval gates, credential boundaries and
-				reviewable AI work.
-			</p>
-		</header>
-
+	<PageTop
+		title="Blog"
+		lead="Guides, engineering notes and perspectives on approval gates, credential boundaries and reviewable AI work."
+		coat="research"
+		cta={false}
+	/>
+	<section class="tight"><div class="wrap blog-page">
 		<PostFilters categories={CATEGORIES} current={null} />
 
 		<BlogListing posts={posts} page={page} base="/blog" totalPages={totalPages} />
-	</div>
+	</div></section>
 </MarketingPage>

@@ -147,14 +147,14 @@ test('updates the accessible name with an exact count and marks stale fallback h
   }
 });
 
-test('header replaces only the self-host CTA and has a meaningful no-JavaScript fallback', () => {
-  const layout = readFileSync(new URL('../src/layouts/MarketingPage.astro', import.meta.url), 'utf8');
-  const navigation = readFileSync(new URL('../src/components/marketing/MarketingNav.astro', import.meta.url), 'utf8');
-  const header = navigation.split('<header')[1]?.split('</header>')[0] ?? '';
-  assert.match(header, /<GitHubStars\s*\/>/);
-  assert.doesNotMatch(header, /Self-host|self-hosting/);
-  assert.match(layout, /href="\/docs\/self-hosting\/"/);
-  const component = readFileSync(new URL('../src/components/GitHubStars.astro', import.meta.url), 'utf8');
+test('the shared footer shows the stars link once on every page, with a meaningful no-JavaScript fallback', () => {
+  const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+  const footer = read('components/site/SiteFooter.astro').split('<footer')[1]?.split('</footer>')[0] ?? '';
+  assert.equal(footer.match(/<GitHubStars\s*\/>/g)?.length, 1);
+  assert.doesNotMatch(read('components/site/SiteHeader.astro'), /GitHubStars/, 'one stars link for each page');
+  assert.match(read('layouts/MarketingPage.astro'), /<SiteFooter\s*\/>/);
+  assert.match(read('data/site-navigation.ts'), /href: '\/docs\/self-hosting\/'/);
+  const component = read('components/GitHubStars.astro');
   assert.match(component, /aria-label="Star Shiba on GitHub"/);
   assert.match(component, /data-github-stars-count>Star<\/span>/);
   assert.match(component, /min-height: 44px/);

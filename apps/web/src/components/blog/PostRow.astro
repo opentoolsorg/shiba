@@ -15,9 +15,9 @@ const minutes = readingTime(post.body);
 <li class="post-row">
 	<p class="post-row-meta">
 		<time datetime={isoDay(post.data.pubDate)}>{formatPostDate(post.data.pubDate)}</time>
-		<span class="post-row-sep" aria-hidden="true">·</span>
+		<span aria-hidden="true">·</span>
 		<span>{CATEGORY_LABEL[post.data.category]}</span>
-		<span class="post-row-sep" aria-hidden="true">·</span>
+		<span aria-hidden="true">·</span>
 		<span>{minutes} min read</span>
 	</p>
 	<Heading class="post-row-title">

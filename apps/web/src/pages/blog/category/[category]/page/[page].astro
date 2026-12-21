@@ -39,6 +39,7 @@ const heading = CATEGORY_HEADING[category];
 ---
 
 <MarketingPage
+	fresh
 	title={`${heading}, page ${page} | Shiba Blog`}
 	description={`${heading} from the Shiba blog, page ${page} of ${totalPages}.`}
 	path={pageHref(base, page)}
@@ -51,13 +52,10 @@ const heading = CATEGORY_HEADING[category];
 		{ name: `Page ${page}`, path: pageHref(base, page) },
 	]}
 >
-	<div class="shell blog-page">
-		<header class="blog-intro">
-			<h1>{heading}</h1>
-		</header>
-
+	<section class="ptop"><div class="wrap"><h1>{heading}</h1></div></section>
+	<section class="tight"><div class="wrap blog-page">
 		<PostFilters categories={filterable} current={category} />
 
 		<BlogListing posts={posts} page={page} base={base} totalPages={totalPages} />
-	</div>
+	</div></section>
 </MarketingPage>
