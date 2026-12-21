@@ -84,24 +84,32 @@ const describeTable = (table: TableInfo) =>
     ...(table.notes.length ? ["About the file:", ...table.notes.map((note) => `- ${hideContacts(note)}`)] : []),
   ].join("\n");
 
+const MONEY_OR_PERCENT = /[$€£¥₹]\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?%/g;
+
 /** True when each number in the sentence is in the result, or is one of its values rounded. */
 export function numbersMatch(sentence: string, result: QueryResult, question: string): boolean {
-  const known = [String(result.rows.length), ...numbersIn(question)];
+  const values = result.columns.flatMap(numbersIn);
+  // Parts of a date, the question and the row count can explain a count, but never an amount.
+  const loose = [String(result.rows.length), ...numbersIn(question)];
   for (const row of result.rows)
     for (const value of row) {
-      if (typeof value === "number") known.push(String(Math.abs(value)));
-      else if (value) known.push(...numbersIn(value));
+      if (typeof value === "number") values.push(String(Math.abs(value)));
+      else if (value) (DAY.test(value) ? loose : values).push(...numbersIn(value));
     }
-  for (const column of result.columns) known.push(...numbersIn(column));
-  return numbersIn(sentence).every((written) => {
+  const known = (written: string, sources: string[]) => {
     const places = written.split(".")[1]?.length ?? 0;
-    return known.some(
+    return sources.some(
       (value) =>
         Number(value) === Number(written) ||
         // Only decimals may be rounded, so 1,240 can never stand for 1,236.
-        (value.includes(".") && Math.abs(Number(value) - Number(written)) <= 0.5 * 10 ** -places + 1e-9 && places > 0),
+        (places > 0 && value.includes(".") && Math.abs(Number(value) - Number(written)) <= 0.5 * 10 ** -places + 1e-9),
     );
-  });
+  };
+  const amounts = [...sentence.matchAll(MONEY_OR_PERCENT)].flatMap((match) => numbersIn(match[0]));
+  return (
+    amounts.every((written) => known(written, values)) &&
+    numbersIn(sentence).every((written) => known(written, [...values, ...loose]))
+  );
 }
 
 function emptyValueNotes(table: TableInfo, sql: string): string[] {
@@ -131,6 +139,14 @@ export function assertQuestionFile(file: KnowledgeFile): void {
   if (file.size > MAX_FILE_BYTES) throw new JobError("This file is too large. The limit is 10 MB.", 413);
 }
 
+/** Loads the file on first use. */
+export async function openTable(env: Env, file: KnowledgeFile, r2Key: string): Promise<{ store: Tables; table: TableInfo }> {
+  const store = tableFor(env, file);
+  const described = await store.describe(r2Key);
+  if ("unusable" in described) throw new JobError(described.unusable, 422);
+  return { store, table: described.table };
+}
+
 export async function runDataQuestion(input: {
   env: Env;
   file: KnowledgeFile;
@@ -141,10 +157,7 @@ export async function runDataQuestion(input: {
   now?: Date;
 }): Promise<DataQuestionResult> {
   const { env, file, question, model } = input;
-  const store = tableFor(env, file);
-  const described = await store.describe(input.r2Key);
-  if ("unusable" in described) throw new JobError(described.unusable, 422);
-  const { table } = described;
+  const { store, table } = await openTable(env, file, input.r2Key);
   const base = {
     kind: "data_question" as const,
     file: { id: file.id, name: file.name, rowCount: table.rowCount, uploadedAt: file.updatedAt },

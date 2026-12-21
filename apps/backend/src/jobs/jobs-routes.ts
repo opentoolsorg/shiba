@@ -6,6 +6,7 @@ import {
   AGENT_JOB_TITLE_MAX_CHARS,
   type AgentJobKind,
   type AgentJobResult,
+  adReportInputSchema,
   callFollowupInputSchema,
   contentDraftInputSchema,
   dataQuestionInputSchema,
@@ -23,6 +24,7 @@ import {
 import { loadWorkspaceBehaviourPrompt } from "../workspace-behaviour-store.js";
 import { callTranscript, runCallFollowup } from "./call-followup.js";
 import { runContentDraft } from "./content-draft.js";
+import { runAdReport } from "./data/ad-report.js";
 import { assertQuestionFile, runDataQuestion } from "./data/data-question.js";
 import { JobError, type JobModel, resolveJobModel } from "./job-model.js";
 import { JobsStore } from "./jobs-store.js";
@@ -141,6 +143,27 @@ export async function handleAgentJobs(request: Request, env: Env): Promise<Respo
       const guidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
       const title = data.brief.replace(/\s+/g, " ").slice(0, 80);
       return await runJob(store, "content_draft", title, () => runContentDraft(data, model, guidance));
+    } catch (error) {
+      if (error instanceof JobError) return json({ error: error.message }, error.status);
+      throw error;
+    }
+  }
+
+  if (pathname === "/api/jobs/ad-report") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    const notJson = requireApplicationJson(request);
+    if (notJson) return notJson;
+    const input = adReportInputSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) return json({ error: "Choose a file and a period of 7, 14 or 30 days." }, 400);
+    const { fileId, days } = input.data;
+    try {
+      const { file, r2Key } = await readableFile(env, org.orgId, userId, fileId);
+      assertQuestionFile(file);
+      const model = await resolveJobModel(env, org.orgId);
+      const workspaceGuidance = await loadWorkspaceBehaviourPrompt(env, org.orgId);
+      return await runJob(store, "ad_report", `${file.name}, last ${days} days`.slice(0, AGENT_JOB_TITLE_MAX_CHARS), () =>
+        runAdReport({ env, file, r2Key, days, model, workspaceGuidance }),
+      );
     } catch (error) {
       if (error instanceof JobError) return json({ error: error.message }, error.status);
       throw error;

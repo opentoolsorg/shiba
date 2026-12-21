@@ -44,3 +44,33 @@ export function CopyButton({ text, label }: { text: string; label: string }): JS
     </button>
   );
 }
+
+const show = (value: string | number | null) =>
+  typeof value === "number" ? value.toLocaleString("en-US", { maximumFractionDigits: 4 }) : (value ?? "");
+
+/** A small table that scrolls inside its card. */
+export function DataGrid({ caption, columns, rows }: {
+  caption: string;
+  columns: string[];
+  rows: (string | number | null)[][];
+}): JSX.Element {
+  return (
+    <div className="max-h-96 overflow-auto rounded-(--radius-card) border border-(--border-1) bg-(--card)">
+      <table className="w-full text-left text-[13px] text-(--fg)">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="text-(--muted-foreground-2)">
+          <tr>{columns.map((column, index) => <th key={index} scope="col" className="whitespace-nowrap border-b border-(--border-1) px-3 py-2 font-medium">{column}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index} className="border-b border-(--border-1) last:border-b-0">
+              {row.map((value, position) => (
+                <td key={position} className={`max-w-72 truncate px-3 py-2 ${typeof value === "number" ? "tabular-nums" : ""}`}>{show(value)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

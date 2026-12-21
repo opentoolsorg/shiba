@@ -10,6 +10,7 @@ import { confirmAction } from "../ui/ConfirmDialog";
 import { PageShell } from "../ui/PageShell";
 import { Section } from "../ui/Section";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "../ui/Tabs";
+import { AdReportForm, AdReportView } from "./AdReport";
 import { AskFileForm, DataAnswer } from "./AskFile";
 import { CallFollowupDraft, CallFollowupForm } from "./CallFollowup";
 import { ContentDraftForm, ContentDraftView } from "./ContentDraft";
@@ -32,6 +33,10 @@ const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
   content_draft: {
     label: "Content",
     about: "Give a brief and a few earlier pieces. Get a post, an article or a newsletter in your voice.",
+  },
+  ad_report: {
+    label: "Ads",
+    about: "Give an export from your ad account. See what changed in spend and results for each campaign.",
   },
 };
 
@@ -94,6 +99,7 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
   function result(job: AgentJob) {
     if (job.result?.kind === "call_followup") return <CallFollowupDraft key={job.id} result={job.result} />;
     if (job.result?.kind === "content_draft") return <ContentDraftView key={job.id} workspaceId={workspaceId} result={job.result} />;
+    if (job.result?.kind === "ad_report") return <AdReportView key={job.id} result={job.result} />;
     if (job.result?.kind === "data_question") {
       const { file } = job.result;
       return <DataAnswer key={job.id} result={job.result} onAskAgain={() => {
@@ -131,6 +137,7 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
             <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
             <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
             <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
+            <TabsPanel value="ad_report"><AdReportForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
           </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}
