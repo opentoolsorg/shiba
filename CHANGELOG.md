@@ -15,6 +15,8 @@ How to use this file:
 ## [Unreleased]
 
 ### Added
+- Docs have a home page at `/docs/`, with the first steps, guides, connections, self-hosting and API reference in one place.
+- The Prices page opens at `/pricing/`. It shows the planned prices, which are not on sale yet. Before, the address sent you to the costs guide.
 - Spend breakdown: `GET /api/usage/breakdown?days=7|30|90` and a card on Analytics and Settings → Usage show spend by person, employee, thread, automation and model. Amounts come from the prepaid credit ledger when credits are on, or from your own retained runs when they are off. In a team workspace, owners and admins see everyone's spend and members only their own. Settings → Usage now shows a team's breakdown instead of an unavailable state. Each new ledger debit is labelled in a side table; the ledger's amounts and balance are unchanged. Needs migration 0096.
 - Spend alerts behind `SHIBA_USAGE_ALERTS=1` (off by default): owners and admins hear once when prepaid credits pass 70% and 90% used, and a person hears the same for their monthly spending limit. Each alert gives an estimated run-out date from the last seven days' spend and arrives in the dashboard notifications and on registered Web Push, Slack or email endpoints.
 - Custom APIs: a workspace owner or admin can register any REST API (base URL, bearer, header or query API key, basic auth or HMAC-signed body, and operations typed in or read from an OpenAPI 3 JSON document) under `/api/custom-apis`. Each operation becomes an employee tool at Ask by default; GET operations may be set to Auto, and every other call waits for the requesting person to approve the exact request in Tool policy before it is sent once. The credential is stored encrypted and added by the Worker, requests stay on the registered public `https://` host with no redirects, a 10-second timeout and a 64 KB response cap, and an admin can test a GET after reviewing the exact request. Off unless `SHIBA_CUSTOM_API=1`; needs migration 0097.
@@ -134,6 +136,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has a new look: white pages, sky blue buttons, a crew of seven Shiba characters and short films that show one example job from start to end. A Pause motion button in the footer stops all movement, and your device's reduced-motion setting does the same.
+- Every website and docs page now shares one header and one footer. The GitHub stars link moved from the header to the footer.
 - Self-hosted Alchemy bootstrap now applies the append-only D1 migration history
   with the same deployment credential; wrangler rollback installs use the new
   account-local migration helper rather than the checked-in upstream database id.

@@ -17,7 +17,7 @@ const label = CATEGORY_TAB_LABEL[post.data.category];
 		<PostCover post={post} card />
 		<p class="post-card-meta">
 			<span>{label}</span>
-			<span class="post-row-sep" aria-hidden="true">·</span>
+			<span aria-hidden="true">·</span>
 			<time datetime={isoDay(post.data.pubDate)}>{formatPostDate(post.data.pubDate)}</time>
 		</p>
 		<h3 class="post-card-title">

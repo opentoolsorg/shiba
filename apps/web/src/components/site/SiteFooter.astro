@@ -3,6 +3,7 @@ import '../../styles/crew.css';
 import '../../styles/site-shell.css';
 import { EARLY_ACCESS, FOOTER_COLUMNS } from '../../data/site-navigation';
 import { crew } from '../../lib/crew';
+import GitHubStars from '../GitHubStars.astro';
 
 /** The one footer for every page. */
 const walker = crew({}).replace('data-state="idle"', 'data-state="idle" data-walk=""');
@@ -16,5 +17,5 @@ const walker = crew({}).replace('data-state="idle"', 'data-state="idle" data-wal
 			<nav aria-labelledby={`foot-${i}`}><h2 id={`foot-${i}`}>{col.title}</h2><ul>{col.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></nav>
 		))}
 	</div>
-	<div class="shell2 base"><p>© {new Date().getFullYear()} Shiba. Open source under AGPL-3.0-only.</p><button type="button" data-pause>Pause motion</button></div>
+	<div class="shell2 base"><p>© {new Date().getFullYear()} Shiba. Open source under AGPL-3.0-only.</p><GitHubStars /><button type="button" data-pause>Pause motion</button></div>
 </footer>

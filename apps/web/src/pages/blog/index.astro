@@ -1,5 +1,6 @@
 ---
 import MarketingPage from '../../layouts/MarketingPage.astro';
+import PageTop from '../../components/site/PageTop.astro';
 import PostFilters from '../../components/blog/PostFilters.astro';
 import BlogListing from '../../components/blog/BlogListing.astro';
 import { BLOG_DESCRIPTION, PAGE_SIZE, pageCount, pageHref } from '../../lib/blog-listing';
@@ -34,6 +35,7 @@ const collectionSchema = {
 ---
 
 <MarketingPage
+	fresh
 	title="Approvals, self-hosting and AI employee guides | Shiba Blog"
 	description={BLOG_DESCRIPTION}
 	path="/blog/"
@@ -44,16 +46,14 @@ const collectionSchema = {
 		{ name: 'Blog', path: '/blog/' },
 	]}
 >
-	<div class="shell blog-page">
-		<header class="blog-intro">
-			<h1>Blog</h1>
-			<p class="blog-intro-lede">
-				Guides, engineering notes and perspectives on approval gates, credential boundaries and
-				reviewable AI work.
-			</p>
-			<p class="blog-intro-rss"><a href="/blog/rss.xml">Subscribe via RSS</a></p>
-		</header>
-
+	<PageTop
+		title="Blog"
+		lead="Guides, engineering notes and perspectives on approval gates, credential boundaries and reviewable AI work."
+		coat="research"
+		more={{ label: 'Subscribe via RSS', href: '/blog/rss.xml' }}
+		cta={false}
+	/>
+	<section class="tight"><div class="wrap blog-page">
 		<PostFilters categories={CATEGORIES} current={null} />
 
 		{posts.length === 0 ? (
@@ -63,10 +63,10 @@ const collectionSchema = {
 					The first entries are being written. In the meantime, the docs can help you start a task
 					and review its result.
 				</p>
-				<a class="blog-cta" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
+				<a class="btn" href="/docs/overview/">Read the docs <span aria-hidden="true">→</span></a>
 			</div>
 		) : (
 			<BlogListing posts={posts} page={1} base="/blog" totalPages={totalPages} />
 		)}
-	</div>
+	</div></section>
 </MarketingPage>
