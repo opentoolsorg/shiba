@@ -1,52 +1,82 @@
 ---
 title: Skills
-description: Give your AI employees reusable instructions for writing, research, review, and other repeatable work.
+description: Give your AI employees reusable instructions for writing, research and review, and attach a reviewed version to a run you approve.
 ---
 
-A skill is a reusable set of instructions. Use one for a writing guide, research method, review checklist, or testing convention that several tasks need.
+A skill is a set of instructions that your AI employees can use again and again. Use one for a writing guide, a research method, a review checklist or a testing rule.
 
 For example:
 
 > Use claims supported by the product notes. Cite the source for each claim, label assumptions, and list any missing evidence. Keep the output as a draft for review.
 
-Skills guide an employee's work. They do not connect accounts, install tools, or approve actions.
+A skill only guides the work. It does not connect an account, install a tool or approve an action.
 
-To install ready-made skills or upload your own `SKILL.md` files, use the [skills marketplace](/docs/skills-marketplace/).
+To install ready-made skills or upload a `SKILL.md` file, use the [skills marketplace](/docs/skills-marketplace/). For instructions that belong to one role, edit the [AI employee](/docs/employees/).
+
+## Choose the kind of skill
+
+| Kind | When employees use it | What must happen first |
+| --- | --- | --- |
+| Instruction skill | During **Work**, when an employee finds it useful for the task | Someone enables it. |
+| **Run-attached skills** | In one run, when you attach it to the task | Its owner reviews and activates it, and you approve the run. |
 
 ## Reuse instructions during work
 
-Open **Skills** and choose **New Skill**. In a team workspace, select **Team instruction skills** first; creating or managing shared instructions requires an owner or admin role. Give the skill a clear name and review its instructions before enabling it.
+1. Open **Skills**. In a team workspace, select **Team instruction skills**.
+2. Choose **New Skill**.
+3. Add a clear name, a description and the instructions. Then save.
+4. Read the instructions again, and enable the skill. A new team skill starts disabled.
 
-Enabled instruction skills can be discovered and read during **Work**, including connected app tasks. Disabled and archived skills are unavailable to employees.
+Employees can find and read enabled skills during **Work**, including tasks that use connected apps. They cannot use a disabled or archived skill.
 
-Check the selected scope: personal skills belong to your account; workspace skills are shared with workspace members. Do not put private personal context into a shared skill.
+A **Personal** skill belongs to your account. A **Workspace** skill is shared with the people in the workspace. In a team workspace, only an owner or admin can create or change one. Do not put private information in a shared skill.
 
 ## Attach a reviewed version to a run
 
-Use **Run-attached skills** when a repository or artifact task needs a specific set of instructions captured with its approval.
+Use a run-attached skill when an approval must record the exact instructions.
 
-1. Save a new draft or install a template as a draft.
-2. Read the instructions and choose **Mark reviewed**. In a team workspace, these controls are available only to an owner or admin who also owns the skill; another admin cannot review or activate it. If the controls are unavailable, ask the skill's owner.
-3. Choose **Activate reviewed version** as a separate step.
-4. In the task composer's **+** menu, choose **Skills** and select the active skills you need.
-5. Check the selected instructions with the rest of the task before approving the run.
+1. Open **Skills → Run-attached skills**.
+2. Save a draft, or install a template as a draft.
+3. Read the instructions and choose **Mark reviewed**.
+4. Choose **Activate reviewed version**.
+5. In the task composer, open the **+** menu, choose **Skills**, and select the skills.
+6. Check the instructions with the rest of the task before you approve the run.
 
-In a team workspace, a member can save and edit private run-attached drafts. Only that member can see them. A member cannot review, activate, disable, or publish skills, and cannot change workspace instruction skills; those steps need an owner or admin role.
+You can attach up to five skills. The task and its skills can have at most 4,000 characters together. If they are longer, shorten the task or remove a skill.
 
-Editing creates a new version that needs review and activation again. A source URL records where instructions came from; it does not install a tool or grant access to that source.
+Each edit creates a new version. The active version stays in use until you review and activate the new one. A source link only records where the instructions came from. Shiba does not open it.
+
+### Who can activate a skill
+
+In a team workspace, a member can save and edit private drafts. Only that member can see them. Only an owner or admin can review, activate or disable a skill, and only a skill that they saved. Another admin cannot do it for you.
+
+An active skill is visible to everyone in the workspace.
+
+> **Personal workspaces share skills.** All personal workspaces on one Shiba installation share **Workspace** skills and active run-attached skills. Other people who use a personal workspace there can read and use them. Do not put private information in one.
 
 ## Save a completed run as a draft
 
-On a completed run, choose **Save as skill** to compile the retained tool and browser steps into a preview. Check the actions, placeholders, and instructions before saving. The saved skill starts as a draft and still needs review and activation before it can be attached.
+You can turn a finished run into a skill:
 
-The compiler removes credential-shaped values, cookies, tokens, and sensitive fields. User-specific values become placeholders that must be supplied fresh for the next run. A recorded skill is only a template: attaching it queues a new run, and that run still needs its own human approval before anything executes.
+1. On the completed run, choose **Save as skill**.
+2. Check the actions, the placeholders and the instructions in the preview.
+3. Choose **Save draft to library**.
+4. Review and activate the draft before you attach it to a run.
+
+Shiba removes passwords, cookies, tokens and other sensitive values. It replaces personal values with placeholders that you fill in for the next run. Still read the draft before you save it.
+
+The saved skill is a template. When you attach it, the new run needs its own approval.
 
 ## Find and manage saved skills
 
-Current skills are saved to your signed-in account or selected workspace, rather than only to this browser. If a skill is missing, check the account, workspace, skill type, and whether it is disabled or archived.
+Skills are saved to your signed-in account or selected workspace. If you cannot find one, check the account, the workspace and the kind of skill. Then check whether it is disabled or archived.
 
-Older browser-local skills may appear in **Run-attached skills** with **Import legacy skills as drafts**. Importing keeps the old local records and creates drafts that still need review and activation.
+Your browser can still hold skills from an old version of Shiba. **Run-attached skills** then shows **Import legacy skills as drafts**. The import keeps the old copies and creates drafts for review.
 
-Disable a skill when it should no longer be used. Do not treat that as cancellation of work already running; check the task separately.
+Disable a skill when employees must stop using it. This does not cancel a run that already started, so check the task as well.
 
-For instructions that belong to one role, edit the [AI employee](/docs/employees/) itself.
+## Related
+
+- [Skills marketplace](/docs/skills-marketplace/)
+- [AI employees](/docs/employees/)
+- [Approvals](/docs/approval-gates/)

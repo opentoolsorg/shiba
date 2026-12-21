@@ -1,49 +1,88 @@
 ---
 title: Employee goals
-description: Plan outcome-owned work, request approval-backed execution, and review the linked evidence.
+description: Record an outcome and a plan for an AI employee, approve the exact work before it starts, and follow the result in one place.
 ---
 
-An employee goal connects an outcome, a lead employee, required deliverables, and an immutable plan history. It is a planning and review record, not permission to start work.
+A goal keeps an outcome, a lead employee, the expected files and the plan history together. Use one when the work must last longer than a conversation. A goal is a planning and review record. It is not permission to start work.
+
+## Check that the goal can run
+
+You can plan a goal for any employee. In the app, only **Workspace files** goals can run, and only for these roles:
+
+| Role | Files the goal must include |
+| --- | --- |
+| Marketing | `marketing/brief.md`, `marketing/campaign.md` and `marketing/claims.json` |
+| Research | `research/report.md` and `research/sources.json` |
+
+For any other role, use a [task](/docs/getting-started/) to do the work.
+
+Set the **Role** on the employee before you create the goal. The goal stays with the employee version that it started with. An employee hired from the template catalog can have no role. Use **Edit profile** to set one.
 
 ## Create a goal
 
-Open an employee's page and select **Goals**. Enter the outcome, the files you expect, one execution lane, any source material, and the first plan summary.
+1. Open the employee's page and select **Goals**.
+2. Enter the **Outcome**.
+3. In **Deliverable paths**, list the files you expect. Put a comma between them.
+4. In **Execution lane**, choose **Workspace files**.
+5. Add a source and a **Success criterion** if you have them.
+6. Write the **Initial plan summary** and select **Save planning goal**.
 
-Choose **Workspace files** when the employee should produce reviewable files without a repository. Repository plans and supplied-event lanes have narrower support; the goals panel tells you when a lane is not implemented.
+This sends no message and starts no run.
 
-A goal is editable only while it is in planning or blocked. Saving a plan edit creates a new immutable version instead of rewriting history. Creating the goal does not send a message, create a run, or start a sandbox.
+You can edit the plan only while the goal is in planning or blocked. **Save new immutable plan version** keeps the older versions in the plan history. **Cancel goal** closes a goal that has not started.
 
-## Read readiness honestly
+## Read the readiness check
 
-The goals panel checks whether the pinned employee version, lane, deliverable contract, runtime route, required resource grants, and team execution signing configuration currently line up. **Ready** means the planning inputs check out. It does not prove model quality, grant authority, or guarantee completion.
+| Readiness | What to do |
+| --- | --- |
+| **ready** | The planning inputs are complete. You can request approval. |
+| **blocked** | Something is missing or not supported. Read the reason and fix it. |
+| **unverified** | Shiba could not confirm something, such as the role. The goal cannot run yet. |
 
-Resolve blocked findings before requesting execution. A role template, connected account, or integration name is not a substitute for an exact grant.
+The check covers the employee version, the lane, the files, the model and required access. In a team workspace, it also checks that the installation has a signing key.
 
-## Request execution
+**Ready** does not promise a good result. It gives no access and approves nothing.
 
-For a ready goal, select **Request approval to execute**. Shiba freezes the current outcome, materials, success criteria, plan version, employee profile version, execution target, and required files into the approval request. If the plan changes, the old approval does not cover the new plan.
+## Request approval
 
-In a personal workspace, workspace-file goals and supported repository goals enter the ordinary approval inbox. In a team workspace, workspace-file goals create a dedicated shared room containing only the requesting person and the exact pinned employee. Shiba then creates a room handoff and shows the approval in that room. Review and approve it there before any work starts. The room and handoff ids are deterministic for safe retries but are keyed inside the Worker, so another workspace member cannot precompute and reserve them elsewhere.
+Select **Request approval to execute**. Shiba freezes the outcome, materials, success criteria, plan, employee version and required files in the request. If the plan changes, the old approval does not cover the new plan.
 
-Team execution uses the handoff's isolated executor. It does not use your personal run store, and membership in the workspace alone does not execute the goal. Repository execution in a team workspace is not implemented yet.
+The full request must fit in 3,600 characters. If it is too long, shorten the outcome, the materials or the plan.
+
+### In a personal workspace
+
+The approval card shows in the goal. You can also find it in **Approvals**.
+
+### In a team workspace
+
+Shiba creates a dedicated shared room containing only the requesting person and the exact pinned employee. The approval shows in the goal and in that room. Only the person who made the request can decide it. No work starts before that.
+
+The run uses the handoff's isolated executor, not your personal run store. Membership of the workspace does not start a goal. The room and handoff ids are keyed inside the Worker, so another workspace member cannot precompute and reserve them elsewhere.
 
 ## Review the result
 
-The goal shows the linked approval, run state, and review state. In a personal workspace, the goal panel can show linked deliverable metadata and version history. In a team workspace, detailed output and shared deliverables stay inside the room; open the room from the goal when you have access. Other workspace members can see the goal status without receiving private room contents.
+- **In a personal workspace,** the goal shows the files and their versions. It is complete when you approve every file.
+- **In a team workspace,** the files stay in the room. Select **Open shared room** to see them. Other members can see the goal's status, but not what is in the room.
 
-Rejection returns the goal to planning with its lineage preserved. Revise the plan and request a fresh approval instead of treating the rejected approval as cover for new scope.
+If you reject the request, the goal goes back to planning and keeps its history. Change the plan and request a new approval. If a run fails, create a new goal.
 
-## Retry safely
+## Try again safely
 
-If your browser loses the response after you request execution, repeating the same unchanged request is safe. Shiba uses the same approval or handoff lineage rather than starting duplicate work. A team room approval also stays tied to the exact current goal linkage, so an old or orphaned approval cannot start untracked work. Refresh the goal first when it has already moved into approval or execution.
+If your browser loses the answer after a request, send the same request again. Shiba uses the same approval or handoff lineage rather than starting duplicate work.
+
+If the goal already moved on, select **Refresh goal state** first. In a team room, an old or orphaned approval cannot start untracked work.
 
 ## Current limits
 
-- Goal execution still requires a human approval.
-- Semantic quality still requires human review.
-- Publication, external sends, purchases, deletes, and other effects need separate authority.
-- Supplied-event lanes are not goal-executable here.
+- A person must approve each run and check the quality of each result.
+- Publishing, sending, buying and deleting need their own approval.
+- The app cannot run a **Repository evidence** goal yet. Its form has no field for the repository.
 - Team repository execution is not implemented.
-- Shared task assignment across several employees and people is not a goal-execution feature yet.
+- Supplied-event lanes are not goal-executable.
+- A goal has one lead employee. You cannot share it between several employees and people.
 
-Next: [Work with your team](/docs/team-workspaces/), [review approvals](/docs/approval-gates/), or [review files and revisions](/docs/artifacts/).
+## Related
+
+- [Approvals](/docs/approval-gates/): see what an approval card shows and allows.
+- [Files and revisions](/docs/artifacts/): check the files and ask for changes.
+- [Work with your team](/docs/team-workspaces/): use rooms and shared context.

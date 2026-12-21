@@ -1,175 +1,278 @@
 ---
 title: Configuration
-description: Current runtime defaults, optional secrets, and what harness verification means.
+description: Find each setting for a Shiba installation, its default value and what it does. Learn where to put settings and secrets for each deploy tool.
 ---
 
-Non-secret defaults are in `apps/backend/wrangler.jsonc` and `alchemy.run.ts`. For local Wrangler runs, copy `apps/backend/.dev.vars.example` to the ignored `apps/backend/.dev.vars`. The Alchemy bootstrap stores deployment configuration/secrets in root `.env` (gitignored, mode 0600); inspect `scripts/setup.ts` and `alchemy.run.ts`. Neither file belongs in version control. `.dev.vars` is not uploaded as production configuration.
+This page is for the person who runs a Shiba installation. It lists the settings that most installations need. To install Shiba first, see [Self-host Shiba](/docs/self-hosting/).
+
+A default here is the value in `apps/backend/wrangler.jsonc`. "Unset" means that the file does not set the value. A model name is a default, not a promise that your account can use the model.
+
+## Where to put a setting
+
+| You use | Settings go in | Secrets go in |
+| --- | --- | --- |
+| Local development | `apps/backend/.dev.vars` | `apps/backend/.dev.vars` |
+| Alchemy | The root `.env` file | The root `.env` file |
+| Wrangler | `vars` in `apps/backend/wrangler.jsonc` | `npx wrangler secret put <NAME> --config apps/backend/wrangler.jsonc` |
+
+Never commit `.dev.vars` or `.env`. Shiba does not upload `.dev.vars` to Cloudflare.
+
+> **Use one tool for each installation.** Each Alchemy deploy replaces all Worker secrets with the values in `.env`. It removes a secret that is only in Cloudflare.
+
+With Alchemy, some names in `.env` have no effect. A name reaches the Worker only when `alchemy.run.ts` lists it. The following settings are not in its lists. To change one, edit `alchemy.run.ts`. If `wrangler.jsonc` also has the setting, change both files.
+
+- `GATEWAY_ID`, `ORCHESTRATOR_MODEL`, `CODING_MODEL`, `BUILTIN_MODEL`
+- `RUNTIME`, `INSTANCE_TYPE`, `MCP_TRUSTED_HOSTS`
+- `SHIBA_ELEVATED_CONCURRENCY`, `SHIBA_DAILY_CONTAINER_BUDGET_USD`
+- `SLACK_AGENT_HARNESS`, `GITHUB_PROJECT_TOKEN`, `GITHUB_PROJECT_NUMBER`
+- `SHIBA_SSO_ENABLED` and the `SSO_*` settings, `SHIBA_VIDEO_GENERATION`
+- `SHIBA_SANDBOX_PROVIDER` and the other sandbox provider settings
+
+After a change, run these checks:
+
+```sh
+pnpm env:load
+pnpm env:scan
+pnpm check:deploy
+pnpm check:dev-vars
+```
+
+## Address and sign-in
+
+Change the first three values. The defaults belong to the public Shiba installation.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `WORKER_HOSTNAME` | `app.tryshiba.dev` | Your public hostname, without `https://`. Shiba uses it in links and screenshots |
+| `BETTER_AUTH_URL` | `https://app.tryshiba.dev` | The dashboard address for the built-in sign-in |
+| `BETTER_AUTH_VERIFICATION_FROM` | `no-reply@tryshiba.dev` | The verified sender for invitation and password emails |
+| `REQUIRE_ACCESS` | Unset | Any value requires Cloudflare Access. Set `ACCESS_AUD` too. Alchemy sets both when you set `ACCESS_EMAILS` |
+| `ACCESS_AUD` | Unset, secret | Your Access application audience. Shiba uses it to verify each sign-in. Do not set it with Alchemy |
+| `BETTER_AUTH_SECRET` | Unset, secret | Turns on email and password sign-in. Use 32 characters or more |
+| `BETTER_AUTH_BOOTSTRAP_TOKEN` | Unset, secret | Unlocks the first account. Required on a public hostname |
+| `BETTER_AUTH_OWNER_EMAIL` | Unset, secret | Limits the first account to one email. It does not replace the token |
+| `DASHBOARD_APPROVERS` | Unset, secret | Emails that can decide shared approvals, separated by commas. Unset means nobody can |
+
+Alchemy sets `WORKER_HOSTNAME` and `BETTER_AUTH_URL` from the hostname that you deploy to.
+
+If you set neither Access nor the built-in sign-in, Shiba accepts requests only from your own computer. The first built-in account runs the installation. Other people then need an invitation and a verified email. To use your identity provider, see [Single sign-on](/docs/single-sign-on/).
+
+## Models
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `GATEWAY_ID` | `default` | The AI Gateway in your account |
+| `AI_GATEWAY_TOKEN` | Unset, secret | Signs in to a gateway that requires it |
+| `ORCHESTRATOR_MODEL` | `@cf/zai-org/glm-4.7-flash` | Plans the work. Runs on Workers AI |
+| `AGENT_HARNESS` | Unset, so `opencode` | The coding tool that runs a task when the task does not name one |
+| `SLACK_AGENT_HARNESS` | Unset | The coding tool for Slack tasks. Falls back to `AGENT_HARNESS`, then `claude-code` |
+| `CODING_MODEL` | `google/gemini-3.5-flash-lite` | Default model for OpenCode |
+| `CLAUDE_CODE_MODEL` | Unset, so `anthropic/claude-sonnet-4-6` | Default model for Claude Code |
+| `CODEX_MODEL` | Unset, so `openai/gpt-5.3-codex` | Default model for Codex |
+| `GROK_MODEL` | Unset, so `xai/grok-4.6` | Default model for Grok, with medium reasoning effort |
+| `PI_MODEL` | Unset, so `anthropic/claude-sonnet-4-6` | Default model for Pi |
+| `BUILTIN_MODEL` | Unset, so `deepseek/deepseek-chat` | Default model for the Shiba agent |
+| `TTS_PROVIDER` | `cloudflare` | Makes speech with Workers AI. Empty or `none` turns it off |
+
+Put provider keys in your AI Gateway (BYOK), not in the repository, a log or a task. The sandbox gets placeholder keys.
+
+### Roles
+
+`ROLE_MODEL_MAP` chooses a coding tool and a model for each role. A role in this map wins over the defaults above. The map has these defaults:
+
+| Role | Coding tool | Model |
+| --- | --- | --- |
+| `orchestrator` | `codex-subscription` | `openai-subscription/gpt-6.2-sol` |
+| `explorer`, `fixer`, `reviewer`, `designer` | `opencode` | `google/gemini-3.5-flash-lite` |
+
+The orchestrator role needs a connected ChatGPT plan. If you do not have one, change that entry:
+
+```json
+{"orchestrator":{"harness":"opencode","model":"google/gemini-3.5-flash-lite"}}
+```
+
+A role that is not in the map uses `ROLE_MODEL__ORCHESTRATOR`, `ROLE_MODEL__EXPLORER`, `ROLE_MODEL__FIXER`, `ROLE_MODEL__REVIEWER` or `ROLE_MODEL__DESIGNER`. The value is `harness/model`, or only the harness. These are unset by default.
+
+### Coding tools
+
+The sandbox image includes OpenCode, Claude Code, Codex, Grok, Pi, Gemini CLI and Cursor CLI. A tool in the image does not mean that your account can use it. Run one small task with each tool that you plan to use.
+
+See the pages for [OpenCode](/docs/agents/opencode/), [Claude Code](/docs/agents/claude-code/), [Codex](/docs/agents/codex/) and the [Shiba agent](/docs/agents/shiba-agent/).
+
+## Plans and subscriptions
+
+A person can connect their own plan so that Shiba does not use your provider keys. Read the terms of the provider first. [Model authentication](/docs/model-auth/) explains each option.
+
+`MODEL_CREDENTIAL_KEY` encrypts these sign-ins. It is a secret, it is unset by default, and it must have exactly 64 hex characters.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `SHIBA_CODEX_SUBSCRIPTION` | `1` | ChatGPT plans. `0` turns them off |
+| `CODEX_SUBSCRIPTION_MODEL` | Unset, so `openai-subscription/gpt-5.3-codex` | Model for ChatGPT plans |
+| `SHIBA_CURSOR_SUBSCRIPTION` | `0` | Cursor plans |
+| `CURSOR_SUBSCRIPTION_MODEL` | Unset, so `cursor-subscription/auto` | Model for Cursor plans |
+| `SHIBA_ANTIGRAVITY_SUBSCRIPTION` | `0` | Google Antigravity plans. Read the security warning below |
+| `ANTIGRAVITY_SUBSCRIPTION_MODEL` | Unset, so `google-subscription/gemini-3-pro` | Model for Antigravity plans |
+| `SHIBA_CLAUDE_SUBSCRIPTION` | `0` | Claude plans. Deprecated, see below |
+| `CLAUDE_SUBSCRIPTION_MODEL` | Unset, so `anthropic-subscription/claude-sonnet-4-6` | Model for Claude plans |
+| `SHIBA_CODEX_DEVICE_AUTH` | `0` | A second ChatGPT sign-in method. Not verified |
+| `SHIBA_SINGLE_USER` | Unset | `1` lets the whole installation use one `CODEX_SUBSCRIPTION_AUTH_JSON` secret. Old method |
+
+### ChatGPT plans
+
+1. Set `MODEL_CREDENTIAL_KEY` and keep `SHIBA_CODEX_SUBSCRIPTION` at `1`.
+2. Each person opens **Settings → Models** and starts **Sign in with ChatGPT**.
+3. After the sign-in, they paste the final `127.0.0.1` address back into Shiba.
+
+The sandbox gets `ACCESS_TOKEN=shiba-egress-placeholder`, not a real token. The Worker adds the real token to each request for the person who started the task. It also renews the token. No `auth.json` file enters the sandbox.
+
+Do not set `SHIBA_CODEX_DEVICE_AUTH=1` for normal use. That method needs a storage volume for each person. Shiba does not prove that the volume exists.
+
+### Claude plans
+
+Keep `SHIBA_CLAUDE_SUBSCRIPTION` at `0`. Anthropic does not permit other apps to collect or pass on Claude.ai subscription tokens. See the [Anthropic terms](https://code.claude.com/docs/en/legal-and-compliance). Use an API key, or [connect your own computer](/docs/remote-access/) where Claude Code is already signed in. The `claude-login` option is not available in the cloud.
+
+### Cursor plans
+
+1. Set `SHIBA_CURSOR_SUBSCRIPTION` to `1`.
+2. Create a Cursor Agent API key in your Cursor settings.
+3. Save it as the `CURSOR_SUBSCRIPTION_TOKEN` secret. For a named account, use `CURSOR_SUBSCRIPTION_TOKEN_<ACCOUNT>`.
+4. Send `POST` requests to `/api/auth/cursor-subscription/begin` and then `/verify`.
+
+The key stays outside the sandbox. The Worker adds it only to requests for `api2.cursor.sh` and `repo2.cursor.sh`. To sign out, send a `POST` request to `/clear`. This stops the running Cursor tasks.
+
+### Antigravity plans
+
+> **The sandbox holds the Google sign-in.** Antigravity saves its sign-in tokens in a file inside the container. Code from the repository can read that file. Do not turn on this option for a repository that you do not trust.
+
+1. Set `SHIBA_ANTIGRAVITY_SUBSCRIPTION` to `1`.
+2. Send a `POST` request to `/api/auth/antigravity-subscription/begin`. The answer has a Google sign-in address.
+3. Sign in. The browser then shows an error on a `http://127.0.0.1` address. This is expected.
+4. Send that full address to `/api/antigravity/callback` as `{"url": "<address>"}`.
+5. Send a `POST` request to `/api/auth/antigravity-subscription/verify`.
+
+To use a named account, add `"account": "<name>"` to each request. Send `/clear` to delete the sign-in. A task cannot renew an expired token, so you must sign in again.
+
+## Tasks, limits and cost
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `RUNTIME` | `sandbox` | Where tasks run. `sandbox` is Cloudflare Containers |
+| `INSTANCE_TYPE` | `standard-3` | Container size. The image does not fit in a smaller size |
+| `SHIBA_ELEVATED_CONCURRENCY` | Unset | `1` raises the limit from five active tasks to ten |
+| `SHIBA_DAILY_CONTAINER_BUDGET_USD` | Unset | Stops new tasks when the reported cost for the UTC day reaches this amount. It is not a limit on your invoice |
+| `SHIBA_HOSTED_PROVIDER_KILL_SWITCH` | `0` | `1` stops AI Gateway calls that the installation pays for. It does not stop all Workers AI use |
+| `SHIBA_CLIENT_MODEL_KEYS_ONLY` | `0` | `1` refuses model calls that the installation pays for. People then use their own keys or plans |
+| `AUTOMATIONS_ENABLED` | Unset, so on | `0` stops all automations |
+| `MEMORY_ENABLED` | Unset, so on | `0` stops Shiba from saving what it learns from tasks |
+| `FILES_MAX_UPLOAD_BYTES` | Unset, so 50 MB | Largest file that a person can upload |
+
+See [Runtime costs and limits](/docs/runtime-limits/) and [Costs](/docs/costs/).
+
+## Tasks on your own computer
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `SHIBA_LOCAL_RUNTIME` | Unset | `1` lets the dashboard send approved tasks to a connected computer |
+| `PAIRING_SECRET` | Unset, secret | Signs the codes that connect a computer |
+| `LOCAL_ADAPTER_TOKEN` | Unset, secret | One shared token for all connected computers. Older method |
+
+Each task still needs an approval. Only the dashboard can send a task to a computer. Slack, email, MCP and automations cannot. OpenCode, Claude Code and Codex can run there.
+
+The computer uses its own sign-ins, and these never go to the Worker. If the computer stops during a task, Shiba releases that task after 45 minutes.
+
+To connect a computer, use the steps in [Computer setup](/docs/remote-access-setup/). To use the shared token instead, run this from a copy of the repository with Node.js 22.23.4+:
+
+```sh
+export SHIBA_WORKER_URL=https://<your-host>
+export LOCAL_ADAPTER_TOKEN=<your-token>
+node scripts/shiba-local-daemon.ts
+```
+
+## Optional features
+
+These features are off until you turn them on. Set `1` to turn one on.
+
+| Setting | What it turns on |
+| --- | --- |
+| `SHIBA_CHECKINS` | [Check-ins](/docs/check-ins/) and the weekly digest |
+| `SHIBA_ROUTINE_DELIVERY` | Reports from [routines](/docs/routines-and-reminders/) in Slack, Teams or email |
+| `SHIBA_CONVERSATION_REMINDERS` | [Reminders](/docs/routines-and-reminders/) in a conversation |
+| `SHIBA_CHAT_COMMANDS` | [Chat commands](/docs/chat-commands/) such as `!stop` |
+| `SHIBA_CONNECT_FROM_CHAT` | A one-time link in chat when a task needs an app account |
+| `SHIBA_HOSTED_PAGES` | [Hosted pages](/docs/hosted-pages/) |
+| `SHIBA_CUSTOM_API` | [Custom APIs](/docs/custom-apis/) |
+| `SHIBA_SKILLS_MARKETPLACE` | A remote catalog for the [skills marketplace](/docs/skills-marketplace/). Also set `SHIBA_SKILLS_CATALOG_URL` |
+| `SHIBA_USAGE_ALERTS` | [Cost alerts](/docs/costs/) at 70% and 90% |
+| `SHIBA_COMPANY_BRAIN` | Dated facts from workspace files, notes and synced chat rooms. Uses Workers AI |
+| `SHIBA_VIDEO_GENERATION` | [Video generation](/docs/media-generation/) |
+| `SHIBA_SSO_ENABLED` | [Single sign-on](/docs/single-sign-on/) |
+| `SHIBA_TELEGRAM_FREE_TEXT` | Tasks from plain text in [Telegram](/docs/telegram-setup/) |
+| `SHIBA_TEAMS_FILE_UPLOAD`, `SHIBA_TEAMS_GRAPH_HISTORY` | Files and message history in [Teams](/docs/teams-setup/) |
+| `SHIBA_EMAIL_ATTACHMENTS` | Attachments on approved [email](/docs/email/) |
+
+`SHIBA_CHANNEL_OUTPUT_DELIVERY` is on by default. It sends result files back to the chat where the task started. Set `0` to turn it off.
+
+`apps/backend/src/config/flags.ts` describes every `SHIBA_*` setting.
+
+## Apps and callbacks
+
+All of these are unset by default. A missing value keeps that app off.
+
+| Setting | What it does |
+| --- | --- |
+| `GITHUB_TOKEN` | Clones private repositories and opens pull requests. Public repositories without a pull request do not need it. See [GitHub setup](/docs/github-setup/) |
+| `GITHUB_WEBHOOK_SECRET` | Verifies GitHub webhooks for automations |
+| `GITHUB_PROJECT_TOKEN`, `GITHUB_PROJECT_NUMBER` | Add new pull requests to a GitHub project board and move them to **In review**. The token needs the `project` scope |
+| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | Connect your Slack app. See [Slack setup](/docs/slack-setup/) |
+| `SLACK_APPROVERS` | Slack user IDs that can approve. Unset means nobody can approve from Slack |
+| `SLACK_CHANNEL_REPOS` | A JSON map from Slack channel to repository |
+| `TRIGGER_TOKEN` | Token for `POST /api/trigger`, for example from Apple Shortcuts. See [HTTP triggers](/docs/triggers/) |
+| `TYPESAFE_API_KEY` | Checks automation conditions with TypeSafe. Without it, Shiba uses Workers AI |
+| `COMPOSIO_API_KEY` | Connects apps through Composio. See [Integrations setup](/docs/integrations-setup/) |
+| `WEB_SEARCH_API_KEY`, `WEB_SEARCH_PROVIDER` | Web search. The provider is `tavily` (default), `exa` or `brave` |
+| `AGENT_MAILBOX` | The mailbox that employees read for sign-in codes. Without it, Shiba uses `dev@tryshiba.dev`, so set your own address |
+
+The setup status page shows that a value is present. It does not prove that the app works.
+
+For the other chat apps, see [Teams](/docs/teams-setup/), [Discord](/docs/discord-setup/), [Telegram](/docs/telegram-setup/) and [Email](/docs/email/).
 
 ## Optional monitoring
 
-Shiba sends nothing to a monitoring service unless you enable an adapter and
-provide its destination. Each adapter works independently. The browser never
-receives collector URLs, keys or DSNs: signed-in dashboards send only a fixed
-event name to Shiba's same-origin `/api/observability` endpoint.
+Shiba sends nothing to a monitoring service until you turn one on **and** set its address. Each service works alone.
 
-| Setting | Default | Purpose |
+| Setting | Default | What it does |
 | --- | --- | --- |
-| `SHIBA_ERROR_REPORTING` | `none` | Set `sentry` to report Worker, queue, email, scheduled-job and dashboard errors, and failed coding runs |
-| `SENTRY_DSN` | unset | Worker secret: HTTPS Sentry DSN, including the project number; self-hosted path prefixes are supported |
-| `SHIBA_ANALYTICS` | `none` | Set `posthog` to send anonymous dashboard-opened and coding-run outcome events |
-| `POSTHOG_HOST` | unset | Explicit HTTPS PostHog collector origin; hosted and self-hosted collectors work |
-| `POSTHOG_API_KEY` | unset | Worker secret: PostHog project ingestion key, not a personal API key |
-| `SHIBA_OPEN_TELEMETRY` | `0` | Set `1` to export `shiba.lifecycle.events` counters and approval-gated run traces using OTLP/HTTP JSON |
-| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | unset | Full HTTPS collector URL, including `/v1/metrics`; no query string or embedded credentials |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | Full HTTPS collector URL, including `/v1/traces`; no query string or embedded credentials. Langfuse uses `/api/public/otel/v1/traces` |
-| `OTEL_EXPORTER_OTLP_HEADERS` | unset | Optional Worker secret: comma-separated, URL-encoded header pairs, e.g. `Authorization=Bearer%20your-token` |
+| `SHIBA_ERROR_REPORTING` | `none` | `sentry` reports errors and failed tasks |
+| `SENTRY_DSN` | Unset, secret | Your Sentry DSN, with `https://` and the project number |
+| `SHIBA_ANALYTICS` | `none` | `posthog` counts dashboard visits and task results |
+| `POSTHOG_HOST` | Empty | Your PostHog address, with `https://` |
+| `POSTHOG_API_KEY` | Unset, secret | Your PostHog project key, not a personal API key |
+| `SHIBA_OPEN_TELEMETRY` | `0` | `1` exports metrics and task traces with OTLP over HTTP |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | Empty | The full metrics address, with `/v1/metrics` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Empty | The full traces address, with `/v1/traces`. Langfuse uses `/api/public/otel/v1/traces` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Unset, secret | URL-encoded headers, separated by commas, such as `Authorization=Bearer%20your-token` |
 
-For Alchemy, set these in the ignored root `.env` or use `pnpm bootstrap`.
-For Wrangler, set non-secret settings in `vars`, and bind the three secrets with
-`wrangler secret put`. Local development uses `.dev.vars`. Run `pnpm env:load`,
-`pnpm env:scan`, `pnpm check:deploy` and `pnpm check:dev-vars` after configuration
-changes. Removing an adapter's opt-in disables it even when credentials remain.
-Invalid or incomplete destinations fail closed; HTTP destinations are not used.
+Shiba accepts only `https://` addresses. An OTLP or PostHog address cannot contain a query string or a password. If an address is not valid, Shiba sends nothing.
 
-The event contract contains only source, fixed event name, schema version,
-timestamp and the immutable Worker version ID when available. Sentry also gets
-an intrinsic error class and a fixed description, **not** the exception message,
-stack, cause, breadcrumbs or request data. No prompts, customer code, file paths,
-repository names, URLs, user IDs, email addresses, cookies or headers are exported.
-PostHog gets a new random identifier per event, with profiles and GeoIP disabled;
-there is no autocapture, session replay, browser storage or cross-event identity.
-This supports aggregate counts, not per-user funnels or retention reporting.
+### What Shiba sends
 
-Run traces use one OTLP trace per approved run. The trace id is the run identity
-encoded in the fixed-width hexadecimal form OTLP requires (`agent-tool:<uuid>`
-uses that UUID directly); every span also carries the exact run id, approval id,
-and approval input hash when present. Spans cover the run, its approval, the
-sandbox delegate tool call, harness-reported model usage and tool events, and
-external publication effects. Span attributes are limited to ids, hashes,
-statuses, model or harness names, token counts and durations; prompts, task
-content, file paths, repository names, diffs, logs, user identifiers, cookies
-and headers are not exported.
-Dashboard activity honors the browser's Do Not Track setting; error counters
-remain independent of activity analytics.
-
-Reporting is best-effort: each destination has a two-second timeout, redirects
-are refused, and failures never fail the task or request. Worker background
-deliveries use `waitUntil`; the dashboard limits itself to ten events per signed-in
-mount and the ingress reuses the existing rate-limit binding with a separate key.
-There is no durable telemetry queue or retry, source-map upload, or sandbox
-console capture. Trace delivery is bounded in memory per run, fire-and-forget,
-and collector failures never fail or block the approval, run, tool, model, or
-publication path. The Sentry inbound automation
-webhook is unchanged and is unrelated to this reporting adapter.
-
-## Runtime settings
-
-| Setting | Default / status | Purpose |
-| --- | --- | --- |
-| `GATEWAY_ID` | `default` | Account-owned AI Gateway selected through the Workers AI binding |
-| `ORCHESTRATOR_MODEL` | `@cf/zai-org/glm-4.7-flash` | Parent planning via Workers AI |
-| `CODING_MODEL` | `google/gemini-3.5-flash-lite` | OpenCode default coding model; also accepts `xai/<model>` for Grok |
-| `CLAUDE_CODE_MODEL` | `anthropic/claude-sonnet-4-6` | Claude Code default model |
-| `CODEX_MODEL` | `openai/gpt-5.3-codex` | Codex default model |
-| `GROK_MODEL` | `xai/grok-4.6` | Grok default model; medium reasoning effort |
-| `BUILTIN_MODEL` | `deepseek/deepseek-chat` | Shiba agent (`builtin`) default model; any supported API-key provider |
-| `PI_MODEL` | `anthropic/claude-sonnet-4-6` | Pi default model |
-| `TTS_PROVIDER` | `cloudflare` | Workers AI speech synthesis for `POST /api/voice/speak`; empty or `none` disables voice synthesis |
-| `AGENT_HARNESS` | `opencode` | Deployment fallback; a task can select a harness explicitly |
-| `SLACK_AGENT_HARNESS` | `AGENT_HARNESS`, then `claude-code` | Harness for Slack-originated runs (mentions, DMs, /shiba) |
-| `SHIBA_CLAUDE_SUBSCRIPTION` | `0` in wrangler defaults | Set `1` to enable the deprecated `claude-subscription` harness — may violate Anthropic terms; prefer API Claude Code or explicitly paired local Claude Code ([model auth](/docs/model-auth/)) |
-| `MODEL_CREDENTIAL_KEY` | unset | 64 hex chars; enables per-user encrypted ChatGPT connection credentials (Settings → Models) |
-| `SHIBA_SINGLE_USER` | unset | Set `1` to allow legacy `CODEX_SUBSCRIPTION_AUTH_JSON` Worker-secret fallback for codex-subscription |
-| `CLAUDE_SUBSCRIPTION_MODEL` | `anthropic-subscription/claude-sonnet-4-6` | `claude-subscription` default model |
-| `SHIBA_CODEX_SUBSCRIPTION` | unset | Set `1` to enable `codex-subscription`; a valid `MODEL_CREDENTIAL_KEY` also enables this harness for per-user connections (below) |
-| `CODEX_SUBSCRIPTION_MODEL` | `openai-subscription/gpt-5.3-codex` | `codex-subscription` default model |
-| `SHIBA_ANTIGRAVITY_SUBSCRIPTION` | unset | Set `1` to enable the opt-in `antigravity-subscription` harness (below) |
-| `ANTIGRAVITY_SUBSCRIPTION_MODEL` | `google-subscription/gemini-3-pro` | `antigravity-subscription` default model |
-| `SHIBA_CURSOR_SUBSCRIPTION` | unset | Set `1` to open the opt-in `cursor-subscription` connect lane (below) |
-| `CURSOR_SUBSCRIPTION_MODEL` | `cursor-subscription/auto` | `cursor-subscription` model override |
-| `SHIBA_LOCAL_RUNTIME` | unset | Set `1` to enable the opt-in `local` runtime (below) — dashboards can queue runs that execute on an operator machine |
-| `AGENT_MAILBOX` | `dev@tryshiba.dev` | Agent mailbox identity — the address the MCP `latest_verification` tool scans by default for OTP codes and magic sign-in links |
-| `LOCAL_ADAPTER_TOKEN` | unset | Bearer token the operator daemon presents on `/api/local/*`; required for the surface to answer (dark otherwise) |
-| `ROLE_MODEL_MAP` | unset | JSON map pinning a harness+model per delegation role, e.g. `{"fixer":{"harness":"opencode","model":"opencode-go/deepseek-v3.2"}}` |
-| `ROLE_MODEL__ORCHESTRATOR` / `__EXPLORER` / `__FIXER` / `__REVIEWER` / `__DESIGNER` | unset | Per-role pin as `"harness/model"` or bare `"harness"` — consulted when the map has no entry for that role |
-| `RUNTIME` | `sandbox` | Runtime adapter; current default is Cloudflare Sandbox |
-| `INSTANCE_TYPE` | `standard-3` | Configured Cloudflare container size |
-| `SHIBA_ELEVATED_CONCURRENCY` | unset | Raises the orchestrator policy cap from five to ten active runs; deployment container capacity is a separate limit |
-| `SHIBA_DAILY_CONTAINER_BUDGET_USD` | unset | Blocks new starts at a configured harness-reported usage threshold, not a full invoice cap |
-| `REQUIRE_ACCESS` | Wrangler default unset; live Alchemy stages set `1` | Enable the Access identity lane at the Worker boundary; built-in Better Auth is a separate configured lane. Without either identity system, only loopback development hosts bypass authentication |
-| `BETTER_AUTH_URL` | unset | Canonical public dashboard URL (e.g. `https://app.tryshiba.dev`) for Better Auth cookie scope and origin checks; unset falls back to each request's own origin |
-
-Model identifiers are defaults, not availability guarantees. Choose a currently available model for your account. Harness selection is implemented in `apps/backend/src/harness/` and has unit coverage; local OpenCode execution and successful model inference are separate claims (see dated [verification](/docs/readiness/)).
-
-## Harnesses and credentials
-
-The current source registry and Dockerfile include `opencode`, `claude-code`, `codex`, `grok`, and `pi`, alongside ACP adapters and other configured runtime paths. Devin is not a registered harness or installed image binary. OpenCode and Pi support Google, Anthropic, OpenAI, and xAI model providers; Pi runs headlessly with `--mode json` and its provider-specific API key env vars, while `grok` runs the Grok CLI with `--single` and streaming-json pinned to `api.x.ai` via `GROK_MODELS_BASE_URL`. Provider selection, dummy keys, and provider-host egress are implemented and unit-tested. The image also includes a pinned Cursor CLI; binary presence alone does not establish an available account, approved execution route, or live compatibility. The dated `docs/verification/verification.md` records OpenCode as the only harness exercised in the local end-to-end container run; that run's provider request returned 401. It records no cloud end-to-end run and no successful inference. Do not present unit tests or image binary checks as live harness acceptance.
-
-OpenCode, Claude Code, Codex, and Pi provider traffic uses the account-owned AI Gateway path; configure provider credentials there. `AI_GATEWAY_TOKEN` is an optional Worker secret for gateway authentication. Keep keys out of repository files, logs, and task text.
-
-### Claude subscription (deprecated opt-in)
-
-`SHIBA_CLAUDE_SUBSCRIPTION` ships **`0` by default**. Setting it to `1` registers `claude-subscription`, which stores a `claude setup-token` at the Worker egress boundary — Anthropic does not permit third-party apps to collect or relay Claude.ai subscription tokens ([legal guidance](https://code.claude.com/docs/en/legal-and-compliance)). Use **API Claude Code or explicitly paired local Claude Code** instead. Native cloud `claude-login` is unavailable: there is no provisioned per-user credential volume, and native credentials must not enter the sandbox. See [Model authentication](/docs/model-auth/).
-
-### ChatGPT subscription (per user, OSS self-host)
-
-Set `MODEL_CREDENTIAL_KEY`, register an `openai-subscription` connection, and have each user complete **Sign in with ChatGPT** under **Settings → Models** (paste the `127.0.0.1` callback URL). Standard SIWC runs use `codex app-server` with `ACCESS_TOKEN=shiba-egress-placeholder`. The real access token is attached by Worker egress for the signed-in user, and refresh stays in the `ChatGptAuth` Durable Object. Neither real tokens nor `auth.json` enter that run container. Details: [Model authentication](/docs/model-auth/).
-
-### Codex subscription (opt-in)
-
-`codex-subscription` uses the user's connected ChatGPT plan rather than the AI Gateway provider-key path. For the standard SIWC route, configure per-user connection storage and complete Sign in with ChatGPT. The harness starts `codex app-server`, supplies only a placeholder in the sandbox, and sends plan inference through `api.openai.com` to the Worker `codexPlan` egress handler. The handler resolves credentials for the initiating user; it does not put tokens in the egress parameters or mount `auth.json` into the run.
-
-Legacy operator authentication endpoints and `SHIBA_SINGLE_USER` credential storage are not evidence that the current SIWC harness mounts credentials or refreshes them in a container. Prefer the documented per-user sign-in route. A separate device-auth branch is default-off behind `SHIBA_CODEX_DEVICE_AUTH=1`; a computed per-user volume path is not proof of a provisioned credential mount or a working deployment. See [Model authentication](/docs/model-auth/) for its limits. Your own plan terms apply.
-
-### Antigravity subscription (opt-in)
-
-**Security limitation:** Antigravity still stores OAuth tokens in a container profile, not Worker-side custody. Repository processes running as the same user can read that file; directory permissions do not isolate them. Do not enable this harness for untrusted repositories. Task-run egress excludes `oauth2.googleapis.com` and `accounts.google.com`; OAuth exchange is confined to the separate sign-in sandbox, and token refresh during a task is blocked rather than silently broadening egress. Removing these hosts mitigates direct OAuth access but does not eliminate token theft or exfiltration through remaining allowed services. Full remediation requires Worker-side token custody and scoped egress-time injection.
-
-Setting `SHIBA_ANTIGRAVITY_SUBSCRIPTION=1` registers `antigravity-subscription`, which drives the pinned `agy` ACP server against the operator's own Google subscription. There is no secret to store — the credential never touches the Worker. Connect an account by posting to `/api/auth/antigravity-subscription/begin` (optionally `{"account": "<name>"}`): shiba boots a dedicated auth sandbox, prepares the isolated profile (`0700` dirs, `auth.type=oauth-personal`, ambient Google credentials stripped from the launch environment), starts `agy` there, and returns the Google sign-in URL it prints. Sign in as the operator's own account; the browser lands on a `http://127.0.0.1:…/` redirect that fails in the browser — copy that URL verbatim and POST it to `/api/antigravity/callback` as `{"url": "<pasted>", "account": "<name>"}`. Shiba validates it is the pending flow's exact listener (same origin, same state, exactly one code-or-error) and forwards it into the container unmodified — no proxies, no redirects, no logging of the URL. Finish with `/verify`; signing in is not proof, the capability probe (token materialized in the profile) is. Clear via `/clear` destroys the auth sandbox. Your own plan terms apply.
-
-### Cursor subscription (opt-in)
-
-Setting `SHIBA_CURSOR_SUBSCRIPTION=1` opens the `cursor-subscription` connect lane, which connects the operator's own Cursor account instead of relying on a container-held `CURSOR_API_KEY`. To connect an account, create a Cursor Agent API key in cursor.com settings and store it as a Worker secret — `CURSOR_SUBSCRIPTION_TOKEN`, or `CURSOR_SUBSCRIPTION_TOKEN_<ACCOUNT>` for a named account — then drive the lifecycle under `/api/auth/cursor-subscription` (begin, verify, clear). The token is a deployment secret: it stays outside the sandbox, is attached only at the egress boundary on the two hosts the CLI calls (`api2.cursor.sh`, `repo2.cursor.sh`), and appears in no log, command line, or UI response. Verification exercises the key on the same wire runs use — the `api2.cursor.sh` credential exchange the CLI itself performs; a 401/403 marks the credential rejected. Signing out stops in-flight subscription runs and refuses new ones. Your own Cursor plan terms apply.
-
-Subscription credentials are not the default provider-key path — API credentials via AI Gateway are. The `claude-subscription` opt-in above is the deliberate exception: it exists for the single-tenant operator driving their own credential, and stays dark unless they set the flag. Check the provider's current terms before enabling it. The assistant/model used to edit this repository is independent of these application settings.
-
-### Local runtime (opt-in)
-
-Setting `SHIBA_LOCAL_RUNTIME=1` and provisioning the `LOCAL_ADAPTER_TOKEN` secret registers a third `RuntimeAdapter` name, `local`, alongside `sandbox`. A run with `runtime: "local"` still mints the same approval card and still computes its verdict with `harness.verify` — the gate does not relax because the work is local. What changes is where step 5 executes: instead of booting a sandbox, the Worker posts a schema-checked envelope to the `LocalDispatch` DO and an operator-side daemon claims it over an authenticated outbound connection.
-
-The daemon is `scripts/shiba-local-daemon.ts` — a single dependency-free Node ≥20 script. On the operator machine (macOS or Linux):
-
-```sh
-export SHIBA_WORKER_URL=https://<your-worker>.workers.dev
-export LOCAL_ADAPTER_TOKEN=<same secret the Worker knows>
-node scripts/shiba-local-daemon.ts            # poll loop; --once for a single cycle
-```
-
-The agent CLIs (`opencode`, `claude`, `codex`) must be on the daemon's `PATH` and authenticated in the operator's own terminal — `claude auth login`, `codex login`, Google sign-in happen locally; no credential ever transits the Worker, egress, or a container. Runs materialize under `~/.shiba-local/runs/<sandboxId>/` (`work/` for the clone, `home/` for `HOME`); provider config bodies reference `${OPENCODE_API_KEY}`-style placeholders resolved from the operator's environment, and the dummy key is stripped entirely. Process leases under `leases/run/<id>.lease` keep a second daemon from double-claiming; dead workspaces are reaped at startup.
-
-Intake is provably dashboard-only: `runtime: "local"` is refused at intake on every chat surface (Slack, email, MCP, automations) because only the authenticated `/api/runs` handler stamps the `X-Shiba-Intake: dashboard` voucher `queueSlackRun` requires. Harnesses opt in via `supportedRuntimes` — `opencode`, `claude-code`, `codex` declare `["sandbox", "local"]`; every other harness refuses local dispatch. Git publish stays Worker-side: the daemon returns receipts plus the diff, and the existing publish path opens the PR. Cancelling an approved-but-unclaimed run is supported (`POST /cancel` settles it); a daemon that dies mid-run is recoverable — stale claims are reaped after 45 minutes.
-
-## Optional secrets
-
-| Name | Purpose |
+| Service | Data |
 | --- | --- |
-| `GITHUB_TOKEN` | Worker-side GitHub access for private clone and optional PR publishing; public diff-only runs can omit it |
-| `GITHUB_WEBHOOK_SECRET` | HMAC verification for GitHub webhook automations |
-| `GITHUB_PROJECT_TOKEN`, `GITHUB_PROJECT_NUMBER` | Optional Projects v2 board sync — a PAT with `project` scope and the board number; published PRs are added to the board and moved to "In review" |
-| `AI_GATEWAY_TOKEN` | Optional gateway authorization credential |
-| `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET`, `SLACK_APPROVERS` | Optional Slack integration and approver allowlist. The token and signing secret must come from the real installed Slack app; setup status reports only that local values are present, not live Slack access |
-| `SLACK_CHANNEL_REPOS` | Optional channel-to-repository mapping |
-| `TRIGGER_TOKEN` | Bearer token for `POST /api/trigger` (e.g. iPhone Apple Shortcuts); unset disables the route |
-| `TYPESAFE_API_KEY` | Optional TypeSafe integration |
-| `BETTER_AUTH_SECRET` | Turns on the built-in dashboard login: email+password accounts and signed-cookie sessions served at `/api/auth/*`, stored in the `AGENT_AUDIT` D1 database. The library requires >=32 characters. Generate with `openssl rand -base64 48`. Unset (or shorter) keeps the lane dark and the gate falls back to Access / fail-closed. Sign-up defaults to one bootstrap deployment account. Further enrollment requires a current invitation, verified email delivery, and the restricted-member API policy; invited accounts do not become deployment operators. Access remains a separately configured identity lane |
-| `BETTER_AUTH_BOOTSTRAP_TOKEN` | Setup token the first sign-up must send (`x-shiba-bootstrap-token`). On a public hostname, sign-up stays locked until this token is set; `BETTER_AUTH_OWNER_EMAIL` adds an email restriction. Loopback dev can create the first account without either |
-| `BETTER_AUTH_OWNER_EMAIL` | Allowlisted email for the bootstrap account, compared case-insensitively; this is separate from authorized invitation enrollment |
+| Sentry | The event name, the time, the Worker version, the error type and a fixed description |
+| PostHog | The event name, the time, the Worker version and a new random ID for each event |
+| OTLP metrics | Counts of the same events, in the `shiba.lifecycle.events` metric |
+| OTLP traces | Task and approval IDs, hashes, status, model and tool names, token counts and times |
 
-Local example:
+Shiba does **not** send prompts, code, diffs, logs, file paths or repository names. It does not send email addresses, cookies or request headers. Sentry does not get the error message or the stack. PostHog cannot follow one person across events.
 
-```sh
-cp apps/backend/.dev.vars.example apps/backend/.dev.vars
-# Edit locally; never commit secrets.
-```
+The browser never gets a monitoring address or key. Dashboard visits are not counted when the browser asks not to be tracked. Error counts continue.
 
-For the Alchemy deployment path, use `pnpm run bootstrap` to collect secrets in `.env`. Do not use `wrangler secret put` as though it configures the Alchemy deployment: its source of truth is `.env`. See [Deployment](/docs/deployment/).
+Monitoring never stops a task. Each send has a two-second limit and no second try, so some events can be lost.
+
+## Related
+
+- [Self-host Shiba](/docs/self-hosting/)
+- [Model authentication](/docs/model-auth/)
+- [Runtime costs and limits](/docs/runtime-limits/)
+- [Security and privacy](/docs/security/)

@@ -1,15 +1,15 @@
 ---
-title: Deployment preparation
-description: Prepare an account-owned installation without confusing local validation with live acceptance.
+title: Deployment
+description: Check, deploy, test and update your own Shiba installation on Cloudflare, with the settings that must agree and the limits of a rollback.
 ---
 
-## Current verification status
+This page is for the person who runs a Shiba installation on Cloudflare. It explains what the Alchemy deploy needs, how to update it and what a rollback cannot undo.
 
-The latest dated entry in `docs/verification/verification.md` (2026-09-24) reports local checks passing, while Alchemy deployment remains pending Cloudflare OAuth/configuration. No end-to-end cloud run is recorded. The 2026-09-19 OpenCode `wrangler dev` run locally started a Docker container, cloned a public repo and routed provider egress, but the model request returned 401; model inference was not verified. Do not call the project cloud-live or production-ready on this evidence. See [Readiness](/docs/readiness/).
+For a new account, start with [Self-host Shiba](/docs/self-hosting/), which compares the two deploy paths. [Launch](/docs/launch/) walks through the bootstrap questions.
 
-## Local preparation
+## Check your copy first
 
-Requires Node.js 22.23.4+, pnpm 12+, a Cloudflare Workers Paid plan, and a running Docker-compatible engine for the configured container image. Enable Workers, Durable Objects, Containers, Workers AI, KV, R2, D1, Vectorize, and Cloudflare Access for your account before deploying. In the repository root:
+You need Node.js 22.23.4 or later, pnpm 12 or later, and Docker. From the repository root, run:
 
 ```sh
 pnpm install
@@ -21,45 +21,100 @@ pnpm build
 npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 ```
 
-The dry run packages/validates configuration; it does not deploy. `docs/verification/verification.md` records a prior dry run as blocked by Docker availability (with a no-container rollout variant passing), so rerun it in your environment and report the actual result.
+The last command builds the package but does not upload it. These checks prove that the code builds on your machine. They do not prove that a deployed task, a model or an app connection works.
 
-## First Alchemy deployment
+## Connect the deploy to Cloudflare
 
-The supported first-deploy path is the interactive bootstrap. It provisions Cloudflare resources and changes your account—this is not a local preview. For API-token authentication, grant the token the permissions required to manage Workers scripts and containers, Durable Objects, KV, R2, D1, Vectorize, and Access applications; OAuth is preferred because it requests scopes through Alchemy.
+Your account needs the Workers Paid plan. Choose one sign-in method:
 
-1. Install dependencies and start a compatible Docker engine (Docker Desktop or OrbStack). The configured Sandbox image needs Docker to build.
-2. From the repository root, run:
+- **Browser sign-in.** Bootstrap opens Cloudflare in your browser. This is the simpler choice, because it asks for the access that it needs.
+- **API token.** Set `CLOUDFLARE_API_TOKEN` in the root `.env` file. The token must be able to manage Workers scripts, containers, Durable Objects, KV, R2, D1, Vectorize, Queues, Workflows and Access applications.
 
-   ```sh
-   pnpm install
-   pnpm run bootstrap
-   ```
+Never commit `.env` or paste a token into a source file.
 
-3. If Alchemy is not already authenticated, the bootstrap opens Cloudflare OAuth. Alternatively, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the ignored root `.env` file before rerunning it. Use an API token with the Cloudflare permissions needed for the resources in `alchemy.run.ts`; do not paste credentials into source files or commit `.env`.
-4. Enter the email addresses allowed to sign in (`ACCESS_EMAILS`) and your account’s `workers.dev` subdomain (`WORKERS_SUBDOMAIN`). The script never prompts for secret values; edit `.env` directly for optional integration secrets. It saves the answers in `.env` with owner-only permissions, builds the app, and runs `npx alchemy deploy`.
-5. Open `https://shiba.<your-subdomain>.workers.dev/app/`, sign in with an allowed email, then check `/api/setup/status` and complete the dashboard’s setup checks.
+## Set the values that must agree
 
-`ACCESS_EMAILS` and `WORKERS_SUBDOMAIN` are important for a live deployment: they let Alchemy create hostname-scoped Cloudflare Access applications. Live stages set `REQUIRE_ACCESS=1`. Without `REQUIRE_ACCESS` or `ACCESS_AUD`, only loopback hosts are served; requests to deployed hosts fail closed with 401. Do not publish or share the `workers.dev` URL until you have verified the Access policy and machine-callback exceptions. See [Security](/docs/security/).
+Bootstrap asks for these values. If you edit `.env` yourself, check them, because the deploy stops when they do not agree.
 
-### Manual Alchemy commands
+| Setting | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Your account ID, 32 lowercase hexadecimal characters. |
+| `SHIBA_SELF_HOST` | `1`. Without it, the deploy accepts only the hosted service's own hostname. |
+| `WORKERS_SUBDOMAIN` | The name in `<name>.workers.dev`. |
+| `WORKER_HOSTNAME` | The public hostname. The default is `shiba-ai-coworker.<name>.workers.dev`. |
+| `ACCESS_EMAILS` | The addresses that may sign in, separated by commas. |
 
-If you have already configured Cloudflare/Alchemy authentication and `.env`, the equivalent manual flow is:
+Do not set `ACCESS_AUD`, and do not set `REQUIRE_ACCESS` without `ACCESS_EMAILS`. The deploy creates both values from the Access application and refuses your own.
+
+A live deploy needs a sign-in method. Set `ACCESS_EMAILS` for Cloudflare Access. Or set `BETTER_AUTH_SECRET` with `BETTER_AUTH_BOOTSTRAP_TOKEN` or `BETTER_AUTH_OWNER_EMAIL` for the built-in sign-in. See [Security](/docs/security/).
+
+## Deploy
+
+> **Known problem with a first installation.** This deploy path stops on an account with no Shiba yet. The message starts with `Refusing to deploy live: no Alchemy state here`. For a new account, use the Wrangler path in [Self-hosting](/docs/self-hosting/#path-b-wrangler).
+
+To see the planned changes, then deploy them:
 
 ```sh
-pnpm build
-npx alchemy deploy
+pnpm deploy:preview
+pnpm deploy:alchemy
 ```
 
-`pnpm deploy:alchemy` combines those two commands. `alchemy.run.ts` reads the root `.env`, defines the Worker, Sandbox container, Durable Objects, KV/R2/D1/Vectorize, email, and optional Access resources, and binds only the explicitly supported secrets. The default Alchemy state is local filesystem state. The optional Cloudflare State Store requires a separate one-time provider bootstrap; see the comments in `alchemy.run.ts` before changing `ALCHEMY_STATE_BACKEND`.
+`pnpm deploy:alchemy` builds Shiba first, so you do not need a separate build. It creates or updates the Worker, the sandbox container, Durable Objects, storage, queues, workflows and the Access applications. It also applies database migrations when `SHIBA_SELF_HOST` is `1`.
 
-The live stage uses the stable production resource names. For an isolated test deployment, set `ALCHEMY_STAGE` (for example, `ALCHEMY_STAGE=test-preview npx alchemy deploy`); the Worker/container/storage names are suffixed. Select the stage through `ALCHEMY_STAGE` only—do not pass a conflicting `--stage` flag. Test stages do not create the managed Access apps, so use only disposable data and do not expose a test Worker publicly.
+After the deploy:
 
-Do not substitute `wrangler deploy` for this deployment path: it may not provision the Alchemy-managed resources. The checked-in Wrangler config remains useful for local `wrangler dev` and dry-run checks. The Worker uses its AI binding and `GATEWAY_ID`; add model-provider keys to your own AI Gateway BYOK configuration. Provider keys must never be placed in the container or committed to the repository.
+1. Open `https://<your-host>/internal/health`. It returns `{"ok":true}`.
+2. Open `https://<your-host>/app/` in a private browser window. You must see a sign-in page.
+3. Sign in with an allowed address, then open `/api/setup/status`.
+4. Follow the [Setup walkthrough](/docs/onboarding/) and run one test task.
 
-Configure the account-owned AI Gateway and its provider credentials separately. The Worker uses its AI binding and `GATEWAY_ID`; `AI_GATEWAY_TOKEN` is an optional Worker secret for authenticated gateway access. The container receives dummy provider credentials. Valid provider access is required to establish inference; a successful build, setup-status response, or local egress rewrite is not inference evidence. Do not place real provider credentials in the container or repository.
+Do not share the address until step 2 passes.
 
-## Acceptance and rollback
+### Keep secrets and state safe
 
-Use an isolated test deployment and throwaway public repository. Keep pull-request publishing disabled initially; verify approval, execution, result and diff, and run the repository checks independently. Record date, environment, harness, model outcome, and failures in `docs/verification/verification.md`. Until a cloud run succeeds, distinguish local/unit evidence from cloud-live behavior.
+> **Mixing tools can delete secrets.** Each Alchemy deploy replaces all Worker secrets with the values in `.env`. A secret that you set only with `wrangler secret put` is removed. Use one deploy tool for each installation.
 
-For updates, preserve the prior revision and lockfile, rerun local checks, and review Durable Object migrations. Rolling back code does not roll back Durable Object data or undo repository branches/PRs. Avoid deleting runtime data during routine updates.
+Alchemy also saves a record of what it deployed. By default, that record is in `.alchemy/` on the computer that ran the deploy. Deploy from the same computer each time, and back up that folder with `.env`. Without the record, the deploy stops instead of guessing.
+
+To keep the record in Cloudflare instead, read the comments at the top of `alchemy.run.ts`. Then set `ALCHEMY_STATE_BACKEND=cloudflare`.
+
+## Give models access without exposing keys
+
+Provider keys belong in your own AI Gateway, not in the repository or the container. The Worker uses the gateway named in `GATEWAY_ID`. Set `AI_GATEWAY_TOKEN` only if your gateway needs a token. The sandbox gets placeholder keys, and the Worker adds the real one to each allowed request.
+
+## Test on a separate copy
+
+A stage gives the Worker, the container and the storage their own names. So a test does not touch your live data. Use a separate checkout with its own `.env`, because a test stage uses every secret in that file.
+
+1. In the test `.env`, set `CLOUDFLARE_ACCOUNT_ID`, `WORKERS_SUBDOMAIN` and `ACCESS_EMAILS`. Set `SHIBA_SELF_HOST` to `1` so the deploy applies the database migrations.
+2. Leave `WORKER_HOSTNAME` empty. The hostname becomes `shiba-ai-coworker-<stage>.<name>.workers.dev`.
+3. Build, then deploy the stage:
+
+   ```sh
+   pnpm build
+   ALCHEMY_STAGE=test-preview npx alchemy deploy
+   ```
+
+Set the stage only with `ALCHEMY_STAGE`. A different `--stage` flag stops the deploy.
+
+> **Give the test stage a sign-in.** Without `ACCESS_EMAILS` or the built-in sign-in, anyone can load the empty app page of a test stage. Its API then refuses every request with `401`. Set a sign-in, and use only data that you can lose.
+
+## Update and roll back
+
+Before an update:
+
+1. Record the current revision, and keep its lockfile.
+2. Wait until no tasks are running.
+3. Read the release notes for database or Durable Object changes.
+4. Run the checks at the top of this page on the new revision.
+
+Then deploy, and run one test task again. [Launch](/docs/launch/#rollback) shows the rollback command.
+
+> **A rollback does not restore data.** Rolling back the code does not roll back Durable Object or database data. It also does not undo repository branches or pull requests. Do not delete stored data as part of a normal update.
+
+## Related
+
+- [Setup walkthrough](/docs/onboarding/)
+- [Self-host Shiba](/docs/self-hosting/)
+- [Security](/docs/security/)
+- [Readiness and acceptance checklist](/docs/readiness/)

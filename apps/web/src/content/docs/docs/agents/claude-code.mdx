@@ -1,89 +1,71 @@
 ---
 title: Claude Code
-description: Run Anthropic's Claude Code agent CLI in isolated Cloudflare Sandboxes with human approval gates.
+description: Run Anthropic's Claude Code on an approved task in an isolated sandbox, set it as your default coding agent, and add the model key it needs.
 ---
 
 import { Aside } from "../../../../components/ui/aside";
 
-Shiba supports [Claude Code](https://docs.anthropic.com/en/docs/claude-code) as a first-class coding agent harness. When selected, the orchestrator delegates the approved task to a Cloudflare Sandbox container running Anthropic's official `claude` CLI.
+Use this page to run [Claude Code](https://docs.anthropic.com/en/docs/claude-code) as the coding agent for a task. Shiba starts it in a sandbox after you approve the task. It is the default for tasks from Slack, unless your deployment sets another agent.
 
-Claude Code is the default agent for tasks originated from Slack mentions and Telegram chats, providing high reasoning capability and fluid multi-turn code refactoring.
+## At a glance
 
-## Agent Overview
-
-| Attribute | Specification |
+| | |
 | --- | --- |
-| **Harness ID** | `claude-code` |
-| **CLI Binary** | `claude` |
-| **Pinned Version** | `2.1.277` (in Dockerfile) |
-| **Default Model** | `anthropic/claude-sonnet-4-6` |
-| **Supported Models** | `anthropic/claude-sonnet-4-6`, `anthropic/claude-3-7-sonnet-20250219`, `anthropic/claude-3-5-haiku-20241022` |
-| **Credential Model** | AI Gateway BYOK (dummy key inside sandbox; real key injected at egress) |
-| **Invocation** | `claude -p "<task>" --print --output-format stream-json --dangerously-skip-permissions` |
+| **ID** | `claude-code` |
+| **Version in the image** | `2.1.284` |
+| **Default model** | `anthropic/claude-sonnet-4-6` |
+| **Models** | Any `anthropic/<model>` that your account can use |
+| **Runs on** | The cloud sandbox, or [your paired computer](/docs/remote-access/) |
+| **Key** | An Anthropic API key |
+| **Command** | `claude --print --output-format stream-json --verbose --permission-mode acceptEdits --model <model> --add-dir <folder> "<task>"` |
 
-## How It Works
+## Add your key
 
-```
-Developer Request
-  └── WorkOrchestrator generates delegate_coding_task({ harness: "claude-code" })
-      └── Human signs off on exact prompt & repository
-          └── Ephemeral Cloudflare Sandbox boots
-              ├── Clones repository via scoped git token
-              ├── Executes: claude -p "<task>" --output-format stream-json
-              ├── Streams newline-delimited JSON events back to Dashboard/Slack
-              └── Produces unified diff & optional pull request
-```
+- **For your own tasks:** open **Settings → Providers** and save your Anthropic API key.
+- **For tasks with no signed-in person**, such as Slack or an automation: the operator stores the key in Cloudflare AI Gateway under `anthropic` and sets `AI_GATEWAY_TOKEN`.
 
-<Aside type="note" title="No Subscription Credentials">
-Anthropic terms forbid third-party platforms from proxying consumer Free/Pro/Max subscription tokens. Shiba strictly requires API key authentication configured in your account's Cloudflare AI Gateway.
+The sandbox gets only a placeholder key. The Worker adds the real one to requests for `api.anthropic.com`. [Which key a run uses](/docs/claude-code/#add-a-model-key) has the full rules.
+
+<Aside type="caution" title="Do not use a Claude plan here">
+Anthropic does not allow another product to store or pass on Claude.ai plan sign-ins. Use an API key. To use your own Claude sign-in, run the task on [your paired computer](/docs/remote-access/). The old `claude-subscription` option is deprecated and off by default. See [Model authentication](/docs/model-auth/).
 </Aside>
 
-## Configuration & Deployment
+## Use it for one task
 
-You can configure Claude Code globally across your deployment or select it on a per-task basis.
-
-### 1. Configure the Provider Key in AI Gateway
-Store your Anthropic API key in your Cloudflare AI Gateway under the provider ID `anthropic`. The Sandbox runtime provides a dummy key to the container environment, while Worker egress replaces it with the authentic key on calls to `api.anthropic.com`.
-
-### 2. Deployment Defaults
-Set your preferred harness and model defaults in `apps/backend/wrangler.jsonc` or via environment variables:
-
-```bash
-# Use Claude Code as the deployment-wide default harness
-pnpm wrangler secret put AGENT_HARNESS --config apps/backend/wrangler.jsonc # enter "claude-code"
-
-# Set the default Anthropic model
-pnpm wrangler secret put CLAUDE_CODE_MODEL --config apps/backend/wrangler.jsonc # enter "anthropic/claude-sonnet-4-6"
-```
-
-### 3. Channel-Specific Overrides
-Slack and Telegram can independently pin their agent harness:
-- `SLACK_AGENT_HARNESS=claude-code`
-- `TELEGRAM_AGENT_HARNESS=claude-code`
-
-## Selecting Claude Code in a Task
-
-When delegating from the API, dashboard, or chat triggers, specify `harness: "claude-code"`:
+Pick **Claude Code** under **Agent harness** in the task composer. In the API, send `harness`:
 
 ```json
 {
   "repoUrl": "https://github.com/acme/backend",
-  "task": "Migrate database connection pool to PgBouncer syntax",
+  "task": "Move the database connection pool to PgBouncer syntax",
   "baseBranch": "main",
   "harness": "claude-code",
   "codingModel": "anthropic/claude-sonnet-4-6"
 }
 ```
 
-## Event Streaming & Progress
+## Make it the default
 
-Claude Code emits newline-delimited JSON envelopes via `--output-format stream-json`. The Shiba runtime parses each event in real time:
-- Tool invocations (file reads, bash commands, edits) are extracted and displayed in the run transcript.
-- Any envelope carrying `is_error: true` is treated as an immediate failure and surfaced honestly with the provider's exact error message.
-- Clean completion triggers git status collection, index-to-add staging, and diff computation.
+Set these where you keep your [deployment settings](/docs/configuration/#where-to-put-a-setting), then deploy again:
 
-## Related Documentation
+```bash
+AGENT_HARNESS=claude-code
+CLAUDE_CODE_MODEL=anthropic/claude-sonnet-4-6
+```
 
-- [Coding Harnesses Overview](/docs/claude-code/)
-- [Approval Gates](/docs/approval-gates/)
-- [Security & Credential Boundaries](/docs/security/)
+To change only one channel, set `SLACK_AGENT_HARNESS`, `TELEGRAM_AGENT_HARNESS`, `DISCORD_AGENT_HARNESS` or `TEAMS_AGENT_HARNESS`.
+
+## What happens in a run
+
+1. You approve the exact task and repository.
+2. A new sandbox starts and clones that repository.
+3. Claude Code works on the task. You see its steps, file changes and commands in the run.
+4. Shiba collects the changes as a diff. A pull request needs its own approval.
+
+If Claude Code reports an error, the run fails and shows the provider's message.
+
+## Related
+
+- [Coding agents](/docs/claude-code/): compare the agents and see what has been tested.
+- [Approval gates](/docs/approval-gates/): what you approve before a run.
+- [Security](/docs/security/): where credentials stay.

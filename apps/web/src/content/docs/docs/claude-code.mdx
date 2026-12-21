@@ -1,46 +1,105 @@
 ---
-title: Coding Harnesses
-description: Coding harnesses, Pi and Grok model access, and current implementation and verification status.
+title: Coding agents (harnesses)
+description: Compare the coding agents that Shiba can run, choose one for a task or a whole deployment, and see which model key each of them needs.
 ---
 
 import { Card } from "../../../components/ui/card";
 import { CardGrid } from "../../../components/ui/card-grid";
 
-**Implemented and selectable:** the dashboard and `delegate_coding_task` accept per-run harness and model choices; the approved choice is passed to the runtime. The image installs OpenCode 1.18.34, Claude Code 2.1.284, Codex 0.157.1, Grok 1.0.41, Pi 1.3.0, and the ACP adapters (claude-agent-acp 0.86.0, codex-acp 2.1.1, gemini-cli 0.62.0). Harness tests cover selection, argv/config/env construction, provider allowlists, and event parsing. These tests do not prove the CLIs can complete a task end to end.
+A **harness** is the coding agent that does an approved task in the sandbox. This page helps you choose one and set a default. If you do not choose, Shiba uses OpenCode.
 
-**Verification status:** `docs/verification/verification.md` records one local `wrangler dev` end-to-end exercise with OpenCode on 2026-09-19. The provider call returned 401, so model inference and successful task completion were not verified. The 2026-09-24 verification says no live cloud end-to-end run has been performed. Read the dated [readiness evidence](/docs/readiness/) before claiming successful live execution for a particular harness. Devin is not present in the current harness registry or image.
+## Compare the agents
 
-**Credential boundary:** OpenCode, Claude Code, Codex, and Pi use API-key provider traffic through AI Gateway; subscription credentials are not proxied. OpenCode supports xAI/Grok (`xai/<model>`) through the same BYOK egress path.
+| Agent | ID | Default model | Model providers |
+| --- | --- | --- | --- |
+| OpenCode | `opencode` | `google/gemini-3.5-flash-lite` | Google, Anthropic, OpenAI, xAI and more |
+| Claude Code | `claude-code` | `anthropic/claude-sonnet-4-6` | Anthropic |
+| Codex | `codex` | `openai/gpt-5.3-codex` | OpenAI |
+| Grok | `grok` | `xai/grok-4.6` | xAI |
+| Pi | `pi` | `anthropic/claude-sonnet-4-6` | Anthropic, OpenAI, Google, xAI |
+| Shiba agent | `builtin` | `deepseek/deepseek-chat` | 13 providers, listed in its guide |
+
+OpenCode, Claude Code and Codex can also run on [your own paired computer](/docs/remote-access/). The others run only in the cloud sandbox.
+
+A model name is a default, not a promise. Check that your account can use it.
 
 <CardGrid>
   <Card title="OpenCode" icon="ph:gear">
-    Default. Multi-provider (google / anthropic / openai / xAI). Use a model such as `xai/grok-4`; dummy key in the container; Sandbox egress swaps in the AI Gateway BYOK credential.
+    Open source, and it works with the most model providers.
 
-    [Read OpenCode Guide →](/docs/agents/opencode/)
+    [Read the OpenCode guide](/docs/agents/opencode/)
   </Card>
   <Card title="Claude Code" icon="ph:puzzle-piece">
-    `anthropic/*` models, e.g. `anthropic/claude-sonnet-4-6`. Stream format: `--print --output-format stream-json`.
+    Anthropic's coding agent. The default for tasks from Slack.
 
-    [Read Claude Code Guide →](/docs/agents/claude-code/)
+    [Read the Claude Code guide](/docs/agents/claude-code/)
   </Card>
   <Card title="Codex" icon="ph:puzzle-piece">
-    `openai/*` models, e.g. `openai/gpt-5.3-codex`. Stream format: `codex exec --json`.
+    OpenAI's coding agent.
 
-    [Read Codex Guide →](/docs/agents/codex/)
-  </Card>
-  <Card title="Pi" icon="ph:puzzle-piece">
-    `anthropic/*`, `openai/*`, `google/*`, and `xai/*` models (default `anthropic/claude-sonnet-4-6`); runs headlessly with JSON events and the AI Gateway BYOK credential.
-
-    [Pi documentation](https://github.com/earendil-works/pi)
+    [Read the Codex guide](/docs/agents/codex/)
   </Card>
   <Card title="Shiba agent" icon="ph:puzzle-piece">
-    Shiba's built-in agent (`builtin`) — any supported API-key model, no vendor CLI. Default `deepseek/deepseek-chat`; cloud sandbox only; AI Gateway BYOK credential.
+    Shiba's own agent. For models with no coding agent of their own.
 
-    [Read Shiba agent guide →](/docs/agents/shiba-agent/)
-  </Card>
-  <Card title="Cursor CLI" icon="ph:puzzle-piece">
-    The image includes a pinned Cursor CLI. Availability still depends on the selected runtime, account, and supported authentication route. An installed binary or marketing logo is not proof of successful live execution. See [Model authentication](/docs/model-auth/).
+    [Read the Shiba agent guide](/docs/agents/shiba-agent/)
   </Card>
 </CardGrid>
 
-Per-run selection overrides the deploy default `AGENT_HARNESS`. Unsupported harness/model pairs are rejected while preparing the approval, before execution. The Dockerfile's version checks establish that binaries report versions during image build; they are not an end-to-end test. `registry.npmjs.org` is not on the egress allowlist, so `npm install` inside a run is refused.
+Grok and Pi have no guide here. See the [xAI documentation](https://docs.x.ai) and the [Pi repository](https://github.com/earendil-works/pi).
+
+### Other options
+
+- **Plan sign-ins.** A person can use their ChatGPT, Cursor or Google Antigravity plan if the deployment allows it. Read [Model authentication](/docs/model-auth/) first.
+- **Agent Client Protocol (ACP).** `claude-acp`, `codex-acp`, `gemini-acp` and `opencode-acp` run the same kinds of agents through ACP. The `acp` option runs other ACP agents. It stays off until the operator sets `ACP_REGISTRY_ALLOWLIST`.
+
+## Choose an agent
+
+**For one task:** pick it under **Agent harness** in the task composer. In the API or in an MCP client, send `harness` and `codingModel`.
+
+**For all tasks:** set `AGENT_HARNESS` to one of the IDs above and deploy again. [Configuration](/docs/configuration/#where-to-put-a-setting) shows where settings go.
+
+**For one channel:**
+
+| Channel | Setting | If you do not set it |
+| --- | --- | --- |
+| Slack | `SLACK_AGENT_HARNESS` | `AGENT_HARNESS`, then `claude-code` |
+| Telegram | `TELEGRAM_AGENT_HARNESS` | `AGENT_HARNESS`, then `opencode` |
+| Discord | `DISCORD_AGENT_HARNESS` | `AGENT_HARNESS`, then `opencode` |
+| Teams | `TEAMS_AGENT_HARNESS` | `AGENT_HARNESS`, then `opencode` |
+
+Shiba checks the agent and the model before it shows you the approval. It refuses a pair that does not work together. An [agent role](/docs/configuration/#roles) with a fixed agent wins over the task's choice.
+
+## Add a model key
+
+The sandbox never holds a real key. It gets a placeholder, and the Worker adds the real key as the request leaves. Which key Shiba uses depends on who starts the run:
+
+| Who starts the run | The key that Shiba uses |
+| --- | --- |
+| A signed-in person | Their own key from **Settings → Providers**, or the model connection that they pick |
+| Slack, an automation or an MCP client, with no signed-in person | The deployment's keys in Cloudflare AI Gateway |
+
+A signed-in person with no key sees "Connect this provider in Settings → Providers before starting this task."
+
+To set up the deployment's keys:
+
+1. Store the provider's key in your AI Gateway. The gateway path works for Google, Anthropic, OpenAI, xAI and OpenCode Go.
+2. Set the `AI_GATEWAY_TOKEN` secret on the Worker.
+
+Other providers, such as DeepSeek or Mistral, need a key saved in Shiba.
+
+## What a run can reach
+
+A run can reach only its model provider and the approved GitHub repository. It cannot reach `registry.npmjs.org`, so `npm install` fails during a run. See [What a run can reach](/docs/security/#what-a-run-can-reach).
+
+## What has been tested
+
+Tests check how Shiba starts each agent, sets it up and reads its output. They do not prove that an agent finishes a task with your provider. No complete cloud run is on record yet. Run one small task with the agent and model that you plan to use. [Readiness](/docs/readiness/) has the details.
+
+The image also includes the Cursor CLI. A tool in the image is not proof that it works with your account.
+
+## Related
+
+- [Model authentication](/docs/model-auth/): keys, plans and vendor terms.
+- [Task settings](/docs/task-settings/): reasoning effort, repo setup and environment variables.
+- [Costs](/docs/costs/): who pays for the model.

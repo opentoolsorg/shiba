@@ -1,71 +1,127 @@
 ---
 title: AI employees
-description: Give each AI employee a role, instructions, and a clear definition of good work.
+description: Create an AI employee for a job you repeat. Set its role, instructions and access, then chat with it and follow its work from one page.
 ---
 
-An AI employee is a reusable profile for a job you want help with. It brings a name, instructions, model connection, and task defaults into a conversation. You provide the goal and review the work.
+An AI employee is a saved profile for a job you want help with. It brings its name, instructions, model and task settings to every conversation. Use this page to create one, give it work and control what it can use.
 
-Open **Agents** in the dashboard to manage your employees. Some buttons and forms still call them “bots.”
+Open **Employees** in the dashboard to manage your employees.
 
-## Start with a role
+## Choose a role
 
-Choose a role for the outcome you need:
+Start from the outcome you need:
 
-| Employee | A good first assignment |
+| Employee | A good first task |
 | --- | --- |
 | Marketing | Draft a launch brief and three announcement options from product notes. |
-| Sales | Prepare an account brief or outreach draft from supplied information. |
-| Research | Answer one question, cite the evidence, and list what remains uncertain. |
-| Operations | Turn a process into a checklist or handoff. |
-| Product and design | Write a specification, user flow, or interface copy for review. |
-| Engineering | Fix a specific bug and add a relevant test. |
-| QA | Prepare a test plan and report which checks were actually run. |
-| Finance | Draft a budget or performance summary from figures you provide. |
+| Sales | Prepare an account brief or an outreach draft from information you supply. |
+| Research | Answer one question, cite the evidence, and list what is still uncertain. |
+| Operations | Turn a process into a checklist or a handoff. |
+| Product or Design | Write a specification, a user flow or interface copy to review. |
+| Engineering | Fix one bug and add a test for it. |
+| QA | Prepare a test plan and report which checks actually ran. |
+| Finance | Draft a budget or a performance summary from figures you supply. |
 
-Use an available [employee template](/docs/templates/) or write custom instructions. Role names describe responsibilities; they do not connect accounts, grant tools, or guarantee that a task can be completed.
+GTM, HR and Support roles are also available. A role describes a responsibility. It connects no accounts, grants no tools, and does not promise that a task will succeed.
 
-## Create your employee
+## Create an employee
 
-1. Open **Agents** and choose a role or start with your own instructions.
-2. Give it a name and unique slug, the short identifier used by Shiba. A slug cannot look like an employee ID (`cag-` followed by 24 hexadecimal characters).
-3. Describe its responsibilities, source requirements, and what it should leave for your review.
-4. Choose an available **Model connection** and review the run settings. A default GitHub repository is optional.
-5. Check **Required deliverables**, the files you expect returned, then select **Create bot**.
+1. Open **Employees** and select **Hire employee**. To start from a ready-made profile, open the **Templates** tab instead.
+2. Enter a **Name** and choose a **Role**. **Use a role template** fills in the instructions for you to edit.
+3. Write the **Instructions**: its responsibilities, the sources it must use, and what it must leave for your review.
+4. Open **Advanced settings** if you want to change the model, the files or the repository. You can leave them as they are.
+5. Check the summary and select **Create employee**.
 
-For example, a marketing employee's instructions could be:
+Shiba opens the first conversation. No task runs, and the employee has no tool access yet.
+
+For example, instructions for a marketing employee:
 
 > Turn approved product notes into clear launch drafts for solo developers. Cite factual claims, label assumptions, and flag missing evidence. Keep campaigns and outreach as drafts unless a specific action is approved.
 
-Leave **Response style** on **Workspace default** to follow the workspace's [behaviour settings](/docs/workspace-behaviour/), or choose Direct, Balanced or Friendly for this employee. Workspace instructions apply to every employee and rank below the employee's own instructions.
+### Settings you can change
 
-Use **Edit bot** to change the profile later. Use [skills](/docs/skills/) for a checklist or writing guide you want to reuse across employees.
+| Setting | What it does |
+| --- | --- |
+| **Response style** | **Workspace default** follows the [workspace behaviour](/docs/workspace-behaviour/). You can also choose Direct, Balanced or Friendly. |
+| **Model connection** | The connected AI account that the employee uses. |
+| **Slug** | A short, unique name of up to 48 letters, numbers or hyphens. Shiba makes one from the name. You cannot change it later. It cannot look like an employee ID (`cag-` and 24 hexadecimal characters). |
+| **Required deliverables** | Up to 8 files you expect back, one path per line. Shiba checks that they exist and have the right format. It does not check their quality. |
+| **Default repository** | The GitHub repository to use for code work. Optional. |
 
-## Give it a task or goal
+Workspace instructions apply to every employee. If they conflict with the employee's own instructions, the employee's own instructions win.
 
-Select **Launch bot** and describe the outcome for a conversation-led task. Choose an artifact workspace for files without a repository, a repository for codebase work, or employee tools and supplied context when the needed app permissions are available.
+## Give it a task or a goal
 
-For outcome-owned work, open the employee's **Goals** section and record the outcome, required files, materials, success criteria, and first plan. A ready workspace-file goal can request approval-backed execution in personal and team workspaces. Team execution creates a dedicated shared-room handoff; you still approve the exact frozen input before work starts. Read [Employee goals](/docs/employee-goals/) before relying on that flow.
+- **For a task,** select **Chat**, describe the outcome, and select **Turn into task**. [Give your first task](/docs/getting-started/) shows each step.
+- **For an outcome with a plan,** open the **Goals** section on the employee's page. Read [Employee goals](/docs/employee-goals/) first, because only some roles can run a goal.
 
-Review the exact request before approving a workspace run. The employee's instructions guide its work; they never replace your approval or grant access to an app.
+Read the exact request before you approve it. Instructions guide the work. They never replace your approval or give access to an app.
 
 ## Give it the right access
 
-A model connection powers the employee. An app connection provides access to a particular account. **Tool policy** controls what that employee may use. These are separate choices.
+These are separate choices:
 
-Connect only what the job needs, check the account and resources being shared, and review any required actions. A template cannot automatically send campaigns, update customer records, or make payments. See [Connections and tools](/docs/connections/).
+- A **model connection** powers the employee.
+- An **app connection** links one account, such as a project tracker.
+- **Tool policy** sets which tools a personal employee can use. Open **Tools** on its page and select **Manage in Tool policy**.
+- **Access** sets who can use an employee in a team workspace. Open **Access** on its page.
 
-## Keep related work together
+Connect only what the job needs. Check the account and the resources that you share. Tool policy is not available for team employees. For the team controls, see [Work with your team](/docs/team-workspaces/).
 
-Return to an employee's card and open a conversation under **Threads started with this bot**. Continue there for revisions, or launch a new thread for unrelated work.
+A template cannot send campaigns, update customer records or make payments by itself. See [Connections](/docs/connections/).
 
-Each employee has one page with its own address. Select the employee's name or **Open** on its card, then copy the link from your browser to return later or share it with a teammate. The page has five sections, each with its own address: **Profile** (role, instructions, model, repository, reporting and ownership), **Work** (threads, queued team work, recent runs), **Goals**, **Tools** and **Access**. **Chat**, **Edit profile** and **Edit avatar** sit at the top of the page. **Edit profile** opens the form without losing the page: after you save or cancel you land back on the same employee and the same section, and Back from the form returns to the page. The link opens only for people who can already see that employee in the same workspace; anyone else sees that the employee is unavailable. An archived employee opens read-only, and a manager can restore it from the page. Each card and the page header show a status: **Working**, **Needs you** (a conversation or shared task waiting for approval), or **No active work** with when the employee was last active. In your personal workspace the status comes from the employee's conversations; in a team workspace it comes from the workspace's shared tasks. It says what is in progress, not whether the employee is available, and shows **Status unavailable** when the source cannot be read. **Profile** shows the full instructions with the version and when it was last updated; people who can edit the employee get an **Edit instructions** button. A link never grants access.
+## Use the employee's page
 
-On the roster, use **All departments** alongside search and the role filter. In **Profile**, **Reporting** links to the employee's manager and direct reports when you can see them in the current workspace. A person appears by their directory name with their verified email beside it, so a look-alike name cannot stand in for someone else. If a saved employee manager is archived, removed, or not visible to you, the row reads **Manager unavailable**. **Ownership** shows which workspace the employee belongs to and explains who can manage it. Reporting lines grant no access, credentials, or approval.
+Select the employee's name or **Open** on its card. The page has five sections:
 
-An empty personal workspace says so: the roster and an employee link both carry a dismissible notice that the workspace has no employees yet, that you can hire one here, and that access to a shared workspace comes from the **Team** members view. Dismissing it hides it for the rest of the browser session.
+| Section | What it shows |
+| --- | --- |
+| **Profile** | Instructions, model, repository, reporting and ownership. |
+| **Work** | Recent threads, recent work and runs. In a team workspace, also its task queue. |
+| **Goals** | Outcomes, plans and linked approvals. |
+| **Tools** | The tools it can use. |
+| **Access** | Who can use it, and whose authority it acts with. |
 
-A shared task in a team workspace offers **Open employee page**, which opens the task's owner with a **Task brief** card so you can start a private conversation from it. See [Review and sign off work](/docs/work-review/).
+**Chat**, **Edit profile** and **Edit avatar** are at the top. To continue earlier work, open **Work** and choose a thread. Start a new conversation for unrelated work.
 
-Multiple employee profiles do not automatically share private conversations or act as an unattended team. Use the sharing controls available in your workspace and check the audience before sharing context.
+### Share the page
 
-Next: [Set an employee goal](/docs/employee-goals/), [give your first task](/docs/getting-started/), or [review threads and results](/docs/dashboard/).
+Each section has its own address. Copy it from your browser to share it. The link opens only for people who can already see that employee in the same workspace. A link never gives access.
+
+### Read the status
+
+| Status | Meaning |
+| --- | --- |
+| **Working** | Work is in progress. |
+| **Needs you** | A conversation or a shared task waits for you. |
+| **No active work** | Nothing is in progress. It also shows when the employee was last active. |
+| **Status unavailable** | Shiba could not read the status. |
+
+In your personal workspace, the status comes from the employee's conversations. In a team workspace, it comes from shared tasks. It does not say that the employee is available.
+
+### Read the reporting line
+
+**Reporting** shows the employee's manager and direct reports. If the manager is archived, removed or hidden from you, it shows **Manager unavailable**. Reporting lines are labels. They give no access, credentials or approval.
+
+## Edit, archive or delete
+
+Open the menu on the employee's card.
+
+- **Edit employee** changes the profile. You can also use **Edit profile** on its page.
+- **Archive employee** takes it out of use and keeps its conversation history. Find it in the **Archived** tab, then select **Restore**.
+- **Delete employee** removes it.
+
+**Warning:** You cannot undo a delete. Archive the employee if you might need it again.
+
+In a team workspace, you need manage access to that employee for these actions.
+
+## Employees do not share by themselves
+
+Employees do not share your private conversations with each other. They do not work as a team without you. Before you share context, check who will see it.
+
+## Related
+
+- [Give your first task](/docs/getting-started/): go from a brief to a file you can check.
+- [Employee templates](/docs/templates/): start from a ready-made profile.
+- [Skills](/docs/skills/): reuse one method across employees.
+- [Review and sign off work](/docs/work-review/): give shared tasks an owner and a reviewer.

@@ -1,92 +1,199 @@
 ---
-title: Images, videos, reports, pages, office files, and Outputs
-description: What Chat can create, media models and shapes, generated documents, spreadsheets, slide decks, Word documents, charts, and authenticated output routes.
+title: Create images, videos and documents
+description: Make an image, video, report, web page, spreadsheet, slide deck, Word document or chart from a Chat message, and find it later in Outputs.
 ---
 
-Outputs brings together images, videos, reports, web pages, spreadsheets, slide decks, Word documents, charts, and downloadable run archives. Generated media belongs to its signed-in creator, with personal file access and generation details saved alongside the file. Download URLs are authenticated Worker routes, not public storage URLs.
+Ask Chat for a file and get it back in the same conversation. You can also make images in **Outputs** and make images or videos from Slack. The files are private to you.
 
-## Choosing what Chat creates
+## Create a file in Chat
 
-Chat never generates on its own. In the Chat composer, open **Create** and pick **Image**, **Video**, **Report**, **Page**, **Spreadsheet**, **Slides**, **Document**, or **Chart** for the message you are about to send. That choice switches on exactly one generation tool for that one message; the next message starts with nothing chosen. **Web** and **Knowledge** lookups stay separate, so a report can use search results when you switch Web on too. With nothing chosen, Chat answers in text only.
+1. Write what you want. Include the length, the audience and the parts that you need.
+2. Select **Add to message** (the plus button).
+3. Under **Create one output, this message only**, choose **Image**, **Video**, **Report**, **Page**, **Spreadsheet**, **Slides**, **Document** or **Chart**.
+4. To let Chat use sources, also turn on **Web** or **Knowledge**.
+5. Send the message.
+
+Your choice applies to one message. If you choose nothing, Chat answers in text. **Web** and **Knowledge** stay on until you turn them off.
+
+An employee's own chat does not have these options yet. Use a chat that is not with one employee.
 
 Examples:
 
-- **Report** with **Web** on: "Write a two-page brief on heat pump adoption in Europe since 2022, with sources."
-- **Page**: "A one-page launch announcement for our spring workshop, with a schedule table and a sign-up note."
+- **Report**, with **Web** on: "Write a two-page brief on heat pump adoption in Europe since 2022, with sources."
+- **Page**: "A one-page launch announcement for our spring workshop, with a schedule table."
 - **Spreadsheet**: "A quarterly budget with one sheet per team and a totals row that sums each column."
-- **Slides**: "A six-slide project kickoff deck with goals, timeline table and a chart of the budget split."
+- **Slides**: "A six-slide project kickoff deck with goals, a timeline table and a chart of the budget split."
 
-## Reports and pages
+## What you get
 
-A report is Markdown the assistant writes and saves with the sources it actually used, listed at the end and cited as [1], [2]. Chat shows the title and source count; **Read report** opens the full text and **Download** saves the `.md` file.
-
-A page is one self-contained static HTML document. The saver refuses scripts, event handlers, forms, frames, external stylesheets, fonts, and remote images (`data:` images are allowed), and adds a restrictive content policy to the saved file. Chat and Outputs show the page in a sandboxed preview that cannot run scripts or reach the dashboard; **Download** saves the `.html` file.
-
-Both are private files of the signed-in user, up to 128 KB each, and appear in Outputs under **Documents**. Writing them makes no extra model or provider call beyond the chat reply itself, and needs no approval. Unlike run deliverables, they do not expire with run archives.
-
-A page can include charts. The assistant passes each chart as data in `charts` with a short id and places it in the HTML with `{{chart:id}}`; the saver draws it as inline SVG. Every chart must be placed exactly once, and ids must be unique.
-
-## Spreadsheets, slide decks, Word documents, and charts
-
-These four tools build real Office files inside the Worker, from structured data the assistant writes. No external service, converter, or extra model call is involved, and no approval is needed. Each file is a private file of the signed-in user, up to 5 MB, and appears in Outputs under **Documents** with a **Download** link. Chat shows the file's kind, title, and sheet or slide count.
-
-- **Spreadsheet** (`generate_spreadsheet`, `.xlsx`): up to 12 sheets, each with an optional styled, frozen header row, per-column width and number format (integer, decimal, percent, currency, date, or text), and typed cells: text, numbers, true/false, dates (`{"date": "2026-03-01"}`), and formulas (`{"formula": "SUM(B2:B4)"}`). Formulas are stored as formulas and Excel or LibreOffice calculates them when the file opens; the file holds no cached results. Formulas that reach outside the workbook are refused: external workbook links, DDE, and functions such as `WEBSERVICE`, `HYPERLINK`, `IMPORTDATA`, `IMAGE`, `INFO`, and `CELL`.
-- **Slides** (`generate_presentation`, `.pptx`): a 16:9 deck of up to 40 slides in a plain Shiba theme. Slide kinds are title, bullets (up to three indent levels), image, table, and chart.
-- **Document** (`generate_document`, `.docx`): a Word document with the title first, then headings (levels 1 to 3), paragraphs with bold and italic runs, bulleted and numbered lists, tables with a repeating header row, images, charts, and page breaks.
-- **Chart** (`generate_chart`, `.svg`): one bar, line, or pie chart from categories and series. Pie charts take one series of non-negative values.
-
-Charts inside slides and Word documents are native Office charts with their data embedded, so they stay editable. Images in slides and documents must be PNG or JPEG files the user can already open in Shiba (their own files or workspace files), referenced by file id, up to 12 per file and 4 MB each.
-
-## Images
-
-The image tool and **Create an image** use Workers AI, not an external image vendor credential. Available styles are Flux Schnell (square only), Lucid Origin, Phoenix, and SDXL Lightning. Cloudflare currently lists SDXL Lightning for planned retirement on November 20, 2026; remove it from the catalog when retired. Availability still depends on the deployment's Workers AI account.
-
-| Shape | Dimensions sent to dimension-capable models |
-| --- | --- |
-| 1:1 | 1024 × 1024 |
-| 16:9 | 1024 × 576 |
-| 9:16 | 576 × 1024 |
-| 4:3 | 1024 × 768 |
-| 3:4 | 768 × 1024 |
-
-Without an explicit model, squares use Flux Schnell and other shapes use Lucid Origin. Flux Schnell receives no dimension parameters; an explicit non-square request with it fails rather than silently making a square. Legacy `aspect` values `square`, `landscape`, and `portrait` map to 1:1, 16:9, and 9:16; `aspectRatio` takes precedence.
-
-The catalog and provider contracts live in `apps/backend/src/tools/image-models.ts`. Cloudflare's model input/output schemas were checked for [Flux Schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/), [Lucid Origin](https://developers.cloudflare.com/workers-ai/models/lucid-origin/), [Phoenix](https://developers.cloudflare.com/workers-ai/models/phoenix-1.0/), and [SDXL Lightning](https://developers.cloudflare.com/workers-ai/models/stable-diffusion-xl-lightning/). Flux and Lucid return base64 images; Phoenix returns JPEG and Lightning returns PNG binary streams. The adapter also accepts binary arrays.
-
-## Videos
-
-Video generation retains the existing Google connection and deployment enablement settings. A personal Google key must be connected. Dashboard chat and Slack ask for human confirmation before starting a paid job. MCP reports `approval_required` and cannot approve spending. Provider failures and timeouts may still be billed; check the provider account before retrying.
-
-All modes accept a prompt, 3–8 seconds, and 16:9, 9:16, or 1:1. Only the sources listed for a mode are permitted:
-
-| Mode | Sources | Purpose |
+| Type | File | Limits |
 | --- | --- | --- |
-| `text-to-video` | None | Create from a description |
-| `image-to-video` | `sourceImageArtifactId` | Animate an image |
-| `reference-to-video` | `referenceImageArtifactIds` (1–3) | Keep a character or subject |
-| `motion-control` | `sourceImageArtifactId`, `referenceVideoArtifactId` | Copy motion onto an image |
-| `video-editing` | `sourceVideoArtifactId` | Edit a video using the prompt |
+| Report | `.md` | 128 KB, up to 32 sources |
+| Page | `.html` | 128 KB, up to 8 charts |
+| Spreadsheet | `.xlsx` | 5 MB, 12 sheets, 60,000 cells in all. Each sheet: 5,000 rows and 60 columns. |
+| Slides | `.pptx` | 5 MB, 40 slides |
+| Document | `.docx` | 5 MB, 400 blocks, such as headings, paragraphs and tables |
+| Chart | `.svg` | 50 categories and 8 series, or 12 slices for a pie chart |
+| Image | `.jpg` or `.png` | One image from a description of up to 2,000 characters |
+| Video | `.mp4` | 3 to 8 seconds, up to 50 MB |
 
-Omitting mode defaults to text-to-video, except legacy requests containing a source image retain image-to-video behavior. Sources must be unarchived artifacts owned by the requester in the same workspace. Images must be PNG/JPEG up to 10 MB; videos must be MP4 up to 50 MB. The backend advertises supported modes and sends sources as image/video content parts with the prompt in the existing background interactions request. Provider acceptance and quality depend on the connected account; these are not guarantees of live provider availability.
+Only a video needs your approval, because it can cost money. The other files need no approval.
+
+Check the content before you use it. Shiba does not check facts, sums or sources.
+
+### Reports
+
+Sources that you give or that Chat finds are cited as [1], [2] and listed at the end. Select **Read report** to open the full text, or **Download** to save it.
+
+### Pages
+
+A page is one static HTML file. It cannot have scripts, forms, frames, outside styles, outside fonts or outside images. The preview runs in a sandbox. If your workspace has a [brand kit](/docs/workspace-behaviour/#brand-kit), the page uses its colors, font and logo.
+
+This page is a private file, not a public website. To host a site at a link, see [Hosted pages](/docs/hosted-pages/).
+
+### Spreadsheets
+
+A spreadsheet can hold text, numbers, dates, true or false values and formulas. Your spreadsheet app calculates the formulas when you open the file. Another tool can show an empty cell until then.
+
+Shiba refuses formulas that reach outside the workbook. Examples are links to other workbooks and functions such as `WEBSERVICE`, `HYPERLINK` and `IMPORTDATA`.
+
+### Slides and Word documents
+
+Slides are 16:9. They can have titles, bullets, images, tables and charts. Word documents can have headings, lists, tables, images, charts and page breaks. You can edit the charts in Office.
+
+Images must be PNG or JPEG files that you can already open in Shiba. You can use up to 12 images in one file, each up to 4 MB.
+
+## Create an image in Outputs
+
+1. Open **Files → Outputs**.
+2. Under **Create an image**, describe the image.
+3. Choose a **Style**, or keep **Choose for me**.
+4. Choose a **Shape**.
+5. Select **Create image**.
+
+| Shape | Size in pixels |
+| --- | --- |
+| Square, 1:1 | 1024 × 1024 |
+| Wide, 16:9 | 1024 × 576 |
+| Tall, 9:16 | 576 × 1024 |
+| Landscape, 4:3 | 1024 × 768 |
+| Portrait, 3:4 | 768 × 1024 |
+
+The styles are Flux Schnell, Lucid Origin, Phoenix and SDXL Lightning. With **Choose for me**, a square image uses Flux Schnell and other shapes use Lucid Origin. Flux Schnell makes square images only.
+
+Cloudflare marks SDXL Lightning as deprecated from November 20, 2026. If it stops working, choose another style.
+
+Images use Workers AI in the Cloudflare account of your installation. You do not need a key of your own.
+
+## Create a video
+
+**Warning:** A video uses your own Google account and can cost money. Google can charge you even if the video fails or takes too long. Check your Google account before you try again.
+
+Before you start:
+
+- The person who hosts Shiba must [turn on video](#turn-on-video).
+- You must connect a Google API key in **Settings → Providers**.
+
+Then:
+
+1. In Chat, choose **Video** under **Create one output, this message only**. You can also select **Create in Chat** in **Outputs**.
+2. Describe the video. Say the length, from 3 to 8 seconds, and the shape: 16:9, 9:16 or 1:1. The default is 8 seconds and 16:9.
+3. Read the approval and confirm it. Nothing is made before you approve.
+
+You can also start from your own images or videos:
+
+| Mode | What you give | What it does |
+| --- | --- | --- |
+| `text-to-video` | A description only | Makes a video from the description. This is the default. |
+| `image-to-video` | One image | Animates the image. |
+| `reference-to-video` | One to three images | Keeps the same character or subject. |
+| `motion-control` | One image and one video | Copies the motion of the video onto the image. |
+| `video-editing` | One video | Changes the video as you describe. |
+
+You must own each source file, and it must be in the same workspace. Images must be PNG or JPEG, up to 10 MB. Videos must be MP4, up to 50 MB. Your Google account decides which modes work and how good the result is.
 
 ## Generate media in Slack
 
-Mention Shiba with `generate image <description>` or send it as a direct message. A completed image is attached in the same thread. If you have linked your Slack user to your Shiba workspace, the image is also in **Outputs**.
+Mention Shiba in a channel, or send it a direct message:
 
-Use `generate video <description>` for an eight-second text-to-video clip. Video requires a managed Slack installation with `files:write`, a linked Slack identity, and your own Google API key. Select **Generate video** on the confirmation card in the same thread. Only the requester can confirm, within ten minutes, and they must be on the Slack approver list.
+```text
+generate image a quiet coastal town at sunrise
+generate video a paper boat on a slow river
+```
 
-Slack attachments are visible to the conversation's audience. See [Slack delivery requirements](/docs/slack/#get-files-back-in-the-thread) before generating from sensitive material.
+Shiba posts the result in the same thread. A video is always eight seconds long.
+
+| Slack setup | Image | Video |
+| --- | --- | --- |
+| Bot token set by the host | Works. The image is not in **Outputs**. | Not available |
+| Installed by a workspace owner in Shiba | You must link your Slack user. The image is also in **Outputs**. | You must link your Slack user and connect a Google API key. |
+
+Both need the Slack permission `files:write`. See [Slack setup](/docs/slack-setup/#attach-result-files).
+
+To start a video, select **Generate video** on the card within ten minutes. Only the person who asked can confirm it, and they must be in `SLACK_APPROVERS`.
+
+**Warning:** Everyone in the conversation can see the file. Do not use private details in a channel. See [how files reach Slack](/docs/slack/#get-files-back-in-the-thread).
+
+## Find your files in Outputs
+
+Open **Files → Outputs**. Filter by **Images**, **Videos**, **Documents** or **Run deliverables**. Outputs also shows images and videos that your workspace shares.
+
+The list shows the newest 40 files and the newest 20 run archives. Older generated files stay in **Files**. Run archives expire. The generated files do not.
+
+## Turn on video
+
+This part is for the person who hosts Shiba. Set these values and deploy again:
+
+```text
+SHIBA_VIDEO_GENERATION=1
+SHIBA_VIDEO_BACKEND=google
+```
+
+Video also needs the `ARTIFACTS` storage binding, the database, and `MODEL_CREDENTIAL_KEY` to store each person's Google key. If something is missing, **Outputs** says why.
+
+Images need the `AI` binding and the `FILES` or `ARTIFACTS` storage binding. See [Get a workspace ready](/docs/workspace-ready/).
 
 ## HTTP API
 
-These routes use the same signed-in identity and workspace resolution as Outputs:
+These routes need a signed-in Shiba session.
 
-- `GET /api/outputs?type=image|video|document|archive|output`: list accessible items, newest first. Omit type for all items. `output` includes media and generated documents; `document` lists only files generated in Chat (ordinary uploaded Markdown, HTML, or Office files are not included) and each carries `documentKind` `report`, `page`, `spreadsheet`, `presentation`, `document`, or `chart`. Generated charts are listed as documents, not images. Optional `media` contains kind, mode, model, label, prompt, aspectRatio, width, height, durationSeconds, and sourceIds. Older uploaded files may not have generation metadata.
-- `GET /api/outputs/media-options`: image model labels and dimension support, image aspect ratios, and per-user video enablement with available modes/shapes. Disabled options are omitted from the lists.
-- `POST /api/outputs/images`: JSON `{ "prompt": "A coastal town", "model": "@cf/leonardo/lucid-origin", "aspectRatio": "16:9" }`. Model and shape are optional. Success (201) includes artifactId and downloadPath.
-- `GET /api/files/:id/download`: authenticated inline media, suitable for an image or video preview, with private/no-store caching. HTML, SVG, XML, and Markdown files always download as attachments under a sandboxing content policy.
-- `GET /api/files/:id/preview`: a Chat-generated page only, served inline under `Content-Security-Policy: sandbox` with scripts, network access, forms, and framing by other sites blocked.
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/outputs` | Lists your outputs, newest first. |
+| `GET /api/outputs/media-options` | Lists image styles, image shapes, and the video modes and shapes that you can use. |
+| `POST /api/outputs/images` | Creates an image. Returns 201 with `artifactId` and `downloadPath`. |
+| `GET /api/files/:id/download` | Returns the file. HTML, SVG, XML and Markdown files always download. Other files open in the browser. |
+| `GET /api/files/:id/preview` | Shows a page made in Chat, inside a sandbox. Other files return 404. |
 
-Migration `0062_media_generations.sql` adds file-linked generation provenance. Failed registration removes metadata and the file row before removing private bytes. If the database is unavailable during cleanup, bytes remain private rather than deleting a possibly referenced object.
+To filter the list, add `type`:
 
-MCP token principals are not necessarily user identities (API key principals are arbitrary labels). Until a trustworthy owner mapping exists, image generation through MCP retains private legacy storage and returns a storage key, without adding an ownerless file to the gallery. Chat and HTTP image generation provide explicit user/workspace context.
+| `type` | Returns |
+| --- | --- |
+| `image`, `video` | Images or MP4 videos |
+| `document` | Files made in Chat. Each one has a `documentKind`: `report`, `page`, `spreadsheet`, `presentation`, `document` or `chart`. Files that you upload are not included. |
+| `archive` | Run archives |
+| `output` | Everything except run archives |
+
+To create an image, send this body. `model` and `aspectRatio` are optional.
+
+```json
+{
+  "prompt": "A coastal town",
+  "model": "@cf/leonardo/lucid-origin",
+  "aspectRatio": "16:9"
+}
+```
+
+A generated image or video has a `media` object with details such as the style, prompt and size. An uploaded file has none.
+
+### Use from MCP
+
+- **Images:** `generate_image` works. It returns a storage key, and the image does not show in **Outputs**.
+- **Videos:** `generate_video` always returns `approval_required`. Start the video in Chat, where a person can approve the cost.
+
+## Related
+
+- [Files and revisions](/docs/artifacts/): get files from a task and ask for changes.
+- [Hosted pages](/docs/hosted-pages/): open a small website at a Shiba link.
+- [Workspace behaviour and brand](/docs/workspace-behaviour/): set the colors, font and logo.
+- [Slack](/docs/slack/): ask for work from Slack.

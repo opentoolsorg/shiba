@@ -1,69 +1,114 @@
 ---
 title: Threads and results
-description: Keep each employee's brief, progress, decisions, and outputs in one conversation.
+description: Start a thread, send an AI employee a clear brief, follow its steps, and check the files and changes it returns before you use them.
 ---
 
-A thread is the home for a task and its follow-ups. Start one from the dashboard or select **Launch bot** from [Agents](/docs/employees/) to use an employee's saved instructions.
+A thread holds one piece of work: your brief, the employee's progress, the approvals and the results. Use this page to start a thread, follow the work and check what comes back.
+
+To start, open **Employees** and select **Chat** on an employee. The employee uses its saved instructions. To create one first, see [Employees](/docs/employees/).
 
 ## Choose the kind of work
 
-Use **Work** mode when you want the employee to use task tools. **Chat** mode is for conversation without task tools. In Chat you can switch on **Web** or **Knowledge** lookups for one message, or pick one thing to **Create** (an image, a video, a report, a web page, a spreadsheet, a slide deck, a Word document, or a chart); see [Images, videos, reports, pages, office files, and Outputs](/docs/media-generation/).
+A new thread opens in Chat. Chat is for questions and drafts. Work is for tasks that need tools, files or a repository.
 
-While a Chat response is still streaming you can keep typing: pressing **Enter** queues the follow-up instead of interrupting the answer. Queued messages appear above the composer in order, send one at a time when the response finishes, and can be edited back into the composer or removed before they send. Stopping a response pauses the queue until you send another message. A queued follow-up is an ordinary chat turn — any work inside it still needs your approval.
+- To move from Chat to Work, write your request and select **Turn into task**. Nothing runs until you review and approve it.
+- To return, select **Back to chat**.
 
-The work target determines what the task can do:
+### Add tools to a Chat message
+
+Select **Add to message** (the plus button) to change what Chat can use:
+
+| Option | What it does | How long it stays on |
+| --- | --- | --- |
+| **Web** | Searches the public web. | Until you turn it off. |
+| **Knowledge** | Searches your files and notes. | Until you turn it off. |
+| **Browser** | Lets Chat use the browser. A saved sign-in still needs your approval. | Until you turn it off. |
+| **Create one output** | Makes one image, video, report, page, spreadsheet, slide deck, Word document or chart. | One message only. |
+
+An employee's own chat does not have these options yet. For the outputs that Chat can make, see [Create images, videos and documents](/docs/media-generation/).
+
+### Write while Chat answers
+
+You can write the next message before the answer ends. Press **Enter** to queue it.
+
+- Queued messages show above the message box and send one at a time, in order.
+- You can edit or remove a message before it sends.
+- If you select **Stop**, the queue pauses until you send another message.
+- A queued message approves nothing. Work inside it still needs your approval.
+
+An employee's own chat does not have a queue. Wait for the answer, then send the next message.
+
+### Choose a work target
+
+In Work, **Work target** sets where the task runs and what it can produce:
 
 | Work target | Use it for |
 | --- | --- |
-| **Artifact workspace** | Create reviewable documents and files without GitHub. |
-| **Repository task** | Work in an existing GitHub repository and branch. |
-| **Employee tools and supplied context** | Work from a linked brief or app resources explicitly granted to the employee, without a repository. |
+| **Artifact workspace** | Create documents and files that you can review. No GitHub repository is needed. |
+| **Repository task** | Change code in an existing GitHub repository and branch. |
+| **Employee tools and supplied context** | Use a linked brief, or the app tools that you granted to the employee. No repository is needed. |
 
-Check the selected model, account, and runtime. Cloud work needs a configured runtime; local work needs a compatible paired computer. Available tools depend on the employee and your installation.
+Before you send, check the model, the account and where the task runs. Cloud work needs a sandbox that is set up. Local work needs a paired computer. The tools that you see depend on the employee and on your installation.
 
 ## Send a useful brief
 
-State the outcome, audience, sources, and how you will judge the result. Add relevant [skills](/docs/skills/), choose reusable [project context](/docs/context-and-memory/) when useful, and keep the request small enough to review.
+1. Say what result you want and who it is for.
+2. Name the sources to use.
+3. Say how you will judge the result.
+4. Add [skills](/docs/skills/) or [project context](/docs/context-and-memory/) if they help.
+5. Keep the request small enough to review.
 
-For workspace runs, read the approval card before work begins. Check the target, task, output files, and publishing choice. Connected app work follows its separate tool permissions and action approvals; selecting it does not grant access.
+Then read the approval card before work begins. Check the target, the task, the output files and the publishing choice. Connected apps have their own permissions and approvals. An app that you select gets no access from that choice.
 
 ## Follow the steps
 
-While a run streams, its steps appear one at a time. When the run finishes, the steps fold into a single row above the answer:
+Steps show one at a time while the employee works. When the run ends, they fold into one row above the answer:
 
-- The row reads **Worked for 7s** when you watched that run stream in this browser tab. After a reload, or for a run you did not watch, it reads **Worked through 12 steps**.
-- A red note names the first problem, for example **· deploy_preview failed**.
-- Select the row to expand the steps. Each step shows its status and an **Output** disclosure, and a second click folds the row again.
+- **Worked for 7s** shows when you watched the run in this browser tab.
+- **Worked through 12 steps** shows after a reload, or when you did not watch the run.
+- A red note shows a problem, for example **deploy_preview failed** or **2 steps failed**.
 
-A run that is still streaming, a run waiting on an approval, and an answer with no steps never fold. Generated deliverables and the final answer always stay outside the folded row. The fold is a view, not a record: the open and closed state is not saved.
+Select the row to see each step, its status and its **Output**. Select it again to fold it. Steps stay open while a run is active or waits for your approval. The final answer and the files that it made always stay in view.
 
 ## Find the result
 
-Read the response and any **Run progress**, **Deliverables**, **Pull request**, or **Review findings** panels shown in the thread.
+Read the answer first. Then check the panels in the thread: **Run progress**, **Deliverables**, **Pull request** or **Review findings**.
 
-- **Artifacts** are the files a task produced. Open the captured deliverables or **Download artifacts ZIP** when available. A download or file-presence check does not verify the content's accuracy.
-- **Repository changes** appear as files and a diff. Check deletions, renamed files, and reported tests.
-- **App results** depend on the permitted tools used. Read their results and any action receipts rather than assuming a requested action succeeded.
+- **Files.** Open the files under **Deliverables**, or select **Download artifacts ZIP** when it shows. Shiba checks that a file exists. It does not check that the content is correct.
+- **Repository changes.** Read the list of files and the diff. Look for deleted files, renamed files and test results.
+- **App results.** Read what each tool returned and any receipt. Do not assume that an action worked.
 
-Artifact ZIP links expire after seven days, and anyone with the complete link can download the archive. Share them only with intended recipients. Download useful work while the link is available, and read any missing-file, size-limit, or expiry notice. The [Files and revisions guide](/docs/artifacts/) explains output limits, version history, and how saved feedback becomes a separate revision approval.
+**Warning:** Anyone with the complete ZIP link can download the archive. Share it only with people who may see every file in it. The link expires after seven days, so download the files that you need before then.
+
+[Files and revisions](/docs/artifacts/) explains the size limits, versions and how to ask for changes to a file.
 
 ## Review, then decide
 
-Check facts and sources, read the changed files, and distinguish passed checks from failed or unrun checks. A completed status is not a guarantee of correctness.
+A completed status does not mean that the work is correct.
 
-Reply in the same thread with a specific correction. Start another thread for unrelated work. Requesting a pull request does not publish it immediately: Shiba asks for a separate publication approval of the completed changes. See [Pull request review](/docs/review/).
+1. Check facts against the sources.
+2. Open the changed files.
+3. See which tests passed, which failed and which did not run.
+4. Reply in the same thread with a specific correction. Start a new thread for other work.
+
+If you asked for a pull request, Shiba does not publish it at once. It asks for a separate publication approval after the changes are complete. See [Pull request review](/docs/review/).
 
 ## Cancel or clear
 
-Cancel from the task's controls when you want work to stop. Check its status before starting replacement work; cancellation may take time.
+To stop work, select **Cancel run** in **Run progress**. A run can take time to stop. Check its status before you start a replacement.
 
-**Clear conversation** asks for confirmation. Cancel active work first: clearing a conversation does not stop it. If Shiba reports a partial clear, refresh and check what remains.
+**Warning:** **Clear conversation** erases the messages in the thread and deletes its saved run records. It does not stop a run that is active. Cancel active work and download the files that you need first.
 
-## More task options
+Shiba asks you to confirm before it clears. Read the message that follows. It tells you if the run records could not be cleared. In an employee's own chat, the button is **Clear chat**.
+
+## Related
 
 <span id="execution-settings"></span>
 <span id="reasoning-effort"></span>
 <span id="repo-setup"></span>
 <span id="environment-variables"></span>
 
-For effort levels, setup scripts, and test environment values, see [Task settings](/docs/task-settings/). For your own computer, see [Remote access](/docs/remote-access/). If something is missing, start with [Common questions](/docs/troubleshooting/).
+- [Task settings](/docs/task-settings/): set the effort level, setup script and test values.
+- [Approvals](/docs/approval-gates/): see what each approval allows.
+- [Remote access](/docs/remote-access/): run work on your own computer.
+- [Common questions](/docs/troubleshooting/): find out why a task waits or a file is missing.

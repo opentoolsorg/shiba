@@ -1,28 +1,61 @@
 ---
-title: HTTP Triggers (iPhone Shortcuts)
-description: Queue approval-gated employee tasks from an iPhone Apple Shortcut or any HTTP client via POST /api/trigger.
+title: HTTP trigger and iPhone Shortcut
+description: Queue a coding task from an iPhone Shortcut or any HTTP client with one POST request. The task waits for approval before anything runs.
 ---
 
 import { Steps } from "../../../components/ui/steps";
 
-Shiba exposes `POST /api/trigger`, a bearer-authenticated endpoint that queues a repository-backed task as a **pending approval**. Nothing executes when you call it — the run lands on the shared orchestrator and waits for a human to approve it on the dashboard, exactly like a Slack-queued task.
+Use the HTTP trigger to send Shiba a task from your phone, a script or another service. Send `POST /api/trigger` with a token, a repository and a task.
 
-## Endpoint Contract
+The call only queues the task. Nothing runs until a person approves it in Shiba.
 
-```
-POST https://<your-worker-domain>/api/trigger
-Authorization: Bearer <TRIGGER_TOKEN>
-Content-Type: application/json
+## Turn the trigger on
+
+The trigger is off until you set `TRIGGER_TOKEN`. You need access to the deployment for this step.
+
+<Steps>
+
+1. **Create a token** and save it in your password manager:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+   Shiba refuses a token shorter than 32 characters.
+
+2. **Set the token on the Worker.** With Wrangler, run this command and paste the token:
+
+   ```sh
+   npx wrangler secret put TRIGGER_TOKEN --config apps/backend/wrangler.jsonc
+   ```
+
+   If you deploy with Alchemy, add `TRIGGER_TOKEN` to the root `.env` file and deploy again. Alchemy removes secrets that are only in Wrangler.
+
+3. **Let the request through Cloudflare Access.** The Alchemy deployment does this for you. If you manage Access yourself, add `/api/trigger` to a **Bypass** policy. A Shortcut cannot complete an Access login.
+
+</Steps>
+
+:::caution[Keep the token secret]
+The token is the only protection on this address. Anyone who has it can queue tasks, but cannot approve them. If you share or export the Shortcut, the token goes with it. Create a new token when that happens.
+:::
+
+## Send a task
+
+```sh
+curl -X POST "https://<your-worker-domain>/api/trigger" \
+  -H "Authorization: Bearer $TRIGGER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"repoUrl":"https://github.com/owner/repo","task":"Fix the broken link in the README"}'
 ```
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `repoUrl` | string | yes | GitHub repository URL (`https://github.com/owner/repo`) — validated before queueing |
-| `task` | string | yes | Non-empty task description |
-| `baseBranch` | string | no | Defaults to `main` |
-| `publishPullRequest` | boolean | no | Defaults to `false`; requires `GITHUB_TOKEN` |
+| `repoUrl` | string | yes | A GitHub repository URL, `https://github.com/owner/repo` |
+| `task` | string | yes | What you want done |
+| `baseBranch` | string | no | The branch to start from. The default is `main` |
+| `publishPullRequest` | boolean | no | Ask for a pull request. The default is `false`. Needs GitHub publishing on the deployment |
 
-**Response (200)**:
+A successful call returns `200`:
 
 ```json
 {
@@ -35,47 +68,38 @@ Content-Type: application/json
 
 | Status | Meaning |
 | --- | --- |
-| `401` | Missing or wrong bearer token |
-| `400` | Invalid JSON, bad `repoUrl`, or empty `task` |
-| `502` | The orchestrator rejected the queue request |
-| `503` | `TRIGGER_TOKEN` is not configured on the Worker |
+| `400` | The JSON is not valid, `repoUrl` is not a GitHub URL, or `task` is empty |
+| `401` | The token is missing or wrong |
+| `429` | More than 10 requests in one minute from the same IP address. Wait and try again |
+| `502` | Shiba could not queue the task. For example, you asked for a pull request but GitHub publishing is not set up |
+| `503` | `TRIGGER_TOKEN` is not set, or is shorter than 32 characters |
 
-## Configuration
-
-Generate a random token and store it as a Wrangler secret. The endpoint rejects tokens shorter than 32 characters:
-
-```sh
-openssl rand -hex 32 | npx wrangler secret put TRIGGER_TOKEN --config apps/backend/wrangler.jsonc
-```
-
-Sharing or exporting the Shortcut exports the header with it — rotate the token if the Shortcut ever leaves your device.
-
-`/api/trigger` sits in the `SIGNATURE_AUTHENTICATED` allowlist, so it bypasses the Cloudflare Access identity check — the bearer token is its only credential. Like every other ingress, it can only *queue* work; the approval gate is unchanged.
-
-:::caution[Access Bypass]
-If you front the Worker with Cloudflare Access, add `/api/trigger` to the same **Bypass** path policy as `/api/slack/` and `/api/github/webhook` — a Shortcut cannot complete an interactive Access login. The bearer token still protects the endpoint inside Worker code.
-:::
-
-## Apple Shortcut Recipe
+## Build the iPhone Shortcut
 
 <Steps>
 
-1. **Add a Text action** for the task description (or use **Ask for Input → Text** so each run prompts you).
+1. **Add a Text action** with the task. To type a new task each time, use **Ask for Input** with the type **Text**.
 
-2. **Add a *Get Contents of URL* action** and configure:
+2. **Add a Get Contents of URL action** and set:
    - **URL**: `https://<your-worker-domain>/api/trigger`
    - **Method**: `POST`
    - **Headers**: `Authorization` = `Bearer <TRIGGER_TOKEN>`
-   - **Request Body**: `JSON`
+   - **Request Body**: `JSON`, with these fields:
      - `repoUrl` (Text): `https://github.com/owner/repo`
-     - `task` (Text): the Text action's output from step 1
+     - `task` (Text): the result of step 1
      - `baseBranch` (Text, optional): `main`
      - `publishPullRequest` (Boolean, optional): `false`
 
-3. **Add a *Show Result* action** displaying the response's `message` (and `approvalId` if you want the reference).
+3. **Add a Show Result action** that shows `message` from the response.
 
-4. **Approve on the dashboard**: open `https://<your-worker-domain>/app/` — the queued run appears as a pending approval card. Tap **Approve** to start the sandboxed run.
+4. **Run the Shortcut**, then open `https://<your-worker-domain>/app/` and go to **Approvals**. Read the request and choose **Approve** to start the run.
 
 </Steps>
 
-The Shortcut only queues work. Approval, streaming progress, diffs, and PR links all stay on the dashboard surface.
+Follow the run, read the changes and open the pull request in Shiba.
+
+## Related
+
+- [Automation reference](/docs/automation-reference/): schedules, events and signed webhooks.
+- [API reference](/docs/api/): the other addresses that your own tools can call.
+- [Approvals](/docs/approval-gates/): what to check before you approve.

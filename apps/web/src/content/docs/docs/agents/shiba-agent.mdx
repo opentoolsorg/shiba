@@ -1,66 +1,69 @@
 ---
 title: Shiba agent
-description: Shiba's built-in coding agent for API-key providers — any supported model, no vendor CLI.
+description: Use Shiba's own coding agent to run an approved task with models that have no coding agent of their own, such as DeepSeek or Mistral.
 ---
 
 import { Aside } from "../../../../components/ui/aside";
 
-The Shiba agent is Shiba's own coding agent. It exists so a task can run on any supported API-key model — including providers that have no first-party coding CLI — without installing anything extra in the sandbox image.
+The Shiba agent is Shiba's own coding agent. Use it for a model that has no coding agent of its own, such as DeepSeek or Mistral. Shiba writes a small script into the sandbox for each run, so the image needs nothing extra.
 
-## Agent Overview
+## At a glance
 
-| Attribute | Specification |
+| | |
 | --- | --- |
-| **Harness ID** | `builtin` |
-| **CLI Binary** | `node` — Shiba's agent script, written into the sandbox at run time (nothing installed in the image) |
-| **Default Model** | `deepseek/deepseek-chat` |
-| **Supported Providers** | DeepSeek, OpenAI, Anthropic, Google (Gemini), xAI, OpenRouter, Groq, Mistral, Z.ai, MiniMax, Qwen, Kimi, Meta |
-| **Runtime** | Cloud sandbox only (not available on a paired computer) |
-| **Credential Model** | AI Gateway BYOK (dummy key inside sandbox; real key injected at egress) |
+| **ID** | `builtin` |
+| **Default model** | `deepseek/deepseek-chat` |
+| **Providers** | DeepSeek, OpenAI, Anthropic, Google, xAI, OpenRouter, Groq, Mistral, Z.ai, MiniMax, Qwen, Kimi, Meta |
+| **Runs on** | The cloud sandbox only |
+| **Key** | An API key for the provider that you choose |
+| **Limits** | 60 model turns for each run, 10 minutes for each command |
 
-## How It Works
+## Add your key
 
-The agent script speaks one of two wire protocols to the model provider: OpenAI-compatible chat completions, or the Anthropic Messages API. It gives the model a fixed set of tools, all confined to the workspace:
+Open **Settings → Providers** and save the provider's key. The default model needs a DeepSeek key.
 
-- read, write and edit files
-- list a directory
-- search
-- run a command (with a per-command timeout)
-- finish
+For tasks with no signed-in person, such as Slack or an automation, the operator can use Cloudflare AI Gateway. That works for OpenAI, Anthropic, Google and xAI. The other providers need a key saved in Shiba.
 
-```
-Developer Request
-  └── delegate_coding_task({ harness: "builtin" })
-      └── Human signs off on exact prompt & repository
-          └── Ephemeral Cloudflare Sandbox boots
-              ├── Writes Shiba's agent script for this run
-              ├── Executes it with node
-              ├── Streams newline-delimited JSON events
-              └── Collects git status and builds unified diff
-```
-
-The agent runs through the same sandbox adapter as every other harness, so checkpoints, the diff, and verification work the same way.
-
-<Aside type="note" title="Credential boundary">
-The container only ever sees a dummy key. The egress proxy swaps in your AI Gateway BYOK credential for the selected provider, so the real key never enters the sandbox.
+<Aside type="note" title="Your key stays out of the sandbox">
+The sandbox gets only a placeholder key. The Worker adds the real key as the request leaves. [Which key a run uses](/docs/claude-code/#add-a-model-key) has the full rules.
 </Aside>
 
-## Selecting the Shiba agent in a Task
+## Use it for one task
 
-Pick **Shiba agent** under *Agent harness* in the task composer, or pass the harness explicitly:
+Pick **Shiba agent** under **Agent harness** in the task composer. In the API, send `harness`:
 
 ```json
 {
   "repoUrl": "https://github.com/acme/web",
-  "task": "Add dark mode toggle to navigation bar",
+  "task": "Add a dark mode toggle to the navigation bar",
   "baseBranch": "main",
   "harness": "builtin",
   "codingModel": "deepseek/deepseek-chat"
 }
 ```
 
-## Related Documentation
+To make it the default, set `AGENT_HARNESS=builtin`. To change its default model, set `BUILTIN_MODEL`. [Configuration](/docs/configuration/#where-to-put-a-setting) shows where settings go.
 
-- [Coding Harnesses Overview](/docs/claude-code/)
-- [Models & Costs](/docs/costs/)
-- [Security & Credential Boundaries](/docs/security/)
+## What the agent can do
+
+Its file tools work only inside the workspace. The model can:
+
+- read, write and edit files
+- list a folder and search
+- run a command
+- finish and report
+
+## What happens in a run
+
+1. You approve the exact task and repository.
+2. A new sandbox starts and clones that repository.
+3. The agent works on the task and reports each step.
+4. Shiba collects the changes as a diff. A pull request needs its own approval.
+
+Checkpoints, the diff and the checks after a run work the same way as for other agents.
+
+## Related
+
+- [Coding agents](/docs/claude-code/): compare the agents and see what has been tested.
+- [Costs](/docs/costs/): who pays for the model.
+- [Security](/docs/security/): where credentials stay.

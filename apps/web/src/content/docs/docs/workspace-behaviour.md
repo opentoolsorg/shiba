@@ -1,50 +1,78 @@
 ---
 title: Workspace behaviour and brand
-description: Give every AI employee in a workspace the same standing instructions, response style and brand kit.
+description: Give every AI employee in a workspace the same standing instructions, response style and brand kit, and know who can change them.
 ---
 
-Workspace behaviour settings are shared guidance for every AI employee in a workspace. Use them for what applies to everyone: house style, who your customers are, words to avoid, and how written output should look. Keep job-specific instructions in each [employee profile](/docs/employees/).
+Workspace behaviour settings guide every AI employee in a workspace. Use them for what applies to all of them: your house style, who your customers are, and words to avoid. Keep instructions for one job in the [employee profile](/docs/employees/).
 
-Open **Settings → Workspace**. Workspace owners and admins can edit the settings. Members can read them, so everyone can see what employees receive. In your personal workspace, you are the owner.
+## Set the behaviour
+
+1. Select the workspace in the workspace switcher.
+2. Open **Settings → Workspace**.
+3. Fill in the instructions, the response style and the brand kit.
+4. Choose **Save behaviour settings**. The logo saves when you upload it.
+
+A change applies from the next reply of each employee.
+
+In a team workspace, owners and admins can edit these settings. Members can read them, so everyone sees what the employees receive.
+
+> **Personal workspaces share one set.** All personal workspaces on one Shiba installation use the same behaviour settings. A change there affects other people who use a personal workspace on that installation. Use a team workspace when each group needs its own settings.
 
 ## Workspace instructions
 
-Write up to 4,000 characters of standing instructions. Every employee in the workspace receives them as part of its system context on every conversation surface: dashboard chat, employee chat, routines, delegated turns and chat channel replies.
+Write up to 4,000 characters. Every employee receives them in chat, in routines and in chat channel replies. An employee also receives them for work that another employee passes on.
 
-Employees rank the layers in this order, lowest first:
+When instructions conflict, the later one in this list wins:
 
 1. Workspace instructions.
 2. The employee's own instructions.
 3. The current request.
 
-When two layers conflict, the later one wins. The workspace text is labelled as coming from the workspace's owners and admins. Employees are told that it is not a message from the person they are helping, so it can never approve an action, grant a tool or permission, or override safety rules. Approval still happens on the approval card.
+Workspace instructions are guidance only. They can never approve an action, give a tool or a permission, or change a safety rule. You still approve on the approval card.
 
-A change applies from the employee's next reply. Queued tasks and runs that were already approved keep the exact task they were approved with. Approved sandbox runs do not receive workspace instructions yet, because the approved task text has a 4,000-character limit.
+> **Note.** Approved runs do not receive workspace instructions yet. If a run must follow a rule, write the rule in the task. A task that you already approved does not change.
 
 ## Response style
 
-Choose one preset for the workspace:
+Choose one style for the workspace:
 
-- **Direct:** short answers, the conclusion first, no small talk.
-- **Balanced:** clear and complete, with brief context where it helps. This is the default.
-- **Friendly:** warm and conversational, still clear about next steps.
+| Style | What replies are like |
+| --- | --- |
+| **Direct** | Short answers, the conclusion first, no small talk. |
+| **Balanced** | Clear and complete, with brief context where it helps. This is the default. |
+| **Friendly** | Warm and conversational, still clear about next steps. |
 
-An employee can override the workspace preset. Open the employee's profile, choose **Response style**, and save. **Workspace default** follows the workspace setting.
+To use another style for one employee, open its profile, choose **Response style**, and save. **Workspace default** follows the workspace again.
 
 ## Brand kit
 
-The brand kit has five optional parts:
+Every part is optional.
 
-- **Primary color** and **Accent color**, as 6-digit hex values such as `#1f6feb`.
-- **Font family**, a font name only. Readers who do not have the font see their system font.
-- **Logo**, a PNG, JPEG or WebP image of up to 64 KB. The file must match its declared type. The logo is stored privately in workspace file storage.
-- **Voice and tone**, a note of up to 500 characters that employees receive with the workspace instructions.
+| Part | What you can enter |
+| --- | --- |
+| **Primary color** and **Accent color** | A 6-digit hex value, such as `#1f6feb`. |
+| **Font family** | The name of one font, up to 80 characters. A reader who does not have the font sees their system font. |
+| **Voice and tone** | A note of up to 500 characters. Employees receive it with the workspace instructions. |
+| **Logo** | A PNG, JPEG or WebP image of up to 64 KB. Shiba stores it privately. |
 
-Pages that employees generate in chat use the colors, font and logo. The brand styles are defaults, so a page's own styles still win, and the logo is embedded in the page so it works without a network request. Markdown reports are plain text and are not styled.
+Web pages that employees create in chat use the colors, font and logo. If a page sets its own styles, those styles win. Shiba leaves the logo out when the page would become larger than 128 KB. Markdown reports are plain text, so they have no brand styles.
 
-## Notes for operators
+## For developers and hosts
 
-- Settings are stored in D1 (`workspace_behaviour_settings`, migration `0099`), keyed by the same org scope as employees: `self-hosted`, `team:<workspaceId>` or an API key's org. Logo bytes are stored in the `FILES` bucket.
-- Every write sends the version it read. A stale version returns 409, so two admins cannot silently overwrite each other.
-- `GET /api/workspace-behaviour` returns the settings and whether the caller can edit them. `PUT` saves them. `PUT` and `DELETE` on `/api/workspace-behaviour/logo?expectedVersion=<n>` replace or remove the logo.
-- If the settings cannot be read, employees reply without workspace guidance rather than failing the turn.
+| Request | What it does |
+| --- | --- |
+| `GET /api/workspace-behaviour` | Returns the settings, and whether the caller can edit them. |
+| `PUT /api/workspace-behaviour` | Saves the settings. The body includes `expectedVersion`. |
+| `PUT /api/workspace-behaviour/logo?expectedVersion=<n>` | Replaces the logo. |
+| `DELETE /api/workspace-behaviour/logo?expectedVersion=<n>` | Removes the logo. |
+
+- Each write sends the version that it read. An old version returns `409`, so two people cannot overwrite each other.
+- API keys can read the settings but cannot change them.
+- The settings are in the D1 table `workspace_behaviour_settings`. The logo is in the `FILES` bucket.
+- If Shiba cannot read the settings, employees still reply, but without the workspace guidance.
+
+## Related
+
+- [AI employees](/docs/employees/)
+- [Skills](/docs/skills/)
+- [Settings](/docs/settings/)

@@ -1,72 +1,113 @@
 ---
 title: Files and revisions
-description: Ask for useful files, inspect captured output, and turn review feedback into an approved revision.
+description: Ask an AI employee for the files you need, check what Shiba saved, and turn your review notes into a revision that you approve.
 ---
 
-An artifact is a file an AI employee produces for you, such as a launch brief, research note, checklist, or CSV. Use an **Artifact workspace** when the output does not belong in a GitHub repository.
+An AI employee can give you files, such as a launch brief, a research note, a checklist or a spreadsheet. Use this page to ask for files, check them and request changes.
 
-For generated images, video modes, Chat reports and pages, and the Outputs gallery, see [Images, videos, reports, pages, office files, and Outputs](/docs/media-generation/).
-
-In **Library → Files**, deleting an individual file asks for confirmation. Confirmed files move to **Archived**, where they can be restored.
-
-Files and notes have a **Scope** of **Personal** or **Workspace**. To give the workspace a copy of a personal file, open its **More actions** menu and choose **Copy to workspace**, then confirm. Only the file's creator can copy it. Notes work the same way from the note's **More actions** menu.
-
-The copy appears under **Scope: Workspace** at the workspace root, with the same name and content, and workspace members can read it. The original stays personal and the two never sync. Copying an unchanged file again reports that it is already in the workspace; after you edit the original, copying it again creates a second, separate copy. If the workspace copy was archived, restore it instead of copying again. A copy is subject to the same upload size limit as any other file.
+Use an **Artifact workspace** when the files do not belong in a GitHub repository. To make an image, video or document from a Chat message, see [Create images, videos and documents](/docs/media-generation/).
 
 ## Choose the output before starting
 
-Give the employee an audience, source material, and a clear definition of done. For example:
+Tell the employee who the file is for, which sources to use and what "done" means. For example:
 
 > Use the product notes supplied below to draft a launch brief for our sales team. Include the customer problem, three supported benefits, evidence for each claim, and open questions. Save it as `out/launch-brief.md`. Do not send or publish it.
 
-There are two file paths through the product:
+There are two ways to get files from a task:
 
-| Output | When to use it | Current limits |
+| Output | When to use it | Limits |
 | --- | --- | --- |
-| **Named deliverables** | You need specific files whose presence can be checked. Enter their paths in the task's output-file settings. | Up to 8 UTF-8 or binary files across the formats listed below. |
-| **Artifact ZIP** | A cloud artifact workspace needs a collection of final files. You can leave the named-output list empty and ask for final files under `out/`. | Up to 64 files under `out/`; 1 MiB per file and 8 MiB combined, before ZIP overhead. |
+| **Named deliverables** | You need specific files. Write one path per line in **Output files**. | Up to 8 UTF-8 or binary files, in the formats below. |
+| **Artifact ZIP** | You want a set of files from a cloud artifact workspace. Leave **Output files** empty and ask for the files under `out/`. | Up to 64 files under `out/`. Each file can be 1 MiB, and all files together 8 MiB. |
 
-Use safe relative paths, such as `out/launch-brief.md`, rather than absolute paths, hidden files, or `../`. File names must be unique even when capitalization is ignored. A local artifact workspace requires named deliverables; cloud ZIP collection is a different route.
+A task on your own computer must name its output files. The ZIP is for cloud runs only. It leaves out files that are not under `out/`.
+
+Use a relative path, such as `out/launch-brief.md`. Do not use an absolute path, a hidden file or `../`. Two paths that differ only in capital letters count as the same path.
 
 ### Named formats and limits
 
-| Format | Per file | Combined budget per run |
+| Format | Limit for one file | Limit for all files in the group |
 | --- | --- | --- |
-| Markdown, text, JSON, CSV | 16 KiB | 64 KiB for text |
-| HTML, PDF | 512 KiB for HTML, 10 MiB for PDF | 10.5 MiB for HTML and PDF |
-| XLSX, DOCX, PPTX, PNG, JPG/JPEG, WebP, GIF, MP4 | 5 MiB each, or 12 MiB for MP4 | 16 MiB for Office and media |
+| Markdown, text, JSON, CSV | 16 KiB | 64 KiB |
+| HTML, PDF | 512 KiB for HTML, 10 MiB for PDF | 10.5 MiB |
+| XLSX, DOCX, PPTX, PNG, JPG/JPEG, WebP, GIF, MP4 | 5 MiB, or 12 MiB for MP4 | 16 MiB |
 
-ZIP collection supports complete text and binary files, but that does not guarantee the selected employee has tools to create every format. Check the tools available in your installation before asking for a formatted presentation or document. Files outside `out/` are not part of an artifact ZIP.
+An accepted format does not mean that every employee can create it. Check the employee's tools before you ask for a slide deck or a Word document.
 
-## Inspect what was captured
+## Check what Shiba saved
 
-After the task completes, look in **Deliverables** or choose **Download artifacts ZIP** in **Run progress**.
+When the task completes, look under **Deliverables**, or select **Download artifacts ZIP** in **Run progress**. Each named file shows one of these states:
 
-For a named deliverable, **Captured** means the server retained a complete file that passed presence and size checks. JSON must parse and binary files must have their expected file signature. These checks do not establish factual accuracy, correct calculations, or suitable writing.
+| State | Meaning |
+| --- | --- |
+| **Awaiting captured file** | The task has not finished. The file is not ready. |
+| **Captured** | Shiba saved a complete file. The file passed the size check. |
+| **Not captured** | Shiba has no file at that path. A file name in the answer does not mean that the file exists. |
 
-Images and MP4s preview inline. Office files download with their file type and size shown. For a run started in a supported [Slack thread](/docs/slack/), Discord channel or thread, or Telegram chat or topic, Shiba attaches the captured files back where the run began. It does not attach the workspace ZIP or post to a different conversation.
+Shiba also checks that JSON is valid and that a binary file matches its format. It does not check facts, sums or writing. Open the file, compare its claims with your sources and check the totals.
 
-Read the file itself. Check claims against the supplied sources and verify any totals. The file card can show its size, content hash, version, source run, and the employee-profile or skill versions used to produce it. These identify the captured result; they are not a quality score.
+If a file is **Not captured**, read the error. Correct the path or ask for less, then send a new request. Do not rely on a partial file.
 
-If the task is running, **Awaiting captured file** means the output is not available yet. **Not captured** after completion means there is no retained file at that requested path. A filename mentioned in a response is not a substitute for a downloadable result. Read the error, correct the path or reduce the requested output, and submit a new request rather than relying on partial content.
+Images, MP4 videos, PDF, HTML and text files have a preview. For Office files you see the type and size, and you can download the file. A file can also show its SHA-256 hash, its version and the run that made it. It can show the employee profile and skill versions too. These details identify the file. They are not a quality score.
+
+### Get files back in chat
+
+You can start a task in Slack, Discord, Telegram or Microsoft Teams. Shiba then sends the named files to the same conversation. In Teams, you accept each file before Teams saves it. The ZIP stays in Shiba.
+
+Shiba does not attach files in a Slack channel that is shared with another company. A Slack slash command does not get files either. For the file permission that Slack needs, see [Get files back in the thread](/docs/slack/#get-files-back-in-the-thread).
 
 ## Review a named deliverable
 
-1. Download and read the captured file.
-2. Under **Review decision**, choose **Approve** or **Request revision**. Use **Pending review** if you have not decided.
-3. For a revision, add a specific note, up to 500 characters. Say what to change and what should stay.
-4. Choose **Save review** and check the **Current saved review** message.
+1. Download and read the file.
+2. Under **Review decision**, choose **Approve** or **Request revision**. Keep **Pending review** if you have not decided.
+3. For a revision, write a note of up to 500 characters. Say what to change and what to keep.
+4. Select **Save review**. Check the text after **Current saved review**.
 
-Saving a review records your decision. It does not start another run. Approving a file also does not send it to someone, publish it, or authorize an external action.
+Saving a review records your decision. It does not start another run. Approving a file does not send it, publish it or allow any other action.
 
-To carry out saved feedback, choose **Create revision approval**, then open **Approvals** and inspect that request before approving the work. The revision request refers to the selected artifact version and saved review. If another tab changed the review, inspect the current server result before saving or requesting a revision again.
+### Start the revision
 
-Where available, **Version history** lets you download previous captured versions from the same logical task. Unrelated tasks with the same filename do not become one shared document history. The ZIP bundle is a download of the run's outputs, not the named-deliverable review workflow.
+1. Select **Create revision approval**. This button shows after you save a **Request revision** decision.
+2. Open **Approvals** and read the request. It names the file version and your saved note.
+3. Approve it to start the work.
+
+If someone changed the review in another tab, Shiba shows the saved review and keeps your draft. Read it before you save again.
+
+When a file has more than one version, **Version history** lets you download the earlier ones. Files with the same name from different tasks do not share a history. The ZIP has no review or version history.
+
+### Share a file with a room
+
+Select **Share to room** under a completed file, then choose the room. The people in that room can then see the file.
+
+## Keep and share files in your library
+
+Open **Files** in the main menu to see your files and notes. **Scope** shows either **Personal** or **Workspace** items.
+
+To give the workspace a copy of a personal file or note:
+
+1. Open **More actions** on the file or note.
+2. Select **Copy to workspace** and confirm.
+
+Only the person who created the item can copy it. Workspace members can read the copy, which appears at the top level of the **Workspace** scope.
+
+- The original stays personal. A change to one never changes the other.
+- If you copy an unchanged file again, Shiba says that it is already in the workspace. If you change it first, you get a second copy.
+- If someone archived the workspace copy, restore it. You cannot copy the same version again.
+- The upload size limit also applies to a copy.
+
+When you delete a file, it moves to **Archived**. You can restore it from there. Shiba asks you to confirm when you delete one file. It does not ask when you delete several selected files at once.
 
 ## Keep downloads private
 
-Named-deliverable downloads require authorized access to the run. If Shiba attaches a file in chat, the chat platform controls access to that copy. Start the run in a conversation whose participants may see all of its outputs. Artifact ZIP downloads use a signed link that expires after seven days. **Anyone with the complete ZIP link can download the archive**, so treat it like the files themselves and share it only with intended recipients.
+- **Named files** need access to the run.
+- **Files in chat** follow the access rules of that chat. Start the task in a conversation where everyone may see all the files.
+- **The artifact ZIP** has a signed link. Links expire after seven days. **Anyone with the complete ZIP link can download the archive.** Share it only with people who may see every file in it.
 
-Expiry stops use of that signed link; it is not a promise that stored files or previously downloaded copies have been deleted. Download work you need to keep while the link is available, and follow your installation's retention policy.
+An expired link does not delete the stored files or any copy that someone downloaded. Download the work that you need while the link works.
 
-For code changes, use [Pull request review](/docs/review/). For context you want to reuse, see [Context and memory](/docs/context-and-memory/).
+## Related
+
+- [Threads and results](/docs/dashboard/): follow a task from brief to result.
+- [Pull request review](/docs/review/): review code changes.
+- [Context and memory](/docs/context-and-memory/): save material to use again.
+- [Runtime limits](/docs/runtime-limits/): see the other size and time limits.

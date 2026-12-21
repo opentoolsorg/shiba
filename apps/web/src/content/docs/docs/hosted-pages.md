@@ -1,88 +1,160 @@
 ---
 title: Hosted pages
-description: Let AI employees and members host small static sites, dashboards and reports at a Shiba link, private by default and public only after an owner or admin approves the exact files.
+description: Host a small website, dashboard or report at a Shiba link. It stays private until an owner or admin approves the exact files to share.
 ---
 
-A hosted page is a small static website, such as a dashboard, a report or a one-off tool, that lives in your workspace and opens at a Shiba link. An AI employee can build one with the `publish_page` tool, or a member can upload the files. Every page starts **private to workspace members**. Sharing it with anyone who has the link takes a separate request and an approval from a workspace owner or admin, who sees exactly which files will go public.
+A hosted page is a small static website that opens at a Shiba link. Use one for a dashboard, a report or a small tool that your team needs to open. An employee can build it, or you can upload the files.
 
-Hosted pages are off unless the deployment sets `SHIBA_HOSTED_PAGES=1`.
+Every page starts private to the members of its workspace. You can also share a page with anyone who has the link. A member asks, and a workspace owner or admin approves the exact files.
 
-## What a page is
+Hosted pages are off by default. The person who hosts Shiba turns them on with `SHIBA_HOSTED_PAGES=1`. See [Set up hosted pages](#set-up-hosted-pages).
 
-- A set of files: `index.html` at the root, plus any `.css`, `.js`, `.mjs`, `.json`, `.csv`, `.txt`, `.md`, `.svg`, image (`.png`, `.jpg`, `.gif`, `.webp`, `.ico`) or font (`.woff`, `.woff2`) files it uses.
-- Up to 50 files, 2 MiB per file and 5 MiB per version. Paths are plain folder and file names: no `..`, no leading `/`, no backslashes, no percent-encoding, no hidden files.
-- Every save makes a new numbered **version**. A page keeps its last 20 versions, plus any version that is the preview, the public version or waiting for approval.
-- One version is the **preview** members see. At most one version is **public**. They can differ, so you can keep working on a page while an approved version stays on the public link.
+## Create a page
 
-Files are stored in the deployment's file storage under the workspace. A page's JSON data, if it has any, is a file in the version; there is no per-page database.
+1. Open **Files → Pages**.
+2. Under **New page**, enter a title.
+3. Choose the files. One of them must be `index.html`.
+4. Select **Create page**. The preview opens.
 
-## Where to find pages
+The file picker takes files, not folders, so every file goes at the top level. To use folders, ask an employee to build the page, or use the [API](#api).
 
-Open **Files → Pages**. In a team workspace every member sees every page in it; in your personal scope you see only your own.
+An employee can also build the page for you. Give the employee **Save hosted page previews** in **Tool policy**, then ask for the page. By default, you approve each set of files before Shiba saves it.
 
-From a page you can:
+### File types and limits
 
-- See the preview in a sandboxed frame.
-- Upload a new version, or pick an older version as the preview.
-- **Request public link** for a version.
-- As an owner or admin, review a request and approve or reject it.
-- **Copy public link**, **Unpublish** or **Delete** (the page's creator, or an owner or admin).
+| What | Limit |
+| --- | --- |
+| File types | `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.json`, `.csv`, `.txt`, `.md`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ico`, `.woff`, `.woff2` |
+| Files in one version | 50 |
+| Size of one file | 2 MiB |
+| Size of one version | 5 MiB |
+| Versions of one page | The last 20, plus any that is in preview, public or waiting for approval |
+| Pages in one workspace | 100 |
+| File paths | Up to 200 characters and 8 levels. Letters, digits, `.`, `_` and `-` only. No spaces, hidden files or `..`. |
 
-A member can open a page directly at `/p/<pageId>/`. Signed-out visitors are sent to sign in first and come back to the page afterwards.
+A page can load only its own files. The browser blocks scripts, styles, fonts and data from other sites. Put everything that the page needs in its files, and use relative links.
 
-## Publishing to anyone with the link
+## Update a page
 
-1. A member chooses **Request public link** on one version. The request freezes a digest of that version's file list (each path, type, size and SHA-256).
-2. An owner or admin opens the page, checks the preview and the file list, ticks that they reviewed it, and approves. The approval carries the digest they saw; if the request now names anything else, it is refused.
-3. The page gets a link of the form `/p/s/<token>/`. It serves only the approved version. Later uploads never change it until a new request is approved.
+Each save makes a new numbered version. Members see one version, called the **preview**. At most one version is public. You can change the preview while the public link still shows the approved version.
 
-In your personal scope there is no workspace owner, so the approver is you, and only if your account is listed in `DASHBOARD_APPROVERS`.
+| Action | Who can do it |
+| --- | --- |
+| Open the preview | Every member of the workspace |
+| **Request public link** | Every member of the workspace |
+| **Upload new version** or **Use as preview** | The person who created the page, an owner or an admin |
+| **Unpublish** or **Delete** | The person who created the page, an owner or an admin |
+| **Approve public link** or **Reject** | An owner or an admin |
 
-**Unpublish** removes the link at once; publishing again later creates a new link. Deleting a page removes every version and the link. Requests expire after 24 hours. If a team's **Public links** sharing setting is turned off, requests are refused and existing page links stop working until it is turned back on.
+In your personal scope, only you see your pages.
+
+**Delete** removes every version and the public link. You cannot undo it.
+
+### Send the page to a member
+
+Send the address `/p/<pageId>/` on your Shiba host. A person who is not signed in goes to the sign-in page first.
+
+**Warning:** Do not send the address that the browser shows after the page opens. That address starts with `/p/v/`. For up to one hour, anyone who has it can read the page without signing in.
+
+## Share a page with anyone
+
+1. A member selects **Request public link** on one version. The request expires after 24 hours.
+2. An owner or admin opens the page and checks the preview and the list of files.
+3. They tick **I reviewed the preview and these files** and select **Approve public link**.
+4. Select **Copy public link** and send it.
+
+The preview can show a different version from the one in the request. Look for the **Preview** label in **Versions**. If it is on another version, select **Use as preview** on the requested version before you approve.
+
+The public link shows only the approved version. A later upload does not change it. To update it, request and approve the new version. The link stays the same.
+
+In your personal scope, you approve your own request. Your account must be in `DASHBOARD_APPROVERS`.
+
+To stop sharing, select **Unpublish**. The link stops at once. If you publish again, the page gets a new link.
+
+A workspace can also turn off **Public share links** in **Settings → Sharing**. New requests then fail and every public page link in that workspace stops. The links work again when the setting is on.
+
+## Set up hosted pages
+
+This part is for the person who hosts Shiba.
+
+| Setting | What it does |
+| --- | --- |
+| `SHIBA_HOSTED_PAGES` | `1` turns on hosted pages. The default is `0`. |
+| `PAGES_HOST` | Optional. A separate host name for page files, such as `pages.example.com`. |
+| `WORKER_HOSTNAME` | Your own Shiba host name. It must be correct when you use `PAGES_HOST`. If not, the preview in Shiba stays blank. |
+
+### Use a separate host
+
+We recommend a separate host. Page code then runs on a different host from Shiba, in addition to the limits below.
+
+1. Send a host name to the same Worker.
+2. Set `PAGES_HOST` to that host name. Do not use your Shiba host name. Shiba ignores that value.
+
+Shiba then serves page files only on that host. It redirects page links from the main host. Every other path on the pages host returns 404.
+
+### If you use Cloudflare Access
+
+Access blocks visitors who are not signed in. Public links then do not work on the host that it protects. Do one of these:
+
+- Use a `PAGES_HOST` that Access does not cover.
+- Add an Access bypass for `/p/s/*` and `/p/v/*`. The token in each link then protects the page.
+
+## How Shiba isolates a page
+
+Treat the code in a page as untrusted. An employee or a member wrote it, and it can run scripts. Shiba limits it in these ways:
+
+- **No access to your session.** Each page runs in a browser sandbox. It cannot read Shiba cookies or storage, or call the Shiba API as you.
+- **No access to other sites.** The page can load only its own files. Forms, frames and plugins are blocked. Other sites cannot show a public page in a frame.
+- **No search results.** Each file tells search engines not to index it.
+- **Links with tokens.** A member link lasts one hour. Shiba checks on every file that the member who opened it is still in the workspace. A public link lasts until someone unpublishes the page.
+
+The main response headers are:
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `sandbox allow-scripts` without `allow-same-origin`, plus rules that allow only the page's own files |
+| `Access-Control-Allow-Origin` | `*`, without credentials, so that the page can read its own data files |
+| `Referrer-Policy` | `no-referrer` |
+| `Cache-Control` | `private, no-store` |
+| `X-Robots-Tag` | `noindex, nofollow` |
 
 ## The `publish_page` tool
 
-`publish_page` saves a new private preview version: either a new page, or a new version of a page the acting member may change. It never makes anything public; its result tells the employee that a person has to request and approve a public link.
+An employee uses `publish_page` to save a page. It saves a private version only. It never makes a page public.
 
-- Scope `knowledge:write`, grant resource `workspace`, default level **Ask**, so each exact set of files needs approval before it is saved.
-- One call carries at most 1,000,000 characters of file content, because the approved arguments are stored with the approval. Upload larger pages from **Files → Pages**.
-- Remote scripts, styles and fetches are blocked on served pages, so the employee should inline or bundle everything and use relative links.
-- It works only through an approved employee dispatch; a direct `/mcp` call is refused.
-
-## How pages are isolated
-
-Page code is untrusted: an employee or member wrote it, and it may run scripts. Shiba keeps it away from the dashboard in two layers.
-
-**Headers on every page file.** Each file is served with:
-
-- `Content-Security-Policy: sandbox allow-scripts` without `allow-same-origin`. Scripts run, but the browser gives the page an opaque origin, so it cannot read dashboard cookies or storage, register a service worker, or make credentialed calls to Shiba's API.
-- A content policy that limits scripts, styles, images, fonts and `fetch` to the page's own files, blocks forms, frames, plugins and `<base>`, and (for public links) blocks other sites from framing the page.
-- `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`, and `Access-Control-Allow-Origin: *` without credentials, so the page can read its own data files but nothing can read them with a cookie.
-
-**Token links, not cookies.** A sandboxed page's own file requests may not carry the dashboard cookie, so page files never read a session. When a member opens `/p/<pageId>/`, Shiba checks their session and membership once, then redirects to `/p/v/<token>/`: a view link that expires after an hour and re-checks their membership on every file. Public links use `/p/s/<token>/`. A request can only name a file in that version's file list.
-
-**A separate host (recommended).** Set `PAGES_HOST` to a hostname that routes to the same Worker, for example `pages.example.com`. Page files are then served only on that host, which gives pages a real origin of their own on top of the headers above; requests for page files on the dashboard host are redirected there, and every other path on the pages host answers 404. Leave `PAGES_HOST` empty to serve pages from the dashboard host with the headers alone.
-
-If Cloudflare Access protects your dashboard host, anonymous visitors cannot reach `/p/s/` links on it. Use a `PAGES_HOST` that Access does not cover, or add an Access bypass for `/p/s/*` and `/p/v/*`; both paths are guarded by their tokens.
+- **Permission:** scope `knowledge:write`, resource `workspace`, default level **Ask**.
+- **Size:** up to 1,000,000 characters of file content in one call. Upload larger pages in **Files → Pages**.
+- **Existing pages:** the employee can add a version only if the member it acts for can change that page.
+- **Direct MCP calls:** Shiba refuses them. The tool works only through an employee.
 
 ## API
 
-All routes need a signed-in dashboard session and the usual `X-Shiba-Workspace` header for a team workspace. API keys and agent tokens are refused.
+These routes need a signed-in Shiba session. Send the `X-Shiba-Workspace` header for a team workspace. Shiba refuses API keys and agent tokens.
 
-- `GET /api/pages`: list pages, whether you can approve, and whether public links are allowed.
-- `POST /api/pages` `{ title, files }`: create a page. Each file is `{ path, content, encoding? }` with `encoding` `utf8` (default) or `base64`.
-- `GET` or `DELETE /api/pages/:pageId`: read the page with its versions and requests, or delete it.
-- `POST /api/pages/:pageId/versions` `{ files, title? }`: save a new version and make it the preview.
-- `POST /api/pages/:pageId/preview` `{ version }`: choose the preview version.
-- `POST /api/pages/:pageId/publish-requests` `{ version }`: request a public link.
-- `POST /api/pages/:pageId/publish-requests/:requestId` `{ approved, reviewed: true, expectedManifestSha256 }`: decide a request (owner or admin).
-- `POST /api/pages/:pageId/unpublish`: remove the public link.
+| Method and path | Body | What it does |
+| --- | --- | --- |
+| `GET /api/pages` | None | Lists pages. Says if you can approve and if public links are allowed. |
+| `POST /api/pages` | `{ title, files }` | Creates a page. |
+| `GET /api/pages/:pageId` | None | Reads a page with its versions and requests. |
+| `DELETE /api/pages/:pageId` | None | Deletes the page. |
+| `POST /api/pages/:pageId/versions` | `{ files, title? }` | Saves a new version and makes it the preview. |
+| `POST /api/pages/:pageId/preview` | `{ version }` | Chooses the preview version. |
+| `POST /api/pages/:pageId/publish-requests` | `{ version }` | Requests a public link. A new request cancels the one that is waiting. |
+| `POST /api/pages/:pageId/publish-requests/:requestId` | `{ approved, reviewed: true, expectedManifestSha256 }` | Approves or rejects a request. Owner or admin only. |
+| `POST /api/pages/:pageId/unpublish` | `{}` | Removes the public link. |
 
-## Notes for AI
+Each file is `{ path, content, encoding? }`. Set `encoding` to `utf8` (the default) or `base64`. For `expectedManifestSha256`, send the `manifestSha256` value of the request that you reviewed. Shiba refuses the approval if the two values differ.
 
-- Storage: D1 tables from migration `0103_hosted_pages.sql`; files in `FILES` (or `ARTIFACTS`) under `pages/<workspace>/<pageId>/v<n>/<path>`. Code lives in `apps/backend/src/pages/`; shared limits and path rules in `packages/shared/src/hosted-pages.ts`.
-- Public publishing uses its own exact-digest request in `hosted_page_publish_requests`, decided by a workspace owner or admin, not the orchestrator approval lane, because the decider is a workspace role. Surfacing these requests in Needs you or the approvals feed is follow-up work.
-- `normalizeHostedPagePath` is the only path gate. Keep the served lookup an exact match against the version manifest; never build an object key from the raw request path.
-- Never add `allow-same-origin` to the sandbox, and never read a session on `/p/v/` or `/p/s/`.
-- `publish_page` stays capped at 1,000,000 characters because employee approvals store the exact payload in a D1 row.
-- Not built: a small JSON data store per page, custom domains per page, and per-page analytics.
+## Not available yet
+
+- A data store for each page. Keep data in a JSON file in the page.
+- A custom domain for one page.
+- Visitor numbers for a page.
+- Page requests in **Needs you** or **Approvals**. An owner or admin must open the page to see a request.
+
+## Related
+
+- [Files and revisions](/docs/artifacts/): get files from a task and review them.
+- [Create images, videos and documents](/docs/media-generation/): make a page in Chat.
+- [Employee access](/docs/permissions/): give an employee the right tools.
+- [Self-hosting](/docs/self-hosting/): set up and deploy Shiba.

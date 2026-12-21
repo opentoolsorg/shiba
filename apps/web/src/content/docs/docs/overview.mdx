@@ -1,54 +1,69 @@
 ---
 title: AI employees for your work
-description: Build a team of AI employees, give them clear tasks, and review what they produce.
+description: See what AI employees can do for a small team, how work moves from a brief to a result you check, and which page to open next.
 tableOfContents: false
 ---
 
 import { CardGrid } from "../../../components/ui/card-grid";
 import { LinkCard } from "../../../components/ui/link-card";
 
-Shiba is a workspace for AI employees. Give each employee a role, instructions, and the tools it needs to help with the work behind your company.
-
-Start with a marketing brief, a research report, an operating checklist, or a code change. Explain the outcome, provide context, and review the result before using it.
+Shiba is a workspace for AI employees. You give each one a role, instructions and only the tools it needs. An employee plans the work, asks for your approval, and then does it.
 
 <CardGrid>
   <LinkCard title="Meet your AI employees" description="Choose a role and make it your own." href="/docs/employees/" />
-  <LinkCard title="Set an employee goal" description="Connect an outcome, plan, approval, and review evidence." href="/docs/employee-goals/" />
-  <LinkCard title="Give your first task" description="Create a useful draft without connecting a repository." href="/docs/getting-started/" />
+  <LinkCard title="Give your first task" description="Get a useful draft without a GitHub repository." href="/docs/getting-started/" />
+  <LinkCard title="Set an employee goal" description="Record an outcome, a plan and the files you expect." href="/docs/employee-goals/" />
 </CardGrid>
 
 ## A role for the work you do
 
-- **Marketing and sales:** campaign drafts, launch plans, account briefs, and outreach copy for review.
-- **Research and operations:** evidence-based summaries, runbooks, handoffs, and checklists.
-- **Product and design:** specifications, user flows, interface copy, and prototype plans.
-- **Engineering and QA:** focused code changes, tests, and review findings.
-- **Finance:** draft budgets and analysis from figures you supply.
+| Role | What you can ask for |
+| --- | --- |
+| Marketing and sales | Campaign drafts, launch plans, account briefs and outreach copy to review. |
+| Research and operations | Summaries with sources, runbooks, handoffs and checklists. |
+| Product and design | Specifications, user flows, interface copy and prototype plans. |
+| Engineering and QA | Focused code changes, tests and review findings. |
+| Finance | Draft budgets and analysis from figures that you supply. |
 
-Roles are reusable instructions, not a promise of expertise or access. Start from a [template](/docs/templates/) or write your own brief. The employee can use only the connections and permissions available to it.
+A role is a set of instructions. It does not promise expertise, and it gives no access. Start from a [template](/docs/templates/) or write your own instructions.
 
 ## From a brief to a result
 
-1. **Choose an employee.** Set its job, working style, and expected output.
-2. **Give it context.** Share the facts, files, and limits that matter to the task. For outcome-owned work, record an [employee goal](/docs/employee-goals/) with required files and success criteria.
-3. **Approve the work.** Check the proposed request before a workspace task runs. In a team workspace, a goal-backed workspace-file task is approved in its dedicated shared room. Connected app actions follow their own permissions and approval rules.
-4. **Review the result.** Read the draft, inspect the changes, and check the evidence. Ask for another pass in the same thread or revise the goal plan after rejection.
+1. **Choose an employee.** Set its job, its working style and the output you expect.
+2. **Give it context.** Share the facts, files and limits that matter for the task.
+3. **Approve the work.** Read the request before a task runs. Actions in connected apps have their own permissions and approvals.
+4. **Review the result.** Read the draft, check the changes, and check the evidence. Ask for another pass in the same thread.
 
-A draft stays a draft until you decide what to do with it. Publishing a pull request requires a separate approval of the completed changes.
+A draft stays a draft until you decide what to do with it. To publish a pull request, you approve the finished changes separately.
 
 ## Choose where work happens
 
-You do not need GitHub for every task. An **artifact workspace** is a place to create reviewable files without a repository. Use a **repository task** when working on an existing codebase, or **employee tools and supplied context** for a task using permitted app resources.
+You do not need GitHub for every task.
 
-Learn more about [threads and results](/docs/dashboard/), [connections](/docs/connections/), and [approvals](/docs/approval-gates/).
+| Work target | Use it for |
+| --- | --- |
+| **Artifact workspace** | Files that you can review, with no repository. |
+| **Repository task** | Changes to existing code on GitHub. |
+| **Employee tools and supplied context** | Work with app resources that you granted to the employee. |
+
+[Threads and results](/docs/dashboard/) explains each choice. [Approvals](/docs/approval-gates/) explains what a yes allows.
 
 ## Make the next task easier
 
-Keep related work in a thread and [share team context deliberately](/docs/team-workspaces/). Use [employee goals](/docs/employee-goals/) when the outcome should survive plan edits, approval decisions, and review evidence. Reuse reference material through [context and memory](/docs/context-and-memory/), track [files and revisions](/docs/artifacts/), save repeatable instructions as [skills](/docs/skills/), and use [automations](/docs/automations/) for supported recurring requests. Creating a skill or schedule does not grant new app access or approve future work.
+- Keep related work in one thread.
+- Use an [employee goal](/docs/employee-goals/) when the outcome must last longer than one conversation.
+- Save reference material in [context and memory](/docs/context-and-memory/).
+- Save a method you repeat as a [skill](/docs/skills/).
+- Use an [automation](/docs/automations/) for a request that comes back on a schedule.
+- Choose [what to share with your team](/docs/team-workspaces/).
 
-Shiba is open-source and self-hosted. Your installation needs a working model connection and the runtime for the tasks you choose. Hosting and model usage may cost money; see [costs](/docs/costs/).
+A skill or a schedule gives no new app access. It does not approve future work.
+
+## Before you start
+
+Shiba is open source, and you host it yourself. Your installation needs a working model connection and a place to run tasks. Hosting and model use can cost money. See [Costs](/docs/costs/).
 
 <CardGrid>
-  <LinkCard title="Set up a workspace" description="Installation guides for the person running Shiba." href="/docs/self-hosting/" />
-  <LinkCard title="Check availability" description="Understand what depends on your setup and what is still limited." href="/docs/product-status/" />
+  <LinkCard title="Set up a workspace" description="Guides for the person who runs Shiba." href="/docs/self-hosting/" />
+  <LinkCard title="Check availability" description="See what depends on your setup and what still has limits." href="/docs/product-status/" />
 </CardGrid>

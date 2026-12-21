@@ -1,88 +1,88 @@
 ---
 title: OpenCode
-description: The default open-source coding agent harness in Shiba, supporting multi-provider AI Gateway routing.
+description: Use OpenCode, Shiba's default coding agent, with models from Google, Anthropic, OpenAI, xAI and more, and change its default model.
 ---
 
 import { Aside } from "../../../../components/ui/aside";
 
-[OpenCode](https://opencode.ai/docs/) is Shiba's default coding agent harness. It is open source, highly extensible, and supports multi-provider LLM backends through your Cloudflare AI Gateway.
+[OpenCode](https://opencode.ai/docs/) is the coding agent that Shiba uses if you do not choose another. It is open source and works with many model providers. Use this page to choose its model and add a key.
 
-## Agent Overview
+## At a glance
 
-| Attribute | Specification |
+| | |
 | --- | --- |
-| **Harness ID** | `opencode` (default) |
-| **CLI Binary** | `opencode` |
-| **Pinned Version** | `1.18.34` (in Dockerfile) |
-| **Default Model** | `google/gemini-3.5-flash-lite` |
-| **Supported Providers** | Google AI Studio, Anthropic, OpenAI, xAI (Grok), OpenCode Go |
-| **Credential Model** | AI Gateway BYOK (dummy key inside sandbox; real key injected at egress) |
-| **Invocation** | `opencode run "<task>" --format json` |
+| **ID** | `opencode` (the default) |
+| **Version in the image** | `1.18.34` |
+| **Default model** | `google/gemini-3.5-flash-lite` |
+| **Runs on** | The cloud sandbox, or [your paired computer](/docs/remote-access/) |
+| **Key** | An API key for the provider that you choose |
+| **Command** | `opencode run --format json --model <provider/model> --dir <folder> "<task>"` |
 
-## Multi-Provider Support
+## Choose a model
 
-OpenCode can route tasks across multiple AI providers by prefixing the model with the provider slug:
+Write the model as `provider/model`, for example `anthropic/claude-sonnet-4-6` or `xai/grok-4.6`.
 
-```bash
-# Google Gemini
-google/gemini-3.5-flash-lite
-google/gemini-1.5-pro
+| Provider | Prefix |
+| --- | --- |
+| Google | `google/` |
+| Anthropic | `anthropic/` |
+| OpenAI | `openai/` |
+| xAI | `xai/` |
+| OpenCode Go | `opencode-go/` |
+| OpenRouter | `openrouter/` |
+| Groq | `groq/` |
+| GitHub Copilot | `github-copilot/` |
+| DeepSeek, Mistral, MiniMax, Qwen | `deepseek/`, `mistral/`, `minimax/`, `qwen/` |
+| Z.ai, Kimi, Meta | `zai/`, `kimi-code/`, `meta/` |
 
-# xAI Grok
-xai/grok-4
+OpenCode also runs models from a custom endpoint that you add to Shiba.
 
-# Anthropic Claude
-anthropic/claude-sonnet-4-6
+## Add your key
 
-# OpenAI
-openai/gpt-4o
-```
+- **For your own tasks:** open **Settings → Providers** and save the provider's key.
+- **For tasks with no signed-in person**, such as Slack or an automation: the operator stores the key in Cloudflare AI Gateway and sets `AI_GATEWAY_TOKEN`. This works for Google, Anthropic, OpenAI, xAI and OpenCode Go.
 
-## How It Works
+The sandbox gets only a placeholder key. [Which key a run uses](/docs/claude-code/#add-a-model-key) has the full rules.
 
-```
-Developer Request
-  └── WorkOrchestrator generates delegate_coding_task({ harness: "opencode" })
-      └── Human signs off on exact prompt & repository
-          └── Ephemeral Cloudflare Sandbox boots
-              ├── Writes per-run .opencode.json configuration
-              ├── Executes: opencode run "<task>" --format json
-              ├── Streams newline-delimited JSON events
-              └── Collects git status and builds unified diff
-```
-
-<Aside type="note" title="Egress Host Allowlists">
-Each run dynamically configures `Sandbox.allowedHosts` strictly to the selected model provider and GitHub. All unapproved external network destinations are dropped by default.
+<Aside type="note" title="What a run can reach">
+Each run can reach only the provider of its model and the approved GitHub repository. Shiba blocks all other addresses unless the operator allows them.
 </Aside>
 
-## Configuration & Deployment
+## Use it for one task
 
-### 1. Configure Providers in AI Gateway
-Add your provider keys (Google, Anthropic, OpenAI, xAI) to your Cloudflare AI Gateway.
-
-### 2. Set Default Model
-In `wrangler.jsonc` or via environment variables:
-
-```bash
-pnpm wrangler secret put CODING_MODEL --config apps/backend/wrangler.jsonc # enter "google/gemini-3.5-flash-lite"
-```
-
-## Selecting OpenCode in a Task
-
-OpenCode is used by default if no harness is explicitly provided:
+OpenCode runs if you choose nothing. To choose the model in the API, send `codingModel`:
 
 ```json
 {
   "repoUrl": "https://github.com/acme/web",
-  "task": "Add dark mode toggle to navigation bar",
+  "task": "Add a dark mode toggle to the navigation bar",
   "baseBranch": "main",
   "harness": "opencode",
-  "codingModel": "xai/grok-4"
+  "codingModel": "xai/grok-4.6"
 }
 ```
 
-## Related Documentation
+## Change the default model
 
-- [Coding Harnesses Overview](/docs/claude-code/)
-- [Models & Costs](/docs/costs/)
-- [Security & Credential Boundaries](/docs/security/)
+`CODING_MODEL` sets the default model for OpenCode.
+
+- **Wrangler:** change `vars.CODING_MODEL` in `apps/backend/wrangler.jsonc`.
+- **Alchemy:** change `CODING_MODEL` in both `alchemy.run.ts` and `apps/backend/wrangler.jsonc`. A value in `.env` has no effect.
+
+Then deploy again.
+
+## What happens in a run
+
+1. You approve the exact task and repository.
+2. A new sandbox starts and clones that repository.
+3. Shiba writes a settings file for this run, with one model and one provider.
+4. OpenCode works on the task. You see its progress in the run.
+5. Shiba collects the changes as a diff. A pull request needs its own approval.
+
+If OpenCode reports an error, the run fails and shows the message.
+
+## Related
+
+- [Coding agents](/docs/claude-code/): compare the agents and see what has been tested.
+- [Costs](/docs/costs/): who pays for the model.
+- [Security](/docs/security/): where credentials stay.
