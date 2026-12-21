@@ -26,7 +26,7 @@ export async function GET() {
 - Execution: artifact workspaces create reviewable files without a repository. Repository tasks use GitHub. Employee tools and supplied context use linked briefs or explicitly granted app resources. Workspace runs require exact-request human approval; pull request publication requires a separate approval of the completed changes.
 - Goals: employee goals connect outcome, materials, required files, immutable plans, approval, and review evidence. Team workspace-file execution uses a dedicated shared-room handoff with only the requesting person and pinned employee; team repository execution is not implemented.
 - Finance and revenue: draft analysis from supplied information, not bookkeeping sync, payroll, payments, autonomous CRM updates, or guaranteed financial outcomes.
-- Ownership and costs: free, open-source software (AGPL-3.0-only). Hosting and model usage are paid to the configured providers. No free managed plan is offered.
+- Ownership and costs: free, open-source software (AGPL-3.0-only). Hosting and model usage are paid to the configured providers. Managed Shiba Cloud plans are planned and not on sale yet.
 - Connections: model accounts, app accounts, and employee tool permissions are separate. OpenConnector catalog listings and MCP presets are not proof of connected accounts or live vendor acceptance. General API-key/custom-account execution in the OpenConnector operator path remains disabled.
 - Files: named deliverables have captured versions, saved review decisions, and a separate revision-approval workflow. Cloud artifact ZIP links expire after seven days and grant download access to anyone with the complete link.
 - Context: the memory source library is owner-private, supports text/Markdown uploads and local keyword recall, and uses bounded project snapshots frozen at approval. It does not fetch saved reference URLs or automatically share a private library with a team.
@@ -39,6 +39,8 @@ export async function GET() {
 - Website: ${SITE}/
 - Docs: ${SITE}/docs/overview/
 - GitHub source (AGPL-3.0-only): https://github.com/opentoolsorg/shiba
+- How it works (one job, from ask to done): ${SITE}/how-it-works/
+- Connections (chat, email and apps, with what is not connected yet): ${SITE}/connections/
 - Why self-host AI employees: ${SITE}/why-shiba/
 - Employee role templates: ${SITE}/employees/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/
@@ -46,7 +48,7 @@ export async function GET() {
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/
 - Licensing: ${SITE}/licensing/
-- Pricing: ${SITE}/pricing/
+- Pricing (planned Shiba Cloud prices, not on sale yet): ${SITE}/pricing/
 - About the project: ${SITE}/about/
 - Marketplace (employee templates, plugins, skills, integrations, MCP presets and extensions, each with its status and setup steps): ${SITE}/marketplace/
 - How work moves through Shiba: ${SITE}/network/

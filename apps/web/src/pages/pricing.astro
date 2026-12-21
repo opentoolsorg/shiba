@@ -1,70 +1,92 @@
 ---
+import FactTable from '../components/marketing/FactTable.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 import { WORKSPACE_PLANS, WORKSPACE_TRIAL_DAYS } from '@shiba/shared';
 
-const description = 'Shiba Cloud plans are priced per organization, not per person. Bring your own AI model keys and pay your provider directly. Credits cover compute such as task sandboxes.';
+const description = 'Planned Shiba Cloud prices, per organization and not per person. Not on sale yet. Bring your own AI model keys. Credits cover compute such as task sandboxes.';
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebPage',
-  name: 'Shiba Cloud pricing',
-  description,
-  url: 'https://tryshiba.dev/pricing/',
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: 'Shiba Cloud pricing',
+	description,
+	url: 'https://tryshiba.dev/pricing/',
 };
 
 const { trial, starter, business, scale } = WORKSPACE_PLANS;
-const plans = [
-  { ...trial, price: 'Free', term: `for ${WORKSPACE_TRIAL_DAYS} days`, credits: `$${trial.creditUsd} of compute credits` },
-  ...[starter, business, scale].map((plan) => ({ ...plan, price: `$${plan.priceUsd}`, term: 'per month', credits: `$${plan.creditUsd} of credits each month` })),
+const plans = [trial, starter, business, scale].map((plan) => ({
+	...plan,
+	term: plan.priceUsd === 0 ? `for ${WORKSPACE_TRIAL_DAYS} days` : 'a month',
+	credit: plan.priceUsd === 0 ? `$${plan.creditUsd}` : `$${plan.creditUsd} a month`,
+}));
+const every = plans.map(() => 'Yes');
+const rows = [
+	{ name: 'People', cells: plans.map((plan) => `Up to ${plan.maxPeople}`) },
+	{ name: 'Run credit', cells: plans.map((plan) => plan.credit) },
+	{ name: 'More credit when you need it', cells: every },
+	{ name: 'Your own AI model keys', cells: every },
+	{ name: 'Approval before each run', cells: every },
+];
+const questions = [
+	{ q: 'What does run credit pay for?', a: 'The computer time that a job uses. AI model use is not in it.' },
+	{ q: 'Who pays for the AI model?', a: 'You do. You connect your own key or plan, and pay your AI provider directly.' },
+	{ q: 'Do I lose the credit that I do not use?', a: 'No. Plan credit that you do not use stays on your account.' },
+	{ q: 'Can I run Shiba for free?', a: 'Yes. Shiba is open source, and you can run it on your own servers. Hosting and model use can still cost money.' },
+	{ q: 'When can I buy a plan?', a: 'Not yet. Join the early access list, and we will tell you.' },
 ];
 ---
+
 <SalesPage
-  title="Shiba Cloud pricing"
-  description={description}
-  path="/pricing/"
-  eyebrow="Pricing"
-  heading="Shiba Cloud pricing"
-  lead="Plans are per organization, not per person. You bring your own AI model keys or plan subscription and pay your provider directly. Credits cover compute such as task sandboxes."
-  schema={schema}
+	title="Shiba Cloud pricing"
+	description={description}
+	path="/pricing/"
+	crumb="Pricing"
+	heading="One price for the whole team."
+	lead="These prices are planned, and not on sale yet. You pay for the company, not for each person."
+	coat="sales"
+	state="asking"
+	more={{ label: 'Run it yourself', href: '/docs/self-hosting/' }}
+	end={{ title: 'Start before you pay.', lead: 'Join the list, and bring one small job.' }}
+	schema={schema}
 >
-  <section aria-labelledby="plans-title">
-    <h2 id="plans-title">Plans</h2>
-    <div class="sales-grid plans-grid">
-      {plans.map((plan) => (
-        <article class="sales-card" aria-labelledby={`plan-${plan.id}`}>
-          <h3 id={`plan-${plan.id}`}>{plan.name}</h3>
-          <p class="sales-price">{plan.price} <span class="plan-term">{plan.term}</span></p>
-          <ul class="sales-list">
-            <li>Up to {plan.maxPeople} people</li>
-            <li>{plan.credits}</li>
-          </ul>
-        </article>
-      ))}
-    </div>
-  </section>
+	<section class="tight" aria-label="Planned prices">
+		<div class="wrap plans4">
+			{plans.map((plan) => (
+				<article class:list={[plan.id === 'business' && 'mid']} aria-labelledby={`plan-${plan.id}`}>
+					<h2 id={`plan-${plan.id}`}>{plan.name}</h2>
+					<p class="big">${plan.priceUsd}<small> {plan.term}</small></p>
+					<p>Up to {plan.maxPeople} people</p>
+					<p class="fine">{plan.credit} of run credit</p>
+				</article>
+			))}
+		</div>
+	</section>
 
-  <section aria-labelledby="credits-title">
-    <h2 id="credits-title">Credits and self-hosting</h2>
-    <p>You can buy extra credits at any time. Unused plan credits stay on your account.</p>
-    <p>Self-hosting Shiba stays free under its license. See <a href="/licensing/">what the license permits</a>.</p>
-  </section>
+	<section class="tight">
+		<div class="wrap"><h2 class="mb">What each plan has</h2><FactTable label="What each plan has" corner="Part" columns={plans.map((plan) => plan.name)} rows={rows} /></div>
+	</section>
 
-  <section aria-labelledby="setup-title">
-    <h2 id="setup-title">Workflow setup</h2>
-    <p>We can set up a ready AI workflow for you from $1,500, with ongoing care at $300 a month.</p>
-    <div class="sales-actions">
-      <a href="https://github.com/opentoolsorg/shiba/issues" target="_blank" rel="noopener noreferrer">Contact us on GitHub <span aria-hidden="true">↗</span></a>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="setup-title">
+		<div class="wrap">
+			<div class="panel setup">
+				<div><h2 id="setup-title">Want us to set it up?</h2><p class="lead">We can set up a ready AI workflow for you from $1,500. Ongoing care is $300 a month.</p></div>
+				<a class="btn quiet" href="https://github.com/opentoolsorg/shiba/issues">Contact us on GitHub</a>
+			</div>
+		</div>
+	</section>
+
+	<section class="tight">
+		<div class="wrap faq">
+			<h2>About money</h2>
+			<div>{questions.map((item, i) => <details open={i === 0}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
+		</div>
+		<div class="wrap"><p class="fine own">Running Shiba yourself stays free under its license. See <a href="/licensing/">what the license permits</a> and <a href="/docs/costs/">what it costs to run</a>.</p></div>
+	</section>
 </SalesPage>
 
 <style>
-  p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  .plan-term { color: var(--ink-2); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
-  section .sales-grid.plans-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @media (max-width: 1100px) {
-    section .sales-grid.plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 600px) {
-    section .sales-grid.plans-grid { grid-template-columns: 1fr; }
-  }
+	.setup { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.6rem 3rem; }
+	.setup .lead { margin-top: .8rem; }
+	.setup .btn.quiet { background: var(--card); }
+	@media (hover: hover) { .setup .btn.quiet:hover { background: var(--line); } }
+	.own { margin-top: 1.6rem; }
 </style>

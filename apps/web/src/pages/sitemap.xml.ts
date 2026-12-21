@@ -19,6 +19,8 @@ export async function GET() {
 	// dates for content modification dates on pages without an explicit date.
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
+		{ path: '/how-it-works/' },
+		{ path: '/connections/' },
 		{ path: '/why-shiba/' },
 		{ path: '/licensing/' },
 		{ path: '/pricing/' },

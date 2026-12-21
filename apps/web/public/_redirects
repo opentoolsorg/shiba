@@ -5,8 +5,6 @@
 # real 301 here is served first, so crawlers get a permanent redirect.
 /welcome /docs/overview/ 301
 /welcome/ /docs/overview/ 301
-/pricing /docs/costs/ 301
-/pricing/ /docs/costs/ 301
 /integrations /marketplace/?type=integration 301
 /integrations/ /marketplace/?type=integration 301
 
