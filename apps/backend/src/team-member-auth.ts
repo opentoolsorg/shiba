@@ -58,6 +58,8 @@ const workspaceApi = [
   /^\/api\/brain(?:\/|$)/,
   /^\/api\/library$/,
   /^\/api\/workspace-behaviour(?:\/|$)/,
+  // Each person reads and changes only their own notices; the check-in routes keep their own role checks.
+  /^\/api\/workspace-notifications(?:\/|$)/,
 ];
 
 /**
