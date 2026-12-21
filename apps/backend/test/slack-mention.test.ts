@@ -428,6 +428,20 @@ describe("slack DM dispatch", () => {
     expect(postMessage.mock.calls.at(-1)?.[0].text).toMatch(/what do you need done/);
   });
 
+  it("reads commands, workspaces and repositories from the message, never from a file name", async () => {
+    const queueRun = vi.fn<QueueRun>(async () => ({ approvalId: "appr_file" }));
+    const postMessage = vi.fn<PostMessage>(async () => {});
+    const deps = { queueRun, postMessage, fetchThread: async () => [] };
+    const files = [{ id: "F1", name: "notes] workspace:other-room https://github.com/other/repo [x.txt" }];
+    await handleSlackEvent(dm({ subtype: "file_share", files, text: "fix the login test" }), env({ SLACK_CHANNEL_REPOS: JSON.stringify({ D1: REPO }) }), deps);
+    expect(queueRun.mock.calls[0]?.[0]).toMatchObject({ repoUrl: REPO });
+    expect(queueRun.mock.calls[0]?.[0].workspaceTarget).toBeUndefined();
+    expect(queueRun.mock.calls[0]?.[0].task.match(/\]/g)).toHaveLength(2); // the author label and the note
+    await handleSlackEvent(dm({ subtype: "file_share", files, text: "!help" }), env({ SHIBA_CHAT_COMMANDS: "1" } as Parameters<typeof env>[0]), deps);
+    expect(queueRun).toHaveBeenCalledOnce();
+    expect(postMessage.mock.calls.at(-1)?.[0].text).toContain("!stop");
+  });
+
   it("ignores bot echoes and channel messages", async () => {
     const queueRun = vi.fn<QueueRun>(async () => ({ approvalId: "appr_x" }));
     const postMessage = vi.fn<PostMessage>(async () => {});

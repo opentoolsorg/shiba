@@ -274,7 +274,7 @@ export function slackFileNote(files: unknown): string {
   if (!Array.isArray(files) || files.length === 0) return "";
   const names = files.slice(0, 5).map((file: unknown) => {
     const name = (file as { name?: unknown } | null)?.name;
-    return typeof name === "string" && name.trim() ? name.replace(/[\p{Cc}<>]+/gu, " ").trim().slice(0, 80) : "unnamed file";
+    return typeof name === "string" && name.trim() ? name.replace(/[\p{Cc}<>[\]]+/gu, " ").trim().slice(0, 80) : "unnamed file";
   });
   const more = files.length > names.length ? ` and ${files.length - names.length} more` : "";
   return `[Slack files not available to Shiba: ${names.join(", ")}${more}]`;
