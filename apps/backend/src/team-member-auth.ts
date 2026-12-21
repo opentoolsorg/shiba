@@ -56,6 +56,7 @@ const workspaceApi = [
   /^\/api\/share(?:\/|$)/,
   /^\/api\/(?:files|notes|pages|projects)(?:\/|$)/,
   /^\/api\/brain(?:\/|$)/,
+  /^\/api\/jobs(?:\/|$)/,
   /^\/api\/library$/,
   /^\/api\/workspace-behaviour(?:\/|$)/,
 ];

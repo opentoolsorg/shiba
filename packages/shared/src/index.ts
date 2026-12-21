@@ -6,6 +6,7 @@
 export * from "./acp-providers.js";
 export * from "./agent-definition-import.js";
 export * from "./agent-host.js";
+export * from "./agent-jobs.js";
 export * from "./agent-package-import.js";
 export * from "./agent-templates.js";
 export * from "./antigravity.js";

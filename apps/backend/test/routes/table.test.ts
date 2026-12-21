@@ -176,6 +176,7 @@ const PATHS = [
   "/api/files",
   "/api/library",
   "/api/files/file_0123456789abcdef01234567/app-preview",
+  "/api/jobs",
   "/api/notes",
   "/api/pages",
   "/api/pages/page_0123456789abcdef01234567/versions",
@@ -547,6 +548,11 @@ const INTENDED_SHADOWS = Object.fromEntries(
       "Earlier adapter retains precedence and may fall through to later handlers.",
     ],
     [
+      "jobsResponse",
+      "agentResponse apiMiss assets",
+      "Earlier adapter retains precedence and may fall through to later handlers.",
+    ],
+    [
       "knowledgeResponse",
       "agentResponse apiMiss assets",
       "Earlier adapter retains precedence and may fall through to later handlers.",
@@ -733,7 +739,7 @@ const INTENDED_SHADOWS = Object.fromEntries(
     ],
     [
       "sandboxResponse",
-      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse enrollment filesResponse hostedPagesResponse inboxResponse integrationsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
+      "activityResponse agentResponse agents apiMiss assets auditResponse automation-trigger automations billing billingWebhook brainResponse denResponse discordResponse e2eEvidenceResponse enrollment filesResponse hostedPagesResponse inboxResponse integrationsResponse jobsResponse knowledgeResponse libraryResponse linearWebhookResponse managedSlackResponse meetingResponse memoryResponse notesResponse outputsResponse projectsResponse provider provider-callback public-static public-static-head reminders runsResponse sandboxRouteResponse screenshotResponse sentryResponse slackCanvasResponse slackEventsResponse slackInteractResponse slackResponse swarmResponse teamsResponse telegramResponse triggerResponse usageBreakdown usageResponse v1 v1-schema voiceResponse webSessionsResponse webhookResponse",
       "SDK sandbox proxy can decline before normal routing.",
     ],
     [

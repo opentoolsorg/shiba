@@ -235,6 +235,7 @@ const EmployeeToolPolicyView = lazyView(() => import("./components/EmployeeToolP
 const DiffView = lazyView(() => import("./components/DiffView").then((m) => ({ default: m.DiffView })));
 const IntegrationsView = lazyView(() => import("./components/IntegrationsView").then((m) => ({ default: m.IntegrationsView })));
 const FilesView = lazyView(() => import("./components/knowledge/FilesView").then((m) => ({ default: m.FilesView })));
+const JobsView = lazyView(() => import("./components/jobs/JobsView").then((m) => ({ default: m.JobsView })));
 const LibraryView = lazyView(() => import("./components/knowledge/LibraryView").then((m) => ({ default: m.LibraryView })));
 const NotesEditor = lazyView(() => import("./components/knowledge/NotesEditor").then((m) => ({ default: m.NotesEditor })));
 const OutputsView = lazyView(() => import("./components/knowledge/OutputsView").then((m) => ({ default: m.OutputsView })));
@@ -544,6 +545,7 @@ const AREA_HEADER_VIEWS: readonly MainView[] = [
   "team",
   "remote",
   "employee-tools",
+  "jobs",
   "chief-of-staff",
 ];
 /** Views that work inside a team workspace; every other view is personal-only. */
@@ -567,6 +569,7 @@ const TEAM_WORKSPACE_VIEWS: readonly string[] = [
   "notes",
   "pages",
   "projects",
+  "jobs",
   "settings",
 ];
 
@@ -5107,6 +5110,7 @@ export function App(): React.JSX.Element {
   } else if (
     mainView === "custom-agents" ||
     mainView === "employee-tools" ||
+    mainView === "jobs" ||
     mainView === "swarm" ||
     mainView === "tasks" ||
     (mainView === "threads" && !teamWorkspaceId && privateData)
@@ -5122,7 +5126,7 @@ export function App(): React.JSX.Element {
               : mainView
         }
         onSelect={(id) => {
-          if (id === "employee-tools" || id === "swarm" || id === "tasks") openView(id);
+          if (id === "jobs" || id === "employee-tools" || id === "swarm" || id === "tasks") openView(id);
         }}
         agents={
           signedIn && workspaceAuthorityReady && !teamDirectory.error ? customAgentRecords : []
@@ -7587,6 +7591,8 @@ export function App(): React.JSX.Element {
                 onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
                 onOpenEmployee={teamWorkspaceId ? undefined : openEmployeePage}
               />
+            ) : mainView === "jobs" ? (
+              <JobsView key={teamWorkspaceId || "personal"} workspaceId={teamWorkspaceId || null} />
             ) : mainView === "employee-tools" ? (
               <EmployeeToolPolicyView
                 initialEmployeeId={
