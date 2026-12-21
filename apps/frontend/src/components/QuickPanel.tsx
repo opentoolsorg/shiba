@@ -41,10 +41,12 @@ async function panelRequest<T>(path: string, workspaceId: string, init: RequestI
  * The shell keeps this page loaded while the panel is hidden, and the person
  * signs in and out in the main window. So the account is read again each time
  * the panel comes back. `session` changes when a signed-in account goes away,
- * so nothing it typed or attached can be seen or sent by the next account.
+ * so nothing it typed or attached passes to the next account. `checking` holds
+ * back a send until the account behind the page is known again.
  */
-function useIdentity(): { identity: Identity; session: number } {
+function useIdentity(): { identity: Identity; session: number; checking: boolean } {
   const [current, setCurrent] = useState<{ identity: Identity; session: number }>({ identity: { state: "loading" }, session: 0 });
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
     let controller = new AbortController();
     const settle = (next: Identity) => setCurrent((previous) => {
@@ -58,8 +60,11 @@ function useIdentity(): { identity: Identity; session: number } {
       controller.abort();
       const request = new AbortController();
       controller = request;
+      setChecking(true);
       const finish = (next: Identity) => {
-        if (!request.signal.aborted) settle(next);
+        if (request.signal.aborted) return;
+        settle(next);
+        setChecking(false);
       };
       void fetch("/api/whoami", { redirect: "manual", cache: "no-store", signal: request.signal })
         .then(async (response) => {
@@ -83,7 +88,7 @@ function useIdentity(): { identity: Identity; session: number } {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
-  return current;
+  return { ...current, checking };
 }
 
 function rememberedRoom(workspaceId: string): string {
@@ -115,11 +120,11 @@ function initialWorkspace(workspaces: readonly TeamWorkspaceSummary[], selected:
  * the person started.
  */
 export function QuickPanel(): JSX.Element {
-  const { identity, session } = useIdentity();
-  return <PanelForAccount key={session} identity={identity} />;
+  const { identity, session, checking } = useIdentity();
+  return <PanelForAccount key={session} identity={identity} checking={checking} />;
 }
 
-function PanelForAccount({ identity }: { identity: Identity }): JSX.Element {
+function PanelForAccount({ identity, checking }: { identity: Identity; checking: boolean }): JSX.Element {
   const actorId = identity.state === "signed-in" ? identity.actorId : null;
   const directory = useTeamWorkspaceDirectory({ actorId, enabled: Boolean(actorId) });
   const [workspaceId, setWorkspaceId] = useState("");
@@ -219,7 +224,7 @@ function PanelForAccount({ identity }: { identity: Identity }): JSX.Element {
   }, [rooms]);
 
   const room = rooms?.find((item) => item.roomId === roomId);
-  const canSend = Boolean(room && text.trim() && !sending);
+  const canSend = Boolean(room && text.trim() && !sending && !checking);
 
   const send = (event: FormEvent) => {
     event.preventDefault();

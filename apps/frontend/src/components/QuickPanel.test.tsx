@@ -220,6 +220,25 @@ describe("QuickPanel", () => {
     expect(screen.queryByRole("option", { name: "Alpha team" })).toBeNull();
   });
 
+  it("sends nothing while it still checks who is signed in", async () => {
+    const calls = mockServer();
+    mockBridge();
+    render(<QuickPanel />);
+    await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Ana's private draft" } });
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+    const form = send().form;
+    if (!form) throw new Error("no form");
+    fireEvent.submit(form);
+    await act(async () => {});
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+    await act(async () => { answer(new Response(JSON.stringify({ agent: ACTOR }), { status: 200 })); });
+    await waitFor(() => expect(send().disabled).toBe(false));
+  });
+
   it("keeps the same person's draft when the panel opens again, even if the account check fails", async () => {
     const server: { whoami?: number } = {};
     const calls = mockServer(server);
