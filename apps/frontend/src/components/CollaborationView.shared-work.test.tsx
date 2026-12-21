@@ -393,3 +393,60 @@ describe("access changes while the room is open", () => {
     expect(screen.getByRole("alert").textContent).toContain("Access to this room ended");
   });
 });
+
+describe("unread", () => {
+  const badge = (title: string) => rail(title).textContent!.match(new RegExp(`${title}(\\d*)`))![1];
+
+  it("counts Ben's message in another room live, and clears it when Asha opens that room", async () => {
+    const { team } = await open();
+    expect(badge("Support")).toBe("");
+    team.post(BEN, SUPPORT, "Customer is waiting");
+    await waitFor(() => expect(badge("Support")).toBe("1"));
+    fireEvent.click(rail("Support"));
+    await screen.findByText("Customer is waiting");
+    await waitFor(() => expect(badge("Support")).toBe(""));
+    expect(team.readCursor.get(SUPPORT)).toBe(1);
+  });
+
+  it("does not leave the open room unread after Asha reads it", async () => {
+    const { team } = await open((server) => { server.commit(BEN, LAUNCH, "One"); server.commit(BEN, LAUNCH, "Two"); });
+    await waitFor(() => expect(badge("Launch")).toBe(""));
+    team.post(BEN, LAUNCH, "Three");
+    await waitFor(() => expect(team.readCursor.get(LAUNCH)).toBe(3));
+    fireEvent.click(rail("Support"));
+    await screen.findByRole("heading", { name: "Support" });
+    await settle();
+    expect(badge("Launch")).toBe("");
+  });
+
+  it("does not mark messages read while the page is hidden", async () => {
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "One"));
+    await waitFor(() => expect(badge("Launch")).toBe("1"));
+    expect(team.readCursor.has(LAUNCH)).toBe(false);
+    hidden.mockReturnValue("visible");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(badge("Launch")).toBe(""));
+  });
+
+  it("shows a direct message from Ben on the DMs tab while Asha is in Rooms", async () => {
+    const dm = "dm_0123456789abcdef0123";
+    const { team } = await open((server) => server.rooms.set(dm, { roomId: dm, title: "Ben", visibility: "private", kind: "dm", members: new Map([[ASHA, "member"], [BEN, "member"]]) }));
+    team.post(BEN, dm, "Got a minute?");
+    await waitFor(() => expect(screen.getByRole("radio", { name: /DMs/ }).textContent).toContain("(1)"));
+  });
+
+  it("marks a direct message read when Asha opens it from a notification", async () => {
+    const dm = "dm_0123456789abcdef0123";
+    const { team } = await open((server) => {
+      server.rooms.set(dm, { roomId: dm, title: "Ben", visibility: "private", kind: "dm", members: new Map([[ASHA, "member"], [BEN, "member"]]) });
+      const row = server.commit(BEN, dm, "Got a minute?");
+      server.intercept = (method, path) => method === "GET" && path === "/api/workspace-notifications"
+        ? Response.json({ notifications: [{ notificationId: "n1", kind: "mention", title: "Ben wrote to you", roomId: dm, messageId: row.messageId, createdAt: 1, readAt: null }] }) : undefined;
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Notifications, 1 unread" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open source" }));
+    await screen.findByText("Got a minute?");
+    await waitFor(() => expect(team.readCursor.get(dm)).toBe(1));
+  });
+});

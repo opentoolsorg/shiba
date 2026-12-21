@@ -5,7 +5,7 @@ description: Talk with your team in channels, direct messages and rooms, then ed
 
 Collaboration is the team's shared conversation space. It holds channels, direct messages (DMs), and rooms, and it only exists inside a team workspace. In a personal workspace, **Collaboration** is not listed and the page says "Team chat lives in a team workspace".
 
-Open **Chats**, then choose **Collaboration**. The left rail has four tabs: **Channels**, **DMs**, **Rooms**, and **Saved**. Each tab shows its unread count.
+Open **Chats**, then choose **Collaboration**. The left rail has four tabs: **Channels**, **DMs**, **Rooms**, and **Saved**. Each tab shows its unread count. The count rises as messages arrive, and a conversation counts as read when you have it open on screen.
 
 ## Post a message
 

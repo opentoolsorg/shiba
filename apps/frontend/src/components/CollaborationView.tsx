@@ -913,6 +913,59 @@ function ScopedCollaborationView({
     [api, isCurrentRoomRead, loseRoomAccess, roomListTab, mergeRoomList, mergeRoomDetail],
   );
 
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  const readableRoomId = useRef("");
+  readableRoomId.current = pageVisible && openedRoomId === activeRoomId ? openedRoomId ?? "" : "";
+  const unreadRead = useRef({ running: false, again: false, stopped: false });
+  useEffect(() => {
+    const read = unreadRead.current;
+    read.stopped = false;
+    return () => { read.stopped = true; };
+  }, []);
+  /** Reads unread counts for every tab, and marks the room on screen as read up to its last message. */
+  const refreshUnread = useCallback(async () => {
+    const read = unreadRead.current;
+    read.again = true;
+    if (read.running) return;
+    read.running = true;
+    while (read.again && !read.stopped) {
+      read.again = false;
+      const totals: Partial<Record<CollabRoomKind, number>> = {};
+      const counts = new Map<string, Pick<Room, "unreadCount" | "lastMessageSeq">>();
+      for (const kind of ["channel", "dm", "room"] as const) {
+        if (read.stopped) break;
+        try {
+          const listed = (await loadRoomsForTab<{ rooms: Room[] }>(api, kind)).filter((room) => !room.archivedAt);
+          for (const room of listed) {
+            const { lastMessageSeq } = room;
+            let unreadCount = room.unreadCount ?? 0;
+            if (unreadCount && lastMessageSeq && readableRoomId.current === room.roomId) {
+              await api("/api/collaboration/read-cursors", request("PUT", { roomId: room.roomId, lastReadSeq: lastMessageSeq }))
+                .then(() => { unreadCount = 0; }, () => {});
+            }
+            counts.set(room.roomId, { unreadCount, lastMessageSeq });
+            totals[kind] = (totals[kind] ?? 0) + unreadCount;
+          }
+          totals[kind] ??= 0;
+        } catch {
+          // Unread totals are ancillary: a failed read keeps the last count.
+        }
+      }
+      if (read.stopped) break;
+      setTabUnread((current) => ({ ...current, ...totals }));
+      setRooms((current) => current.map((room) => {
+        const latest = counts.get(room.roomId);
+        return latest && (latest.unreadCount !== (room.unreadCount ?? 0) || latest.lastMessageSeq !== room.lastMessageSeq) ? { ...room, ...latest } : room;
+      }));
+    }
+    read.running = false;
+  }, [api]);
+
   const workspaceLive = useWorkspaceEvents({
     workspaceId: workspaceId ?? null,
     enabled: Boolean(workspaceId),
@@ -926,13 +979,16 @@ function ScopedCollaborationView({
         if ((room.kind ?? "room") === roomListTab) {
           setRooms((current) => [...current.filter((item) => item.roomId !== room.roomId), { ...current.find((item) => item.roomId === room.roomId), ...room }]);
         }
-      } else if (event.kind === "message.created" && event.entityId === activeRoomRef.current) {
+      } else if (event.kind === "message.created") {
+        void refreshUnread();
+        if (event.entityId !== activeRoomRef.current) return;
         const message = event.payload?.message as Message | undefined;
         if (!message || typeof message.messageId !== "string" || typeof message.body !== "string" ||
           message.senderKind !== "human" || typeof message.createdAt !== "number") return;
         patchMessage(event.entityId, message);
       } else if (event.kind === "collaboration.change" || event.kind === "room.message") {
         void refresh();
+        if (event.kind === "room.message") void refreshUnread();
       }
     },
   });
@@ -1030,26 +1086,14 @@ function ScopedCollaborationView({
     };
   }, [activeRoomId, api]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const kinds: CollabRoomKind[] = ["channel", "dm", "room"];
-      const totals = { channel: 0, dm: 0, room: 0 };
-      for (const kind of kinds) {
-        try {
-          const listed = await loadRoomsForTab<{ rooms: Room[] }>(api, kind);
-          if (cancelled) return;
-          totals[kind] = listed.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0);
-        } catch {
-          // Unread totals are ancillary.
-        }
-      }
-      if (!cancelled) setTabUnread(totals);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [api, workspaceId]);
+  useEffect(() => { void refreshUnread(); }, [refreshUnread]);
+  // Opening a room, returning to the page, or a poll can put unread messages on screen
+  // without a live event. A room from another tab has no row here, so it asks once.
+  const openRoom = rooms.find((room) => room.roomId === openedRoomId);
+  const openRoomUnread = openedRoomId && pageVisible
+    ? openRoom ? (openRoom.unreadCount ? `${openedRoomId}:${openRoom.lastMessageSeq ?? 0}` : "") : openedRoomId
+    : "";
+  useEffect(() => { if (openRoomUnread) void refreshUnread(); }, [refreshUnread, openRoomUnread]);
 
   useEffect(() => {
     let cancelled = false;
