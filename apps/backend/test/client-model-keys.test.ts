@@ -363,6 +363,7 @@ describe("client-owned model keys", () => {
         skills: [],
         recentSuccess: 0,
         score: 1,
+        reason: "",
       };
       await expect(classifyRoute(classifyEnv, "who takes this?", [bot])).resolves.toBeNull();
       expect(fetchMock).not.toHaveBeenCalled();
