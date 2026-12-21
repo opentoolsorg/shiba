@@ -6,7 +6,7 @@ import HomeBoard from '../components/home/HomeBoard.astro';
 import HomeControl from '../components/home/HomeControl.astro';
 import HomeJobs from '../components/home/HomeJobs.astro';
 import HomeNight from '../components/home/HomeNight.astro';
-import { CHAT_FILM, JOB_FILMS, WEB_FILM } from '../data/films';
+import { CHAT_FILM, JOB_FILMS, ROOM_FILM, WEB_FILM } from '../data/films';
 import { crewName, HOME_FAQ } from '../data/home';
 import { EARLY_ACCESS } from '../data/site-navigation';
 import MarketingPage from '../layouts/MarketingPage.astro';
@@ -76,15 +76,28 @@ const schema = [
 
   <section id="jobs" class="tight" aria-labelledby="jobs-title">
     <div class="wrap">
-      <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Every employee has one kind of work and its own tools. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
+      <div class="top"><h2 id="jobs-title">Pick a job. Meet who does it.</h2><p class="lead">Each one has its own kind of work. The examples are made up. <a href="/employees/">Meet the whole crew</a></p></div>
       <HomeJobs />
+    </div>
+  </section>
+
+  <section id="team" class="tight" aria-labelledby="team-title">
+    <div class="wrap">
+      <div class="top"><h2 id="team-title">Your whole team, in one room.</h2><p class="lead">Talk with each other. Hand a job to Shiba. Everyone sees the same answer.</p></div>
+      <Film spec={ROOM_FILM} tint="var(--tint-support)" />
+      <div class="cards3 roomfacts">
+        <article><h3>Talk is only talk</h3><p>See who is here and who is typing. A message does not start a job.</p></article>
+        <article><h3>The right person says yes</h3><p>A job that you hand over waits for approval. Only the person who asked can give it.</p></article>
+        <article><h3>Bring in your team chat</h3><p>An admin can link a Slack or Teams channel to a room. Its messages then show there too.</p></article>
+      </div>
+      <p class="fine own">Team rooms need a team workspace. Hosted access is early. <a href="/docs/collaboration/">Read how rooms work</a></p>
     </div>
   </section>
 
   <section id="work" class="tight" aria-labelledby="work-title">
     <div class="wrap">
-      <div class="top"><h2 id="work-title">They work where you can see them.</h2><p class="lead">Ask, watch, step in, or stop. Nothing happens behind a closed door. <a href="/how-it-works/">See how it works</a></p></div>
-      <Film spec={JOB_FILMS.report} tint="var(--tint-sky)" class="bigfilm" />
+      <div class="top"><h2 id="work-title">They work where you can see them.</h2><p class="lead">Ask, watch, step in, or stop. <a href="/how-it-works/">See how it works</a></p></div>
+      <Film spec={JOB_FILMS.consult} tint="var(--tint-research)" class="bigfilm" />
       <div class="bento">
         <article class="big"><h3>Ask from your team chat</h3><p>Shiba replies in the same thread. Slack works after a short setup.</p><Film spec={CHAT_FILM} tint="var(--tint-marketing)" /></article>
         <article class="big"><h3>Watch the browser, or take over</h3><p>Follow every click. Take over to sign in, then hand it back.</p><Film spec={WEB_FILM} tint="var(--tint-engineering)" /></article>
@@ -94,7 +107,7 @@ const schema = [
         </article>
         <article>
           <h3>Read what it did</h3><p>Each run keeps a record of its steps.</p>
-          <div class="demo"><div class="white steps2"><div class="pop1"><time>09:02</time>You approved the plan</div><div class="pop2"><time>09:03</time>Read 2 files</div><div class="pop3"><time>09:07</time>Wrote report.docx</div></div></div>
+          <div class="demo"><div class="white steps2"><div class="pop1"><time>09:02</time>You approved the plan</div><div class="pop2"><time>09:03</time>Read 2 files</div><div class="pop3"><time>09:07</time>Wrote session-recap.docx</div></div></div>
         </article>
         <article>
           <h3>Teach it once</h3><p>Save good instructions as a skill, and use them again.</p>
@@ -149,6 +162,8 @@ const schema = [
   .big [data-price] { font-variant-numeric: tabular-nums; }
   .skill { font-weight: 560; }
   .own { margin-top: 1.1rem; }
+  .roomfacts { margin-top: clamp(1.6rem, 3vw, 2.6rem); }
+  .roomfacts + .own { margin-top: 1.8rem; }
   details { border-radius: 0; }
   /* Loops that start from nothing must show their end when motion is paused. */
   :global(html.still) :is(.pop1, .pop2, .pop3) { animation: none !important; }
