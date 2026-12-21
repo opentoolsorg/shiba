@@ -62,6 +62,12 @@ Advanced sync adds opt-in Slack/Teams direct-message mirroring and mutation mirr
 
 Locked by `apps/backend/test/collab-channels-dms.test.ts`, `apps/frontend/src/components/CollaborationView.channels.test.tsx` and `apps/frontend/src/components/collab/RoomRail.test.tsx`.
 
+## Unread counts
+
+`unreadCount` in `GET /api/collaboration/rooms?kind=...` counts messages after the member's read mark that the member did not write. An employee's message counts for everyone, the person who runs that employee included. Writing a message does not move a read mark.
+
+Locked by `apps/backend/test/read-cursors.test.ts`.
+
 ## Managing room members
 
 A room owner adds and removes people and employees. When a room has no active owner left, a workspace owner or admin who is already in that room manages it. The rule applies to rooms and channels, private ones included, because that person can already read them. It never applies to a direct message. It gives no access to a room that the admin is not in, and it stops when an active owner exists. The writes repeat the rule, and `GET /api/collaboration/rooms/:roomId` returns the answer for the reader as `canManageMembers`. Slack thread links stay with the room owner.

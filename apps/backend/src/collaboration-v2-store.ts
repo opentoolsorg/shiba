@@ -358,6 +358,7 @@ async function ensureDmMembership(
     .run();
 }
 
+/** Unread means newer than the reader's mark and not written by the reader. An employee's message still counts for its owner. */
 export async function listRoomsByKind(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
@@ -370,23 +371,21 @@ export async function listRoomsByKind(
   const rows = await env.AGENT_AUDIT.prepare(
     `SELECT r.*,
       COALESCE((SELECT MAX(m.seq) FROM collaboration_messages m WHERE m.tenant_id=r.tenant_id AND m.workspace_id=r.workspace_id AND m.room_id=r.room_id),0) AS last_message_seq,
-      COALESCE((SELECT MAX(m.seq) FROM collaboration_messages m WHERE m.tenant_id=r.tenant_id AND m.workspace_id=r.workspace_id AND m.room_id=r.room_id),0)
-        - COALESCE((SELECT c.last_read_seq FROM collaboration_read_cursors c WHERE c.tenant_id=r.tenant_id AND c.workspace_id=r.workspace_id AND c.room_id=r.room_id AND c.user_id=? AND c.thread_root_id=''),0) AS unread_count,
+      (SELECT COUNT(*) FROM collaboration_messages m WHERE m.tenant_id=r.tenant_id AND m.workspace_id=r.workspace_id AND m.room_id=r.room_id
+        AND NOT (m.sender_kind='human' AND m.sender_user_id=?)
+        AND m.seq>COALESCE(mark.last_read_seq,0)) AS unread_count,
       (SELECT COUNT(DISTINCT members.actor_id) FROM collaboration_memberships members WHERE members.tenant_id=r.tenant_id AND members.workspace_id=r.workspace_id AND members.room_id=r.room_id AND members.status='active') AS member_count,
       archive.archived_at AS archived_at
      FROM collaboration_rooms r
+     LEFT JOIN collaboration_read_cursors mark ON mark.tenant_id=r.tenant_id AND mark.workspace_id=r.workspace_id AND mark.room_id=r.room_id AND mark.user_id=? AND mark.thread_root_id=''
      LEFT JOIN collaboration_room_archives archive ON archive.tenant_id=r.tenant_id AND archive.workspace_id=r.workspace_id AND archive.room_id=r.room_id AND archive.user_id=?
      WHERE r.tenant_id=? AND r.workspace_id=? AND r.kind=?
        AND EXISTS (SELECT 1 FROM collaboration_memberships mine WHERE mine.tenant_id=r.tenant_id AND mine.workspace_id=r.workspace_id AND mine.room_id=r.room_id AND mine.user_id=? AND mine.status='active')${publicFilter}${archiveFilter}
      ORDER BY r.created_at DESC LIMIT 100`,
   )
-    .bind(scope.userId, scope.userId, scope.tenantId, scope.workspaceId, kind, scope.userId)
+    .bind(scope.userId, scope.userId, scope.userId, scope.tenantId, scope.workspaceId, kind, scope.userId)
     .all<Record<string, unknown>>();
-  return (rows.results ?? []).map((row) => {
-    const mapped = rowRoom(row);
-    mapped.unreadCount = Math.max(0, Number(row.unread_count ?? 0));
-    return mapped;
-  });
+  return (rows.results ?? []).map(rowRoom);
 }
 
 async function getCollabRoom(
