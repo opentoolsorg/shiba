@@ -92,6 +92,7 @@ import {
   listRoomPresence,
   listRoomsByKind,
   openDm,
+  setRoomArchived,
   touchRoomPresence,
 } from "./collaboration-v2-store.js";
 import {
@@ -664,13 +665,22 @@ export async function handleCollaboration(
       return json({ reply }, 201);
     }
 
+    if (path.length === 3 && path[0] === "rooms" && path[2] === "archive" && (request.method === "POST" || request.method === "DELETE")) {
+      const archivedAt = await setRoomArchived(env, scope, path[1]!, request.method === "POST", Date.now());
+      return json({ roomId: path[1], archivedAt });
+    }
+
     if (path.length === 1 && path[0] === "rooms" && request.method === "GET" && url.searchParams.has("kind")) {
       const kind = url.searchParams.get("kind");
       if (kind !== "room" && kind !== "channel" && kind !== "dm") {
         return invalidBody("kind must be room, channel or dm.");
       }
       await ensureCollabV2Migrated(env);
-      return json({ rooms: await listRoomsByKind(env, scope, kind) });
+      return json({
+        rooms: await listRoomsByKind(env, scope, kind, {
+          includeArchived: url.searchParams.get("includeArchived") === "1",
+        }),
+      });
     }
 
     if (path.length === 1 && path[0] === "rooms" && request.method === "GET") {

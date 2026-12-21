@@ -17,7 +17,7 @@ import type { ToolRegistry } from "./mcp-gateway.js";
 import { employeeDispatchRefusal } from "./mcp-notes-tools.js";
 import { normalizeTeamWorkspaceEmail, getTeamWorkspaceMembership } from "./team-workspaces-store.js";
 import {
-  commentTeamWorkTask, createTeamWorkTask, getTeamWorkTask, listTeamWorkTasks, teamWorkReviewAuthorityError,
+  assertTeamWorkCreateMove, assertTeamWorkDependencies, commentTeamWorkTask, createTeamWorkTask, getTeamWorkTask, listArchivedTeamWorkProposals, listTeamWorkTasks, teamWorkReviewAuthorityError,
   updateTeamWorkTask, TeamWorkTaskError,
   type TeamWorkReviewAuthority, type TeamWorkTask, type TeamWorkTaskPatch,
 } from "./team-work-tasks-store.js";
@@ -37,18 +37,24 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.is
 const actorRef = z.string().regex(/^(human|agent):\S{1,320}$/)
   .transform((actor) => actor.startsWith("human:") ? actor.toLowerCase() : actor);
 const PATCH_FIELDS = z.object({
-  title: line, status: z.enum(["backlog", "todo", "in-progress", "in-review", "done", "cancelled"]),
+  title: line, status: z.enum(["proposed", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"]),
   priority: z.enum(["none", "low", "medium", "high", "urgent"]), blocked: z.boolean(),
   ownerId: actorRef.nullable(), reviewerId: actorRef.nullable(), startDate: day.nullable(), endDate: day.nullable(),
   parentId: TASK_ID.nullable(), objective: z.string().trim().max(4000).nullable(),
   waitingOn: lines, context: lines, doneWhen: lines,
+  afterId: TASK_ID.nullable(), beforeId: TASK_ID.nullable(),
 }).partial();
 
 export const tasksListArgsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
 }).strict();
 
-export const tasksCreateArgsSchema = PATCH_FIELDS.extend({ title: line }).strict();
+export const tasksCreateArgsSchema = PATCH_FIELDS.extend({
+  title: line,
+  /** Required with status "proposed": why the agent thinks this is worth doing. */
+  proposalReason: z.string().trim().min(1).max(500).optional(),
+  proposalConversationId: z.string().trim().min(1).max(500).optional(),
+}).strict();
 
 export const tasksUpdateArgsSchema = z.object({
   taskId: TASK_ID,
@@ -81,8 +87,9 @@ function taskSummary(task: TeamWorkTask) {
     ownerId: task.ownerId, reviewerId: task.reviewerId, startDate: task.startDate, endDate: task.endDate,
     parentId: task.parentId, blocked: task.blocked, objective: task.objective,
     waitingOn: task.waitingOn, context: task.context, doneWhen: task.doneWhen,
+    proposalReason: task.proposalReason, proposalConversationId: task.proposalConversationId,
     version: task.version, createdBy: task.createdBy, createdAt: task.createdAt, updatedAt: task.updatedAt,
-    activity: task.activity,
+    archived: task.archived, activity: task.activity,
   };
 }
 
@@ -145,14 +152,18 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       const scope = await resolveTaskAuthority(env, ctx.principal.principal, ctx.principal.orgId, ctx.employeeContext?.employeeId);
       if (!isAuthority(scope)) return scope;
       const { tasks, truncated } = await listTeamWorkTasks(env, scope.workspaceId);
+      const dismissedProposals = scope.actorId.startsWith("agent:")
+        ? (await listArchivedTeamWorkProposals(env, scope.workspaceId, scope.actorId)).map(taskSummary)
+        : [];
       const limit = parsed.data.limit ?? 50;
       return textResult({
         workspaceId: scope.workspaceId, tasks: tasks.slice(0, limit).map(taskSummary),
         returned: Math.min(tasks.length, limit), truncated: truncated || tasks.length > limit,
+        dismissedProposals,
       });
     },
     {
-      description: "List the shared task board of this team workspace. Requires active workspace membership.",
+      description: "List the shared task board of this team workspace. Requires active workspace membership. Agent callers also receive dismissedProposals so they can read feedback left on their archived proposals.",
       inputSchema: tasksListArgsSchema.shape,
       annotations: { readOnlyHint: true },
     },
@@ -168,7 +179,13 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
       if (refused) return refused;
       const scope = await resolveTaskAuthority(env, ctx.principal.principal, ctx.principal.orgId, ctx.employeeContext?.employeeId);
       if (!isAuthority(scope)) return scope;
-      const { title, ...fields } = parsed.data;
+      const { title, proposalReason, proposalConversationId, ...input } = parsed.data;
+      const proposed = input.status === "proposed";
+      if (proposed && !proposalReason) return errorResult("Give a proposalReason: one or two sentences on why this task is worth doing.");
+      if (!proposed && (proposalReason || proposalConversationId)) return errorResult("Proposal metadata requires status proposed.");
+      const fields = proposed
+        ? { ...input, ownerId: input.ownerId ?? scope.actorId, reviewerId: input.reviewerId ?? `human:${scope.authority.userId}` }
+        : input;
       try {
         if (!await humanAssigneesAreMembers(env, scope.workspaceId, fields)) return errorResult("Owner and reviewer must be workspace members.");
         const denied = teamWorkReviewAuthorityError({ status: "todo", reviewerId: null }, scope.actorId, fields, scope.authority);
@@ -176,9 +193,16 @@ export function registerTaskTools(registry: ToolRegistry, env: Env): void {
         if (fields.startDate && fields.endDate && fields.startDate > fields.endDate) return errorResult("Start date must be on or before the end date.");
         const parent = fields.parentId ? await getTeamWorkTask(env, scope.workspaceId, fields.parentId) : null;
         if (fields.parentId && (!parent || parent.archived)) return errorResult("Parent task not found.");
-        const created = await createTeamWorkTask(env, scope.workspaceId, scope.actorId, title);
-        const task = Object.keys(fields).length
-          ? await updateTeamWorkTask(env, scope.workspaceId, created.taskId, scope.actorId, fields, scope.authority)
+        if (fields.waitingOn) await assertTeamWorkDependencies(env, scope.workspaceId, "", fields.waitingOn);
+        const initialStatus = fields.status ?? "todo";
+        await assertTeamWorkCreateMove(env, scope.workspaceId, initialStatus, fields);
+        const created = await createTeamWorkTask(
+          env, scope.workspaceId, scope.actorId, title, Date.now(), initialStatus,
+          proposed && proposalReason ? { reason: proposalReason, conversationId: proposalConversationId ?? null } : undefined,
+        );
+        const { status: _status, ...followup } = fields;
+        const task = Object.keys(followup).length
+          ? await updateTeamWorkTask(env, scope.workspaceId, created.taskId, scope.actorId, followup, scope.authority)
           : created;
         return textResult({ task: taskSummary(task) });
       } catch (error) {

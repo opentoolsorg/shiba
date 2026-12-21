@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkItem } from "../team-work-items";
 import { TaskDetailPanel, taskStatusOption } from "./TaskDetailPanel";
@@ -141,6 +141,74 @@ describe("TaskDetailPanel", () => {
     expect(parents).toEqual(["Not inside another task", "Launch"]);
     expect((screen.getByLabelText("Owner") as HTMLSelectElement).value).toBe("coding-coworker");
     expect(document.querySelector('.shiba-agent-mascot[data-shape="pointed"][data-eyes="happy"]')).not.toBeNull();
+  });
+
+  it("shows an agent proposal with its reason and approves it into Todo", () => {
+    const proposed = task({
+      status: "proposed",
+      createdBy: "agent:coding-coworker",
+      proposalReason: "Three customers are waiting for this.",
+      createdAt: Date.now(),
+    });
+    const { onChange, onArchive } = setup({
+      task: proposed,
+      agents: [{ id: "agent:coding-coworker", name: "Agni" }],
+    });
+    expect(screen.getByRole("region", { name: "Agni proposed this" })).toBeDefined();
+    expect(screen.getByText("Three customers are waiting for this.")).toBeDefined();
+    expect(Array.from((screen.getByLabelText("Status") as HTMLSelectElement).options).map((option) => option.textContent)).toContain("Proposed");
+    fireEvent.click(screen.getByRole("button", { name: "Approve into Todo" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ status: "todo" });
+    expect(onArchive).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a proposal with an optional reason in the task history", async () => {
+    const { onArchive, onComment } = setup({
+      task: task({ status: "proposed", createdBy: "agent:coding-coworker", proposalReason: "Worth doing." }),
+      agents: [{ id: "agent:coding-coworker", name: "Agni" }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.change(screen.getByLabelText(/Why not/), { target: { value: "Not this quarter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(onComment).toHaveBeenCalledExactlyOnceWith("Dismissed: Not this quarter");
+    await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
+  });
+
+  it("archives a dismissed proposal only after its feedback comment finishes", async () => {
+    let finishComment!: () => void;
+    const onComment = vi.fn(() => new Promise<void>((resolve) => { finishComment = resolve; }));
+    const onArchive = vi.fn();
+    setup({
+      task: task({ status: "proposed", createdBy: "agent:coding-coworker" }),
+      onComment,
+      onArchive,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.change(screen.getByLabelText(/Why not/), { target: { value: "Not this quarter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(onComment).toHaveBeenCalledOnce();
+    expect(onArchive).not.toHaveBeenCalled();
+    finishComment();
+    await waitFor(() => expect(onArchive).toHaveBeenCalledOnce());
+  });
+
+  it("blocks cancellation and repeated dismissal while proposal feedback is pending", async () => {
+    let finishComment!: () => void;
+    const onComment = vi.fn(() => new Promise<void>((resolve) => { finishComment = resolve; }));
+    setup({
+      task: task({ status: "proposed", createdBy: "agent:coding-coworker" }),
+      onComment,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.change(screen.getByLabelText(/Why not/), { target: { value: "Not this quarter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(screen.getByRole("button", { name: "Dismiss proposal" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByLabelText(/Why not/)).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss proposal" }));
+    expect(onComment).toHaveBeenCalledOnce();
+    finishComment();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Dismiss proposal" })).not.toBeDisabled());
   });
 
   it("debounces title edits into a single patch and flushes on blur-sm", () => {

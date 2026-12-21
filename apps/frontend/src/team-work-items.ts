@@ -10,6 +10,7 @@ export interface TeamWorkItem {
   assigneeKind: "human" | "agent";
   assigneeName?: string;
   status:
+    | "proposed"
     | "backlog"
     | "todo"
     | "in-progress"
@@ -24,6 +25,8 @@ export interface TeamWorkItem {
     | "unknown";
   updatedAt: number;
   version?: number;
+  /** Persistent board/list ordering within a planning status. */
+  rank?: number;
   createdAt?: number;
   runId?: string;
   approvalRequired?: boolean;
@@ -46,6 +49,11 @@ export interface TeamWorkItem {
   archived?: boolean;
   /** Server projection: the viewer is a workspace owner or admin. */
   viewerIsAdmin?: boolean;
+  /** Agent/human actor that created the stored task. */
+  createdBy?: string;
+  /** Why an agent proposed the task; kept after approval so the history stays readable. */
+  proposalReason?: string;
+  proposalConversationId?: string;
   /** Server projection: the owner is an employee this viewer may chat with. Never inferred client-side. */
   ownerConversation?: { ownerId: string; employeeId: string };
 }
@@ -66,7 +74,11 @@ export type TeamWorkFilter = "all" | "assigned" | "needs-you";
 
 export function isTeamWorkAssignedToViewer(task: TeamWorkItem, currentActorId?: string): boolean {
   return Boolean(
-    currentActorId && task.assigneeKind === "human" && task.assigneeActorId === currentActorId,
+    currentActorId && (
+      task.ownerId === currentActorId ||
+      task.reviewerId === currentActorId ||
+      (task.assigneeKind === "human" && task.assigneeActorId === currentActorId)
+    ),
   );
 }
 
@@ -89,7 +101,12 @@ export function teamWorkOwnerConversationEmployeeId(task: TeamWorkItem): string 
   return link && task.ownerId === link.ownerId ? link.employeeId : null;
 }
 
-export type TeamWorkNeedsReason = "approval" | "review" | "blocked";
+export type TeamWorkNeedsReason = "approval" | "proposal" | "review" | "blocked";
+
+/** Treat the human creator as the reviewer when no explicit reviewer was chosen. */
+export function teamWorkReviewerActor(task: Pick<TeamWorkItem, "reviewerId" | "createdBy">): string | undefined {
+  return task.reviewerId ?? (task.createdBy?.startsWith("human:") ? task.createdBy : undefined);
+}
 
 const isOpenTask = (task: TeamWorkItem) => task.status !== "done" && task.status !== "completed" && task.status !== "cancelled";
 
@@ -97,8 +114,10 @@ const isOpenTask = (task: TeamWorkItem) => task.status !== "done" && task.status
 export function teamWorkNeedsYouReason(task: TeamWorkItem, currentActorId?: string): TeamWorkNeedsReason | null {
   if (teamWorkNeedsViewer(task)) return "approval";
   if (!currentActorId || !isOpenTask(task)) return null;
-  if (task.status === "in-review" && task.reviewerId === currentActorId) return "review";
-  if (task.blocked === true && (task.ownerId === currentActorId || task.reviewerId === currentActorId)) return "blocked";
+  const reviewer = teamWorkReviewerActor(task);
+  if (task.status === "proposed" && reviewer === currentActorId) return "proposal";
+  if (task.status === "in-review" && reviewer === currentActorId) return "review";
+  if (task.blocked === true && (task.ownerId === currentActorId || reviewer === currentActorId)) return "blocked";
   return null;
 }
 
