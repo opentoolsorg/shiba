@@ -1652,6 +1652,9 @@ function ScopedCollaborationView({
     });
   };
 
+  const unconfirmedSend = useRef<{ key: string; messageId: string } | null>(null);
+  const shownDetail = useRef(detail);
+  shownDetail.current = detail;
   const sendMessage = (event: FormEvent) => {
     event.preventDefault();
     if (!activeRoomId || !message.trim() || !detail || busy) return;
@@ -1664,8 +1667,12 @@ function ScopedCollaborationView({
       if (selectedAttachment && activeRoomRef.current === roomId) setAttachmentFile((current) => current ?? selectedAttachment);
     };
     const threadRootId = openThreadId || null;
+    // A lost answer does not say whether the server saved the message. The same text sent
+    // again keeps its id, so the server refuses a second copy.
+    const sendKey = JSON.stringify([roomId, threadRootId, text.trim()]);
+    const retriedId = unconfirmedSend.current?.key === sendKey ? unconfirmedSend.current.messageId : null;
     const optimistic: Message & { roomId: string } = {
-      roomId, messageId: `msg_${crypto.randomUUID().replaceAll("-", "")}`,
+      roomId, messageId: retriedId ?? `msg_${crypto.randomUUID().replaceAll("-", "")}`,
       senderUserId: detail.currentUserId, senderActorId: `human:${detail.currentUserId}`,
       senderKind: "human", body: text.trim(), createdAt: Date.now(), threadRootId,
     };
@@ -1677,8 +1684,16 @@ function ScopedCollaborationView({
         `/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages`,
         request("POST", { body: text, messageId: optimistic.messageId,
           ...(threadRootId ? { threadRootMessageId: threadRootId } : {}) }),
-      ),
+      ).catch((cause: unknown) => {
+        const answered = cause instanceof CollaborationApiError;
+        const alreadySaved = answered ? Boolean(retriedId) && cause.status === 409
+          : Boolean(shownDetail.current?.messages.some((item) => item.messageId === optimistic.messageId));
+        if (alreadySaved) return { message: optimistic };
+        if (!answered) unconfirmedSend.current = { key: sendKey, messageId: optimistic.messageId };
+        throw cause;
+      }),
       reconcile: (result) => {
+        unconfirmedSend.current = null;
         if (selectedAttachment) {
           const form = new FormData();
           form.set("file", selectedAttachment);

@@ -151,6 +151,7 @@ class Team {
     if (!room?.members.has(ASHA)) return Response.json({ error: "Room not found." }, { status: 404 });
     if (!rest) return Response.json(this.detail(roomId));
     if (rest === "messages" && method === "POST") {
+      if (this.messages.some((item) => item.messageId === body?.messageId)) return Response.json({ error: "Duplicate collaboration id." }, { status: 409 });
       const row = this.commit(ASHA, roomId, String(body?.body).trim(), { messageId: String(body?.messageId), threadRootId: (body?.threadRootMessageId as string) ?? null });
       act(() => { this.refreshRoom(roomId); this.created(row); });
       const { seq: _seq, ...message } = row;
@@ -261,6 +262,27 @@ describe("two people in one room", () => {
     await settle();
     expect(team.sentBodies()).toEqual(["Only once"]);
     expect(within(log()).getAllByText("Only once")).toHaveLength(1);
+  });
+
+  it.each([[true, "arrives"], [false, "is lost too"]])("keeps one copy when the answer to a send is lost and the live echo %s %s", async (echo) => {
+    const { team } = await open();
+    const handler = vi.mocked(fetch).getMockImplementation()!;
+    let lose = true;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (!(lose && init?.method === "POST" && String(input).endsWith("/messages"))) return handler(input, init);
+      lose = false;
+      const body = JSON.parse(String(init.body)) as { body: string; messageId: string };
+      const row = team.commit(ASHA, LAUNCH, body.body, { messageId: body.messageId });
+      if (echo) act(() => team.created(row));
+      throw new TypeError("Failed to fetch");
+    });
+    say("Ship on Friday");
+    await settle();
+    expect(composer().value).toBe(echo ? "" : "Ship on Friday");
+    if (!echo) { fireEvent.click(send()); await settle(); }
+    expect(team.messages.filter((row) => row.body === "Ship on Friday")).toHaveLength(1);
+    expect(within(log()).getAllByText("Ship on Friday")).toHaveLength(1);
+    expect(composer().value).toBe("");
   });
 
   it("applies Ben's edit and delete to messages that arrived live", async () => {
