@@ -46,15 +46,12 @@ export async function attachMessageV2Metadata(
     threadRootMessageId?: string | null;
   },
 ): Promise<number> {
-  const { finalizeMessageV2, nextMessageSeq } = await import("./collaboration-v2-store.js");
-  const seq = await nextMessageSeq(env, scope, input.roomId);
-  await finalizeMessageV2(env, scope, input.messageId, {
+  const { finalizeMessageV2 } = await import("./collaboration-v2-store.js");
+  return finalizeMessageV2(env, scope, input.messageId, {
     roomId: input.roomId,
-    messageSeq: seq,
     threadRootMessageId: input.threadRootMessageId ?? input.replyToMessageId ?? null,
     messageKind: input.threadRootMessageId || input.replyToMessageId ? "text" : "text",
   });
-  return seq;
 }
 
 /**

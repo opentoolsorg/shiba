@@ -435,39 +435,27 @@ export async function setRoomArchived(
   return now;
 }
 
-export async function nextMessageSeq(
-  env: Pick<Env, "AGENT_AUDIT">,
-  scope: CollaborationScope,
-  roomId: string,
-): Promise<number> {
-  await ensureCollabV2Migrated(env);
-  const row = await env.AGENT_AUDIT.prepare(
-    "SELECT COALESCE(MAX(seq),0)+1 AS next FROM collaboration_messages WHERE tenant_id=? AND workspace_id=? AND room_id=?",
-  )
-    .bind(scope.tenantId, scope.workspaceId, roomId)
-    .first<{ next: number }>();
-  return Number(row?.next ?? 1);
-}
-
+/** Numbers the message inside the write, so messages saved at one moment never share a number. */
 export async function finalizeMessageV2(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
   messageId: string,
   input: {
     roomId: string;
-    messageSeq: number;
     threadRootMessageId?: string | null;
     messageKind?: string | null;
     alsoInChannel?: boolean;
   },
-): Promise<void> {
+): Promise<number> {
   await ensureCollabV2Migrated(env);
-  await env.AGENT_AUDIT.prepare(
-    `UPDATE collaboration_messages SET seq=?, thread_root_id=?, message_kind=COALESCE(?, message_kind), also_in_channel=?
-     WHERE tenant_id=? AND workspace_id=? AND message_id=? AND room_id=?`,
+  const row = await env.AGENT_AUDIT.prepare(
+    `UPDATE collaboration_messages SET seq=(SELECT COALESCE(MAX(m.seq),0)+1 FROM collaboration_messages m WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=?), thread_root_id=?, message_kind=COALESCE(?, message_kind), also_in_channel=?
+     WHERE tenant_id=? AND workspace_id=? AND message_id=? AND room_id=? RETURNING seq`,
   )
     .bind(
-      input.messageSeq,
+      scope.tenantId,
+      scope.workspaceId,
+      input.roomId,
       input.threadRootMessageId ?? null,
       input.messageKind ?? null,
       input.alsoInChannel ? 1 : 0,
@@ -476,7 +464,8 @@ export async function finalizeMessageV2(
       messageId,
       input.roomId,
     )
-    .run();
+    .first<{ seq: number }>();
+  return Number(row?.seq ?? 0);
 }
 
 const PRESENCE_FRESH_MS = 5 * 60 * 1000;

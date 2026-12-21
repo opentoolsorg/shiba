@@ -61,4 +61,25 @@ describe("read cursors and unread counts", () => {
     const reduced = await after!.json() as { rooms: Array<{ unreadCount: number }> };
     expect(reduced.rooms[0]?.unreadCount).toBe(1);
   });
+
+  it("counts every message when several are sent at the same moment", async () => {
+    const { database, sqlite } = customAgentD1();
+    const env = { AGENT_AUDIT: database } as unknown as Env;
+    await ensureCollaborationSchema(env);
+    applyCollabV2Migrations(sqlite);
+    const scope = { tenantId: COLLAB_TENANT_ID, workspaceId: COLLAB_WORKSPACE_ID, userId: authState.userId };
+    const room = await createCollaborationRoom(env, scope, { roomId: "room_burst", title: "Burst", visibility: "private", createdAt: 1 });
+    const sent = await Promise.all(Array.from({ length: 6 }, (_, index) => handleCollaboration(
+      new Request(`https://worker.test/api/collaboration/rooms/${room.roomId}/messages`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://worker.test" },
+        body: JSON.stringify({ body: `m${index}` }),
+      }),
+      env,
+    )));
+    expect(sent.map((response) => response?.status)).toEqual([201, 201, 201, 201, 201, 201]);
+    expect(sqlite.prepare("SELECT seq FROM collaboration_messages ORDER BY seq").all().map((row) => row.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+    const list = await handleCollaboration(new Request("https://worker.test/api/collaboration/rooms?kind=room"), env);
+    expect((await list!.json() as { rooms: Array<{ unreadCount: number }> }).rooms[0]?.unreadCount).toBe(6);
+  });
 });
