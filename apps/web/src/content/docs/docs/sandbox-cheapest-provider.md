@@ -1,49 +1,42 @@
 ---
-title: Choosing a sandbox provider (cost)
-description: Neutral cost-oriented guide for picking Cloudflare, docker-local, or ComputeSDK backends (prices as of 2026-10-19).
+title: Sandbox costs
+description: Compare what it costs to run Shiba tasks on Cloudflare or on your own computer, and see the hourly prices of other sandbox vendors.
 ---
 
-Shiba defaults to **native Cloudflare Containers** (`SHIBA_SANDBOX_PROVIDER=cloudflare`) because only that path enforces Worker-side egress without extra flags. When you self-host or experiment, you can trade cost and convenience against those security guarantees.
+This page helps you estimate the cost of the machine that runs a task. Model costs are separate. See [Costs](/docs/costs/).
 
-## Quick comparison (2026-10-19)
+## Short answer
 
-| Option | Typical $/hour (order of magnitude) | Edge egress enforced | Where it runs |
-| --- | --- | --- | --- |
-| **docker-local** | **$0** (your hardware) | No — requires `SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1` | Docker on your machine |
-| **Cloudflare Containers** (shiba default) | ~**$0.09–0.22**/h (instance size) | **Yes** | Your Cloudflare account — [Containers pricing](https://developers.cloudflare.com/containers/pricing/) |
-| **E2B** via ComputeSDK | ~**$0.166**/h | No | Node/Bun control plane + [E2B pricing](https://e2b.dev/pricing) |
-| **Modal** via ComputeSDK | ~**$0.238**/h | No | Node/Bun control plane + [Modal pricing](https://modal.com/pricing) |
+| You want to | Use | Machine cost |
+| --- | --- | --- |
+| Run real tasks in the cloud | Cloudflare, the default | About $0.09 to $0.22 an hour, by size |
+| Pay nothing for the cloud machine | [Your own paired computer](/docs/remote-access/) | Your own hardware |
 
-Re-check vendor pages before budgeting — this page is dated **2026-10-19** and does not track promotions.
+You pay Cloudflare directly. A smaller `INSTANCE_TYPE` costs less. The current image needs `standard-2` or larger.
 
-## When to use what
+Shiba does not run coding tasks or file tasks on other providers, even if they cost less. They cannot keep your keys out of the sandbox. [Sandbox providers](/docs/sandbox-providers/#why-only-cloudflare-runs-tasks) explains why.
 
-### Free local dev: `docker-local`
+## Prices of all providers
 
-```bash
-SHIBA_SANDBOX_PROVIDER=docker-local
-SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
-```
+These prices are from 2026-10-19. Check the vendor's page before you plan a budget.
 
-Best for: hacking on a laptop with Docker, no cloud spend. Not for production multi-tenant trust boundaries.
+| Provider | Price for one hour | Runs Shiba tasks |
+| --- | --- | --- |
+| Cloudflare Containers | About $0.09 to $0.22 ([prices](https://developers.cloudflare.com/containers/pricing/)) | Yes |
+| E2B, through ComputeSDK | About $0.166 ([prices](https://e2b.dev/pricing)) | No, adapter tests only |
+| Modal, through ComputeSDK | About $0.238 ([prices](https://modal.com/pricing)) | No, adapter tests only |
+| `docker-local` | $0 on your hardware | No, adapter tests only |
 
-### Production on your Cloudflare account: `cloudflare` (default)
+A Worker cannot load ComputeSDK. You also need a Node host for its runner, and that host can cost money.
 
-No extra sandbox env vars. You pay Cloudflare list price for container CPU/RAM; shiba keeps GitHub tokens and model keys out of the container via `SandboxOutbound`.
+## Lower the cost
 
-### Cheapest hosted sandboxes without Cloudflare Containers: `computesdk`
+- Give a task a clear end, so that it finishes sooner.
+- Cancel a run that you no longer need.
+- Set a [spending limit](/docs/costs/#set-a-spending-limit) in Shiba, and a budget alert with Cloudflare.
 
-ComputeSDK ([MIT](https://github.com/computesdk/computesdk), core pin **4.1.12**) exposes one API across many vendors. Shiba wires it as:
+## Related
 
-```bash
-SHIBA_SANDBOX_PROVIDER=computesdk
-SHIBA_SANDBOX_ALLOW_UNENFORCED_EGRESS=1
-SHIBA_COMPUTESDK_PROVIDER=e2b   # or modal, daytona, …
-E2B_API_KEY=...                 # provider-specific; see COMPUTESDK-MATRIX.md
-```
-
-**Important:** `computesdk` does **not** run inside the Cloudflare Worker bundle. It loads only on a **Node/Bun host** (local agent, self-hosted control plane). The Worker edge must stay on `cloudflare` unless you proxy sandbox ops to that host.
-
-Capability matrix and NOT VERIFIED cells: `packages/sandbox/adapters/COMPUTESDK-MATRIX.md`.
-
-See also [Sandbox providers](/docs/sandbox-providers/) and [Security](/docs/security/).
+- [Costs](/docs/costs/): model spend, limits and credits.
+- [Sandbox providers](/docs/sandbox-providers/): what each provider can do.
+- [Runtime costs and limits](/docs/runtime-limits/): time and size limits for a run.

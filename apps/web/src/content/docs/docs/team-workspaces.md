@@ -1,85 +1,126 @@
 ---
 title: Work with your team
-description: Keep personal and team work separate, share context deliberately, and grant employees only the access they need.
+description: Set up a team workspace, invite people, share app accounts safely, and give each AI employee only the access its job needs.
 ---
 
-A team workspace brings people, AI employee profiles, and shared work into one place. Membership, shared context, connected accounts, and permission to act are separate controls.
+A team workspace holds the people, AI employees and shared work of one team. Use this page to set one up and to decide who can reach what.
+
+Joining a workspace gives a person membership only. Rooms, app accounts, computers and approvals each have their own access.
 
 ## Choose the right workspace
 
-Use the workspace switcher before creating an employee, saving a skill, or starting team work. Personal records stay in your personal scope; team records belong to the selected workspace.
+Check the workspace switcher before you create an employee, save a skill or start team work. Your own records stay in **Personal workspace**. Team records belong to the team workspace you selected.
 
-When your account belongs to a team workspace, Shiba verifies your memberships and opens the remembered or first organization workspace instead of silently starting in the personal workspace. Choosing **Personal** is an explicit choice and is remembered for that browser, so private work remains available without hiding team workspaces.
+If you belong to a team, Shiba opens the last team workspace you used, or the first one in your list. If you choose **Personal workspace**, this browser remembers that choice.
 
-The [owner-private memory source library](/docs/context-and-memory/) is an exception to workspace-scoped records: changing the selected workspace does not turn those sources into team memory.
+Switching does not move anything. Your private conversations, skills and app accounts stay where they are. Your [private memory sources](/docs/context-and-memory/) also stay private, whichever workspace you select.
 
-Check the workspace name when something seems missing. Switching workspaces does not move private conversations, skills, or account credentials into the team.
+If something seems to be missing, check the workspace name first.
 
-## Invite people deliberately
+## Invite a person
 
-Use **Team** to manage the workspace and its members. The available invitation and management controls depend on your role. Workspace administration is separate from deployment administration; see [Permissions and roles](/docs/permissions/).
+Owners and admins can invite people. An owner can invite any role. An admin can invite members only.
 
-The **Invitations** badge counts pending invitations. Past outcomes remain visible in **Invitation activity**.
+1. Open **Settings → Team**, then select **Invitations**.
+2. Enter the person's email address and choose a role.
+3. Select **Create invitation link**.
+4. Copy the link and send it to that person. Shiba shows the link only in this session.
 
-Joining a workspace does not automatically grant the member every connected account, the operator's computer, or the operator's model credentials and billing. Execution and app access still need their own configured permissions.
+The link works for that exact email address and expires after 24 hours. The person signs in, verifies the email address and accepts. If your installation can send email, Shiba also tries to email the invitation.
 
-An invite-only account can open the shared employee roster after accepting an invitation. Workspace owners and admins can choose its primary employee.
-If that employee is archived or deleted, the picker and room router fall back to the earliest active employee the caller can chat with. If no eligible employee remains, the room router stays silent.
+The count on **Invitations** shows pending invitations. **Invitation activity** keeps the past ones, and you can revoke a pending invitation there.
+
+A new member does not get:
+
+- your app accounts, or your model accounts and their billing
+- your computer
+- every team room in the workspace
+
+A workspace admin does not manage the installation. See [Permissions and roles](/docs/permissions/).
+
+## Choose the primary employee
+
+The primary employee sorts messages in [team rooms](/docs/collaboration/) that do not name an employee. An owner or admin sets it on the **Employees** page, under **Primary employee**.
+
+If you do not choose one, Shiba uses the earliest saved employee. It does the same when your choice is archived or deleted. It only uses an employee that the sender may chat with.
 
 ## Share the context a task needs
 
-Use the collaboration-room controls to share work with the intended audience. Check who can read the room before adding notes or reviewing a saved task there.
+Share work in a team room that has the right people in it. Check the member list before you add a note or a file.
 
-Opening a saved task for review in a room presents its brief before use. Confirm the destination and contents. Using it creates an editable copy, not a move or a synchronized task; later setup edits do not update that copy. Sharing a brief does not start execution or grant access to the private sources behind it.
+When you use a saved team task in a room, Shiba shows the brief first. Check the room and the text, then select **Use saved task in this room**. This makes an editable copy. Later changes to the saved task do not reach the copy. The copy does not start work and does not open the private sources behind the task.
 
-An employee profile is a reusable role, not an automatic bridge between everyone's private conversations. Keep sensitive personal information out of shared instructions unless that audience should receive it.
+An employee's instructions can reach everyone who uses that employee. Do not put sensitive personal information in them.
 
-## Connect team-owned tools
+## Share an app account with the workspace
 
-A workspace app account has its own owner/admin setup and consent. It does not reuse a member's private account just because they joined the team.
+A workspace app account is separate from your own app accounts. An owner or admin connects it and gives consent. Shiba never copies a member's private account into the workspace.
 
-The MCP view follows the same workspace scope. Server registrations, catalog connections, tool review, and client principal listings carry the selected workspace to the Worker, which verifies membership again on every request. Members can read servers shared with the workspace; dashboard registration and changes need an owner or admin role. An API credential cannot use the browser workspace selector to change its organization.
+After that, give access to the exact member, employee and resources that the job needs. A connection, a grant and an approval are three different things. See [Connections and tools](/docs/connections/).
 
-Grant access to the specific member, employee, and resources needed for the job. A connection, a grant, and an action approval each serve a different purpose. See [Connections and tools](/docs/connections/).
+### Check that a shared account works
 
-An owner or admin can choose **Check connection** on a shared account. Shiba asks the connector service whether the account is still active and authorized. It runs no action in the app and changes nothing there. The card then shows **Connection works** or **Check failed**, how long ago the check ran, and the reason. Shiba probes the account as the manager who shared it, so any owner or admin gets the same answer. A pass holds for a day: after that the card asks you to check again. A pass also stops counting as soon as the integration service no longer reports the account as ready, and the card then shows a failed check. Reconnecting or disconnecting clears the result. If the manager who shared the account is no longer an owner or admin, the check reports that sharing is paused instead of passing. Checks are rate limited for each account and across the workspace. A check over the limit returns 429 and changes nothing. Members cannot run the check.
+An owner or admin can select **Check connection** on a shared account. Shiba asks the connector service if the account is still active and authorized. The check runs no action in the app and changes nothing there.
+
+| The card shows | What it means |
+| --- | --- |
+| **Connection works** | The last check passed, less than a day ago. |
+| **Check failed** | The check failed, or the connector service no longer reports the account as ready. The card gives the reason. |
+| Last pass is over a day old | Run the check again. |
+
+Reconnect or disconnect the account and the result is cleared. Checks have a rate limit, so wait if Shiba refuses one.
+
+Sharing pauses if the person who shared the account is no longer an owner or admin. Another owner or admin must then disconnect it and share it again.
+
+### Share an MCP server
+
+Members can see the MCP servers that are shared with the workspace. Only an owner or admin can add or change a server from the app. An API key works only for its own workspace and cannot switch to another one.
 
 ### Decide who can share
 
-In **Settings → Sharing**, owners and admins control **Members can share skills, MCP servers and connectors**. The setting is on by default. Members see the setting but cannot change it. When it is off, only owners and admins can share these items with the workspace:
+A workspace has a sharing rule named **Members can share skills, MCP servers and connectors**. It is on by default. When it is off, only owners and admins can share these items.
 
-- **Skills:** a member's request to move a skill to the workspace, or to create one at workspace scope, returns 403.
-- **MCP servers:** a member's new server is private by default. A member's request to create a workspace-visible server, or to change an existing server to workspace visibility, returns 403 `workspace_sharing_restricted`. A member can still make their own server private.
-- **Connectors:** a member's request to share an app account with the workspace returns 403 `workspace_sharing_restricted`.
+**The app cannot show this rule yet.** With a team workspace selected, the **Sharing** page in Settings asks for your personal workspace instead.
 
-Owners and admins are unaffected, and their new MCP servers stay workspace-visible by default. Turning the setting off does not unshare anything: items already shared with the workspace stay shared until their owner changes them. Sharing never moves credentials. A shared item keeps running on its owner's connection, and every use still needs its own grant and approval.
+Today the rule changes little. Even when it is on, a signed-in member cannot create workspace skills or add MCP servers. A member also cannot connect a workspace app account. For MCP servers, the rule also applies to a team API key without the admin scope. The API answers a refused request with 403.
 
-Today a member signed in to a team workspace cannot write instruction skills, register MCP servers, or consent to a workspace app account, so those actions need an owner or admin whether this setting is on or off. For MCP servers, the setting also applies to a team workspace API key without admin scope.
+If the rule is turned off, items that are already shared stay shared. Sharing never moves a password or key. Each use still needs its own grant and approval.
+
+## Let employees ask each other
+
+An employee can hand one question to another employee in the same workspace. The other employee answers in its own conversation. It gets only the tools that the first employee already has, never more. This never starts a repository task, a sandbox or a publication.
+
+This is on by default. To change it, open **Employees → Tool policy**, choose the employee and find **Ask other employees**:
+
+| Level | What happens |
+| --- | --- |
+| **Auto** (default) | The employee asks without a card for each question. |
+| **Ask** | You approve the exact colleague, task and context each time. |
+| **Off** | The employee cannot ask other employees. |
+
+In a team workspace, an employee can only ask employees that you may chat with. Team rooms work in a different way: a person sends each handoff there.
 
 ## Review work together
 
-Keep the brief, result, and follow-up decisions in the right thread or room. An authorized person still needs to approve the specific workspace run or external action when required.
+Keep the brief, the result and the decisions in one thread or room. A person must still approve each run and each action that needs approval.
 
-An employee's **Goals** section can carry team-owned outcome plans. A ready workspace-file goal can request execution directly: Shiba creates a dedicated shared room with only the requesting person and the exact pinned employee, then queues the room-handoff approval there. The room is not opened to the whole workspace automatically. Goal status is visible to authorized workspace viewers, while detailed output and shared deliverables stay behind room access. Team repository execution is not implemented yet. Read [Employee goals](/docs/employee-goals/) for the exact approval, retry, and review contract.
+An employee can also carry a team goal. For a goal that produces files, Shiba creates a dedicated shared room with only the requesting person and the chosen employee. The approval waits in that room. Everyone in the workspace can see the goal's status, but only room members see the output. A team goal cannot run a repository task yet. See [Employee goals](/docs/employee-goals/).
 
-Start with one employee and one reviewable task before expanding the workflow. Multiple profiles do not establish an unattended team or automatic handoffs between employees. Named employee-to-employee coordination is review-only and cannot currently be enabled for execution. Optional funded text sessions, personal execution, and shared computers are separate paths with their own limits; see [Product status](/docs/product-status/).
-
-Next: [Set up an AI employee](/docs/employees/), [reuse skills](/docs/skills/), or [understand approvals](/docs/approval-gates/).
+Start with one employee and one small task that you can review. Then add more.
 
 ## Send to a team chat from Shiba Desktop
 
-Shiba Desktop can send a message to a team workspace's group chat without opening the main window.
+The desktop app can post to a team room without opening the main window.
 
 1. Press **Ctrl+Shift+Space** (**⌘⇧Space** on macOS), or select **Quick Panel** in the tray or the **File** menu.
 2. Choose the team workspace and the group chat.
 3. Type your message, then press **Enter** or select **Send**.
 
-To dictate, press **Alt+Shift+D** (**⌥⇧D** on macOS) or select **Dictate**. The quick panel opens and records until you press the shortcut again or select **Stop**. Shiba then sends the recording to your Shiba server, which turns it into text with a Workers AI speech-to-text model, and puts the transcript in the message box. Edit the transcript before you send it.
+You can also dictate the message or add a screenshot. See [Desktop app](/docs/desktop/#send-a-message-with-the-quick-panel) for the shortcuts, the microphone and screen access, and where a recording goes.
 
-To add a screenshot, press **Alt+Shift+S** (**⌥⇧S** on macOS), select **Take Screenshot…**, or select **Screenshot** in the quick panel or in a group chat's message box. Then drag to select an area, select **Window…** to choose a window, or select **Whole screen**. Press **Esc** to cancel. The screenshot is attached to your message, and nothing is sent until you select **Send**.
+## Related
 
-Shiba records audio and captures the screen only when you use one of these controls. On macOS, the system asks once for microphone access and once for Screen Recording access. If you turned Screen Recording off, turn Shiba back on in **System Settings > Privacy & Security > Screen & System Audio Recording**, then quit and reopen Shiba.
-
-If another app already uses one of these shortcuts, the shortcut does not work in Shiba, but the tray and menu items still do.
-
-For installation, sign-in, pairing this computer, the tray, and local runs, see [Desktop app](/docs/desktop/).
+- [Team rooms and messages](/docs/collaboration/) to talk with people and employees in one place.
+- [Permissions and roles](/docs/permissions/) for what each role allows.
+- [Approvals and control](/docs/approval-gates/) for the decisions that stay with a person.
+- [Product status](/docs/product-status/) for team features that are off or not finished.

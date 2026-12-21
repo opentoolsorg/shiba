@@ -1,62 +1,104 @@
 ---
-title: Routines & reminders
-description: Schedule recurring reports, choose where they are posted, and let employees follow up later in a conversation.
+title: Routines and reminders
+description: Schedule a report that repeats, choose where Shiba posts it, and ask an employee to remind you later in the same conversation.
 ---
 
-Routines repeat a task on a schedule, such as a weekday summary of open support tickets or a report on the first of each month. Reminders are one-off follow-ups that an employee posts back into the same conversation later.
+A routine repeats a task on a schedule, such as a weekday summary of open support tickets. A reminder is one message that an employee posts later in the same conversation.
 
-Neither one skips approval. Every scheduled run still waits for a person to approve it, and a report is posted only after the approved run finishes.
+A routine never skips approval. Each scheduled run waits for a person to approve it. Shiba posts the report only after the approved run finishes.
+
+Open routines from your personal workspace. The app does not show them while a team workspace is selected.
 
 ## Create a report routine
 
-1. Open **Tasks** and choose **Routines**.
-2. Choose **New report routine** and describe what the report should cover.
-3. Pick a cadence. **Weekdays** at 09:00, **Weekly** on Monday at 09:00, and **Monthly** on day 1 cover the common report schedules; **Custom cron** accepts any five-field expression that runs at most every five minutes.
-4. Set the time zone and, optionally, the AI employee whose instructions the routine should use.
-5. Optionally add places to post the report (see below), then choose **Create routine**.
+1. Open **Work** and choose **Routines**.
+2. Choose **New report routine**.
+3. Enter a name and describe what the report must cover.
+4. Choose a **Cadence**: **Daily**, **Weekdays**, **Weekly**, **Monthly** or **Custom cron**.
+5. Set the time and the time zone.
+6. Optional: choose the employee whose instructions the routine uses.
+7. Optional: add places to post the report.
+8. Choose **Create routine**.
 
-You can also turn a finished task into a routine with **Repeat this…** on that task.
+**Custom cron** takes a five-field expression that runs at most once every five minutes. A monthly routine skips a month that does not have the chosen date.
 
-Use the switch on a routine to pause or resume it. A paused routine requests nothing until you turn it back on.
+By default, a routine skips a run while the previous one still waits for approval. Clear **Skip while the previous run is waiting for approval** to change that.
+
+### Repeat a task you already ran
+
+Open a completed task and choose **Repeat this…**. The composer has the same button for a task that you are writing.
+
+### Pause a routine
+
+Use the switch on the routine. A paused routine asks for nothing until you turn it on again. A pause does not cancel a request that already waits for approval, or a run in progress.
+
+## Run only when a web page changes
+
+Enter a public HTTPS address in **Watch URL** when you create the routine. Shiba reads the page at each scheduled time.
+
+- The first read is only a baseline and asks for nothing.
+- After that, Shiba asks for a run only when the page changes.
+- If nothing changed or the read failed, the routine shows the reason as **Last skip**.
+
+The page must be 16 KB or smaller, and must open without a sign-in or a redirect. Do not put a password or token in the address.
 
 ## Choose where the report goes
 
-The report always appears in the routine's history under **Routines**. With **Edit delivery** you can also post it to up to five of these places:
+The routine's history always keeps the report. Choose **Edit delivery** to also post it to up to five places:
 
-- **Slack channel or DM** — a channel you are a member of, or your own direct message with Shiba. Shiba does not post a report to a channel shared with another organization.
-- **Teams conversation** — a conversation where Shiba already replies, in a workspace you belong to.
-- **Email** — your own address, or the address of a member of the routine's team workspace.
+| Place | What you enter | What you can choose |
+| --- | --- | --- |
+| Slack channel or DM | The channel ID, for example `C0123ABCD` | A channel you are in, or your own direct message with Shiba |
+| Teams conversation | The conversation key, which starts with `teams:` | A conversation where Shiba already replies, in a workspace you belong to |
+| Email | An email address | Your own address. For a routine in a team workspace, also a member's address |
 
-Shiba checks these places against your own access when you save them, and checks again before each report is sent. If your access has changed, that report is not sent and the routine's delivery list says why. Each report is posted once per run, even if delivery is retried.
+Shiba does not post to a Slack channel that you share with another organization.
 
-Posting outside Shiba must be turned on for the deployment. Ask your administrator if adding a Slack, Teams or email destination is refused.
+Shiba checks your access when you save, and again before each report. If your access has changed, it does not send the report. The routine shows **Not sent** and the reason. Shiba posts each report at most once to each place.
 
-## Try a routine without sending it
+A posted report holds up to 3,500 characters. Shiba posts nothing when the run fails, or when the employee has no update to give.
 
-Choose **Start test run** on a routine to run it once. A test run still needs approval, refuses and records every write, and never posts its report to Slack, Teams or email. Use it to check what the report will say before the schedule starts.
+Your administrator must turn on posting outside Shiba. Ask them if Shiba refuses a Slack, Teams or email place.
 
-## Ask for a reminder in a conversation
+## Test a routine first
 
-In a dashboard thread, Slack, Teams, Discord or Telegram conversation, ask an employee to follow up later — for example, "remind us on Friday at 10:00 to check whether the invoice was paid" or "nudge me tomorrow if nobody has answered". The employee schedules a reminder in that same conversation.
+1. Choose **Start test run** on the routine.
+2. Open **Approvals** and approve the test run.
+3. Read the result under **Test runs**.
 
-- A reminder can be set from one minute to one year ahead.
-- A conversation can hold up to 15 scheduled reminders at a time.
-- **Only if nobody replied** posts the reminder only when nobody wrote in the conversation after it was set.
-- Reminders are posted within about five minutes of their time, using the same reply rules as the employee's progress messages in that channel.
+The test run does the task once and refuses every write: repository changes, pull requests and connector writes. Shiba lists each refused write, so you see what the routine tried to do. A test run posts no report outside Shiba and does not change the schedule. You can test a paused routine.
 
-A reminder is a message only. It does not start work, request approval or grant access.
+## Ask for a reminder
 
-**Upcoming reminders** under **Routines** lists the scheduled reminders in your workspace. Choose **Cancel** to remove one before it is posted. Employees can also list and cancel the reminders in the conversation they are working in.
+Ask an employee in a dashboard thread, or in Slack, Teams, Discord or Telegram. For example:
 
-Reminders must be turned on for the deployment. If an employee says it cannot schedule one, ask your administrator.
+- "Remind us on Friday at 10:00 to check whether the invoice was paid."
+- "Remind me tomorrow, but only if nobody has answered."
+
+The employee sets the reminder in that conversation. A reminder is only a message. It does not start work, ask for approval or give access.
+
+- You can set a reminder from one minute to one year ahead.
+- One conversation can hold 15 scheduled reminders.
+- Shiba posts a reminder within about five minutes of its time.
+- With "only if nobody has answered", Shiba posts only when nobody wrote after you set the reminder. If Shiba cannot tell, it does not post.
+
+To cancel one, open **Work → Routines** and choose **Cancel** under **Upcoming reminders**. You can also ask the employee to cancel it.
+
+If an employee cannot set a reminder, ask your administrator to turn reminders on.
 
 ## For administrators
 
 Both features are off by default.
 
-| Setting | Turns on |
+| Setting | What it turns on |
 | --- | --- |
-| `SHIBA_ROUTINE_DELIVERY=1` | Posting routine reports to Slack, Teams and email. Reports in **Routines** work without it. |
-| `SHIBA_CONVERSATION_REMINDERS=1` | The reminder tools for employees, the reminder list and reminder delivery on the cron tick. |
+| `SHIBA_ROUTINE_DELIVERY=1` | Reports posted to Slack, Teams and email. Reports inside Shiba work without it. |
+| `SHIBA_CONVERSATION_REMINDERS=1` | Reminders: the employee tools, the list and the delivery. |
 
-Email delivery uses the deployment's outbound email binding. Teams delivery needs Microsoft Teams to be connected.
+Reports by email need the deployment's outbound email binding. Reports to Teams need a connected Microsoft Teams.
+
+## Related
+
+- [Automations](/docs/automations/): start work from a recipe, a GitHub event or a Slack message.
+- [Approvals](/docs/approval-gates/): what to check before you approve a run.
+- [Automation reference](/docs/automation-reference/): schedules, webhooks and limits for developers.

@@ -1,48 +1,82 @@
 ---
 title: Team rooms and messages
-description: Talk with your team in channels, direct messages and rooms, then edit or delete what you posted.
+description: Talk with your team and your AI employees in channels, direct messages and rooms, ask for work, and edit or delete what you posted.
 ---
 
-Collaboration is the team's shared conversation space. It holds channels, direct messages (DMs), and rooms, and it only exists inside a team workspace. In a personal workspace, **Collaboration** is not listed and the page says "Team chat lives in a team workspace".
+Team rooms are where people and AI employees talk in one place. Use them to discuss work, share context and ask an employee for a result.
 
-Open **Chats**, then choose **Collaboration**. The left rail has four tabs: **Channels**, **DMs**, **Rooms**, and **Saved**. Each tab shows its unread count.
+You need a team workspace. In your personal workspace the page says "Team chat lives in a team workspace".
+
+## Open a conversation
+
+Open **Chats**, then choose **Collaboration**. The list on the left has four tabs:
+
+- **Channels**, **DMs** and **Rooms** hold conversations. Each shows a count of unread messages.
+- **Saved** holds the messages that you saved.
+
+To start a room, open **Rooms**, type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+
+To message one person, open **People** in a room that you share, then select **Message** next to their name.
+
+You can archive a conversation to clear your own list. Other members still see it.
 
 ## Post a message
 
-Select a conversation, type in the message box, and select **Send**. A message can hold up to 5000 characters and one attachment. Mention a person or an employee with `@` to open the mention list.
+Select a conversation, type your message and select **Send**. A message holds up to 5,000 characters and one file of up to 20 MiB. A file needs some text with it.
 
-Posting a message is a conversation, not a task. Sending one does not start an employee run, and any work an employee does still needs its own approval.
+Everyone in the room can read what you post, so check the member list first. To reply in a thread, select **Open thread** on a message, then use the same message box.
 
-## Conversations and threads
+Type `@` to mention a person or an employee. A person you mention gets a notification.
 
-Each conversation has a details panel with its members, shared notes, and linked integrations. Select **Open thread** on a message to read the replies in a side pane; reply from the same composer with the thread open.
+## Ask an employee for work
 
-A room can be **private** or **shared**. Check the member list before you post, because everything you post is visible to every member of the room.
+A message never starts a run by itself. What happens next depends on the message:
+
+| Your message | What the employee does |
+| --- | --- |
+| Names an employee in the room with `@` | It posts "acknowledged" and opens a task thread. Nothing runs before approval. |
+| Replies in a thread that an employee owns | That employee acknowledges the reply. |
+| Names no employee | The [primary employee](/docs/team-workspaces/#choose-the-primary-employee) can hand it to a colleague or ask who should take it. It must be in the room. |
+
+A mention records the request. To get an approval that you can read and decide, use the form:
+
+1. Select **Request employee work** at the top of the conversation.
+2. Give the task a name, then describe what you want.
+3. Choose where the work happens and which employee gets it.
+4. Select **Request / create handoff**.
+5. Read the approval that appears below the form. Work starts only after you approve it.
+
+To share earlier messages, tick **Include in next handoff** on up to 12 of them. You can also add up to eight shared notes from the **Context** tab. The task, messages, notes and employee profile must fit in 4,000 characters together. Shiba refuses a longer request and does not shorten it.
+
+The employee must be in the room first. It does not bring its private conversations or memory.
 
 ## Edit or delete your message
 
-Only the message's author can change it. There is no time limit and no moderator override: a workspace owner or admin cannot edit or delete someone else's message.
+Only the author can change a message. There is no time limit. A workspace owner or admin cannot edit or delete another person's message.
 
 | Action | Where | What happens |
 | --- | --- | --- |
-| **Edit** | The message's action row, or **More actions for your message** on a narrow screen | Opens the text box with **Save edit** and **Cancel edit**. Esc cancels. |
-| **Delete** | The same places | Asks "Delete this message?" and then replaces it for everyone. |
+| **Edit** | Below your message, or **More actions for your message** on a narrow screen | Opens the text with **Save edit** and **Cancel edit**. Esc also cancels. |
+| **Delete** | The same places | Asks "Delete this message?", then removes the text and its file for everyone. |
 
-An edited message keeps a plain **(edited)** marker, and the marker shows the edit date on hover. Deleting is final. The message stays in place as **This message was deleted.** and its attachment is withdrawn; there is no undo.
+On a touch screen, you can also hold your finger on the message for half a second.
 
-You can also open the message menu by holding your finger on the message for half a second on a touch screen. Saving an edit with no change does nothing.
+An edited message shows **(edited)**. Point at it to see the date. Search and mention notifications then use the new text.
 
-Editing your message updates what search shows for it and the preview in a mention notification. Deleting removes both.
+**You cannot undo a delete.** The message stays in place as "This message was deleted."
 
-## Linked channels and handoffs
+You can edit plain text only. Cards, results and handoffs cannot be edited or deleted. Messages in an employee chat and comments on a Work task also stay as you posted them.
 
-Messages that arrive from a linked Slack or Teams channel are marked **Mirrored from Slack** or **Mirrored from Teams**. Edit or delete those in Slack or Teams; the room refuses the change here. When a room is linked for sync, an edit or delete of your own message is also sent to the linked channel.
+If you edit or delete a message that is part of a handoff, that handoff can no longer start. Make a new handoff and approve it again.
 
-If a message is part of a handoff's shared context and you edit or delete it, the saved handoff can no longer use that message. The handoff then asks for a new handoff and approval.
+## Use a room with Slack or Teams
 
-These controls do not exist elsewhere in the dashboard. Employee chats, and comments on a Work task, cannot be edited or deleted after you post them.
+A message that came from a linked Slack or Teams channel says **Mirrored from Slack** or **Mirrored from Teams**. Edit or delete it in Slack or Teams, not in Shiba.
+
+When a room is linked for sync, an edit or delete of your own message also goes to the linked channel.
 
 ## Related
 
-- [Work with your team](/docs/team-workspaces/) for membership, roles, and what a room shares.
-- [Approvals and control](/docs/approval-gates/) for the approval that a room handoff still needs.
+- [Work with your team](/docs/team-workspaces/) to invite people and choose the primary employee.
+- [Approvals and control](/docs/approval-gates/) for what an approval covers.
+- [Slack](/docs/slack/) to ask for work from Slack.

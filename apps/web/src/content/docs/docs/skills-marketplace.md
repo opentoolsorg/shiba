@@ -1,45 +1,51 @@
 ---
 title: Skills marketplace
-description: Browse, review, install, update, upload and export skill bundles without giving them any access.
+description: Find ready-made skills, read them before you install, keep them up to date, and add or share your own as SKILL.md files.
 ---
 
-The skills marketplace is where you find ready-made [skills](/docs/skills/) and add your own. A **bundle** is one or more skills, each a `SKILL.md` document, plus a name, summary, author, version, the integrations it expects, and risk notes.
+The skills marketplace is where you find ready-made [skills](/docs/skills/) and add your own. Skills come in bundles of one or more. Each bundle names its author, the apps it expects and the risks.
 
-Bundles are instructions only. Installing one never connects an app, grants a tool, or starts work. Every installed skill waits for an owner or admin to activate it, and a run that uses it still needs its own approval.
+A bundle holds instructions only. When you install one, Shiba does not connect an app, give a tool or start work. Each skill must be activated before a run can use it, and each run needs its own approval.
 
 ## Find a bundle
 
-Open **Marketplace** and choose **Skills**. Search by name, skill, author or tag, and filter by source, tag, or what is already installed.
+Open **Marketplace** and choose **Skills**. Search by name, skill, author or tag. You can filter by source, by tag, or by **Installed only**.
 
-Bundles come from two places:
-
-- **Built in**: the reviewed skills that ship with Shiba, alone and in small packs such as the engineering review pack.
-- **Remote catalog**: an optional catalog your operator configures. It is off by default.
+| Source | What it is |
+| --- | --- |
+| **Built in** | Skills that ship with Shiba, alone and in small packs. |
+| **Remote catalog** | An optional catalog that the person who runs Shiba sets up. It is off by default. |
 
 ## Read it, then install it
 
-Choose **View contents** to read every instruction in the bundle, its expected integrations and its risk notes. Tick **I have read these instructions**, then choose **Install for review**.
+1. In a team workspace, choose **Team workspace** or **Personal** first. Only an owner or admin can install for the team. Members can read every bundle.
+2. Choose **View contents**. Read every instruction, the expected apps and the risk notes.
+3. Tick **I have read these instructions**, and choose **Install for review**.
+4. Open **Skills → Run-attached skills**. Each new skill has the status `review`.
+5. Choose **Activate reviewed version** for each skill that you want to use.
 
-In a team workspace, choose **Team workspace** or **Personal** first. Installing into a team workspace needs an owner or admin role; members can read every bundle but cannot install.
+In a team workspace, the person who installs a bundle must also activate its skills. Another admin cannot activate them.
 
-The install pins the bundle's checksum. If the bundle changed after you opened it, the install is refused and you are asked to review the current contents.
-
-Each installed skill appears in **Skills** with the status `review`. An owner or admin then chooses **Activate reviewed version** for each skill. Until then no run can use it.
+If the bundle changed after you opened it, Shiba refuses the install. Read the new contents and try again.
 
 ## Update or remove a bundle
 
-When a newer version is available, the card shows **Update available**. Choose **Review update** to see a line-by-line diff from your installed copy, then **Save update for review**. The previously active version stays in use until the new version is activated again.
+When a newer version exists, the bundle shows **Update available**.
 
-**Remove** disables every skill the bundle installed.
+1. Choose **Review update** to see each changed line.
+2. Choose **Save update for review**.
+3. Activate the new version in **Skills**. The old version stays in use until then. If the update drops a skill, Shiba disables that skill at once.
+
+**Remove** disables every skill that the bundle installed.
 
 ## Add your own skill
 
-Under **Add your own skill**, either:
+Under **Add your own skill**, do one of these:
 
-- upload a folder as a `.zip`: one folder per skill, each with a `SKILL.md`, and an optional `bundle.json` with `id`, `name`, `summary`, `author`, `version`, `tags`, `requiredIntegrations` and `riskNotes`; or
-- paste a single `SKILL.md`.
+- Upload a `.zip` file. Put each skill in its own folder with a `SKILL.md` file.
+- Paste one `SKILL.md`, then choose **Preview pasted skill**.
 
-A `SKILL.md` may start with frontmatter:
+A `SKILL.md` can start with a name and a description:
 
 ```markdown
 ---
@@ -50,15 +56,31 @@ description: Draft release notes from merged changes for review
 Read the merged pull requests in the requested range...
 ```
 
-You see the parsed contents before anything is installed, and the upload goes through the same review and activation path.
+Every skill needs a name. If the file has no `name`, Shiba uses its first `#` heading.
 
-Uploads are limited to 512 KB compressed, 40 files, 64 KB per file, 1 MB in total, and 10 skills. Every file must be text. Only `SKILL.md` instructions are kept; other text files, such as scripts or notes, are listed and dropped, and nothing in an upload is ever run.
+A `.zip` file can also hold a `bundle.json` file with any of these fields: `id`, `name`, `summary`, `author`, `version`, `tags`, `requiredIntegrations` and `riskNotes`. Write the version as three numbers, such as `1.0.0`.
+
+You see the contents before you install them. Then the bundle follows the same review steps as any other.
+
+| Limit | Value |
+| --- | --- |
+| Size of the `.zip` file | 512 KB |
+| Files in it | 40 |
+| Size of one file | 64 KB |
+| Size of all files together, unzipped | 1 MB |
+| Skills in one bundle | 10 |
+| Length of one `SKILL.md` | 20,000 characters |
+| Instructions in one skill | 16,000 characters |
+
+Every file must be text. Shiba keeps only the `SKILL.md` instructions. It lists other files, such as scripts, and drops them. It never runs anything from an upload.
+
+> **Note.** A run has a much smaller limit than an upload. The task and its attached skills can have at most 4,000 characters together. Keep a skill short if you want to attach it to a run.
 
 ## Share a bundle
 
-Choose **Export zip** on a bundle to download it in the same layout uploads accept. For an installed bundle the export contains your current versions. Publishing to a shared catalog is not supported; share the file yourself.
+Open a bundle and choose **Export zip**. You can upload that file again in another workspace. For an installed bundle, the file holds your current versions. Shiba cannot publish to a shared catalog, so send the file yourself.
 
-## For operators: a remote catalog
+## For hosts: add a remote catalog
 
 Set both variables on the Worker:
 
@@ -67,7 +89,7 @@ SHIBA_SKILLS_MARKETPLACE=1
 SHIBA_SKILLS_CATALOG_URL=https://skills.example.com/catalog.json
 ```
 
-The URL must be public `https`. The Worker refuses private and loopback hosts and redirects, reads at most 512 KB and 100 bundles, and treats the response as untrusted data. The index looks like this:
+The address must be a public `https` address on the standard port. Shiba refuses private addresses and redirects. It reads at most 512 KB, and refuses a catalog with more than 100 bundles. The file looks like this:
 
 ```json
 {
@@ -89,4 +111,16 @@ The URL must be public `https`. The Worker refuses private and loopback hosts an
 }
 ```
 
-`sha256` is the lowercase hex SHA-256 of the UTF-8 text `JSON.stringify({ id, version, skills: skills.map(({ slug, skillMd }) => ({ slug, skillMd })) })`. A bundle whose checksum does not match, or that fails validation, is refused and listed as refused in the dashboard. Built-in bundles and uploads work whether or not the remote catalog is on.
+`sha256` is a checksum in lowercase hex. Calculate the SHA-256 of this text in UTF-8:
+
+```js
+JSON.stringify({ id, version, skills: skills.map(({ slug, skillMd }) => ({ slug, skillMd })) })
+```
+
+Shiba refuses a bundle with an error or a wrong checksum, and names it in the dashboard. Built-in bundles and uploads work without a remote catalog.
+
+## Related
+
+- [Skills](/docs/skills/)
+- [Permissions and roles](/docs/permissions/)
+- [Configuration](/docs/configuration/)

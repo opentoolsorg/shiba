@@ -1,80 +1,92 @@
 ---
 title: Contributing
-description: Local verification, documentation contracts, and contribution boundaries.
+description: Set up the repository, run the checks that a pull request needs, and change the docs or a pinned tool without breaking a release.
 sidebar:
   order: 12
 ---
 
-Start with the [product contract](https://github.com/opentoolsorg/shiba/blob/main/docs/product/ai-employees.md) and
-`spec/HOMEPAGE-PLAN.md` for the dashboard and documentation scope.
-Describe a proposed change separately from behavior already implemented.
+This page is for people who want to change Shiba's code or docs. Read [`CONTRIBUTING.md`](https://github.com/opentoolsorg/shiba/blob/main/CONTRIBUTING.md) first. It has the full rules for pull requests, labels and evidence.
 
-## Verify locally
+Before you plan a change, read the [product contract](https://github.com/opentoolsorg/shiba/blob/main/docs/product/ai-employees.md) and the [security model](https://github.com/opentoolsorg/shiba/blob/main/docs/architecture/security-model.md). Two rules matter most: no credentials in containers, and a person approves before work runs.
 
-Use the Node and pnpm versions declared in `package.json`:
-Node 22.23.4 or newer and pnpm 12 or newer.
-Run these commands from the repository root:
+## Check your change
+
+You need Node 22.23.4 or newer and pnpm 12 or newer. From the repository root, run:
 
 ```sh
 pnpm install
 pnpm typecheck
 pnpm lint
+pnpm lint:imports
 pnpm test
-pnpm docs:check
 pnpm build
+pnpm test:built
+pnpm check:ci
+pnpm env:load && pnpm env:scan
+```
+
+While you work, run only the checks that fit your change. Run all of them before you merge work on the runtime, deployment, credentials, approvals or releases.
+
+If you change Worker bindings, settings or secrets, also run:
+
+```sh
+pnpm check:deploy
 node scripts/check-dev-vars-example.ts
 npx wrangler deploy --dry-run --config apps/backend/wrangler.jsonc
 ```
 
-The script definitions live in `package.json`. Tests using fakes do not
-establish live provider or container behavior. Report the actual outcome of
-each command, including environmental failures or checks not run.
-A dry run is not a deployment. See [Local development](/docs/local-development/).
+The dry run does not deploy. Many tests use fakes, so a pass does not prove that a real provider or container works. In the pull request, say which checks you ran, which failed and what you did not test.
 
-## Documentation changes
+## Change the docs
 
-Edit pages under `apps/web/src/content/docs/`. Keep `title` and `description`
-frontmatter, descriptive headings, and links using the `/docs/` base.
-Starlight supplies navigation and search; avoid duplicating its interface.
-Source: `apps/web/astro.config.ts`.
+1. Edit the pages in `apps/web/src/content/docs/docs/`.
+2. Run `pnpm docs:dev` to see them, and `pnpm docs:check` to check them.
+3. If you add a page, add it to the sidebar in `apps/web/astro.config.ts`.
+4. Run `pnpm build`. It also checks the links.
 
-Write technical claims from `apps/backend/src/`, `apps/backend/wrangler.jsonc`, `apps/backend/Dockerfile`, and installed configuration rather than copying README assumptions. Cite relevant source files or symbols. When source and the product contract differ, label **Current behavior (as implemented)** and **Product target** explicitly. Distinguish implementation, unit tests (often fake-backed), local end-to-end exercises, and successful cloud-live evidence; cite the dated `docs/verification/verification.md` entry. Its 2026-09-24 summary has no cloud end-to-end run. The 2026-09-19 local OpenCode run ended with a 401 provider response, not successful inference.
+Follow these rules:
 
-The combined build builds the dashboard and documentation, merges
-`apps/frontend/dist/client` then `apps/web/dist` into `public/` (the second
-copy wins on name collisions), and verifies the assembled site.
-Source: root `package.json`, `apps/frontend/vite.config.ts`, and `scripts/assemble-public.ts`.
+- Keep `title` and `description` at the top of each page. Links to other pages start with `/docs/`.
+- Take each fact from the code: `apps/backend/src/`, `apps/backend/wrangler.jsonc` and `apps/backend/Dockerfile`. Do not copy it from a README.
+- If a feature is planned, say so. Do not describe it as if it works today.
+- Say what kind of evidence you have. A unit test, a local run and a live cloud run are three different things. Dated records are in [`docs/verification/verification.md`](https://github.com/opentoolsorg/shiba/blob/main/docs/verification/verification.md).
 
-## Review and publication
+## Open a pull request
 
-Never include secrets or private run transcripts in docs, test fixtures,
-screenshots, or an issue. Review generated code and run its repository's
-checks independently. See [Security](/docs/security/).
+- Describe changes that a user can see under `## [Unreleased]` in `CHANGELOG.md`.
+- Never include a secret, a private run or a customer's data in code, tests, docs, screenshots or issues.
+- Review generated code before you send it.
+- Checks do not run by themselves on a new pull request. A maintainer adds a label to start them.
 
-Deployment, pushing commits, and opening pull requests are external actions;
-local verification does not authorize them. State what was tested without
-claiming live acceptance from a static build.
-The project declares AGPL-3.0-only in `package.json` and `LICENSE`.
+Shiba uses the AGPL-3.0-only license. When you send a pull request, you agree that your work has the same license.
 
-## Release hygiene
+## Change a pinned tool
 
-These versions are pinned because they couple to runtime behavior. Bumping any
-of them requires re-running the live acceptance checklist (T10).
+Shiba pins these versions because the code depends on how each tool behaves. After you change one, run a real task with it, not only the unit tests.
 
-| Package | Version | Why it matters |
-|---|---|---|
-| `opencode-ai` | `1.18.34` | Pinned in `Dockerfile`; event parsing depends on the CLI stream format. |
-| `@cloudflare/sandbox` | `0.12.9` | Must match the base image tag in `Dockerfile`; verify the SDK egress behavior and credential boundary rather than asserting an absolute isolation guarantee. |
-| `@anthropic-ai/claude-code` | `2.1.284` | Pinned image CLI; unit-tested config/argv/parser does not establish live API execution. 2.1.284 is where the `sonnet` alias starts resolving to Sonnet 5.5. |
-| `@openai/codex` | `0.157.1` | Pinned image CLI; unit-tested config/argv/parser does not establish live API execution. |
-| `@agentclientprotocol/claude-agent-acp` | `0.86.0` | Pinned ACP adapter for `claude-acp`; driver protocol (session/new, set_model, prompt) depends on it. |
-| `@agentclientprotocol/codex-acp` | `2.1.1` | Pinned ACP adapter for `codex-acp`; same driver-protocol dependency. |
-| `@google/gemini-cli` | `0.62.0` | Pinned image CLI; the `gemini-acp` lane spawns `gemini --acp`, build-probed via `--help`. |
-| `@xai-official/grok` | `1.0.41` | Pinned image CLI; `grok` lane runs headless `--single` + streaming-json against `api.x.ai`. |
-| `@earendil-works/pi-coding-agent` | `1.3.0` | Pinned image CLI; `pi` lane runs `--mode json` with provider-specific AI Gateway egress. |
-| `cursor-agent` | `2026.10.01-e373342` | Checksum-pinned tarball (`downloads.cursor.com/lab/…`); `dist-package/` layout needs its sibling `.node` files. |
-| `agy_acp_server` | `1.1.1` | Antigravity ACP server zip (`dl.google.com/agy-extensions`); auth + subscription lanes spawn it. |
-| `procoder` | `3.6.0` | Pinned image CLI. |
-| `CODING_MODEL` | `google/gemini-3.5-flash-lite` | Default only; model identifiers can change availability. `assertLiveCodingModel` rejects known retired IDs on requests. |
+| Package | Version | What depends on it |
+| --- | --- | --- |
+| `opencode-ai` | `1.18.34` | Shiba reads its output format. |
+| `@anthropic-ai/claude-code` | `2.1.284` | Shiba reads its output format. |
+| `@openai/codex` | `0.157.1` | Shiba reads its output format. |
+| `@xai-official/grok` | `1.0.41` | Shiba reads its output format. |
+| `@earendil-works/pi-coding-agent` | `1.3.0` | Shiba reads its output format. |
+| `@agentclientprotocol/claude-agent-acp` | `0.86.0` | The ACP driver for `claude-acp`. |
+| `@agentclientprotocol/codex-acp` | `2.1.1` | The ACP driver for `codex-acp`. |
+| `@google/gemini-cli` | `0.62.0` | The `gemini-acp` agent starts it with `--acp`. |
+| `cursor-agent` | `2026.10.01-e373342` | A download that the build checks by checksum. |
+| `agy_acp_server` | `1.1.1` | The Antigravity server. |
+| `procoder` | `3.6.0` | Code checks inside the sandbox. |
+| `@cloudflare/sandbox` | `1.0.3` | The Worker package. The Dockerfile copies `sandbox-shim` from the `1.0.3` image. |
+| `cloudflare/sandbox` base image | `0.12.9-opencode` | The image that the sandbox starts from. |
 
-All harnesses are present in current source and image configuration; only OpenCode has a dated local end-to-end exercise, and no cloud end-to-end run is recorded. Keep this distinction current when updating documentation.
+The tool versions are in `apps/backend/Dockerfile`. The Worker package version is in `apps/backend/package.json`. If you change a coding agent's version, also change it in `apps/backend/src/harness/catalog.ts`.
+
+The default model `google/gemini-3.5-flash-lite` can also change. Providers retire models, and Shiba refuses some retired names.
+
+## Related
+
+- [Local development](/docs/local-development/): run Shiba on your machine.
+- [Architecture](/docs/architecture/): how the parts fit together.
+- [Security](/docs/security/): the limits that your change must keep.
+- [Readiness](/docs/readiness/): what has been tested.

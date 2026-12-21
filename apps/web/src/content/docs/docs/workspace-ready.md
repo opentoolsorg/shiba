@@ -1,40 +1,79 @@
 ---
-title: Getting a workspace ready
-description: The setup cards you may see, what each one needs, and where to set it.
+title: Get a workspace ready
+description: Learn what each setup card in Shiba means, which setting is missing, and where to add it so that employees can start work and use tools.
 ---
 
-Shiba shows a setup card instead of failing after you submit. Each card names what is missing. Values are never shown; set them in your deployment's secret store (Cloudflare secrets or your server's environment). Check the current state at `GET /api/setup/status`.
+Shiba shows a setup card when something is missing. Use this page to find what the card needs and where to set it. Some steps are for you. Others are for the person who hosts Shiba.
+
+Shiba names the missing setting but never shows its value.
+
+| Card or notice | Who fixes it |
+| --- | --- |
+| [Connect a model](#connect-chatgpt-or-claude-to-run-tasks) | You, or the host |
+| [Connect your Slack workspace](#set-up-slack) | The host |
+| [Needs setup](#tools-that-need-setup) on a tool | The host |
 
 ## Connect ChatGPT or Claude to run tasks
 
-Shown above the task composer, in the first-run wizard and in Needs you. Send is disabled until the workspace has one of:
+Employees need a model. Until you have one, Chat shows **Connect a model to send messages** and you cannot send. First-run setup and **Work** show **Connect ChatGPT or Claude to run tasks**.
 
-- a personal provider linked in Settings → Providers (ChatGPT or Claude sign-in, or your own API key),
-- a ready model connection, or
-- `AI_GATEWAY_TOKEN` on the deployment.
+You need one of these:
 
-`modelRoute` in `/api/setup/status` reports `ready`, which route is used (`personal-provider`, `connection` or `gateway`), and a `fix` link when nothing is set.
+- **Your own account or key.** Open **Settings → Providers**. Sign in with ChatGPT or Claude if your installation offers it, or add an API key.
+- **A model connection.** The host can add one that is ready to use.
+- **A gateway token.** The host can set `AI_GATEWAY_TOKEN`.
+
+For the choices and their terms, see [Model authentication modes](/docs/model-auth/).
 
 ## Set up Slack
 
-Shown in Settings and in the Slack installations panel when Slack is not installed.
+Settings shows this card until Slack has its values. These steps are for the host.
 
-1. Create a Slack app from `slack-app-manifest.yaml`.
-2. Add `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` as secrets. `SLACK_APPROVERS` and `SLACK_CHANNEL_REPOS` are covered in [Slack setup](/docs/slack-setup/).
-3. Install the app in your Slack workspace.
+1. Create a Slack app from `slack-app-manifest.yaml`. Replace the example host name with yours first.
+2. Install the app in your Slack workspace.
+3. Add `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` from that app to your secret store.
+4. Set `SLACK_APPROVERS` to the Slack user IDs that may approve work. An empty list allows nobody.
+5. Invite the app to a channel and send a test message.
 
-The token and signing secret must come from the real installed Slack app. Setup status reports local value presence only, not live Slack access. Workspace-owner installs through the panel also need the operator-side Slack OAuth settings described in [Slack setup](/docs/slack-setup/).
-
-`channels.slack` and `channels.email` in `/api/setup/status` use `localConfiguration` for deployment-local pieces and `missingPieces` for absent settings or registry requirements. `liveConnection` for Slack and `liveDelivery` for email are `unverified`: Slack access needs a real Slack app test, and email delivery additionally needs external Cloudflare Email Routing. Neither field is a live-delivery claim.
+A saved value does not prove that Slack works. Only a test message does. The full steps, and the settings that let a workspace owner install Slack, are in [Slack setup](/docs/slack-setup/).
 
 ## Tools that need setup
 
-The employee tool policy view lists these tools with a "Needs setup" chip when the key or binding is missing (`toolSetup` in `/api/setup/status`):
+Open **Tool policy**. A tool with a **Needs setup** label has a missing key or binding:
 
-| Tool | Needs |
+| Tool | What it needs |
 | --- | --- |
-| Web search | `WEB_SEARCH_API_KEY` (and optionally `WEB_SEARCH_PROVIDER`: `tavily`, `exa` or `brave`) |
-| Image generation | the `AI` Workers AI binding and `FILES` or `ARTIFACTS` output storage binding |
-| Browser | the `BROWSER` Browser Rendering binding |
+| Web search | `WEB_SEARCH_API_KEY`. Set `WEB_SEARCH_PROVIDER` to `tavily`, `exa` or `brave`. The default is `tavily`. |
+| Image generation | The `AI` binding, and the `FILES` or `ARTIFACTS` storage binding |
+| Browser | The `BROWSER` binding |
+| Knowledge search | The `AGENT_AUDIT` database. Without the `AI` and `MEMORY_VECTORS` bindings, it searches by keyword only. |
 
-On Cloudflare, set secrets with `wrangler secret put NAME` and bindings in your Worker config. On any other server, set API keys in your server's secret store or environment; Workers AI, output storage and browser bindings need runtime service adapters rather than string environment values.
+**Ready** means that the value or binding exists. It does not mean that a test passed. An employee also needs [permission to use the tool](/docs/permissions/).
+
+## Where to set the values
+
+- **On Cloudflare:** set a secret with `npx wrangler secret put NAME`. Set bindings in your Worker config, then deploy.
+- **On another server:** set keys in your secret store or environment. Workers AI, storage and browser bindings need an adapter. A text value is not enough.
+
+Never put a secret in the repository or in a chat message.
+
+## Check the setup by API
+
+`GET /api/setup/status` returns the same information. It shows the names of settings, never the values.
+
+| Field | What it tells you |
+| --- | --- |
+| `modelRoute.ready` | If you can start a task now |
+| `modelRoute.via` | The model source in use: `personal-provider`, `connection` or `gateway` |
+| `modelRoute.fix` | Where to go when no model is ready |
+| `toolSetup` | The state of each tool in the table above |
+| `channels.slack`, `channels.email` | `localConfiguration` shows if the settings are there. `missingPieces` lists the ones that are not. |
+
+`liveConnection` for Slack and `liveDelivery` for email are always `unverified`. Shiba does not test them here. To test Slack, send a message. To test email, set up Cloudflare Email Routing and send an email.
+
+## Related
+
+- [Onboarding and setup](/docs/onboarding/): go through the first setup.
+- [Give your first task](/docs/getting-started/): start work when a model is ready.
+- [Configuration](/docs/configuration/): see every setting.
+- [Self-hosting](/docs/self-hosting/): deploy Shiba on Cloudflare.

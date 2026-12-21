@@ -1,48 +1,62 @@
 ---
 title: Give your first task
-description: Ask an AI employee for a useful draft, approve the work, and review the result.
+description: Ask an AI employee for one useful draft, approve the work before it runs, and check the file that comes back. No GitHub repository needed.
 ---
 
-In a personal workspace, the setup reminder, **Get started** checklist, and account menu count the same required first-run steps. The checklist lists additional workspace tools separately.
+This guide takes you from a short brief to a file that you can check. The example is a launch brief. The same steps work for a research summary, a checklist or a product specification.
 
-Start with one small outcome you can check. This guide uses a launch brief, but the same approach works for a research summary, checklist, or product specification.
+You need a Shiba workspace that is set up and running. If you do not have one, ask the person who manages it, or see [Self-hosting](/docs/self-hosting/).
+
+New to the workspace? Open the account menu and select **Get started** for the guided setup.
 
 ## 1. Choose an employee
 
-Sign in to your Shiba workspace. Open **Agents**, choose an employee, and select **Launch bot** to start a thread with its saved instructions. You can also start a thread directly.
+1. Sign in and open **Employees**.
+2. Select **Chat** on the employee you want. A thread opens with its saved instructions.
 
-An AI employee is a saved role and set of instructions. Some controls still use the word “bot.” If you need to create one, follow [AI employees](/docs/employees/).
+If the list is empty, select **Hire employee**. [AI employees](/docs/employees/) explains the form.
 
-Need a workspace first? Ask the person who manages your installation or follow [Self-hosting](/docs/self-hosting/).
+## 2. Write a clear brief
 
-## 2. Choose a place for the output
+Say what result you want, who it is for, and what the limits are. For example:
 
-In **Work** mode, choose **Artifact workspace** as the work target. Give it a name, such as “Product launch.” This creates files without requiring a GitHub repository.
+> Draft a one-page launch brief for solo developers. Use the product notes below. Separate facts from assumptions, and suggest three announcement options. Save the draft in out/launch-brief.md. Do not publish or send anything.
 
-For a simple cloud task, you can leave **Output files** blank and ask the employee to save its drafts in the output folder. Shiba collects the final files as an artifact download. If you select a local computer, list the output files you want returned and check that the computer is connected.
+Add your product notes to the message. Ask the employee to tell you what is missing, not to invent it.
 
-Working on existing code instead? Choose **Repository task**, select the GitHub repository and branch, and leave **Create pull request** off for your first task.
+**Warning:** Never put passwords, API keys or account tokens in a brief.
 
-## 3. Give a clear brief
+## 3. Choose a place for the output
 
-Tell the employee the outcome, audience, useful context, and limits. For example:
+1. Select **Turn into task**. Nothing runs yet.
+2. In **Work target**, choose **Artifact workspace**. It makes files without a GitHub repository.
+3. Give the workspace a name, such as "Product launch".
+4. Leave **Output files** empty for a simple cloud task. Shiba collects the files in `out/` as one download.
 
-> Draft a one-page launch brief for solo developers. Use the product notes below, separate facts from assumptions, and suggest three announcement options. Save the draft in out/launch-brief.md. Don't publish or send anything.
+If the task runs on your own computer, list the files you want in **Output files**. Also check that the computer is connected.
 
-Add your product notes to the request. Ask the employee to flag missing information rather than invent it. Never include passwords, API keys, or account tokens in a brief.
+For work on existing code, choose **Repository task**, then the repository and branch. Leave **Create pull request** off for your first task.
 
 ## 4. Approve the request
 
-Read the approval card. Check the task, work target, model connection, output files, and any requested publication.
+Send the task, then read the approval card. Check the task, the work target, the model, the output files and any publishing choice.
 
-Approve it if it matches your intent. Otherwise, reject it and revise the brief. Creating an employee or sending a message does not approve a workspace run.
+- If it is right, select **Approve**. The work starts.
+- If it is not, select **Reject**, change the brief, and send it again. You cannot undo a rejection.
+
+A message or a new employee never approves a task run.
 
 ## 5. Review the result
 
-Open the returned files or artifact download. Check the facts, missing information, and any reported tests. A completed task still needs your review.
+Open the returned files or the download. Check the facts, the missing information and any tests the employee reports. A completed task still needs your review.
 
-Ask for a specific revision in the same thread. If you requested a pull request, review the separate publication approval after the changes are ready; approving the initial run does not publish them.
+To change something, ask for a specific revision in the same thread. A named file also has a card where you can save a review and approve a revision. See [Files and revisions](/docs/artifacts/).
 
-For named files, you can save a review and create a separate revision approval from the file card. See [Files and revisions](/docs/artifacts/) for the exact steps and output limits.
+A pull request needs a separate publication approval after the changes are ready. Your first approval does not publish them.
 
-Next: [Work with your employees](/docs/employees/), [understand results](/docs/dashboard/), or [connect useful tools](/docs/connections/).
+## Related
+
+- [AI employees](/docs/employees/): change a role or make a new employee.
+- [Threads and results](/docs/dashboard/): follow the work and find what it made.
+- [Approvals](/docs/approval-gates/): see what each approval allows.
+- [Connections](/docs/connections/): give an employee the apps its job needs.

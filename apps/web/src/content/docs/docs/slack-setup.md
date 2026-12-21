@@ -1,88 +1,189 @@
 ---
 title: Slack setup
-description: Install the Shiba Slack app, choose approvers, and connect channels to repositories.
+description: Install the Shiba app in your Slack workspace, choose who can approve work, and connect each channel to its own repository.
 ---
 
-This guide is for your installation administrator. For commands and task review, see [Slack](/docs/slack/).
+This guide is for the person who runs Shiba. For everyday use, see [Slack](/docs/slack/).
 
-## Create the app
+## What you get
 
-In the [Slack app dashboard](https://api.slack.com/apps), create an app from the repository's `slack-app-manifest.yaml`. Replace the `YOUR-WORKER.workers.dev` hostname with your deployed Shiba hostname before importing it, then install the app in your workspace.
+- People ask for work by mentioning the bot, sending it a direct message or using `/shiba`.
+- Approval cards, progress and results appear in the same conversation.
+- Only the people you list can approve.
+- Finished files can be attached to the thread.
 
-The manifest registers `/shiba`, subscribes to mentions and direct messages, and enables the message scopes Shiba uses. Reinstall the app after changing its scopes.
+## What you need
 
-Keep `chat:write`, `chat:write.customize` and `reactions:write` among the bot scopes. Shiba uses `reactions:write` to acknowledge short thank-you replies with a check mark instead of another approval card. Existing installations need administrator review and reauthorization for the added scope.
+- Permission to install an app in your Slack workspace.
+- A copy of the Shiba repository, for the app manifest.
+- Access to your deployment's secrets. See [Configuration](/docs/configuration/).
+- GitHub access that can open pull requests. Repository tasks from Slack ask for one. See [GitHub setup](/docs/github-setup/).
+- A connected model. See [Model authentication](/docs/model-auth/).
 
-### Attach result files
+<span id="configure-access"></span>
 
-`files:write` lets an approved run attach its named deliverables, and a Slack image request attach its image, to the conversation that asked. The manifest includes it. Without it Shiba still posts replies and the dashboard link in the same thread, says once that files need an administrator, and attempts no upload.
+| Setting | Needed | What it is for |
+| --- | --- | --- |
+| `SLACK_SIGNING_SECRET` | Yes | Checks that requests come from Slack |
+| `SLACK_BOT_TOKEN` | Yes | Posts replies and cards. Without it, a mention starts nothing. |
+| `SLACK_APPROVERS` | Yes | Slack user IDs that can approve, separated by commas. Empty means nobody. |
+| `SLACK_CHANNEL_REPOS` | No | A JSON map from channel ID to a GitHub address, such as `{"C0123456789":"https://github.com/owner/repo"}` |
+| `SLACK_AGENT_HARNESS` | No | The agent for Slack tasks. If it is not set, Shiba uses `AGENT_HARNESS`, then `claude-code`. |
 
-To grant it:
+The Alchemy deployment does not pass `SLACK_AGENT_HARNESS` to the Worker in this version. Use `AGENT_HARNESS` there.
 
-1. In the Slack app, open **OAuth & Permissions** and add `files:write` under **Bot Token Scopes** — or re-import the updated manifest. Keep only the scopes you intend to grant.
-2. Choose **Reinstall to Workspace** and approve the new scope list as a workspace admin.
-3. For the bot-token connection, replace `SLACK_BOT_TOKEN` with the token Slack shows after that reinstall. Shiba reads the granted scopes from Slack, so an old token keeps posting text and stops attempting attachments.
+## Steps
 
-Workspace-owner installations upgrade through **Settings → Integrations → Slack**: select `files:write`, prepare a new authorization request, and have a verified workspace owner review the scopes and activate the returned installation. Selecting the scope is not approval; nothing changes until that review finishes.
+### 1. Create the app
 
-Files stay available in Shiba while the scope is missing, and nothing is silently retried later. Ask again after the reinstall to receive them in the conversation.
+1. Copy `slack-app-manifest.yaml` from the repository.
+2. In your copy, replace each `YOUR-WORKER.workers.dev` with your Shiba address.
+3. In the [Slack app dashboard](https://api.slack.com/apps), create an app from that manifest.
+4. Install the app in your workspace.
 
-### Review replies to shared channels
+The manifest sets these addresses for you:
 
-A channel shared outside your workspace through Slack Connect carries every reply into another organization. Shiba does not post there directly: it sends the exact reply to one authorized approver as a Slack DM, and only that approver's click sends it. Drafts expire after an hour, and repeated Slack deliveries of the same event never create a second draft or a second post.
-
-The manifest now includes four scopes this needs:
-
-- `channels:read` and `groups:read` read whether a public or private channel is shared externally.
-- `users:read` confirms an approver is a live member of this workspace, not a member of the other organization.
-- `im:write` opens the reviewer's DM and checks it is a separate conversation.
-
-Without them Shiba cannot classify the channel and posts nothing there; it tells an approver in their DM which scopes to add. The reviewer is the first user in `SLACK_APPROVERS` who is a current member of the workspace. Approval cards for shared channels, such as a task or publication approval, also go to that DM rather than the channel, and they are separate from the reply draft's send button. Files are never attached to a shared channel; they stay in Shiba with their dashboard link.
-
-## Configure delivery
-
-| Slack setting | Shiba endpoint |
+| Slack setting | Path on your Shiba address |
 | --- | --- |
 | Slash command request URL | `/api/slack/command` |
 | Event subscriptions | `/api/slack/events` |
 | Interactivity | `/api/slack/interact` |
 
-Use HTTPS URLs on your Shiba hostname. The event subscription includes `app_mention` and `message.im`. Slack request signatures and timestamps are checked by the Worker.
+It subscribes to mentions, direct messages, and messages in the channels that the bot has joined.
 
-## Configure access
+### 2. Save the settings
 
-Set these values through your deployment's configuration source:
+1. Copy the signing secret and the bot token from the Slack app.
+2. Save them with the approver list in your deployment. Never put them in a URL or a Slack message.
+3. If a login service protects your Shiba address, let the three paths above through. Shiba checks Slack's signature itself.
+4. Deploy. With Alchemy, keep the values in the root `.env`. A secret set apart with Wrangler does not become part of that setup.
+5. If Slack says that the events address is not verified, open **Event Subscriptions** and try it again.
 
-- `SLACK_BOT_TOKEN`: the installed bot token, needed to reply to mentions and messages.
-- `SLACK_SIGNING_SECRET`: the app's signing secret.
-- `SLACK_APPROVERS`: comma-separated Slack user IDs allowed to approve or reject tasks. An empty list allows nobody.
-- `SLACK_CHANNEL_REPOS` (optional): a JSON map from channel ID to an HTTPS GitHub repository URL.
-- `SLACK_AGENT_HARNESS` (optional): the agent used for Slack tasks; otherwise Shiba uses `AGENT_HARNESS`, then `claude-code`.
+### 3. Add the bot to a channel
 
-Keep secrets in your deployment's secret configuration, not in URLs or channel messages. If you use Alchemy, maintain its environment source rather than relying on secrets written separately through Wrangler. See [Configuration](/docs/configuration/).
+Invite the bot to each channel where your team wants to use it.
 
-`/api/setup/status` and the Integrations matrix report only whether these local values are present. They do not validate them with Slack. The lane requires credentials from a real installed Slack app; placeholder text, an old token for another app, or a signing secret alone is not a live connection. Use the test below to verify live behavior.
+Shiba picks the repository in this order: an address in the message, an address earlier in the thread, then the channel map. If it finds none, it asks. The `/shiba` command does not use the channel map, so always include an address there.
 
-## Check the connection
+## Check that it works
 
-For the operator-provisioned bot, invite it to a test channel and mention it with a small task. Verify that an approval card appears in the same thread, an unlisted user cannot approve it, and rejecting it starts no work. Then approve a fresh request and look for the result in its originating thread. Use a repository URL for repository work, or `workspace:slack-check` for a repo-free test.
+First run the check script from the repository root. It posts no message and starts no work:
 
-Test `/shiba workspace:slack-check <task>` separately. The approval card and, on a single-workspace deployment with private reply storage configured (`ATTACHMENTS`), the final text are private to the requester in that channel. Approve your own test command with an account on the approver list. Use a channel mention instead when another approver needs to see the card.
+```sh
+node scripts/check-slack-setup.ts \
+  --manifest path/to/your-manifest.yaml \
+  --operator-env .env \
+  --base-url https://your-shiba.example.com \
+  --check-install
+```
 
-Repository selection uses the supplied URL or thread context, then the channel mapping. If no repository can be resolved, Shiba asks for one. A missing bot token prevents mention replies and starts no run.
+Then try a real request:
 
-Confirm model access and GitHub publishing separately. Use [Readiness](/docs/readiness/) for the deployment checks.
+1. Mention the bot in a test channel with a small task. Add a repository address, or `workspace:slack-check` for a task with no repository.
+2. Check that the approval card appears in the same thread.
+3. Ask someone who is not on the list to press **Approve**. Shiba must refuse.
+4. Press **Reject**. No work should start.
+5. Send a new request, approve it and read the result in the thread.
+6. Run `/shiba workspace:slack-check <task>`. Only you can see this card, so you must be an approver yourself.
 
-## Workspace-owner installations
+The final text of a `/shiba` task is private to you too. It needs the `ATTACHMENTS` storage. Use a mention when another person must approve.
 
-The Slack installations panel uses a separate OAuth flow. Setting only `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` does not enable that panel. Its operator prerequisites are:
+The setup status in Shiba shows only that the values are saved. It does not show that Slack can reach Shiba.
 
-- `SLACK_INSTALLATIONS_ENABLED=true`, `SLACK_OAUTH_APP_ID` and `SLACK_OAUTH_CLIENT_ID` for the Slack app.
-- `SLACK_SIGNING_SECRET` and `SLACK_OAUTH_REDIRECT_URI`, an HTTPS URL on your deployment ending in `/api/slack/installations/callback` with no query string.
-- `SLACK_INSTALLATION_KEYRING`, a Worker secret containing JSON with `activeKeyId` and a `keys` map of one to three short key IDs to 32-byte hexadecimal encryption keys.
-- `SLACK_OAUTH_PKCE_ENABLED=true` only after the administrator has enabled PKCE for the Slack app. This app setting requires Slack support to undo.
-- `SLACK_OAUTH_QUERY_REDACTION_VERIFIED=true` only after the operator has configured and verified query-string redaction in invocation and access logs. The OAuth callback includes temporary authorization data in its query.
+## If it fails
 
-In the Slack app configuration, register the exact callback URL and subscribe to `app_uninstalled` and `tokens_revoked` at the Events API endpoint so Shiba can invalidate a disconnected installation.
+| What you see | What to do |
+| --- | --- |
+| Slack does not accept the events address | Deploy the signing secret first. Then check that no login page blocks the path. |
+| `401`, `Invalid Slack signature` | The signing secret belongs to another app or is old. |
+| The bot does not answer a mention | Set `SLACK_BOT_TOKEN` and invite the bot to the channel. |
+| An approver cannot approve | Add their Slack user ID to `SLACK_APPROVERS`. A name or an email does not work. |
+| `Failed to queue the task` | Read the reason. It often means that GitHub publishing is not set up. |
+| Files do not arrive | See [Attach result files](#attach-result-files). |
+| Nothing arrives in a shared channel | See [Review replies to shared channels](#review-replies-to-shared-channels). |
+| `This Slack installation is unavailable` | See the warning in [Let workspace owners install the app](#let-workspace-owners-install-the-app). |
 
-Keep secrets in Cloudflare secrets or your server's secret store. The panel requires a verified native workspace owner to review bot scopes, install the app, and separately review and activate the returned installation. If you cancel in Slack, the existing installation is unchanged. To disconnect locally, review and choose **Disable in Shiba**; this doesn't uninstall the Slack app. To reconnect, review the scopes, prepare a fresh authorization, then activate the new pending revision. The panel does not grant employee execution or provider access and is not a way to provision the operator bot above. See [Getting a workspace ready](/docs/workspace-ready/) for the other setup cards.
+## Change the app's permissions
+
+After you add a scope, reinstall the app in Slack. Then copy the new bot token to `SLACK_BOT_TOKEN` and deploy.
+
+Keep `chat:write`, `chat:write.customize` and `reactions:write`. With `reactions:write`, Shiba answers a short "thanks" with a check mark and not with a new request.
+
+### Attach result files
+
+With `files:write`, Shiba attaches the files of an approved task to the thread that asked. The same scope lets it attach a requested image. The manifest includes this scope.
+
+Without it, Shiba still posts text and a link. It says once that an administrator must add the scope.
+
+To add it to an older app:
+
+1. In the Slack app, open **OAuth & Permissions**. Add `files:write` under **Bot Token Scopes**.
+2. Choose **Reinstall to Workspace** and approve the scopes as a workspace admin.
+3. Replace `SLACK_BOT_TOKEN` with the new token and deploy.
+
+Shiba does not send missed files later. They stay in Shiba. Ask again to get them in Slack.
+
+### Review replies to shared channels
+
+A channel shared through Slack Connect shows every reply to another organization. Shiba does not post there on its own.
+
+1. Shiba sends the exact reply to one approver as a direct message.
+2. That person presses **Send to external channel**. Only their press sends it.
+3. After one hour the draft expires.
+
+The reviewer is the first person in `SLACK_APPROVERS` who is a current member of your workspace. Approval cards for the shared channel go to the same direct message. Shiba never attaches files to a shared channel.
+
+These scopes are in the manifest:
+
+| Scope | Why Shiba needs it |
+| --- | --- |
+| `channels:read`, `groups:read` | To see if a public or private channel is shared outside |
+| `users:read` | To check that the reviewer is in your workspace |
+| `im:write` | To open the direct message |
+
+If Shiba cannot tell whether a channel is shared, it posts nothing there. It tells the reviewer which scopes to add.
+
+## Let workspace owners install the app
+
+This is a separate setup. It lets the owner of a team workspace install the app from Shiba. An app installed this way cannot start tasks from Slack yet. Most teams should use the bot token above.
+
+**Warning:** `SLACK_INSTALLATIONS_ENABLED=true` changes how all Slack requests are handled. The bot from the steps above stops working unless you also set these:
+
+- `SLACK_LEGACY_MODE_ENABLED=true`
+- `SLACK_LEGACY_TEAM_ID`: the Slack workspace that uses the bot token
+- `SLACK_LEGACY_APP_ID`: the same app ID as `SLACK_OAUTH_APP_ID`
+
+Do not install the app from Shiba in that same Slack workspace. After that, the bot token no longer works there, even if you disable the installation.
+
+### Settings for the operator
+
+| Setting | Value |
+| --- | --- |
+| `SLACK_INSTALLATIONS_ENABLED` | `true` |
+| `SLACK_OAUTH_APP_ID`, `SLACK_OAUTH_CLIENT_ID` | From the Slack app |
+| `SLACK_SIGNING_SECRET` | From the Slack app |
+| `SLACK_OAUTH_REDIRECT_URI` | An HTTPS address that ends in `/api/slack/installations/callback`, with nothing after it |
+| `SLACK_INSTALLATION_KEYRING` | A secret in JSON with `activeKeyId` and `keys`. `keys` maps one to three short key IDs to 64-character hexadecimal keys. |
+| `SLACK_OAUTH_PKCE_ENABLED` | `true`, only after you turn on PKCE for the Slack app. Only Slack support can undo that. |
+| `SLACK_OAUTH_QUERY_REDACTION_VERIFIED` | `true`, only after you check that your logs hide query strings. The callback address holds temporary sign-in data. |
+
+In the Slack app, add the exact callback address. Also subscribe to `app_uninstalled` and `tokens_revoked`, so that Shiba stops using a removed app.
+
+### Install as the owner
+
+1. Sign in to Shiba as a workspace owner with a verified email, and select the team workspace.
+2. Open **Extensions**, then choose **Manage Slack installations**.
+3. Select the permissions, confirm that you reviewed them, and choose **Prepare Slack authorization**.
+4. Choose **Open Slack authorization** within ten minutes and allow the app in Slack.
+5. Back in Shiba, review the new installation and choose **Activate reviewed installation**.
+
+If you cancel in Slack, the current installation does not change. To add a permission such as `files:write` later, do the same steps again.
+
+To stop, choose **Disable in Shiba**. This does not remove the app from Slack.
+
+## Related
+
+- [Slack](/docs/slack/): how your team asks for work and approves it
+- [Approvals](/docs/approval-gates/): what an approval allows
+- [Getting a workspace ready](/docs/workspace-ready/): the other setup cards
+- [Readiness](/docs/readiness/): checks before your whole team starts

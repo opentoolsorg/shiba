@@ -1,69 +1,80 @@
 ---
 title: Settings
-description: Find every account, workspace and deployment setting, and know which ones change state and which only report it.
+description: Find each account, workspace and installation setting in Shiba, and see which pages you can change and which only show a status.
 ---
 
-Settings collects account controls, workspace controls, and read-only deployment status in one page. Open it from the account menu at the bottom of the icon rail, or press `Alt+7`.
+Use Settings to manage your account and your workspace, and to check how Shiba is set up. Open it from the account menu at the bottom of the icon rail.
 
-The Settings panel on the left has a search box and two lists. The **Settings directory** jumps to nearby areas of the dashboard: Integrations, Mailbox, Activity, Analytics, Providers, MCP, and Remote Access. The groups below it hold the settings themselves.
+In a browser, you can also press `Alt+Shift+7` on Windows and Linux, or `Control+7` on a Mac.
 
-Many pages are read-only on purpose. A status page reports what the deployment proves; changing that value belongs to whoever runs Shiba. Settings never grant approval, and a saved preference does not widen what an employee may do.
+The search box at the top of the list finds a setting by name. The **Settings directory** opens nearby areas: Integrations, Mailbox, Activity, Analytics, Providers, MCP and Remote Access.
+
+Some pages only show a status. The person who runs Shiba changes those values where Shiba is hosted. A setting never approves an action or gives an employee more access.
+
+## Which pages work in a team workspace
+
+In a team workspace, only these pages work: **Overview**, the pages under [Workspace](#workspace), and **Team**. For every other page, switch to your personal workspace in the workspace switcher.
 
 ## Settings
 
-| Page | What it does |
+| Page | What you can do |
 | --- | --- |
-| **Overview** | Category cards that link to accounts, repositories, providers, connected apps, connections, employee access, and the workspace. |
-| **Repositories** | Save the repositories you work against, for suggestions only. The list is stored in this browser for the signed-in account and does not connect GitHub. |
-| **Environments** | Read-only. Each row is a boolean the deployment reports for gateway access, Slack, automations, and mailbox. |
-| **Slack** | Read-only readiness for Slack credentials, approvers, and repository routing, with links to manage employees, rooms, and approvals. |
-| **Slack import** | Import one Slack channel's history into a collaboration room. Needs Slack configured for the workspace. |
-| **Models** | Read-only deployment status, plus per-role model pins that a dashboard override can save. |
-| **Sandbox** | The sandbox provider the deployment selects, in the order Task, Agent, Organization, Deployment. |
+| **Overview** | Open the main settings areas from one page. |
+| **Repositories** | Save repositories that the task composer suggests. This list stays in your browser and does not connect GitHub. |
+| **Environments** | Read-only. See whether the model gateway, sign-in, Slack, automations and mailbox are set up. |
+| **Slack** | Read-only. See whether Slack credentials, approvers and repository routing are set up. |
+| **Slack import** | Copy the history of one Slack channel into a room. Slack must be set up first. |
+| **Models** | Choose the model for each kind of work. The page also shows the values that the installation sets. |
+| **Sandbox** | Choose the default sandbox provider, which is the service that runs approved work. A choice on the task or the employee comes first, then this page, then the installation. |
 
 ## Workspace
 
-These pages read the workspace you selected in the workspace switcher.
+These pages use the workspace that you selected in the workspace switcher.
 
-| Page | What it does |
+| Page | What you can do |
 | --- | --- |
-| **Workspace** | Your role in the personal workspace, and the team workspaces you belong to. Owners and admins also set [workspace behaviour and brand](/docs/workspace-behaviour/) here, and you can export or wipe your own memory. |
-| **Members** | Members, roles, and pending invitations. Only owners and admins see the invitation list. |
-| **Connections** | App accounts you own and app accounts shared with the workspace, with their reported state. |
-| **Billing** | Credit balance, spend, and top-up history. |
-| **Usage** | Runs, tokens, and reported cost for up to the last 14 days, with spending limits. |
-| **Integrations** | Read-only readiness of the connector service, and whether GitHub publishing is configured. |
+| **Workspace** | See your role and your team workspaces. Set the [behaviour and brand](/docs/workspace-behaviour/) as an owner or admin. [Export or wipe your own memory](/docs/context-and-memory/#export-or-wipe-your-memory). |
+| **Members** | Read-only. See the members and roles of a team workspace. Only owners and admins see pending invitations. |
+| **Connections** | Read-only. See your app accounts, or the accounts shared with the team, and their state. |
+| **Billing** | Read-only. See the credit balance, the spend and the top-ups. |
+| **Usage** | Read-only. See the spend by person, employee, thread, automation and model. Your personal workspace also shows your spending limits, and the runs, tokens and cost of recent days. |
+| **Integrations** | Read-only. See whether app connections and GitHub publishing are set up. |
+
+To add credits or change a spending limit, see [Costs](/docs/costs/).
 
 ## Features
 
-| Page | What it does |
+| Page | What you can do |
 | --- | --- |
-| **Automations** | Read-only. Whether automations are enabled, and the emergency stop state. |
-| **Mailbox** | Read-only. Mailbox address, outbound binding, and delivery health. |
-| **Notifications** | Mentions, thread replies, and employee approvals, saved as you toggle them, plus browser push. Also your [check-in](/docs/check-ins/) times and, for owners and admins, the weekly digest and its time-saved estimate. The page states that preferences do not grant approval. |
+| **Automations** | Read-only. See whether automations are on or stopped. |
+| **Mailbox** | Read-only. See the mailbox setup and delivery health. |
+| **Notifications** | Choose alerts for mentions, thread replies and employee approvals, and turn on browser push. You can also set your [check-in](/docs/check-ins/) times. If you mute an alert, the approval still waits for you. |
 
 ## Deployment
 
-**Deployment** is read-only. It shows the serving host, the dashboard package, and which experimental features the deployment enables. Each flag is named with the environment variable that controls it, so you can pass that name to whoever runs Shiba.
+**Deployment** is read-only. It shows the address and version of the dashboard. It also lists optional features and emergency stops, with the name of each setting. It does not show which of them are on, so ask the person who runs Shiba.
 
 ## Account and access
 
-| Page | What it does |
+| Page | What you can do |
 | --- | --- |
-| **Account** | Your identity and sign-in method. On the built-in dashboard login you can change your display name and password, revoke active sessions, and sign out. On Cloudflare Access or an open deployment, account controls live with that provider. |
-| **API keys** | Mint bearer keys for the `/api/v1` API. A key is shown once at creation. Revoke a key and it stops working; keys are not restored. |
-| **Webhooks** | Add an HTTPS endpoint that receives `run.completed`, and check deliveries. The signing secret is shown once. |
-| **Connected apps** | External MCP clients you authorized through OAuth, with a revoke control. |
-| **Appearance** | Theme: Dark, Light, or System. The choice is stored in this browser. |
+| **Account** | See who you are signed in as. With the built-in sign-in, you can change your display name and password, end active sessions, and sign out. With Cloudflare Access, manage your account there. |
+| **API keys** | Create keys for the `/api/v1` API. Shiba shows a key only once, so save it like a password. A revoked key stops working and cannot come back. |
+| **Webhooks** | Add an HTTPS address that receives the `run.completed` event, and check the deliveries. Shiba shows the signing secret only once. |
+| **Connected apps** | See the external MCP apps that you allowed, and remove their access. |
+| **Appearance** | Choose Dark, Light or System. The choice stays in your browser. |
 
 ## Workspace administration
 
-**Team** manages the workspace, its members, its invitations, and its roles. **Workspace facts** and **Admin** are operator views: they need deployment-operator authority, and workspace membership alone does not provide it.
-
-**Groups**, **Sharing**, and **Archived** ask for a team workspace to display, and inside a team workspace they ask for the personal workspace instead. They are not usable on this build, so nothing is lost by leaving them alone.
+| Page | What you can do |
+| --- | --- |
+| **Team** | Manage the team workspace, its members, invitations and roles. |
+| **Workspace facts** and **Admin** | For the person who runs Shiba. The owner of a workspace cannot open them with that role alone. |
+| **Groups**, **Sharing** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
 
 ## Related
 
-- [Permissions and roles](/docs/permissions/) for what a role allows and what only a deployment operator can do.
-- [Your computers](/docs/remote-access/) for Remote Access, which appears in the Settings directory.
-- [Product status](/docs/product-status/) for features that are not finished.
+- [Permissions and roles](/docs/permissions/)
+- [Costs](/docs/costs/)
+- [Your computers](/docs/remote-access/)
+- [Product status](/docs/product-status/)

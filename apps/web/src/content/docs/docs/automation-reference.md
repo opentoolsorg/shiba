@@ -1,25 +1,17 @@
 ---
-title: Automation configuration reference
-description: Trigger configuration, limits, and operator controls for Shiba automations.
+title: Automation reference
+description: Create and change automations through the API, receive signed webhooks, and look up every trigger field, limit and operator setting.
 ---
 
-For the dashboard recipe gallery, use [Automations](/docs/automations/). This reference is for operators configuring triggers or integrating another service.
+Use this page to create automations through the API, or to send events from another service. To start from the app, read [Automations](/docs/automations/) or [Routines and reminders](/docs/routines-and-reminders/).
 
-## Trigger kinds
+A trigger only asks for work. Every run still needs a person to approve it.
 
-An automation supports up to 20 triggers. A matching trigger can request a run, subject to the automation's conditions and limits.
+## Create an automation
 
-| Kind | Configuration |
-| --- | --- |
-| `schedule` | A five-field cron expression plus an optional IANA `timezone` (UTC when omitted). Firings have a five-minute minimum gap; missed ticks coalesce. It may also declare one HTTPS URL `watch`. |
-| `github` | Configured GitHub events delivered through the verified webhook. |
-| `slack` | Configured Slack message or burst conditions. |
-| `webhook` | An authenticated request to `POST /api/automations/{id}/trigger`. |
-| `manual` | A request from **Run now** or `POST /api/automations/{id}/run`. |
+Send `POST /api/automations` with your dashboard sign-in. An automation needs a task, a repository and at least one trigger.
 
-Create a record with `POST /api/automations`, using your installation's dashboard authentication. The recipe gallery exposes preset configurations rather than every field.
-
-```json title="Example automation configuration"
+```json title="Example automation"
 {
   "id": "nightly-dep-audit",
   "prompt": "Audit dependencies for known vulnerabilities and report the checks run",
@@ -31,9 +23,41 @@ Create a record with `POST /api/automations`, using your installation's dashboar
 }
 ```
 
-The per-automation webhook secret is returned only when the automation is created. Send it in the `x-automation-secret` header. Query-string secrets are not accepted.
+| Field | Required | Notes |
+| --- | --- | --- |
+| `prompt` | yes | The task. The prompt and the attached skills together can hold 3,500 characters. |
+| `triggers` | yes | See [Trigger kinds](#trigger-kinds). One event starts at most one request. |
+| `repoUrl` | for a repository task | A GitHub repository URL. |
+| `executionTarget` | no | A repository or an artifact workspace. See [Work targets](#work-targets-and-pinned-instructions). |
+| `id` | no | 1 to 64 letters, digits, `-` or `_`. Shiba creates one if you leave it out. |
+| `name` | no | 1 to 120 characters. The default is the first line of the prompt. |
+| `enabled` | no | The default is `true`. |
+| `skipWhilePending` | no | The default is `true`: a schedule skips a run while the previous one waits for approval. |
+| `customAgentId` | no | The employee whose instructions the run uses. |
 
-An automation with exactly one schedule trigger can change that trigger's future cadence with `PATCH /api/automations/{id}`:
+An `id` that exists already returns `409`.
+
+## Trigger kinds
+
+| Kind | What it does | Fields |
+| --- | --- | --- |
+| `schedule` | Asks at set times. | `cron` (five fields), `timezone` (IANA, default UTC), `watch` |
+| `github` | Asks when a verified GitHub event matches. | `events` (required), `repos`, `branches`, `authors`, `labels` |
+| `slack` | Asks when a Slack message matches. | `channels`, `authors`, `textContains`, `burstWindowSeconds` (1 to 300, default 10) |
+| `linear` | Asks when a Linear agent session event matches. | `teams` (team keys), `actions` (`created`, `prompted`) |
+| `webhook` | Asks when your service sends a request. | `batchWindowSeconds` (1 to 300, off by default) |
+| `manual` | Asks on **Run now** or `POST /api/automations/{id}/run`. | none |
+
+- An empty or missing filter matches everything. Set `repos` on a `github` trigger, or events from every connected repository can start the task.
+- Write GitHub events as `pull_request:opened`, or as `push` to match every action. A pull request must have all the listed `labels`.
+- `textContains` matches when any one of the words is in the message.
+- Two scheduled requests are at least five minutes apart. Shiba does not queue a backlog of missed times.
+
+## Change or delete an automation
+
+Send `PATCH /api/automations/{id}` to change `name`, `prompt`, `enabled`, `skipWhilePending` or the schedule. You cannot change the trigger kinds or the work target. Create a new automation for that. Send `DELETE` to the same address to remove one.
+
+An automation with exactly one schedule trigger accepts a new schedule:
 
 ```json title="Schedule edit"
 {
@@ -41,56 +65,164 @@ An automation with exactly one schedule trigger can change that trigger's future
 }
 ```
 
-The update is validated before it is stored. It cannot add, remove, or change trigger kinds, does not execute the automation, and does not approve any queued or future run. The v1 project API accepts the equivalent `triggerKind: "schedule"` and `schedule` update for an existing schedule automation. Its structured schedule form accepts `daily`, `weekdays`, `weekly`, `monthly`, or an explicit `cron` mode, all evaluated in the supplied IANA timezone.
+If you leave out `timezone`, the schedule changes to UTC. The edit applies to future requests. It does not start or approve a run.
 
-### URL watches
+To change the employee, send `customAgentId` with `reviewCustomAgent: true`. To accept a changed profile of the same employee, send only `reviewCustomAgent: true`. To replace the attached skills, send `skillPins` with `reviewSkillPins: true`.
 
-A schedule trigger can include `{ "kind": "url", "url": "https://…" }` as `watch`. The URL must be public HTTPS without userinfo credentials, a fragment, localhost and IP-literal hosts, redirects, or common credential-bearing query parameters such as `token` or `api_key`; query strings are redacted in model-visible text. At each due tick Shiba reads at most 16 KiB with a five-second timeout and exactly one immediate retry. The first successful read establishes a baseline and does not queue work. Later, only a changed SHA-256 output hash queues the normal approval request; unchanged output and failures are visible as the routine's last skip. Output included in the task is escaped, secret-scrubbed, truncated to the remaining task limit, and marked untrusted. The stored hash advances only after the approval request is queued, so a failed queue attempt can be retried. A durable overlap lease prevents concurrent checks for the same routine. A watched schedule cannot share one automation with another schedule trigger. Command and local script watches are not currently supported and must not be represented as arbitrary shell execution. This is structural: the watch evaluates in the Worker before any wake, a Worker cannot run shell commands, and probing inside a sandbox before approval would break the approval-first invariant. A command watch needs a trusted non-Worker executor (such as a paired local daemon) before it can be designed honestly.
+The v1 API (`/api/v1/projects/{id}/automations/{automationId}`) changes a schedule with `triggerKind: "schedule"` and a `schedule` object. Its `mode` is `daily`, `weekdays`, `weekly`, `monthly` or `cron`, and `timezone` is required. The `interval` mode returns `501`.
+
+## URL watches
+
+A `watch` on a schedule trigger asks for work only when a web page changes:
+
+```json title="Schedule with a watch"
+{
+  "kind": "schedule",
+  "cron": "0 * * * *",
+  "watch": { "kind": "url", "url": "https://status.example.com/feed" }
+}
+```
+
+At each scheduled time, Shiba reads the page and compares it with the last one.
+
+1. The first successful read is the baseline. It asks for nothing.
+2. A later change asks for a run, and adds the new content to the task.
+3. The same content, or a failed read, is recorded as the last skip.
+
+**The URL** must be public HTTPS, up to 2,048 characters. Shiba refuses a user name or password in the URL, a fragment, `localhost` and IP addresses. It also refuses query parameters that carry a secret, such as `token` or `api_key`.
+
+**The read** stops after five seconds or 16 KiB, and Shiba tries once more. A larger page, a redirect or an error status counts as a failed read.
+
+**The content** goes into the task, marked as untrusted. Shiba removes secrets and cuts it to fit the 4,000-character task limit.
+
+An automation with a watch can have only one schedule trigger. Shiba cannot watch the result of a command or a script.
+
+## Webhooks
+
+An automation with a `webhook` trigger has two addresses. Use the signed one for a new integration.
+
+| Address | How your service proves who it is | Use it for |
+| --- | --- | --- |
+| `POST /api/hooks/{id}` | A signature made with the hook secret | New integrations |
+| `POST /api/automations/{id}/trigger` | The webhook secret in the `x-automation-secret` header | A service that cannot sign requests |
+
+Create the automation through the API. The response shows both secrets, `hookSecret` and `webhookSecret`, **only once**. Save them in a secret store. Shiba does not accept a secret in the query string.
+
+Webhook automations need `MODEL_CREDENTIAL_KEY` on the deployment. Without it, Shiba refuses to create one.
+
+If you manage Cloudflare Access yourself, add both addresses to a **Bypass** policy. The Alchemy deployment adds them for you.
 
 ### Signed inbound webhooks
 
-Webhook routines also accept `POST /api/hooks/{id}`. Creation returns a separate `hookSecret` once; it is encrypted at rest using `MODEL_CREDENTIAL_KEY`. Without that key, secret creation and rotation fail closed. Existing routines can generate a secret using **Rotate secret** in Routines or `POST /api/automations/{id}/hook-secret`. **Revoke secret** (`DELETE` on the same path) immediately disables signed deliveries; rotation invalidates the previous secret. These management actions require dashboard authentication. Save the returned secret securely: it cannot be retrieved later.
+Send these headers with the request body:
 
-Send `X-Shiba-Timestamp` (Unix seconds), `X-Shiba-Delivery-Id` (unique per event), and `X-Shiba-Signature: sha256=<hex>`. Compute HMAC-SHA256 with the secret string as the UTF-8 key over the exact UTF-8 body prefixed by `timestamp.deliveryId.`. Alternatively use Standard Webhooks: `webhook-id`, `webhook-timestamp`, and `webhook-signature` containing space-separated `v1,<base64>` signatures; sign `deliveryId.timestamp.body` with the base64-decoded bytes after `whsec_`.
+| Header | Value |
+| --- | --- |
+| `X-Shiba-Timestamp` | The current time in Unix seconds |
+| `X-Shiba-Delivery-Id` | An ID that is unique for each event, up to 256 characters, with no dots |
+| `X-Shiba-Signature` | `sha256=<hex>` |
 
-Timestamps more than five minutes in either direction are rejected (401). Delivery IDs cannot contain dots. Bodies have a 32,000-byte transport cap, but the effective limit is **4,000 characters for the complete task**, including the routine prompt, selected skill snapshots, external-data delimiters and escaped payload. Oversized tasks return 413 before claiming a delivery receipt; XML escaping can expand the payload. A completed repeated delivery ID for the same routine returns `200` with `duplicate: true` for seven days, without requesting another run. An in-progress delivery returns retryable 409; abandoned pending claims can be retried after 60 seconds. Receipt storage requires the D1 migrations; unavailable storage returns 503. Retry failed deliveries with the same ID and a fresh timestamp/signature; queue command IDs remain stable across retries. Signed deliveries use the existing enabled, condition, budget and human-approval gates; payloads are marked untrusted external data, never tool or approval configuration. Signed deliveries do not use legacy webhook batching. `/api/trigger` and the legacy automation trigger endpoint are unchanged.
+The signature is an HMAC-SHA256. The key is the full hook secret as text, with the `whsec_` prefix. The message is `timestamp.deliveryId.body`, with the exact body that you send.
+
+```sh title="Send a signed webhook"
+BODY='{"event":"build_failed"}'
+TIMESTAMP=$(date +%s)
+DELIVERY_ID=$(uuidgen)
+SIGNATURE=$(printf '%s.%s.%s' "$TIMESTAMP" "$DELIVERY_ID" "$BODY" \
+  | openssl dgst -sha256 -hmac "$HOOK_SECRET" | awk '{print $NF}')
+
+curl -X POST "https://<your-worker-domain>/api/hooks/<automation-id>" \
+  -H "X-Shiba-Timestamp: $TIMESTAMP" \
+  -H "X-Shiba-Delivery-Id: $DELIVERY_ID" \
+  -H "X-Shiba-Signature: sha256=$SIGNATURE" \
+  --data-raw "$BODY"
+```
+
+Shiba also accepts Standard Webhooks. Send `webhook-id`, `webhook-timestamp` and `webhook-signature` with one or more `v1,<base64>` signatures, separated by spaces. The key is the base64-decoded part after `whsec_`. The message is `deliveryId.timestamp.body`.
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| `200` | Shiba accepted the delivery. `fired: 0` means a condition or limit skipped it. | Nothing |
+| `200` with `duplicate: true` | Shiba completed this delivery ID in the last seven days. It asks for no second run. | Nothing |
+| `401` | The signature is wrong, or the timestamp is more than five minutes off. | Check the secret and the clock |
+| `409` | The same delivery is in progress. | Retry after 60 seconds |
+| `413` | The body is over 32,000 bytes, or the task is over 4,000 characters. | Send less data |
+| `503` | Storage or the queue is not available. | Retry |
+
+The 4,000 characters cover the whole task: the prompt, the attached skills and your data. Shiba escapes `<`, `>`, `&` and `"`, so your data can take more room than you send. For a retry, keep the same delivery ID and make a new timestamp and signature.
+
+Shiba marks signed data as untrusted in the task. The data cannot give tools, change settings or approve a run. The older `/trigger` address adds the data without that mark, so read those approvals with extra care.
+
+### Replace or stop a hook secret
+
+- **Rotate secret** in **Work → Routines**, or `POST /api/automations/{id}/hook-secret`, creates a new secret. The old one stops working at once.
+- **Revoke secret**, or `DELETE` on the same path, stops signed deliveries at once.
+
+Both need a dashboard sign-in. They do not change the `x-automation-secret` value. To replace that one, delete the automation and create it again.
+
+### Batch many deliveries
+
+Set `batchWindowSeconds` on the trigger to join deliveries to `/api/automations/{id}/trigger` into one request. Shiba sends the batch on the first five-minute tick after the window ends. A full batch returns `429`: 32 deliveries or about 96 KB. Signed deliveries are never batched.
 
 ## Work targets and pinned instructions
 
-The recipe gallery uses repository tasks. The API accepts an explicit `executionTarget` for either a repository or an artifact workspace:
+| Target | Rules |
+| --- | --- |
+| Repository | If you send `repoUrl` too, both must name the same repository. |
+| Artifact workspace | Leave out `repoUrl`; only schedule triggers are accepted. The run cannot open a pull request or change a connected app. |
+| Connected app | Not ready. Shiba refuses it. |
 
-- **Repository:** the target repository must match `repoUrl` when both are supplied.
-- **Artifact workspace:** omit `repoUrl`; only schedule triggers are accepted. The run cannot request a pull request or connected-app mutations.
-- **Connected app:** rejected until a permissioned automation adapter is available.
+**Employee.** Shiba saves the version of the employee's profile when you create the automation. If the profile changes, Shiba skips the request and records why. Review the change, then send `reviewCustomAgent: true`.
 
-Custom employee schedules require a reviewed profile-version pin. Before dispatch, Shiba resolves the current employee profile and compares its version/hash; a changed or unavailable profile causes a recorded skip.
-
-Attached reviewed skills are stored instruction snapshots. Dispatch checks each saved pin’s enabled flag and content hash, then uses those stored instructions. This is not a live lookup of the original skill library: editing or disabling a library skill does not automatically update or revoke the automation’s saved snapshot. Review and update the automation when those instructions should change.
+**Skills.** Shiba stores a copy of each attached skill, up to 16. A later edit in the skill library does not change that copy. If you turn off the original skill, the copy still works. Replace the skills on the automation when the instructions must change.
 
 ## Conditional requests
 
-A trigger can include a `runWhen` condition, such as “run for GitHub issues with the `bug` label.” For GitHub events, the condition can inspect the event name and action, repository, branch, author, and labels; issue titles and bodies are not included. The condition is evaluated before the coding-run approval is queued. With `TYPESAFE_API_KEY` configured, Shiba uses TypeSafe Noul; otherwise it uses the configured Workers AI planning model. Event/task context used for the check is sent to that service even though execution still needs human approval.
+Add `runWhen` to a trigger to describe when it applies, in plain words:
 
-The condition fails closed: an error, empty answer, or unrecognized answer skips the request and records the reason. Model and platform usage can still incur charges.
+```json title="Trigger with a condition"
+{
+  "kind": "github",
+  "events": ["issues:opened"],
+  "repos": ["org/web-app"],
+  "runWhen": "The issue has the bug label"
+}
+```
+
+A model checks the condition before the coding-run approval is queued. Without a clear yes, Shiba skips the request and records the reason. A failed check is also a no.
+
+Shiba sends the event details to TypeSafe Noul when `TYPESAFE_API_KEY` is set. Otherwise it uses the Workers AI model in `ORCHESTRATOR_MODEL`. This check can cost money even when no run starts.
+
+| Trigger | What the model sees |
+| --- | --- |
+| GitHub | Event, action, repository, branch, author and labels. Issue titles and bodies are not included. |
+| Slack | Channel, author and the message text |
+| Linear | Action, team and session ID |
+| Schedule with a watch | The URL and the first 1,000 characters of the new content |
+| Webhook | Only that a webhook arrived, not its data |
 
 ## Approval and limits
 
-Every automated run requires explicit human approval. A schedule or event does not grant permission to execute a task.
+Every automated run needs approval by a person. A schedule, an event or a secret never gives that approval. The old `unattended` and `unattendedRepos` fields have no effect. A pull request needs a second approval of the finished changes.
 
-Legacy `unattended` and `unattendedRepos` fields remain readable for compatibility. They cannot approve a run or authorize an external mutation. Publishing completed changes requires a separate human approval of the frozen file snapshot.
-
-| Control | Behavior |
+| Limit or setting | Behavior |
 | --- | --- |
-| `dailyRunLimit` | Defaults to 20 requests per automation per UTC day. Further requests are refused with a reason. |
-| Schedule floor | At least five minutes between firings. |
-| Run concurrency | Dispatch uses the current orchestrator run registry: five active runs by default, or ten with `SHIBA_ELEVATED_CONCURRENCY`. This is separate from the deployment container ceiling. Excess requests can be refused rather than guaranteed to wait. |
-| `enabled: false` | Disables an automation when stored in its configuration. |
-| `AUTOMATIONS_ENABLED` | Deployment-wide switch; `false`, `0`, `off`, or `no` disables automation execution. |
+| Requests per day | 20 for each automation per UTC day. You cannot change this number. Shiba refuses more and records the reason. |
+| Schedule gap | At least five minutes. |
+| Active runs | Five by default, or ten with `SHIBA_ELEVATED_CONCURRENCY=1`. Shiba can refuse a run above the limit. It does not promise to queue it. |
+| `enabled: false` | Turns one automation off. Requests that already wait stay in **Approvals**. |
+| `AUTOMATIONS_ENABLED` | Turns off all automations on the deployment with `false`, `0`, `off` or `no`. |
 
-These are application controls, not a guarantee of account capacity or price. Review [Costs](/docs/costs/) and your hosting account limits.
+These limits do not cap your spending. Read [Costs](/docs/costs/) and set limits in your provider and hosting accounts too.
 
-## Source and verification
+## Test before you go live
 
-Trigger matching and authorization live in `apps/backend/src/automations.ts`; requests are dispatched by `automation-runner.ts` and the `Automations` Durable Object. The dashboard recipe flow lives in `apps/frontend/src/components/AutomationsView.tsx`.
+1. Send `POST /api/automations/{id}/test-run`, or choose **Start test run** in **Work → Routines**.
+2. Approve the test run. Shiba refuses and lists every write that it tries.
+3. Send one real event and confirm that an approval appears.
 
-Implemented configuration and unit tests do not establish a working live integration. Use the [readiness checklist](/docs/readiness/) when validating your deployment.
+## Related
+
+- [HTTP trigger](/docs/triggers/): queue a one-off task from any HTTP client.
+- [API reference](/docs/api/): the other addresses that your own tools can call.
+- [Readiness checklist](/docs/readiness/): check your deployment before you rely on it.

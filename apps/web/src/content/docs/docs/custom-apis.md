@@ -1,64 +1,164 @@
 ---
 title: Custom APIs
-description: Register any REST API once, turn its operations into employee tools, and decide per employee whether each one asks, runs, or stays off.
+description: Add a REST API that Shiba has no connector for, turn its operations into employee tools, and choose which calls need approval.
 ---
 
-Custom APIs let a workspace owner or admin connect a REST service that Shiba has no connector for, such as an internal billing service, a status page or a vendor API. You enter the base URL, how the API expects to be authenticated, and the operations it offers. Each operation becomes a tool your AI employees can find with tool search and call.
+Use a custom API when Shiba has no connector for a service. Examples are an internal billing service, a status page or a vendor API. You add the API once. Each operation then becomes a tool your AI employees can find and call.
 
-The feature is off by default. An operator turns it on by setting `SHIBA_CUSTOM_API=1` on the Worker and applying migration 0097.
+A workspace owner or admin adds custom APIs. The feature is off by default. To turn it on, an operator sets `SHIBA_CUSTOM_API=1` on the Worker and applies database migration `0097_custom_api_integrations.sql`.
 
 ## Add an API
 
-Open **Extensions → Custom APIs** (in a team workspace, **Integrations → Custom APIs**) and choose **Add an API**.
+1. Open **Extensions → Connectors** and choose **Custom APIs**.
+2. Choose **Add an API**.
+3. Fill in the fields below.
+4. Choose **Save API**.
 
 | Field | What to enter |
 | --- | --- |
-| Name | A short name employees and approvers will see, such as "Billing API". |
-| Base URL | The public `https://` address every request starts with, such as `https://api.example.com/v1`. Shiba refuses plain `http`, private and internal addresses, user names in the URL, and ports below 1024 other than 443. |
-| Authentication | One of the schemes below. |
-| Token, key, password or secret | Stored encrypted. It is never shown again; leave it blank when editing to keep the saved one. |
-| Operations | The calls employees may make. Type them in, or paste an OpenAPI 3 document (JSON) and choose **Read operations**. |
+| **Name** | A short name that employees and approvers see, such as "Billing API". |
+| **Base URL** | The public `https://` address that every request starts with, such as `https://api.example.com/v1`. |
+| **Authentication** | One of the schemes below. |
+| **Token or key**, **Password** or **Signing secret** | The credential. Shiba stores it encrypted and never shows it again. When you edit, leave it blank to keep the saved one. |
+| **Operations** | The calls employees may make, as a JSON list. You can also import them from an OpenAPI 3 document. |
 
-### Authentication schemes
+The base URL must use `https`. Shiba refuses a private or internal address, and an address with a user name. The port must be 443, or 1024 and higher.
+
+### Choose an authentication scheme
 
 | Scheme | What Shiba sends |
 | --- | --- |
 | No credential | Nothing extra. |
 | Bearer token | `Authorization: Bearer <token>`. |
-| API key in a header | The key in the header you name (default `X-API-Key`). Standard headers such as `Host` or `Content-Type` cannot be used. |
-| API key in the query string | The key as the query parameter you name (default `api_key`). An employee's arguments cannot set that parameter. |
-| Basic auth | `Authorization: Basic` with the user name you enter and the saved password. |
-| HMAC-SHA256 signature | A hex HMAC-SHA256 of the exact request body, keyed with the saved secret, in the header you name (default `X-Signature`). |
+| API key in a header | The key in the header you name. The default is `X-API-Key`. You cannot use standard headers such as `Host` or `Content-Type`. |
+| API key in the query string | The key as the query parameter you name. The default is `api_key`. An employee cannot set that parameter. |
+| Basic auth | `Authorization: Basic` with your user name and the saved password. |
+| HMAC-SHA256 signature | A signature of the exact request body in the header you name. The default is `X-Signature`. The value is a hex HMAC-SHA256, keyed with the saved secret. |
 
-The Worker adds the credential when it sends the request. It never appears in a tool's description, an approval, a request preview, a tool result or a sandbox.
+Shiba adds the credential when it sends the request. The credential never appears in a tool description, an approval, a preview, a result or a sandbox.
 
-### Operations
+### Describe the operations
 
-Each operation has a key (lowercase, such as `list_orders`), a method (GET, POST, PUT, PATCH or DELETE), a path template such as `/orders/{id}`, a description and a JSON Schema for its parameters. Path placeholders are required strings. Other top-level parameters go into the query string. A write operation takes its JSON body in a parameter named `body`. An API can have up to 50 operations, and a workspace up to 20 APIs.
+Each operation has these parts:
 
-**Read operations** proposes operations from an OpenAPI 3 JSON document and fills in the name and base URL if they are empty. Nothing is saved until you save the API. It resolves local `$ref`s, keeps path and query parameters and JSON request bodies, and lists any operation it skipped with the reason, such as one that needs a required header or a non-JSON body.
+| Part | Rule |
+| --- | --- |
+| `key` | A short name such as `list_orders`. Use lowercase letters, digits and `_`, up to 40 characters. Start with a letter. |
+| `method` | `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. |
+| `pathTemplate` | The path, such as `/orders/{id}`. |
+| `description` | What the call does. Employees use it to pick the right tool. |
+| `paramsSchema` | A JSON Schema for the parameters. |
 
-## Test an operation
+Shiba places each parameter by its name:
 
-Choose **Test** next to a GET operation, enter its arguments as JSON and choose **Show the request**. Shiba shows the exact method and URL it would send and how it would authenticate. **Send this request** sends exactly that request once and shows the status and the first 64 KB of the response. If anything changed since you looked, such as the arguments, the base URL or the credential, Shiba asks you to look again. Write operations cannot be tested from this page.
+- A name in the path, such as `{id}`, fills that part of the path. It is always required.
+- `body` is the JSON request body. A `GET` operation cannot have one.
+- Every other parameter goes into the query string.
 
-## Levels per employee
+This example adds one read and one write:
 
-Every operation starts at **Ask** for every employee. Under **Levels per employee**, choose an employee to change a level:
+```json
+[
+  {
+    "key": "list_orders",
+    "method": "GET",
+    "pathTemplate": "/orders",
+    "description": "List recent orders.",
+    "paramsSchema": {
+      "type": "object",
+      "properties": { "limit": { "type": "integer" } }
+    }
+  },
+  {
+    "key": "refund_order",
+    "method": "POST",
+    "pathTemplate": "/orders/{id}/refund",
+    "description": "Refund one order.",
+    "paramsSchema": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "body": {
+          "type": "object",
+          "properties": { "reason": { "type": "string" } }
+        }
+      },
+      "required": ["body"]
+    }
+  }
+]
+```
 
-- **Ask**: each call waits until the person who started the session approves the exact request.
-- **Auto**: GET operations run without asking. Write operations cannot be set to Auto.
-- **Off**: the employee does not see the tool.
+### Import from OpenAPI
 
-## Approving a request
+1. Paste an OpenAPI 3 document, in JSON, into **Import from OpenAPI 3 (JSON)**.
+2. Choose **Read operations**.
+3. Review the operations, then save the API.
 
-When an employee calls an operation at Ask, nothing is sent. The request appears under **Employees → Tool policy** in **Pending exact-payload approvals**, with the method, the full URL, the JSON body and how Shiba will authenticate. Only the person whose session asked can approve or deny it, and only from the dashboard; chat and Slack approval buttons do not decide these. An approval covers one request with those exact arguments in that session. After you approve, the employee calls the tool again with the same arguments and the request is sent once; a further call with the same arguments returns the earlier receipt instead of sending again. An approval stops applying if the base URL, the authentication, the credential or the operation changes, and it expires after 15 minutes.
+Shiba saves nothing until you save the API. It fills in the name and the base URL if they are empty.
 
-## Limits and safety
+The import keeps path parameters, query parameters and JSON bodies. It follows only references inside the document. It skips an operation that needs a required header, a required cookie or a non-JSON body. Each skipped operation shows its reason.
 
-- Requests go only to the registered host and below the base URL's path. Path arguments are encoded, and an argument that would leave the base path is refused.
-- Shiba does not follow redirects. A redirect answer fails the call.
-- Each request times out after 10 seconds. Arguments are limited to 32 KB and responses are cut at 64 KB.
-- Responses are marked as untrusted content before the employee reads them.
-- An employee working on a task delegated by another employee does not get custom API tools.
-- API keys (`/api/v1` bearer credentials) cannot manage custom APIs. Team workspace members can see the list; only owners and admins can add, edit, test, remove or change levels.
+## Test a read operation
+
+You can test `GET` operations only.
+
+1. Choose **Test** next to the operation.
+2. Enter the arguments as JSON.
+3. Choose **Show the request**. Check the method, the URL and the authentication.
+4. Choose **Send this request**. Shiba sends it once and shows the status and the response.
+
+If the arguments, the base URL or the credential change, Shiba asks you to look again first.
+
+## Choose a level for each employee
+
+Every operation starts at **Ask** for every employee. To change it, pick the employee under **Levels per employee**.
+
+| Level | What happens |
+| --- | --- |
+| **Ask** | Each call waits until you approve the exact request. |
+| **Auto** | The call runs without asking. Only `GET` operations can use this level. |
+| **Off** | The employee does not see the tool. |
+
+## Approve a request
+
+At **Ask**, Shiba sends nothing until someone approves. Only the person whose conversation made the request can decide. You decide in the dashboard. The approval buttons in chat apps do not work for these requests.
+
+1. Open **Employees → Tool policy**.
+2. Find the request under **Pending exact-payload approvals**.
+3. Check the method, the full URL, the JSON body and the authentication.
+4. Choose **Approve exact payload** or **Deny**.
+
+The employee then calls the tool again with the same arguments, and Shiba sends the request once. If the employee repeats that call, Shiba returns the earlier receipt. It does not send the request again.
+
+An approval expires after 15 minutes. It also stops working if the base URL, the authentication, the credential or the operation changes.
+
+**In a team workspace:** Tool policy lists requests from your personal workspace only. The dashboard has no screen yet to approve a team workspace's custom API requests. There, use `GET` operations at **Auto**.
+
+## Limits
+
+| Item | Limit |
+| --- | --- |
+| APIs in a workspace | 20 |
+| Operations in an API | 50 |
+| OpenAPI document | 512 KB |
+| JSON body of a request | 32 KB |
+| Response | Shiba cuts it at 64 KB |
+| Time for one request | 10 seconds |
+
+## Safety rules
+
+- Requests go only to the host you registered, below the path of the base URL.
+- Shiba does not follow redirects. A redirect fails the call.
+- Shiba marks each response as untrusted before the employee reads it.
+- If a request does not finish, its result is unknown. Shiba does not send it again. Check the service before you retry a write.
+- A task that runs in a sandbox does not get custom API tools. An employee that works for another employee does not get them either.
+- Team members can see the list of APIs. Only owners and admins can add, edit, test or remove an API, or change a level.
+- A Shiba API key cannot manage custom APIs.
+- When you remove an API, Shiba deletes its credential and every employee level for it.
+
+## Related
+
+- [Approvals](/docs/approval-gates/)
+- [Connections and tools](/docs/connections/)
+- [Permissions and roles](/docs/permissions/)
