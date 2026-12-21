@@ -230,6 +230,26 @@ probes inside a sandbox before approval would violate the approval-first
 invariant. A command watch therefore needs a different host — for example a
 paired local daemon — with its own trust design before it can exist at all.
 
+### Queue failures and later occurrences
+
+By default, a schedule does not queue a new occurrence while an earlier one can
+still hold a live approval.
+
+- **Definite failure.** The queue refuses the request with a 4xx status, or
+  automations are disabled. This includes 429, because the queue checks its limit
+  before it saves an approval. Nothing was queued, so the next occurrence runs.
+  The routine shows the redacted reason.
+- **Unknown outcome.** The queue call times out, or returns 408, 5xx or no
+  approval id. An approval can exist that the schedule did not see. A retry of
+  the same occurrence uses the same command id, so it recovers that approval.
+  A refused retry does not clear the unknown outcome.
+- **Release.** An unknown outcome blocks later occurrences for the approval TTL
+  (24 hours) plus one hour. Every routine run needs a person to approve it, and
+  no approval can resolve after its TTL. The hour covers an approval created
+  after the recorded tick time. The new occurrence has its own command id.
+
+If routines ever start without a person, review the release rule first.
+
 ## 7. Editable draft approvals
 
 The dashboard can edit an email draft while it remains in `draft` state. Once a

@@ -272,6 +272,18 @@ describe("automation fire path", () => {
     expect(result.automation.lastSkip?.reason).toMatch(/orchestrator down/);
   });
 
+  it("keeps an unknown outcome when a retry of the same occurrence is refused", async () => {
+    const d = deps({ queueRun: vi.fn()
+      .mockRejectedValueOnce(new Error("connection dropped"))
+      .mockRejectedValueOnce(Object.assign(new Error("Queue failed (400)."), { retryable: false })) });
+    const event = { kind: "schedule" as const, nowMs: d.nowMs! };
+    const unknown = await fireAutomation(scheduleAutomation(), event, d);
+    const refused = await fireAutomation(unknown.automation, event, d);
+    expect(refused.reason).toContain("Queue failed (400).");
+    expect(refused.automation.occurrences).toEqual(unknown.automation.occurrences);
+    expect(refused.automation.occurrences?.[0]?.outcome).toBe("queue-outcome-unknown");
+  });
+
   it("queues without a pull request when GITHUB_TOKEN is unset instead of failing", async () => {
     const d = deps({ canPublishPullRequest: false });
     const result = await fireAutomation(scheduleAutomation(), { kind: "schedule", nowMs: d.nowMs! }, d);
