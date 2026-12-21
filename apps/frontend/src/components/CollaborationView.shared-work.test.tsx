@@ -289,6 +289,19 @@ describe("two people in one room", () => {
     expect(within(log()).getByText("Hello team")).toBeTruthy();
   });
 
+  it("names who wrote each reply in the thread pane", async () => {
+    const { team } = await open();
+    const root = team.post(BEN, LAUNCH, "Do we launch on Friday?");
+    await settle();
+    fireEvent.click(within(article("Do we launch on Friday?")).getByRole("button", { name: "Open thread" }));
+    say("Yes");
+    team.post(BEN, LAUNCH, "No", { threadRootId: root.messageId });
+    await settle();
+    const pane = screen.getByRole("complementary", { name: "Thread" });
+    expect(within(pane).getByText("Yes").parentElement!.textContent).toContain(ASHA);
+    expect(within(pane).getByText("No").parentElement!.textContent).toContain(BEN);
+  });
+
   it("drops Ben from presence and typing when he leaves", async () => {
     const { team } = await open();
     act(() => team.presence(LAUNCH, [{ label: ASHA }, { label: BEN, typing: true }]));

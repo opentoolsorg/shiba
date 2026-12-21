@@ -97,6 +97,17 @@ function memberLabel(member: Member | undefined, fallback: string): string {
   return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
 }
 
+function messageSender(message: Message, members: readonly Member[]): Member | undefined {
+  return message.senderKind === "agent"
+    ? members.find((member) => member.actorId === message.senderActorId)
+    : members.find((member) => member.userId === message.senderUserId && member.actorKind === "human");
+}
+
+function messageSenderLabel(message: Message, sender: Member | undefined): string {
+  if (message.sourceSlackUserId) return `Slack user ${message.sourceSlackUserId}`;
+  if (message.senderKind === "agent") return sender?.displayName ?? "Employee";
+  return memberLabel(sender, message.senderUserId);
+}
 
 const messageDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -1995,14 +2006,8 @@ function ScopedCollaborationView({
                         </p>
                       ))}
                       {[...conversation, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !conversation.some((saved) => saved.messageId === item.messageId))].map((item, index, timeline) => {
-                        const senderMember = item.senderKind === "agent"
-                          ? members.find((member) => member.actorId === item.senderActorId)
-                          : members.find((member) => member.userId === item.senderUserId && member.actorKind === "human");
-                        const senderLabel = item.sourceSlackUserId
-                          ? `Slack user ${item.sourceSlackUserId}`
-                          : item.senderKind === "agent"
-                            ? senderMember?.displayName ?? "Employee"
-                            : memberLabel(senderMember, item.senderUserId);
+                        const senderMember = messageSender(item, members);
+                        const senderLabel = messageSenderLabel(item, senderMember);
                         const senderProfile = item.senderKind === "agent"
                           ? profiles.find((profile) => `agent:${profile.id}` === item.senderActorId)
                           : undefined;
@@ -2258,7 +2263,10 @@ function ScopedCollaborationView({
                       <ThreadPane title="Thread">
                         <button type="button" className="min-h-11 self-start text-xs underline" onClick={() => setOpenThreadId("")}>Close thread</button>
                         {conversation.filter((item) => item.threadRootId === openThreadId).map((item) => (
-                          <MessageBody key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
+                          <div key={item.messageId}>
+                            <p className="text-xs font-semibold text-(--fg)">{messageSenderLabel(item, messageSender(item, members))}</p>
+                            <MessageBody id={messageElementId(workspaceId, detail.room.roomId, item.messageId, true)} tabIndex={-1} body={item.body} editedAt={item.editedAt} deletedAt={item.deletedAt} />
+                          </div>
                         ))}
                         {conversation.every((item) => item.threadRootId !== openThreadId) ? (
                           <p className="text-xs text-(--ink-2)">No replies yet.</p>
