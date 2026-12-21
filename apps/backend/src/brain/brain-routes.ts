@@ -64,10 +64,10 @@ async function applyCorrection(
         if (!claim) return json({ error: "Fact not found." }, 404);
         if (claim.confirmed_at !== null && claim.status !== "conflict")
           return json({ error: "A confirmed fact can be edited, not dismissed." }, 409);
-        await store.dismissClaim(workspaceId, correction.claimId, actor);
-        // A dismissed side of a disagreement leaves the other value current again.
-        if (claim.entity_id)
-          await reconcileBrainGroup(store, workspaceId, claim.entity_id, claim.predicate);
+        // A dismissed side of a disagreement leaves the other value current again. A merge
+        // can move the claim during the dismissal, so both records it was on are recomputed.
+        for (const entityId of await store.dismissClaim(workspaceId, correction.claimId, actor))
+          await reconcileBrainGroup(store, workspaceId, entityId, claim.predicate);
         break;
       }
       case "merge": {

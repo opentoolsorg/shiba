@@ -27,7 +27,7 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 - `stated_at` is when the source said it; `created_at` is when Shiba stored it. Freshness compares `stated_at`.
 - The brain consumer shares `shiba-ingest` with knowledge ingestion and provider sync. Each ignores messages it cannot parse.
 - D1 sets the EU jurisdiction only at creation, and Vectorize has none. An EU deployment needs new databases and a decision on the vector store.
-- Group writes: never update a claim's status outside `commitGroup`. A status write that skips the lock token can leave two current values. Dismiss and merge bump the tokens of the groups they touch, and an edit lands only in the batch that confirms it.
+- Group writes: never update a claim's status outside `commitGroup`. A status write that skips the lock token can leave two current values. Dismiss and merge bump the tokens of the groups they touch, and an edit lands only in the batch that confirms it. A dismissal reads the claim's record inside its batch, so a merge that moved the claim still bumps the new group, and the route recomputes both records.
 - A claim inserted for a record that a merge has retired moves to the survivor in the same batch (`insertClaim`).
 - A source that later states a different value retires its own older value before any conflict is computed.
 - Merges carry their own `merge_token`. Later statements of the merge batch run only under it, so a repeated merge moves nothing.

@@ -327,9 +327,14 @@ export class BrainStore {
     return Boolean(existing);
   }
 
-  async dismissClaim(workspaceId: string, claimId: string, actorUserId: string): Promise<void> {
+  /**
+   * Reject a claim and block its fingerprint. Returns the records whose group for this
+   * predicate a caller should recompute: the one read first and the one the claim is on after
+   * the write, which differ when a merge moved the claim in between.
+   */
+  async dismissClaim(workspaceId: string, claimId: string, actorUserId: string): Promise<string[]> {
     const claim = await this.claim(workspaceId, claimId);
-    if (!claim) return;
+    if (!claim) return [];
     const now = this.now();
     await this.db.batch([
       this.db
@@ -343,11 +348,25 @@ export class BrainStore {
           "INSERT OR IGNORE INTO brain_dismissed (workspace_id,fingerprint,dismissed_by,created_at) VALUES (?,?,?,?)",
         )
         .bind(workspaceId, claim.fingerprint, actorUserId, now),
-      // A recompute that read the group before this dismissal must read it again.
+      // A recompute that read the group before this dismissal must read it again. The group is
+      // taken from the row inside this transaction, so a merge that moved the claim after the
+      // read above still bumps the group the claim is in now.
+      this.db
+        .prepare(
+          `INSERT INTO brain_group_locks (workspace_id,entity_id,predicate,token,updated_at)
+           SELECT workspace_id, entity_id, predicate, ?, ? FROM brain_claims
+           WHERE workspace_id=? AND id=? AND entity_id IS NOT NULL
+           ON CONFLICT(workspace_id,entity_id,predicate) DO UPDATE SET token=excluded.token, updated_at=excluded.updated_at`,
+        )
+        .bind(brainId("blck"), now, workspaceId, claimId),
       ...(claim.entity_id
         ? [this.bumpGroups(workspaceId, [claim.entity_id], [claim.predicate])]
         : []),
     ]);
+    const after = await this.claim(workspaceId, claimId);
+    return [
+      ...new Set([claim.entity_id, after?.entity_id].filter((id): id is string => Boolean(id))),
+    ];
   }
 
   /**

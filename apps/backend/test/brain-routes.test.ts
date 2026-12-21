@@ -599,6 +599,35 @@ describe("company brain routes", () => {
     expect([g.status(g.a), g.status(g.b)]).toEqual(["rejected", "rejected"]);
   });
 
+  it("keeps a fact dismissed when a merge moves it while the dismissal is on its way", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    await g.store.dismissClaim(f.workspaceId, g.a, ADA);
+    // The dismissal of B reads B on the old record before the merge moves it.
+    const stale = await g.store.claim(f.workspaceId, g.b);
+    const into = await g.store.createEntity(f.workspaceId, "project", "Project Falcon");
+    expect(await g.store.mergeEntities(f.workspaceId, g.entity, into)).toBe(true);
+    const read = g.store.claim.bind(g.store);
+    const commit = g.store.commitGroup.bind(g.store);
+    let raced = false;
+    g.store.commitGroup = async (...args) => {
+      if (!raced) {
+        raced = true;
+        // The new record's recompute read B as its one live value; now B is dismissed.
+        g.store.claim = async () => {
+          g.store.claim = read;
+          return stale;
+        };
+        expect(await g.store.dismissClaim(f.workspaceId, g.b, BEN)).toEqual([g.entity, into]);
+      }
+      return commit(...args);
+    };
+    await reconcileBrainGroup(g.store, f.workspaceId, into, "status");
+    expect(g.status(g.b)).toBe("rejected");
+  });
+
   it("changes nothing when an edit reaches a fact that became history", async () => {
     const f = await fixture();
     const g = await twoPendingStatuses(f);
