@@ -552,5 +552,18 @@ describe("unread", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open source" }));
     await screen.findByText("Got a minute?");
     await waitFor(() => expect(team.readCursor.get(dm)).toBe(1));
+    expect(team.calls.some((call) => call.method === "POST" && call.path === "/api/workspace-notifications/n1/read")).toBe(true);
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
+  });
+
+  it("rings the bell when Ben mentions Asha while the panel is closed", async () => {
+    let notifications: unknown[] = [];
+    const { team } = await open((server) => {
+      server.intercept = (_method, path) => path === "/api/workspace-notifications" ? Response.json({ notifications }) : undefined;
+    });
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
+    notifications = [{ notificationId: "n1", kind: "mention", title: "Ben mentioned you", roomId: SUPPORT, messageId: "msg_1", createdAt: 1, readAt: null }];
+    team.post(BEN, SUPPORT, `@user:${ASHA} can you look?`);
+    expect(await screen.findByRole("button", { name: "Notifications, 1 unread" })).toBeTruthy();
   });
 });

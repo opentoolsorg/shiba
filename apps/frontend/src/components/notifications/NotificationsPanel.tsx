@@ -1,6 +1,7 @@
 import { Bell, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import type { WorkspaceNotification } from "@shiba/shared";
+import { useWorkspaceEvents } from "../../state/workspace-events";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "../ui/Dialog";
 
 async function notificationsFetch<T>(
@@ -71,6 +72,19 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
       cancelled = true;
     };
   }, [workspaceId]);
+
+  // The bell is closed most of the time: a room message may have mentioned this person.
+  const reloadQuietly = () => {
+    void notificationsFetch<{ notifications: WorkspaceNotification[] }>("/api/workspace-notifications", workspaceId)
+      .then((body) => setItems(body.notifications ?? []))
+      .catch(() => {});
+  };
+  useWorkspaceEvents({
+    workspaceId: workspaceId ?? null,
+    enabled: Boolean(workspaceId),
+    onReconnect: reloadQuietly,
+    onEvent: (event) => { if (event.kind === "message.created" || event.kind === "room.message") reloadQuietly(); },
+  });
 
   const markRead = async (notificationId: string) => {
     try {
@@ -166,7 +180,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
                       </div>
                     </div>
                     </button>
-                    {onOpenSource && item.roomId && item.messageId ? <button type="button" className="mt-1 min-h-11 text-xs underline" onClick={() => { setOpen(false); onOpenSource(item); }}>Open source</button> : null}
+                    {onOpenSource && item.roomId && item.messageId ? <button type="button" className="mt-1 min-h-11 text-xs underline" onClick={() => { setOpen(false); if (item.readAt == null) void markRead(item.notificationId); onOpenSource(item); }}>Open source</button> : null}
                   </div>
                 </li>
               ))
