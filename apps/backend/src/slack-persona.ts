@@ -72,9 +72,9 @@ export function slackAskForRepo(): string {
   return "which repo should i work in? drop the github link and i'll take it from there.";
 }
 
-/** Repo resolved but nothing to do: ask what the task is. */
+/** No words to work from: ask what the task is. */
 export function slackAskForTask(): string {
-  return "got the repo. what do you need done? a line or two is plenty.";
+  return "what do you need done? a line or two is plenty.";
 }
 
 /**

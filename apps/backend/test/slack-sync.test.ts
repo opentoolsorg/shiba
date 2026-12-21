@@ -157,6 +157,19 @@ describe("slack sync channel ingest", () => {
     await deliver("EvLateC", { user: "U1", text: "still here", ts: "1700000004.0400" });
     expect(bodies()).toEqual(["", "still here"]);
   });
+  it("keeps a linked channel message that carries a file, live and from history", async () => {
+    const { env, sqlite } = envWithD1();
+    const link = await seedLink(env);
+    const files = [{ id: "F1", name: "plan.pdf" }];
+    const payloadJson = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvFile", event: { type: "message", subtype: "file_share", channel: "C123", user: "U1", text: "the new plan", files, ts: "1700000005.0100" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvFile", connectionId: null, tenantId, workspaceId, payloadJson, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvFile");
+    await insertHistoricalSlackMessage(env, tenantId, workspaceId, link.linkId, { ts: "1700000001.0100", user: "U1", text: "the old plan", subtype: "file_share", files });
+    expect(sqlite.prepare("SELECT body FROM collaboration_messages WHERE room_id='room1' ORDER BY created_at").all().map((row) => row.body)).toEqual([
+      "the old plan\n[Slack files not available to Shiba: plan.pdf]",
+      "the new plan\n[Slack files not available to Shiba: plan.pdf]",
+    ]);
+  });
   it("applies updates after relinking the same channel into the same room", async () => {
     const { env, sqlite } = envWithD1();
     await seedLink(env);

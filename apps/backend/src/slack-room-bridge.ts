@@ -6,6 +6,7 @@ import {
   observeCollaborationSlackThread,
 } from "./collaboration-store.js";
 import type { SlackEventCallbackBody } from "./slack-events.js";
+import { isSlackPersonSubtype } from "./slack-context.js";
 import { resolveThreadTs } from "./slack-thread.js";
 import { log } from "./obs/log.js";
 
@@ -29,7 +30,7 @@ export async function handleSlackRoomEvent(body: SlackEventCallbackBody, env: En
   if (!env.AGENT_AUDIT || !slackId(body.event_id) || !slackId(body.team_id)) return;
   const event = body.event as SlackRoomMessageEvent | undefined;
   if (!event || (event.type !== "app_mention" && event.type !== "message")) return;
-  if (typeof event.subtype === "string" || typeof event.bot_id === "string") return;
+  if (!isSlackPersonSubtype(event.subtype) || typeof event.bot_id === "string") return;
   if (!slackId(event.channel) || !slackId(event.user) || typeof event.text !== "string") return;
   // Only app mentions can establish a root thread. Ordinary message events
   // enter the room only as replies to that already-observed root.

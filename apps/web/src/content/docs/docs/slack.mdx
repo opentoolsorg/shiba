@@ -37,6 +37,10 @@ Shiba posts progress and the outcome to Slack. A pull request link appears when 
 
 In the legacy bot-token connection, replies in a thread with prior Shiba runs continue with that thread's latest employee and execution target; another mention is not required. New work still requires approval. Short acknowledgments such as “thanks” receive a check-mark reaction without queueing work. Threads Shiba has never worked in and ordinary top-level channel chatter are ignored. Follow-ups during active work still use next-turn buffering.
 
+## Send a message with a file
+
+Shiba reads the words of your Slack message, not the files. The approval card names each file it did not get. Paste the content that matters, or add the file in Shiba.
+
 ## Get files back in the thread
 
 With the bot-token connection, a completed approved run attaches its [named deliverables](/docs/artifacts/#named-formats-and-limits) to the original Slack thread. The bot needs `files:write` in addition to its existing message permissions. Without it, replies and the dashboard link still arrive, Shiba says once in that thread that an administrator must grant the permission, and it attempts no upload; see [Slack setup](/docs/slack-setup/#attach-result-files) for the admin steps and reinstall. The Slack slash command's private reply and managed coworker handoffs do not publish file copies to a channel.
