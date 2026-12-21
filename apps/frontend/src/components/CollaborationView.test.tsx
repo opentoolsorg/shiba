@@ -619,7 +619,7 @@ describe("CollaborationView room access polling", () => {
     fireEvent.click(screen.getByLabelText("Use shared note Team guide in next handoff"));
     fireEvent.click(screen.getByLabelText("Include message in next handoff: Confidential room note"));
     fireEvent.change(screen.getByLabelText("Employee task request"), { target: { value: "Room-one private draft." } });
-    fireEvent.click(screen.getByRole("button", { name: /Second room/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Second room/ }));
     await screen.findByRole("heading", { name: "Second room" });
     expect((screen.getByLabelText("Use shared note Team guide in next handoff") as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText("Include message in next handoff: Confidential room note") as HTMLInputElement).checked).toBe(false);
@@ -658,7 +658,7 @@ describe("CollaborationView room access polling", () => {
     await screen.findByText("Confidential room note");
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "A room-one message." } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.click(screen.getByRole("button", { name: /Second room/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Second room/ }));
     await screen.findByRole("heading", { name: "Second room" });
     await act(async () => { finishSend?.(jsonResponse({ message: { messageId: "sent" } }, 201)); });
     expect(screen.getByRole("heading", { name: "Second room" })).toBeTruthy();
@@ -1575,7 +1575,7 @@ describe("Slack draft room review", () => {
     await screen.findByRole("heading", { name: "Shared room" });fireEvent.click(screen.getByRole("tab", { name: "Work" }));
     fireEvent.change(screen.getByLabelText("Employee task request"),{target:{value:"Unsent"}});
     fireEvent.click(screen.getByRole("button",{name:"Review replacing my unsent task"}));
-    fireEvent.click(screen.getByRole("button",{name:/Second room/}));
+    fireEvent.click(screen.getByRole("button",{name:/^Second room/}));
     await screen.findByRole("heading",{name:"Second room"});
     expect(screen.getByLabelText("Employee task request")).toHaveProperty("value","");
     expect(screen.queryByRole("button",{name:"Confirm replacing my unsent task"})).toBeNull();

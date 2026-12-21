@@ -5,6 +5,7 @@ import { useWorkspaceEvents } from "../state/workspace-events";
 import { roomLinkUrl } from "../room-links";
 import { desktopHasCapability, screenshotFile } from "../desktop-provider";
 import {
+  Fragment,
   type FormEvent,
   type JSX,
   type ReactNode,
@@ -16,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type CollabRoomKind, type CollaborationHandoffBudgetState, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
+import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type TeamWorkspaceDetail, type TeamWorkspaceMembership } from "@shiba/shared";
 import { useCollaborationRoomRealtime } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
 import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
@@ -26,6 +27,7 @@ import { MessageBody } from "./collab/MessageBody";
 import { MessageList } from "./collab/MessageList";
 import { foldRoomHistory } from "./collab/room-history";
 import { MessageRow } from "./collab/MessageRow";
+import { AgentAvatar } from "./AgentAvatar";
 import { OwnMessageActions, useLongPress } from "./collab/OwnMessageActions";
 import { OwnerChip } from "./collab/OwnerChip";
 import { PresenceChip, type PresenceState } from "./collab/PresenceChip";
@@ -55,6 +57,7 @@ interface Room {
   kind?: CollabRoomKind;
   unreadCount?: number;
   lastMessageSeq?: number;
+  archivedAt?: number | null;
 }
 
 type RoomListTab = CollabRoomKind | "saved";
@@ -70,7 +73,7 @@ async function loadRoomsForTab<T extends { rooms: Room[] }>(
   tab: CollabRoomKind,
 ): Promise<Room[]> {
   try {
-    const listed = await api<T>(`/api/collaboration/rooms?kind=${encodeURIComponent(tab)}`);
+    const listed = await api<T>(`/api/collaboration/rooms?kind=${encodeURIComponent(tab)}&includeArchived=1`);
     if (Array.isArray(listed.rooms)) return listed.rooms;
   } catch {
     // Older deployments and test mocks may omit the kind query route.
@@ -92,6 +95,32 @@ interface Member {
 function memberLabel(member: Member | undefined, fallback: string): string {
   if (!member) return fallback;
   return member.actorKind === "human" ? memberIdentityLabel(member.displayName, member.userId) : member.displayName;
+}
+
+
+const messageDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+function messageDayKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function messageInitials(label: string): string {
+  const parts = label.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "")).toUpperCase();
+}
+
+function MessageSenderAvatar({ message, label, profile }: { message: Message; label: string; profile?: EmployeeProfile }): JSX.Element {
+  if (message.senderKind === "agent") {
+    const employeeId = message.senderActorId.startsWith("agent:") ? message.senderActorId.slice("agent:".length) : message.senderActorId;
+    return <AgentAvatar id={employeeId} name={label} size={32} live={false} decorative mascotPreset={profile?.config.mascotPreset} look={profile?.config.look} avatar={profile?.config.avatar} />;
+  }
+  return (
+    <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-(--surface-subtle) text-xs font-semibold text-(--fg)">
+      {messageInitials(label)}
+    </span>
+  );
 }
 
 interface Message {
@@ -202,7 +231,7 @@ interface EmployeeProfile {
   version: number;
   slug: string;
   access?: "none" | "view" | "chat" | "manage";
-  config: { name: string; emoji?: string; defaultRepoUrl?: string };
+  config: { name: string; emoji?: string; defaultRepoUrl?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null };
 }
 
 interface CollaborationMemoryNote {
@@ -831,12 +860,13 @@ function ScopedCollaborationView({
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (!isCurrentRoomRead(epoch, previousRoomId)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
+        const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current));
         setTabUnread((current) => ({
           ...current,
-          [roomListTab]: availableRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
+          [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
-        selected = roomId || (revokedRooms.current.size ? "" : availableRooms[0]?.roomId) || "";
+        selected = roomId || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
@@ -911,12 +941,13 @@ function ScopedCollaborationView({
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
         if (cancelled || !isCurrentRoomRead(epoch, activeRoomRef.current)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
+        const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current));
         setTabUnread((current) => ({
           ...current,
-          [roomListTab]: availableRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
+          [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
-        selected = activeRoomRef.current || (revokedRooms.current.size ? "" : availableRooms[0]?.roomId) || "";
+        selected = activeRoomRef.current || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
         setActiveRoomId(selected);
@@ -1311,6 +1342,27 @@ function ScopedCollaborationView({
       },
     }).finally(() => setBusy(false));
   };
+
+
+  const changeRoomArchive = useCallback((room: Room, archived: boolean) => {
+    if (room.roomId.startsWith("pending_") || busy) return;
+    const previous = room.archivedAt ?? null;
+    const optimistic = archived ? Date.now() : null;
+    setBusy(true);
+    setError("");
+    setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: optimistic } : item));
+    void api<{ archivedAt: number | null }>(
+      `/api/collaboration/rooms/${encodeURIComponent(room.roomId)}/archive`,
+      request(archived ? "POST" : "DELETE"),
+    ).then((result) => {
+      setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: result.archivedAt } : item));
+    }).catch((cause) => {
+      setRooms((current) => current.map((item) => item.roomId === room.roomId ? { ...item, archivedAt: previous } : item));
+      const text = cause instanceof Error ? cause.message : String(cause);
+      setError(text);
+      toast.error(text);
+    }).finally(() => setBusy(false));
+  }, [api, busy]);
 
   const startDirectMessage = async (userId: string) => {
     const sourceRoomId = activeRoomRef.current;
@@ -1746,6 +1798,7 @@ function ScopedCollaborationView({
             onTitle={setRoomTitle}
             onVisibility={setRoomVisibility}
             onOpenSaved={openRoomMessage}
+            onSetRoomArchived={changeRoomArchive}
             onSelectRoom={(roomId) => {
               if (activeRoomRef.current === roomId) return;
               roomReadEpoch.current++;
@@ -1878,35 +1931,37 @@ function ScopedCollaborationView({
                           Beginning of conversation
                         </p>
                       ))}
-                      {[...conversation, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !conversation.some((saved) => saved.messageId === item.messageId))].map((item) => (
-                        <MessageRow key={item.messageId} id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"} onLongPress={canChangeMessage(item) ? () => setActionsMenuId(item.messageId) : undefined}>
+                      {[...conversation, ...pendingMessages.filter((item) => item.roomId === activeRoomId && !conversation.some((saved) => saved.messageId === item.messageId))].map((item, index, timeline) => {
+                        const senderMember = item.senderKind === "agent"
+                          ? members.find((member) => member.actorId === item.senderActorId)
+                          : members.find((member) => member.userId === item.senderUserId && member.actorKind === "human");
+                        const senderLabel = item.sourceSlackUserId
+                          ? `Slack user ${item.sourceSlackUserId}`
+                          : item.senderKind === "agent"
+                            ? senderMember?.displayName ?? "Employee"
+                            : memberLabel(senderMember, item.senderUserId);
+                        const senderProfile = item.senderKind === "agent"
+                          ? profiles.find((profile) => `agent:${profile.id}` === item.senderActorId)
+                          : undefined;
+                        const avatarLabel = item.senderKind === "human" && senderMember?.displayName.trim()
+                          ? senderMember.displayName
+                          : senderLabel;
+                        const previous = timeline[index - 1];
+                        const startsDay = !previous || messageDayKey(previous.createdAt) !== messageDayKey(item.createdAt);
+                        return <Fragment key={item.messageId}>
+                          {startsDay ? (
+                            <p className={`flex items-center gap-3 px-2 pb-1 text-xs font-medium uppercase text-(--muted-foreground-2) before:h-px before:flex-1 before:bg-(--line) after:h-px after:flex-1 after:bg-(--line) ${index === 0 ? "pt-1" : "pt-5"}`}>
+                              <time dateTime={new Date(item.createdAt).toISOString()}>{messageDayFormatter.format(new Date(item.createdAt))}</time>
+                            </p>
+                          ) : null}
+                          <MessageRow id={messageElementId(workspaceId, detail.room.roomId, item.messageId)} agent={item.senderKind === "agent"} avatar={<MessageSenderAvatar message={item} label={avatarLabel} profile={senderProfile} />} onLongPress={canChangeMessage(item) ? () => setActionsMenuId(item.messageId) : undefined}>
                           {pendingMessages.some((pending) => pending.messageId === item.messageId) ? <span role="status" className="text-xs text-(--ink-2)">Sending…</span> : null}
-                          <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-(--ink-2)">
-                            <span className="font-semibold text-(--ink)">
-                              {item.sourceSlackUserId
-                                ? `Slack user ${item.sourceSlackUserId}`
-                                : item.senderKind === "agent"
-                                  ? (members.find((member) => member.actorId === item.senderActorId)
-                                      ?.displayName ?? "Employee")
-                                  : memberLabel(members.find(
-                                      (member) =>
-                                        member.userId === item.senderUserId &&
-                                        member.actorKind === "human",
-                                    ), item.senderUserId)}
-                            </span>
-                            <span className="font-mono uppercase text-[12px]">
-                              {item.sourceSlackUserId
-                                ? "Slack"
-                                : item.senderKind === "agent"
-                                  ? "Employee"
-                                  : "Person"}
-                            </span>
-                            <time
-                              dateTime={new Date(item.createdAt).toISOString()}
-                              className="ml-auto shrink-0 font-mono text-[12px]"
-                            >
-                              {new Date(item.createdAt).toLocaleString()}
+                          <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-(--muted-foreground-2)">
+                            <span className="text-sm font-semibold text-(--fg)">{senderLabel}</span>
+                            <time dateTime={new Date(item.createdAt).toISOString()} className="shrink-0">
+                              {messageTimeFormatter.format(new Date(item.createdAt))}
                             </time>
+                            {item.sourceSlackUserId ? <span>via Slack</span> : null}
                           </div>
                           {editingMessageId === item.messageId ? (
                             <form
@@ -2127,8 +2182,9 @@ function ScopedCollaborationView({
                                     : `Slack delivery disabled for #${link.channelId}`}
                                 </button>
                               ))}
-                        </MessageRow>
-                      ))}
+                          </MessageRow>
+                        </Fragment>;
+                      })}
                       {conversation.length === 0 && (
                         <p className="m-auto text-sm text-(--ink-2)">
                           No messages yet. Share an update to bring the team together.
