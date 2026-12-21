@@ -185,6 +185,7 @@ import {
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
   type ComposerSubmissionInput,
@@ -694,6 +695,17 @@ export function App(): React.JSX.Element {
     if (typeof window === "undefined") return "";
     return readPromptParam(window.location.search).prompt ?? "";
   });
+  // Reply quotes the chosen employee message above the draft, then puts the
+  // caret at the end so the person types their answer under the quote.
+  const replyToMessage = useCallback((text: string) => {
+    setTask((current) => quoteForReply(text, current));
+    window.setTimeout(() => {
+      const composer = visibleComposerInput();
+      if (!composer) return;
+      composer.focus();
+      composer.setSelectionRange(composer.value.length, composer.value.length);
+    }, 0);
+  }, []);
   useEffect(() => {
     const { prompt, nextSearch } = readPromptParam(window.location.search);
     if (prompt !== null) {
@@ -6595,6 +6607,7 @@ export function App(): React.JSX.Element {
                             onStarter={(starterTask) => {
                               setTask(starterTask);
                             }}
+                            onReply={conversationMode === "chat" ? replyToMessage : undefined}
                           />
                         ) : null}
                         {reviewThreadId ? (

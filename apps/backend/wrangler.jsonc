@@ -66,6 +66,8 @@
     "SHIBA_APPROVAL_INDEX": "off",
     // Emergency stop for deployment-funded inference (AI Gateway, Workers AI team turns). "1" = stopped.
     "SHIBA_HOSTED_PROVIDER_KILL_SWITCH": "0",
+    // Client-owned model keys: "1" refuses deployment-paid model calls; credits cover compute only.
+    "SHIBA_CLIENT_MODEL_KEYS_ONLY": "0",
     // 1 = every lane stops at zero credits; 0 = plan subscriptions and paired computers are exempt.
     "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS": "1",
     "SHIBA_USAGE_ALERTS": "0",

@@ -336,6 +336,104 @@ describe("orchestrator credit ledger", () => {
     status: "completed", queuedBy: "owner@example.test", usage: { costUsd }, ...extra,
   });
 
+  const kvStore = (entries: [string, unknown][] = []) => {
+    const kv = new Map<string, unknown>(entries);
+    const storage = { kv: { get: (key: string) => kv.get(key), put: (key: string, value: unknown) => kv.set(key, value), delete: (key: string) => kv.delete(key) } };
+    return { kv, ctx: { storage } };
+  };
+  /** Sandbox objects whose egress recorded each run's model calls, keyed by sandbox id. */
+  const sandboxes = (recorded: Record<string, unknown>) => ({
+    idFromName: (name: string) => name,
+    idFromString: (id: string) => id,
+    get: (sandboxId: string) => ({
+      readModelFunding: async () => {
+        const value = recorded[sandboxId];
+        if (value instanceof Error) throw value;
+        return value ?? null;
+      },
+    }),
+  });
+
+  it("bills a run by the funding answer it stored, then forgets it", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const { kv, ctx } = kvStore([["model-funding:client-run", { funding: "client", source: "lookup" }]]);
+    const instance = ledgerHost([finished("client-run", 2), finished("shared-run", 2)], db);
+    Object.assign(instance, { ctx });
+    await instance.settleCreditDebits(10_000);
+    // The client's own key paid the model, so only compute (none here) is charged.
+    expect([...db.state.debits.values()].map((entry) => entry.amount)).toEqual([2_000_000]);
+    expect(kv.get("model-funding:client-run")).toEqual({ funding: "client", source: "lookup", final: true });
+    expect(kv.has("model-funding:shared-run")).toBe(false);
+  });
+
+  it("stores a run's funding answer only after it dispatched", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const { kv, ctx } = kvStore();
+    const queued = { ...finished("queued-run", 0), status: "running" as const, signals: [] };
+    const instance = ledgerHost([queued], db);
+    Object.assign(instance, { ctx });
+    await instance.settleCreditDebits(10_000);
+    // A key added before the first model call can still change who pays.
+    expect(kv.has("model-funding:queued-run")).toBe(false);
+    instance.state.runs = [{ ...queued, signals: [{ kind: "sandbox.ready", at: 2_000 }] }];
+    await instance.settleCreditDebits(11_000);
+    expect(kv.get("model-funding:queued-run")).toEqual({ funding: "deployment", source: "lookup" });
+  });
+
+  it("bills a fast run by what its egress recorded, though the client's key is gone", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const { kv, ctx } = kvStore();
+    // The run ended before any sweep, and no key is saved now, so a key
+    // lookup alone would say the deployment paid.
+    const recorded: Record<string, unknown> = { "s-fast-run": "client" };
+    const instance = ledgerHost([finished("fast-run", 2)], db);
+    instance.env.Sandbox = sandboxes(recorded);
+    Object.assign(instance, { ctx });
+    await instance.settleCreditDebits(10_000);
+    expect(db.state.debits.size).toBe(0);
+    expect(kv.get("model-funding:fast-run")).toEqual({ funding: "client", source: "egress", final: true });
+    // The settled answer is final: later sweeps do not read the sandbox again.
+    recorded["s-fast-run"] = new Error("sandbox gone");
+    expect(await instance.settleCreditDebits(11_000)).toBe(true);
+    expect(db.state.debits.size).toBe(0);
+  });
+
+  it("bills the model cost when any call of the run used the deployment's access", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const running = { ...finished("mixed-run", 2), status: "running" as const, signals: [{ kind: "sandbox.ready" as const, at: 2_000 }] };
+    const { kv, ctx } = kvStore();
+    const recorded: Record<string, unknown> = { "s-mixed-run": "client" };
+    const instance = ledgerHost([running], db);
+    instance.env.Sandbox = sandboxes(recorded);
+    Object.assign(instance, { ctx });
+    await instance.settleCreditDebits(10_000);
+    expect(kv.get("model-funding:mixed-run")).toEqual({ funding: "client", source: "egress" });
+    // A later call fell back to the deployment's access.
+    recorded["s-mixed-run"] = "deployment";
+    instance.state.runs = [{ ...running, status: "completed" }];
+    await instance.settleCreditDebits(11_000);
+    expect([...db.state.debits.values()].map((entry) => entry.amount)).toEqual([2_000_000]);
+  });
+
+  it("retries a run whose sandbox record could not be read, and bills nothing meanwhile", async () => {
+    const db = creditDb({ creditedMicroUsd: 5_000_000 });
+    const { kv, ctx } = kvStore();
+    const recorded: Record<string, unknown> = { "s-flaky-run": new Error("sandbox unreachable") };
+    const instance = ledgerHost([finished("flaky-run", 2)], db);
+    instance.env.Sandbox = sandboxes(recorded);
+    Object.assign(instance, { ctx });
+    db.state.pending.set("user:owner@example.test/flaky-run", 1_500_000);
+    expect(await instance.settleCreditDebits(10_000)).toBe(false);
+    expect(db.state.debits.size).toBe(0);
+    // The run's hold stays until its bill is known, so the balance cannot rise.
+    expect([...db.state.pending.keys()]).toEqual(["user:owner@example.test/flaky-run"]);
+    expect(kv.has("model-funding:flaky-run")).toBe(false);
+    recorded["s-flaky-run"] = "client";
+    expect(await instance.settleCreditDebits(11_000)).toBe(true);
+    expect(db.state.debits.size).toBe(0);
+    expect(db.state.pending.size).toBe(0);
+  });
+
   it("debits a settled run once, so a repeated sweep cannot bill it twice", async () => {
     const db = creditDb({ creditedMicroUsd: 5_000_000 });
     const instance = ledgerHost([finished("r1", 2)], db);

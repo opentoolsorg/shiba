@@ -7,12 +7,14 @@
  * Stripe keys stay in the Worker: the dashboard sees balances and legit
  * Stripe-hosted URLs, never a key, a customer id or a Checkout Session id.
  */
-import { WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
+import { isActiveStatus, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
 import type { Env } from "./env.js";
+import { TEAM_BILLING_PREFIX } from "./billing-subject.js";
 import type { BudgetMeter } from "./usage-budget.js";
+import { readWorkspacePlan } from "./workspace-plans.js";
 
 export type BillingEnv = Pick<Env, "AGENT_AUDIT" | "STRIPE_SECRET_KEY" | "STRIPE_WEBHOOK_SECRET" | "STRIPE_PORTAL_CONFIGURATION_ID"
-  | "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS">;
+  | "SHIBA_CREDITS_GATE_USER_FUNDED_RUNS" | "STRIPE_PRICE_STARTER" | "STRIPE_PRICE_BUSINESS" | "STRIPE_PRICE_SCALE">;
 
 const STRIPE_API = "https://api.stripe.com/v1";
 const MICRO = 1_000_000;
@@ -197,11 +199,12 @@ export async function recordRunDebit(db: D1Database, input: { subject: string; r
   return result.meta.changes === 1;
 }
 
-/** Paid credits less what refunds took back. */
+/** Paid credits and plan grants, less what refunds took back. */
 export async function creditedMicroUsd(db: D1Database, subject: string): Promise<number> {
   const row = await db.prepare(`SELECT (SELECT COALESCE(SUM(amount_micro_usd), 0) FROM workspace_billing_topups WHERE owner=? AND status='succeeded')
+    + (SELECT COALESCE(SUM(amount_micro_usd), 0) FROM workspace_billing_grants WHERE subject=?)
     - (SELECT COALESCE(SUM(amount_micro_usd), 0) FROM workspace_billing_debits WHERE subject=? AND kind='refund') AS total`)
-    .bind(subject, subject).first<{ total: number }>();
+    .bind(subject, subject, subject).first<{ total: number }>();
   return row?.total ?? 0;
 }
 
@@ -246,10 +249,11 @@ export async function reserveWorkspaceCredit(db: D1Database, input: { subject: s
   const result = await db.prepare(`INSERT OR IGNORE INTO workspace_billing_pending (subject, run_id, amount_micro_usd, updated_at)
     SELECT ?,?,?,?
     WHERE COALESCE((SELECT SUM(amount_micro_usd) FROM workspace_billing_topups WHERE owner=? AND status='succeeded'),0)
+      + COALESCE((SELECT SUM(amount_micro_usd) FROM workspace_billing_grants WHERE subject=?),0)
       - COALESCE((SELECT SUM(amount_micro_usd) FROM workspace_billing_debits WHERE subject=?),0)
       - COALESCE((SELECT SUM(amount_micro_usd) FROM workspace_billing_pending WHERE subject=? AND updated_at>=?),0) > ?`)
     .bind(input.subject, input.runId, input.amountMicroUsd, now,
-      input.subject, input.subject, input.subject, now - PENDING_TTL_MS, input.amountMicroUsd).run();
+      input.subject, input.subject, input.subject, input.subject, now - PENDING_TTL_MS, input.amountMicroUsd).run();
   return result.meta.changes === 1;
 }
 
@@ -290,11 +294,21 @@ export function runStartedAt(run: Pick<DelegatedRun, "createdAt" | "signals">): 
 }
 
 /**
- * What one run costs the deployment: metered compute always, and model spend
- * unless a plan subscription or a paired local daemon carried it.
+ * True once a run has started work (a sandbox was ready or a harness started)
+ * or has finished. Before that, nothing has called a model yet.
  */
-export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter): number {
-  const userFunded = run.authAccount !== undefined || run.runtime === "local";
+export function runDispatched(run: Pick<DelegatedRun, "status" | "signals">): boolean {
+  return !isActiveStatus(run.status) || (run.signals ?? []).some((signal) => signal.kind === "sandbox.ready" || signal.kind === "harness.started");
+}
+
+/**
+ * What one run costs the deployment: metered compute always, and model spend
+ * unless the client paid the provider itself: a plan subscription, a paired
+ * local daemon, or the client's own model key (`clientFundedModel`, from
+ * resolveModelFunding in model-funding.ts).
+ */
+export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter, clientFundedModel = false): number {
+  const userFunded = clientFundedModel || run.authAccount !== undefined || run.runtime === "local";
   return (userFunded ? 0 : run.usage?.costUsd ?? 0) + meter(run, now).costUsd;
 }
 
@@ -329,5 +343,6 @@ export async function readWorkspaceBilling(env: BillingEnv, subject: string, now
   }
   const credit = await readCreditState(env, subject, now);
   const account = await readBillingAccount(env.AGENT_AUDIT, subject);
-  return { enabled: true, missing, mode: stripeMode(env), ...credit, hasCustomer: Boolean(account?.stripe_customer_id), topUps: await listTopUps(env.AGENT_AUDIT, subject), limits };
+  const plan = subject.startsWith(TEAM_BILLING_PREFIX) ? { plan: await readWorkspacePlan(env.AGENT_AUDIT, subject, now) } : {};
+  return { enabled: true, missing, mode: stripeMode(env), ...credit, hasCustomer: Boolean(account?.stripe_customer_id), topUps: await listTopUps(env.AGENT_AUDIT, subject), limits, ...plan };
 }

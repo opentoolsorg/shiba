@@ -78,3 +78,53 @@ it("renders nothing when the route returns no billing payload", async () => {
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(container.textContent).toBe("");
 });
+
+it("keeps personal billing free of the plan section", async () => {
+  stub({ billing: billing() });
+  render(<WorkspaceBillingCard sessionId="s" sessionApiAvailable={false} />);
+  expect(await screen.findByText("$19.50")).toBeTruthy();
+  expect(screen.queryByText("Plan")).toBeNull();
+});
+
+it("starts a trial for a team workspace with no plan and reloads billing", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.startsWith("/api/billing/plan/trial")) {
+      return Response.json({ plan: { plan: "trial", status: "trialing", maxPeople: 3, monthlyCreditUsd: 5, periodEnd: Date.UTC(2027, 0, 2) } });
+    }
+    return Response.json({ billing: billing({ plan: null }) });
+  }));
+  render(<WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId="org 1" />);
+  expect(await screen.findByText(/no plan yet/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Start 14-day trial" }));
+  await vi.waitFor(() => expect(calls.some((call) => call.url.startsWith("/api/billing/plan/trial"))).toBe(true));
+  const trial = calls.find((call) => call.url.startsWith("/api/billing/plan/trial"));
+  expect(trial?.url).toBe("/api/billing/plan/trial?workspace=org%201");
+  expect(trial?.init?.method).toBe("POST");
+  expect(JSON.parse(String(trial?.init?.body))).toEqual({});
+  await vi.waitFor(() => expect(calls.filter((call) => call.url.startsWith("/api/billing?")).length).toBe(2));
+});
+
+it("sends the chosen paid plan to Checkout and opens the Stripe URL", async () => {
+  const calls = stub({ billing: billing({ plan: null }) });
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign, search: "" });
+  render(<WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId="org1" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Choose Business" }));
+  await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_2"));
+  const checkout = calls.find((call) => call.url.startsWith("/api/billing/plan/checkout"));
+  expect(checkout?.url).toBe("/api/billing/plan/checkout?workspace=org1");
+  expect(JSON.parse(String(checkout?.init?.body))).toEqual({ plan: "business" });
+});
+
+it("shows an active plan with its people limit and points to Manage billing", async () => {
+  stub({ billing: billing({ plan: { plan: "business", status: "active", maxPeople: 15, monthlyCreditUsd: 40, periodEnd: Date.UTC(2027, 0, 15) } }) });
+  render(<WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId="org1" />);
+  expect(await screen.findByText("Business")).toBeTruthy();
+  expect(screen.getByText("Active")).toBeTruthy();
+  expect(screen.getByText(/Up to 15 people · \$40\.00 credits each month/)).toBeTruthy();
+  expect(screen.getByText(/use Manage billing/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Choose / })).toBeNull();
+});

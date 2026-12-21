@@ -16,7 +16,7 @@ import {
 } from "@cloudflare/ai-chat/react";
 import { isToolUIPart, type UIMessage } from "ai";
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, ChevronRight, Copy, LoaderCircle, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Copy, LoaderCircle, Reply, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { ApprovalCard } from "./ApprovalCard";
 import { RetainedDraftCard } from "./RetainedDraftCard";
 import { GENERATED_FILE_TOOLS, GeneratedDocumentCard, GeneratedFileCard, GeneratedImageCard } from "./GeneratedDocumentCard";
@@ -42,6 +42,8 @@ export interface StepTimelineProps {
   starters?: { icon: LucideIcon; label: string; task: string }[];
   onStarter?: (task: string) => void;
   reviewAfterPublishById?: Record<string, boolean>;
+  /** Quotes an employee reply into the composer. Without it, replies show no Reply action. */
+  onReply?: (text: string) => void;
 }
 
 function partText(part: ToolPart): string | null {
@@ -154,6 +156,20 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
       className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
     >
       {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+    </button>
+  );
+}
+
+function MessageReplyButton({ text, onReply }: { text: string; onReply: (text: string) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Reply to this message"
+      title="Reply to this message"
+      onClick={() => onReply(text)}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+    >
+      <Reply className="size-3.5" aria-hidden="true" />
     </button>
   );
 }
@@ -275,6 +291,7 @@ function RunGroup({
   onDecideApproval,
   renderToolOutput,
   reviewAfterPublishById,
+  onReply,
 }: {
   runKey: string;
   messages: UIMessage[];
@@ -286,10 +303,11 @@ function RunGroup({
   onDecideApproval: (approvalId: string, approved: boolean) => void;
   renderToolOutput: (part: ToolPart) => string | null;
   reviewAfterPublishById?: Record<string, boolean>;
+  onReply?: (text: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const rowProps = { pendingApprovals, decisions, onDecideApproval, renderToolOutput, reviewAfterPublishById };
+  const rowProps = { pendingApprovals, decisions, onDecideApproval, renderToolOutput, reviewAfterPublishById, onReply };
   const folded = !isLive && !fold.waitingApproval && fold.stepCount > 0;
 
   if (!folded) {
@@ -379,6 +397,7 @@ export function StepTimeline({
   starters,
   onStarter,
   reviewAfterPublishById,
+  onReply,
 }: StepTimelineProps) {
   const entries = useMemo(() => groupTimeline(messages), [messages]);
   const lastEntry = entries[entries.length - 1];
@@ -435,6 +454,7 @@ export function StepTimeline({
             onDecideApproval={onDecideApproval}
             renderToolOutput={renderToolOutput}
             reviewAfterPublishById={reviewAfterPublishById}
+            onReply={onReply}
           />
         );
       })}
@@ -502,6 +522,7 @@ interface AssistantMessageRowProps {
   onDecideApproval: (approvalId: string, approved: boolean) => void;
   renderToolOutput: (part: ToolPart) => string | null;
   reviewAfterPublishById?: Record<string, boolean>;
+  onReply?: (text: string) => void;
 }
 
 const AssistantMessageRow = memo(function AssistantMessageRow({
@@ -513,6 +534,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   onDecideApproval,
   renderToolOutput,
   reviewAfterPublishById,
+  onReply,
 }: AssistantMessageRowProps) {
   const shown = (part: ToolPart, index: number) =>
     view === "all" || (view === "result") === (index === resultIndex || isDeliverablePart(part));
@@ -563,6 +585,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
                     </div>
                   )}
                   <MessageCopyButton text={text} label="Copy agent reply" />
+                  {onReply && !untrustedChildRun ? <MessageReplyButton text={text} onReply={onReply} /> : null}
                 </div>
               </div>
             );

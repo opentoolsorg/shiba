@@ -3,6 +3,7 @@
  * allowedHosts gates first; outboundByHost selects built-in or named handlers.
  */
 import type { EgressEnv, OutboundHandlerCtx } from "../egress.js";
+import type { ModelFunding } from "../model-funding.js";
 import {
   denyUnscopedGitHub,
   forwardAnthropic,
@@ -29,6 +30,7 @@ import {
   forwardXAI,
   forwardXaiUser,
   forwardZai,
+  reportModelFunding,
 } from "../egress.js";
 import type { NamedOutboundHandler, OutboundConfig, OutboundHostRule } from "./outbound-config.js";
 
@@ -82,6 +84,21 @@ function namedHandler(
   }
 }
 
+/**
+ * Named handlers that call a model with the client's own access: a plan
+ * subscription, the user's own sign-in or a custom endpoint they registered.
+ * `xaiUser` reports for itself, because it can fall back to the gateway.
+ */
+const CLIENT_MODEL_HANDLERS: ReadonlySet<NamedOutboundHandler> = new Set([
+  "claudeSubscription",
+  "codexSubscription",
+  "codexPlan",
+  "cursorSubscription",
+  "cursorUser",
+  "antigravityUser",
+  "customEndpoint",
+]);
+
 function hostAllowed(config: OutboundConfig, hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.+$/, "");
   return config.allowedHosts.some((entry) => entry.toLowerCase() === host);
@@ -110,6 +127,7 @@ export async function dispatchOutboundRequest(
   request: Request,
   env: EgressEnv,
   config: OutboundConfig,
+  recordModelFunding?: (funding: ModelFunding) => Promise<void>,
 ): Promise<Response> {
   const url = new URL(request.url);
   const hostname = url.hostname.toLowerCase();
@@ -130,11 +148,12 @@ export async function dispatchOutboundRequest(
     return forward(
       request,
       env,
-      config.orgId || config.initiatorUserId || config.gatewayByokAlias
+      config.orgId || config.initiatorUserId || config.gatewayByokAlias || recordModelFunding
         ? {
             ...(config.orgId ? { orgId: config.orgId } : {}),
             ...(config.initiatorUserId ? { initiatorUserId: config.initiatorUserId } : {}),
             ...(config.gatewayByokAlias ? { gatewayByokAlias: config.gatewayByokAlias } : {}),
+            ...(recordModelFunding ? { recordModelFunding } : {}),
           }
         : undefined,
     );
@@ -145,6 +164,11 @@ export async function dispatchOutboundRequest(
     ...(config.initiatorUserId ? { initiatorUserId: config.initiatorUserId } : {}),
     ...(config.gatewayByokAlias ? { gatewayByokAlias: config.gatewayByokAlias } : {}),
     ...(rule.params ? { params: rule.params } : {}),
+    ...(recordModelFunding ? { recordModelFunding } : {}),
   };
+  if (CLIENT_MODEL_HANDLERS.has(rule.handler)) {
+    const unrecorded = await reportModelFunding(ctx, "client");
+    if (unrecorded) return unrecorded;
+  }
   return handler(request, env, ctx);
 }
