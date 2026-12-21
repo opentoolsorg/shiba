@@ -1,37 +1,23 @@
 ---
+import '../styles/crew.css';
+import Crew from '../components/crew/Crew.astro';
+import PageTop from '../components/site/PageTop.astro';
 import MarketingPage from '../layouts/MarketingPage.astro';
 
 const links = [
-  { href: '/', label: 'Shiba home' },
-  { href: '/docs/overview/', label: 'Docs: AI employees at a glance' },
-  { href: '/features/', label: 'Features' },
-  { href: '/marketplace/', label: 'Marketplace' },
-  { href: '/blog/', label: 'Blog' },
-];
+	{ href: '/', label: 'Home', text: 'What Shiba is, on one page.', coat: 'main' },
+	{ href: '/docs/overview/', label: 'Docs', text: 'AI employees at a glance.', coat: 'research' },
+	{ href: '/features/', label: 'Features', text: 'Every part, in one list.', coat: 'operations' },
+	{ href: '/marketplace/', label: 'Marketplace', text: 'Employees, skills and tools to start from.', coat: 'sales' },
+	{ href: '/blog/', label: 'Blog', text: 'Product notes and guides.', coat: 'marketing' },
+] as const;
 ---
-<MarketingPage title="Page not found | Shiba" description="This page does not exist or has moved. Go to the Shiba home page, docs, features, marketplace, or blog." path="/404/" noindex>
-  <div class="shell" style="padding: 6rem 1rem;">
-    <h1>Page not found</h1>
-    <p>This page does not exist or has moved. Check the URL, or start from one of these pages:</p>
-    <nav aria-label="Suggested pages">
-      <ul class="not-found-links">
-        {links.map(({ href, label }) => (
-          <li><a class="text-[var(--accent)] underline" href={href}>{label}</a></li>
-        ))}
-      </ul>
-    </nav>
-  </div>
-</MarketingPage>
 
-<style>
-  .not-found-links {
-    list-style: none;
-    padding: 0;
-    margin: 16px 0 0;
-  }
-  .not-found-links a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-</style>
+<MarketingPage fresh title="Page not found | Shiba" description="This page does not exist or has moved. Go to the Shiba home page, docs, features, marketplace, or blog." path="/404/" noindex>
+	<PageTop title="Page not found." lead="This page does not exist, or it has moved. Check the address, or start from one of these pages." coat="research" state="thinking" cta={false} />
+	<section class="tight">
+		<nav class="wrap rows" aria-label="Suggested pages">
+			{links.map((link) => <a href={link.href}><span><Crew coat={link.coat} head /></span><b>{link.label}</b><p>{link.text}</p><i aria-hidden="true">&rarr;</i></a>)}
+		</nav>
+	</section>
+</MarketingPage>

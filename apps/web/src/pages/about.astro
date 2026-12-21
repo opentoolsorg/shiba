@@ -1,18 +1,15 @@
 ---
-import MarketingPage from '../layouts/MarketingPage.astro';
-import RobotAvatar from '../components/RobotAvatar.astro';
-import '../styles/landing.css';
+import SalesPage from '../components/marketing/SalesPage.astro';
 
 const goals = [
-  { title: 'Owned by you', copy: 'The workspace, credentials, source code, and output stay in infrastructure you control.' },
-  { title: 'Approval before action', copy: 'AI employees can prepare work, but execution waits for an explicit human decision.' },
-  { title: 'Shaped around your team', copy: 'Create role-specific employees, tune their instructions, and customize their robot identity.' },
+	{ title: 'It is yours', text: 'Run it yourself, and the workspace, the keys and the files stay on your servers.' },
+	{ title: 'It asks first', text: 'Employees can prepare work. The run waits for a clear yes from a person.' },
+	{ title: 'It fits your team', text: 'Make an employee for each role. Change its instructions, and choose how it looks.' },
 ];
-
 const milestones = [
-  { phase: 'Now', title: 'Approval-first core', copy: 'Self-hosted workspace, repository tasks, run approvals, employee roster, and audit-friendly source.' },
-  { phase: 'Next', title: 'Deeper daily workflows', copy: 'Richer chat surfaces, stronger review loops, broader integration acceptance, and more reliable recurring work.' },
-  { phase: 'Later', title: 'A full AI workforce', copy: 'Teams of specialized employees with durable memory, delegation, private workspaces, and cross-channel operations.' },
+	{ phase: 'Now', title: 'A core that asks first', text: 'A workspace you host, repository tasks, run approvals, a team of employees, and open code.' },
+	{ phase: 'Next', title: 'More help each day', text: 'Better chat, stronger reviews, more tested connections, and regular work you can rely on.' },
+	{ phase: 'Later', title: 'A full crew', text: 'Teams of employees with lasting memory, handoffs, private workspaces, and work across your channels.' },
 ];
 
 const title = 'About Shiba: who builds the open-source AI employee workspace';
@@ -21,120 +18,62 @@ const repoUrl = 'https://github.com/opentoolsorg/shiba';
 const founderUrl = 'https://github.com/princepal9120';
 // Describes only what this page shows: the project, its founder and its repository.
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'AboutPage',
-  name: title,
-  description,
-  url: 'https://tryshiba.dev/about/',
-  mainEntity: {
-    '@type': 'Organization',
-    '@id': 'https://tryshiba.dev/#organization',
-    name: 'Shiba',
-    url: 'https://tryshiba.dev/',
-    founder: { '@type': 'Person', name: 'Prince Pal', sameAs: [founderUrl] },
-    sameAs: [repoUrl],
-  },
+	'@context': 'https://schema.org',
+	'@type': 'AboutPage',
+	name: title,
+	description,
+	url: 'https://tryshiba.dev/about/',
+	mainEntity: {
+		'@type': 'Organization',
+		'@id': 'https://tryshiba.dev/#organization',
+		name: 'Shiba',
+		url: 'https://tryshiba.dev/',
+		founder: { '@type': 'Person', name: 'Prince Pal', sameAs: [founderUrl] },
+		sameAs: [repoUrl],
+	},
 };
 ---
-<MarketingPage
-  title={title}
-  description={description}
-  path="/about/"
-  schema={schema}
-  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'About', path: '/about/' }]}
+
+<SalesPage
+	title={title}
+	description={description}
+	path="/about/"
+	crumb="About"
+	heading="A crew that you own."
+	lead="For teams that want AI help, and want to keep their work, keys and decisions."
+	state="love"
+	more={{ label: 'Why I built Shiba', href: '/blog/why-i-built-shiba/' }}
+	end={{ title: 'Meet it on one small job.', lead: 'You will know after the first result.' }}
+	schema={schema}
 >
-  <div class="landing about-page">
-    <section class="about-hero lp-shell lp-workspace-grid" data-motion="hero">
-      <h1>Build an AI workforce <span>you actually own.</span></h1>
-      <p class="about-lead">Shiba exists for teams who want capable AI employees without handing control of their work, credentials, or decisions to a closed hosted platform.</p>
-      <p class="about-essay"><a href="/blog/why-i-built-shiba/">Read the founder essay: Why I built Shiba</a></p>
-      <div class="about-robots" aria-hidden="true">
-        <RobotAvatar character="engineering" size="mark" />
-        <RobotAvatar character="marketing" size="mark" />
-        <RobotAvatar character="research" size="mark" />
-      </div>
-    </section>
+	<section class="tight" aria-labelledby="builder-title">
+		<div class="wrap honest">
+			<h2 id="builder-title">Who builds Shiba.</h2>
+			<div class="prose">
+				<p><a href={founderUrl}>Prince Pal</a> started Shiba, and builds it in the open. The code is in the <a href={repoUrl}>Shiba repository on GitHub</a>, under the <a href="/licensing/">AGPL-3.0-only license</a>. You can read it, run it and change it.</p>
+				<p>It is free to host yourself. You pay the hosting and AI providers that you choose.</p>
+				<p>To take part, read the <a href="/docs/contributing/">contributing guide</a>. You can also read <a href="/why-shiba/">why teams host AI employees themselves</a>.</p>
+			</div>
+		</div>
+	</section>
 
-    <section class="lp-shell about-section" data-motion="reveal" aria-labelledby="builder-title">
-      <h2 id="builder-title">Who builds Shiba.</h2>
-      <div class="about-prose">
-        <p>Shiba is an open-source workspace for AI employees, started by <a href={founderUrl} target="_blank" rel="noopener noreferrer">Prince Pal <span aria-hidden="true">↗</span></a>. The source is public in the <a href={repoUrl} target="_blank" rel="noopener noreferrer">Shiba repository on GitHub <span aria-hidden="true">↗</span></a> under the <a href="/licensing/">AGPL-3.0-only license</a>, so you can read it, run it, and change it.</p>
-        <p>It is free to self-host. Hosting and model usage are paid to the providers you configure. To take part, read the <a href="/docs/contributing/">contributing guide</a>, or see <a href="/why-shiba/">why teams self-host AI employees</a>.</p>
-      </div>
-    </section>
+	<section class="tight" aria-label="What we want Shiba to be">
+		<div class="wrap split3">{goals.map((goal) => <div><h2>{goal.title}</h2><p>{goal.text}</p></div>)}</div>
+	</section>
 
-    <section class="lp-shell about-section" data-motion="reveal" aria-labelledby="goal-title">
-      <h2 id="goal-title">Useful autonomy. Human control.</h2>
-      <div class="goal-grid">
-        {goals.map((goal) => <article><h3>{goal.title}</h3><p>{goal.copy}</p></article>)}
-      </div>
-    </section>
-
-    <section class="lp-shell about-section" data-motion="reveal" aria-labelledby="milestones-title">
-      <div class="milestone-head">
-        <div>
-          <h2 id="milestones-title">Where Shiba is going.</h2>
-        </div>
-        <p>These are product milestones, not dates or promises. Check what works today on the <a href="/docs/product-status/">product status page</a>.</p>
-      </div>
-      <ol class="milestones">
-        {milestones.map((milestone) => <li><span>{milestone.phase}</span><div><h3>{milestone.title}</h3><p>{milestone.copy}</p></div></li>)}
-      </ol>
-    </section>
-  </div>
-</MarketingPage>
-
-<script>
-  import { initLandingMotion } from '../lib/landing-motion';
-  initLandingMotion();
-</script>
+	<section class="tight" aria-labelledby="milestones-title">
+		<div class="wrap">
+			<div class="top"><h2 id="milestones-title">Where Shiba is going.</h2><p class="lead">These are goals, not dates or promises. The <a href="/docs/product-status/">product status page</a> says what works today.</p></div>
+			<ol class="path">{milestones.map((step) => <li><b>{step.phase}</b><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}</ol>
+		</div>
+	</section>
+</SalesPage>
 
 <style>
-  .about-hero {
-    position: relative;
-    padding-block: 88px 64px;
-    text-align: center;
-    border-bottom: 1px solid var(--lp-line);
-  }
-  .about-hero h1 {
-    margin: 22px auto 20px;
-    max-width: 860px;
-    font-size: clamp(40px, 6vw, 72px);
-    line-height: .98;
-    letter-spacing: -.055em;
-    font-weight: 500;
-    text-wrap: balance;
-  }
-  .about-hero h1 span { color: var(--muted); }
-  .about-lead { max-width: 650px; margin: 0 auto; color: var(--lp-ink2); font-size: 18px; line-height: 1.6; text-wrap: pretty; }
-  .about-essay { margin: 20px auto 0; }
-  .about-essay a { color: var(--lp-accent); font-weight: 600; text-decoration: none; }
-  .about-essay a:hover { text-decoration: underline; }
-  .about-robots { display: flex; justify-content: center; margin-top: 36px; }
-  .about-robots svg { width: 76px; height: 76px; margin-left: -12px; }
-  .about-robots svg:first-child { margin-left: 0; }
-  .about-section { padding-block: 72px; border-bottom: 1px solid var(--lp-line); }
-  .about-section h2 { margin: 0 0 34px; max-width: 640px; font-size: clamp(36px, 4vw, 48px); line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
-  .about-prose p { max-width: 68ch; margin: 0 0 14px; color: var(--lp-ink2); font-size: 16px; line-height: 1.65; text-wrap: pretty; }
-  .about-prose p:last-child { margin-bottom: 0; }
-  .about-prose a, .milestone-head > p a { color: var(--lp-accent); text-decoration: underline; text-underline-offset: 3px; }
-  .goal-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
-  .goal-grid article { padding: 24px; border: 1px solid var(--lp-line); border-radius: 20px; background: var(--lp-card); }
-  .goal-grid h3 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.01em; }
-  .goal-grid p { margin: 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.6; }
-  .milestone-head { display: flex; align-items: end; justify-content: space-between; gap: 32px; margin-bottom: 30px; }
-  .milestone-head h2 { margin-bottom: 0; }
-  .milestone-head > p { max-width: 360px; margin: 0; color: var(--lp-ink2); font-size: 14px; line-height: 1.55; }
-  .milestones { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--lp-line); }
-  .milestones li { display: grid; grid-template-columns: 110px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--lp-line); }
-  .milestones span { color: var(--muted); font: 600 12px/1.6 var(--lp-font-mono); text-transform: uppercase; letter-spacing: .12em; }
-  .milestones h3 { margin: 0 0 7px; font-size: 20px; letter-spacing: -.02em; }
-  .milestones p { margin: 0; max-width: 700px; color: var(--lp-ink2); font-size: 14px; line-height: 1.6; }
-  @media (max-width: 760px) {
-    .goal-grid { grid-template-columns: 1fr }
-    .milestone-head { display: block }
-    .milestone-head > p { margin-top: 16px }
-    .milestones li { grid-template-columns: 1fr; gap: 8px }
-    .about-hero { padding-block: 72px 56px }
-  }
+	.path { list-style: none; margin: 0; padding: 0; }
+	.path li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: .4rem 4rem; padding: 1.5rem 0; border-top: 1px solid var(--line); }
+	.path li:last-child { border-bottom: 1px solid var(--line); }
+	.path b { font-size: clamp(1.5rem, 2.6vw, 2.1rem); font-weight: 550; letter-spacing: -.04em; line-height: 1.15; }
+	.path p { margin-top: .3rem; color: var(--muted); }
+	@media (max-width: 640px) { .path li { grid-template-columns: minmax(0, 1fr); } }
 </style>

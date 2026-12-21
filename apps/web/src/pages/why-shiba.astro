@@ -4,77 +4,81 @@ import SalesPage from '../components/marketing/SalesPage.astro';
 const description = 'Why self-host AI employees? Shiba is open source, runs on infrastructure you control, waits for your approval before it runs, and keeps a receipt of every run.';
 const title = 'Why self-host AI employees and agents? The case for Shiba';
 const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'WebPage',
-  name: title,
-  description,
-  url: 'https://tryshiba.dev/why-shiba/',
+	'@context': 'https://schema.org',
+	'@type': 'WebPage',
+	name: title,
+	description,
+	url: 'https://tryshiba.dev/why-shiba/',
 };
 ---
+
 <SalesPage
-  title={title}
-  description={description}
-  path="/why-shiba/"
-  eyebrow="Why Shiba"
-  heading="AI employees without surrendering the company."
-  lead="Self-hosting AI employees keeps the workspace, credentials, and approval rules on infrastructure you control. Shiba is an open-source workspace you can run, inspect, approve, and audit. It is for teams that want useful automation without giving up the final decision."
-  schema={schema}
+	title={title}
+	description={description}
+	path="/why-shiba/"
+	crumb="Why Shiba"
+	heading="AI employees that stay yours."
+	lead="Run them on your own servers. Read the code, approve each run, and check the record."
+	coat="main"
+	state="done"
+	more={{ label: 'Read the founder story', href: '/blog/why-i-built-shiba/' }}
+	end={{ title: 'Check it with one small job.', lead: 'Pick one with a result that you can read in five minutes.' }}
+	schema={schema}
 >
-  <section aria-labelledby="problem-title">
-    <h2 id="problem-title">The buying problem</h2>
-    <p>Most AI work tools make one of two tradeoffs. Chat tools wait for constant prompting. Hosted agents act in the background, and you often cannot inspect how they are controlled. Shiba is built for the middle. Employees prepare work inside boundaries. People approve execution and judge the result.</p>
-  </section>
+	<section class="tight" aria-labelledby="problem-title">
+		<div class="wrap honest">
+			<h2 id="problem-title">You should not have to choose between busy and blind.</h2>
+			<div class="prose">
+				<p>A chat tool can need a new message for each step. An agent on someone else's servers can act where you do not see it.</p>
+				<p>Shiba is made for the middle. Employees prepare work inside clear limits. People approve the run, and people judge the result.</p>
+			</div>
+		</div>
+	</section>
 
-  <section aria-labelledby="proof-title">
-    <h2 id="proof-title">Three claims you can inspect</h2>
-    <div class="sales-grid">
-      <article class="sales-card">
-        <h3>You own the workspace</h3>
-        <p>Shiba is open source under AGPL-3.0-only and can run in infrastructure you control. Start with the <a href="/docs/self-hosting/">self-hosting guide</a>. Your installation carries the credentials, state, artifacts, and operating decisions.</p>
-      </article>
-      <article class="sales-card">
-        <h3>You approve every move</h3>
-        <p>No sandbox or employee task starts before a person approves the exact frozen input. Publication and external effects require separate authority. See <a href="/docs/approval-gates/">how approval gates work</a>.</p>
-      </article>
-      <article class="sales-card">
-        <h3>Every run leaves a receipt</h3>
-        <p>Runs preserve evidence about what was approved, what executed, what was returned, and what remains unverified. Receipts support review. They do not replace it. Read <a href="/docs/review/">how to review a run</a>.</p>
-      </article>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="proof-title">
+		<div class="wrap">
+			<h2 id="proof-title" class="mb">Three claims you can inspect.</h2>
+			<div class="cards3">
+				<article><h3>You own the workspace</h3><p>Shiba is open source under AGPL-3.0-only. Your installation holds the keys, the files and the decisions. Start with the <a href="/docs/self-hosting/">self-hosting guide</a>.</p></article>
+				<article><h3>You approve each run</h3><p>No workspace run starts before a person approves the exact job. Publishing needs its own yes. See <a href="/docs/approval-gates/">how approvals work</a>.</p></article>
+				<article><h3>Each run leaves a receipt</h3><p>It keeps what was approved, what ran, what came back and what is not checked. It helps your review, but it does not replace it. Read <a href="/docs/review/">how to review a run</a>.</p></article>
+			</div>
+		</div>
+	</section>
 
-  <section aria-labelledby="fit-title">
-    <h2 id="fit-title">Who it is for</h2>
-    <div class="sales-grid two">
-      <article class="sales-card">
-        <h3>A fit when</h3>
-        <ul class="sales-list">
-          <li>You can operate or supervise a self-hosted deployment.</li>
-          <li>You want source code and evidence instead of vendor promises.</li>
-          <li>You need clear approval before code, messages, files, or external systems are touched.</li>
-          <li>You are willing to start with bounded tasks and verify the result.</li>
-        </ul>
-      </article>
-      <article class="sales-card">
-        <h3>Not a fit when</h3>
-        <ul class="sales-list">
-          <li>You want a finished managed enterprise platform today.</li>
-          <li>You need a certified compliance package or independent audit now.</li>
-          <li>You want unattended execution without human approval.</li>
-          <li>You cannot operate the security and cost responsibilities of self-hosting.</li>
-        </ul>
-      </article>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="fit-title">
+		<div class="wrap">
+			<h2 id="fit-title" class="mb">Who it is for.</h2>
+			<div class="duo">
+				<div class="panel">
+					<h3>A good fit when</h3>
+					<ul class="plain">
+						<li>You can run your own installation, or look after one.</li>
+						<li>You want source code and evidence, not promises.</li>
+						<li>You want a clear yes before code, messages, files or other systems change.</li>
+						<li>You are happy to start with small jobs and check them.</li>
+					</ul>
+				</div>
+				<div class="panel">
+					<h3>Not a good fit when</h3>
+					<ul class="plain">
+						<li>You want a finished, managed platform for a large company today.</li>
+						<li>You need a certificate or an independent audit now.</li>
+						<li>You want work to run without a person's approval.</li>
+						<li>You cannot take on the security and the costs of running it.</li>
+					</ul>
+				</div>
+			</div>
+		</div>
+	</section>
 
-  <section aria-labelledby="status-title">
-    <h2 id="status-title">The honest status</h2>
-    <p>Shiba is a deployed prototype, not a finished enterprise platform. Evaluate it as open infrastructure still under proof. The current gaps are listed on the <a href="/security/">security page</a>.</p>
-    <p class="sales-note">This page is the buyer version. For the founder's first-person account, read <a href="/blog/why-i-built-shiba/">Why I built Shiba</a>.</p>
-    <div class="sales-actions">
-      <a href="/security/">Review security</a>
-      <a href="/docs/costs/">See what it costs to run</a>
-      <a href="/compare/viktor/">Compare operating models</a>
-    </div>
-  </section>
+	<section class="tight" aria-labelledby="status-title">
+		<div class="wrap honest">
+			<h2 id="status-title">Where it is today.</h2>
+			<div class="prose">
+				<p>Shiba is a prototype that is online. It is not a finished platform for large companies, and we are still proving it. The <a href="/security/">security page</a> lists the current gaps.</p>
+				<div class="row after"><a class="btn quiet" href="/security/">Review security</a><a class="btn quiet" href="/docs/costs/">See what it costs to run</a><a class="btn quiet" href="/compare/viktor/">Compare two ways to run AI help</a></div>
+			</div>
+		</div>
+	</section>
 </SalesPage>

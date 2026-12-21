@@ -67,9 +67,12 @@ describe.skipIf(!built)("new marketing pages", () => {
     }
   });
 
-  it("redirects the retired integrations and pricing pages", () => {
+  it("redirects the retired integrations page and serves the planned prices", () => {
     expect(page("integrations/index.html")).toContain('url=/marketplace/?type=integration"');
-    expect(page("pricing/index.html")).toContain('url=/docs/costs/"');
+    const pricing = page("pricing/index.html");
+    expect(pricing).toContain('rel="canonical" href="https://tryshiba.dev/pricing/"');
+    expect(pricing).toContain("not on sale yet");
+    expect(pricing).not.toContain('http-equiv="refresh"');
   });
 
   it("publishes distinct, canonical and indexable story and signup pages with light and dark theme support", () => {
@@ -78,7 +81,7 @@ describe.skipIf(!built)("new marketing pages", () => {
     const waitlist = page("waitlist/index.html");
     expect(why).toContain('href="https://tryshiba.dev/why-shiba/"');
     expect(waitlist).toContain('href="https://tryshiba.dev/waitlist/"');
-    expect(why).toContain("AI employees without surrendering the company.");
+    expect(why).toContain("AI employees that stay yours.");
     expect(why).toContain("Three claims you can inspect");
     expect(essay).toContain("Choosing a tool");
     expect(essay).toContain("I wanted background execution");
