@@ -20,7 +20,7 @@ function taskPatch(event: WorkspaceEvent, workspaceId: string): WorkspaceTaskPat
   if (event.workspaceId !== workspaceId || !["task.created", "task.updated"].includes(event.kind)) return null;
   const patch = event.payload?.task as WorkspaceTaskPatch | undefined;
   if (!patch || patch.id !== event.entityId || patch.workspaceId !== workspaceId || typeof patch.title !== "string" ||
-    !["backlog", "todo", "in-progress", "in-review", "done", "cancelled"].includes(patch.status) ||
+    !["proposed", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"].includes(patch.status) ||
     !Number.isFinite(patch.updatedAt) || !Number.isSafeInteger(patch.version)) return null;
   return patch;
 }
@@ -33,12 +33,15 @@ function patchTeamWorkItems(items: TeamWorkItem[], patch: WorkspaceTaskPatch, vi
   const next: TeamWorkItem = {
     ...previous, id: patch.id, workspaceId: patch.workspaceId, roomId: previous?.roomId ?? "", roomTitle: previous?.roomTitle ?? "",
     title: patch.title, status: patch.status, priority: patch.priority, blocked: patch.blocked,
-    archived: patch.archived, updatedAt: patch.updatedAt,
+    archived: patch.archived, updatedAt: patch.updatedAt, rank: patch.rank,
     ownerId: patch.ownerId ?? undefined, reviewerId: patch.reviewerId ?? undefined,
     startDate: patch.startDate ?? undefined, endDate: patch.endDate ?? undefined, parentId: patch.parentId ?? undefined,
     assigneeActorId: patch.ownerId ?? undefined,
     assigneeKind: patch.ownerId?.startsWith("agent:") ? "agent" : "human",
     assigneeUserId: patch.ownerId?.startsWith("human:") ? patch.ownerId.slice(6) : undefined,
+    createdBy: patch.createdBy ?? previous?.createdBy,
+    proposalReason: patch.proposalReason ?? previous?.proposalReason,
+    proposalConversationId: patch.proposalConversationId ?? previous?.proposalConversationId,
     viewerCanApprove: false,
     viewerIsAdmin: viewerIsAdmin ?? previous?.viewerIsAdmin,
   };

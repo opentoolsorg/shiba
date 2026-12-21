@@ -20,6 +20,8 @@ export interface WorkHeaderProps {
   newTaskDisabledReason?: string;
   activeView?: WorkHeaderViewMode;
   onViewChange?: (view: WorkHeaderViewMode) => void;
+  /** The Work surface creates from the bottom composer, so the top bar can omit this button. */
+  showNewTask?: boolean;
   className?: string;
 }
 
@@ -41,6 +43,7 @@ export function WorkHeader({
   newTaskDisabledReason,
   activeView,
   onViewChange,
+  showNewTask = true,
   className = "",
 }: WorkHeaderProps): JSX.Element {
   return (
@@ -101,16 +104,18 @@ export function WorkHeader({
             {newTaskDisabledReason}
           </span>
         ) : null}
-        <button
-          type="button"
-          onClick={onNewTask}
-          disabled={newTaskDisabled}
-          aria-label="New task"
-          className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-(--primary) text-(--primary-text) hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-(--ring)"
-        >
-          <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-          <span className="hidden sm:inline">New task</span>
-        </button>
+        {showNewTask ? (
+          <button
+            type="button"
+            onClick={onNewTask}
+            disabled={newTaskDisabled}
+            aria-label="New task"
+            className="h-11 min-w-11 lg:h-8 lg:min-w-0 touch:h-11 px-2.5 rounded-lg bg-(--primary) text-(--primary-text) hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[13px] font-medium flex items-center justify-center gap-1.5 transition-opacity shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-(--ring)"
+          >
+            <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            <span className="hidden sm:inline">New task</span>
+          </button>
+        ) : null}
       </div>
     </header>
   );

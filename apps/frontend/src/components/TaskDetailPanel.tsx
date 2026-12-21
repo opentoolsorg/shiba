@@ -38,7 +38,7 @@ export interface TaskDetailPanelProps {
   /** Candidate parents for "Inside"; the task itself is excluded. */
   tasks?: readonly TeamWorkItem[];
   onChange(patch: WorkTaskPatch): void;
-  onComment?(text: string): void;
+  onComment?(text: string): unknown;
   onArchive(): void;
   onClose(): void;
   /** Opens the approval review. The panel never approves or rejects inline. */
@@ -116,9 +116,89 @@ function ReviewDecision({ id, onDecide }: { id: string; onDecide(decision: TaskR
   );
 }
 
+function proposalAge(at: number | undefined, now: number): string {
+  if (!at || !Number.isFinite(at)) return "just now";
+  const minutes = Math.max(0, Math.floor((now - at) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+/** A proposed task is approved into Todo by a person. Dismissal archives it and can leave the agent a reason. */
+function ProposalDecision({
+  id,
+  task,
+  agent,
+  onApprove,
+  onDismiss,
+}: {
+  id: string;
+  task: TeamWorkItem;
+  agent?: TaskDetailAgent;
+  onApprove(): void;
+  onDismiss(reason: string): void | Promise<void>;
+}) {
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState("");
+  const [dismissalPending, setDismissalPending] = useState(false);
+  const [now] = useState(() => Date.now());
+  const agentName = agent?.name ?? (task.createdBy?.startsWith("agent:") ? task.createdBy.slice("agent:".length) : "An agent");
+  const confirmDismissal = async () => {
+    setDismissalPending(true);
+    try {
+      await onDismiss(reason.trim());
+    } finally {
+      setDismissalPending(false);
+    }
+  };
+  return (
+    <section aria-labelledby={`${id}-proposal`} className="mt-6 rounded-xl border border-sky-300/70 bg-(--section) p-4 text-[13px] dark:border-sky-500/40" data-testid="work-proposal-card">
+      <div className="flex items-center gap-2 font-medium text-(--fg)">
+        {agent ? <AgentAvatar id={agent.id} name={agent.name} mascotPreset={agent.mascotPreset} look={agent.look} role={agent.role} size={18} decorative /> : null}
+        <h3 id={`${id}-proposal`}>{agentName} proposed this</h3>
+        <span className="font-normal text-(--muted-foreground-3)">· {proposalAge(task.createdAt, now)}</span>
+      </div>
+      {task.proposalReason ? <p className="mt-2 whitespace-pre-wrap leading-relaxed text-(--fg)">{task.proposalReason}</p> : null}
+      <p className="mt-2 leading-relaxed text-(--muted-foreground-2)">
+        Approving moves the task into Todo. It starts no run, approval, sandbox or notification.
+      </p>
+      {dismissing ? (
+        <div className="mt-3 grid gap-2">
+          <label htmlFor={`${id}-dismiss-reason`} className="text-(--muted-foreground-2)">Why not? Optional. The agent can read it in the task history.</label>
+          <textarea
+            id={`${id}-dismiss-reason`}
+            rows={2}
+            maxLength={500}
+            value={reason}
+            disabled={dismissalPending}
+            onChange={(event) => setReason(event.target.value)}
+            className="min-h-14 w-full resize-y rounded-md border border-(--border-1) bg-transparent p-2 text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring) disabled:opacity-60"
+          />
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!dismissing ? (
+          <>
+            <button type="button" disabled={dismissalPending} onClick={onApprove} className={`${primaryButtonClass} disabled:opacity-50`}>Approve into Todo</button>
+            <button type="button" onClick={() => setDismissing(true)} className={viewButtonClass}>Dismiss</button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={dismissalPending} onClick={() => void confirmDismissal()} className={`${primaryButtonClass} disabled:opacity-50`}>Dismiss proposal</button>
+            <button type="button" disabled={dismissalPending} onClick={() => { setDismissing(false); setReason(""); }} className={`${viewButtonClass} disabled:opacity-50`}>Cancel</button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 type StatusValue = TeamWorkItem["status"];
 
 export const TASK_STATUS_OPTIONS: readonly { value: StatusValue; label: string }[] = [
+  { value: "proposed", label: "Proposed" },
   { value: "backlog", label: "Backlog" },
   { value: "todo", label: "Todo" },
   { value: "in-progress", label: "In progress" },
@@ -316,7 +396,7 @@ export function TaskDetailPanel({
               onChange={(event) => onChange({ status: event.target.value as StatusValue })}
               className={fieldClass}
             >
-              {TASK_STATUS_OPTIONS.filter((option) => canComplete || option.value !== "done" || taskStatusOption(task.status) === "done").map((option) => (
+              {TASK_STATUS_OPTIONS.filter((option) => (option.value !== "proposed" || taskStatusOption(task.status) === "proposed") && (canComplete || option.value !== "done" || taskStatusOption(task.status) === "done")).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -335,7 +415,7 @@ export function TaskDetailPanel({
             <select
               id={id("owner")}
               value={task.ownerId ?? ""}
-              onChange={(event) => onChange({ ownerId: event.target.value || undefined })}
+              onChange={(event) => onChange({ ownerId: event.target.value || null })}
               className={fieldClass}
             >
               <option value="">Assign a person or employee</option>
@@ -413,7 +493,7 @@ export function TaskDetailPanel({
               aria-label="Start date"
               value={task.startDate ?? ""}
               max={task.endDate || undefined}
-              onChange={(event) => onChange({ startDate: event.target.value || undefined })}
+              onChange={(event) => onChange({ startDate: event.target.value || null })}
               className={fieldClass}
             />
             <span className="shrink-0 text-[13px] text-(--muted-foreground-2)">
@@ -424,7 +504,7 @@ export function TaskDetailPanel({
               aria-label="End date"
               value={task.endDate ?? ""}
               min={task.startDate || undefined}
-              onChange={(event) => onChange({ endDate: event.target.value || undefined })}
+              onChange={(event) => onChange({ endDate: event.target.value || null })}
               className={fieldClass}
             />
           </PropertyRow>
@@ -437,7 +517,7 @@ export function TaskDetailPanel({
             <select
               id={id("parent")}
               value={task.parentId ?? ""}
-              onChange={(event) => onChange({ parentId: event.target.value || undefined })}
+              onChange={(event) => onChange({ parentId: event.target.value || null })}
               className={fieldClass}
             >
               <option value="">Not inside another task</option>
@@ -467,6 +547,19 @@ export function TaskDetailPanel({
             </SwitchControl>
           </PropertyRow>
         </div>
+
+        {task.status === "proposed" && !task.archived ? (
+          <ProposalDecision
+            id={id("proposal")}
+            task={task}
+            agent={task.createdBy ? agents.find((candidate) => candidate.id === task.createdBy) : undefined}
+            onApprove={() => onChange({ status: "todo" })}
+            onDismiss={async (reason) => {
+              if (reason) await onComment?.(`Dismissed: ${reason}`);
+              onArchive();
+            }}
+          />
+        ) : null}
 
         {task.status === "needs-approval" && task.approvalRequired ? (
           <section aria-labelledby={id("decision")} className="mt-6 rounded-lg border border-(--border-1) bg-(--section) p-3 text-[13px]">
