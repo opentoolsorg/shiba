@@ -22,7 +22,7 @@ export interface WorkspaceTaskPatch {
   id: string;
   workspaceId: string;
   title: string;
-  status: "backlog" | "todo" | "in-progress" | "in-review" | "done" | "cancelled";
+  status: "proposed" | "backlog" | "todo" | "in-progress" | "in-review" | "done" | "cancelled";
   priority: "none" | "low" | "medium" | "high" | "urgent";
   ownerId: string | null;
   reviewerId: string | null;
@@ -33,6 +33,12 @@ export interface WorkspaceTaskPatch {
   archived: boolean;
   updatedAt: number;
   version: number;
+  /** Persistent board ordering key; omitted only by older producers. */
+  rank?: number;
+  /** Proposal metadata is immutable after creation and omitted for ordinary tasks. */
+  createdBy?: string;
+  proposalReason?: string | null;
+  proposalConversationId?: string | null;
 }
 
 /** Native human message fields; external-source messages use authorized HTTP reads. */

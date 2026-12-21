@@ -166,14 +166,15 @@ const blocked = (notice: string): ComposerSubmission => ({ kind: "blocked", noti
  * the one shown. The caller first checks that this thread's draft is restored
  * and on screen; network calls, draft clearing and restore stay with it.
  */
+export const CHAT_ATTACHMENT_NOTICE =
+  "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.";
+
 export function decideComposerSubmission(input: ComposerSubmissionInput): ComposerSubmission {
   const command = parseChatCommand(input.task);
   if (command) return { kind: "command", command };
   const chatMode = !input.forceWork && input.conversationMode === "chat";
   if (input.attachments.length > 0 && (chatMode || input.appToolsWork)) {
-    return blocked(
-      "Attachments are supported for sandbox work tasks. Switch to Work mode or remove the files first.",
-    );
+    return blocked(CHAT_ATTACHMENT_NOTICE);
   }
   if (chatMode) return { kind: "chat" };
   if (input.selectedOnboardingDraftRef && !input.activeOnboardingRef) {

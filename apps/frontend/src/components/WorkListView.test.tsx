@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkItem } from "../team-work-items";
-import { WorkListView, workListGroup } from "./WorkListView";
+import { WorkListFooter, WorkListView, workListGroup } from "./WorkListView";
 
 afterEach(() => {
   cleanup();
@@ -42,8 +42,8 @@ const tasks = [
 function renderList(props: Partial<Parameters<typeof WorkListView>[0]> = {}) {
   const onOpen = vi.fn();
   const onToggleDone = vi.fn();
-  render(<WorkListView tasks={tasks} onOpen={onOpen} onToggleDone={onToggleDone} {...props} />);
-  return { onOpen, onToggleDone };
+  const view = render(<WorkListView tasks={tasks} onOpen={onOpen} onToggleDone={onToggleDone} {...props} />);
+  return { onOpen, onToggleDone, view };
 }
 
 describe("workListGroup", () => {
@@ -58,12 +58,10 @@ describe("workListGroup", () => {
 
 describe("WorkListView", () => {
   it("shows the real empty state when there are no tasks", () => {
-    const onNewTask = vi.fn();
-    renderList({ tasks: [], onNewTask });
+    renderList({ tasks: [] });
     expect(screen.getByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("New tasks land in Todo.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
-    expect(onNewTask).toHaveBeenCalledOnce();
+    expect(screen.getByText("Describe a task below. It lands in Todo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Describe a new task" })).toBeNull();
   });
 
   it("treats a list of only archived tasks as empty", () => {
@@ -74,7 +72,8 @@ describe("WorkListView", () => {
   it("groups tasks by status with counts, in planning order, hiding empty groups and archived tasks", () => {
     renderList();
     const headers = screen.getAllByRole("button", { expanded: true }).map((b) => b.textContent);
-    expect(headers).toEqual(["In review1", "In progress1", "Todo1", "Done1"]);
+    expect(headers).toEqual(["In review1", "In progress1", "Todo1"]);
+    expect(screen.getByRole("button", { name: "Done 1" }).getAttribute("aria-expanded")).toBe("false");
     expect(within(screen.getByRole("list", { name: "Todo" })).getByText("Write spec")).toBeTruthy();
     expect(screen.queryByText("Archived")).toBeNull();
   });
@@ -96,6 +95,7 @@ describe("WorkListView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark Write spec done" }));
     expect(onToggleDone).toHaveBeenCalledWith("a");
     expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Done 1" }));
     expect(
       screen.getByRole("button", { name: "Mark Old thing not done" }).getAttribute("aria-pressed"),
     ).toBe("true");
@@ -103,9 +103,9 @@ describe("WorkListView", () => {
 
   it("highlights the selected row", () => {
     renderList({ selectedId: "b" });
-    const row = screen.getByText("Ship build").closest("button");
-    expect(row?.getAttribute("aria-current")).toBe("true");
-    expect(row?.closest("li")?.className).toContain("bg-(--panel)");
+    const row = screen.getByText("Ship build").closest("[role=row]");
+    expect(row?.getAttribute("aria-selected")).toBe("true");
+    expect((row as HTMLElement | null)?.className).toContain("bg-(--panel)");
   });
 
   it("shows review, room, and due-date metadata in compact rows", () => {
@@ -127,21 +127,24 @@ describe("WorkListView", () => {
   });
 
   it("uses the assigned teammate's saved Shiba preset", () => {
-    renderList({ agents: [{ id: "coding-coworker", name: "Coder", mascotPreset: "sleeping" }] });
-    expect(screen.getByRole("img", { name: "Coder" }).getAttribute("data-eyes")).toBe("sleepy");
+    const { view } = renderList({ agents: [{ id: "coding-coworker", name: "Coder", mascotPreset: "sleeping" }] });
+    expect(view.container.querySelector("[data-eyes='sleepy']")).toBeTruthy();
   });
 
-  it("renders assignee avatars and a dashed slot when unassigned", () => {
-    renderList();
-    expect(screen.getByRole("img", { name: "Coder" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Priya" }).classList.contains("shiba-agent-mascot")).toBe(true);
-    expect(screen.getAllByRole("img", { name: "Unassigned" })).toHaveLength(2);
+  it("renders agent avatars, human initials, and a dashed slot when unassigned", () => {
+    const { view } = renderList();
+    expect(view.container.querySelector(".shiba-agent-mascot")).toBeTruthy();
+    expect(screen.getByText("P")).toBeTruthy();
+    expect(screen.queryByText("C")).toBeNull();
+    expect(view.container.querySelectorAll(".border-dashed")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Done 1" }));
+    expect(view.container.querySelectorAll(".border-dashed")).toHaveLength(2);
   });
 
   it("moves focus between rows with arrow keys", () => {
     renderList();
-    const first = screen.getByText("Review PR").closest("button") as HTMLButtonElement;
-    const second = screen.getByText("Ship build").closest("button") as HTMLButtonElement;
+    const first = screen.getByText("Review PR").closest("[role=row]") as HTMLElement;
+    const second = screen.getByText("Ship build").closest("[role=row]") as HTMLElement;
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowDown" });
     expect(document.activeElement).toBe(second);
@@ -151,11 +154,84 @@ describe("WorkListView", () => {
     expect(document.activeElement).toBe(first);
   });
 
-  it("offers the new-task footer only when a handler exists", () => {
+  it("orders rows by persistent rank within each status group", () => {
+    renderList({
+      tasks: [
+        task("later", "Later", "todo", { rank: 2048 }),
+        task("first", "First", "todo", { rank: 1024 }),
+      ],
+    });
+    const text = screen.getByRole("list", { name: "Todo" }).textContent ?? "";
+    expect(text.indexOf("First")).toBeLessThan(text.indexOf("Later"));
+  });
+
+  it("changes status through the row picker with the wire status", async () => {
+    const onUpdateTask = vi.fn();
+    renderList({ onUpdateTask });
+    fireEvent.click(screen.getByRole("button", { name: "Status of Write spec: Todo" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "In review" }));
+    expect(onUpdateTask).toHaveBeenCalledWith("a", { status: "in-review" });
+  });
+
+  it("renames a row inline with F2 and Enter", () => {
+    const onUpdateTask = vi.fn();
+    renderList({ onUpdateTask });
+    const row = screen.getByText("Write spec").closest("[role=row]") as HTMLElement;
+    fireEvent.keyDown(row, { key: "F2" });
+    const input = screen.getByLabelText("Rename Write spec");
+    fireEvent.change(input, { target: { value: "Write the launch spec" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onUpdateTask).toHaveBeenCalledWith("a", { title: "Write the launch spec" });
+  });
+
+  it("changes and clears the owner through the assignee picker", async () => {
+    const onUpdateTask = vi.fn();
+    const owners = [
+      { id: "human:owner@example.com", name: "owner@example.com" },
+      { id: "agent:coder", name: "Coder" },
+    ];
+    const props = { onOpen: vi.fn(), onToggleDone: vi.fn(), onUpdateTask, owners };
+    const { rerender } = render(<WorkListView tasks={tasks} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Owner of Write spec: Unassigned" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Coder" }));
+    expect(onUpdateTask).toHaveBeenCalledWith("a", { ownerId: "agent:coder" });
+
+    const owned = tasks.map((item) => item.id === "a" ? { ...item, ownerId: "agent:coder", assigneeActorId: "agent:coder" } : item);
+    rerender(<WorkListView tasks={owned} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Owner of Write spec: Coder" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Unassigned" }));
+    expect(onUpdateTask).toHaveBeenCalledWith("a", { ownerId: null });
+  });
+
+  it("groups agent proposals first with the approval hint and lets a person move one to Todo", async () => {
+    const onUpdateTask = vi.fn();
+    renderList({
+      tasks: [task("idea", "Agent idea", "proposed"), task("normal", "Normal", "todo")],
+      onUpdateTask,
+    });
+    expect(screen.getByTestId("work-group-proposed").textContent).toContain("Agents want to do these. Approve to start them.");
+    expect(screen.getByRole("list", { name: "Proposed" }).textContent).toContain("Agent idea");
+    fireEvent.click(screen.getByRole("button", { name: "Status of Normal: Todo" }));
+    expect(screen.queryByRole("menuitemradio", { name: "Proposed" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Status of Agent idea: Proposed" }));
+    expect(screen.getByRole("menuitemradio", { name: "Proposed" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Todo" }));
+    expect(onUpdateTask).toHaveBeenCalledWith("idea", { status: "todo" });
+  });
+
+  it("pages large groups one hundred rows at a time", () => {
+    const many = Array.from({ length: 101 }, (_, index) => task(`t${index}`, `Task ${index + 1}`, "todo", { rank: (index + 1) * 1024 }));
+    renderList({ tasks: many });
+    expect(screen.getByText("Task 100")).toBeTruthy();
+    expect(screen.queryByText("Task 101")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
+    expect(screen.getByText("Task 101")).toBeTruthy();
+  });
+
+  it("keeps the personal new-task footer as an explicit opt-in", () => {
     const onNewTask = vi.fn();
-    const { rerender } = render(<WorkListView tasks={tasks} onOpen={vi.fn()} onToggleDone={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Describe a new task" })).toBeNull();
-    rerender(<WorkListView tasks={tasks} onOpen={vi.fn()} onToggleDone={vi.fn()} onNewTask={onNewTask} />);
+    render(<WorkListFooter onNewTask={onNewTask} />);
     fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
     expect(onNewTask).toHaveBeenCalledOnce();
   });
@@ -175,6 +251,7 @@ describe("WorkListView", () => {
     fireEvent.click(locked);
     expect(onToggleDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Mark Open done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark Finished not done" }));
     expect(onToggleDone.mock.calls).toEqual([["o"], ["d"]]);
   });

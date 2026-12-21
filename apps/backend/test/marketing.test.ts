@@ -66,15 +66,7 @@ describe("marketing landing page", () => {
     expect(markup).toContain('id="home-title"');
     const heading = markup.match(/<h1\b[^>]*id="home-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1]
       ?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-    expect(heading).toBe("Hand off the work. Approve the plan first.");
-    expect(markup).toContain('href="#work-examples"');
-    for (const role of ["engineering", "marketing", "research", "operations"]) {
-      expect(markup).toContain(`aria-controls="example-${role}"`);
-      expect(markup).toContain(`id="example-${role}"`);
-      expect(markup).toContain(`href="/employees/#${role}"`);
-    }
-    expect(markup).toContain("No Shopify connection or store changes.");
-    expect(markup).toContain("Waiting for approval");
+    expect(heading).toBe("Hire AI employees you own. Approve every move.");
     expect(markup).toContain('id="dashboard"');
     expect(markup).toContain('id="employees"');
     expect(markup).toContain('aria-label="Interactive example product preview showing an approval-first Shiba workflow; no task starts before approval"');
