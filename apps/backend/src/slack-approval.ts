@@ -550,12 +550,12 @@ async function replaceCardWithDecision(
   );
   const decision =
     outcome === "approved" ? "Approved" : outcome === "rejected" ? "Rejected" : "Expired";
-  const status =
-    outcome === "approved"
-      ? "run starting"
-      : outcome === "rejected"
-        ? "no run started"
-        : "approval expired";
+  // An action decision only records consent. It starts no run, so the card must not promise one.
+  const status = outcome === "expired"
+    ? "approval expired"
+    : interaction.employeePointer
+      ? outcome === "approved" ? "action allowed. nothing runs until the employee asks for it again" : "action not allowed"
+      : outcome === "approved" ? "run starting" : "no run started";
   const body: Record<string, unknown> = {
     replace_original: true,
     text: `${decision} by <@${interaction.userId}>. ${status}.`,
