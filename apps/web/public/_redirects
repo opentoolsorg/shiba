@@ -1,6 +1,3 @@
-/docs /docs/overview/ 301
-/docs/ /docs/overview/ 301
-
 # Retired paths. Astro also emits a meta-refresh page for each of these; a
 # real 301 here is served first, so crawlers get a permanent redirect.
 /welcome /docs/overview/ 301

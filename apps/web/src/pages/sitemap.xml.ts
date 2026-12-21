@@ -58,6 +58,7 @@ export async function GET() {
 		if (marketplace.items.some((item) => !item.noindex && item.categories.includes(category.slug))) entries.push({ path: `/marketplace/category/${category.slug}/` });
 	}
 	for (const item of marketplace.items) if (!item.noindex) entries.push({ path: `/marketplace/${item.slug}/` });
+	entries.push({ path: '/docs/' });
 	for (const d of docs.filter((d) => d.id !== '404' && isDiscoverable(d))) {
 		entries.push({
 			path: `/${entryRouteKey(d.id)}/`.replace(/\/+/g, '/'),

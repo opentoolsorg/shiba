@@ -255,5 +255,7 @@
      match. right leaves an ~8px gap to the select (reserved by .nb-cr-head). */
   top: 0.5rem;
   right: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   opacity: 1;
 }

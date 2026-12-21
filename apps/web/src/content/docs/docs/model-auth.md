@@ -3,8 +3,6 @@ title: Model authentication modes
 description: API keys, ChatGPT SIWC plan usage, and Claude compliance paths.
 ---
 
-# Model authentication modes
-
 Shiba supports several ways to pay for model inference. Pick the mode that matches your deployment and your vendor's terms.
 
 ## Terms summary
