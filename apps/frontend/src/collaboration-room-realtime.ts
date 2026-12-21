@@ -104,7 +104,6 @@ export function useCollaborationRoomRealtime(options: Options) {
       const retry = () => {
         if (stopped) return;
         failures++;
-        if (failures > 8) { setStatus("offline"); return; }
         setStatus("reconnecting");
         reconnect = setTimeout(connect, Math.min(15_000, 500 * 2 ** Math.min(failures - 1, 5)));
       };

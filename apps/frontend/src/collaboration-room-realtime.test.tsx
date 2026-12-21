@@ -95,6 +95,20 @@ describe("shared collaboration room realtime", () => {
     expect(onRefresh.mock.calls).toEqual([["room-a"], ["room-a"]]);
   });
 
+  it("comes back after an outage of several minutes", () => {
+    vi.useFakeTimers();
+    const { sockets, hook } = fixture();
+    act(() => sockets[0]!.open());
+    act(() => sockets[0]!.close(1006));
+    for (let minute = 0; minute < 5; minute++) act(() => { for (let second = 0; second < 60; second++) { vi.advanceTimersByTime(1_000); const last = sockets.at(-1)!; if (last.readyState !== 3) last.close(1006); } });
+    const attempts = sockets.length;
+    expect(attempts).toBeLessThan(40);
+    act(() => { vi.advanceTimersByTime(15_000); });
+    expect(sockets.length).toBeGreaterThan(attempts);
+    act(() => sockets.at(-1)!.open());
+    expect(hook.result.current.status).toBe("connected");
+  });
+
   it("ignores room A frames and close events after navigating to room B", () => {
     const { sockets, hook, onRefresh, onAccessLost, initial } = fixture();
     act(() => sockets[0]!.open());
