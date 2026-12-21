@@ -59,9 +59,9 @@ test("explicit light selections suppress the system dark fallback", () => {
 });
 
 test("pending approval states do not use continuous progress shimmer", () => {
-  const screenshot = readFileSync(join(root, "src", "components", "landing", "ThemedScreenshot.astro"), "utf8");
-  assert.ok(screenshot.includes("Awaiting approval"));
-  assert.ok(!screenshot.includes("shimmer-text"), "blocked approval state is static");
+  const board = readFileSync(join(root, "src", "components", "home", "HomeBoard.astro"), "utf8");
+  assert.ok(board.includes("Nothing starts before your yes."));
+  assert.ok(!board.includes("shimmer"), "blocked approval state is static");
 });
 
 

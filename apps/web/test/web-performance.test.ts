@@ -39,14 +39,11 @@ test('above-the-fold landing copy is visible immediately while lower reveals rem
   assert.match(landing, /\[data-motion='reveal'\]\.lp-enter/);
 });
 
-test('non-default product preview surfaces are fetched only after visitor intent', () => {
-  const screenshot = readFileSync(join(root, 'src', 'components', 'landing', 'ThemedScreenshot.astro'), 'utf8');
-  const fragment = readFileSync(join(root, 'src', 'pages', 'preview-surfaces', '[surface].astro'), 'utf8');
-  assert.match(screenshot, /data-surface-src=\{`\/preview-surfaces\/\$\{surface\.id\}\/`\}/);
-  assert.match(screenshot, /fetch\(src\)/);
-  assert.match(screenshot, /pointerenter/);
-  assert.equal(screenshot.includes('data-surface-panel={surface.id}'), false);
-  assert.match(fragment, /<ChatSurface surface=\{surface\} \/>/);
+test('the home page paintings load late and keep their space', () => {
+  const night = readFileSync(join(root, 'src', 'components', 'home', 'HomeNight.astro'), 'utf8');
+  const pictures = night.match(/<img [^>]*>/g) ?? [];
+  assert.equal(pictures.length, 2);
+  for (const picture of pictures) assert.match(picture, /width="1920" height="1200" loading="lazy" decoding="async"/);
 });
 
 test('blog styles are loaded by blog surfaces rather than every marketing page', () => {

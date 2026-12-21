@@ -1,0 +1,55 @@
+---
+import '../../styles/crew.css';
+import { CREW } from '../../data/crew';
+import { crewName, EXAMPLE_JOBS } from '../../data/home';
+import { crew } from '../../lib/crew';
+
+/** One tab for each employee, with one made-up job. All panels are in the markup. */
+const isPreview = (id: string) => CREW.find((c) => c.id === id)?.soon;
+---
+
+<div class="pick" data-home-jobs>
+	<div class="jobs" role="tablist" aria-label="Employees">
+		{EXAMPLE_JOBS.map((job, i) => (
+			<button type="button" role="tab" id={`job-tab-${job.id}`} aria-controls={`job-${job.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} style={`--tone:var(--tint-${job.id})`}>
+				<span set:html={crew({ coat: job.id, head: true })} />
+				<span>{crewName(job.id)}<small>{job.job}{isPreview(job.id) && ', preview'}</small></span>
+			</button>
+		))}
+	</div>
+	<div class="panels">
+		{EXAMPLE_JOBS.map((job, i) => (
+			<div class="stage" role="tabpanel" id={`job-${job.id}`} aria-labelledby={`job-tab-${job.id}`} tabindex="0" hidden={i > 0} style={`--tone:var(--tint-${job.id})`}>
+				<div class="chat">
+					<p class="me">{job.ask}</p>
+					<p><span class="tag g">Approved by you</span> Three steps, two files</p>
+					<p>{job.says}</p>
+					<div class="file">
+						<header>{job.file}<span class="tag">Ready to check</span></header>
+						<div class="in">
+							{job.result.kind === 'lines' && <div class="lines">{job.result.lines.map(([name, text]) => <div><b>{name}</b><span>{text}</span></div>)}</div>}
+							{job.result.kind === 'bars' && <div class="bars">{job.result.bars.map((bar) => <div class:list={[bar.best && 'best']}>{bar.name}<i style={`width:${bar.share}%`}></i>{bar.value}</div>)}</div>}
+							{job.result.kind === 'diff' && <pre class="diff">{job.result.diff.map(([mark, code]) => <span class:list={[mark === '-' && 'd', mark === '+' && 'a']}>{`${mark} ${code}`}</span>)}</pre>}
+							{job.note && <p class="note"><span class:list={['tag', job.note.good ? 'g' : 'w']}>{job.note.tag}</span> {job.note.text}</p>}
+						</div>
+					</div>
+				</div>
+				<div class="who"><button type="button" class="pet" aria-label={`Pet ${crewName(job.id)}`} set:html={crew({ coat: job.id, state: 'done' })} /></div>
+			</div>
+		))}
+	</div>
+</div>
+
+<style>
+	.panels { display: grid; gap: 16px; }
+	.panels .stage { grid-area: auto; }
+	.jobs [role='tab'] { min-height: 44px; }
+	.bars i { transform-origin: 0 50%; }
+	.note { margin-top: .9rem; }
+	/* Without scripts the tabs cannot work, so every example shows. */
+	@media (scripting: none) {
+		.jobs { display: none; }
+		.pick { grid-template-columns: minmax(0, 1fr); }
+		.stage[hidden] { display: grid !important; }
+	}
+</style>
