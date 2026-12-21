@@ -50,7 +50,7 @@ export const USE_APPS = {
 	'meta-ads': { name: 'Meta Ads', logo: 'meta.svg' },
 	slack: { name: 'Slack', logo: 'slack-icon.svg' },
 	email: { name: 'Shiba mailbox', logo: '' },
-	sheets: { name: 'Google Sheets', logo: 'googlesheets.svg' },
+	'google-sheets': { name: 'Google Sheets', logo: 'googlesheets.svg' },
 	linkedin: { name: 'LinkedIn', logo: 'linkedin-icon.svg' },
 	webflow: { name: 'Webflow', logo: 'webflow.svg' },
 	salesforce: { name: 'Salesforce', logo: 'salesforce.svg' },
@@ -514,7 +514,7 @@ export const USE_CASES: UseCase[] = [
 			'The file library takes CSV, not Excel. Save your sheet as CSV first.',
 			'It has no live link to your apps for this job.',
 		],
-		apps: ['sheets', 'stripe', 'hubspot'],
+		apps: ['google-sheets', 'stripe', 'hubspot'],
 	},
 	{
 		slug: 'meeting-prep',
