@@ -360,7 +360,8 @@ export interface CollaborationViewProps {
   onMentionConsumed?: (id: string) => void;
   onTaskDraftConsumed?: (id: string) => void;
   renderExecution?: (handoff: CollaborationExecutionHandoff) => ReactNode;
-  renderApproval?: (handoff: CollaborationExecutionHandoff) => ReactNode;
+  /** `refreshRoom` reads the room again once the approval is decided here or elsewhere. */
+  renderApproval?: (handoff: CollaborationExecutionHandoff, refreshRoom: () => void) => ReactNode;
   /** Set by a host that can switch to or create a team workspace; shown instead of rooms when none is selected. */
   teamWorkspaceAction?: { label: string; onSelect: () => void };
 }
@@ -2983,7 +2984,7 @@ function ScopedCollaborationView({
                                 Take it back
                               </button>
                             )}
-                            {handoff.status === "active" && handoff.approvalId && handoff.execution?.approvalStatus === "pending" && renderApproval?.({ ...handoff, roomId: activeRoomId })}
+                            {handoff.status === "active" && handoff.approvalId && handoff.execution?.approvalStatus === "pending" && renderApproval?.({ ...handoff, roomId: activeRoomId }, () => void refresh(activeRoomId))}
                           </li>
                         ))}
                         {detail.handoffs.length === 0 && (

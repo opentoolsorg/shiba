@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CollaborationView } from "./CollaborationView";
+import { CollaborationView, type CollaborationViewProps } from "./CollaborationView";
+import { RoomApprovalReview } from "./RoomApprovalReview";
 import { ConfirmHost } from "./ui/ConfirmDialog";
 
 const WORKSPACE = "ws_0123456789abcdef01234567";
@@ -55,6 +56,7 @@ class Team {
   readCursor = new Map<string, number>();
   sockets: TeamSocket[] = [];
   online = true;
+  handoffs: Array<Record<string, unknown>> = [];
   calls: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [];
   /** Holds or refuses a request before the default handler runs. */
   intercept?: (method: string, path: string) => Promise<Response> | Response | undefined;
@@ -117,7 +119,7 @@ class Team {
   private detail(roomId: string) {
     const { members, ...room } = this.rooms.get(roomId)!;
     return {
-      room, currentUserId: ASHA, handoffs: [], memory: [], olderCursor: null,
+      room, currentUserId: ASHA, handoffs: this.handoffs, memory: [], olderCursor: null,
       members: [...members].map(([userId, role]) => ({ roomId, userId, actorId: `human:${userId}`, actorKind: "human", role, status: "active", displayName: userId === ASHA ? "Asha" : "Ben" })),
       messages: this.messages.filter((row) => row.roomId === roomId).map(({ seq: _seq, ...row }) => row),
     };
@@ -178,11 +180,11 @@ class Team {
   }
 }
 
-async function open(prepare?: (team: Team) => void) {
+async function open(prepare?: (team: Team) => void, props: Partial<CollaborationViewProps> = {}) {
   const team = new Team();
   prepare?.(team);
   team.install();
-  const view = render(<><ConfirmHost /><CollaborationView workspaceId={WORKSPACE} initialRoomId={LAUNCH} /></>);
+  const view = render(<><ConfirmHost /><CollaborationView workspaceId={WORKSPACE} initialRoomId={LAUNCH} {...props} /></>);
   await screen.findByRole("heading", { name: "Launch" });
   await waitFor(() => expect(team.live("realtime").length + team.live("events").length).toBe(2));
   await settle();
@@ -391,6 +393,28 @@ describe("access changes while the room is open", () => {
     await settle();
     expect(screen.queryByText("Private plan")).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("Access to this room ended");
+  });
+});
+
+describe("an approval that was already decided", () => {
+  it("replaces the review with the room's status when Asha decided it in Slack", async () => {
+    const handoff = {
+      handoffId: "ho_1", taskId: "brief", senderActorId: `human:${ASHA}`, senderUserId: ASHA, recipientActorId: `human:${BEN}`, parentHandoffId: null,
+      depth: 0, status: "active", grantedCapabilities: [], createdAt: 1, remainingBudget: 1, currentRootBudget: 1, approvalId: "approval-1", runId: "run-1",
+      execution: { approvalStatus: "pending" },
+    };
+    const { team } = await open((server) => {
+      server.handoffs = [handoff];
+      server.intercept = (_method, path) => {
+        if (!path.endsWith("/handoffs/ho_1/approval")) return undefined;
+        handoff.execution = { approvalStatus: "approved" };
+        return Response.json({ error: "This approval is unavailable or its room, employee, or shared sources changed. Refresh the room and request a new handoff.", code: "approval_unavailable" }, { status: 409 });
+      };
+    }, { renderApproval: (item, refreshRoom) => <RoomApprovalReview workspaceId={WORKSPACE} roomId={item.roomId} handoffId={item.handoffId} actorId={ASHA} onSettled={refreshRoom} /> });
+    fireEvent.click(screen.getByRole("tab", { name: "Work" }));
+    expect(await screen.findByText("Approval: approved")).toBeTruthy();
+    expect(screen.queryByText(/request a new handoff/)).toBeNull();
+    expect(team.calls.filter((call) => call.path.endsWith("/approval"))).toHaveLength(1);
   });
 });
 
