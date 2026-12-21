@@ -450,6 +450,30 @@ describe("paid plans", () => {
     expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ status: "canceled" });
   });
 
+  it("keeps the claim when the save fails and Stripe does not confirm the expiry", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/customers")) return Response.json({ id: "cus_team" });
+        if (url.endsWith("/expire"))
+          return Response.json({ error: { code: "api_error" } }, { status: 500 });
+        if (url.includes("/checkout/sessions?")) return Response.json({ data: [] });
+        // Stripe creates the session, then the Worker cannot write it down.
+        await db
+          .prepare("ALTER TABLE workspace_plan_checkouts RENAME TO workspace_plan_checkouts_away")
+          .run();
+        return Response.json({ id: "cs_kept", url: "https://checkout.stripe.com/c/pay/cs_kept" });
+      }),
+    );
+    await expect(post("/api/billing/plan/checkout", { plan: "business" })).rejects.toThrow();
+    await db
+      .prepare("ALTER TABLE workspace_plan_checkouts_away RENAME TO workspace_plan_checkouts")
+      .run();
+    // The claim stays, so a second click cannot open another session yet.
+    expect((await post("/api/billing/plan/checkout", { plan: "business" })).status).toBe(409);
+  });
+
   it("ends a Stripe session whose claim another request took", async () => {
     const calls: string[] = [];
     vi.stubGlobal(

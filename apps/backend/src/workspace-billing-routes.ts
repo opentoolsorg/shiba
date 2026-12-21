@@ -138,8 +138,11 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
     try {
       saved = await savePlanCheckout(env.AGENT_AUDIT, subject.key, claim.claimId, { id: session.id, url: session.url, expiresAt: claim.expiresAt });
     } catch (error) {
-      await expirePlanSession(env, session.id);
-      await releasePlanCheckout(env.AGENT_AUDIT, subject.key, claim.claimId).catch(() => undefined);
+      // Keep the claim when Stripe did not confirm the expiry: it lapses on its
+      // own, and the next claim ends any open plan session before it opens one.
+      if (await expirePlanSession(env, session.id)) {
+        await releasePlanCheckout(env.AGENT_AUDIT, subject.key, claim.claimId).catch(() => undefined);
+      }
       throw error;
     }
     if (!saved) {
@@ -227,12 +230,14 @@ async function expireUntrackedPlanSessions(env: Env, customer: string): Promise<
   }
 }
 
-/** Ends a plan session that this Worker could not record. Stripe keeps nothing to bill. */
-async function expirePlanSession(env: Env, sessionId: string): Promise<void> {
+/** Ends a plan session that this Worker could not record. Returns false when Stripe did not confirm it. */
+async function expirePlanSession(env: Env, sessionId: string): Promise<boolean> {
   try {
     await stripePost(env, `checkout/sessions/${encodeURIComponent(sessionId)}/expire`, {});
+    return true;
   } catch (error) {
     logStructured("error", { event: "billing.plan_session_not_expired", detail: `session=${sessionId} reason=${error instanceof StripeRequestError ? error.code : "error"}` });
+    return false;
   }
 }
 
