@@ -5,7 +5,7 @@
  * and never renders optimistic state.
  */
 
-import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, SpineEvent, UsageBreakdown, UsageBreakdownPeriod, WorkspaceBilling } from "@shiba/shared";
+import type { AuthSnapshot, ChannelSetupStatuses, OutboxEntry, PaidWorkspacePlanId, SpineEvent, UsageBreakdown, UsageBreakdownPeriod, WorkspaceBilling } from "@shiba/shared";
 import { MAX_SPINE_EVENTS } from "@shiba/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentPrincipal, InboxMailbox } from "./types";
@@ -467,6 +467,26 @@ export function startWorkspaceTopUp(amountUsd: number, sessionId: string, sessio
 
 export function openWorkspaceBillingPortal(sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<string> {
   return billingRedirect(billingPath("/api/billing/portal", sessionId, sessionApiAvailable, workspaceId), {});
+}
+
+/** Subscription Checkout for a Shiba Cloud plan; resolves to the Stripe-hosted URL. */
+export function startWorkspacePlanCheckout(plan: PaidWorkspacePlanId, sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<string> {
+  return billingRedirect(billingPath("/api/billing/plan/checkout", sessionId, sessionApiAvailable, workspaceId), { plan });
+}
+
+/** Starts the one free trial for a team workspace. Throws with the Worker's message. */
+export async function startWorkspacePlanTrial(sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<void> {
+  const path = billingPath("/api/billing/plan/trial", sessionId, sessionApiAvailable, workspaceId);
+  const response = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) {
+    const result = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(result?.error ?? `POST ${path} failed: ${response.status}`);
+  }
 }
 
 // ---------------------------------------------------------------------------

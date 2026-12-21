@@ -1,14 +1,16 @@
 /**
  * Workspace credits: `GET /api/billing` (balance and recent top-ups),
  * `POST /api/billing/checkout` (Stripe Checkout for a top-up),
- * `POST /api/billing/portal` (Stripe Billing Portal) and the signed
+ * `POST /api/billing/portal` (Stripe Billing Portal),
+ * `POST /api/billing/plan/trial` and `POST /api/billing/plan/checkout`
+ * (Shiba Cloud plans for team workspaces) and the signed
  * `POST /api/billing/stripe/webhook`.
  *
  * Credits belong to the paying user for personal work, or to a team
  * workspace when the request names one the caller belongs to. Both keys are
  * resolved server-side; nothing here trusts a client-supplied owner.
  */
-import { isTeamWorkspaceId, isValidWorkspaceTopUpUsd, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD } from "@shiba/shared";
+import { isPaidWorkspacePlanId, isTeamWorkspaceId, isValidWorkspaceTopUpUsd, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { audit } from "./audit.js";
 import { isAuthorizedRequest } from "./request-auth.js";
@@ -22,9 +24,14 @@ import {
   closeTopUp, ensureBillingAccount, findTopUp, isWorkspaceBillingEnabled, readBillingAccount, readWorkspaceBilling, recordPendingTopUp, recordRefund, saveStripeCustomer,
   settleTopUp, stripePost, StripeRequestError, verifyStripeSignature,
 } from "./workspace-billing.js";
+import {
+  applyPaidPlan, grantPlanCredits, hasLiveSubscription, monthlyGrantMicroUsd, planForPriceId, planPriceId, planStatusFromStripe,
+  readWorkspacePlan, startWorkspaceTrial, subjectForSubscription, WorkspacePlanError,
+} from "./workspace-plans.js";
 
 export const STRIPE_WEBHOOK_PATH = "/api/billing/stripe/webhook";
 const TOP_UP_KIND = "shiba_workspace_credits";
+const PLAN_KIND = "shiba_workspace_plan";
 const ROLES_WHO_BUY = new Set(["owner", "admin"]);
 
 function billingError(error: unknown): Response {
@@ -57,7 +64,9 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   if (url.pathname === STRIPE_WEBHOOK_PATH) return handleStripeWebhook(request, env);
   const route = url.pathname === "/api/billing" ? "status"
     : url.pathname === "/api/billing/checkout" ? "checkout"
-    : url.pathname === "/api/billing/portal" ? "portal" : null;
+    : url.pathname === "/api/billing/portal" ? "portal"
+    : url.pathname === "/api/billing/plan/trial" ? "trial"
+    : url.pathname === "/api/billing/plan/checkout" ? "plan" : null;
   if (route === null) return null;
   if (!(await isAuthorizedRequest(request, env))) return Response.json({ error: "Authentication required." }, { status: 401 });
   if (request.method !== (route === "status" ? "GET" : "POST")) return Response.json({ error: "Method not allowed." }, { status: 405 });
@@ -75,7 +84,48 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   }
   if (!isWorkspaceBillingEnabled(env)) return Response.json({ error: "Billing is not configured on this deployment." }, { status: 503 });
   const returnUrl = subject.scope === "team" ? `${url.origin}/settings/?section=team&teamTab=settings` : `${url.origin}/analytics`;
+  if ((route === "trial" || route === "plan") && subject.scope !== "team") {
+    return Response.json({ error: "Plans are for team workspaces. Choose a workspace first." }, { status: 400 });
+  }
   const account = await ensureBillingAccount(env.AGENT_AUDIT, subject.key, Date.now());
+
+  if (route === "trial") {
+    try {
+      const plan = await startWorkspaceTrial(env.AGENT_AUDIT, subject.key);
+      await audit(env, { principal: resolved.userId, tool: "billing.plan.trial", argsHash: await hashOf(subject.key), outcome: "ok" }).catch(() => undefined);
+      return Response.json({ plan });
+    } catch (error) {
+      if (error instanceof WorkspacePlanError) return Response.json({ error: error.message }, { status: error.status });
+      throw error;
+    }
+  }
+
+  if (route === "plan") {
+    const input = await request.json().catch(() => null) as { plan?: unknown } | null;
+    if (!isPaidWorkspacePlanId(input?.plan)) return Response.json({ error: "Choose the starter, business or scale plan." }, { status: 400 });
+    const price = planPriceId(env, input.plan);
+    if (price === null) return Response.json({ error: "This plan is not for sale on this deployment yet." }, { status: 503 });
+    // A second subscription would bill twice; plan changes go through the Billing Portal.
+    if (await hasLiveSubscription(env.AGENT_AUDIT, subject.key)) {
+      return Response.json({ error: "This workspace already has a paid plan. Change it in Manage billing." }, { status: 409 });
+    }
+    try {
+      const customer = await ensureStripeCustomer(env, subject.key, account);
+      const metadata = { kind: PLAN_KIND, shiba_subject: subject.key, shiba_plan: input.plan };
+      const session = await stripePost<{ id: string; url: string }>(env, "checkout/sessions", {
+        mode: "subscription",
+        customer,
+        line_items: [{ quantity: 1, price }],
+        metadata,
+        subscription_data: { metadata },
+        success_url: `${returnUrl}&billing=success`,
+        cancel_url: `${returnUrl}&billing=cancelled`,
+      });
+      return Response.json({ url: session.url });
+    } catch (error) {
+      return billingError(error);
+    }
+  }
 
   if (route === "portal") {
     if (!account.stripe_customer_id) return Response.json({ error: "Add credits once before managing billing." }, { status: 409 });
@@ -97,12 +147,7 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   const amountUsd = input.amountUsd;
   const publicId = `top_${crypto.randomUUID().replaceAll("-", "")}`;
   try {
-    let customer = account.stripe_customer_id;
-    if (!customer) {
-      const created = await stripePost<{ id: string }>(env, "customers", { metadata: { shiba_subject: subject.key } }, `shiba-customer-${account.created_at}-${subject.key}`.slice(0, 255));
-      await saveStripeCustomer(env.AGENT_AUDIT, subject.key, created.id);
-      customer = (await ensureBillingAccount(env.AGENT_AUDIT, subject.key, Date.now())).stripe_customer_id ?? created.id;
-    }
+    const customer = await ensureStripeCustomer(env, subject.key, account);
     const metadata = { kind: TOP_UP_KIND, shiba_subject: subject.key, shiba_topup: publicId };
     const session = await stripePost<{ id: string; url: string }>(env, "checkout/sessions", {
       mode: "payment",
@@ -120,13 +165,23 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   }
 }
 
+/** The subject's Stripe customer, created once with an idempotency key. */
+async function ensureStripeCustomer(env: Env, subject: string, account: { stripe_customer_id: string | null; created_at: number }): Promise<string> {
+  if (account.stripe_customer_id) return account.stripe_customer_id;
+  const created = await stripePost<{ id: string }>(env, "customers", { metadata: { shiba_subject: subject } }, `shiba-customer-${account.created_at}-${subject}`.slice(0, 255));
+  await saveStripeCustomer(env.AGENT_AUDIT, subject, created.id);
+  return (await ensureBillingAccount(env.AGENT_AUDIT, subject, Date.now())).stripe_customer_id ?? created.id;
+}
+
 interface CheckoutSessionObject {
   id?: unknown;
+  mode?: unknown;
+  subscription?: unknown;
   customer?: unknown;
   amount_total?: unknown;
   payment_status?: unknown;
   payment_intent?: unknown;
-  metadata?: { kind?: unknown; shiba_subject?: unknown; shiba_topup?: unknown } | null;
+  metadata?: { kind?: unknown; shiba_subject?: unknown; shiba_topup?: unknown; shiba_plan?: unknown } | null;
 }
 
 interface RefundChargeObject {
@@ -177,9 +232,14 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
   const event = JSON.parse(payload) as { id?: string; type?: string; data?: { object?: CheckoutSessionObject & RefundChargeObject } };
   const object = event.data?.object ?? {};
   if (event.type === "charge.refunded") return handleRefund(env, object);
+  if (event.type === "invoice.paid") return handlePlanInvoice(env, object as InvoiceObject);
+  if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    return handleSubscriptionChange(env, object as SubscriptionObject, event.type === "customer.subscription.deleted");
+  }
 
   const session = object as CheckoutSessionObject;
   if (typeof session.id !== "string") return Response.json({ received: true, ignored: true });
+  if (session.metadata?.kind === PLAN_KIND) return handlePlanCheckout(env, session, event.type);
   // Any other Checkout traffic on this Stripe account is not ours: acknowledge
   // it so Stripe neither retries nor disables the endpoint.
   if (session.metadata?.kind !== TOP_UP_KIND) return Response.json({ received: true, ignored: true });
@@ -228,4 +288,106 @@ async function handleRefund(env: Env, charge: RefundChargeObject): Promise<Respo
   const removedMicroUsd = await recordRefund(env.AGENT_AUDIT, { subject: topUp.subject, paymentIntentId, refundedSoFarMicroUsd: refundedCents * 10_000 });
   logStructured("info", { event: "billing.refund_recorded", detail: `payment=${paymentIntentId} removed=${String(removedMicroUsd)}` });
   return Response.json({ received: true, removedMicroUsd });
+}
+
+interface StripeMetadata { kind?: unknown; shiba_subject?: unknown; shiba_plan?: unknown }
+interface InvoiceLine {
+  period?: { start?: unknown; end?: unknown } | null;
+  price?: { id?: unknown } | null;
+  pricing?: { price_details?: { price?: unknown } | null } | null;
+}
+interface InvoiceObject {
+  id?: unknown;
+  customer?: unknown;
+  billing_reason?: unknown;
+  subscription?: unknown;
+  subscription_details?: { metadata?: StripeMetadata | null } | null;
+  parent?: { subscription_details?: { subscription?: unknown; metadata?: StripeMetadata | null } | null } | null;
+  lines?: { data?: InvoiceLine[] } | null;
+}
+interface SubscriptionObject {
+  id?: unknown;
+  customer?: unknown;
+  status?: unknown;
+  current_period_end?: unknown;
+  metadata?: StripeMetadata | null;
+  items?: { data?: { price?: { id?: unknown } | null; current_period_end?: unknown }[] } | null;
+}
+
+/**
+ * The subject an event names is ours only when the event's customer is the
+ * one this Worker recorded for that subject, as for top-ups.
+ */
+async function ownedSubject(env: Env, subject: unknown, customer: unknown): Promise<string | null> {
+  if (typeof subject !== "string" || !subject.startsWith("team:")) return null;
+  const account = await readBillingAccount(env.AGENT_AUDIT, subject.slice(0, 256));
+  return account !== null && account.stripe_customer_id !== null && customer === account.stripe_customer_id ? account.owner : null;
+}
+
+/** A finished subscription Checkout links the subscription to the workspace; credits come with the paid invoice. */
+async function handlePlanCheckout(env: Env, session: CheckoutSessionObject, type: string | undefined): Promise<Response> {
+  if (type !== "checkout.session.completed" || session.mode !== "subscription" || typeof session.subscription !== "string") {
+    return Response.json({ received: true });
+  }
+  const subject = await ownedSubject(env, session.metadata?.shiba_subject, session.customer);
+  const plan = session.metadata?.shiba_plan;
+  if (subject === null || !isPaidWorkspacePlanId(plan)) {
+    logStructured("error", { event: "billing.unmatched_plan_checkout", detail: "reason=foreign_customer_or_plan" });
+    return Response.json({ received: true, ignored: true });
+  }
+  const known = await readWorkspacePlan(env.AGENT_AUDIT, subject);
+  // The invoice may land first and already hold the period end; keep it.
+  await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId: session.subscription, status: "active", periodEnd: known?.periodEnd ?? null });
+  return Response.json({ received: true, plan });
+}
+
+function seconds(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value * 1000 : null;
+}
+
+/** Each paid subscription invoice grants that period's credits, once. */
+async function handlePlanInvoice(env: Env, invoice: InvoiceObject): Promise<Response> {
+  const details = invoice.parent?.subscription_details;
+  const subscriptionId = typeof invoice.subscription === "string" ? invoice.subscription
+    : typeof details?.subscription === "string" ? details.subscription : null;
+  if (subscriptionId === null) return Response.json({ received: true, ignored: true });
+  const metadata = details?.metadata ?? invoice.subscription_details?.metadata ?? null;
+  const recorded = await subjectForSubscription(env.AGENT_AUDIT, subscriptionId);
+  const subject = await ownedSubject(env, recorded ?? (metadata?.kind === PLAN_KIND ? metadata.shiba_subject : null), invoice.customer);
+  if (subject === null) return Response.json({ received: true, ignored: true });
+  const line = invoice.lines?.data?.find((item) => planForPriceId(env, item.pricing?.price_details?.price ?? item.price?.id) !== null);
+  const plan = line ? planForPriceId(env, line.pricing?.price_details?.price ?? line.price?.id) : null;
+  const periodStart = seconds(line?.period?.start);
+  if (plan === null || periodStart === null) {
+    logStructured("error", { event: "billing.unmatched_plan_invoice", detail: `subscription=${subscriptionId} reason=unknown_price_or_period` });
+    return Response.json({ error: "Paid invoice has no known plan price." }, { status: 500 });
+  }
+  await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId, status: "active", periodEnd: seconds(line?.period?.end) });
+  // Only a new or renewed month grants credits; a mid-month plan change bills a proration, not a month.
+  if (invoice.billing_reason !== "subscription_create" && invoice.billing_reason !== "subscription_cycle") {
+    return Response.json({ received: true, granted: false });
+  }
+  const granted = await grantPlanCredits(env.AGENT_AUDIT, {
+    subject, periodKey: `${subscriptionId}:${periodStart}`, planId: plan, amountMicroUsd: monthlyGrantMicroUsd(plan),
+  });
+  logStructured("info", { event: "billing.plan_credits", detail: `subscription=${subscriptionId} granted=${String(granted)}` });
+  return Response.json({ received: true, granted });
+}
+
+/** Plan changes and cancellations made in the Billing Portal follow the subscription. */
+async function handleSubscriptionChange(env: Env, subscription: SubscriptionObject, deleted: boolean): Promise<Response> {
+  if (typeof subscription.id !== "string") return Response.json({ received: true, ignored: true });
+  const recorded = await subjectForSubscription(env.AGENT_AUDIT, subscription.id);
+  const subject = recorded === null ? null : await ownedSubject(env, recorded, subscription.customer);
+  if (subject === null) return Response.json({ received: true, ignored: true });
+  const status = deleted ? "canceled" : planStatusFromStripe(subscription.status);
+  const item = subscription.items?.data?.find((entry) => planForPriceId(env, entry.price?.id) !== null);
+  const known = await readWorkspacePlan(env.AGENT_AUDIT, subject);
+  const plan = planForPriceId(env, item?.price?.id) ?? (known !== null && isPaidWorkspacePlanId(known.plan) ? known.plan : null);
+  if (status === null || plan === null) return Response.json({ received: true, ignored: true });
+  await applyPaidPlan(env.AGENT_AUDIT, {
+    subject, plan, subscriptionId: subscription.id, status,
+    periodEnd: seconds(item?.current_period_end) ?? seconds(subscription.current_period_end),
+  });
+  return Response.json({ received: true, plan, status });
 }
