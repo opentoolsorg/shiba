@@ -62,6 +62,12 @@ Advanced sync adds opt-in Slack/Teams direct-message mirroring and mutation mirr
 
 Locked by `apps/backend/test/collab-channels-dms.test.ts`, `apps/frontend/src/components/CollaborationView.channels.test.tsx` and `apps/frontend/src/components/collab/RoomRail.test.tsx`.
 
+## Managing room members
+
+A room owner adds and removes people and employees. When a room has no active owner left, a workspace owner or admin who is already in that room manages it. The rule applies to rooms and channels, private ones included, because that person can already read them. It never applies to a direct message. It gives no access to a room that the admin is not in, and it stops when an active owner exists. The writes repeat the rule, and `GET /api/collaboration/rooms/:roomId` returns the answer for the reader as `canManageMembers`. Slack thread links stay with the room owner.
+
+Locked by `apps/backend/test/collaboration-team-scope.test.ts`.
+
 ## Editing and deleting room messages
 
 An author can edit or delete their own plain-text room message with `PATCH` / `DELETE /api/collaboration/rooms/:roomId/messages/:messageId`. The route checks room membership, and the write itself repeats the author, active room membership, active workspace membership, message kind and mirrored-origin conditions, so a member removed mid-request cannot write. Another member gets 403 (`not-author`). An edit sets `edited_at` and bumps `version`; resending the same text changes nothing. A delete clears the body and attachment links, sets `deleted_at`, and keeps the row as a visible tombstone; repeating it succeeds and editing a tombstone returns 409.

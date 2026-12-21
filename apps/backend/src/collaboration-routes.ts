@@ -18,6 +18,7 @@ import { randomHex } from "./mailbox-store.js";
 import { collaborationExecutorIdentity, mintCollaborationExecutor } from "./collaboration-executor.js";
 import {
   addCollaborationMember,
+  canManageCollaborationRoom,
   collaborationEmployeeOrgId,
   isCollaborationWorkspaceMember,
   type CollaborationHandoffRow,
@@ -889,6 +890,7 @@ export async function handleCollaboration(
       return json({
         room: access.room,
         currentUserId: scope.userId,
+        canManageMembers: await canManageCollaborationRoom(env, scope, roomId),
         members,
         messages,
         olderCursor: retained.olderCursor,
@@ -1082,7 +1084,7 @@ export async function handleCollaboration(
         "membership.manage",
       );
       if ("response" in access && access.response) return access.response;
-      if (access.membership.role !== "owner")
+      if (!await canManageCollaborationRoom(env, scope, roomId))
         return json({ error: "Only room owners can invite members." }, 403);
       if (await isSyncDmMirrorRoom(env, scope, roomId))
         return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
@@ -1124,7 +1126,7 @@ export async function handleCollaboration(
         "membership.manage",
       );
       if ("response" in access && access.response) return access.response;
-      if (access.membership.role !== "owner")
+      if (!await canManageCollaborationRoom(env, scope, roomId))
         return json({ error: "Only room owners can add an agent participant." }, 403);
       if (await isSyncDmMirrorRoom(env, scope, roomId))
         return json({ error: "Provider DM mirrors are limited to their consenting member." }, 403);
@@ -1190,7 +1192,7 @@ export async function handleCollaboration(
         "membership.manage",
       );
       if ("response" in access && access.response) return access.response;
-      if (access.membership.role !== "owner")
+      if (!await canManageCollaborationRoom(env, scope, roomId))
         return json({ error: "Only room owners can remove members." }, 403);
       const actorId = path[3] ?? "";
       const removal = await removeCollaborationMember(
