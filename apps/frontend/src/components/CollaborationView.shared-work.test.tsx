@@ -409,6 +409,26 @@ describe("access changes while the room is open", () => {
     expect(screen.queryByText("Private plan")).toBeNull();
   });
 
+  it("clears the room and stops connecting when Asha was removed while the room connection was down", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Private plan"));
+    vi.useFakeTimers();
+    const accept = team.accept.bind(team);
+    let refused = 0;
+    team.accept = (socket) => {
+      if (!socket.url.pathname.endsWith("realtime")) return accept(socket);
+      refused++;
+      queueMicrotask(() => act(() => socket.close(1006)));
+    };
+    team.rooms.get(LAUNCH)!.members.delete(ASHA);
+    act(() => { for (const socket of team.live("realtime")) socket.close(1006); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(screen.queryByText("Private plan")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Access to this room ended");
+    const before = refused;
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(refused).toBe(before);
+  });
+
   it("adds a room Asha joined while the open room is busy", async () => {
     const { team } = await open();
     const pricing = "room_00000000000000000000beef";

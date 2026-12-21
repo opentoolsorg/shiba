@@ -105,6 +105,9 @@ export function useCollaborationRoomRealtime(options: Options) {
         if (stopped) return;
         failures++;
         setStatus("reconnecting");
+        // A refused socket looks like a dropped one here. The room read tells them apart, and
+        // closes the room for a person who was removed while this connection was down.
+        if (failures % 4 === 0) callbacks.current.onRefresh(roomId);
         reconnect = setTimeout(connect, Math.min(15_000, 500 * 2 ** Math.min(failures - 1, 5)));
       };
       try { socket = new WebSocket(url); } catch { retry(); return; }
