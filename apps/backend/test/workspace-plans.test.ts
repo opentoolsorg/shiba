@@ -384,6 +384,25 @@ describe("paid plans", () => {
     });
   });
 
+  it("ends a Stripe session whose claim another request took", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.endsWith("/customers")) return Response.json({ id: "cus_team" });
+        if (url.endsWith("/expire")) return Response.json({ status: "expired" });
+        // Stripe answers after the claim expired and another request took it.
+        await db.prepare("UPDATE workspace_plan_checkouts SET claim_id='other'").run();
+        return Response.json({ id: "cs_late", url: "https://checkout.stripe.com/c/pay/cs_late" });
+      }),
+    );
+    const response = await post("/api/billing/plan/checkout", { plan: "business" });
+    expect(response.status).toBe(409);
+    expect(calls.some((url) => url.endsWith("/checkout/sessions/cs_late/expire"))).toBe(true);
+  });
+
   it("never moves the plan back on a late or redelivered event", async () => {
     await seedCustomer("cus_team");
     const sub = (status: string, periodEnd: number) => ({
@@ -392,7 +411,9 @@ describe("paid plans", () => {
       status,
       items: { data: [{ price: { id: "price_business" }, current_period_end: periodEnd }] },
     });
-    // Checkout lands first; the first invoice still sets the paid period.
+    // A trial converts. Checkout lands first with a newer event time than the
+    // first invoice; the invoice still sets the paid period.
+    await post("/api/billing/plan/trial", {});
     await webhook(
       "checkout.session.completed",
       {
@@ -402,7 +423,7 @@ describe("paid plans", () => {
         customer: "cus_team",
         metadata: { kind: "shiba_workspace_plan", shiba_subject: SUBJECT, shiba_plan: "business" },
       },
-      1_800_000_000,
+      1_800_000_005,
     );
     await webhook(
       "invoice.paid",

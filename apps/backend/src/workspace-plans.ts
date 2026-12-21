@@ -198,7 +198,9 @@ export async function applyPaidPlan(
       `INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, stripe_event_at, trial_used, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
       ON CONFLICT(owner) DO UPDATE SET plan_id=excluded.plan_id, status=excluded.status, max_people=excluded.max_people,
-        stripe_subscription_id=excluded.stripe_subscription_id, period_end=COALESCE(excluded.period_end, workspace_plans.period_end),
+        stripe_subscription_id=excluded.stripe_subscription_id,
+        period_end=CASE WHEN workspace_plans.stripe_subscription_id IS excluded.stripe_subscription_id
+          THEN COALESCE(excluded.period_end, workspace_plans.period_end) ELSE excluded.period_end END,
         stripe_event_at=COALESCE(excluded.stripe_event_at, workspace_plans.stripe_event_at), updated_at=excluded.updated_at
       WHERE workspace_plans.stripe_subscription_id IS NULL
         OR (workspace_plans.stripe_subscription_id = excluded.stripe_subscription_id
@@ -219,6 +221,23 @@ export async function applyPaidPlan(
     )
     .run();
   return result.meta.changes === 1;
+}
+
+/**
+ * Sets the first paid period of a subscription that has none yet. The first
+ * invoice can lose the event-time order to its own Checkout event; this fills
+ * only an empty period, so it never moves a stored period.
+ */
+export async function fillFirstPaidPeriod(
+  db: D1Database,
+  input: { subject: string; subscriptionId: string; periodEnd: number },
+): Promise<void> {
+  await db
+    .prepare(
+      "UPDATE workspace_plans SET period_end=? WHERE owner=? AND stripe_subscription_id=? AND status<>'canceled' AND period_end IS NULL",
+    )
+    .bind(input.periodEnd, input.subject, input.subscriptionId)
+    .run();
 }
 
 /** How long one request may hold the claim while it asks Stripe for a session. */
@@ -274,19 +293,23 @@ export async function claimPlanCheckout(
     : { kind: "busy" };
 }
 
-/** Stores the session that a claim created, so the next click reuses it. */
+/**
+ * Stores the session that a claim created, so the next click reuses it.
+ * Returns false when the claim no longer belongs to this request.
+ */
 export async function savePlanCheckout(
   db: D1Database,
   subject: string,
   claimId: string,
   session: { id: string; url: string; expiresAt: number },
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const result = await db
     .prepare(
       "UPDATE workspace_plan_checkouts SET session_id=?, url=?, expires_at=? WHERE owner=? AND claim_id=?",
     )
     .bind(session.id, session.url, session.expiresAt, subject, claimId)
     .run();
+  return result.meta.changes === 1;
 }
 
 /** Frees a claim whose Stripe call failed. */
