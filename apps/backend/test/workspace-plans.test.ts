@@ -93,8 +93,17 @@ async function sign(payload: string): Promise<string> {
   );
   return `t=${timestamp},v1=${[...mac].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
-async function webhook(type: string, object: Record<string, unknown>): Promise<Response> {
-  const payload = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, type, data: { object } });
+async function webhook(
+  type: string,
+  object: Record<string, unknown>,
+  created?: number,
+): Promise<Response> {
+  const payload = JSON.stringify({
+    id: `evt_${crypto.randomUUID()}`,
+    type,
+    created,
+    data: { object },
+  });
   return (await handleWorkspaceBilling(
     new Request("https://shiba.example/api/billing/stripe/webhook", {
       method: "POST",
@@ -377,46 +386,60 @@ describe("paid plans", () => {
 
   it("never moves the plan back on a late or redelivered event", async () => {
     await seedCustomer("cus_team");
-    await webhook("checkout.session.completed", {
-      id: "cs_plan",
-      mode: "subscription",
-      subscription: "sub_1",
-      customer: "cus_team",
-      metadata: { kind: "shiba_workspace_plan", shiba_subject: SUBJECT, shiba_plan: "business" },
-    });
-    await webhook("customer.subscription.updated", {
+    const sub = (status: string, periodEnd: number) => ({
       id: "sub_1",
       customer: "cus_team",
-      status: "active",
-      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_805_000_000 }] },
+      status,
+      items: { data: [{ price: { id: "price_business" }, current_period_end: periodEnd }] },
     });
-    // An older update arriving late does not move the period back.
-    await webhook("customer.subscription.updated", {
-      id: "sub_1",
-      customer: "cus_team",
-      status: "past_due",
-      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_802_000_000 }] },
-    });
+    // Checkout lands first; the first invoice still sets the paid period.
+    await webhook(
+      "checkout.session.completed",
+      {
+        id: "cs_plan",
+        mode: "subscription",
+        subscription: "sub_1",
+        customer: "cus_team",
+        metadata: { kind: "shiba_workspace_plan", shiba_subject: SUBJECT, shiba_plan: "business" },
+      },
+      1_800_000_000,
+    );
+    await webhook(
+      "invoice.paid",
+      invoice(1_800_000_000, "price_business", { billing_reason: "subscription_create" }),
+      1_800_000_001,
+    );
     expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({
       status: "active",
+      periodEnd: 1_802_592_000_000,
+    });
+
+    await webhook("customer.subscription.updated", sub("past_due", 1_805_000_000), 1_802_600_000);
+    // An update that Stripe created earlier arrives late and changes nothing.
+    await webhook("customer.subscription.updated", sub("active", 1_802_592_000), 1_802_000_000);
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({
+      status: "past_due",
       periodEnd: 1_805_000_000_000,
     });
 
-    await webhook("customer.subscription.deleted", {
-      id: "sub_1",
-      customer: "cus_team",
-      status: "canceled",
-    });
-    // A redelivered invoice still grants its own month once, but cannot revive the plan.
-    expect(await (await webhook("invoice.paid", invoice(1_800_000_000))).json()).toMatchObject({
-      granted: true,
-    });
-    await webhook("customer.subscription.updated", {
-      id: "sub_1",
-      customer: "cus_team",
+    // A cancellation that shortens the period still applies.
+    await webhook("customer.subscription.updated", sub("active", 1_803_000_000), 1_802_700_000);
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({
       status: "active",
-      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_805_000_000 }] },
+      periodEnd: 1_803_000_000_000,
     });
+    await webhook(
+      "customer.subscription.deleted",
+      { id: "sub_1", customer: "cus_team", status: "canceled" },
+      1_803_000_000,
+    );
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ status: "canceled" });
+
+    // A redelivered invoice still grants its own month once, but cannot revive the plan.
+    expect(
+      await (await webhook("invoice.paid", invoice(1_802_592_000), 1_802_592_100)).json(),
+    ).toMatchObject({ granted: true });
+    await webhook("customer.subscription.updated", sub("active", 1_805_000_000), 1_803_000_100);
     expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ status: "canceled" });
     expect(await hasLiveSubscription(db, SUBJECT)).toBe(false);
   });

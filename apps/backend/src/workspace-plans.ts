@@ -173,8 +173,10 @@ export async function startWorkspaceTrial(
  *
  * Stripe can deliver events late, twice or out of order, so an event never
  * moves the plan back. It is skipped when its subscription is already
- * canceled here, when it names an older period than the one stored, or when
- * it names another subscription while the stored one is still live.
+ * canceled here, when an event that Stripe created later is already stored,
+ * or when it names another subscription while the stored one is still live.
+ * A cancellation always applies to a live subscription, because it is final.
+ * The billing period is not used as a version: a cancellation can shorten it.
  * Returns false when the event was skipped.
  */
 export async function applyPaidPlan(
@@ -185,21 +187,24 @@ export async function applyPaidPlan(
     subscriptionId: string;
     status: StoredStatus;
     periodEnd: number | null;
+    /** When Stripe created the event, in milliseconds. */
+    eventAt?: number | null;
     now?: number;
   },
 ): Promise<boolean> {
   const now = input.now ?? Date.now();
   const result = await db
     .prepare(
-      `INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+      `INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, stripe_event_at, trial_used, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
       ON CONFLICT(owner) DO UPDATE SET plan_id=excluded.plan_id, status=excluded.status, max_people=excluded.max_people,
         stripe_subscription_id=excluded.stripe_subscription_id, period_end=COALESCE(excluded.period_end, workspace_plans.period_end),
-        updated_at=excluded.updated_at
+        stripe_event_at=COALESCE(excluded.stripe_event_at, workspace_plans.stripe_event_at), updated_at=excluded.updated_at
       WHERE workspace_plans.stripe_subscription_id IS NULL
         OR (workspace_plans.stripe_subscription_id = excluded.stripe_subscription_id
           AND workspace_plans.status <> 'canceled'
-          AND (workspace_plans.period_end IS NULL OR excluded.period_end IS NULL OR excluded.period_end >= workspace_plans.period_end))
+          AND (excluded.status = 'canceled' OR workspace_plans.stripe_event_at IS NULL OR excluded.stripe_event_at IS NULL
+            OR excluded.stripe_event_at >= workspace_plans.stripe_event_at))
         OR (workspace_plans.stripe_subscription_id <> excluded.stripe_subscription_id AND workspace_plans.status = 'canceled')`,
     )
     .bind(
@@ -209,6 +214,7 @@ export async function applyPaidPlan(
       WORKSPACE_PLANS[input.plan].maxPeople,
       input.subscriptionId,
       input.periodEnd,
+      input.eventAt ?? null,
       now,
     )
     .run();

@@ -10,3 +10,7 @@ CREATE TABLE IF NOT EXISTS workspace_plan_checkouts (
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
+
+-- When Stripe created the event behind the stored plan state, in
+-- milliseconds. An older event that arrives late never overwrites it.
+ALTER TABLE workspace_plans ADD COLUMN stripe_event_at INTEGER;

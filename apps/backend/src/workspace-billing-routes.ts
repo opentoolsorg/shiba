@@ -260,17 +260,18 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
   if (!(await verifyStripeSignature(payload, request.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET!.trim()))) {
     return Response.json({ error: "Invalid Stripe signature." }, { status: 400 });
   }
-  const event = JSON.parse(payload) as { id?: string; type?: string; data?: { object?: CheckoutSessionObject & RefundChargeObject } };
+  const event = JSON.parse(payload) as { id?: string; type?: string; created?: number; data?: { object?: CheckoutSessionObject & RefundChargeObject } };
   const object = event.data?.object ?? {};
   if (event.type === "charge.refunded") return handleRefund(env, object);
-  if (event.type === "invoice.paid") return handlePlanInvoice(env, object as InvoiceObject);
+  const eventAt = seconds(event.created);
+  if (event.type === "invoice.paid") return handlePlanInvoice(env, object as InvoiceObject, eventAt);
   if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-    return handleSubscriptionChange(env, object as SubscriptionObject, event.type === "customer.subscription.deleted");
+    return handleSubscriptionChange(env, object as SubscriptionObject, event.type === "customer.subscription.deleted", eventAt);
   }
 
   const session = object as CheckoutSessionObject;
   if (typeof session.id !== "string") return Response.json({ received: true, ignored: true });
-  if (session.metadata?.kind === PLAN_KIND) return handlePlanCheckout(env, { ...session, id: session.id }, event.type);
+  if (session.metadata?.kind === PLAN_KIND) return handlePlanCheckout(env, { ...session, id: session.id }, event.type, eventAt);
   // Any other Checkout traffic on this Stripe account is not ours: acknowledge
   // it so Stripe neither retries nor disables the endpoint.
   if (session.metadata?.kind !== TOP_UP_KIND) return Response.json({ received: true, ignored: true });
@@ -360,7 +361,7 @@ async function ownedSubject(env: Env, subject: unknown, customer: unknown): Prom
  * credits come with the paid invoice. A finished or expired session also
  * frees the workspace's one open plan Checkout.
  */
-async function handlePlanCheckout(env: Env, session: CheckoutSessionObject & { id: string }, type: string | undefined): Promise<Response> {
+async function handlePlanCheckout(env: Env, session: CheckoutSessionObject & { id: string }, type: string | undefined, eventAt: number | null): Promise<Response> {
   const finished = type === "checkout.session.completed" || type === "checkout.session.expired";
   if (!finished) return Response.json({ received: true });
   const subject = await ownedSubject(env, session.metadata?.shiba_subject, session.customer);
@@ -376,7 +377,7 @@ async function handlePlanCheckout(env: Env, session: CheckoutSessionObject & { i
   }
   const known = await readWorkspacePlan(env.AGENT_AUDIT, subject);
   // The invoice may land first and already hold the period end; keep it.
-  const applied = await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId: session.subscription, status: "active", periodEnd: known?.periodEnd ?? null });
+  const applied = await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId: session.subscription, status: "active", periodEnd: known?.periodEnd ?? null, eventAt });
   if (!applied) logStructured("warn", { event: "billing.plan_event_skipped", detail: `session=${session.id} reason=stale_or_second_subscription` });
   await closePlanCheckout(env.AGENT_AUDIT, subject, session.id);
   return Response.json({ received: true, plan, applied });
@@ -387,7 +388,7 @@ function seconds(value: unknown): number | null {
 }
 
 /** Each paid subscription invoice grants that period's credits, once. */
-async function handlePlanInvoice(env: Env, invoice: InvoiceObject): Promise<Response> {
+async function handlePlanInvoice(env: Env, invoice: InvoiceObject, eventAt: number | null): Promise<Response> {
   const details = invoice.parent?.subscription_details;
   const subscriptionId = typeof invoice.subscription === "string" ? invoice.subscription
     : typeof details?.subscription === "string" ? details.subscription : null;
@@ -403,11 +404,11 @@ async function handlePlanInvoice(env: Env, invoice: InvoiceObject): Promise<Resp
     logStructured("error", { event: "billing.unmatched_plan_invoice", detail: `subscription=${subscriptionId} reason=unknown_price_or_period` });
     return Response.json({ error: "Paid invoice has no known plan price." }, { status: 500 });
   }
-  // The invoice links a subscription that no Checkout event has linked yet.
-  // After that, subscription events own the plan state, so a late or
-  // redelivered invoice only grants its own period's credits.
-  if (recorded === null) {
-    await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId, status: "active", periodEnd: seconds(line?.period?.end) });
+  // A new or renewed month sets the paid period. A proration invoice can list
+  // the old price first, so it never sets the plan. A late or redelivered
+  // invoice is older than the stored event and changes nothing.
+  if (invoice.billing_reason === "subscription_create" || invoice.billing_reason === "subscription_cycle") {
+    await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId, status: "active", periodEnd: seconds(line?.period?.end), eventAt });
   }
   // Only a new or renewed month grants credits; a mid-month plan change bills a proration, not a month.
   if (invoice.billing_reason !== "subscription_create" && invoice.billing_reason !== "subscription_cycle") {
@@ -421,7 +422,7 @@ async function handlePlanInvoice(env: Env, invoice: InvoiceObject): Promise<Resp
 }
 
 /** Plan changes and cancellations made in the Billing Portal follow the subscription. */
-async function handleSubscriptionChange(env: Env, subscription: SubscriptionObject, deleted: boolean): Promise<Response> {
+async function handleSubscriptionChange(env: Env, subscription: SubscriptionObject, deleted: boolean, eventAt: number | null): Promise<Response> {
   if (typeof subscription.id !== "string") return Response.json({ received: true, ignored: true });
   const recorded = await subjectForSubscription(env.AGENT_AUDIT, subscription.id);
   const subject = recorded === null ? null : await ownedSubject(env, recorded, subscription.customer);
@@ -434,6 +435,7 @@ async function handleSubscriptionChange(env: Env, subscription: SubscriptionObje
   await applyPaidPlan(env.AGENT_AUDIT, {
     subject, plan, subscriptionId: subscription.id, status,
     periodEnd: seconds(item?.current_period_end) ?? seconds(subscription.current_period_end),
+    eventAt,
   });
   return Response.json({ received: true, plan, status });
 }
