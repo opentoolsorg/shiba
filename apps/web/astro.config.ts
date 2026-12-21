@@ -46,7 +46,7 @@ export default defineConfig({
 			sitemap: {
 				serialize: (item) => {
 					const pathname = new URL(item.url).pathname;
-					if (pathname === '/mascot-preview/' || pathname.startsWith('/preview-surfaces/') || pathname.startsWith('/blog/category/') || pathname.startsWith('/marketplace/planned-') || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
+					if (pathname === '/mascot-preview/' || pathname.startsWith('/blog/category/') || pathname.startsWith('/marketplace/planned-') || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
 					return item;
 				},
 			},

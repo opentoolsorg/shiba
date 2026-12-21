@@ -18,12 +18,7 @@ async function verifyPages(dir: any) {
 await verifyPages(content);
 for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
-if (!landing.includes('Hire AI')) throw new Error('Landing page is missing its title');
-if (landing.includes('Illustrative workflow · approval stays in Shiba')) throw new Error('Landing page still embeds lazy chat surfaces');
-for (const surface of ['slack', 'discord', 'teams']) {
-  const fragment = await readFile(join(dist, 'preview-surfaces', surface, 'index.html'), 'utf8');
-  if (!fragment.includes(`data-surface-panel="${surface}"`)) throw new Error(`Preview surface fragment is missing ${surface}`);
-}
+if (!landing.includes('Good help that asks first.</h1>')) throw new Error('Landing page is missing its title');
 await access(join(dist, 'employees/index.html'));
 await access(join(dist, 'features/index.html'));
 await access(join(dist, 'features/approval-gates/index.html'));
