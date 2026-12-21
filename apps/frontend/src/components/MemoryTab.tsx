@@ -8,6 +8,7 @@ import { Fragment, type JSX, useCallback, useEffect, useMemo, useRef, useState }
 import type { MemoryFact, MemorySession } from "../types";
 import { formatTimeAgo } from "../ui-helpers";
 import type { AppNavView } from "./AppNavRail";
+import { BrainView } from "./BrainView";
 import { MemoriesLoadingState } from "./knowledge/MemoriesLoadingState";
 import { MemorySourcesView } from "./MemorySourcesView";
 import { MemoryWikiView } from "./MemoryWikiView";
@@ -77,7 +78,7 @@ function memoryDateLabel(timestamp: number): string {
   return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
 
-export type MemoryViewMode = "facts" | "sessions" | "sources" | "wiki";
+export type MemoryViewMode = "facts" | "sessions" | "sources" | "wiki" | "brain";
 
 export interface MemoryTabProps {
   initialViewMode?: MemoryViewMode;
@@ -90,6 +91,8 @@ export interface MemoryTabProps {
   onForgetFact?: (factId: string) => void;
   onCountsChange?: (counts: Partial<{ facts: number; sessions: number; sources: number }>) => void;
   onNavigate?: (view: AppNavView) => void;
+  /** Selected team workspace; only the company brain view reads team data. */
+  workspaceId?: string;
   className?: string;
 }
 
@@ -114,7 +117,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   const [showSearchInput, setShowSearchInput] = useState(false);
   const [lastRecallQuery, setLastRecallQuery] = useState("");
   const [loading, setLoading] = useState(
-    initialFacts === undefined && initialSessions === undefined,
+    !props.workspaceId && initialFacts === undefined && initialSessions === undefined,
   );
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +148,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   const listRequestRef = useRef(0);
   const noticeTimerRef = useRef<number | null>(null);
 
+  // In a team workspace only the company brain shows; personal memory is never read there.
+  const teamScope = Boolean(props.workspaceId);
   const load = useCallback(async () => {
+    if (teamScope) return;
     const request = ++listRequestRef.current;
     setLoading(true);
     setError(null);
@@ -170,13 +176,13 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     } finally {
       if (listRequestRef.current === request) setLoading(false);
     }
-  }, [onCountsChange]);
+  }, [onCountsChange, teamScope]);
 
   useEffect(() => {
-    if (initialFacts === undefined && initialSessions === undefined) {
+    if (!teamScope && initialFacts === undefined && initialSessions === undefined) {
       void load();
     }
-  }, [load, initialFacts, initialSessions]);
+  }, [load, initialFacts, initialSessions, teamScope]);
 
   const runRecall = useCallback(async () => {
     const q = query.trim();
@@ -344,7 +350,9 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         ? "Workspace Sources"
         : viewMode === "wiki"
           ? "Wiki"
-          : "Recorded Sessions";
+          : viewMode === "brain"
+            ? "Company brain"
+            : "Recorded Sessions";
   const emptyFactsTitle = factFiltersActive
     ? "No facts match your filters"
     : searchActive
@@ -371,7 +379,8 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           <span className="text-(--fg) font-medium">{viewTitle}</span>
         </nav>
 
-        <div className="flex items-center gap-1.5">
+        {/* Search and reload read personal memory, so a team workspace has neither. */}
+        <div className="flex items-center gap-1.5" hidden={teamScope}>
           <button
             type="button"
             onClick={() => setShowSearchInput((prev) => !prev)}
@@ -435,6 +444,17 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           </button>
           <button
             type="button"
+            onClick={() => handleSelectView("brain")}
+            className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
+              viewMode === "brain"
+                ? "bg-(--card) text-(--fg) shadow-card font-semibold"
+                : "text-(--muted-foreground-1) hover:text-(--fg)"
+            }`}
+          >
+            Company brain
+          </button>
+          <button
+            type="button"
             onClick={() => handleSelectView("sources")}
             className={`flex-1 text-xs font-medium py-1 px-3 rounded-md transition touch:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) ${
               viewMode === "sources"
@@ -447,7 +467,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
         </nav>
 
         {/* Search / Recall Bar */}
-        {viewMode !== "wiki" && (showSearchInput || viewMode !== "sources") ? (
+        {viewMode !== "wiki" && viewMode !== "brain" && (showSearchInput || viewMode !== "sources") ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -593,6 +613,11 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
 
         {/* Wiki View */}
         {viewMode === "wiki" ? <MemoryWikiView /> : null}
+
+        {/* Company brain */}
+        {viewMode === "brain" ? (
+          <BrainView key={props.workspaceId ?? "personal"} workspaceId={props.workspaceId} />
+        ) : null}
 
         {/* Sources View */}
         {viewMode === "sources" ? (

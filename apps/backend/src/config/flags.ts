@@ -66,6 +66,13 @@ const DEFINITIONS = [
       "Opt-in shared offline desktop sessions; also needs SHIBA_SHARED_COMPUTER_IMAGE, the ComputerSession binding, and INTERNAL_SIGNING_KEY.",
   },
   {
+    name: "SHIBA_COMPANY_BRAIN",
+    source: "var",
+    default: "0",
+    description:
+      'When "1", workspace files, notes and synced Slack or Teams rooms are read into the company brain (dated claims about people, projects and customers) and employees get the read-only brain_* tools. Extraction runs on the deployment\'s Workers AI. Absent = nothing is extracted and the tools report the brain as off.',
+  },
+  {
     name: "SHIBA_SHARED_COMPUTER_IMAGE",
     source: "var",
     description:

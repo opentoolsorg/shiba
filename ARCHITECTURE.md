@@ -162,7 +162,7 @@ Each object owns its own SQLite; nothing else writes to it. Full table:
 | `AGENT_AUDIT` | D1 `shiba-audit` | Durable, queryable workspace records: membership, goals and plans, collaboration, integrations, audit. Schema changes only through `apps/backend/migrations/`. |
 | `ATTACHMENTS`, `ARTIFACTS`, `FILES` | R2 | Private bytes: email attachments over 256 KB, run artifacts, workspace files. |
 | `AGENT_TOKENS` | KV | Agent bearer-token records keyed by token hash. |
-| `MEMORY_VECTORS` | Vectorize `shiba-memory` | Memory embeddings (768-dim, cosine), filtered by employee. |
+| `MEMORY_VECTORS` | Vectorize `shiba-memory` | Memory embeddings (768-dim, cosine), filtered by employee; knowledge chunks (`kind: knowledge`) and company brain claims (`kind: brain`) filtered by workspace. |
 
 ### Async work and compute
 
@@ -212,6 +212,7 @@ Open the row that matches the task. Do not preload the full set.
 | Credentials, approval authority, scoped tokens, sync secrets, or auth boundaries | [Security and authority model](docs/architecture/security-model.md) | Credential lanes, approval boundaries, external-channel secret handling |
 | Slack/Discord/Teams/Telegram lane invariants or channel synchronization acceptance | [Channel acceptance matrix](docs/architecture/channel-acceptance.md) | Cross-channel security invariants and sync-vs-execution separation |
 | Goal, plan, approval, run, deliverable, or review lifecycle | [Employee work lifecycle](docs/architecture/request-lifecycle.md) | End-to-end employee work state transitions |
+| Company brain: people, projects and customers built from workspace sources | [Company brain](docs/architecture/company-brain.md) | Extraction, review, freshness, search, read tools and access rules |
 | Human-in-the-loop browser work | [Browser use](docs/architecture/browser.md) | Browser tools, sessions, and authority boundaries |
 | Cloud computer, desktop, preview, or shared computer work | [Computer use](docs/architecture/computer-use.md) | Computer sessions, preview links, and control boundaries |
 | Shiba Desktop quick panel, dictation, or screenshots | [Desktop shell actions](docs/architecture/desktop.md) | User-started shell actions, panel bridge, capture overlay, macOS permissions |

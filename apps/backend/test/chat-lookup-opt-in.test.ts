@@ -43,6 +43,20 @@ describe("chat lookup opt-in", () => {
     expect(instance.getSystemPrompt()).toContain("do not use tools");
   });
 
+  it("lets a Chat turn use the Company brain tools only when the brain is on", async () => {
+    const tools = { brain_lookup: {}, brain_remember: {}, web_search: {} };
+    const on = Object.assign(host(chat({})), { env: { SHIBA_COMPANY_BRAIN: "1", AGENT_AUDIT: {} } as unknown as Env });
+    expect((await on.beforeTurn({ tools, system: "base" } as never)).activeTools).toEqual(["brain_lookup", "brain_remember"]);
+    const prompt = on.getSystemPrompt();
+    expect(prompt).toContain("use no tool other than the Company brain tools");
+    expect(prompt).toContain("brain_remember saves only after the user approves it");
+    expect(prompt).not.toContain("do not use tools");
+    const lookup = Object.assign(host(chat({ shibaChatTools: ["web_search"] })), { env: { SHIBA_COMPANY_BRAIN: "1", AGENT_AUDIT: {} } as unknown as Env });
+    expect(lookup.getSystemPrompt()).toContain("Do not use any other tool beyond those");
+    // Off: the prompt keeps its plain no-tools rule.
+    expect(host(chat({})).getSystemPrompt()).toContain("do not use tools");
+  });
+
   it("activates only the opted-in read-only lookups that exist this turn", async () => {
     const tools = { web_search: {}, browser_open: {}, browser_click: {}, generate_image: {} };
     const instance = host(chat({ shibaChatTools: ["web_search", "knowledge_search", "browser_click"] }));

@@ -46,6 +46,7 @@
     // (production) stays "off".
     "SHIBA_APPROVAL_INDEX": "shadow",
     "SHIBA_SHARED_COMPUTER": "0",
+    "SHIBA_COMPANY_BRAIN": "0",
     "SHIBA_SHARED_COMPUTER_IMAGE": "",
     "FOUNDER_AUTOMATIC_READS_ENABLED": "false",
     "FOUNDER_STRIPE_READS_ENABLED": "false",

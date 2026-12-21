@@ -30,6 +30,7 @@ import {
   areaShortcutTarget,
   APP_NAV_DESTINATIONS,
   isAppNavView,
+  isKnowledgeBrainPath,
   isKnowledgeWikiPath,
   navigationLabel,
   pathForMemoryView,
@@ -596,7 +597,8 @@ function workViewFromUrl(): WorkViewMode {
   return WORK_VIEW_MODES.find((mode) => mode === view) ?? "list";
 }
 
-function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" {
+function memoryViewFromUrl(): "facts" | "sources" | "sessions" | "wiki" | "brain" {
+  if (typeof window !== "undefined" && isKnowledgeBrainPath(window.location.pathname)) return "brain";
   if (typeof window !== "undefined" && isKnowledgeWikiPath(window.location.pathname)) return "wiki";
   return "facts";
 }
@@ -829,7 +831,7 @@ export function App(): React.JSX.Element {
     if (notice) toast(notice);
   }, [notice]);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki">(
+  const [memoryView, setMemoryView] = useState<"facts" | "sources" | "sessions" | "wiki" | "brain">(
     memoryViewFromUrl,
   );
   const memoryViewRef = useRef(memoryView);
@@ -5092,7 +5094,11 @@ export function App(): React.JSX.Element {
   const panelProps = { scope, onScopeChange: handleScopeChange } as const;
   const isNavId = (id: string): id is AppNavView => isAppNavView(id);
   const privateData = privateDataEnabled && sessionRegistryOwner === orchestratorName;
-  const personalOnlyNotice = Boolean(teamWorkspaceId) && !TEAM_WORKSPACE_VIEWS.includes(mainView);
+  // The company brain is team data, so its memory subview works in a team workspace too.
+  const personalOnlyNotice =
+    Boolean(teamWorkspaceId) &&
+    !TEAM_WORKSPACE_VIEWS.includes(mainView) &&
+    !(mainView === "memory" && memoryView === "brain");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   let destinationPanel: React.ReactNode = null;
@@ -5245,8 +5251,9 @@ export function App(): React.JSX.Element {
       <MemoryPanel
         {...panelProps}
         active={memoryView}
-        onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki")}
+        onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki" | "brain")}
         counts={privateData ? memoryCounts : noMemoryCounts}
+        teamOnly={Boolean(teamWorkspaceId)}
       />
     );
   } else if (["dashboard", "analytics", "activity", "diff", "approvals"].includes(mainView)) {
@@ -5811,6 +5818,16 @@ export function App(): React.JSX.Element {
                 >
                   Open team chat
                 </button>
+                {mainView === "memory" ? (
+                  // The company brain is team data, so it stays one click away in a team.
+                  <button
+                    type="button"
+                    className="ml-3 min-h-11 border border-(--border-1) px-4"
+                    onClick={() => setMemoryView("brain")}
+                  >
+                    Open Company brain
+                  </button>
+                ) : null}
               </section>
             ) : mainView === "operations" ? (
               <OperationalInboxView
@@ -7128,6 +7145,7 @@ export function App(): React.JSX.Element {
                 scope={scope}
                 onCountsChange={handleMemoryCountsChange}
                 onNavigate={openView}
+                workspaceId={teamWorkspaceId || undefined}
               />
             ) : mainView === "library" ? (
               <LibraryView

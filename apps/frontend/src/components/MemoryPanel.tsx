@@ -12,7 +12,7 @@
  *     The panel never fetches.
  */
 import type { JSX } from "react";
-import { BookOpen, Brain, Database, FolderGit2, History, RefreshCw, Search } from "lucide-react";
+import { BookOpen, Brain, Database, FolderGit2, History, Network, RefreshCw, Search } from "lucide-react";
 import {
   ContextPanel,
   PanelGroup,
@@ -44,6 +44,8 @@ export interface MemoryPanelProps {
   onSearch?: () => void;
   onSync?: () => void;
   className?: string;
+  /** In a team workspace only the company brain is shared; the personal views stay hidden. */
+  teamOnly?: boolean;
 }
 
 export function MemoryPanel({
@@ -58,6 +60,7 @@ export function MemoryPanel({
   onSearch,
   onSync,
   className = "",
+  teamOnly = false,
 }: MemoryPanelProps): JSX.Element {
   const counts: MemoryCounts = {
     facts: providedCounts?.facts ?? 0,
@@ -94,37 +97,47 @@ export function MemoryPanel({
     >
       {/* Primary Nav Sections */}
       <div className="flex flex-col gap-0.5">
+        {teamOnly ? null : (
+          <>
+            <PanelNavItem
+              icon={Brain}
+              label="Banked Facts"
+              active={active === "facts"}
+              onClick={() => onSelect("facts")}
+              trailing={countBadge(counts.facts)}
+            />
+            <PanelNavItem
+              icon={Database}
+              label="Sources"
+              active={active === "sources"}
+              onClick={() => onSelect("sources")}
+              trailing={countBadge(counts.sources)}
+            />
+            <PanelNavItem
+              icon={History}
+              label="Recorded Sessions"
+              active={active === "sessions"}
+              onClick={() => onSelect("sessions")}
+              trailing={countBadge(counts.sessions)}
+            />
+            <PanelNavItem
+              icon={BookOpen}
+              label="Wiki"
+              active={active === "wiki"}
+              onClick={() => onSelect("wiki")}
+            />
+          </>
+        )}
         <PanelNavItem
-          icon={Brain}
-          label="Banked Facts"
-          active={active === "facts"}
-          onClick={() => onSelect("facts")}
-          trailing={countBadge(counts.facts)}
-        />
-        <PanelNavItem
-          icon={Database}
-          label="Sources"
-          active={active === "sources"}
-          onClick={() => onSelect("sources")}
-          trailing={countBadge(counts.sources)}
-        />
-        <PanelNavItem
-          icon={History}
-          label="Recorded Sessions"
-          active={active === "sessions"}
-          onClick={() => onSelect("sessions")}
-          trailing={countBadge(counts.sessions)}
-        />
-        <PanelNavItem
-          icon={BookOpen}
-          label="Wiki"
-          active={active === "wiki"}
-          onClick={() => onSelect("wiki")}
+          icon={Network}
+          label="Company brain"
+          active={active === "brain"}
+          onClick={() => onSelect("brain")}
         />
       </div>
 
       {/* Projects / Collections */}
-      {projects.length > 0 ? (
+      {!teamOnly && projects.length > 0 ? (
         <PanelGroup label="Projects" emptyText="No projects saved" defaultOpen={true}>
           {projects.map((proj) => {
             const isSelected = selectedProject === proj.id;

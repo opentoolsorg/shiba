@@ -320,6 +320,21 @@ describe("full Worker ingress for restricted native team members", () => {
     expect(await list.json()).not.toMatchObject({ code: "deployment_operator_required" });
   });
 
+  it("lets an invited member read the company brain of the selected workspace", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const env = { ...f.env, SHIBA_COMPANY_BRAIN: "1" } as Env;
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": m.workspace.workspaceId };
+    const list = await worker.fetch(request("/api/brain/entities", "GET", undefined, headers), env);
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual({ entities: [] });
+    const unselected = await worker.fetch(
+      request("/api/brain/entities", "GET", undefined, { cookie: m.cookie }),
+      env,
+    );
+    expect(await unselected.json()).toMatchObject({ code: "team_workspace_required" });
+  });
+
   it("never lets an invited member read Library attachment bytes", async () => {
     const f = fixture(),
       m = await member(f);

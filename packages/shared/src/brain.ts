@@ -1,0 +1,263 @@
+/**
+ * Company brain wire contracts: entities, dated claims, tools and the extraction
+ * queue message. Claims are data taken from workspace sources; they never carry
+ * instructions, approvals or tool access.
+ *
+ * Trust: a claim an extraction job finds is `pending` until a person accepts it.
+ * A claim a person states (dashboard or chat) is confirmed at once. A dismissed
+ * claim's fingerprint keeps it from coming back, and extraction never changes a
+ * confirmed claim.
+ */
+import { z } from "zod";
+import { knowledgeScopeSchema } from "./knowledge.js";
+
+export const brainEntityKindSchema = z.enum(["person", "project", "customer", "team", "other"]);
+export type BrainEntityKind = z.infer<typeof brainEntityKindSchema>;
+
+export const brainEntityStatusSchema = z.enum(["active", "merged", "archived"]);
+export type BrainEntityStatus = z.infer<typeof brainEntityStatusSchema>;
+
+export const brainClaimStatusSchema = z.enum([
+  "pending",
+  "current",
+  "history",
+  "conflict",
+  "unresolved",
+  "rejected",
+]);
+export type BrainClaimStatus = z.infer<typeof brainClaimStatusSchema>;
+
+/**
+ * Where a claim came from. `file`, `note` and `room` keep their source's access check;
+ * `person` is a fact a person stated, visible to that person (personal) or the workspace.
+ */
+export const brainSourceKindSchema = z.enum(["file", "note", "room", "person"]);
+/** Sources an extraction job reads. */
+export const brainExtractSourceKindSchema = z.enum(["file", "note", "room"]);
+export type BrainSourceKind = z.infer<typeof brainSourceKindSchema>;
+
+/** Predicates whose subject has at most one current value; a newer statement replaces the older one. */
+export const BRAIN_SINGLE_VALUE_PREDICATES = [
+  "role",
+  "team",
+  "reports_to",
+  "status",
+  "deadline",
+] as const;
+/** Predicates that link two entities. */
+export const BRAIN_LINK_PREDICATES = ["works_on", "owns", "reports_to", "customer_of"] as const;
+
+export const brainPredicateSchema = z.enum([
+  "role",
+  "team",
+  "works_on",
+  "owns",
+  "reports_to",
+  "customer_of",
+  "status",
+  "deadline",
+  "decision",
+  "contact",
+  "note",
+]);
+export type BrainPredicate = z.infer<typeof brainPredicateSchema>;
+
+export const BRAIN_MAX_VALUE_CHARS = 400;
+export const BRAIN_MAX_NAME_CHARS = 120;
+export const BRAIN_MAX_CLAIMS_PER_SOURCE = 60;
+
+/** One claim as the extraction model must return it. Anything else is dropped. */
+export const brainExtractedClaimSchema = z.object({
+  subject: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+  subjectKind: brainEntityKindSchema,
+  predicate: brainPredicateSchema,
+  value: z.string().trim().min(1).max(BRAIN_MAX_VALUE_CHARS),
+  object: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS).optional(),
+  objectKind: brainEntityKindSchema.optional(),
+  /** ISO date (YYYY-MM-DD) the source states, when it states one. */
+  statedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  /** Emails or handles the source shows for the subject. */
+  aliases: z.array(z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS)).max(5).optional(),
+});
+export type BrainExtractedClaim = z.infer<typeof brainExtractedClaimSchema>;
+
+export const brainExtractionSchema = z.object({
+  claims: z.array(z.unknown()).max(200),
+});
+
+/** Payload bound as `INGEST_QUEUE` for brain extraction. `type` separates it from knowledge ingestion messages. */
+export const brainExtractMessageSchema = z
+  .object({
+    type: z.literal("brain-extract"),
+    workspaceId: z.string().min(1).max(200),
+    sourceKind: brainExtractSourceKindSchema,
+    sourceId: z.string().min(1).max(200),
+    version: z.number().int().positive(),
+    /** Rooms only: the ids of the messages the job reads. */
+    messageIds: z.array(z.string().min(1).max(200)).min(1).max(200).optional(),
+  })
+  .strict();
+export type BrainExtractMessage = z.infer<typeof brainExtractMessageSchema>;
+
+export const brainClaimSchema = z.object({
+  id: z.string(),
+  entityId: z.string().nullable(),
+  predicate: brainPredicateSchema,
+  value: z.string(),
+  objectEntityId: z.string().nullable(),
+  objectName: z.string().nullable().optional(),
+  status: brainClaimStatusSchema,
+  sourceKind: brainSourceKindSchema,
+  sourceId: z.string(),
+  sourceName: z.string().nullable().optional(),
+  sourceScope: knowledgeScopeSchema,
+  statedAt: z.number().int(),
+  invalidAt: z.number().int().nullable(),
+  confirmedAt: z.number().int().nullable(),
+  createdAt: z.number().int(),
+});
+export type BrainClaim = z.infer<typeof brainClaimSchema>;
+
+export const brainEntitySchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  kind: brainEntityKindSchema,
+  name: z.string(),
+  status: brainEntityStatusSchema,
+  mergedInto: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type BrainEntity = z.infer<typeof brainEntitySchema>;
+
+export const brainEntityDetailSchema = z.object({
+  entity: brainEntitySchema,
+  aliases: z.array(z.object({ kind: z.string(), value: z.string() })),
+  claims: z.array(brainClaimSchema),
+  links: z.array(
+    z.object({
+      entityId: z.string(),
+      name: z.string(),
+      kind: brainEntityKindSchema,
+      predicate: brainPredicateSchema,
+      direction: z.enum(["out", "in"]),
+    }),
+  ),
+});
+export type BrainEntityDetail = z.infer<typeof brainEntityDetailSchema>;
+
+export const brainOpenItemsSchema = z.object({
+  pending: z.array(brainClaimSchema.extend({ subject: z.string() })),
+  unresolved: z.array(
+    brainClaimSchema.extend({
+      subject: z.string(),
+      candidates: z.array(z.object({ entityId: z.string(), name: z.string() })),
+    }),
+  ),
+  conflicts: z.array(brainClaimSchema.extend({ entityName: z.string() })),
+});
+export type BrainOpenItems = z.infer<typeof brainOpenItemsSchema>;
+
+/** A fact a person states directly. Saved as confirmed. */
+export const brainStatedFactSchema = z
+  .object({
+    subject: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+    subjectKind: brainEntityKindSchema,
+    predicate: brainPredicateSchema,
+    value: z.string().trim().min(1).max(BRAIN_MAX_VALUE_CHARS),
+    object: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS).optional(),
+    objectKind: brainEntityKindSchema.optional(),
+    scope: z.enum(["personal", "workspace"]).optional(),
+  })
+  .strict();
+export type BrainStatedFact = z.infer<typeof brainStatedFactSchema>;
+
+export const brainCorrectionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("accept_claim"), claimId: z.string().min(1) }).strict(),
+  z.object({ action: z.literal("dismiss_claim"), claimId: z.string().min(1) }).strict(),
+  z
+    .object({
+      action: z.literal("merge"),
+      entityId: z.string().min(1),
+      intoEntityId: z.string().min(1),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("resolve_claim"),
+      claimId: z.string().min(1),
+      entityId: z.string().min(1),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("edit_claim"),
+      claimId: z.string().min(1),
+      value: z.string().trim().min(1).max(BRAIN_MAX_VALUE_CHARS),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("add_alias"),
+      entityId: z.string().min(1),
+      alias: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+    })
+    .strict(),
+  z.object({ action: z.literal("state_fact"), fact: brainStatedFactSchema }).strict(),
+]);
+export type BrainCorrection = z.infer<typeof brainCorrectionSchema>;
+
+export const brainLookupToolArgsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+    includeHistory: z.boolean().optional(),
+  })
+  .strict();
+export type BrainLookupToolArgs = z.infer<typeof brainLookupToolArgsSchema>;
+
+export const brainSearchToolArgsSchema = z
+  .object({
+    query: z.string().trim().min(1).max(2000),
+    kind: brainEntityKindSchema.optional(),
+    limit: z.number().int().min(1).max(20).optional(),
+  })
+  .strict();
+export type BrainSearchToolArgs = z.infer<typeof brainSearchToolArgsSchema>;
+
+export const brainRelatedToolArgsSchema = z
+  .object({
+    entityId: z.string().trim().min(1).max(200),
+    predicate: brainPredicateSchema.optional(),
+    depth: z.union([z.literal(1), z.literal(2)]).optional(),
+  })
+  .strict();
+export type BrainRelatedToolArgs = z.infer<typeof brainRelatedToolArgsSchema>;
+
+export const brainSameEntityToolArgsSchema = z
+  .object({
+    a: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+    b: z.string().trim().min(1).max(BRAIN_MAX_NAME_CHARS),
+  })
+  .strict();
+export type BrainSameEntityToolArgs = z.infer<typeof brainSameEntityToolArgsSchema>;
+
+/** Chat tool: save a fact the person in this chat stated. */
+export const brainRememberToolArgsSchema = brainStatedFactSchema;
+export type BrainRememberToolArgs = BrainStatedFact;
+
+export const BRAIN_LOOKUP_TOOL_NAME = "brain_lookup" as const;
+export const BRAIN_SEARCH_TOOL_NAME = "brain_search" as const;
+export const BRAIN_RELATED_TOOL_NAME = "brain_related" as const;
+export const BRAIN_SAME_ENTITY_TOOL_NAME = "brain_same_entity" as const;
+export const BRAIN_REMEMBER_TOOL_NAME = "brain_remember" as const;
+/** Every brain tool a chat employee can get (each only when the flag is on and it is registered). */
+export const BRAIN_CHAT_TOOL_NAMES = [
+  BRAIN_LOOKUP_TOOL_NAME,
+  BRAIN_SEARCH_TOOL_NAME,
+  BRAIN_RELATED_TOOL_NAME,
+  BRAIN_SAME_ENTITY_TOOL_NAME,
+  BRAIN_REMEMBER_TOOL_NAME,
+] as const;
