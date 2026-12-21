@@ -22,7 +22,15 @@ import {
 } from "../src/team-workspaces-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
-const state = vi.hoisted(() => ({ userId: "ada@example.test" }));
+const state = vi.hoisted(() => ({
+  userId: "ada@example.test",
+  /** The API credential a bearer request resolves to, if any. */
+  principal: null as null | { principal: string; orgId: string; scopes: string[] },
+}));
+vi.mock("../src/v1-auth.js", async (original) => ({
+  ...(await original<typeof import("../src/v1-auth.js")>()),
+  authorizeV1Request: async () => state.principal,
+}));
 vi.mock("../src/request-auth.js", async (original) => ({
   ...(await original<typeof import("../src/request-auth.js")>()),
   resolveRequestIdentity: async () => ({ authorized: true, userId: state.userId }),
@@ -37,6 +45,7 @@ const databases: DatabaseSync[] = [];
 afterEach(() => {
   for (const database of databases.splice(0)) database.close();
   state.userId = ADA;
+  state.principal = null;
 });
 
 async function fixture() {
@@ -187,6 +196,80 @@ async function twoPendingStatuses(f: Fixture) {
 }
 
 describe("company brain routes", () => {
+  it("refuses an API key beside a dashboard session, so a meeting cannot be kept in the key's workspace", async () => {
+    const f = await fixture();
+    const meetingId = `mtg_${"b".repeat(32)}`;
+    await f.env.ATTACHMENTS.put(
+      meetingKey(meetingId, "status.json"),
+      JSON.stringify({ ownerId: EVE, title: "Board", status: "draft_ready", summary: { overview: "x" } }),
+    );
+    await f.env.ATTACHMENTS.put(meetingKey(meetingId, "summary-draft.md"), "# Board\n\nSecret plan.");
+    // Eve owns the meeting and is signed in, but is not in the key's workspace.
+    state.userId = EVE;
+    state.principal = { principal: ADA, orgId: `team:${f.workspaceId}`, scopes: ["api:read"] };
+    const send = (path: string, body: unknown) =>
+      handleBrain(
+        new Request(`https://shiba.test${path}`, {
+          method: "POST",
+          headers: {
+            Origin: "https://shiba.test",
+            "Content-Type": "application/json",
+            Authorization: "Bearer shb_test",
+          },
+          body: JSON.stringify(body),
+        }),
+        f.env,
+      );
+    expect((await send(`/api/brain/meetings/${meetingId}/keep`, { scope: "workspace" }))!.status).toBe(
+      403,
+    );
+    expect(
+      (await send("/api/brain/corrections", {
+        action: "state_fact",
+        fact: { subject: "Falcon", subjectKind: "project", predicate: "status", value: "Paused" },
+      }))!.status,
+    ).toBe(403);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM notes").get()).toEqual({ n: 0 });
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
+  });
+
+  it("shows a teammate only the names a readable fact uses for a record", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    // The record's stored name and one alias came from Ada's personal note.
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_hawk',?,'person','Codename Hawk','codename hawk','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    for (const value of ["codename hawk", "ada lovelace"])
+      f.sqlite
+        .prepare(
+          "INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at) VALUES (?,'name',?,'bent_hawk',?)",
+        )
+        .run(f.workspaceId, value, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_hawk',?,'role',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("bclm_private", f.workspaceId, "Codename Hawk", "Spy", ADA, "personal", ADA, now - 2000, "fp-1", "th-1", ADA, now, now);
+    claim.run("bclm_shared", f.workspaceId, "Ada Lovelace", "Engineer", ADA, "workspace", ADA, now - 1000, "fp-2", "th-2", ADA, now, now);
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    expect((await ben.listEntities()).map((entity) => entity.name)).toEqual(["Ada Lovelace"]);
+    const detail = await ben.detail("bent_hawk");
+    expect(detail?.entity.name).toBe("Ada Lovelace");
+    expect(detail?.aliases).toEqual([{ kind: "name", value: "ada lovelace" }]);
+    expect(await ben.lookup("Codename Hawk")).toEqual({ found: false, matches: [] });
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    const card = await brainCompanyCardBlock(f.env, `team:${f.workspaceId}`);
+    expect(card).toContain("Ada Lovelace");
+    expect(card).not.toContain("Hawk");
+    // Ada wrote the private note, so she sees the name it gave.
+    const ada = new BrainReader(f.env, ADA, f.workspaceId);
+    expect((await ada.detail("bent_hawk"))?.entity.name).toBe("Codename Hawk");
+    expect((await ada.lookup("Codename Hawk")).found).toBe(true);
+  });
+
   it("is off unless the flag is set", async () => {
     const f = await fixture();
     const response = await handleBrain(new Request("https://shiba.test/api/brain/entities"), {

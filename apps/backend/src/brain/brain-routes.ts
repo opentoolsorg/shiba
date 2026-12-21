@@ -216,6 +216,11 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
   // Members may send corrections; the role check below keeps guests out.
   const org = await resolveOrgForApiRequest(request, env, { allowMemberWrite: true });
   if (org instanceof Response) return org;
+  // The brain is a dashboard surface. An API credential picks its own workspace and scopes,
+  // while the actor here comes from the dashboard session, so the two could disagree: one
+  // request could then correct, or keep a meeting in, a workspace the actor is not in.
+  if (org.principal)
+    return json({ error: "The company brain is managed from a signed-in dashboard session." }, 403);
   const workspaceId = org.workspace?.workspaceId ?? org.orgId.replace(/^team:/, "");
   const reader = new BrainReader(env, userId, workspaceId);
   const path = url.pathname;

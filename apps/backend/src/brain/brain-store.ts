@@ -712,11 +712,16 @@ export class BrainStore {
   }
 
   /** Entities with live claims stated in one room: the room's own people and projects. */
+  /**
+   * Records this room's live facts are about. Each name is the subject of the newest such fact
+   * (SQLite takes bare columns from the MAX row), so a room member sees the name the room used,
+   * not a stored name that may come from a source outside the room.
+   */
   async roomEntities(workspaceId: string, roomId: string, limit = 20): Promise<BrainEntityRow[]> {
     const rows = await this.db
       .prepare(
         `SELECT ${ENTITY_COLUMNS.split(",")
-          .map((column) => `e.${column}`)
+          .map((column) => (column === "name" ? "c.subject AS name" : `e.${column}`))
           .join(",")}, MAX(c.stated_at) AS last_stated
        FROM brain_claims c JOIN brain_entities e ON e.id = c.entity_id AND e.workspace_id = c.workspace_id
        WHERE c.workspace_id=? AND c.source_kind='room' AND c.source_id=? AND c.status IN ('current','conflict') AND e.status='active'

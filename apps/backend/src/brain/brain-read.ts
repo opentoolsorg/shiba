@@ -21,7 +21,7 @@ import {
   BrainStore,
   brainVectorId,
 } from "./brain-store.js";
-import { brainAliasOf, brainPromptSafe } from "./brain-text.js";
+import { brainAliasOf, brainNameKey, brainPromptSafe } from "./brain-text.js";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
@@ -65,12 +65,47 @@ export class BrainReader {
     };
   }
 
-  private toEntity(row: BrainEntityRow): BrainEntity {
+  /**
+   * The names this viewer has seen for a record: the subject of each readable claim about it and
+   * the value of each readable claim that points at it, newest first. A record's stored name and
+   * aliases can come from a source this viewer cannot read, so they are shown only when one of
+   * these names backs them.
+   */
+  private async nameEvidence(
+    entityId: string,
+  ): Promise<{ newest: string | null; backs: (nameKey: string) => boolean }> {
+    const claims = (
+      await this.access.filter(await this.store.anyEntityClaims(this.workspaceId, entityId))
+    ).sort((a, b) => b.stated_at - a.stated_at);
+    const subjects = claims
+      .filter((claim) => claim.entity_id === entityId)
+      .map((claim) => claim.subject);
+    const keys = new Set(subjects.map(brainNameKey));
+    // A link's value always names the record it points at, e.g. "Leads (Falcon)".
+    const values = claims
+      .filter((claim) => claim.object_entity_id === entityId)
+      .map((claim) => ` ${brainNameKey(claim.value)} `);
+    return {
+      newest: subjects[0] ?? null,
+      backs: (nameKey) =>
+        Boolean(nameKey) &&
+        (keys.has(nameKey) || values.some((value) => value.includes(` ${nameKey} `))),
+    };
+  }
+
+  /** The record's name for this viewer: its own name when a readable claim states it, else the newest readable name for it. */
+  private async displayName(row: BrainEntityRow): Promise<string> {
+    const evidence = await this.nameEvidence(row.id);
+    if (evidence.backs(brainNameKey(row.name))) return row.name;
+    return evidence.newest ?? "Unnamed record";
+  }
+
+  private async toEntity(row: BrainEntityRow): Promise<BrainEntity> {
     return {
       id: row.id,
       workspaceId: row.workspace_id,
       kind: row.kind,
-      name: row.name,
+      name: await this.displayName(row),
       status: row.status,
       mergedInto: row.merged_into,
       createdAt: row.created_at,
@@ -82,7 +117,7 @@ export class BrainReader {
     const names = new Map<string, string>();
     for (const id of new Set(ids.filter((value): value is string => Boolean(value)))) {
       const entity = await this.store.entity(this.workspaceId, id);
-      if (entity) names.set(id, entity.name);
+      if (entity) names.set(id, await this.displayName(entity));
     }
     return names;
   }
@@ -119,9 +154,12 @@ export class BrainReader {
         entity &&
         (!kind || entity.kind === kind) &&
         !rows.some((row) => row.id === entity.id) &&
-        (await this.entityVisible(entity.id))
+        (await this.entityVisible(entity.id)) &&
+        // A name links to a record only when a readable claim uses that name for it; an
+        // email or handle comes from workspace chat identities.
+        (alias?.kind !== "name" || (await this.nameEvidence(entity.id)).backs(alias.value))
       )
-        rows.push(entity);
+        rows.push({ ...entity, name: await this.displayName(entity) });
     }
     return rows;
   }
@@ -158,13 +196,15 @@ export class BrainReader {
       )
         continue;
       const other = await this.store.resolve(this.workspaceId, link.entityId);
-      if (other) linkRows.push({ ...link, name: other.name, kind: other.kind });
+      if (other) linkRows.push({ ...link, name: await this.displayName(other), kind: other.kind });
     }
+    const evidence = await this.nameEvidence(entity.id);
     return {
-      entity: this.toEntity(entity),
-      // Emails and chat ids can come from a source this viewer cannot read; only names are shown.
+      entity: await this.toEntity(entity),
+      // Emails and chat ids can come from a source this viewer cannot read, and so can a name:
+      // only names a readable claim uses for this record are shown.
       aliases: (await this.store.aliases(this.workspaceId, entity.id)).filter(
-        (alias) => alias.kind === "name",
+        (alias) => alias.kind === "name" && evidence.backs(alias.value),
       ),
       claims: await Promise.all(own.map((claim) => this.toClaim(claim, names))),
       links: linkRows,
@@ -225,7 +265,9 @@ export class BrainReader {
       if (kind && entity?.kind !== kind) continue;
       const names = await this.names([row.object_entity_id]);
       results.push({
-        entity: entity ? { id: entity.id, name: entity.name, kind: entity.kind } : null,
+        entity: entity
+          ? { id: entity.id, name: await this.displayName(entity), kind: entity.kind }
+          : null,
         claim: await this.toClaim(row, names),
         score,
         matchedBy: [
@@ -283,6 +325,7 @@ export class BrainReader {
   }> {
     const root = await this.store.resolve(this.workspaceId, entityId);
     if (!root || !(await this.entityVisible(root.id))) return { root: null, related: [] };
+    const rootName = await this.displayName(root);
     const related: Array<{
       entityId: string;
       name: string;
@@ -313,13 +356,13 @@ export class BrainReader {
           });
           next.push(link.entityId);
           if (related.length >= 50)
-            return { root: { id: root.id, name: root.name, kind: root.kind }, related };
+            return { root: { id: root.id, name: rootName, kind: root.kind }, related };
         }
       }
       frontier = next;
       if (hop === 2) break;
     }
-    return { root: { id: root.id, name: root.name, kind: root.kind }, related };
+    return { root: { id: root.id, name: rootName, kind: root.kind }, related };
   }
 
   async sameEntity(a: string, b: string): Promise<SameEntityAnswer> {
@@ -331,7 +374,7 @@ export class BrainReader {
   async listEntities(kind?: BrainEntityKind): Promise<BrainEntity[]> {
     const visible: BrainEntity[] = [];
     for (const row of await this.store.listEntities(this.workspaceId, kind)) {
-      if (await this.entityVisible(row.id)) visible.push(this.toEntity(row));
+      if (await this.entityVisible(row.id)) visible.push(await this.toEntity(row));
     }
     return visible;
   }
@@ -363,9 +406,11 @@ export class BrainReader {
         ];
         // A record that only private sources support stays hidden, even as a candidate name.
         const visible = [];
-        for (const candidate of unique)
-          if (visible.length < 5 && (await this.entityKnown(candidate.entityId)))
-            visible.push(candidate);
+        for (const candidate of unique) {
+          if (visible.length >= 5 || !(await this.entityKnown(candidate.entityId))) continue;
+          const entity = await this.store.entity(this.workspaceId, candidate.entityId);
+          if (entity) visible.push({ ...candidate, name: await this.displayName(entity) });
+        }
         unresolved.push({ ...claim, subject: row.subject, candidates: visible });
       } else if (row.entity_id) {
         conflicts.push({ ...claim, entityName: names.get(row.entity_id) ?? row.subject });

@@ -25,6 +25,8 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 ## Notes for AI
 
 - `stated_at` is when the source said it; `created_at` is when Shiba stored it. Freshness compares `stated_at`.
+- `/api/brain/*` is a dashboard surface: a request with an API credential gets 403. The credential picks its own workspace while the actor comes from the dashboard session, so the two could disagree. Do not add bearer access without one decision for actor, workspace and write scope.
+- A record's stored name and aliases can come from a source the viewer cannot read. `BrainReader` shows a name only when a readable claim uses it (`nameEvidence`): the subject of a claim about the record, or a link value that contains it. Otherwise it shows the newest readable subject. A name lookup matches only such names. The company card and the room block take each name from the claim that qualified the record.
 - The brain consumer shares `shiba-ingest` with knowledge ingestion and provider sync. Each ignores messages it cannot parse.
 - D1 sets the EU jurisdiction only at creation, and Vectorize has none. An EU deployment needs new databases and a decision on the vector store.
 - Group writes: never update a claim's status outside `commitGroup`. A status write that skips the lock token can leave two current values. Dismiss and merge bump the tokens of the groups they touch, and an edit lands only in the batch that confirms it. A dismissal reads the claim's record inside its batch, so a merge that moved the claim still bumps the new group, and the route recomputes both records.
