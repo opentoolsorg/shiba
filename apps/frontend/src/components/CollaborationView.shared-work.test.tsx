@@ -300,6 +300,38 @@ describe("two people in one room", () => {
 });
 
 describe("files from the composer", () => {
+  it("attaches a file to one message only, also when the next message is sent during the upload", async () => {
+    const { team } = await open();
+    let upload!: (response: Response) => void;
+    team.intercept = (_method, path) => path.endsWith("/attachments") ? new Promise<Response>((resolve) => { upload = resolve; }) : undefined;
+    attach("plan.md");
+    say("Here is the plan");
+    await settle();
+    say("And a question");
+    await settle();
+    await act(async () => upload(Response.json({}, { status: 201 })));
+    expect(team.calls.filter((call) => call.path.endsWith("/attachments"))).toHaveLength(1);
+  });
+
+  it("does not carry a chosen file into another room", async () => {
+    const { team } = await open();
+    attach("launch-salaries.csv");
+    fireEvent.click(rail("Support"));
+    await screen.findByRole("heading", { name: "Support" });
+    say("Hello support");
+    await settle();
+    expect(team.calls.filter((call) => call.path.endsWith("/attachments"))).toHaveLength(0);
+  });
+
+  it("gives the file back when the upload fails, so Asha can send it again", async () => {
+    const { team } = await open();
+    team.intercept = (_method, path) => path.endsWith("/attachments") ? Response.json({ error: "File is too large." }, { status: 413 }) : undefined;
+    attach("plan.md");
+    say("Here is the plan");
+    await settle();
+    expect(screen.getByLabelText("Attach file").closest("label")!.textContent).toContain("plan.md");
+  });
+
   it("shows the file on the sent message", async () => {
     await open();
     attach("plan.md");

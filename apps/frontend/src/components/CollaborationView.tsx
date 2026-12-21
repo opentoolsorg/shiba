@@ -733,6 +733,8 @@ function ScopedCollaborationView({
 
   const clearRoomDrafts = useCallback(() => {
     setMessageDrafts(new Map());
+    setAttachmentFile(null);
+    if (attachmentInput.current) attachmentInput.current.value = "";
     setOpenThreadId("");
     setCopyLinkStatus("");
     setTask("");
@@ -1597,6 +1599,11 @@ function ScopedCollaborationView({
     const roomId = activeRoomId;
     const text = message;
     const selectedAttachment = attachmentFile;
+    // One file belongs to one message: it leaves the composer with the text, and
+    // comes back only when the send or the upload fails.
+    const restoreAttachment = () => {
+      if (selectedAttachment && activeRoomRef.current === roomId) setAttachmentFile((current) => current ?? selectedAttachment);
+    };
     const threadRootId = openThreadId || null;
     const optimistic: Message & { roomId: string } = {
       roomId, messageId: `msg_${crypto.randomUUID().replaceAll("-", "")}`,
@@ -1605,7 +1612,8 @@ function ScopedCollaborationView({
     };
     setBusy(true);
     void optimisticMutation({
-      apply: () => { setPendingMessages((current) => [...current, optimistic]); updateMessageDraft(threadRootId ?? "", () => ""); },
+      apply: () => { setPendingMessages((current) => [...current, optimistic]); updateMessageDraft(threadRootId ?? "", () => "");
+        setAttachmentFile(null); if (attachmentInput.current) attachmentInput.current.value = ""; },
       commit: () => api<{ message: Message }>(
         `/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages`,
         request("POST", { body: text, messageId: optimistic.messageId,
@@ -1623,9 +1631,10 @@ function ScopedCollaborationView({
               const payload = await response.json().catch(() => ({})) as { error?: string };
               throw new Error(payload.error ?? "Attachment upload failed.");
             }
-            setAttachmentFile(null);
-            if (attachmentInput.current) attachmentInput.current.value = "";
-          }).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Attachment upload failed."));
+          }).catch((cause: unknown) => {
+            restoreAttachment();
+            toast.error(cause instanceof Error ? cause.message : "Attachment upload failed.");
+          });
         }
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
         patchMessage(roomId, { ...result.message, threadRootId });
@@ -1633,6 +1642,7 @@ function ScopedCollaborationView({
       rollback: () => {
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
         if (activeRoomRef.current === roomId) updateMessageDraft(threadRootId ?? "", (current) => current || text);
+        restoreAttachment();
       },
       onError: (cause) => {
         toast.error(cause instanceof Error ? cause.message : "Message could not be sent.");
