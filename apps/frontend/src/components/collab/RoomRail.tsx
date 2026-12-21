@@ -85,7 +85,7 @@ export function RoomRail({
                 </span>
               ) : null}
               {(room.unreadCount ?? 0) > 0 ? (
-                <span className="shrink-0 font-mono text-[12px] text-(--navy)">{room.unreadCount}</span>
+                <span className="shrink-0 font-mono text-[12px] text-(--navy)">{room.unreadCount}<span className="sr-only"> unread</span></span>
               ) : null}
             </span>
             <span className="block text-[12px] text-(--ink-2)">
