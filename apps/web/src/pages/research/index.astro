@@ -1,15 +1,45 @@
 ---
 import CatalogPage from '../../components/marketing/CatalogPage.astro';
+import Crew from '../../components/crew/Crew.astro';
 import { RESEARCH_GUIDES } from '../../data/marketing-catalogs';
+import type { Coat } from '../../lib/crew';
+
+const WHO: Record<string, Coat> = {
+	'approval-first-ai': 'main',
+	'self-hosted-agent-architecture': 'engineering',
+	'human-review-economics': 'operations',
+	'ai-employee-briefs': 'marketing',
+};
 ---
+
 <CatalogPage
-  title="AI employee research: approvals, self-hosting, review | Shiba"
-  description="Research notes on approval-first AI operations, self-hosted agent architecture, human review economics, and employee brief design."
-  path="/research/"
-  eyebrow="Research"
-  headline="The operating notes behind AI employees."
-  lead="Short research guides for choosing where AI employees help, how approval boundaries work, and what self-hosting changes in practice."
-  items={RESEARCH_GUIDES}
-  basePath="/research"
-  breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Research', path: '/research/' }]}
-/>
+	title="AI employee research: approvals, self-hosting, review | Shiba"
+	description="Research notes on approval-first AI operations, self-hosted agent architecture, human review economics, and employee brief design."
+	path="/research/"
+	headline="How to work with AI employees."
+	lead="Short notes on where AI employees help, who says yes, and what it means to run them yourself."
+	coat="research"
+	state="thinking"
+	more={{ label: 'Read the docs', href: '/docs/' }}
+	items={RESEARCH_GUIDES}
+	guides={[
+		{ href: '/blog/approval-gate/', title: 'The approval gate', text: 'How the product turns these notes into one clear decision.' },
+		{ href: '/features/self-hosted-control/', title: 'Self-hosted control', text: 'What you own when Shiba runs on your side.' },
+		{ href: '/industries/solo-founders/', title: 'Solo founders', text: 'One way to use the notes when you work alone.' },
+	]}
+	end={{ title: 'Start with one small job.', lead: 'One you can check in five minutes.' }}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Research', path: '/research/' }]}
+>
+	<section class="tight" aria-label="Research notes">
+		<div class="wrap rows">
+			{RESEARCH_GUIDES.map((item) => (
+				<a href={`/research/${item.slug}/`}>
+					<span><Crew coat={WHO[item.slug] ?? 'research'} head /></span>
+					<b>{item.name}</b>
+					<p>{item.summary}</p>
+					<i aria-hidden="true">&rarr;</i>
+				</a>
+			))}
+		</div>
+	</section>
+</CatalogPage>
