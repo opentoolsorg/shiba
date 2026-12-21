@@ -1,9 +1,11 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../../../layouts/MarketingPage.astro';
+import PageEnd from '../../../../../components/site/PageEnd.astro';
+import PageTop from '../../../../../components/site/PageTop.astro';
 import PostFilters from '../../../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../../../components/blog/BlogListing.astro';
-import { pageCount, pageHref } from '../../../../../lib/blog-listing';
+import { CATEGORY_COAT, CATEGORY_TAB_LABEL, filterCategories, pageCount, pageHref } from '../../../../../lib/blog-listing';
 import { getPublishedPosts, type JournalPost } from '../../../../../lib/journal';
 
 type Category = JournalPost['data']['category'];
@@ -27,15 +29,11 @@ interface Props {
 }
 
 const { category, page } = Astro.props;
-const CATEGORY_HEADING: Record<Category, string> = { guide: 'Guides', journal: 'Engineering notes', note: 'Perspectives' };
 const all = await getPublishedPosts();
 const posts = all.filter((p) => p.data.category === category);
 const totalPages = pageCount(posts.length);
-const filterable = (['guide', 'journal', 'note'] as const).filter(
-	(c) => all.filter((p) => p.data.category === c).length >= 2,
-);
 const base = '/blog/category/' + category;
-const heading = CATEGORY_HEADING[category];
+const heading = CATEGORY_TAB_LABEL[category];
 ---
 
 <MarketingPage
@@ -52,10 +50,11 @@ const heading = CATEGORY_HEADING[category];
 		{ name: `Page ${page}`, path: pageHref(base, page) },
 	]}
 >
-	<section class="ptop"><div class="wrap"><h1>{heading}</h1></div></section>
+	<PageTop title={heading} lead={`Page ${page} of ${totalPages}.`} coat={CATEGORY_COAT[category]} cta={false} />
 	<section class="tight"><div class="wrap blog-page">
-		<PostFilters categories={filterable} current={category} />
+		<PostFilters categories={filterCategories(all)} current={category} />
 
 		<BlogListing posts={posts} page={page} base={base} totalPages={totalPages} />
 	</div></section>
+	<PageEnd title="Read enough? Try one job." lead="Write it in your own words. Shiba shows you the plan first." />
 </MarketingPage>

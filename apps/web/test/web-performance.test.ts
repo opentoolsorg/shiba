@@ -15,14 +15,18 @@ test('every generated blog cover has an 800px card candidate', () => {
   }
 });
 
-test('blog grid cards use card candidates while featured and article heroes keep full covers', () => {
-  const postCard = readFileSync(join(root, 'src', 'components', 'blog', 'PostCard.astro'), 'utf8');
-  const featuredPost = readFileSync(join(root, 'src', 'components', 'blog', 'FeaturedPost.astro'), 'utf8');
-  const cover = readFileSync(join(root, 'src', 'components', 'blog', 'PostCover.astro'), 'utf8');
-  assert.match(postCard, /<PostCover post=\{post\} card \/>/);
-  assert.match(featuredPost, /<PostCover post=\{post\} eager \/>/);
-  assert.match(cover, /800w, \$\{cover\.light\} 1600w/);
-  assert.match(cover, /800w, \$\{cover\.dark\} 1600w/);
+test('blog covers are drawn in code, so listings and articles load no cover pictures', () => {
+  const read = (...path: string[]) => readFileSync(join(root, 'src', ...path), 'utf8');
+  for (const name of ['PostCard', 'FeaturedPost', 'ArticleFrame']) assert.match(read('components', 'blog', `${name}.astro`), /<PostCover id=\{id\} category=\{(?:data\.)?category\} \/>/);
+  const cover = read('components', 'blog', 'PostCover.astro');
+  assert.equal(cover.includes('<img'), false);
+  assert.match(cover, /aria-hidden="true"/);
+  // The picture that opens each Markdown file is taken out of the page.
+  assert.match(read('lib', 'journal.ts'), /html\.replace\(\/\^\\s\*<p>\\s\*<img/);
+  // Every post has its own drawing, so no two covers look the same.
+  const picks = new Map([...read('lib', 'blog-covers.ts').matchAll(/^\t'([a-z0-9-]+)': \['\w+', '\w+', '(\w+)'/gm)].map((match) => [match[1], match[2]]));
+  for (const file of readdirSync(join(root, 'src', 'content', 'journal'))) assert.ok(picks.has(file.replace(/\.md$/, '')), `${file} has a cover in src/lib/blog-covers.ts`);
+  assert.equal(new Set(picks.values()).size, picks.size);
 });
 
 test('stable blog cover assets use the long-lived cache rule', () => {

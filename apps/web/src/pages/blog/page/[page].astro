@@ -2,9 +2,10 @@
 import type { GetStaticPaths } from 'astro';
 import MarketingPage from '../../../layouts/MarketingPage.astro';
 import PageTop from '../../../components/site/PageTop.astro';
+import PageEnd from '../../../components/site/PageEnd.astro';
 import PostFilters from '../../../components/blog/PostFilters.astro';
 import BlogListing from '../../../components/blog/BlogListing.astro';
-import { pageCount, pageHref } from '../../../lib/blog-listing';
+import { filterCategories, pageCount, pageHref } from '../../../lib/blog-listing';
 import { getPublishedPosts } from '../../../lib/journal';
 
 // Page 1 is /blog/; pages 2 and up are generated here.
@@ -24,9 +25,6 @@ interface Props {
 const { page } = Astro.props;
 const posts = await getPublishedPosts();
 const totalPages = pageCount(posts.length);
-const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
-	(c) => posts.filter((p) => p.data.category === c).length >= 2,
-);
 ---
 
 <MarketingPage
@@ -44,13 +42,15 @@ const CATEGORIES = (['guide', 'journal', 'note'] as const).filter(
 >
 	<PageTop
 		title="Blog"
-		lead="Guides, engineering notes and perspectives on approval gates, credential boundaries and reviewable AI work."
+		lead="Guides and engineering notes on AI employees that ask before they act."
 		coat="research"
+		state="thinking"
 		cta={false}
 	/>
 	<section class="tight"><div class="wrap blog-page">
-		<PostFilters categories={CATEGORIES} current={null} />
+		<PostFilters categories={filterCategories(posts)} current={null} />
 
 		<BlogListing posts={posts} page={page} base="/blog" totalPages={totalPages} />
 	</div></section>
+	<PageEnd title="Read enough? Try one job." lead="Write it in your own words. Shiba shows you the plan first." />
 </MarketingPage>
