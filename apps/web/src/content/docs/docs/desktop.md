@@ -130,6 +130,8 @@ The quick panel is a small window that stays on top of other windows and posts o
 
 Press **Ctrl+Shift+Space** (**⌘⇧Space** on macOS), or select **Quick Panel** in the tray or in **File**. Choose the workspace and the group chat, type a message, then press **Enter** or select **Send**. Select **Attach file** to add a file and **Screenshot** to capture the screen. The panel remembers the last group chat you used in each workspace. **Esc** stops a recording in progress, and hides the panel when nothing is recording.
 
+The panel checks who is signed in each time it opens. Your draft stays while you are signed in. When you sign out, or another person signs in on this computer, the draft and its attachment are cleared.
+
 The panel sends only to team workspace group chats. An account with no team workspace sees "The quick panel sends to a team chat" and an **Open Shiba** button instead of the composer. Until you type something, an attachment alone cannot be sent, and the panel shows "Write a message to send with the attachment." Sending a message starts no employee run and needs no approval.
 
 ## Dictate a message
