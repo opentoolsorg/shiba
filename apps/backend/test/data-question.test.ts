@@ -230,6 +230,7 @@ describe("asking a file", () => {
     "SELECT load_extension('x') FROM used",
     "SELECT hex(randomblob(100000000)) FROM used",
     'SELECT "randomblob"(100000000) FROM used',
+    "WITH x AS (SELECT randomblob(100000000) AS b) SELECT b FROM x, used",
     "SELECT 1 -- used",
     "WITH RECURSIVE t(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM t) SELECT COUNT(*) FROM t, used",
     "SELECT SUM(client) FROM used",
@@ -240,6 +241,28 @@ describe("asking a file", () => {
     expect(await copy("a").table.ask({ filter: "", query })).toHaveProperty("refused");
     expect(await copy("a").table.ask({ filter: "1=1) OR (1=1", query: "SELECT COUNT(*) AS n FROM used" })).toHaveProperty("refused");
     expect(await copy("a").table.ask({ filter: "", query: "SELECT COUNT(*) AS n FROM used" })).toMatchObject({ result: { rows: [[8]] } });
+  });
+
+  it("keeps each amount with its own currency", async () => {
+    const { copy } = setup("Client,Price,Fee,Seats\nAcme,$10,€1,2\nBirch,€20,$2,3\n");
+    const { table } = copy("a");
+    await table.describe("files/file_a");
+    const ask = (query: string) => table.ask({ filter: "", query });
+    expect(await ask("SELECT price_currency, SUM(price) AS p, SUM(fee) AS f FROM used GROUP BY price_currency")).toEqual({
+      refused: "The file has more than one currency. Group by fee_currency. Never add two currencies.",
+    });
+    expect(await ask("SELECT price_currency, SUM(price) AS p FROM used GROUP BY price_currency")).toHaveProperty("result");
+    expect(await ask("SELECT SUM(seats) AS seats FROM used")).toMatchObject({ result: { rows: [[5]] } });
+  });
+
+  it("cuts a very wide answer to a size that can be saved", async () => {
+    const long = "x".repeat(600);
+    const { copy } = setup(`A,B,C,D,E,F\n${`${long},${long},${long},${long},${long},${long}\n`.repeat(200)}`);
+    const { table } = copy("a");
+    await table.describe("files/file_a");
+    const reply = await table.ask({ filter: "", query: "SELECT * FROM used" });
+    expect(JSON.stringify(reply).length).toBeLessThan(500_000);
+    expect(reply).toMatchObject({ result: { moreRows: true, usedRowCount: 200 } });
   });
 
   it("checks file access at each question", async () => {

@@ -25,6 +25,8 @@ export interface TableColumn {
   range: [string, string] | null;
   /** Holds a currency for each row, and there is more than one. */
   mixedCurrency: boolean;
+  /** Set when Shiba took the currency out of this amount column. */
+  currencyOf: string | null;
 }
 export interface TableInfo {
   columns: TableColumn[];
@@ -284,6 +286,7 @@ export function readTable(csv: string): ReadTable {
       values: null,
       range: null,
       mixedCurrency: false,
+      currencyOf: null,
     };
     const distinct = new Set(typed.cells.filter((cell) => cell !== null));
     if (typed.type === "text") {
@@ -309,6 +312,7 @@ export function readTable(csv: string): ReadTable {
         values: [...new Set(cells.filter((cell) => cell !== null))].sort(),
         range: null,
         mixedCurrency: true,
+        currencyOf: name,
       });
       data.push(cells);
     }

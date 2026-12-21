@@ -19,7 +19,9 @@ const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const SAMPLE_ROWS = 20;
 /** A Durable Object statement takes at most 100 values. */
 const MAX_BOUND_VALUES = 100;
-const MAX_TEXT_CHARS = 2_000;
+const MAX_TEXT_CHARS = 500;
+/** The answer is saved as one database row, and that row has a size limit. */
+const MAX_RESULT_CHARS = 400_000;
 
 export interface QueryResult {
   columns: string[];
@@ -40,6 +42,16 @@ const cell = (value: unknown): Cell => {
   // A sum of decimals can end in ...0000001. Six places are more than any export has.
   return Number.isInteger(value) ? value : Number(value.toFixed(6));
 };
+
+/** The first rows that fit. */
+function rowsThatFit(rows: Cell[][]): Cell[][] {
+  let size = 0;
+  const end = rows.findIndex((row) => {
+    size += JSON.stringify(row).length;
+    return size > MAX_RESULT_CHARS;
+  });
+  return end === -1 ? rows : rows.slice(0, end);
+}
 
 export class DataTable extends DurableObject<Env> {
   private loading: Promise<DescribeReply> | null = null;
@@ -67,10 +79,11 @@ export class DataTable extends DurableObject<Env> {
         const rows = this.ctx.storage.sql.exec(resultSql(query)).toArray();
         const used = this.ctx.storage.sql.exec(usedCountSql(query.filter)).toArray();
         const sample = this.ctx.storage.sql.exec(usedSampleSql(query.filter, SAMPLE_ROWS)).toArray();
+        const shown = rowsThatFit(rows.slice(0, RESULT_ROW_LIMIT).map((row) => Object.values(row).map(cell)));
         result = {
           columns: Object.keys(rows[0] ?? {}),
-          rows: rows.slice(0, RESULT_ROW_LIMIT).map((row) => Object.values(row).map(cell)),
-          moreRows: rows.length > RESULT_ROW_LIMIT,
+          rows: shown,
+          moreRows: rows.length > shown.length,
           usedRowCount: Number(used[0]?.n ?? 0),
           usedRows: sample.map((row) => Object.values(row).map(cell)),
         };

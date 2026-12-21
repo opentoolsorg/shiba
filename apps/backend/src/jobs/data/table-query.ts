@@ -43,7 +43,8 @@ function unsafe(sql: string): string | null {
   if (/\brecursive\b/i.test(bare)) return "Do not use a recursive query.";
   for (const call of bare.matchAll(/([a-z_][a-z0-9_]*)\s*\(/gi)) {
     const name = call[1]!.toLowerCase();
-    if (!CALLS.has(name) && !new RegExp(`\\bwith\\b[^]*\\b${name}\\s*\\(`, "i").test(bare))
+    // A named subquery can list its columns: with t(a, b) as (...).
+    if (!CALLS.has(name) && !new RegExp(`\\b${name}\\s*\\([^()]*\\)\\s*as\\s*\\(`, "i").test(bare))
       return `The function ${name} is not available.`;
   }
   return null;
@@ -72,15 +73,17 @@ export function refuseQuery({ filter, query }: TableQuery, table: TableInfo): st
     )
       return `The column ${column.name} holds text, so it has no total.`;
 
-  const currencies = table.columns.filter((column) => column.mixedCurrency).map((column) => column.name);
-  if (currencies.length && /\b(?:sum|avg|total|min|max)\s*\(/i.test(bare)) {
+  if (/\b(?:sum|avg|total|min|max)\s*\(/i.test(bare)) {
     const groups = [...bare.matchAll(/\bgroup\s+by\b([^]*?)(?=\bhaving\b|\border\s+by\b|\blimit\b|\bgroup\s+by\b|$)/gi)];
-    const separated = currencies.some(
-      (name) =>
-        groups.some((group) => mentions(group[1]!, name)) ||
-        new RegExp(`(?<![a-z0-9_])"?${name}"?\\s*\\)?\\s*=\\s*\\w*\\(?\\s*'`, "i").test(`${filter} ${query}`),
-    );
-    if (!separated) return `The file has more than one currency. Group by ${currencies.join(" or ")} and never add two currencies.`;
+    const separated = ({ name }: { name: string }) =>
+      groups.some((group) => mentions(group[1]!, name)) ||
+      new RegExp(`(?<![a-z0-9_])"?${name}"?\\s*\\)?\\s*=\\s*\\w*\\(?\\s*'`, "i").test(`${filter} ${query}`);
+    const currencies = table.columns.filter((column) => column.mixedCurrency);
+    const ofFile = currencies.filter((column) => !column.currencyOf);
+    const missing = currencies.filter((column) => column.currencyOf && mentions(bare, column.currencyOf) && !separated(column));
+    if (ofFile.length && !ofFile.some(separated)) missing.push(...ofFile);
+    if (missing.length)
+      return `The file has more than one currency. Group by ${missing.map((column) => column.name).join(" and ")}. Never add two currencies.`;
   }
   return null;
 }
