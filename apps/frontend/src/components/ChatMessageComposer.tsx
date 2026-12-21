@@ -339,7 +339,10 @@ export function ChatMessageComposer({
               <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
                 {agentName} is responding
+                {queue && !modelBlocked && value.trim() !== "" ? <span aria-hidden="true" data-testid="composer-key-hint">· ↵ queue</span> : null}
               </span>
+            ) : value.trim() !== "" && !modelBlocked && !busy ? (
+              <span aria-hidden="true" data-testid="composer-key-hint">↵ send · ⇧↵ new line</span>
             ) : null}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-1">
