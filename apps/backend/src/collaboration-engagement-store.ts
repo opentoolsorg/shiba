@@ -152,6 +152,7 @@ export async function unfollowThread(
   return Number(result.meta?.changes ?? 0) === 1;
 }
 
+/** A read mark only moves forward, so a second tab with an older view cannot make read messages unread. */
 export async function upsertReadCursor(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
@@ -163,7 +164,7 @@ export async function upsertReadCursor(
     `INSERT INTO collaboration_read_cursors (tenant_id,workspace_id,user_id,room_id,thread_root_id,last_read_seq,updated_at)
      VALUES (?,?,?,?,?,?,?)
      ON CONFLICT(tenant_id,workspace_id,user_id,room_id,thread_root_id)
-     DO UPDATE SET last_read_seq=excluded.last_read_seq, updated_at=excluded.updated_at`,
+     DO UPDATE SET last_read_seq=MAX(collaboration_read_cursors.last_read_seq, excluded.last_read_seq), updated_at=excluded.updated_at`,
   )
     .bind(
       scope.tenantId,

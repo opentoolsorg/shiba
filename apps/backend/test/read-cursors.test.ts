@@ -46,11 +46,12 @@ describe("read cursors and unread counts", () => {
     );
     const unread = await before!.json() as { rooms: Array<{ roomId: string; unreadCount: number }> };
     expect(unread.rooms.find((item) => item.roomId === room.roomId)?.unreadCount).toBe(3);
-    await handleCollaboration(
+    // A second tab with an older view reports last. It must not move the mark back.
+    for (const lastReadSeq of [2, 1]) await handleCollaboration(
       new Request("https://worker.test/api/collaboration/read-cursors", {
         method: "PUT",
         headers: { "content-type": "application/json", origin: "https://worker.test" },
-        body: JSON.stringify({ roomId: room.roomId, lastReadSeq: 2 }),
+        body: JSON.stringify({ roomId: room.roomId, lastReadSeq }),
       }),
       env,
     );
