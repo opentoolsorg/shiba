@@ -547,7 +547,7 @@ function createWindow(): void {
   win.once("ready-to-show", () => win.show());
   // Sign-in finishes with a navigation; re-probe then instead of waiting for the 60s timer.
   win.webContents.on("did-navigate", () => {
-    if (controller?.status().state === "signed-out") void controller.probe();
+    if (controller?.dependsOnAccount()) void controller.probe();
   });
   win.on("resize", () => saveBoundsSoon(win));
   win.on("move", () => saveBoundsSoon(win));

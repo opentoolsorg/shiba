@@ -66,7 +66,7 @@ Sign-in happens inside the app window. The window may load your Shiba origin, Cl
 
 That matters for sign-in methods that open a pop-up: the pop-up completes in your browser, and the app window is not part of that session. A redirect-style sign-in, where the provider returns to the server and the server returns to the app, completes inside the window.
 
-If your deployment issues a dashboard session to deployment operators only, a signed-in member who is not an operator sees the tray stay on **Sign in to Shiba**. The same session limitation turns off approval notifications, because the approval poll cannot read `/api/computers`.
+Team rooms work the same for every member. Local runs and approval notifications need a deployment operator account. A signed-in member who is not an operator sees **Local runs need an operator account** in the tray and gets no approval notifications. Room messages and mentions never appear as desktop notifications, for any account.
 
 ## Pair this computer
 
@@ -90,6 +90,7 @@ The tray icon carries one status line, then the menu. On macOS the icon follows 
 | --- | --- |
 | **Sign in to Shiba** | The window has no usable session. |
 | **Local runs disabled on this Shiba** | This deployment does not enable local runs. |
+| **Local runs need an operator account** | You are signed in as a team member. Team rooms still work. |
 | **Not connected** | No pairing for this computer yet. |
 | **Paired to another Shiba** | The pairing belongs to a different server. |
 | **Starting…** | The daemon is starting. |
