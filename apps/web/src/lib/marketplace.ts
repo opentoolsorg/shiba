@@ -294,7 +294,7 @@ function templateItems(packs: TemplatePack[], skillSlugs: Map<string, string>): 
 				primary: { label: 'Open the template catalog', href: `${APP_URL}/custom-agents/`, external: true },
 				secondary: { label: 'Template guide', href: '/docs/templates/' },
 				steps: [
-					'In your Shiba dashboard, open **Agents → Template catalog**.',
+					'In your Shiba dashboard, open **Employees → Template catalog**.',
 					`Find **${pack.name}** and choose **Review bundle** to read its instructions.`,
 					'Choose **Hire** to create the employee from the pack.',
 					'Check its model connection, required deliverables and permissions before you launch a task.',
@@ -433,7 +433,7 @@ function pluginItems(): MarketplaceItem[] {
 			primary: { label: 'Open the template catalog', href: `${APP_URL}/custom-agents/`, external: true },
 			secondary: { label: 'Template guide', href: '/docs/templates/#static-agent-package-manifests' },
 			steps: [
-				'In your Shiba dashboard, open **Agents → Template catalog**.',
+				'In your Shiba dashboard, open **Employees**, then choose **Import**.',
 				'Choose **Import agent package manifest**.',
 				`Paste the static **plugin.json** (${format.manifest}). Optionally paste a separate **mcp.json** with remote Streamable HTTP entries.`,
 				'Choose **Review translated bundle**. Read the report, the exact instructions, the requirements and the warnings.',
@@ -480,7 +480,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 				primary: { label: 'See the MCP preset', href: `/marketplace/${presetSlug}/` },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/' },
 				steps: [
-					`Shiba ships a curated MCP preset for ${entry.name}. Open **Integrations → MCP servers** and choose it.`,
+					`Shiba ships a curated MCP preset for ${entry.name}. Open **Extensions → Connectors → MCP servers** and choose it.`,
 					'Connect with one of the authentication methods the preset supports.',
 					'Choose **Discover / retry**, review each tool’s effect, then enable only what you need.',
 					'Grant each enabled tool to an employee under **Employee tools**.',
@@ -608,7 +608,7 @@ function mcpItems(root: string): MarketplaceItem[] {
 				primary: { label: 'Open Integrations', href: `${APP_URL}/settings/?tab=integrations`, external: true },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/#add-an-owner-reviewed-external-mcp-server' },
 				steps: [
-					`In your Shiba dashboard, open **Integrations → MCP servers** and choose **${vendor.name}**.`,
+					`In your Shiba dashboard, open **Extensions → Connectors → MCP servers** and choose **${vendor.name}**.`,
 					oauth
 						? 'Connect with OAuth, or use the encrypted bearer form when the preset offers it. Never paste a credential into chat.'
 						: 'Submit a restricted, read-only token through the encrypted bearer form. Never paste a credential into chat.',

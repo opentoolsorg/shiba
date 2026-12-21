@@ -29,20 +29,20 @@ The recipe gallery's examples reflect this: nightly lint fixes, weekly dependenc
 | --- | --- | --- |
 | **Schedule** | A cron expression in a chosen time zone | Weekly reports, nightly checks |
 | **Event** | A configured GitHub event, Slack message, or authenticated webhook | Reviewing a pull request when it opens |
-| **Manual** | **Run now** in Deployed Automations | Jobs you want templated but not timed |
+| **Manual** | **Run now** in Your automations | Jobs you want templated but not timed |
 
 A schedule can also watch one public HTTPS URL. The first read only sets a baseline; after that, Shiba requests work only when the response changes, and unchanged output or a failed fetch appears as a skip reason. A watched URL never starts a sandbox or approves anything by itself. Command and local script watches are not available. The [automation reference](/docs/automation-reference/) has the details.
 
 ## Setting up a schedule
 
-The quickest path is the recipe gallery.
+The quickest path is a recipe.
 
-1. Open **Automations** and find the **Recipe Gallery**.
+1. Open **Automations** and find **Recipes**.
 2. Enter the GitHub repository where the work should happen.
 3. Optionally choose an AI employee to supply its standing instructions.
-4. Read the recipe's task and schedule, then choose **Deploy recipe**.
+4. Read the recipe's task and schedule, then choose **Use recipe**, and **Confirm and create**.
 
-The recipe appears under **Deployed Automations**. For an automation with a single schedule, **Edit schedule** changes its cron expression and IANA time zone. The change applies to future requests only and never approves or starts anything.
+The recipe appears under **Your automations**. For an automation with a single schedule, **Edit schedule** changes its cron expression and IANA time zone. The change applies to future requests only and never approves or starts anything.
 
 Two limits on the gallery are worth knowing. It currently starts from a GitHub repository, and its recipes have preset tasks and triggers. Operators can do more through the API, including scheduled artifact-workspace requests that produce files without a repository. Connected-app automation execution is not available yet, so a schedule cannot, for example, update records in a project tracker on its own. The [automations guide](/docs/automations/) lists what the gallery exposes.
 

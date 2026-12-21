@@ -29,7 +29,7 @@ export const SITE_MENU: SiteMenu[] = [
 			{ title: 'Security', text: 'What it can reach, and what it cannot', href: '/security/' },
 			{ title: 'Marketplace', text: 'Employees, skills and tools to start from', href: '/marketplace/' },
 			{ title: 'All features', text: 'Every part, in one list', href: '/features/' },
-			{ title: 'Run it yourself', text: 'Open source, on your own servers', href: '/docs/self-hosting/' },
+			{ title: 'Run it yourself', text: 'Open source, in your own Cloudflare account', href: '/docs/self-hosting/' },
 		],
 		feature: { title: 'Watch one job', text: 'See Shiba plan, ask and finish.', href: '/how-it-works/', coat: 'main' },
 	},

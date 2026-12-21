@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Merge the hand-maintained legacy v1 spec with zod-generated mobile/OpenAI additions. */
+/** Merge the hand-maintained legacy v1 spec with zod-generated mobile/OpenAI additions, then add the words and examples. */
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -67,6 +67,59 @@ base.components.securitySchemes = {
   ...(base.components.securitySchemes ?? {}),
   cookieAuth: { type: "apiKey", in: "cookie", name: "better-auth.session_token", description: "Dashboard same-origin session; org API keys remain the machine-client contract." },
 };
+
+// The words and examples for every operation live in one file, whoever owns the operation's schema.
+// They never change a schema: an entry for a parameter or an answer that the spec lacks stops the run.
+interface Words { description?: string; example?: unknown }
+interface OperationWords {
+  operationId?: string; summary?: string; description?: string; tags?: string[];
+  parameters?: (Words & { name: string; in: string })[]; requestBody?: Words; responses?: Record<string, Words>;
+}
+type Node = SpecObject & { content?: Record<string, SpecObject>; name?: string; in?: string };
+const words = JSON.parse(readFileSync(resolve(root, "apps/backend/src/v1/openapi-words.json"), "utf8")) as {
+  info: SpecObject; tags: SpecObject[]; paths: Record<string, Record<string, OperationWords>>;
+};
+const spec = base as typeof base & { info: SpecObject; tags: SpecObject[] };
+const follow = (node: Node): Node => {
+  let at: Node = node;
+  while (typeof at.$ref === "string") at = at.$ref.slice(2).split("/").reduce<unknown>((value, key) => (value as SpecObject)[key], spec) as Node;
+  return at;
+};
+const say = (node: Node, { description, example }: Words) => {
+  if (description) node.description = description;
+  const [type, media] = Object.entries(node.content ?? {}).find(([name]) => name === "application/json") ?? Object.entries(node.content ?? {})[0] ?? [];
+  if (example === undefined || !type || !media || (type.startsWith("text/event") && typeof example !== "string")) return;
+  delete media.examples;
+  media.example = example;
+};
+Object.assign(spec.info, words.info);
+spec.tags = words.tags;
+const lost: string[] = [];
+for (const [path, item] of Object.entries(words.paths)) for (const [method, entry] of Object.entries(item)) {
+  const operation = spec.paths?.[path]?.[method] as (SpecObject & { parameters?: Node[]; requestBody?: Node; responses?: Record<string, Node> }) | undefined;
+  if (!operation) { lost.push(`${method} ${path}`); continue; }
+  operation.operationId ??= entry.operationId;
+  operation.tags ??= entry.tags;
+  if (entry.summary) operation.summary = entry.summary;
+  if (entry.description) operation.description = entry.description;
+  for (const { name, in: place, description, example } of entry.parameters ?? []) {
+    const parameter = operation.parameters?.map(follow).find((one) => one.name === name && one.in === place);
+    if (!parameter) { lost.push(`${method} ${path} parameter ${name}`); continue; }
+    if (description) parameter.description = description;
+    if (example !== undefined) parameter.example = example;
+  }
+  if (entry.requestBody && operation.requestBody) say(follow(operation.requestBody), entry.requestBody);
+  for (const [status, answer] of Object.entries(entry.responses ?? {})) {
+    const known = operation.responses?.[status];
+    if (!known) { lost.push(`${method} ${path} answer ${status}`); continue; }
+    // A shared answer is copied, so that each operation can have its own words.
+    say(operation.responses![status] = structuredClone(follow(known)), answer);
+  }
+}
+if (lost.length) {
+  console.error(`openapi-words.json describes things the spec does not have: ${lost.join(", ")}`);
+  process.exit(1);
+}
 const generated = `${JSON.stringify(base, null, 2)}\n`;
 if (check) {
   if (generated !== baseText) {

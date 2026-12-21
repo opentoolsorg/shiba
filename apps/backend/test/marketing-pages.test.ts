@@ -21,7 +21,7 @@ describe.skipIf(!built)("new marketing pages", () => {
 
   it("renders the shared menu with disclosure metadata", () => {
     const header = part(page("index.html"), "header");
-    for (const id of ["product", "employees", "business"]) {
+    for (const id of ["product", "employees", "use-cases"]) {
       expect(header).toContain(`aria-controls="pane-${id}"`);
       expect(header).toContain(`id="pane-${id}"`);
     }

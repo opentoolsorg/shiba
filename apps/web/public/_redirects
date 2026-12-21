@@ -21,3 +21,29 @@
 /dashboard https://app.tryshiba.dev/app/ 301
 /dashboard/ https://app.tryshiba.dev/app/ 301
 /dashboard/* https://app.tryshiba.dev/app/:splat 301
+
+# API pages that now have a permanent operation id
+/reference/api/get/threads/ /reference/api/threads/threads.list/ 301
+/reference/api/get/threads/index.md /reference/api/threads/threads.list/index.md 301
+/reference/api/post/threads/ /reference/api/threads/threads.create/ 301
+/reference/api/post/threads/index.md /reference/api/threads/threads.create/index.md 301
+/reference/api/get/threads/threadId/ /reference/api/threads/threads.get/ 301
+/reference/api/get/threads/threadId/index.md /reference/api/threads/threads.get/index.md 301
+/reference/api/post/threads/threadId/message/ /reference/api/threads/threads.sendMessage/ 301
+/reference/api/post/threads/threadId/message/index.md /reference/api/threads/threads.sendMessage/index.md 301
+/reference/api/post/threads/threadId/interrupt/ /reference/api/threads/threads.interrupt/ 301
+/reference/api/post/threads/threadId/interrupt/index.md /reference/api/threads/threads.interrupt/index.md 301
+/reference/api/get/threads/threadId/stream/ /reference/api/threads/threads.stream/ 301
+/reference/api/get/threads/threadId/stream/index.md /reference/api/threads/threads.stream/index.md 301
+/reference/api/get/events/stream/ /reference/api/events/events.stream/ 301
+/reference/api/get/events/stream/index.md /reference/api/events/events.stream/index.md 301
+/reference/api/get/openapi.json/ /reference/api/system/system.getOpenApi/ 301
+/reference/api/get/openapi.json/index.md /reference/api/system/system.getOpenApi/index.md 301
+/reference/api/get/org-agents/ /reference/api/employees/orgAgents.list/ 301
+/reference/api/get/org-agents/index.md /reference/api/employees/orgAgents.list/index.md 301
+/reference/api/post/org-agents/ /reference/api/employees/orgAgents.create/ 301
+/reference/api/post/org-agents/index.md /reference/api/employees/orgAgents.create/index.md 301
+/reference/api/get/org-agents/agentId/ /reference/api/employees/orgAgents.get/ 301
+/reference/api/get/org-agents/agentId/index.md /reference/api/employees/orgAgents.get/index.md 301
+/reference/api/patch/org-agents/agentId/ /reference/api/employees/orgAgents.update/ 301
+/reference/api/patch/org-agents/agentId/index.md /reference/api/employees/orgAgents.update/index.md 301
