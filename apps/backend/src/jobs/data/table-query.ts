@@ -74,7 +74,7 @@ export function refuseQuery({ filter, query }: TableQuery, table: TableInfo): st
       return `The column ${column.name} holds text, so it has no total.`;
 
   if (/\b(?:sum|avg|total|min|max)\s*\(/i.test(bare)) {
-    const groups = [...bare.matchAll(/\bgroup\s+by\b([^]*?)(?=\bhaving\b|\border\s+by\b|\blimit\b|\bgroup\s+by\b|$)/gi)];
+    const groups = [...bare.matchAll(/\bgroup\s+by\b([\s\S]*?)(?=\bhaving\b|\border\s+by\b|\blimit\b|\bgroup\s+by\b|$)/gi)];
     const separated = ({ name }: { name: string }) =>
       groups.some((group) => mentions(group[1]!, name)) ||
       new RegExp(`(?<![a-z0-9_])"?${name}"?\\s*\\)?\\s*=\\s*\\w*\\(?\\s*'`, "i").test(`${filter} ${query}`);
