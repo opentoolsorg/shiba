@@ -48,7 +48,7 @@ In **Tool policy**, each employee tool has an approval level:
 | Level | What happens |
 |---|---|
 | **Ask** | Every call waits for a person to approve the exact payload. This is the default for actions that change something. |
-| **Auto** | The call runs without a per-call card. This is the default for reads. |
+| **Auto** | The call runs without a per-call card. This is the default for reads, except opening a web page in the employee's browser, which starts on **Ask**. |
 | **Off** | The tool never runs, and the employee no longer sees it. |
 
 Coding run requests, connected-app execution and sending email allow **Ask** or **Off** only. Queueing a coding run still produces a separate approval before the sandbox starts.

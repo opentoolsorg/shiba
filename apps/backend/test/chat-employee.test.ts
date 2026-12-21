@@ -201,6 +201,42 @@ describe("notifyEmployeeToolApprovalInChat", () => {
     }
   });
 
+  it.each([
+    ["slack:T1:C1:1758217392.000100", "/api/chat.postMessage", { unfurl_links: false, unfurl_media: false }],
+    ["discord:42", "/channels/42/messages", { flags: 4 }],
+    ["telegram:42", "/sendMessage", { link_preview_options: { is_disabled: true } }],
+  ])("shows the browser_open address in %s without a link preview, and marks a cut", async (executionContextId, endpoint, noPreview) => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).includes("conversations.info")
+        ? Response.json({ ok: true, channel: { id: "C1", is_ext_shared: false } })
+        : Response.json({ ok: true, id: "1", channel: "C1", ts: "1758217392.000200", result: { message_id: 1 } }),
+    );
+    const card = async (url: string) => {
+      fetch.mockClear();
+      await notifyEmployeeToolApprovalInChat({ SLACK_BOT_TOKEN: "fixture", DISCORD_BOT_TOKEN: "fixture", TELEGRAM_BOT_TOKEN: "fixture" } as import("../src/env.js").Env, {
+        approvalId: "eap-fixture",
+        employeeId: "employee-fixture",
+        action: "browser_open",
+        payload: { a1: "", a2: "", a3: "", a4: "", a5: "", a6: "", a7: "", a8: "", url, profileId: "employee-fixture" },
+        executionContextId,
+        orgId: "self-hosted",
+      });
+      return JSON.parse(String(fetch.mock.calls.find(([input]) => String(input).endsWith(endpoint))?.[1]?.body)) as { content?: string; blocks?: Array<{ text?: { text: string } }> };
+    };
+    try {
+      const url = `https://example.com/report?note=${"a".repeat(1400)}-end`;
+      const whole = await card(url);
+      expect(whole).toMatchObject(noPreview);
+      expect(JSON.stringify(whole)).toContain(url);
+      const cut = await card(`https://example.com/?${"&".repeat(4000)}-end`);
+      expect(JSON.stringify(cut)).toMatch(/\d+ more char/);
+      expect(cut.content?.length ?? 0).toBeLessThanOrEqual(2000);
+      expect(cut.blocks?.[0]?.text?.text.length ?? 0).toBeLessThanOrEqual(3000);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it("still posts the full approval card for a non-private approval", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
       String(input).includes("conversations.info")

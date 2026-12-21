@@ -1,9 +1,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { INTEGRATION_OUTCOME_UNKNOWN_CODE } from "@shiba/shared";
+import { INTEGRATION_OUTCOME_UNKNOWN_CODE, type IntegrationProviderExecuteResponse } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "./env.js";
 import { ToolNotSentError, type ToolRegistry } from "./mcp-gateway.js";
 import { dispatchEmployeeToolForPrincipal } from "./employee-tool-routes.js";
+import { wrapUntrusted } from "./mailbox-store.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
 
 const service = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -25,6 +26,14 @@ const OUTCOME_UNKNOWN = { code: INTEGRATION_OUTCOME_UNKNOWN_CODE,
   guidance: "This action may have gone through. Do not send it again. Check the app first, or ask the person to check it." };
 function result(payload: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
+}
+/** App text reaches the model only under the untrusted label. Status fields stay plain because the gateway reads them. */
+function labelAppText({ output, error, ...rest }: IntegrationProviderExecuteResponse): Record<string, unknown> {
+  return {
+    ...rest,
+    ...(output !== undefined ? { output: wrapUntrusted(typeof output === "string" ? output : JSON.stringify(output)) } : {}),
+    ...(error !== undefined ? { error: wrapUntrusted(error) } : {}),
+  };
 }
 
 /** An owner is supplied only by employee dispatch after current grants and approval pass. */
@@ -74,7 +83,7 @@ export function registerIntegrationTools(registry: ToolRegistry, env: Env, owner
       }
       const output = await provider.executeTool({ userId: owner, toolkitSlug, toolSlug: String(args.toolSlug), arguments: args.arguments as Record<string, unknown>, approvedConnectionId,
         ...(revalidate ? { beforeDispatch: revalidate } : {}), ...(signal ? { signal } : {}), ...(approvedUntil !== undefined ? { approvedUntil } : {}) });
-      return { ...result({ ...output, ...(output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE ? OUTCOME_UNKNOWN : {}) }), ...(!output.ok ? { isError: true } : {}) };
+      return { ...result({ ...labelAppText(output), ...(output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE ? OUTCOME_UNKNOWN : {}) }), ...(!output.ok ? { isError: true } : {}) };
     }, {
       description: isSearch ? "Search actions on an employee-authorized connection. Requires employeeId and toolkitSlug. If pending approval, retry the same search with the returned readRequestId after approval. Omit the ID for a new search." : "Request an integration action using employee grants. Every execution requires human approval of these exact arguments; retry after approval. Never auto-approves. Optional account names the owner's account nickname (for example \"work Gmail\"); the call is refused unless the granted account has that nickname.",
       inputSchema: (isSearch ? publicSearch : execute).shape,

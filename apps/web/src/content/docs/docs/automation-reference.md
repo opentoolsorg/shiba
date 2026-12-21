@@ -31,7 +31,7 @@ Create a record with `POST /api/automations`, using your installation's dashboar
 }
 ```
 
-The per-automation webhook secret is returned only when the automation is created. Send it in the `x-automation-secret` header. Query-string secrets are not accepted.
+The per-automation webhook secret is returned only when the automation is created. Send it in the `x-automation-secret` header. Query-string secrets are not accepted. The payload is escaped and marked as untrusted external data in the task. The label counts toward the 4,000-character task limit.
 
 An automation with exactly one schedule trigger can change that trigger's future cadence with `PATCH /api/automations/{id}`:
 

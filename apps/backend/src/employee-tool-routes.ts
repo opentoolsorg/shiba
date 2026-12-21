@@ -250,7 +250,7 @@ function effectiveSubjectLevel(subject: EmployeeLevelSubject, stored: string | u
 }
 
 function defaultSubjectLevel(subject: EmployeeLevelSubject): EmployeeToolLevel {
-  return subject === EMPLOYEE_DELEGATION_TOOL ? EMPLOYEE_DELEGATION_DEFAULT_LEVEL : defaultEmployeeToolLevel(EMPLOYEE_TOOL_ACTIONS[subject].risk);
+  return subject === EMPLOYEE_DELEGATION_TOOL ? EMPLOYEE_DELEGATION_DEFAULT_LEVEL : defaultEmployeeToolLevel(subject, EMPLOYEE_TOOL_ACTIONS[subject].risk);
 }
 
 /** Current level, allowed levels and standing-approval suggestion for every native employee action and for asking other employees. */
@@ -863,7 +863,7 @@ export async function dispatchEmployeeToolForPrincipal(
       if (!nativeApprovalRecord || !await nativeApprovalDecisionCurrent(env, nativeApprovalRecord)) return employeeClaimFailure("approval authority changed");
       const claim = await claimEmployeeActionInvocation(env, {
         approvalId: approvedAction.approvalId, orgId, principal: actorId, tool: name,
-        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto", missingEmployeeLevel: defaultEmployeeToolLevel(action.risk),
+        argsHash: await hashToolArgs(toolArgs), idempotencyKey, employeeLevel: standaloneLevel as "ask" | "auto", missingEmployeeLevel: defaultEmployeeToolLevel(toolName, action.risk),
       });
       if (claim.kind === "claimed") {
         return guardedDispatchRegistry.invoke(name, toolArgs, callPrincipal, {

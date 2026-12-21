@@ -990,6 +990,11 @@ describe("wrapUntrusted", () => {
     ]);
   });
 
+  it("stays linear on a long run of word boundaries", () => {
+    // Quadratic matching takes minutes here, so the test timeout is the check.
+    expect(wrapUntrusted(`${"a.".repeat(500_000)} ftp://host.example/x`).link_flags).toEqual([{ url: "ftp://host.example/x", flags: ["non_https"] }]);
+  });
+
   it("works without meta", () => {
     const wrapped = wrapUntrusted("plain text, no links");
     expect(wrapped.security_notice).toBe(UNTRUSTED_SECURITY_NOTICE);

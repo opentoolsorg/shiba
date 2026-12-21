@@ -455,16 +455,19 @@ export async function decideEmployeeActionApproval(
       AND (capability_kind != 'mcp' OR capability_id != ('mcp:shiba:' || action)
         OR (account_id IS NULL AND action NOT IN ('gmail_read', 'integrations.search_actions', 'integrations.execute'))
         OR (account_id IS NOT NULL AND account_id = ?))
-      AND (? IS NULL OR (capability_id = ? AND ${currentLevel} = 'ask'))`)
+      AND (? IS NULL OR (capability_id = ? AND COALESCE(${currentLevel}, 'ask') = 'ask'))`)
     .bind(input.approved ? "approved" : "denied", input.decidedBy, now, input.decisionOwnerAccountId ?? null,
       input.orgId, input.employeeId, input.approvalId, now, input.decisionOwnerAccountId ?? null,
       input.standingCapabilityId ?? null, input.standingCapabilityId ?? null);
   const updated = input.approved && input.standingCapabilityId
     ? (await env.AGENT_AUDIT.batch([
       decision,
-      env.AGENT_AUDIT.prepare(`UPDATE employee_tool_levels SET level = 'auto', set_by = ?, updated_at = ?, previous_level = NULL, undo_token = NULL, undo_expires_at = NULL
-        WHERE org_id = ? AND employee_id = ? AND capability_id = ? AND changes() = 1`)
-        .bind(input.decidedBy, now, input.orgId, input.employeeId, input.standingCapabilityId),
+      // A tool on its default Ask has no stored level yet, so this inserts one.
+      env.AGENT_AUDIT.prepare(`INSERT INTO employee_tool_levels (org_id, employee_id, capability_id, level, set_by, updated_at)
+        SELECT ?, ?, ?, 'auto', ?, ? WHERE changes() = 1
+        ON CONFLICT(org_id, employee_id, capability_id) DO UPDATE SET level = excluded.level, set_by = excluded.set_by, updated_at = excluded.updated_at,
+          previous_level = NULL, undo_token = NULL, undo_expires_at = NULL`)
+        .bind(input.orgId, input.employeeId, input.standingCapabilityId, input.decidedBy, now),
     ]))[0]!
     : await decision.run();
   if (input.requirePendingTransition && updated.meta.changes !== 1) return null;

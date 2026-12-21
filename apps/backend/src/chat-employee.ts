@@ -171,9 +171,18 @@ export function isChatIngressThreadName(threadName: string): boolean {
 }
 
 function summarizeEmployeePayload(payload: Record<string, unknown>, tool: string): string {
+  // The address is what the person approves. Other arguments must not push it off the card.
+  if (tool === "browser_open") return `url=${JSON.stringify(payload.url)}`;
   const keys = Object.keys(payload).sort().slice(0, 8);
   const preview = keys.map((key) => `${key}=${JSON.stringify(payload[key]).slice(0, 120)}`).join("; ");
   return preview || `${tool} (empty payload)`;
+}
+
+/** Discord allows 2000 characters in a message. A cut payload says so. */
+function clipPreview(preview: string): string {
+  const limit = 1500;
+  return preview.length <= limit ? preview
+    : `${preview.slice(0, limit)}… (${preview.length - limit} more characters, full payload in the dashboard under Tool policy)`;
 }
 
 /** Post an exact-payload employee-tool approval card into the originating chat thread. */
@@ -202,6 +211,8 @@ export async function notifyEmployeeToolApprovalInChat(
     await deliverSlackThreadReply(env, slackIds, `employee:${record.approvalId}`, {
       text: `Employee action approval · ${label} · ${record.action}`,
       native: {
+        // A link preview would fetch the address before anyone approves it.
+        unfurl_links: false, unfurl_media: false,
         blocks: buildEmployeeToolApprovalBlocks({
           threadKey: threadName,
           approvalId: record.approvalId,
@@ -220,7 +231,7 @@ export async function notifyEmployeeToolApprovalInChat(
     const bot = env.DISCORD_BOT_TOKEN?.trim();
     if (!bot) return;
     const content =
-      `Employee action approval\nBot: ${label}\nTool: ${record.action}\nPayload: ${preview.slice(0, 900)}\n` +
+      `Employee action approval\nBot: ${label}\nTool: ${record.action}\nPayload: ${clipPreview(preview)}\n` +
       `Use the buttons to approve or reject.`;
     await discordApi("employee approval", `/channels/${chatIds.conversationId}/messages`, {
       method: "POST",
@@ -228,6 +239,7 @@ export async function notifyEmployeeToolApprovalInChat(
       body: {
         content: content.slice(0, 2000),
         allowed_mentions: NO_MENTIONS,
+        flags: 4, // SUPPRESS_EMBEDS: no link preview before the approval.
         components: [{
           type: 1,
           components: [
@@ -247,8 +259,9 @@ export async function notifyEmployeeToolApprovalInChat(
       ...(chatIds.topicId ? { message_thread_id: Number(chatIds.topicId) } : {}),
       text:
         `Employee action approval\nBot: ${label}\nTool: ${record.action}\n` +
-        `${preview.slice(0, 800)}\nApprove: ${buildEmployeeDecisionData(true, record.approvalId)}\n` +
+        `${clipPreview(preview)}\nApprove: ${buildEmployeeDecisionData(true, record.approvalId)}\n` +
         `Reject: ${buildEmployeeDecisionData(false, record.approvalId)}`.slice(0, 4000),
+      link_preview_options: { is_disabled: true },
     }).catch(() => undefined);
     return;
   }
