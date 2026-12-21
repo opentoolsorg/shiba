@@ -58,6 +58,16 @@ const CHANNEL_CONVERSATION_ID = /^(19:[A-Za-z0-9_.-]+@thread\.(?:tacv2|skype))(?
 const CLOCK_SKEW_S = 300;
 const KEYS_TTL_MS = 24 * 60 * 60 * 1000;
 const KEYS_REFRESH_COOLDOWN_MS = 60_000;
+/** A 429 was not processed, so repeating it cannot post twice. Kept inside the 30s waitUntil budget. */
+const RATE_LIMIT_RETRIES = 2;
+const RATE_LIMIT_MAX_WAIT_MS = 8_000;
+
+/** How long to wait before the next try, or null when Microsoft asks for longer than this delivery can wait. */
+function rateLimitWait(response: Response, attempt: number): number | null {
+  const header = response.headers.get("Retry-After")?.trim();
+  const wait = header && /^\d+$/.test(header) ? Number(header) * 1000 : 1000 * 2 ** attempt + Math.random() * 250;
+  return wait <= RATE_LIMIT_MAX_WAIT_MS ? wait : null;
+}
 
 const BASE_CAPABILITIES: readonly ChannelCapability[] = ["post", "edit", "download"];
 
@@ -204,14 +214,19 @@ export function createTeamsAdapter(input: TeamsCredentials & {
     return cached.token;
   };
   const request = async (label: string, method: string, path: string, body: unknown): Promise<Record<string, unknown>> => {
-    const response = await channelFetch(fetchImpl, `Teams ${label}`, `${base}${path}`, {
-      method,
-      redirect: "manual",
-      headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Teams ${label} failed (${response.status}).`);
-    return readJsonObject(response).catch(() => ({}));
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await channelFetch(fetchImpl, `Teams ${label}`, `${base}${path}`, {
+        method,
+        redirect: "manual",
+        headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) return readJsonObject(response).catch(() => ({}));
+      const wait = response.status === 429 && attempt < RATE_LIMIT_RETRIES ? rateLimitWait(response, attempt) : null;
+      if (wait === null) throw new Error(`Teams ${label} failed (${response.status}).`);
+      await response.body?.cancel().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
   };
   const conversationPath = (placeId: string) => `v3/conversations/${encodeURIComponent(placeId)}/activities`;
   const post: ChannelAdapter["post"] = async (message) => {

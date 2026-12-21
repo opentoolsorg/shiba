@@ -469,6 +469,39 @@ describe("Teams file delivery", () => {
   });
 });
 
+describe("Teams rate limits", () => {
+  /** Answers the Connector with these responses in order, then accepts. */
+  function limitedFetch(responses: Response[]) {
+    const posts: string[] = [];
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://login.microsoftonline.com/")) return Response.json({ access_token: "token-fixture", expires_in: 3600 });
+      posts.push(String(init?.body));
+      return responses.shift() ?? Response.json({ id: "act-posted" });
+    }) as unknown as typeof globalThis.fetch;
+    return { posts, adapter: createTeamsAdapter({ ...credentials, fetch }) };
+  }
+  const limited = (retryAfter: string) => new Response("{}", { status: 429, headers: { "Retry-After": retryAfter } });
+
+  it("repeats a rate-limited post until Microsoft accepts it", async () => {
+    const { adapter, posts } = limitedFetch([limited("0"), limited("0")]);
+    expect((await adapter.post({ placeId: CONVERSATION, text: "hello" })).messageId).toBe("act-posted");
+    expect(posts).toHaveLength(3);
+    expect(new Set(posts).size).toBe(1);
+  });
+
+  it("gives up after two repeats, on a long wait, and on any other failure", async () => {
+    for (const [responses, status, tries] of [
+      [[limited("0"), limited("0"), limited("0")], 429, 3],
+      [[limited("60")], 429, 1],
+      [[new Response("{}", { status: 502 })], 502, 1],
+    ] as const) {
+      const { adapter, posts } = limitedFetch([...responses]);
+      await expect(adapter.post({ placeId: CONVERSATION, text: "hello" })).rejects.toThrow(`Teams post failed (${status}).`);
+      expect(posts).toHaveLength(tries);
+    }
+  });
+});
+
 describe("Teams Graph history", () => {
   const graphAccess = { tenantId: TENANT, teamIdForChannel: async (id: string) => (id === "19:abc@thread.tacv2" ? "team-1" : null) };
   const message = (id: string, at: string, extra: Record<string, unknown> = {}) => ({

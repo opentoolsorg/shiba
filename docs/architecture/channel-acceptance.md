@@ -50,6 +50,9 @@ Slack channel sync is intentionally distinct from coworker/agent execution. Beca
   reply addresses; the matrix covers the shared postback caps for the
   adapter-based lanes and leaves Teams reply-address lifecycle to
   `test/teams.test.ts` and `test/teams-worker.integration.test.ts`.
+  The Teams adapter repeats a post or edit that Microsoft refuses with 429, up
+  to two times, and only when the wait is 8 seconds or less. It repeats no
+  other status, because those may already have posted.
 - Orchestrator-internal approval resolution is locked by
   `test/phase1-core-loop.integration.test.ts` and `test/pr-publish-approval.test.ts`;
   the matrix proves the lanes and shared plumbing never bypass it.
