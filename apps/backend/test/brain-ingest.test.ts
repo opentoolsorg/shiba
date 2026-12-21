@@ -6,7 +6,7 @@ import { parseBrainExtractMessage, runBrainExtraction } from "../src/brain/brain
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
-import { registerBrainMcpTools } from "../src/brain/brain-tool.js";
+import { registerBrainMcpTools, rememberBrainFact } from "../src/brain/brain-tool.js";
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
@@ -368,6 +368,18 @@ describe("company brain extraction and reads", () => {
     expect(ben.unresolved).toEqual([expect.objectContaining({ subject: "Ada", candidates: [] })]);
     const ada = await new BrainReader(f.env, ADA, f.workspaceId).openItems();
     expect(ada.unresolved[0]?.candidates).toEqual([
+      expect.objectContaining({ name: "Ada Lovelace" }),
+    ]);
+    // The chat tool's answer to an ambiguous name follows the same rule.
+    const remember = (user: string) =>
+      rememberBrainFact(f.env, user, f.workspaceId, {
+        subject: "Ada",
+        subjectKind: "person",
+        predicate: "role",
+        value: "Architect",
+      });
+    expect(await remember(BEN)).toEqual(expect.objectContaining({ ok: false, candidates: [] }));
+    expect((await remember(ADA)).candidates).toEqual([
       expect.objectContaining({ name: "Ada Lovelace" }),
     ]);
   });

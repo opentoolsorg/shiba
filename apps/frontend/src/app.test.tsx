@@ -2725,6 +2725,43 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
   });
 
+  it.each(["notice", "link"])("lets a team member reach the Company brain from the team memory %s, with no personal views", async (entry) => {
+    const id = `ws_${"9".repeat(24)}`, actor = "member@example.com";
+    window.history.replaceState(null, "", entry === "notice" ? "/memory/" : "/knowledge/brain/");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const requested = String(url);
+      if (requested === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (requested === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "member", version: 1, joinedAt: 1 } }] });
+      if (requested.startsWith("/api/brain/")) {
+        const headers = new Headers((options?.headers as HeadersInit | undefined) ?? undefined);
+        if (headers.get("X-Shiba-Workspace") !== id) return Response.json({ error: "Select an active team workspace to use this feature." }, { status: 403 });
+        return Response.json(requested.startsWith("/api/brain/open") ? { pending: [], unresolved: [], conflicts: [] } : { entities: [] });
+      }
+      if (requested.startsWith("/api/memory/")) return Response.json({ facts: [{ id: "f1" }], sessions: [], sources: [] });
+      return originalFetch(url, options);
+    }));
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    render(<App />);
+    if (entry === "notice") {
+      await screen.findByRole("heading", { name: "Open this feature in your personal workspace" });
+      fireEvent.click(screen.getByRole("button", { name: "Open Company brain" }));
+    }
+    expect(await screen.findByRole("form", { name: "Add a fact" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
+    // Only the shared view is offered, so a member cannot step into a personal memory view from here.
+    expect(screen.getAllByText("Company brain").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Banked Facts")).toBeNull();
+    expect(screen.queryByText("Recorded Sessions")).toBeNull();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const calls = vi.mocked(fetch).mock.calls.map(([url, options]) => ({ url: String(url), workspace: new Headers((options?.headers as HeadersInit | undefined) ?? undefined).get("X-Shiba-Workspace") }));
+    expect(calls.filter((call) => call.url.startsWith("/api/memory/"))).toEqual([]);
+    const brainCalls = calls.filter((call) => call.url.startsWith("/api/brain/"));
+    expect(brainCalls.length).toBeGreaterThan(0);
+    expect(brainCalls.every((call) => call.workspace === id)).toBe(true);
+  });
+
   it.each(["/inbox/", "/memory/", "/knowledge/wiki/"])("never fetches or shows personal %s data in a team workspace", async (path) => {
     const id = `ws_${"f".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", path);

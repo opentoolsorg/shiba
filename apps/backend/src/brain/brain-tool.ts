@@ -161,8 +161,14 @@ export async function rememberBrainFact(
       },
     };
   } catch (error) {
-    if (error instanceof BrainConfirmError)
-      return { ok: false, error: error.message, candidates: error.candidates ?? [] };
+    if (error instanceof BrainConfirmError) {
+      // Name only records this person can already see; a record only a private source
+      // supports stays hidden, as in the review queue.
+      const candidates: Array<{ entityId: string; name: string }> = [];
+      for (const candidate of error.candidates ?? [])
+        if (await reader.entityKnown(candidate.entityId)) candidates.push(candidate);
+      return { ok: false, error: error.message, candidates };
+    }
     throw error;
   }
 }

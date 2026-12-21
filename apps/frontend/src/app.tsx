@@ -5237,6 +5237,7 @@ export function App(): React.JSX.Element {
         active={memoryView}
         onSelect={(id) => setMemoryView(id as "facts" | "sources" | "sessions" | "wiki" | "brain")}
         counts={privateData ? memoryCounts : noMemoryCounts}
+        teamOnly={Boolean(teamWorkspaceId)}
       />
     );
   } else if (["dashboard", "analytics", "activity", "diff", "approvals"].includes(mainView)) {
@@ -5801,6 +5802,16 @@ export function App(): React.JSX.Element {
                 >
                   Open team chat
                 </button>
+                {mainView === "memory" ? (
+                  // The company brain is team data, so it stays one click away in a team.
+                  <button
+                    type="button"
+                    className="ml-3 min-h-11 border border-(--border-1) px-4"
+                    onClick={() => setMemoryView("brain")}
+                  >
+                    Open Company brain
+                  </button>
+                ) : null}
               </section>
             ) : mainView === "operations" ? (
               <OperationalInboxView

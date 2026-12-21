@@ -117,7 +117,7 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   const [showSearchInput, setShowSearchInput] = useState(false);
   const [lastRecallQuery, setLastRecallQuery] = useState("");
   const [loading, setLoading] = useState(
-    initialFacts === undefined && initialSessions === undefined,
+    !props.workspaceId && initialFacts === undefined && initialSessions === undefined,
   );
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,11 +175,13 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     }
   }, [onCountsChange]);
 
+  // In a team workspace only the company brain shows; personal memory is never read there.
+  const teamScope = Boolean(props.workspaceId);
   useEffect(() => {
-    if (initialFacts === undefined && initialSessions === undefined) {
+    if (!teamScope && initialFacts === undefined && initialSessions === undefined) {
       void load();
     }
-  }, [load, initialFacts, initialSessions]);
+  }, [load, initialFacts, initialSessions, teamScope]);
 
   const runRecall = useCallback(async () => {
     const q = query.trim();
