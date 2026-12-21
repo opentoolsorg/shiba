@@ -482,6 +482,21 @@ describe("company brain routes", () => {
     for (let index = 0; index < 205; index += 1) expect(text).toContain(`note ${index} done`);
   });
 
+  it("reads every part of one very long room line, past the fourth part", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const now = Date.now();
+    room.say(
+      "m1",
+      `${"Falcon status words ".repeat(6000)}TAILMARK Falcon is paused.`,
+      now - 5 * 60_000,
+    );
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    const prompts = room.prompts();
+    expect(prompts.length).toBeGreaterThan(4);
+    expect(prompts.some((text) => text.includes("TAILMARK Falcon is paused."))).toBe(true);
+  });
+
   it("reads a room message longer than the budget in parts, to its last line", async () => {
     const f = await fixture();
     const room = await syncedRoom(f);

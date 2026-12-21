@@ -31,8 +31,6 @@ import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
 /** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
 const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
-/** A Slack message holds at most 40,000 characters; this many parts cover it with room to spare. */
-const BRAIN_ROOM_MAX_PARTS = 4;
 
 /**
  * Room text in parts for extraction. Redaction runs on the whole text first, so a secret's label
@@ -44,7 +42,7 @@ export function roomTextParts(text: string, size = BRAIN_ROOM_PART_CHARS): strin
 
 /**
  * Split text into parts of at most `size` characters, on line breaks where it can and inside a
- * line only when one line is longer than `size`. At most `BRAIN_ROOM_MAX_PARTS` parts.
+ * line only when one line is longer than `size`.
  */
 export function splitBrainText(text: string, size: number): string[] {
   const parts: string[] = [];
@@ -65,9 +63,9 @@ export function splitBrainText(text: string, size: number): string[] {
     }
   }
   if (current) parts.push(current);
-  if (parts.length > BRAIN_ROOM_MAX_PARTS)
-    console.error("brain room text has more parts than one job reads", parts.length);
-  return parts.slice(0, BRAIN_ROOM_MAX_PARTS);
+  // Every part is read: the job marks the message read afterwards, so a dropped part would be
+  // lost for good. A window holds at most one message longer than the budget.
+  return parts;
 }
 
 export function companyBrainEnabled(env: unknown): boolean {

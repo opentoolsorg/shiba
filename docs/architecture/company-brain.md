@@ -33,5 +33,5 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 - Merges carry their own `merge_token`. Later statements of the merge batch run only under it, so a repeated merge moves nothing.
 - Vector cleanup deletes remote vectors first and markers after, so a failed delete is retried. It re-embeds every text that is live after its delete, with `force`, because a marker can land after the delete.
 - Room text is redacted as a whole before it is split into parts.
-- Room reads miss a message that arrives more than one day after its own time (`BRAIN_ROOM_LATE_MS`). A job reads at most four parts of one message.
+- Room reads miss a message that arrives more than one day after its own time (`BRAIN_ROOM_LATE_MS`). A job reads every part of one long message, so a very long message costs one model call per part.
 - Extraction runs on Workers AI (`ORCHESTRATOR_MODEL`). Running it on the workspace's own model key is not built yet.
