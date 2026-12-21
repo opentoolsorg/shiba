@@ -2,7 +2,7 @@ import { verifySlackRequest, postSlackMessageWithReceipt, SlackPostRejectedError
 import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackOAuthConfiguration, type SlackInstallationEnv } from "./slack-installations-store.js";
 import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
-  activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, markInboundEvent,
+  activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, isShibaSlackUpload, mappedThreadRoot, markInboundEvent,
   markMappedMessageDeleted, recordDeletedBeforeArrival, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
   claimOutbound, dmLinkByRoom, finishOutbound, updateDmLink, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, staleSendingOutbound, syncConnectionInstallationActive,
 } from "./sync-store.js";
@@ -25,7 +25,7 @@ export interface SlackSyncDeps {
 }
 interface SlackMessageEvent {
   type?: string; subtype?: string; channel?: string; user?: string; bot_id?: string; text?: string; ts?: string; thread_ts?: string;
-  event_ts?: string; message?: { user?: string; text?: string; ts?: string; thread_ts?: string; edited?: unknown };
+  event_ts?: string; message?: { user?: string; text?: string; ts?: string; thread_ts?: string; edited?: unknown; files?: unknown };
   files?: unknown; deleted_ts?: string; previous_message?: { ts?: string }; item?: { type?: string; channel?: string; ts?: string }; reaction?: string; channel_type?: string; client_msg_id?: string;
   metadata?: { event_type?: string; event_payload?: { outbound_id?: unknown } }; tokens?: { bot?: unknown; oauth?: unknown };
 }
@@ -263,7 +263,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     if (mapped && String(mapped.room_id) === link.roomId) {
       const identities = await syncIdentityMap(env, tenantId, workspaceId, connectionId);
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body=?, edited_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=? AND deleted_at IS NULL")
-        .bind(slackMrkdwnToCollaboration(event.message.text, identities), now, tenantId, workspaceId, String(mapped.message_id)).run();
+        .bind([slackMrkdwnToCollaboration(event.message.text, identities), slackFileNote(event.message.files)].filter(Boolean).join("\n"), now, tenantId, workspaceId, String(mapped.message_id)).run();
     }
     return;
   }
@@ -282,6 +282,8 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     return;
   }
   if (!isSlackPersonSubtype(event.subtype) && !(event.subtype === "bot_message" && shibaBot)) return;
+  // The room already has the files that Shiba itself sent to Slack.
+  if (event.subtype === "file_share" && (shibaBot || await isShibaSlackUpload(env, { tenantId, workspaceId, channelId: link.externalChannelId, externalUserId: event.user ?? "", files: event.files }))) return;
   const externalUser = event.user ?? (shibaBot ? installation?.bot_user_id : undefined);
   if (typeof event.ts !== "string" || typeof externalUser !== "string" || typeof event.text !== "string") return;
   const existing = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.ts);
@@ -314,11 +316,7 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     ? await ensureSlackAgentAuthor(env, { tenantId, workspaceId }, link.roomId, link.linkId, teamId, externalUser, now)
     : await ensureSlackAuthor(env, { tenantId, workspaceId }, link.roomId, link.linkId, teamId, externalUser, identity?.displayName ?? null, now);
   const threadTs = event.thread_ts && event.thread_ts !== event.ts ? event.thread_ts : null;
-  let threadRootMessageId: string | null = null;
-  if (threadTs) {
-    const root = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, threadTs);
-    threadRootMessageId = root ? String(root.message_id) : null;
-  }
+  const threadRootMessageId = threadTs ? await mappedThreadRoot(env, tenantId, workspaceId, mapChannelId, threadTs) : null;
   const body = [slackMrkdwnToCollaboration(event.text, identities), slackFileNote(event.files)].filter(Boolean).join("\n");
   const createdAt = slackTsMillis(event.ts);
   const messageId = await insertSyncedMessage(env, { tenantId, workspaceId, roomId: link.roomId, channelId: mapChannelId, externalTs: event.ts, senderUserId: author.userId, senderActorId: author.actorId, senderKind: author.kind, body, createdAt, threadRootMessageId });

@@ -271,6 +271,13 @@ export async function syncConnectionInstallationActive(env: Db, connectionId: st
 export async function findMappedMessage(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string, provider: "slack" | "teams" = "slack") {
   return await one(env, "SELECT * FROM sync_message_map WHERE tenant_id=? AND workspace_id=? AND provider=? AND external_channel_id=? AND external_message_id=?", [tenantId, workspaceId, provider, channelId, externalTs]);
 }
+/** The room message that a Slack thread hangs from, or null when the room never had it (see recordDeletedBeforeArrival). */
+export async function mappedThreadRoot(env: Db, tenantId: string, workspaceId: string, channelId: string, threadTs: string): Promise<string | null> {
+  const root = await one(env, `SELECT m.message_id FROM sync_message_map m
+    JOIN collaboration_messages c ON c.tenant_id=m.tenant_id AND c.workspace_id=m.workspace_id AND c.message_id=m.message_id
+    WHERE m.tenant_id=? AND m.workspace_id=? AND m.provider='slack' AND m.external_channel_id=? AND m.external_message_id=?`, [tenantId, workspaceId, channelId, threadTs]);
+  return root ? String(root.message_id) : null;
+}
 export async function recordMappedMessage(env: Db, input: {
   tenantId: string; workspaceId: string; connectionId: string; linkId: string; channelId: string; externalTs: string; threadTs: string | null;
   externalUserId: string | null; roomId: string; messageId: string; direction: "inbound" | "outbound"; now: number; provider?: "slack" | "teams";
@@ -289,6 +296,19 @@ export async function recordMappedMessage(env: Db, input: {
          AND (thread_root_id IS NULL OR thread_root_id<>?)`,
     ).bind(input.messageId, input.tenantId, input.workspaceId, input.roomId, input.tenantId, input.workspaceId, input.provider ?? "slack", input.channelId, input.externalTs, input.messageId).run();
   }
+}
+/**
+ * Whether a Slack upload is the copy of a room attachment that Shiba sent. The
+ * file id is saved after the upload, so an operation still in progress counts too.
+ */
+export async function isShibaSlackUpload(env: Db, input: { tenantId: string; workspaceId: string; channelId: string; externalUserId: string; files: unknown }): Promise<boolean> {
+  if (!Array.isArray(input.files) || input.files.length === 0) return false;
+  const values = (key: "id" | "name") => JSON.stringify((input.files as unknown[]).map((file) => (file as Record<string, unknown> | null)?.[key]).filter((value) => typeof value === "string"));
+  return await one(env, `SELECT 1 AS sent FROM sync_attachments WHERE tenant_id=? AND workspace_id=? AND provider='slack' AND direction='outbound' AND external_file_id IN (SELECT value FROM json_each(?))
+    UNION ALL SELECT 1 FROM sync_outbound_operations o JOIN sync_member_accounts a ON a.member_account_id=o.member_account_id
+      WHERE o.tenant_id=? AND o.workspace_id=? AND o.provider='slack' AND o.kind='attachment' AND o.status='sending' AND o.external_channel_id=? AND a.external_user_id=?
+        AND json_extract(o.payload_json,'$.fileName') IN (SELECT value FROM json_each(?)) LIMIT 1`,
+  [input.tenantId, input.workspaceId, values("id"), input.tenantId, input.workspaceId, input.channelId, input.externalUserId, values("name")]) !== null;
 }
 /**
  * A deletion can arrive before its message, for example when the message is
