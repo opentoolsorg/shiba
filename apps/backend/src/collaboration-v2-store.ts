@@ -435,7 +435,10 @@ export async function setRoomArchived(
   return now;
 }
 
-/** Numbers the message inside the write, so messages saved at one moment never share a number. */
+/**
+ * Numbers the message inside the write, so messages saved at one moment never share a number.
+ * A message keeps its first number: a repeated Slack or Teams delivery must not make it unread again.
+ */
 export async function finalizeMessageV2(
   env: Pick<Env, "AGENT_AUDIT">,
   scope: CollaborationScope,
@@ -449,7 +452,7 @@ export async function finalizeMessageV2(
 ): Promise<number> {
   await ensureCollabV2Migrated(env);
   const row = await env.AGENT_AUDIT.prepare(
-    `UPDATE collaboration_messages SET seq=(SELECT COALESCE(MAX(m.seq),0)+1 FROM collaboration_messages m WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=?), thread_root_id=?, message_kind=COALESCE(?, message_kind), also_in_channel=?
+    `UPDATE collaboration_messages SET seq=COALESCE(seq,(SELECT COALESCE(MAX(m.seq),0)+1 FROM collaboration_messages m WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=?)), thread_root_id=?, message_kind=COALESCE(?, message_kind), also_in_channel=?
      WHERE tenant_id=? AND workspace_id=? AND message_id=? AND room_id=? RETURNING seq`,
   )
     .bind(

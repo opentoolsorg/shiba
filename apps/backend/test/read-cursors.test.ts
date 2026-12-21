@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCollaborationRoom, ensureCollaborationSchema, humanActorId } from "../src/collaboration-store.js";
 import { handleCollaboration } from "../src/collaboration-routes.js";
+import { attachMessageV2Metadata } from "../src/collaboration-mentions.js";
 import type { Env } from "../src/env.js";
 import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "../src/collaboration-store.js";
 import { applyCollabV2Migrations } from "./fixtures/collab-v2-migrations.js";
@@ -80,6 +81,9 @@ describe("read cursors and unread counts", () => {
     )));
     expect(sent.map((response) => response?.status)).toEqual([201, 201, 201, 201, 201, 201]);
     expect(sqlite.prepare("SELECT seq FROM collaboration_messages ORDER BY seq").all().map((row) => row.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+    // The same Slack or Teams message can be delivered twice. It keeps its number.
+    const first = sqlite.prepare("SELECT message_id FROM collaboration_messages WHERE seq=1").get()!;
+    expect(await attachMessageV2Metadata(env, scope, { roomId: room.roomId, messageId: String(first.message_id) })).toBe(1);
     const list = await handleCollaboration(new Request("https://worker.test/api/collaboration/rooms?kind=room"), env);
     expect((await list!.json() as { rooms: Array<{ unreadCount: number }> }).rooms[0]?.unreadCount).toBe(6);
   });
