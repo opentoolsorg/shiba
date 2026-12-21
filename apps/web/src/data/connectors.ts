@@ -68,6 +68,16 @@ const AD_JOBS: ConnectorJob[] = [
 	{ coat: 'research', title: 'Find what changed', text: 'The campaigns that moved, and by how much.' },
 	{ coat: 'marketing', title: 'Plan the next month', text: 'A draft plan with reasons. You change the budget.' },
 ];
+const DESIGN_JOBS: ConnectorJob[] = [
+	{ coat: 'research', title: 'Sum up the comments', text: 'What people asked for on one design, in one list.' },
+	{ coat: 'engineering', title: 'Explain a design', text: 'Sizes, states and words, in a note for the developer.' },
+	{ coat: 'marketing', title: 'Check the words', text: 'It reads each screen, and marks what does not fit.' },
+];
+const NOTE_JOBS: ConnectorJob[] = [
+	{ coat: 'research', title: 'Write the recap', text: 'What you agreed, who does it, and what is not clear.' },
+	{ coat: 'operations', title: 'List every promise', text: 'Each one with a name and a date, or a question mark.' },
+	{ coat: 'sales', title: 'Draft the follow-up', text: 'A short email with the next steps. It stays a draft.' },
+];
 const TOOL_JOBS: ConnectorJob[] = [
 	{ coat: 'support', title: 'Look up one order', text: 'Ask in plain words. It asks your system for the facts.' },
 	{ coat: 'operations', title: 'Check a list', text: 'It reads each item, and marks what does not fit.' },
@@ -234,14 +244,14 @@ const SEEDS: Seed[] = [
 	{ slug: 'monday', name: 'monday.com', kind: 'plan', logo: 'monday-icon.svg', catalog: 'monday-clickup-asana' },
 	{ slug: 'trello', name: 'Trello', kind: 'plan', logo: 'trello.svg', catalog: 'trello' },
 	// Figma has a preset, but Figma lets in only the clients that it approves. See `closedPreset`.
-	{ slug: 'figma', name: 'Figma', kind: 'plan', logo: 'figma.svg', catalog: 'figma', preset: 'figma' },
+	{ slug: 'figma', name: 'Figma', kind: 'plan', logo: 'figma.svg', catalog: 'figma', preset: 'figma', jobs: DESIGN_JOBS },
 	{ slug: 'gitlab', name: 'GitLab', kind: 'code', logo: 'gitlab-icon.svg', catalog: 'gitlab' },
 	{ slug: 'vercel', name: 'Vercel', kind: 'code', logo: 'vercel.svg', catalog: 'vercel' },
 	{ slug: 'supabase', name: 'Supabase', kind: 'code', logo: 'supabase.svg', catalog: 'supabase' },
 	{ slug: 'calendly', name: 'Calendly', kind: 'time', logo: 'calendly.svg', catalog: 'calendly' },
 	{ slug: 'cal', name: 'Cal.com', kind: 'time', logo: 'cal.svg', catalog: 'cal' },
 	{ slug: 'zoom', name: 'Zoom', kind: 'time', logo: 'zoom.svg', catalog: 'zoom' },
-	{ slug: 'granola', name: 'Granola', kind: 'time', logo: 'granola.png', catalog: 'granola-meetings' },
+	{ slug: 'granola', name: 'Granola', kind: 'time', logo: 'granola.png', catalog: 'granola-meetings', jobs: NOTE_JOBS },
 ];
 
 /** The vendor refuses clients that it did not approve, and Shiba is not approved yet. */

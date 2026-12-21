@@ -44,7 +44,8 @@ export async function GET() {
 - Why self-host AI employees: ${SITE}/why-shiba/
 - Employee role templates: ${SITE}/employees/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/
-- Use cases by team type: ${SITE}/industries/
+- Use cases by job (each one with its limits, in early access): ${SITE}/use-cases/
+- Use cases by kind of business: ${SITE}/industries/
 - Research notes: ${SITE}/research/
 - Security overview: ${SITE}/security/
 - Licensing: ${SITE}/licensing/

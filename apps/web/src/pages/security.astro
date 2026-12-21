@@ -18,9 +18,9 @@ const path = [
 	{ title: 'Recorded', text: 'The run leaves a receipt' },
 ];
 const gaps = [
-	'No dated live cloud coding run is claimed yet.',
-	'No independent security audit is claimed.',
-	'No SOC 2, ISO, or enterprise compliance certificate is claimed.',
+	'We have no dated proof yet of a live coding run in the cloud.',
+	'There was no independent security audit.',
+	'We have no SOC 2, ISO or other compliance certificate.',
 	'Not every integration has the same depth, or the same amount of checks.',
 	'One installation belongs to one account. It does not separate several customers from each other.',
 	'Automated tests cover the key and network limits. There was no penetration test of the cloud setup.',
@@ -51,7 +51,7 @@ const gaps = [
 			<h2 class="mb">What is built today.</h2>
 			<div class="cards3">
 				<article><h3>Approval before each run</h3><p>New work makes an approval card. If you say no, nothing runs. See <a href="/docs/approval-gates/">how approvals work</a>.</p></article>
-				<article><h3>You see the exact job</h3><p>The card shows the task, the place, the AI tool and the files. It also shows the publishing choice and the end time. A hash ties your yes to that exact text.</p></article>
+				<article><h3>You see the exact job</h3><p>The card shows the task, the place, the AI tool and the files. It also shows the publishing choice and the end time. A digital fingerprint (a hash) ties your yes to that exact text.</p></article>
 				<article><h3>Publishing is separate</h3><p>A yes to the work does not approve a pull request or a post.</p></article>
 				<article><h3>Old requests expire</h3><p>A run request that waits for 24 hours must be made again.</p></article>
 				<article><h3>Each run leaves a receipt</h3><p>It keeps who approved, what ran, the output, the checks and the gaps. A receipt proves its own run only.</p></article>
@@ -62,21 +62,21 @@ const gaps = [
 
 	<section class="tight">
 		<div class="wrap">
-			<h2 class="mb">Keys and places to reach.</h2>
+			<h2 class="mb">Keys, code and websites.</h2>
 			<div class="cards3">
 				<article><h3>Your keys stay outside</h3><p>On the default setup, the workspace holds a placeholder. The real key is added outside it. Other setups differ, so read <a href="/docs/model-auth/">model sign-in</a> before you turn one on.</p></article>
 				<article><h3>One repository at a time</h3><p>Code access opens only for the repository you approved. Requests to other repositories are refused. The GitHub token never enters the workspace.</p></article>
-				<article><h3>Few places to reach</h3><p>The workspace can reach only hosts on a short list. GitHub is closed until you approve a repository.</p></article>
+				<article><h3>Few places to reach</h3><p>The workspace can reach only the websites and services on a short list. GitHub is closed until you approve a repository.</p></article>
 			</div>
 		</div>
 	</section>
 
 	<section class="tight" aria-labelledby="gaps-title">
 		<div class="wrap honest">
-			<div><h2 id="gaps-title">What is not implemented yet.</h2><p class="lead">You should know this before you trust us with work.</p></div>
+			<div><h2 id="gaps-title">What is not ready, or not proven.</h2><p class="lead">You should know this before you trust us with work.</p></div>
 			<div>
 				<ul>{gaps.map((gap) => <li>{gap}</li>)}</ul>
-				<p class="note">Read the current evidence before you use Shiba for important work. A prototype that is online is not production proof.</p>
+				<p class="note">Read the current evidence before you use Shiba for important work. Shiba is online, but it is a prototype. It is not proven for production.</p>
 			</div>
 		</div>
 	</section>

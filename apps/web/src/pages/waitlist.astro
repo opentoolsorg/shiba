@@ -51,7 +51,7 @@ const tracks = [
 
       <div class="card">
         <h2 id="form-heading">Join the list.</h2>
-        <noscript><p class="nojs">Enable JavaScript to submit this form.</p></noscript>
+        <noscript><p class="nojs">Turn on JavaScript to send this form.</p></noscript>
 
         <form id="waitlist-form" method="post" action="/api/waitlist" novalidate aria-labelledby="form-heading">
           <p class="fine"><span aria-hidden="true">*</span> Required</p>
@@ -72,12 +72,12 @@ const tracks = [
           </div>
 
           <div>
-            <label for="interest">Primary interest <span aria-hidden="true">*</span></label>
+            <label for="interest">What do you want to do? <span aria-hidden="true">*</span></label>
             <select id="interest" name="interest" required>
               <option value="" disabled selected>Select an option</option>
-              <option value="early-access">Try self-hosting Shiba &amp; share feedback</option>
-              <option value="contribute">Contribute code, docs, tests, or design</option>
-              <option value="both">Both: try Shiba and contribute</option>
+              <option value="early-access">Try Shiba and share feedback</option>
+              <option value="contribute">Help with code, docs, tests or design</option>
+              <option value="both">Both: try it and help</option>
             </select>
             <p id="interest-error" class="field-error" hidden></p>
           </div>
