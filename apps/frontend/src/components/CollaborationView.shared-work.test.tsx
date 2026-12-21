@@ -453,6 +453,42 @@ describe("an approval that was already decided", () => {
   });
 });
 
+describe("words and names a person meets", () => {
+  it("says what to do when the connection drops, not the browser's error", async () => {
+    const { team } = await open();
+    team.intercept = () => Promise.reject(new TypeError("Failed to fetch"));
+    fireEvent.change(screen.getByLabelText("New room title"), { target: { value: "Pricing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Could not reach Shiba. Check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it("names the main controls and keeps them in the tab order", async () => {
+    await open((server) => server.commit(BEN, LAUNCH, "Hi"));
+    const controls = [
+      screen.getByRole("button", { name: "Notifications" }), screen.getByRole("radio", { name: "Rooms" }),
+      screen.getByRole("textbox", { name: "New room title" }), screen.getByRole("combobox", { name: "Room visibility" }),
+      screen.getByRole("button", { name: /^Support/ }), screen.getByRole("button", { name: "Archive Support" }),
+      screen.getByRole("button", { name: "Copy room link" }), screen.getByRole("textbox", { name: "Message" }),
+      screen.getByLabelText("Attach file"), screen.getByRole("tab", { name: "People" }),
+      screen.getByRole("combobox", { name: "Workspace member" }), screen.getByRole("button", { name: "Message Ben (ben@example.test)" }),
+    ];
+    for (const control of controls) expect(control.tabIndex).toBe(0);
+    for (const control of [...document.querySelectorAll<HTMLElement>("button, input, select, textarea")].filter((item) => item.getAttribute("aria-hidden") !== "true"))
+      expect(control.getAttribute("aria-label") || control.getAttribute("aria-labelledby") || control.closest("label")?.textContent || control.textContent, control.outerHTML.slice(0, 160)).toBeTruthy();
+  });
+
+  it("tells a new team to create its first room", async () => {
+    const team = new Team();
+    team.rooms.clear();
+    team.install();
+    render(<CollaborationView workspaceId={WORKSPACE} />);
+    expect(await screen.findByText("Create a group chat, then choose who can join.")).toBeTruthy();
+    expect(await screen.findByText("Choose a group chat or create one for your team.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("unread", () => {
   const badge = (title: string) => rail(title).textContent!.match(new RegExp(`${title}(\\d*)`))![1];
 

@@ -280,8 +280,17 @@ interface PairedComputer {
 const OLDER_MESSAGES_PAGE = 50;
 const OLDER_MESSAGES_SCROLL_EDGE = 80;
 
+/** A browser's own network error ("Failed to fetch") does not tell a person what to do. */
+async function reachServer(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init);
+  } catch (cause) {
+    throw new Error("Could not reach Shiba. Check your connection and try again.", { cause });
+  }
+}
+
 async function collaborationApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await reachServer(path, {
     ...init,
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -1697,7 +1706,7 @@ function ScopedCollaborationView({
         if (selectedAttachment) {
           const form = new FormData();
           form.set("file", selectedAttachment);
-          void fetch(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(result.message.messageId)}/attachments`, {
+          void reachServer(`/api/collaboration/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(result.message.messageId)}/attachments`, {
             method: "POST", credentials: "same-origin", body: form,
             headers: workspaceId ? { "X-Shiba-Workspace": workspaceId } : {},
           }).then(async (response) => {
