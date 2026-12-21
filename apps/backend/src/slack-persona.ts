@@ -111,7 +111,8 @@ export interface SlackRunDone {
   workspaceLabel?: string;
 }
 
-const SUMMARY_CHARS = 2000;
+/** Every chat lane posts this text, and Discord accepts only 2,000 characters with the links. */
+const SUMMARY_CHARS = 1500;
 
 /** Terminal success post: what changed and where to look. */
 export function slackRunCompleted(input: SlackRunDone): string {

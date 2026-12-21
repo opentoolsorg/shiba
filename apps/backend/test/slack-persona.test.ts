@@ -59,7 +59,8 @@ it("keeps the start of a long answer and its links, and says where the rest is",
   expect(text).toContain("the rest is in Shiba");
   expect(text).toContain("PR: https://github.com/o/r/pull/1");
   expect(text).not.toContain("truncated");
-  expect(text.length).toBeLessThanOrEqual(3_000);
+  // Discord accepts 2,000 characters, and the links come last.
+  expect(text.length).toBeLessThanOrEqual(2_000);
 });
 
 describe("shortRepoName", () => {
