@@ -156,3 +156,10 @@ managed report tokens and post-authentication generation changes. Migration
 `0018` includes canonical native-workspace prerequisites and is idempotent on a
 fresh database. Live acceptance still requires approved operator configuration,
 verified logging privacy and an authorized non-production Slack installation.
+
+## Channel sync: deletions
+
+A Slack `message_deleted` event names its message in `deleted_ts`. Shiba clears
+the room copy. Slack does not promise event order, and a failed event is tried
+again later. A deletion that arrives first is kept, so the late message is not
+added to the room.

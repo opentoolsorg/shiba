@@ -290,6 +290,18 @@ export async function recordMappedMessage(env: Db, input: {
     ).bind(input.messageId, input.tenantId, input.workspaceId, input.roomId, input.tenantId, input.workspaceId, input.provider ?? "slack", input.channelId, input.externalTs, input.messageId).run();
   }
 }
+/**
+ * A deletion can arrive before its message, for example when the message is
+ * waiting for a retry. This row makes the late message a known, deleted one.
+ */
+export async function recordDeletedBeforeArrival(env: Db, input: {
+  tenantId: string; workspaceId: string; connectionId: string; linkId: string; channelId: string; externalTs: string; roomId: string; messageId: string; now: number;
+}) {
+  await env.AGENT_AUDIT.prepare(
+    `INSERT OR IGNORE INTO sync_message_map (tenant_id,workspace_id,provider,connection_id,link_id,external_channel_id,external_message_id,room_id,message_id,direction,created_at,updated_at,deleted_at)
+     VALUES (?,?,'slack',?,?,?,?,?,?,'inbound',?,?,?)`,
+  ).bind(input.tenantId, input.workspaceId, input.connectionId, input.linkId, input.channelId, input.externalTs, input.roomId, input.messageId, input.now, input.now, input.now).run();
+}
 export async function markMappedMessageDeleted(env: Db, tenantId: string, workspaceId: string, channelId: string, externalTs: string, now: number, provider: "slack" | "teams" = "slack") {
   await env.AGENT_AUDIT.prepare(
     "UPDATE sync_message_map SET deleted_at=?, updated_at=? WHERE tenant_id=? AND workspace_id=? AND provider=? AND external_channel_id=? AND external_message_id=?",

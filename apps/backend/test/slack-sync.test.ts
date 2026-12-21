@@ -138,6 +138,25 @@ describe("slack sync channel ingest", () => {
     await processSlackInboundEvent(env, "slack", "T123", "EvMoveReaction");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_reactions").get()!.count).toBe(0);
   });
+  it("keeps a Slack deletion when it names only deleted_ts or arrives before its message", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const deliver = async (eventId: string, event: Record<string, unknown>) => {
+      const payloadJson = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: eventId, event: { type: "message", channel: "C123", ...event } });
+      await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId, connectionId: null, tenantId, workspaceId, payloadJson, now });
+      await processSlackInboundEvent(env, "slack", "T123", eventId);
+    };
+    const bodies = () => sqlite.prepare("SELECT body FROM collaboration_messages WHERE room_id='room1' ORDER BY created_at").all().map((row) => row.body);
+
+    await deliver("EvDelA", { user: "U1", text: "wrong number", ts: "1700000000.0200" });
+    await deliver("EvDelB", { subtype: "message_deleted", hidden: true, ts: "1700000001.0200", deleted_ts: "1700000000.0200" });
+    expect(bodies()).toEqual([""]);
+
+    await deliver("EvLateA", { subtype: "message_deleted", ts: "1700000003.0300", deleted_ts: "1700000002.0300" });
+    await deliver("EvLateB", { user: "U1", text: "posted by mistake", ts: "1700000002.0300" });
+    await deliver("EvLateC", { user: "U1", text: "still here", ts: "1700000004.0400" });
+    expect(bodies()).toEqual(["", "still here"]);
+  });
   it("applies updates after relinking the same channel into the same room", async () => {
     const { env, sqlite } = envWithD1();
     await seedLink(env);

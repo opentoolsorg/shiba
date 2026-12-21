@@ -3,7 +3,7 @@ import { activeSlackInstallationForTeam, readSlackInstallationCredential, slackO
 import { openSlackSecret } from "./slack-installations-crypto.js";
 import {
   activeLinkForChannel, connectionForExternalWorkspace, createChannelLink, findMappedMessage, inboundEvent, markInboundEvent,
-  markMappedMessageDeleted, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
+  markMappedMessageDeleted, recordDeletedBeforeArrival, recordInboundEvent, recordMappedMessage, syncIdentityMap, updateChannelLink, upsertSyncIdentity,
   claimOutbound, dmLinkByRoom, finishOutbound, updateDmLink, outboundById, claimInboundEvent, pendingOutbound, retryableInboundEvents, revokeSyncForExternalWorkspace, revokeSyncMemberExternalUsers, staleSendingOutbound, syncConnectionInstallationActive,
 } from "./sync-store.js";
 import { createChannel, ensureCollabV2Migrated } from "./collaboration-v2-store.js";
@@ -25,7 +25,7 @@ export interface SlackSyncDeps {
 interface SlackMessageEvent {
   type?: string; subtype?: string; channel?: string; user?: string; bot_id?: string; text?: string; ts?: string; thread_ts?: string;
   event_ts?: string; message?: { user?: string; text?: string; ts?: string; thread_ts?: string; edited?: unknown };
-  previous_message?: { ts?: string }; item?: { type?: string; channel?: string; ts?: string }; reaction?: string; channel_type?: string; client_msg_id?: string;
+  deleted_ts?: string; previous_message?: { ts?: string }; item?: { type?: string; channel?: string; ts?: string }; reaction?: string; channel_type?: string; client_msg_id?: string;
   metadata?: { event_type?: string; event_payload?: { outbound_id?: unknown } }; tokens?: { bot?: unknown; oauth?: unknown };
 }
 async function sha(value: string): Promise<string> {
@@ -266,11 +266,17 @@ async function processSlackMessageEvent(env: Env, tenantId: string, workspaceId:
     }
     return;
   }
-  if (event.subtype === "message_deleted" && event.previous_message?.ts) {
-    const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts);
-    if (mapped && String(mapped.room_id) === link.roomId) {
+  if (event.subtype === "message_deleted") {
+    // deleted_ts is Slack's documented field; previous_message is not always sent.
+    const deletedTs = event.deleted_ts ?? event.previous_message?.ts;
+    if (!deletedTs) return;
+    const mapped = await findMappedMessage(env, tenantId, workspaceId, mapChannelId, deletedTs);
+    if (!mapped) {
+      await recordDeletedBeforeArrival(env, { tenantId, workspaceId, connectionId, linkId: link.linkId, channelId: mapChannelId, externalTs: deletedTs, roomId: link.roomId,
+        messageId: await syncedSlackMessageId(tenantId, workspaceId, mapChannelId, deletedTs), now });
+    } else if (String(mapped.room_id) === link.roomId) {
       await env.AGENT_AUDIT.prepare("UPDATE collaboration_messages SET body='', edited_at=?, deleted_at=? WHERE tenant_id=? AND workspace_id=? AND message_id=?").bind(now, now, tenantId, workspaceId, String(mapped.message_id)).run();
-      await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, event.previous_message.ts, now);
+      await markMappedMessageDeleted(env, tenantId, workspaceId, mapChannelId, deletedTs, now);
     }
     return;
   }
