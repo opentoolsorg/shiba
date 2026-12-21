@@ -14,7 +14,7 @@ import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { parseApproverAllowlist } from "./slack-approvers.js";
 import type { SlackPersonaRole } from "./slack-persona.js";
-import { SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
+import { SLACK_POST_TIMEOUT_MS, SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
 import type { SlackThreadIds } from "./slack-thread.js";
 
 export const SEND_SLACK_REPLY_ACTION = "shiba_send_external_reply";
@@ -26,11 +26,24 @@ const UNAVAILABLE = "This draft is unavailable or was already handled. No new me
 type ReplyEnv = Pick<Env, "AGENT_AUDIT" | "SLACK_BOT_TOKEN" | "SLACK_APPROVERS">;
 type ReplyInput = { text: string; native?: Record<string, unknown>; persona?: SlackPersonaRole };
 
+/** Longest Retry-After worth holding a delivery open for; a longer limit fails as before. */
+const MAX_RATE_LIMIT_WAIT_SECONDS = 10;
+
+/** Slack did nothing with a 429, so one repeat after its own Retry-After cannot post twice. */
+const fetchOnceMoreWhenRateLimited: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  const seconds = Number(response.headers.get("retry-after") || Number.NaN);
+  if (response.status !== 429 || !(seconds >= 0 && seconds <= MAX_RATE_LIMIT_WAIT_SECONDS)) return response;
+  await response.body?.cancel();
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  return fetch(input, { ...init, ...(init?.signal ? { signal: AbortSignal.timeout(SLACK_POST_TIMEOUT_MS) } : {}) });
+};
+
 const plain = (text: string) => ({ type: "plain_text", text });
 
 function slack(env: ReplyEnv) {
   const token = env.SLACK_BOT_TOKEN?.trim();
-  return token ? { token, adapter: createSlackAdapter({ token }) } : null;
+  return token ? { token, adapter: createSlackAdapter({ token, fetch: fetchOnceMoreWhenRateLimited }) } : null;
 }
 
 /** `unknown` covers a missing scope or an inconsistent payload: both fail closed. */
@@ -40,7 +53,7 @@ export async function slackChannelAudience(token: string, channelId: string) {
 
 /** The first allowlisted approver who is a live member of this workspace. */
 async function approvedReviewer(env: ReplyEnv, token: string, teamId: string) {
-  const adapter = createSlackAdapter({ token });
+  const adapter = createSlackAdapter({ token, fetch: fetchOnceMoreWhenRateLimited });
   for (const userId of parseApproverAllowlist(env.SLACK_APPROVERS)) {
     if (await adapter.isInternalUser(teamId, userId).catch(() => false)) return { userId, adapter };
   }

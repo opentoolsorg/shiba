@@ -49,6 +49,8 @@ Without them Shiba cannot classify the channel and posts nothing there; it tells
 
 Use HTTPS URLs on your Shiba hostname. The event subscription includes `app_mention` and `message.im`. Slack request signatures and timestamps are checked by the Worker.
 
+When Slack limits the message rate for a thread reply or card, Shiba waits for the time Slack gives and sends it once more. It does not wait longer than ten seconds.
+
 ## Configure access
 
 Set these values through your deployment's configuration source:

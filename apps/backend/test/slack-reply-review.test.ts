@@ -193,3 +193,34 @@ it("keeps attachments out of channels shared outside the workspace", async () =>
   const adapter = await channelOutputAdapter(f.env, output);
   expect(adapter?.channel).toBe("slack");
 });
+
+it("posts a rate-limited approval card once Slack's Retry-After has passed", async () => {
+  const f = fixture();
+  f.state.external = false;
+  const limited = (retryAfter: string) => Response.json({ ok: false, error: "ratelimited" }, { status: 429, headers: { "Retry-After": retryAfter } });
+  const blocks = [{ type: "section", text: { type: "plain_text", text: "Approve this task" } }];
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    f.post.mockResolvedValueOnce(limited("2"));
+    let settled = false;
+    const delivery = deliverSlackThreadReply(f.env, destination, "card", { text: "Approval required", native: { blocks } }).then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(1_900);
+    expect(f.post).toHaveBeenCalledOnce();
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await delivery;
+    expect(f.post).toHaveBeenCalledTimes(2);
+    expect(f.post.mock.calls[1]?.[0]).toMatchObject({ channel: destination.channelId, blocks });
+
+    // One repeat only, and a long limit is reported at once instead of held open.
+    f.post.mockResolvedValueOnce(limited("0")).mockResolvedValueOnce(limited("0"));
+    const twice = expect(deliverSlackThreadReply(f.env, destination, "again", { text: "Again" })).rejects.toThrow("ratelimited");
+    await vi.advanceTimersByTimeAsync(10);
+    await twice;
+    f.post.mockResolvedValueOnce(limited("60"));
+    await expect(deliverSlackThreadReply(f.env, destination, "long", { text: "Long" })).rejects.toThrow("ratelimited");
+    expect(f.post).toHaveBeenCalledTimes(5);
+  } finally {
+    vi.useRealTimers();
+  }
+});
