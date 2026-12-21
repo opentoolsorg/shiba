@@ -311,6 +311,24 @@ describe("full Worker ingress for restricted native team members", () => {
     expect(routing.getAgentByName).not.toHaveBeenCalled();
   });
 
+  it.each([["room", `room_${"a".repeat(24)}`], ["channel", `chn_${"a".repeat(20)}`], ["direct message", `dm_${"a".repeat(20)}`]])(
+    "lets an invited member open the live connection of a %s with the query selector", async (_kind, roomId) => {
+      const f = fixture(),
+        m = await member(f);
+      const open = (workspaceId: string) => worker.fetch(
+        new Request(`${BASE}/api/collaboration/rooms/${roomId}/realtime?viewer=22222222-2222-4222-8222-222222222222&workspaceId=${workspaceId}`, {
+          headers: { origin: BASE, cookie: m.cookie, Upgrade: "websocket" },
+        }),
+        f.env,
+      );
+      // The member policy lets the socket through. The room's own membership check answers next.
+      const reached = await open(m.workspace.workspaceId);
+      expect(reached.status).toBe(404);
+      expect(await reached.json()).toEqual({ error: "Room not found." });
+      const foreign = await open(`ws_${"f".repeat(24)}`);
+      expect(await foreign.json()).toMatchObject({ code: "team_workspace_unavailable" });
+    });
+
   it("lets an invited member load the read-only Library list", async () => {
     const f = fixture(),
       m = await member(f);
