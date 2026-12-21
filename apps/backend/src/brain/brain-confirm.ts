@@ -12,6 +12,7 @@ import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
 import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
 import {
+  type BrainClaimEdit,
   type BrainClaimRow,
   type BrainStore,
   brainVectorId,
@@ -71,23 +72,40 @@ export async function embedClaimText(
 
 /**
  * Remove vectors no live claim uses. Best effort; reads never trust a vector without its D1 row.
- * A fact can become live again while this runs (someone accepts or states it), and its own
- * embedding can write the marker after this delete. So each marker goes only while it is still
- * unused, and every text that is live after the delete is embedded again, marker or not.
+ * The remote delete runs first, so a failed delete keeps its markers for the next run. Each
+ * marker then goes only while no live claim uses its text. A fact can become live again while
+ * this runs, and its own embedding can write the marker after the delete, so every text that is
+ * live after the delete is embedded again, marker or not.
  */
 export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<void> {
   if (!env.MEMORY_VECTORS) return;
-  const removed: Array<{ workspace_id: string; text_hash: string }> = [];
-  for (const row of await store.orphanVectors())
-    if (await store.removeOrphanVector(row.workspace_id, row.text_hash)) removed.push(row);
-  if (!removed.length) return;
+  const orphans = await store.orphanVectors();
+  if (!orphans.length) return;
   await env.MEMORY_VECTORS.deleteByIds(
-    await Promise.all(removed.map((row) => brainVectorId(row.workspace_id, row.text_hash))),
+    await Promise.all(orphans.map((row) => brainVectorId(row.workspace_id, row.text_hash))),
   );
-  for (const row of removed) {
+  for (const row of orphans) {
+    await store.removeOrphanVector(row.workspace_id, row.text_hash);
     const live = await store.liveClaimByTextHash(row.workspace_id, row.text_hash);
     if (live) await embedClaimText(env, store, live, { force: true });
   }
+}
+
+/** The stored fields of a person's new value for a claim. */
+export async function brainClaimEdit(
+  workspaceId: string,
+  claim: Pick<BrainClaimRow, "subject" | "predicate">,
+  value: string,
+  objectEntityId: string | null,
+): Promise<BrainClaimEdit> {
+  const text = claimSearchText(claim.subject, claim.predicate, value);
+  return {
+    value,
+    objectEntityId,
+    fingerprint: await claimFingerprint(workspaceId, claim.subject, claim.predicate, value),
+    textHash: await claimTextHash(text),
+    text,
+  };
 }
 
 type GroupClaim = Parameters<typeof reconcileSingleValue>[0][number];
@@ -117,7 +135,12 @@ async function settleBrainGroup(
   workspaceId: string,
   entityId: string,
   predicate: BrainPredicate,
-  confirm?: { claimId: string; actorUserId: string; from: "pending" | "live" },
+  confirm?: {
+    claimId: string;
+    actorUserId: string;
+    from: "pending" | "live";
+    edit?: BrainClaimEdit;
+  },
 ): Promise<"applied" | "changed"> {
   const from = confirm?.from === "pending" ? ["pending"] : ["current", "conflict"];
   for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
@@ -127,10 +150,14 @@ async function settleBrainGroup(
     if (confirm) {
       const row = await store.claim(workspaceId, confirm.claimId);
       if (!row || !from.includes(row.status)) return "changed";
-      incoming = claims.find((claim) => claim.id === row.id) ?? null;
-      if (!incoming) {
+      const value = confirm.edit?.value ?? row.value;
+      const index = claims.findIndex((claim) => claim.id === row.id);
+      if (index >= 0) {
+        incoming = { ...claims[index]!, value };
+        claims[index] = incoming;
+      } else {
         // A pending claim joins the group as if live; the recompute decides its status.
-        incoming = { ...groupClaim(row), status: "current", invalidAt: null };
+        incoming = { ...groupClaim(row), value, status: "current", invalidAt: null };
         claims.push(incoming);
       }
     }
@@ -153,6 +180,7 @@ async function settleBrainGroup(
         invalidAt: own ? own.invalidAt : null,
         supersedes: status === "current" ? (replaced?.id ?? null) : null,
         from,
+        ...(confirm.edit ? { edit: confirm.edit } : {}),
       };
     }
     const outcome = await store.commitGroup(
@@ -193,6 +221,7 @@ export async function confirmEditedBrainClaim(
   workspaceId: string,
   claimId: string,
   actorUserId: string,
+  edit: BrainClaimEdit,
 ): Promise<BrainClaimRow> {
   const claim = await store.claim(workspaceId, claimId);
   if (!claim?.entity_id) throw new BrainConfirmError("Fact not found.", 404);
@@ -200,6 +229,7 @@ export async function confirmEditedBrainClaim(
     claimId,
     actorUserId,
     from: "live",
+    edit,
   });
   if (outcome === "changed")
     throw new BrainConfirmError("This fact changed. Reload and try again.", 409);
@@ -219,6 +249,7 @@ export async function acceptBrainClaim(
   workspaceId: string,
   claimId: string,
   actorUserId: string,
+  edit?: BrainClaimEdit,
 ): Promise<BrainClaimRow> {
   const claim = await store.claim(workspaceId, claimId);
   if (!claim || claim.status !== "pending")
@@ -229,6 +260,7 @@ export async function acceptBrainClaim(
     claimId,
     actorUserId,
     from: "pending",
+    ...(edit ? { edit } : {}),
   });
   if (outcome === "changed")
     throw new BrainConfirmError("Only a pending fact can be accepted.", 409);

@@ -3,14 +3,32 @@
  * Reads here are unfiltered by viewer: callers must pass rows through `brain-access.ts`
  * before anything leaves the Worker.
  */
-import type {
-  BrainClaimStatus,
-  BrainEntityKind,
-  BrainPredicate,
-  BrainSourceKind,
+import {
+  type BrainClaimStatus,
+  type BrainEntityKind,
+  type BrainPredicate,
+  type BrainSourceKind,
+  brainPredicateSchema,
 } from "@shiba/shared";
 import type { MatchEntity } from "./brain-match.js";
 import { type BrainAliasKind, brainId, brainNameKey } from "./brain-text.js";
+
+/** Follow merge pointers from the bound entity id to the surviving record. */
+const SURVIVOR_OF_BOUND_ID = `(WITH RECURSIVE chain(id, hop) AS (
+  SELECT ?, 0
+  UNION ALL
+  SELECT e.merged_into, chain.hop + 1 FROM brain_entities e JOIN chain ON e.id = chain.id
+  WHERE e.status = 'merged' AND e.merged_into IS NOT NULL AND chain.hop < 10
+) SELECT id FROM chain ORDER BY hop DESC LIMIT 1)`;
+
+/** A person's change to a claim's value; it lands in the same batch as its confirmation. */
+export interface BrainClaimEdit {
+  value: string;
+  objectEntityId: string | null;
+  fingerprint: string;
+  textHash: string;
+  text: string;
+}
 
 export interface BrainEntityRow {
   id: string;
@@ -325,7 +343,38 @@ export class BrainStore {
           "INSERT OR IGNORE INTO brain_dismissed (workspace_id,fingerprint,dismissed_by,created_at) VALUES (?,?,?,?)",
         )
         .bind(workspaceId, claim.fingerprint, actorUserId, now),
+      // A recompute that read the group before this dismissal must read it again.
+      ...(claim.entity_id
+        ? [this.bumpGroups(workspaceId, [claim.entity_id], [claim.predicate])]
+        : []),
     ]);
+  }
+
+  /**
+   * New lock tokens for these records' predicate groups, so any recompute that read them
+   * earlier writes nothing and reads again. `guard` adds a condition (with its args).
+   */
+  private bumpGroups(
+    workspaceId: string,
+    entityIds: string[],
+    predicates: readonly string[],
+    guard: { sql: string; args: unknown[] } = { sql: "1", args: [] },
+  ) {
+    return this.db
+      .prepare(
+        `INSERT INTO brain_group_locks (workspace_id,entity_id,predicate,token,updated_at)
+         SELECT ?, e.value, p.value, ? || ':' || e.value || ':' || p.value, ?
+         FROM json_each(?) e, json_each(?) p WHERE ${guard.sql}
+         ON CONFLICT(workspace_id,entity_id,predicate) DO UPDATE SET token=excluded.token, updated_at=excluded.updated_at`,
+      )
+      .bind(
+        workspaceId,
+        brainId("blck"),
+        this.now(),
+        JSON.stringify(entityIds),
+        JSON.stringify(predicates),
+        ...guard.args,
+      );
   }
 
   /** The group's current lock token, or null before its first change. */
@@ -369,6 +418,7 @@ export class BrainStore {
       invalidAt: number | null;
       supersedes: string | null;
       from: readonly string[];
+      edit?: BrainClaimEdit;
     } | null,
   ): Promise<"locked" | "changed" | "applied"> {
     const token = brainId("blck");
@@ -389,6 +439,29 @@ export class BrainStore {
            WHERE brain_group_locks.token IS ?`,
         )
         .bind(workspaceId, entityId, predicate, token, now, expected),
+      // A person's edit lands only with its confirmation: a stale edit changes nothing.
+      ...(confirm?.edit
+        ? [
+            this.db
+              .prepare(
+                `UPDATE brain_claims SET value=?, object_entity_id=?, fingerprint=?, text_hash=?
+                 WHERE workspace_id=? AND id=? AND ${held}${still}`,
+              )
+              .bind(
+                confirm.edit.value,
+                confirm.edit.objectEntityId,
+                confirm.edit.fingerprint,
+                confirm.edit.textHash,
+                workspaceId,
+                confirm.claimId,
+                ...heldArgs,
+                ...stillArgs,
+              ),
+            this.db
+              .prepare(`UPDATE brain_claims_fts SET text=? WHERE claim_id=? AND ${held}${still}`)
+              .bind(confirm.edit.text, confirm.claimId, ...heldArgs, ...stillArgs),
+          ]
+        : []),
       ...changes.map((change) =>
         this.db
           .prepare(
@@ -521,6 +594,24 @@ export class BrainStore {
       this.db
         .prepare("INSERT INTO brain_claims_fts (claim_id, workspace_id, text) VALUES (?,?,?)")
         .bind(id, claim.workspaceId, claimSearchText(claim.subject, claim.predicate, claim.value)),
+      // The caller resolved its records before this batch; a merge can have retired one since.
+      // Point the claim at the survivor in the same transaction, so no claim is left behind.
+      ...(claim.entityId
+        ? [
+            this.db
+              .prepare(`UPDATE brain_claims SET entity_id=${SURVIVOR_OF_BOUND_ID} WHERE id=?`)
+              .bind(claim.entityId, id),
+          ]
+        : []),
+      ...(claim.objectEntityId
+        ? [
+            this.db
+              .prepare(
+                `UPDATE brain_claims SET object_entity_id=${SURVIVOR_OF_BOUND_ID} WHERE id=?`,
+              )
+              .bind(claim.objectEntityId, id),
+          ]
+        : []),
     ]);
     return id;
   }
@@ -671,6 +762,11 @@ export class BrainStore {
           `UPDATE brain_entities SET updated_at=? WHERE workspace_id=? AND id=? AND ${merged}`,
         )
         .bind(now, workspaceId, intoId, workspaceId, fromId, token),
+      // Any recompute of either record that read before the merge reads again.
+      this.bumpGroups(workspaceId, [fromId, intoId], brainPredicateSchema.options, {
+        sql: merged,
+        args: [workspaceId, fromId, token],
+      }),
     ]);
     return (results[0]?.meta?.changes ?? 0) > 0;
   }
@@ -682,33 +778,6 @@ export class BrainStore {
       )
       .bind(entityId, workspaceId, claimId)
       .run();
-  }
-
-  /**
-   * A person's edit: new value, new fingerprint and text hash. The caller confirms the claim.
-   * `objectEntityId` replaces the linked record together with the value, so a `reports_to`
-   * edit never keeps pointing at the old person.
-   */
-  async editClaimValue(
-    workspaceId: string,
-    claimId: string,
-    value: string,
-    objectEntityId: string | null,
-  ): Promise<BrainClaimRow | null> {
-    const claim = await this.claim(workspaceId, claimId);
-    if (!claim) return null;
-    const text = claimSearchText(claim.subject, claim.predicate, value);
-    const fingerprint = await claimFingerprint(workspaceId, claim.subject, claim.predicate, value);
-    const textHash = await claimTextHash(text);
-    await this.db.batch([
-      this.db
-        .prepare(
-          "UPDATE brain_claims SET value=?, object_entity_id=?, fingerprint=?, text_hash=? WHERE workspace_id=? AND id=?",
-        )
-        .bind(value, objectEntityId, fingerprint, textHash, workspaceId, claimId),
-      this.db.prepare("UPDATE brain_claims_fts SET text=? WHERE claim_id=?").bind(text, claimId),
-    ]);
-    return this.claim(workspaceId, claimId);
   }
 
   async roomCursor(workspaceId: string, roomId: string): Promise<number> {

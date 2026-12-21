@@ -21,6 +21,7 @@ import {
 import { COLLAB_TENANT_ID } from "../collaboration-store.js";
 import { flag } from "../config/flags.js";
 import type { Env } from "../env.js";
+import { redactContextImportText } from "../owner-memory-ingestion.js";
 import { enqueue, type QueuePayload } from "../platform/queues.js";
 import { collaborationWorkspaceFor } from "./brain-access.js";
 import { pruneBrainVectors } from "./brain-confirm.js";
@@ -32,6 +33,14 @@ export const BRAIN_ROOM_BATCH_MESSAGES = 200;
 const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
 /** A Slack message holds at most 40,000 characters; this many parts cover it with room to spare. */
 const BRAIN_ROOM_MAX_PARTS = 4;
+
+/**
+ * Room text in parts for extraction. Redaction runs on the whole text first, so a secret's label
+ * and its value never fall into two parts that are redacted apart.
+ */
+export function roomTextParts(text: string, size = BRAIN_ROOM_PART_CHARS): string[] {
+  return splitBrainText(redactContextImportText(text), size);
+}
 
 /**
  * Split text into parts of at most `size` characters, on line breaks where it can and inside a
@@ -206,10 +215,7 @@ export async function runBrainExtraction(
   // A room window holds at most one message longer than the budget; read such text in parts,
   // so nothing past the budget is cut. Files and notes keep one call per version.
   const claims: BrainExtractedClaim[] = [];
-  const parts =
-    message.sourceKind === "room"
-      ? splitBrainText(source.text, BRAIN_ROOM_PART_CHARS)
-      : [source.text];
+  const parts = message.sourceKind === "room" ? roomTextParts(source.text) : [source.text];
   for (const part of parts) claims.push(...(await extract(env, source.label, part)));
   // Fence again: the model call can outlast an edit, archive or a newer version.
   if (message.sourceKind !== "room" && !(await knowledgeSourceText(env, message)))

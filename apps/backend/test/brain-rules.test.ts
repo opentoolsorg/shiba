@@ -254,6 +254,45 @@ describe("brain group reconcile", () => {
   });
 });
 
+describe("brain freshness: same source replaces its own value", () => {
+  const HOUR = 60 * 60 * 1000;
+  const claims = [
+    {
+      ...live({ id: "a", value: "Engineer", statedAt: 0, sourceKind: "room", sourceId: "r1" }),
+      invalidAt: null,
+    },
+    {
+      ...live({ id: "b", value: "Manager", statedAt: HOUR, sourceKind: "room", sourceId: "r1" }),
+      invalidAt: null,
+    },
+    {
+      ...live({
+        id: "c",
+        value: "Engineer",
+        statedAt: 2 * HOUR,
+        sourceKind: "room",
+        sourceId: "r2",
+      }),
+      invalidAt: null,
+    },
+  ].map((claim) => ({ ...claim, predicate: "role" as const }));
+  const settle = (statuses: Record<string, "current" | "conflict">) => {
+    const input = claims.map((claim) => ({ ...claim, status: statuses[claim.id]! }));
+    const changes = new Map(
+      reconcileSingleValue(input).map((change) => [change.id, change.status]),
+    );
+    return Object.fromEntries(
+      input.map((claim) => [claim.id, changes.get(claim.id) ?? claim.status]),
+    );
+  };
+
+  it("keeps the older value out of the dispute whatever the order of acceptance", () => {
+    const expected = { a: "history", b: "conflict", c: "conflict" };
+    expect(settle({ a: "current", b: "current", c: "current" })).toEqual(expected);
+    expect(settle({ a: "conflict", b: "current", c: "conflict" })).toEqual(expected);
+  });
+});
+
 describe("brain room windows", () => {
   it("ends a window before the extraction budget is used up", () => {
     const rows = [1, 2, 3, 4].map(() => ({ chars: 400 }));

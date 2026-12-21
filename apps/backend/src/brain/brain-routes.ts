@@ -22,6 +22,7 @@ import { requireSameOriginBrowserMutation, resolveRequestIdentity } from "../req
 import {
   acceptBrainClaim,
   BrainConfirmError,
+  brainClaimEdit,
   confirmEditedBrainClaim,
   reconcileBrainGroup,
   stateBrainFact,
@@ -113,26 +114,26 @@ async function applyCorrection(
         const claim = await visibleClaim(correction.claimId);
         if (!claim || !["pending", "current", "conflict"].includes(claim.status))
           return json({ error: "Fact not found." }, 404);
-        // A linked fact points at the record its new value names, or at none.
+        // A linked fact points at the one record its new value names, or at none: of the old
+        // record's kind when there was one, otherwise of any kind.
         let objectEntityId: string | null = null;
-        if (
-          claim.object_entity_id &&
-          (BRAIN_LINK_PREDICATES as readonly string[]).includes(claim.predicate)
-        ) {
-          const old = await store.entity(workspaceId, claim.object_entity_id);
-          const hits = old
-            ? await store.entitiesByName(workspaceId, correction.value, old.kind)
-            : [];
+        if ((BRAIN_LINK_PREDICATES as readonly string[]).includes(claim.predicate)) {
+          const old = claim.object_entity_id
+            ? await store.entity(workspaceId, claim.object_entity_id)
+            : null;
+          const kinds = old ? [old.kind] : brainEntityKindSchema.options;
+          const hits = (
+            await Promise.all(
+              kinds.map((kind) => store.entitiesByName(workspaceId, correction.value, kind)),
+            )
+          ).flat();
           objectEntityId = hits.length === 1 ? (hits[0]?.id ?? null) : null;
         }
-        await store.editClaimValue(workspaceId, claim.id, correction.value, objectEntityId);
+        // The new value lands only together with its confirmation, so a stale edit changes nothing.
+        const edit = await brainClaimEdit(workspaceId, claim, correction.value, objectEntityId);
         if (claim.status === "pending")
-          await acceptBrainClaim(env, store, workspaceId, claim.id, actor);
-        else {
-          // An edit of a live fact is the person's word: it stays live and is marked confirmed;
-          // its group's freshness and the confirmation land together, then the new text is embedded.
-          await confirmEditedBrainClaim(env, store, workspaceId, claim.id, actor);
-        }
+          await acceptBrainClaim(env, store, workspaceId, claim.id, actor, edit);
+        else await confirmEditedBrainClaim(env, store, workspaceId, claim.id, actor, edit);
         break;
       }
       case "add_alias": {

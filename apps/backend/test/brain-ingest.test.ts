@@ -2,7 +2,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { acceptBrainClaim, pruneBrainVectors, stateBrainFact } from "../src/brain/brain-confirm.js";
 import { brainThreadContextBlock } from "../src/brain/brain-context.js";
-import { parseBrainExtractMessage, runBrainExtraction } from "../src/brain/brain-ingest.js";
+import {
+  parseBrainExtractMessage,
+  roomTextParts,
+  runBrainExtraction,
+} from "../src/brain/brain-ingest.js";
 import { BrainReader, brainRoomContextBlock } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { BrainStore, brainVectorId } from "../src/brain/brain-store.js";
@@ -534,6 +538,30 @@ describe("company brain extraction and reads", () => {
     await pruneBrainVectors(f.env, store);
     expect(f.vectors.has(vectorId)).toBe(true);
     expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(true);
+  });
+
+  it("keeps vector markers for the next cleanup when the remote delete fails", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const claim = await stateBrainFact(f.env, store, f.workspaceId, ADA, {
+      subject: "Falcon",
+      subjectKind: "project",
+      predicate: "status",
+      value: "On track",
+    });
+    f.sqlite.prepare("UPDATE brain_claims SET status='history' WHERE id=?").run(claim.id);
+    vi.mocked(f.env.MEMORY_VECTORS.deleteByIds).mockRejectedValueOnce(new Error("Vectorize down"));
+    await expect(pruneBrainVectors(f.env, store)).rejects.toThrow("Vectorize down");
+    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(true);
+    await pruneBrainVectors(f.env, store);
+    expect(await store.hasVector(f.workspaceId, claim.text_hash)).toBe(false);
+  });
+
+  it("redacts room text before it is split, so a secret's label and value stay together", () => {
+    const text = `${"x".repeat(14)} password=hunter2secret`;
+    const parts = roomTextParts(text, 24);
+    expect(parts.join("")).not.toContain("hunter2secret");
+    expect(parts.join("")).toContain("[redacted]");
   });
 
   it("only parses brain messages from the shared ingest queue", () => {

@@ -148,7 +148,10 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
   const listRequestRef = useRef(0);
   const noticeTimerRef = useRef<number | null>(null);
 
+  // In a team workspace only the company brain shows; personal memory is never read there.
+  const teamScope = Boolean(props.workspaceId);
   const load = useCallback(async () => {
+    if (teamScope) return;
     const request = ++listRequestRef.current;
     setLoading(true);
     setError(null);
@@ -173,10 +176,8 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
     } finally {
       if (listRequestRef.current === request) setLoading(false);
     }
-  }, [onCountsChange]);
+  }, [onCountsChange, teamScope]);
 
-  // In a team workspace only the company brain shows; personal memory is never read there.
-  const teamScope = Boolean(props.workspaceId);
   useEffect(() => {
     if (!teamScope && initialFacts === undefined && initialSessions === undefined) {
       void load();
@@ -378,7 +379,8 @@ export function MemoryTab(props: MemoryTabProps): JSX.Element {
           <span className="text-(--fg) font-medium">{viewTitle}</span>
         </nav>
 
-        <div className="flex items-center gap-1.5">
+        {/* Search and reload read personal memory, so a team workspace has neither. */}
+        <div className="flex items-center gap-1.5" hidden={teamScope}>
           <button
             type="button"
             onClick={() => setShowSearchInput((prev) => !prev)}

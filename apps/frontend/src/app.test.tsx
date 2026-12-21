@@ -2754,6 +2754,8 @@ describe("app Work and Threads routing", () => {
     expect(screen.getAllByText("Company brain").length).toBeGreaterThan(0);
     expect(screen.queryByText("Banked Facts")).toBeNull();
     expect(screen.queryByText("Recorded Sessions")).toBeNull();
+    // Search and reload read personal memory, so neither is offered here.
+    expect(screen.queryByRole("button", { name: "Reload memory" })).toBeNull();
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     const calls = vi.mocked(fetch).mock.calls.map(([url, options]) => ({ url: String(url), workspace: new Headers((options?.headers as HeadersInit | undefined) ?? undefined).get("X-Shiba-Workspace") }));
     expect(calls.filter((call) => call.url.startsWith("/api/memory/"))).toEqual([]);

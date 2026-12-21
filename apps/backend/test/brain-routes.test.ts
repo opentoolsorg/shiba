@@ -563,6 +563,117 @@ describe("company brain routes", () => {
     );
   });
 
+  it("keeps both facts dismissed when two people dismiss the two sides of a conflict at once", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+    await g.store.dismissClaim(f.workspaceId, g.a, ADA);
+    const commit = g.store.commitGroup.bind(g.store);
+    let raced = false;
+    g.store.commitGroup = async (...args) => {
+      if (!raced) {
+        raced = true;
+        // The other side is dismissed after this recompute read B as the one live value.
+        await g.store.dismissClaim(f.workspaceId, g.b, BEN);
+      }
+      return commit(...args);
+    };
+    await reconcileBrainGroup(g.store, f.workspaceId, g.entity, "status");
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["rejected", "rejected"]);
+  });
+
+  it("changes nothing when an edit reaches a fact that became history", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite.prepare("UPDATE brain_claims SET source_id=? WHERE id=?").run(ADA, g.b);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    const commit = BrainStore.prototype.commitGroup;
+    const spy = vi
+      .spyOn(BrainStore.prototype, "commitGroup")
+      .mockImplementationOnce(async function (this: BrainStore, ...args) {
+        // A newer value from the same person is accepted while the edit is on its way.
+        await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, ADA);
+        return commit.apply(this, args);
+      });
+    const value = (id: string) =>
+      (f.sqlite.prepare("SELECT value FROM brain_claims WHERE id=?").get(id) as { value: string })
+        .value;
+    const edited = await f.call("/api/brain/corrections", "POST", {
+      action: "edit_claim",
+      claimId: g.a,
+      value: "On hold",
+    });
+    spy.mockRestore();
+    expect(edited.status).toBe(409);
+    expect([value(g.a), g.status(g.a)]).toEqual(["On track", "history"]);
+    expect(g.status(g.b)).toBe("current");
+  });
+
+  it("links an edited relationship to a named record even when it had no link before", async () => {
+    const f = await fixture();
+    const state = (subject: string, kind: string, predicate: string, value: string) =>
+      f.call("/api/brain/corrections", "POST", {
+        action: "state_fact",
+        fact: { subject, subjectKind: kind, predicate, value },
+      });
+    await state("Carol King", "person", "role", "Designer");
+    await state("Ada Lovelace", "person", "reports_to", "Someone new");
+    const claim = f.sqlite
+      .prepare("SELECT id, object_entity_id FROM brain_claims WHERE predicate='reports_to'")
+      .get() as { id: string; object_entity_id: string | null };
+    expect(claim.object_entity_id).toBeNull();
+    const edited = await f.call("/api/brain/corrections", "POST", {
+      action: "edit_claim",
+      claimId: claim.id,
+      value: "Carol King",
+    });
+    expect(edited.status).toBe(200);
+    const carol = f.sqlite
+      .prepare("SELECT id FROM brain_entities WHERE name='Carol King'")
+      .get() as { id: string };
+    expect(
+      f.sqlite.prepare("SELECT object_entity_id FROM brain_claims WHERE id=?").get(claim.id),
+    ).toEqual({ object_entity_id: carol.id });
+  });
+
+  it("puts a fact found during a merge on the surviving record", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const from = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const into = await store.createEntity(f.workspaceId, "project", "Project Falcon");
+    const owner = await store.createEntity(f.workspaceId, "person", "Ada");
+    const ownerInto = await store.createEntity(f.workspaceId, "person", "Ada Lovelace");
+    expect(await store.mergeEntities(f.workspaceId, from, into)).toBe(true);
+    expect(await store.mergeEntities(f.workspaceId, owner, ownerInto)).toBe(true);
+    // Extraction resolved both names before the merges and inserts afterwards.
+    const id = await store.insertClaim({
+      workspaceId: f.workspaceId,
+      entityId: from,
+      subject: "Falcon",
+      predicate: "owns",
+      value: "Owner (Ada)",
+      objectEntityId: owner,
+      sourceKind: "person",
+      sourceId: ADA,
+      sourceVersion: 1,
+      sourceScope: "workspace",
+      sourceCreatedBy: ADA,
+      statedAt: 1,
+      invalidAt: null,
+      status: "pending",
+      supersedes: null,
+      fingerprint: "fp-late-owner",
+      textHash: "th-late-owner",
+      confirmedBy: null,
+      confirmedAt: null,
+    });
+    expect(
+      f.sqlite.prepare("SELECT entity_id, object_entity_id FROM brain_claims WHERE id=?").get(id),
+    ).toEqual({ entity_id: into, object_entity_id: ownerInto });
+  });
+
   it("makes the other value current when one side of a conflict is dismissed", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);

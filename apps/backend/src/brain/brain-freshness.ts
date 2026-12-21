@@ -114,13 +114,29 @@ export function reconcileSingleValue(
   }
   const ordered = [...live].sort((a, b) => b.statedAt - a.statedAt || a.id.localeCompare(b.id));
   const newest = ordered[0]!;
+  // A source that later states a different value has replaced its own older value, so that
+  // older value is out of any dispute, even when another source repeats it.
+  const replaced = new Set(
+    ordered
+      .filter((claim) =>
+        ordered.some(
+          (other) =>
+            other.statedAt > claim.statedAt &&
+            other.sourceKind === claim.sourceKind &&
+            other.sourceId === claim.sourceId &&
+            !sameValue(other.value, claim.value),
+        ),
+      )
+      .map((claim) => claim.id),
+  );
   // Values in dispute: the newest value, plus differing values from other sources stated
   // within the conflict window of it.
   const disputed = ordered.filter(
     (claim) =>
-      sameValue(claim.value, newest.value) ||
-      (newest.statedAt - claim.statedAt < BRAIN_CONFLICT_WINDOW_MS &&
-        !(claim.sourceKind === newest.sourceKind && claim.sourceId === newest.sourceId)),
+      !replaced.has(claim.id) &&
+      (sameValue(claim.value, newest.value) ||
+        (newest.statedAt - claim.statedAt < BRAIN_CONFLICT_WINDOW_MS &&
+          !(claim.sourceKind === newest.sourceKind && claim.sourceId === newest.sourceId))),
   );
   const conflict = disputed.some((claim) => !sameValue(claim.value, newest.value));
   const disputedIds = new Set(disputed.map((claim) => claim.id));
