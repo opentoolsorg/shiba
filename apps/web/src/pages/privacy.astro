@@ -5,14 +5,14 @@ const privacySchema = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: 'Shiba Privacy Notice',
-  description: 'What tryshiba.dev collects: a waitlist email, optional GitHub username, and a hashed IP. Self-hosted Shiba stores data on your own servers.',
+  description: 'What tryshiba.dev collects: waitlist details and a hashed IP. The site also loads an analytics script. Self-hosted Shiba stores data on your own servers.',
   url: 'https://tryshiba.dev/privacy/',
 };
 ---
 
 <MarketingPage
   title="Privacy Notice | Shiba"
-  description="What tryshiba.dev collects: a waitlist email, optional GitHub username, and a hashed IP. Self-hosted Shiba stores data on your own servers."
+  description="What tryshiba.dev collects: waitlist details and a hashed IP. The site also loads an analytics script. Self-hosted Shiba stores data on your own servers."
   path="/privacy/"
   type="website"
   schema={privacySchema}
@@ -24,20 +24,20 @@ const privacySchema = {
   <section class="shell hero">
     <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-[var(--surface-muted)] border border-[var(--border)] text-[10px] font-mono uppercase tracking-[0.14em] text-[var(--muted)] mb-6">
       <span class="w-2 h-2 bg-[var(--muted)]"></span>
-      <span>LEGAL · LAST UPDATED OCTOBER 2026</span>
+      <span>LEGAL · LAST UPDATED DECEMBER 2026</span>
     </div>
     <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-[var(--ink)] leading-[1.08] mb-6">
       Privacy, written by the person who holds the data.
     </h1>
     <p class="lead text-base sm:text-lg text-[var(--ink-2)] leading-relaxed mb-6 max-w-2xl">
-      Shiba is a one-person open-source project. This page describes what this website collects and what the software stores when you deploy it yourself. No law firm wrote it, so it says exactly what the code does and nothing more.
+      Shiba is a one-person open-source project. This page describes what this website collects and what the software stores, on your own deployment or a hosted one. No law firm wrote it, so it says exactly what the code does and nothing more.
     </p>
     <div class="truth-box">
       <div class="text-[var(--muted)] text-xl font-bold" aria-hidden="true">✦</div>
       <div>
         <h2 class="text-[var(--ink)] font-bold text-sm mb-1">The short version</h2>
         <p class="text-[var(--ink-2)] text-xs leading-relaxed">
-          The waitlist stores your email, your interest choice, an optional GitHub username, and a one-way hash of your IP. That is the whole list. When you self-host Shiba, your code and run data live on your own servers, not in anything operated by this project.
+          The waitlist stores your email, your interest choice, an optional GitHub username, your signup time, and a one-way hash of your IP. The site also loads an analytics script and remembers your theme choice. When you self-host Shiba, your code and run data live on your own servers, not in anything operated by this project.
         </p>
       </div>
     </div>
@@ -56,9 +56,13 @@ const privacySchema = {
           <li><span class="data-key">interest</span><span class="data-val">Required. One of: self-host feedback, contribute, or both.</span></li>
           <li><span class="data-key">github</span><span class="data-val">Optional. Your GitHub username, for contributor recognition.</span></li>
           <li><span class="data-key">ipHash</span><span class="data-val">SHA-256 hash of your IP, computed at the edge. Used only to rate-limit submissions. The raw IP is not stored.</span></li>
+          <li><span class="data-key">created_at</span><span class="data-val">The time you signed up.</span></li>
         </ul>
         <p class="text-[var(--ink-2)]">
           There is also a hidden honeypot field that rejects bots. Filling it in just marks the submission invalid.
+        </p>
+        <p class="text-[var(--ink-2)]">
+          Pages on this site also load an analytics script from <code>minilytics.princepal.dev</code>. Your browser requests it from that host directly, so that host receives your IP address and browser details. The script is not part of this site's source code, so this page does not list what it records.
         </p>
       </div>
     </section>
@@ -81,9 +85,9 @@ const privacySchema = {
       <div class="prose-body">
         <h2 id="never-title" class="text-[var(--ink)]">What we do not collect</h2>
         <ul class="check-list">
-          <li>No analytics, tracking pixels, ad networks, or fingerprinting on this site.</li>
-          <li>No cookies beyond the theme preference stored in your own browser's localStorage.</li>
-          <li>No data resale, no data sharing, no marketing profiles. There is no ad business here.</li>
+          <li>No ad networks or tracking pixels in this site's own code. The analytics script above is separate.</li>
+          <li>No cookies from this site's own code except <code>shiba-theme</code>, which remembers your theme choice. Your browser also stores that choice and a few docs display settings.</li>
+          <li>No data resale, no marketing profiles. There is no ad business here.</li>
           <li>Signing up is never required to access the software. Shiba is AGPL-3.0-only source on GitHub.</li>
         </ul>
       </div>
@@ -94,10 +98,13 @@ const privacySchema = {
       <div class="prose-body">
         <h2 id="selfhost-title" class="text-[var(--ink)]">When you run Shiba yourself</h2>
         <p class="text-[var(--ink-2)]">
-          Shiba is self-hosted software. When you deploy it, every byte of your installation (run logs, task history, repository checkouts, sandbox output, secrets) lives on <em>your</em> servers. The project never receives telemetry from your deployment. You are the controller of that data, not us.
+          Shiba is self-hosted software. When you deploy it, the data in your installation (run logs, task history, repository checkouts, sandbox output, secrets) lives on <em>your</em> servers. The project never receives telemetry from your deployment. You are the controller of that data, not us.
         </p>
         <p class="text-[var(--ink-2)]">
           Provider credentials are deliberately kept out of the container: sandboxed runs receive a dummy key and provider requests are forwarded at the Worker's egress layer, and your <code>GITHUB_TOKEN</code> is attached in the Worker, never inside the container. Details and limitations are in <a class="text-[var(--accent)] underline" href="/docs/security/">Security &amp; credential boundaries</a>.
+        </p>
+        <p class="text-[var(--ink-2)]">
+          If you sign in to a deployment that someone else runs, its operator holds the data. This project runs the one at <code>app.tryshiba.dev</code>. A deployment stores your name, email, and sign-in sessions, with IP address and browser details. It also stores work data, such as workspace members, chats, tasks, files, and connected apps. With billing on, it stores a Stripe customer ID, your plan, and your credit history. Payment happens on Stripe's own pages. On any deployment, prompts go to the model provider it uses.
         </p>
       </div>
     </section>
