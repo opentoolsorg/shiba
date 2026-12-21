@@ -5,8 +5,9 @@
 import type { DataQuestionResult, KnowledgeFile } from "@shiba/shared";
 import { z } from "zod";
 import type { Env } from "../../env.js";
-import { extractJsonObject } from "../../meeting-capture.js";
 import { JobError, type JobModel } from "../job-model.js";
+import { parseAnswer } from "../json-answer.js";
+import { numbersIn } from "../numbers.js";
 import type { AskReply, DataTable, DescribeReply, QueryResult } from "./data-table-do.js";
 import type { Cell, TableColumn, TableInfo } from "./read-table.js";
 
@@ -82,17 +83,6 @@ const describeTable = (table: TableInfo) =>
     ...table.columns.map(describeColumn),
     ...(table.notes.length ? ["About the file:", ...table.notes.map((note) => `- ${hideContacts(note)}`)] : []),
   ].join("\n");
-
-function parseAnswer<T>(text: string, schema: z.ZodType<T>): T | null {
-  try {
-    return schema.safeParse(JSON.parse(extractJsonObject(text))).data ?? null;
-  } catch {
-    return null;
-  }
-}
-
-const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
-const numbersIn = (text: string) => [...text.matchAll(NUMBER)].map((match) => match[0].replaceAll(",", ""));
 
 /** True when each number in the sentence is in the result, or is one of its values rounded. */
 export function numbersMatch(sentence: string, result: QueryResult, question: string): boolean {

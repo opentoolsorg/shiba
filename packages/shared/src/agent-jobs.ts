@@ -4,7 +4,7 @@ import { z } from "zod";
  * Ready-made jobs a person starts from the dashboard's Jobs page. A job reads what the
  * person supplies and returns a draft. It never sends, posts or changes anything.
  */
-export const AGENT_JOB_KINDS = ["call_followup", "data_question"] as const;
+export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft"] as const;
 export type AgentJobKind = (typeof AGENT_JOB_KINDS)[number];
 
 export const AGENT_JOB_TITLE_MAX_CHARS = 200;
@@ -63,7 +63,33 @@ export const dataQuestionResultSchema = z.object({
 });
 export type DataQuestionResult = z.infer<typeof dataQuestionResultSchema>;
 
-export const agentJobResultSchema = z.discriminatedUnion("kind", [callFollowupResultSchema, dataQuestionResultSchema]);
+export const CONTENT_FORMATS = ["social_post", "article", "newsletter"] as const;
+export type ContentFormat = (typeof CONTENT_FORMATS)[number];
+export const CONTENT_BRIEF_MAX_CHARS = 8_000;
+export const CONTENT_EXAMPLES_MAX_CHARS = 20_000;
+export const contentDraftInputSchema = z.object({
+  format: z.enum(CONTENT_FORMATS),
+  brief: z.string().trim().min(1).max(CONTENT_BRIEF_MAX_CHARS),
+  /** Earlier pieces that show how the company writes. They are not a source of facts. */
+  examples: z.string().trim().max(CONTENT_EXAMPLES_MAX_CHARS),
+}).strict();
+export type ContentDraftInput = z.infer<typeof contentDraftInputSchema>;
+
+export const contentDraftResultSchema = z.object({
+  kind: z.literal("content_draft"),
+  format: z.enum(CONTENT_FORMATS),
+  title: z.string(),
+  body: z.string(),
+  /** Lines with a number, a link or a quote that is not in the brief. */
+  toCheck: z.array(z.string()),
+});
+export type ContentDraftResult = z.infer<typeof contentDraftResultSchema>;
+
+export const agentJobResultSchema = z.discriminatedUnion("kind", [
+  callFollowupResultSchema,
+  dataQuestionResultSchema,
+  contentDraftResultSchema,
+]);
 export type AgentJobResult = z.infer<typeof agentJobResultSchema>;
 
 export interface AgentJob {

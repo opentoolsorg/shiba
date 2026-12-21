@@ -1,4 +1,4 @@
-import type { AgentJob, AgentJobSummary, CallFollowupInput, DataQuestionInput, KnowledgeFile } from "@shiba/shared";
+import type { AgentJob, AgentJobSummary, CallFollowupInput, ContentDraftInput, DataQuestionInput, KnowledgeFile } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** A failed job still has a row, so the list can show it with its reason. */
@@ -43,6 +43,14 @@ export const startCallFollowup = (workspaceId: string | null, input: CallFollowu
 
 export const startDataQuestion = (workspaceId: string | null, input: DataQuestionInput): Promise<AgentJob> =>
   startJob("/api/jobs/data-question", workspaceId, input);
+
+export const startContentDraft = (workspaceId: string | null, input: ContentDraftInput): Promise<AgentJob> =>
+  startJob("/api/jobs/content-draft", workspaceId, input);
+
+/** Saves a draft as a private note. The person finds it in Notes. */
+export async function saveAsNote(workspaceId: string | null, note: { title: string; markdown: string }): Promise<void> {
+  await jobRequest("/api/notes?scope=personal", workspaceId, { method: "POST", body: JSON.stringify(note) });
+}
 
 /** The newest CSV files this person can read: their own, then the shared ones of the workspace. */
 export async function listQuestionFiles(workspaceId: string | null): Promise<KnowledgeFile[]> {

@@ -12,6 +12,7 @@ import { Section } from "../ui/Section";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "../ui/Tabs";
 import { AskFileForm, DataAnswer } from "./AskFile";
 import { CallFollowupDraft, CallFollowupForm } from "./CallFollowup";
+import { ContentDraftForm, ContentDraftView } from "./ContentDraft";
 
 const STATUS_WORDS: Record<AgentJobSummary["status"], string> = {
   running: "Working",
@@ -27,6 +28,10 @@ const JOBS: Record<AgentJobKind, { label: string; about: string }> = {
   data_question: {
     label: "Ask a file",
     about: "Ask about an export, such as invoices or sales. Get a number with the rows behind it.",
+  },
+  content_draft: {
+    label: "Content",
+    about: "Give a brief and a few earlier pieces. Get a post, an article or a newsletter in your voice.",
   },
 };
 
@@ -88,6 +93,7 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
   }
   function result(job: AgentJob) {
     if (job.result?.kind === "call_followup") return <CallFollowupDraft key={job.id} result={job.result} />;
+    if (job.result?.kind === "content_draft") return <ContentDraftView key={job.id} workspaceId={workspaceId} result={job.result} />;
     if (job.result?.kind === "data_question") {
       const { file } = job.result;
       return <DataAnswer key={job.id} result={job.result} onAskAgain={() => {
@@ -124,6 +130,7 @@ export function JobsView({ workspaceId }: { workspaceId: string | null }): JSX.E
             </div>
             <TabsPanel value="call_followup"><CallFollowupForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
             <TabsPanel value="data_question"><AskFileForm workspaceId={workspaceId} fileId={fileId} onFileId={setFileId} onDone={done} /></TabsPanel>
+            <TabsPanel value="content_draft"><ContentDraftForm workspaceId={workspaceId} onDone={done} /></TabsPanel>
           </Tabs>
         )}
         {openError ? <p role="alert" className="text-sm text-(--destructive)">{openError}</p> : null}
