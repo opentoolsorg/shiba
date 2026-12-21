@@ -1,5 +1,5 @@
 /**
- * The only writer of the company brain tables (migration 0106_company_brain.sql).
+ * The only writer of the company brain tables (migration 0107_company_brain.sql).
  * Reads here are unfiltered by viewer: callers must pass rows through `brain-access.ts`
  * before anything leaves the Worker.
  */

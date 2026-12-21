@@ -2,7 +2,7 @@
 
 The company brain keeps one record per person, project, customer and team, built from dated facts ("claims") in workspace sources. Employees read it before they act, so they work with the same context as a teammate. It is off unless `SHIBA_COMPANY_BRAIN=1`.
 
-Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared/src/brain.ts`. Tables come from `apps/backend/migrations/0106_company_brain.sql`. The dashboard view is `apps/frontend/src/components/BrainView.tsx` (Memory → Company brain, `/knowledge/brain/`).
+Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared/src/brain.ts`. Tables come from `apps/backend/migrations/0107_company_brain.sql`. The dashboard view is `apps/frontend/src/components/BrainView.tsx` (Memory → Company brain, `/knowledge/brain/`).
 
 ## Flow
 
