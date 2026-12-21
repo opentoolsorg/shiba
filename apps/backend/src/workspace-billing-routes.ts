@@ -22,7 +22,7 @@ import { logStructured } from "./log.js";
 import { personalBillingSubject, teamBillingSubject, type BillingSubject } from "./billing-subject.js";
 import {
   closeTopUp, ensureBillingAccount, findTopUp, isWorkspaceBillingEnabled, readBillingAccount, readWorkspaceBilling, recordPendingTopUp, recordRefund, saveStripeCustomer,
-  settleTopUp, stripePost, StripeRequestError, verifyStripeSignature,
+  settleTopUp, stripeGet, stripePost, StripeRequestError, verifyStripeSignature,
 } from "./workspace-billing.js";
 import {
   applyPaidPlan, claimPlanCheckout, closePlanCheckout, fillFirstPaidPeriod, grantPlanCredits, hasLiveSubscription, monthlyGrantMicroUsd, planForPriceId, planPriceId,
@@ -116,6 +116,7 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
     let session: { id: string; url: string };
     try {
       const customer = await ensureStripeCustomer(env, subject.key, account);
+      await expireUntrackedPlanSessions(env, customer);
       const metadata = { kind: PLAN_KIND, shiba_subject: subject.key, shiba_plan: input.plan };
       session = await stripePost<{ id: string; url: string }>(env, "checkout/sessions", {
         mode: "subscription",
@@ -208,6 +209,22 @@ async function openPlanCheckoutClaim(env: Env, subject: string, plan: PaidWorksp
   await closePlanCheckout(env.AGENT_AUDIT, subject, claim.sessionId);
   const next = await claimPlanCheckout(env.AGENT_AUDIT, subject, plan);
   return next.kind === "claimed" ? next : Response.json({ error: PLAN_CHECKOUT_BUSY }, { status: 409 });
+}
+
+/**
+ * This request holds the workspace's claim and no session is recorded, so any
+ * open plan session at Stripe is one that an earlier request lost, for example
+ * when Stripe's answer never arrived. End it before opening another.
+ */
+async function expireUntrackedPlanSessions(env: Env, customer: string): Promise<void> {
+  const open = await stripeGet<{ data?: { id?: unknown; metadata?: { kind?: unknown } | null }[] }>(env, "checkout/sessions", {
+    customer, status: "open", limit: "20",
+  });
+  for (const session of open.data ?? []) {
+    if (typeof session.id === "string" && session.metadata?.kind === PLAN_KIND) {
+      await stripePost(env, `checkout/sessions/${encodeURIComponent(session.id)}/expire`, {});
+    }
+  }
 }
 
 /** Ends a plan session that this Worker could not record. Stripe keeps nothing to bill. */

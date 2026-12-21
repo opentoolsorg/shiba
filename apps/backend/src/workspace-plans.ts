@@ -147,22 +147,29 @@ export async function startWorkspaceTrial(
   if (!subject.startsWith(TEAM_BILLING_PREFIX))
     throw new WorkspacePlanError("Plans are for team workspaces.", 400);
   const trial = WORKSPACE_PLANS.trial;
-  const inserted = await db
-    .prepare(
-      "INSERT OR IGNORE INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at) VALUES (?, 'trial', 'trialing', ?, NULL, ?, 1, ?)",
-    )
-    .bind(subject, trial.maxPeople, now + WORKSPACE_TRIAL_DAYS * DAY_MS, now)
-    .run();
-  if (inserted.meta.changes !== 1) {
+  // One batch, so the trial and its credits commit together. A retry after a
+  // lost answer still adds credits that a started trial is missing, once.
+  const [inserted] = await db.batch([
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at) VALUES (?, 'trial', 'trialing', ?, NULL, ?, 1, ?)",
+      )
+      .bind(subject, trial.maxPeople, now + WORKSPACE_TRIAL_DAYS * DAY_MS, now),
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO workspace_billing_grants (entry_id, subject, period_key, plan_id, amount_micro_usd, recorded_at) SELECT ?, ?, 'trial', 'trial', ?, ? WHERE EXISTS (SELECT 1 FROM workspace_plans WHERE owner=? AND trial_used=1)",
+      )
+      .bind(
+        `grant_${crypto.randomUUID().replaceAll("-", "")}`,
+        subject,
+        trial.creditUsd * MICRO,
+        now,
+        subject,
+      ),
+  ]);
+  if (inserted?.meta.changes !== 1) {
     throw new WorkspacePlanError("This workspace already had a trial or has a plan.", 409);
   }
-  await grantPlanCredits(db, {
-    subject,
-    periodKey: "trial",
-    planId: "trial",
-    amountMicroUsd: trial.creditUsd * MICRO,
-    now,
-  });
   const plan = await readWorkspacePlan(db, subject, now);
   if (plan === null) throw new WorkspacePlanError("The trial could not be read back.", 500);
   return plan;
@@ -175,6 +182,8 @@ export async function startWorkspaceTrial(
  * moves the plan back. It is skipped when its subscription is already
  * canceled here, when an event that Stripe created later is already stored,
  * or when it names another subscription while the stored one is still live.
+ * An event for another subscription that is older than the stored canceled
+ * one is skipped too, so a replaced subscription never comes back.
  * A cancellation always applies to a live subscription, because it is final.
  * The billing period is not used as a version: a cancellation can shorten it.
  * Returns false when the event was skipped.
@@ -207,7 +216,9 @@ export async function applyPaidPlan(
           AND workspace_plans.status <> 'canceled'
           AND (excluded.status = 'canceled' OR workspace_plans.stripe_event_at IS NULL OR excluded.stripe_event_at IS NULL
             OR excluded.stripe_event_at >= workspace_plans.stripe_event_at))
-        OR (workspace_plans.stripe_subscription_id <> excluded.stripe_subscription_id AND workspace_plans.status = 'canceled')`,
+        OR (workspace_plans.stripe_subscription_id <> excluded.stripe_subscription_id AND workspace_plans.status = 'canceled'
+          AND (workspace_plans.stripe_event_at IS NULL OR excluded.stripe_event_at IS NULL
+            OR excluded.stripe_event_at >= workspace_plans.stripe_event_at))`,
     )
     .bind(
       input.subject,

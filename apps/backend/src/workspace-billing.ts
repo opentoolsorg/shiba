@@ -81,6 +81,19 @@ export async function stripePost<T>(env: Pick<Env, "STRIPE_SECRET_KEY">, path: s
   return body as T;
 }
 
+export async function stripeGet<T>(env: Pick<Env, "STRIPE_SECRET_KEY">, path: string, query: Record<string, string>): Promise<T> {
+  const headers = new Headers({ authorization: `Bearer ${env.STRIPE_SECRET_KEY?.trim() ?? ""}` });
+  let response: Response;
+  try {
+    response = await fetch(`${STRIPE_API}/${path}?${new URLSearchParams(query).toString()}`, { method: "GET", headers });
+  } catch {
+    throw new StripeRequestError(502, "unreachable");
+  }
+  const body = await response.json().catch(() => null) as { error?: { code?: string; type?: string } } | null;
+  if (!response.ok) throw new StripeRequestError(response.status, body?.error?.code ?? body?.error?.type ?? "request_failed");
+  return body as T;
+}
+
 function hex(bytes: ArrayBuffer): string {
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

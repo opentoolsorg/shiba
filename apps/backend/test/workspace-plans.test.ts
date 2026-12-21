@@ -218,6 +218,20 @@ describe("workspace trial", () => {
     });
   });
 
+  it("adds missing trial credits on a retry", async () => {
+    // A trial row whose credit grant never committed.
+    await db
+      .prepare(
+        "INSERT INTO workspace_plans (owner, plan_id, status, max_people, stripe_subscription_id, period_end, trial_used, updated_at) VALUES (?, 'trial', 'trialing', 3, NULL, ?, 1, 0)",
+      )
+      .bind(SUBJECT, Date.now() + 86_400_000)
+      .run();
+    expect((await post("/api/billing/plan/trial", {})).status).toBe(409);
+    expect(await creditedMicroUsd(db, SUBJECT)).toBe(5_000_000);
+    expect((await post("/api/billing/plan/trial", {})).status).toBe(409);
+    expect(await creditedMicroUsd(db, SUBJECT)).toBe(5_000_000);
+  });
+
   it("is only for team workspaces", async () => {
     const personal = await handleWorkspaceBilling(
       new Request("https://shiba.example/api/billing/plan/trial", {
@@ -329,6 +343,7 @@ describe("paid plans", () => {
   it("keeps one plan Checkout open per workspace", async () => {
     const calls: { url: string; body: string; key: string | null }[] = [];
     let sessions = 0;
+    let listed = false;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -340,6 +355,19 @@ describe("paid plans", () => {
         });
         if (url.endsWith("/customers")) return Response.json({ id: "cus_team" });
         if (url.endsWith("/expire")) return Response.json({ status: "expired" });
+        if (url.includes("/checkout/sessions?")) {
+          // The first lookup finds a plan session that an earlier request lost.
+          const lost = !listed;
+          listed = true;
+          return Response.json({
+            data: lost
+              ? [
+                  { id: "cs_lost", metadata: { kind: "shiba_workspace_plan" } },
+                  { id: "cs_topup", metadata: { kind: "other" } },
+                ]
+              : [],
+          });
+        }
         sessions += 1;
         return Response.json({
           id: `cs_${sessions}`,
@@ -356,6 +384,10 @@ describe("paid plans", () => {
     ]);
     expect(racing.map((response) => response.status).sort()).toEqual([200, 409]);
     expect(created()).toHaveLength(1);
+    expect(calls.some((call) => call.url.endsWith("/checkout/sessions/cs_lost/expire"))).toBe(true);
+    expect(calls.some((call) => call.url.endsWith("/checkout/sessions/cs_topup/expire"))).toBe(
+      false,
+    );
     expect(created()[0]!.key).toMatch(/^shiba-plan-checkout-/);
     expect(new URLSearchParams(created()[0]!.body).get("expires_at")).toMatch(/^\d+$/);
 
@@ -384,6 +416,40 @@ describe("paid plans", () => {
     });
   });
 
+  it("never brings back a replaced subscription", async () => {
+    await seedCustomer("cus_team");
+    const completed = (subscription: string, created: number) =>
+      webhook(
+        "checkout.session.completed",
+        {
+          id: `cs_${subscription}`,
+          mode: "subscription",
+          subscription,
+          customer: "cus_team",
+          metadata: {
+            kind: "shiba_workspace_plan",
+            shiba_subject: SUBJECT,
+            shiba_plan: "business",
+          },
+        },
+        created,
+      );
+    const deleted = (id: string, created: number) =>
+      webhook(
+        "customer.subscription.deleted",
+        { id, customer: "cus_team", status: "canceled" },
+        created,
+      );
+    await completed("sub_1", 1_800_000_000);
+    await deleted("sub_1", 1_800_000_100);
+    await completed("sub_2", 1_800_000_200);
+    await deleted("sub_2", 1_800_000_300);
+    // A late copy of the first subscription's Checkout event changes nothing.
+    await completed("sub_1", 1_800_000_000);
+    expect(await hasLiveSubscription(db, SUBJECT)).toBe(false);
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ status: "canceled" });
+  });
+
   it("ends a Stripe session whose claim another request took", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
@@ -393,6 +459,7 @@ describe("paid plans", () => {
         calls.push(url);
         if (url.endsWith("/customers")) return Response.json({ id: "cus_team" });
         if (url.endsWith("/expire")) return Response.json({ status: "expired" });
+        if (url.includes("/checkout/sessions?")) return Response.json({ data: [] });
         // Stripe answers after the claim expired and another request took it.
         await db.prepare("UPDATE workspace_plan_checkouts SET claim_id='other'").run();
         return Response.json({ id: "cs_late", url: "https://checkout.stripe.com/c/pay/cs_late" });
