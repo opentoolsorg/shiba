@@ -1,0 +1,114 @@
+---
+import type { HeadElement } from '@cloudflare/nimbus-docs/types';
+import Header from '../../components/Header.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { crew, type Coat } from '../../lib/crew';
+import { DOCS_HOME, getDocsNav, pagesOf } from '../../lib/docs-nav';
+
+const { tabs } = await getDocsNav('/docs');
+const groups = tabs.flatMap((tab) => tab.groups).map((group) => ({ label: group.label, pages: pagesOf(group.children) }));
+const SHOWN = 7;
+
+const starts: { href: string; title: string; text: string; coat: Coat }[] = [
+	{ href: '/docs/getting-started/', title: 'Give your first task', text: 'Ask for one draft, approve it, and check it.', coat: 'marketing' },
+	{ href: '/docs/employees/', title: 'Make an employee', text: 'Give it a role, a voice and a model.', coat: 'operations' },
+	{ href: '/docs/approval-gates/', title: 'Approve work', text: 'See what a card shows, and what a yes allows.', coat: 'main' },
+	{ href: '/docs/connections/', title: 'Connect an app', text: 'One account, one employee, one resource.', coat: 'support' },
+];
+const head: HeadElement[] = [{
+	tag: 'script',
+	attrs: { type: 'application/ld+json' },
+	content: JSON.stringify({
+		'@context': 'https://schema.org', '@type': 'BreadcrumbList',
+		itemListElement: [{ name: 'Home', path: '/' }, { name: 'Docs', path: DOCS_HOME }].map(({ name, path }, i) => ({ '@type': 'ListItem', position: i + 1, name, item: new URL(path, Astro.site).href })),
+	}),
+}];
+---
+
+<BaseLayout
+	title="Docs"
+	description="Set up Shiba, give a first job, and learn what it can do. Guides, connections, self-hosting and developer pages."
+	socialImage="/assets/og/shiba-employees-v2.png"
+	socialImageSize={{ width: 2400, height: 1260 }}
+	head={head}
+>
+	<Header showSidebar={false} />
+	<main id="main-content" tabindex="-1" class="dwrap dhome" transition:name="nb-content">
+		<div class="dhero">
+			<div>
+				<h1>How can we help?</h1>
+				<p class="dlead">Set up Shiba, give a first job, and learn what it can do.</p>
+				<button type="button" class="bigsearch" data-search-trigger>Search the docs</button>
+			</div>
+			<div class="dcrew" data-walk-in set:html={crew({ coat: 'research', state: 'thinking' })} />
+		</div>
+		<nav class="dstart" aria-label="Start here">
+			{starts.map(({ href, title, text, coat }) => (
+				<a href={href} style={`--tone:var(--tint-${coat})`}><span set:html={crew({ coat, head: true })} /><b>{title}</b><small>{text}</small></a>
+			))}
+		</nav>
+		<nav class="dall" aria-label="All pages">
+			{groups.map(({ label, pages }) => (
+				<section>
+					<h2>{label}</h2>
+					<ul>{pages.slice(0, SHOWN).map((page) => <li><a href={page.href}>{page.label}</a></li>)}</ul>
+					{pages.length > SHOWN && (
+						<details>
+							<summary>{pages.length - SHOWN} more<span class="sr-only"> pages in {label}</span></summary>
+							<ul>{pages.slice(SHOWN).map((page) => <li><a href={page.href}>{page.label}</a></li>)}</ul>
+						</details>
+					)}
+				</section>
+			))}
+		</nav>
+	</main>
+</BaseLayout>
+
+<script>
+	import { walkIn } from '../../lib/site-motion';
+	const enter = () => document.querySelectorAll<HTMLElement>('.dhome [data-walk-in]').forEach((el) => {
+		el.removeAttribute('data-walk-in');
+		walkIn(el, '-46vw');
+	});
+	enter();
+	// The docs change pages without a full load, so this script does not run again on the next visit.
+	document.addEventListener('astro:page-load', enter);
+</script>
+
+<style>
+	.dhome { padding-block: clamp(28px, 4vw, 56px) 40px; }
+	.dhero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; overflow: hidden; border-radius: 34px; background: var(--soft); }
+	.dhero > div:first-child { padding: clamp(26px, 5vw, 68px); }
+	h1 { font-size: clamp(2.5rem, 5vw, 4.2rem); font-weight: 560; line-height: 1.01; letter-spacing: -.052em; }
+	.dlead { max-width: 38rem; margin-top: 1.1rem; color: var(--tint-ink); font-size: 1.2rem; line-height: 1.55; }
+	.bigsearch { width: min(100%, 430px); min-height: 58px; margin-top: 1.7rem; padding: 0 1.4rem; border: 1px solid var(--line2); border-radius: 99px; background: var(--card); color: var(--muted); font-size: 1.05rem; text-align: left; cursor: pointer; transition: transform .16s var(--out); }
+	.bigsearch:active { transform: scale(.98); }
+	.dcrew { width: min(76%, 300px); margin: 0 auto -8px; }
+	.dstart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+	.dstart a { display: grid; align-content: start; gap: .15rem; padding: 1rem 1.2rem 1.3rem; border-radius: 24px; background: var(--tone); color: var(--ink); line-height: 1.35; text-decoration: none; }
+	.dstart span { display: block; width: 66px; margin-bottom: 1.3rem; transition: transform .2s var(--out); }
+	.dstart b { font-size: 1.15rem; font-weight: 560; letter-spacing: -.02em; }
+	.dstart small { color: var(--tint-ink); font-size: .95rem; }
+	.dall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.6rem 2rem; margin-top: 3.4rem; }
+	h2 { margin-bottom: .5rem; font-size: 1.1rem; font-weight: 560; letter-spacing: -.02em; }
+	.dall a { display: block; padding-block: .34rem; color: var(--muted); font-size: .98rem; line-height: 1.5; text-decoration: none; }
+	summary { width: fit-content; padding-block: .34rem; color: var(--link); font-size: .98rem; cursor: pointer; }
+	:is(a, button, summary):focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 12px; }
+	.dstart a:focus-visible { border-radius: 24px; }
+	.bigsearch:focus-visible { border-radius: 99px; }
+	@media (hover: hover) {
+		.dall a:hover { color: var(--ink); text-decoration: underline; }
+		.dstart a:hover span { transform: translateY(-4px); }
+	}
+	@media (pointer: coarse) { .dall a, summary { display: flex; align-items: center; min-height: 44px; } }
+	@media (max-width: 980px) {
+		.dhero { grid-template-columns: minmax(0, 1fr); }
+		.dcrew { width: 210px; }
+		.dstart, .dall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 640px) {
+		.dstart, .dall { grid-template-columns: minmax(0, 1fr); }
+		.dall { gap: 1.8rem; }
+		.dstart span { margin-bottom: .3rem; }
+	}
+</style>

@@ -96,13 +96,14 @@ if (versionStatus?.isHidden || homePart) {
 >
   <div
     data-mobile-sidebar-panel
-    class="flex h-full w-(--nb-sidebar-width) max-w-[85vw] -translate-x-full flex-col border-e border-border bg-card transition-transform duration-250 ease-out group-data-[state=open]:translate-x-0 rtl:translate-x-full rtl:group-data-[state=open]:translate-x-0 motion-reduce:transition-none"
+    class="flex h-full w-80 max-w-[85vw] -translate-x-full flex-col bg-card transition-transform duration-250 ease-out group-data-[state=open]:translate-x-0 rtl:translate-x-full rtl:group-data-[state=open]:translate-x-0 motion-reduce:transition-none"
   >
     <div class="z-[1] flex items-center justify-between border-b border-border bg-card px-4 py-3">
-      <span class="text-sm font-semibold text-foreground">Navigation</span>
+      <span class="text-base font-medium text-foreground">API reference</span>
       <button
+        type="button"
         data-close-sidebar
-        class="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        class="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-foreground transition-colors"
         aria-label="Close navigation"
       >
         <Icon name="ph:x" class="h-5 w-5" />
@@ -110,11 +111,11 @@ if (versionStatus?.isHidden || homePart) {
     </div>
     {/* The rail's tree is moved here while the drawer is open — one tree
         per page, one open/scroll state. */}
-    <div data-nb-api-drawer-slot class="flex min-h-0 flex-1 flex-col [&>[data-nb-api-tree]]:min-h-0 [&>[data-nb-api-tree]]:flex-1 [&>[data-nb-api-tree]]:overflow-y-auto [&>[data-nb-api-tree]]:overscroll-contain"></div>
+    <div data-nb-api-drawer-slot class="ps-3 pe-4 flex min-h-0 flex-1 flex-col [&>[data-nb-api-tree]]:min-h-0 [&>[data-nb-api-tree]]:flex-1 [&>[data-nb-api-tree]]:overflow-y-auto [&>[data-nb-api-tree]]:overscroll-contain"></div>
   </div>
 </dialog>
 
-<div class="flex w-full">
+<div class="dwrap dwide flex items-start">
   {/* The rail keeps its open groups and scroll across pages: the inline script
       below restores them before paint, and `initNavSidebar` records them. It is
       excluded from the page transition so it never fades or replays. */}
@@ -122,7 +123,7 @@ if (versionStatus?.isHidden || homePart) {
     aria-label="Sidebar"
     transition:name="nb-api-sidebar"
     transition:animate="none"
-    class="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col border-e border-border bg-background md:flex lg:w-(--nb-sidebar-width)"
+    class="drail hidden w-52 shrink-0 flex-col md:flex lg:w-(--nb-sidebar-width)"
   >
     <div
       data-nb-api-tree
@@ -134,7 +135,7 @@ if (versionStatus?.isHidden || homePart) {
       {/* A full tree filters in place, as the docs sidebar does. An on-demand
           tree holds only part of the API, so its filter searches the
           version's page list instead (`api-nav-filter.client`). */}
-      <div class="px-4 pb-12 pt-5" data-nb-sidebar={nav.listHref ? undefined : ""}>
+      <div class="pb-10 pt-7" data-nb-sidebar={nav.listHref ? undefined : ""}>
         <SidebarFilter data-nb-nav-list={nav.listHref && withBase(nav.listHref, import.meta.env.BASE_URL)} />
         {nav.listHref && (
           <>
@@ -152,7 +153,6 @@ if (versionStatus?.isHidden || homePart) {
         <ApiSidebar items={nav.items} />
       </div>
     </div>
-    <div class="pointer-events-none sticky bottom-0 h-8 bg-gradient-to-t from-background to-transparent"></div>
   </aside>
   {/* Inline and unbundled (`aria-hidden` keeps Astro from hoisting it) so it
       runs before the page paints and before the disclosures mount. */}
@@ -167,7 +167,7 @@ if (versionStatus?.isHidden || homePart) {
     hasRail && "min-[90rem]:grid min-[90rem]:grid-cols-[minmax(0,1fr)_29rem] 2xl:grid-cols-[minmax(0,1fr)_var(--nb-code-rail-width)]",
   )}>
     <main id="main-content" tabindex="-1" class="min-w-0 flex-1" {...pagefindAttrs}>
-      <div class="mx-auto max-w-(--nb-content-max) px-4 md:px-8 2xl:px-16 pt-8 pb-12">
+      <div class="mx-auto max-w-(--nb-content-max) md:px-8 2xl:px-12 pt-7 md:pt-9 pb-12">
         {pagefindDeprecated && <span hidden data-pagefind-filter="status:deprecated"></span>}
         {versionStatus?.isDeprecated && (
           <div data-pagefind-ignore>
@@ -188,13 +188,13 @@ if (versionStatus?.isHidden || homePart) {
         at 90rem+ it becomes the sticky right column. The left padding keeps overflow-y-auto
         from clipping the LayerCard's outset ring at the scroll edge. */}
     {!hasRail && tocHeadings.length > 0 && (
-      <aside aria-label="On this page" data-nb-toc-scroll-host class="hidden xl:block w-(--nb-toc-width) shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
-        <div class="pt-8 pb-8 ps-8 pe-6"><TOC headings={tocHeadings} /></div>
+      <aside aria-label="On this page" data-nb-toc-scroll-host class="drail hidden xl:block w-(--nb-toc-width) shrink-0 overflow-y-auto">
+        <div class="pt-9 pb-8"><TOC headings={tocHeadings} /></div>
       </aside>
     )}
 
     {hasRail && (
-      <div class="mx-auto w-full max-w-(--nb-content-max) px-4 pb-12 md:px-8 min-[90rem]:col-start-2 min-[90rem]:row-span-2 min-[90rem]:row-start-1 min-[90rem]:mx-0 min-[90rem]:max-w-none min-[90rem]:sticky min-[90rem]:top-14 min-[90rem]:h-[calc(100vh-3.5rem)] min-[90rem]:w-[29rem] min-[90rem]:shrink-0 min-[90rem]:overflow-y-auto min-[90rem]:pt-8 min-[90rem]:pe-6 min-[90rem]:pb-8 min-[90rem]:ps-1 2xl:w-(--nb-code-rail-width)">
+      <div class="mx-auto w-full max-w-(--nb-content-max) pb-12 md:px-8 min-[90rem]:col-start-2 min-[90rem]:row-span-2 min-[90rem]:row-start-1 min-[90rem]:mx-0 min-[90rem]:max-w-none min-[90rem]:sticky min-[90rem]:top-(--nb-header-height) min-[90rem]:h-[calc(100vh-var(--nb-header-height))] min-[90rem]:w-[29rem] min-[90rem]:shrink-0 min-[90rem]:overflow-y-auto min-[90rem]:pt-8 min-[90rem]:pe-6 min-[90rem]:pb-8 min-[90rem]:ps-1 2xl:w-(--nb-code-rail-width)">
         <ApiCodeRail
           responses={page.responses}
           samples={page.samples}
@@ -208,7 +208,7 @@ if (versionStatus?.isHidden || homePart) {
     {/* With a rail, previous/next sits after it, so on narrow screens the
         samples come before it; from 90rem it returns under the body. */}
     {hasRail && nav.prevNext && (
-      <div class="mx-auto w-full max-w-(--nb-content-max) px-4 pb-12 -mt-12 md:px-8 2xl:px-16 min-[90rem]:col-start-1 min-[90rem]:row-start-2">
+      <div class="mx-auto w-full max-w-(--nb-content-max) pb-12 -mt-12 md:px-8 2xl:px-12 min-[90rem]:col-start-1 min-[90rem]:row-start-2">
         <Pagination prevNext={nav.prevNext} data-pagefind-ignore />
       </div>
     )}

@@ -3,8 +3,6 @@ title: Launch
 description: One-command deploy — pnpm bootstrap collects config, connects Cloudflare, builds, deploys, and prints the dashboard-only follow-ups.
 ---
 
-# Launch — one command to a running stack
-
 `pnpm run bootstrap` walks every step end to end: `.env` collection, Cloudflare
 connection, build, deploy, and a printed checklist for what only the dashboard
 can do (Access, Email Routing, Slack/Telegram/Discord app creation). Re-run it

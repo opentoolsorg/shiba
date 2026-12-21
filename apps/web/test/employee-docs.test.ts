@@ -67,9 +67,10 @@ test('connections explain availability without enabling disabled operator execut
 test('sidebar and machine-readable introduction share the employee-first journey', async () => {
   const config = await readFile(new URL('../astro.config.ts', import.meta.url), 'utf8');
   const llms = await readFile(new URL('../src/pages/llms.txt.ts', import.meta.url), 'utf8');
-  assert.match(config, /label: 'Work with AI employees'/);
+  assert.match(config, /label: 'Employees and work'/);
   for (const path of ['employees', 'employee-goals', 'templates', 'connections']) assert.ok(config.includes(`/docs/${path}/`));
-  assert.match(config, /label: 'Developer reference', collapsed: true/);
+  // Developer pages stay apart from the guides: they have their own tab.
+  assert.match(config, /label: 'Developers', items: \[\s*\{ label: 'Developer reference'/);
   assert.match(llms, /artifact workspaces create reviewable files without a repository/i);
   assert.match(llms, /dedicated shared-room handoff with only the requesting person and pinned employee/i);
   assert.doesNotMatch(llms, /a GitHub repository is required even for non-code drafts/);
