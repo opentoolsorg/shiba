@@ -104,6 +104,70 @@ Connection readiness reports upstream-observed consent and configuration, not a
 certified live vendor action. No new OAuth app, credential, account, terms
 acceptance, integration send or cloud resource is created by a test run.
 
+## App requests
+
+A member who cannot connect an app can ask for it. A request is workspace text:
+it never starts a sign-in, connects an account or grants an employee anything.
+Rows live in `workspace_app_requests` and `workspace_app_request_votes`
+(migration 0108). All routes are under `/api/workspace-integrations` and use the
+same workspace header, native-session and same-origin checks.
+
+| Route | Who | Result |
+| --- | --- | --- |
+| `GET /requests` | Any current member | Open requests, plus those closed in the last 30 days, 100 at most. Only owners and admins get the emails of the people who asked. |
+| `POST /requests` | Any current member | 201 for a new request, 200 when it adds a vote to the open one. |
+| `POST /requests/:id/withdraw` | Any current member | Removes the caller's vote. The last vote closes the request as `withdrawn`. |
+| `POST /requests/:id/decision` | Owner or admin | `added` or `declined` with an optional note, once, for the version they saw. |
+
+- One open request exists per app: the lower-case catalog key, or the normalised
+  name for an app outside the catalog. A later vote never changes the first name
+  or reason.
+- A member can hold 20 votes on open requests and create 20 requests in 24
+  hours, withdrawn ones included. Both limits are checked inside the write.
+- An app that already has an active shared account answers 409
+  `workspace_app_already_connected`.
+- When a shared account becomes active, open requests for its catalog key close as
+  `added`. This runs after the connection and cannot fail it. A request made by
+  name only stays open until a manager answers it.
+- Owners and admins get an `app_request` notification for a new request. People
+  who asked get `app_request_update` when it is answered. Both show in the bell
+  on the Team conversations page only; they are not sent by email, Slack or push.
+  Home shows owners and admins one line with the number of open requests.
+- Only current members' votes count. A request that only removed members made is
+  not listed.
+
+`GET /catalog` is open to every current member, so they can find an app to ask
+for. A member sees `isConnected` only for an active shared account, and no
+`connectionId`. Connecting stays with
+owners and admins.
+
+## Clearing an unclear disconnect
+
+A connector service can delete an account without confirming that the vendor
+revoked the credential (Composio always reports this). Shiba then keeps the row
+as `unknown` and answers 503 `workspace_disconnect_revocation_pending`. It does
+not claim that the credential was revoked.
+
+A current owner or admin disconnects the `unknown` row again to clear it. A
+`revoking` row older than two minutes can be cleared the same way:
+
+1. Shiba reads every account of the workspace alias, unavailable ones included.
+2. If none remains for that app, the row becomes `revoked`. This means that the
+   connector service holds no account, not that the vendor confirmed revocation.
+3. If one remains, Shiba asks for one more delete and reads again. The row becomes
+   `revoked` only if the account is gone. Otherwise it stays `unknown`.
+4. If the read fails, the answer is 503 `workspace_disconnect_check_failed`. A failed
+   first read changes nothing.
+
+A row that never became active had no confirmed credential. Its first disconnect
+does the same read and can finish in one call. An account counts as remaining
+when its catalog key, any known alias of that key (`meta` and `metaads`), its id or
+its consent fingerprint matches. A row made in another connector service answers
+409 `workspace_disconnect_requires_inspection` in every state, because the current
+service cannot see that account. A row that never became active does not record
+its service, so this check cannot cover it. OpenConnector lists no account until
+sign-in ends, so its pending row is cleared only after the sign-in link expires.
+
 ## Evidence and remaining verification
 
 `apps/backend/test/workspace-integrations.test.ts` exercises actual route,
@@ -190,3 +254,5 @@ they cannot use anyone's private account.
 - Pending: a dashboard control for nicknames (the API client has
   `extensionsApi.labelConnector`, no view uses it yet), email threads, and
   planner readiness in chat.
+- `revoked` on a shared account can mean "no account remains", see "Clearing an
+  unclear disconnect". Never set it from a delete that was not confirmed or read back.

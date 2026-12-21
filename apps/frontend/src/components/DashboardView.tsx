@@ -31,6 +31,7 @@ import { MainCard, EmptyState, type Scope } from "./ui/ContextPanel";
 import { ApprovalCard } from "./ApprovalCard";
 import { StoredApprovalCard } from "./WorkspacePanel";
 import { AgentAvatar } from "./AgentAvatar";
+import { AppRequestsNotice } from "./apps/AppRequestsNotice";
 import type { OrganizationEmployee } from "./WorkOrganizationView";
 import { teamWorkNeedsViewer, type TeamWorkItem } from "../team-work-items";
 
@@ -279,6 +280,8 @@ export function DashboardView({
               Run history is unavailable: {runsError}
             </p>
           ) : null}
+
+          {workspaceId ? <AppRequestsNotice workspaceId={workspaceId} onReview={() => onNavigate("marketplace")} /> : null}
 
           {!workspaceScope && needsYouCount > 0 ? (
             <section aria-labelledby="home-needs-you" className="rounded-xl border border-(--border-1) bg-(--card)">

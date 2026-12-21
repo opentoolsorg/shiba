@@ -14,6 +14,8 @@ export interface IntegrationCatalogQuery {
   readiness?: IntegrationProviderSetupState;
   /** Curated shelf: only these service IDs, in this order. */
   services?: readonly string[];
+  /** Provider-declared category id; adapters without categories ignore it. */
+  category?: string;
   userId: string;
 }
 

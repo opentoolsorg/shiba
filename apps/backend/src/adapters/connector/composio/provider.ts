@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-imports -- Adapter internals may use backend-local policies three directories below src/. */
 import type {
   IntegrationProviderBeginConnectResponse,
+  IntegrationProviderCatalogItem,
   IntegrationProviderConnection,
   IntegrationProviderExecuteResponse,
   IntegrationProviderHealth,
@@ -22,6 +23,18 @@ import type {
   IntegrationExecuteContext,
 } from "../../../ports/connector/types.js";
 
+/** Drops malformed rows, so one bad upstream row cannot fail a whole list. */
+function validRows<T>(schema: z.ZodType<T>) {
+  return z.array(z.unknown()).transform((rows) => rows.flatMap((row) => {
+    const parsed = schema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  }));
+}
+
+/** Category ids reach a query string, so only plain ones are shown or sent. */
+const CATEGORY = /^[A-Za-z0-9 &_./-]{1,80}$/;
+const MAX_CATEGORIES = 6;
+const categorySchema = z.object({ id: z.string().regex(CATEGORY), name: z.string().min(1) });
 const toolkitSchema = z.object({
   slug: z.string().min(1),
   name: z.string().min(1),
@@ -31,12 +44,14 @@ const toolkitSchema = z.object({
   composio_managed_auth_schemes: z.array(z.string()).default([]),
   auth_config_details: z.array(z.object({ mode: z.string() }).loose()).default([]),
   meta: z.object({
-    description: z.string().optional(),
-    logo: z.string().url().optional(),
+    description: z.string().optional().catch(undefined),
+    logo: z.string().url().optional().catch(undefined),
+    categories: validRows(categorySchema).optional().catch(undefined),
   }).partial().optional(),
 });
+type ToolkitRow = z.infer<typeof toolkitSchema>;
 const toolkitListSchema = z.object({
-  items: z.array(toolkitSchema),
+  items: validRows(toolkitSchema),
   next_cursor: z.string().nullable().optional(),
   total_items: z.number().int().nonnegative().optional(),
 });
@@ -52,14 +67,20 @@ const connectionSchema = z.object({
   state: z.object({ val: z.object({ displayName: z.string().optional() }).partial().optional() }).optional(),
 });
 const connectionListSchema = z.object({ items: z.array(connectionSchema), next_cursor: z.string().nullable().optional() });
-const authConfigListSchema = z.object({
-  items: z.array(z.object({
-    id: z.string().min(1),
-    auth_scheme: z.string(),
-    is_composio_managed: z.boolean().optional(),
-    status: z.string().optional(),
-    toolkit: z.object({ slug: z.string().min(1) }).optional(),
-  })),
+const authConfigSchema = z.object({
+  id: z.string().min(1),
+  // Kept when a field is missing: dropping a disabled row would hide the operator's off switch.
+  auth_scheme: z.string().nullish().transform((scheme) => scheme ?? ""),
+  is_composio_managed: z.boolean().nullish(),
+  status: z.string().nullish(),
+  toolkit: z.object({ slug: z.string().min(1) }),
+});
+type AuthConfig = z.infer<typeof authConfigSchema>;
+const authConfigListSchema = z.object({ items: validRows(authConfigSchema), next_cursor: z.string().nullable().optional() });
+const AUTH_CONFIG_PAGES = 5;
+const createdAuthConfigSchema = z.object({
+  toolkit: z.object({ slug: z.string().min(1) }),
+  auth_config: z.object({ id: z.string().min(1), auth_scheme: z.string() }),
 });
 const authLinkSchema = z.object({
   redirect_url: z.string().url(),
@@ -129,8 +150,43 @@ function authTypes(authSchemes: readonly string[]): ("oauth2" | "api_key")[] {
   return result;
 }
 
-function toolkitAuthTypes(row: Pick<z.infer<typeof toolkitSchema>, "auth_schemes" | "composio_managed_auth_schemes" | "auth_config_details">): ("oauth2" | "api_key")[] {
-  return authTypes([...row.auth_schemes, ...row.composio_managed_auth_schemes, ...row.auth_config_details.map((detail) => detail.mode)]);
+function declaredSchemes(row: ToolkitRow): string[] {
+  return [...row.auth_schemes, ...row.composio_managed_auth_schemes, ...row.auth_config_details.map((detail) => detail.mode)];
+}
+
+const isOauthScheme = (scheme: string) => scheme.toUpperCase().includes("OAUTH");
+const isApiKeyScheme = (scheme: string) => scheme.toUpperCase() === "API_KEY";
+
+type ConnectMethod = NonNullable<IntegrationProviderCatalogItem["connectMethod"]>;
+/** Without a `configId`, the first connect creates the auth config. */
+interface ConnectWay { method: ConnectMethod; configId?: string }
+
+/**
+ * The one way a person connects a toolkit now. The catalog and beginConnect
+ * share it, so the page never offers a way that connecting would not use.
+ * Order: the operator's own OAuth app, Composio's shared app, then an API key.
+ */
+function connectWay(configs: readonly AuthConfig[], row?: ToolkitRow): ConnectWay | undefined {
+  const enabled = configs.filter((config) => config.status?.toUpperCase() !== "DISABLED");
+  const [oauth] = enabled.filter((config) => isOauthScheme(config.auth_scheme))
+    .sort((a, b) => Number(a.is_composio_managed === true) - Number(b.is_composio_managed === true));
+  if (oauth) return { method: "oauth", configId: oauth.id };
+  // A disabled config is the operator's off switch. Do not create one around it.
+  const mayCreate = enabled.length === configs.length;
+  if (mayCreate && row?.composio_managed_auth_schemes.some(isOauthScheme)) return { method: "oauth" };
+  const apiKey = enabled.find((config) => isApiKeyScheme(config.auth_scheme));
+  if (apiKey) return { method: "api_key", configId: apiKey.id };
+  if (mayCreate && row && declaredSchemes(row).some(isApiKeyScheme)) return { method: "api_key" };
+  return undefined;
+}
+
+interface ToolkitSetup { state: IntegrationProviderSetupState; method?: ConnectMethod; hasConfig?: boolean }
+
+function toolkitSetup(row: ToolkitRow, configs: readonly AuthConfig[]): ToolkitSetup {
+  const way = connectWay(configs, row);
+  if (way) return { state: "ready", method: way.method, hasConfig: way.configId !== undefined };
+  // No-auth and Basic-only toolkits land on unsupported: actions need a connected account.
+  return { state: declaredSchemes(row).some((scheme) => isOauthScheme(scheme) || isApiKeyScheme(scheme)) ? "needs_configuration" : "unsupported" };
 }
 
 export class ComposioConnectorError extends ConnectorProviderError {
@@ -213,26 +269,49 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     }
   }
 
-  private async authConfigFor(toolkitSlug: string) {
-    const slug = canonicalToolkitSlug(toolkitSlug);
-    const params = new URLSearchParams({ toolkit_slug: slug, limit: "20" });
-    const configs = this.parse(authConfigListSchema, await this.request(`/auth_configs?${params}`)).items;
-    return configs.filter((config) => config.toolkit?.slug === slug && config.status !== "DISABLED" && config.auth_scheme.toUpperCase().includes("OAUTH"))
-      .sort((a, b) => Number(b.is_composio_managed === true) - Number(a.is_composio_managed === true))[0];
+  /** Reads auth configs by toolkit. `complete` is false when the page cap stopped the read. */
+  private async authConfigs(toolkitSlug?: string): Promise<{ bySlug: Map<string, AuthConfig[]>; complete: boolean }> {
+    const bySlug = new Map<string, AuthConfig[]>();
+    const seenCursors = new Set<string>();
+    let cursor: string | null = null;
+    for (let page = 0; page < AUTH_CONFIG_PAGES; page += 1) {
+      const params = new URLSearchParams({ limit: "100", show_disabled: "true" });
+      if (toolkitSlug) params.set("toolkit_slug", toolkitSlug);
+      if (cursor) params.set("cursor", cursor);
+      const result = this.parse(authConfigListSchema, await this.request(`/auth_configs?${params}`));
+      for (const config of result.items) bySlug.set(config.toolkit.slug, [...(bySlug.get(config.toolkit.slug) ?? []), config]);
+      cursor = result.next_cursor ?? null;
+      if (cursor === null) return { bySlug, complete: true };
+      if (cursor === "" || cursor.length > 2048 || seenCursors.has(cursor)) throw new ComposioConnectorError("Composio returned an invalid auth config pagination cursor.");
+      seenCursors.add(cursor);
+    }
+    return { bySlug, complete: false };
   }
 
-  private async setupState(toolkitSlug: string, toolkitRow?: z.infer<typeof toolkitSchema>): Promise<IntegrationProviderSetupState> {
-    const slug = canonicalToolkitSlug(toolkitSlug);
-    const row = toolkitRow ?? this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(slug)}`));
-    try {
-      if (await this.authConfigFor(slug)) return "ready";
-      return toolkitAuthTypes(row).includes("oauth2") ? "needs_configuration" : "unsupported";
-    } catch { return "unverified"; }
+  private async toolkit(slug: string): Promise<ToolkitRow> {
+    return this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(slug)}`));
   }
 
-  private mapCatalogItem(row: z.infer<typeof toolkitSchema>, connections: Map<string, IntegrationProviderConnection>, setupState: IntegrationProviderSetupState) {
+  /** Setup for one catalog page from one auth-config read, to stay inside the Workers subrequest limit. */
+  private async setupFor(rows: readonly ToolkitRow[]): Promise<Map<string, ToolkitSetup>> {
+    if (!rows.length) return new Map();
+    let read: Awaited<ReturnType<typeof this.authConfigs>>;
+    try { read = await this.authConfigs(); } catch { return new Map(); }
+    return new Map(await Promise.all(rows.map(async (row) => {
+      const setup = toolkitSetup(row, read.bySlug.get(row.slug) ?? []);
+      // Past the page cap, an unseen or disabled config could still change this answer.
+      const settled = read.complete || (setup.method === "oauth" && setup.hasConfig) || setup.state === "unsupported";
+      if (settled) return [row.slug, setup] as const;
+      try {
+        return [row.slug, toolkitSetup(row, (await this.authConfigs(row.slug)).bySlug.get(row.slug) ?? [])] as const;
+      } catch { return [row.slug, { state: "unverified" }] as const; }
+    })));
+  }
+
+  private mapCatalogItem(row: ToolkitRow, connections: Map<string, IntegrationProviderConnection>, setup: ToolkitSetup) {
     const connection = connections.get(row.slug);
-    const declared = toolkitAuthTypes(row);
+    const declared = authTypes(declaredSchemes(row));
+    const categories = row.meta?.categories?.slice(0, MAX_CATEGORIES);
     return {
       id: row.slug,
       providerKey: row.slug,
@@ -242,27 +321,33 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       isConnected: Boolean(connection?.executionReady),
       ...(connection ? { connectionId: connection.id } : {}),
       source: "composio" as const,
-      connectable: declared.includes("oauth2"),
-      setupState,
+      // Unverified means the setup read failed; beginConnect checks again.
+      connectable: setup.state === "ready" || (setup.state === "unverified" && declaredSchemes(row).some((scheme) => isOauthScheme(scheme) || isApiKeyScheme(scheme))),
+      setupState: setup.state,
       authTypes: declared,
+      ...(setup.method ? { connectMethod: setup.method } : {}),
+      ...(categories?.length ? { categories } : {}),
     };
   }
 
   async listCatalog(query: IntegrationCatalogQuery): Promise<IntegrationCatalogPage> {
     const connections = new Map((await this.listConnections({ userId: query.userId, ...(query.workspaceId !== undefined ? { workspaceId: query.workspaceId } : {}) })).map((row) => [row.providerKey, row]));
     const limit = Math.max(1, Math.min(50, Math.floor(query.limit) || 8));
-    let rows: z.infer<typeof toolkitSchema>[];
+    const category = query.category && CATEGORY.test(query.category) ? query.category : undefined;
+    let rows: ToolkitRow[];
     let nextCursor: string | null = null;
     let total: number | undefined;
     if (query.services) {
       const services = [...new Set(query.services.map(canonicalToolkitSlug))];
       rows = (await Promise.all(services.map(async (service) => {
-        try { return this.parse(toolkitSchema, await this.request(`/toolkits/${encodeURIComponent(service)}`)); } catch { return null; }
+        try { return await this.toolkit(service); } catch { return null; }
       }))).filter((row) => row !== null);
       total = rows.length;
     } else {
-      const params = new URLSearchParams({ limit: String(limit), sort_by: "alphabetically" });
-      if (query.query?.trim()) params.set("search", query.query.trim());
+      const text = query.query?.trim();
+      const params = new URLSearchParams({ limit: String(limit), sort_by: text ? "alphabetically" : "usage" });
+      if (text) params.set("search", text);
+      if (category) params.set("category", category);
       if (query.cursor) params.set("cursor", query.cursor);
       const page = this.parse(toolkitListSchema, await this.request(`/toolkits?${params}`));
       rows = page.items;
@@ -271,10 +356,11 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     }
     const search = query.query?.trim().toLowerCase() ?? "";
     if (query.services && search) rows = rows.filter((row) => `${row.slug} ${row.name} ${row.meta?.description ?? ""}`.toLowerCase().includes(search));
-    const setupEntries = await Promise.all(rows.map(async (row) => [row.slug, await this.setupState(row.slug, row)] as const));
-    const setup = new Map(setupEntries);
-    const readinessFiltered = query.readiness ? rows.filter((row) => setup.get(row.slug) === query.readiness) : rows;
-    const items = readinessFiltered.slice(0, limit).map((row) => this.mapCatalogItem(row, connections, setup.get(row.slug) ?? "unverified"));
+    if (query.services && category) rows = rows.filter((row) => row.meta?.categories?.some((item) => item.id === category));
+    const setups = await this.setupFor(rows);
+    const setupOf = (row: ToolkitRow): ToolkitSetup => setups.get(row.slug) ?? { state: "unverified" };
+    const readinessFiltered = query.readiness ? rows.filter((row) => setupOf(row).state === query.readiness) : rows;
+    const items = readinessFiltered.slice(0, limit).map((row) => this.mapCatalogItem(row, connections, setupOf(row)));
     return { items, nextCursor: query.services ? null : nextCursor, hasMore: query.services ? readinessFiltered.length > items.length : Boolean(nextCursor), ...(total !== undefined ? { total } : {}) };
   }
 
@@ -323,6 +409,38 @@ export class ComposioConnectorProvider implements ConnectorProvider {
     return mapped.filter((row) => args.includeUnavailable || row.executionReady);
   }
 
+  /**
+   * Creates the missing auth config on a first connect. Two people connecting at
+   * once may each create one. That is harmless: both work, and every account
+   * stays bound to the config it was linked with.
+   */
+  private async createAuthConfig(slug: string, method: ConnectMethod): Promise<string> {
+    const authConfig = method === "oauth"
+      ? { type: "use_composio_managed_auth", credentials: {} }
+      // Empty credentials: each person enters their own key on Composio's page.
+      : { type: "use_custom_auth", auth_scheme: "API_KEY", name: `${slug} API key`, credentials: {} };
+    try {
+      const created = this.parse(createdAuthConfigSchema, await this.request("/auth_configs", {
+        method: "POST",
+        body: JSON.stringify({ toolkit: { slug }, auth_config: authConfig }),
+      }));
+      const expected = method === "oauth" ? isOauthScheme : isApiKeyScheme;
+      if (created.toolkit.slug !== slug || !expected(created.auth_config.auth_scheme)) throw new ComposioConnectorError("Composio returned an invalid response.");
+      return created.auth_config.id;
+    } catch (error) {
+      throw new ComposioConnectorError("Shiba could not set up this app in Composio. Try again in a moment.", 503, error instanceof ComposioConnectorError ? error.code : "unavailable");
+    }
+  }
+
+  /** The auth config a new connection uses. Existing accounts keep their own. */
+  private async authConfigIdFor(slug: string): Promise<string | undefined> {
+    const configs = (await this.authConfigs(slug)).bySlug.get(slug) ?? [];
+    let way = connectWay(configs);
+    // Only an existing OAuth config settles the choice without the toolkit's own declaration.
+    if (way?.method !== "oauth") way = connectWay(configs, await this.toolkit(slug));
+    return way && (way.configId ?? await this.createAuthConfig(slug, way.method));
+  }
+
   async beginConnect(context: IntegrationConnectContext): Promise<IntegrationProviderBeginConnectResponse> {
     try {
       const providerKey = canonicalToolkitSlug(context.providerKey);
@@ -331,17 +449,17 @@ export class ComposioConnectorProvider implements ConnectorProvider {
       const owned = existing.filter((row) => row.providerKey === providerKey);
       const replaceable = context.replaceUnavailable === true && owned.every((row) => !row.executionReady);
       if (owned.length && !replaceable) return { ok: false, provider: this.id, error: context.replaceUnavailable ? "Only an expired or unavailable account can be reconnected. Disconnect the active account explicitly first." : "Disconnect the existing owned account before starting a new connection. Existing consent cannot confirm a new sign-in." };
-      const authConfig = await this.authConfigFor(providerKey);
-      if (!authConfig) return { ok: false, provider: this.id, error: "Configure this provider's OAuth application in Composio before connecting an account." };
+      const authConfigId = await this.authConfigIdFor(providerKey);
+      if (!authConfigId) return { ok: false, provider: this.id, error: "This app is not ready to connect. An administrator needs to set it up in Composio first." };
       const externalUserId = await scopedUserId(context.userId, context.workspaceId);
       const callback = new URL("/api/integrations/provider/callback", context.callbackOrigin);
       const result = this.parse(authLinkSchema, await this.request("/connected_accounts/link", {
         method: "POST",
-        body: JSON.stringify({ auth_config_id: authConfig.id, user_id: externalUserId, callback_url: callback.href }),
+        body: JSON.stringify({ auth_config_id: authConfigId, user_id: externalUserId, callback_url: callback.href }),
       }));
       const url = new URL(result.redirect_url);
       if (url.protocol !== "https:" || url.username || url.password) throw new ComposioConnectorError("Composio returned an invalid authorization URL.");
-      const authorizationFingerprint = await fingerprint([externalUserId, providerKey, result.connected_account_id, authConfig.id]);
+      const authorizationFingerprint = await fingerprint([externalUserId, providerKey, result.connected_account_id, authConfigId]);
       return { ok: true, provider: this.id, redirectUrl: url.href, connectionId: `cmp_${authorizationFingerprint}`, authorizationFingerprint };
     } catch (error) {
       return { ok: false, provider: this.id, error: error instanceof ComposioConnectorError ? error.message : "Composio connection failed." };

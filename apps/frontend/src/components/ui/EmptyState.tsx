@@ -49,7 +49,7 @@ export function EmptyState({
   return (
     <div data-variant={variant} className={`flex min-h-32 flex-col items-center justify-center gap-1.5 text-center ${frame} ${className}`.trim()}>
       {Icon ? <Icon className="mb-1.5 size-6 text-(--icon-muted)" strokeWidth={1.5} aria-hidden="true" /> : null}
-      {title ? <Heading className="text-sm font-semibold text-(--fg)">{title}</Heading> : null}
+      {title ? <Heading className="text-sm font-semibold text-(--fg) wrap-anywhere">{title}</Heading> : null}
       {description ? <p className="max-w-sm text-balance text-[13px] leading-6 text-(--muted-foreground-2)">{description}</p> : null}
       {primary || secondaryAction ? (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">

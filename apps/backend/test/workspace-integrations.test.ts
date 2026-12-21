@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Env } from "../src/env.js";
 import { handleWorkspaceIntegrations } from "../src/workspace-integrations-routes.js";
+import { handleIntegrationProviderRoutes } from "../src/integrations-provider-routes.js";
 import { getIntegrationProvider } from "../src/integrations/runtime.js";
 import { ConnectorProviderError } from "../src/ports/connector/errors.js";
 import { createTeamWorkspace, createTeamWorkspaceInvitation, acceptTeamWorkspaceInvitation, getTeamWorkspaceMembership } from "../src/team-workspaces-store.js";
@@ -24,6 +25,7 @@ vi.mock("@shiba/auth/better-auth", async (original) => ({ ...await original<type
 vi.mock("../src/request-auth.js", async (original) => ({ ...await original<typeof import("../src/request-auth.js")>(),
   isAuthorizedRequest: async () => true, resolveUserId: async () => actor.email,
 }));
+vi.mock("../src/gmail-routes.js", async (original) => ({ ...await original<typeof import("../src/gmail-routes.js")>(), gmailOwner: async () => actor.email }));
 const OWNER = "owner@example.test", MEMBER = "member@example.test", ADMIN = "admin@example.test";
 beforeEach(() => { actor.email = OWNER; actor.native = true; actor.accounts = {}; actor.nativeReads = 0; actor.afterNativeRead = undefined; });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -147,6 +149,122 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     expect(disconnected.body).toMatchObject({ error: "workspace_disconnect_revocation_pending", revocationJobId: "job_test_123" });
     expect(disconnected.body.detail).toContain("revocation");
     expect(spy).toHaveBeenCalled();
+  });
+
+  describe("clearing an unclear disconnect", () => {
+    const pendingRevocation = () => new ConnectorProviderError("Deleted, but revocation could not be confirmed.", "revocation_pending");
+    const row = (f: Awaited<ReturnType<typeof fixture>>, id: string) => f.sqlite.prepare("SELECT state,version FROM workspace_app_connections WHERE id=?").get(id) as { state: string; version: number };
+    const disconnect = (f: Awaited<ReturnType<typeof fixture>>, id: string) => { actor.email = OWNER; return f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: row(f, id).version }); };
+    /** Connected, then left `unknown` by a first disconnect that could not confirm revocation. */
+    const unclear = async (deleted: boolean) => {
+      const f = await fixture(), { connection } = await f.connect();
+      const spy = vi.spyOn(getIntegrationProvider(f.env), "disconnect").mockImplementation(async () => {
+        if (deleted) f.accounts.splice(f.accounts.findIndex((account) => account.id === "workspace-upstream-row"), 1);
+        throw pendingRevocation();
+      });
+      const first = await disconnect(f, connection.id);
+      expect([first.response.status, first.body.error, row(f, connection.id).state]).toEqual([503, "workspace_disconnect_revocation_pending", "unknown"]);
+      spy.mockClear();
+      return { f, id: connection.id, spy };
+    };
+    it("marks it revoked when no account remains, without another delete, and allows a new connect", async () => {
+      const { f, id, spy } = await unclear(true);
+      const listed = vi.spyOn(getIntegrationProvider(f.env), "listConnections");
+      const cleared = await disconnect(f, id);
+      expect(cleared.response.status).toBe(200);
+      // An expired account still counts as remaining, so the first read must ask for those too.
+      expect(listed.mock.calls[0]?.[0]).toMatchObject({ workspaceId: f.workspace.workspaceId, includeUnavailable: true });
+      expect(cleared.body.connection).toMatchObject({ state: "revoked" });
+      expect(spy).not.toHaveBeenCalled();
+      expect((await f.connect()).connection.id).not.toBe(id);
+    });
+    it("deletes a remaining account once and marks it revoked only when it is gone", async () => {
+      const { f, id, spy } = await unclear(false);
+      const kept = await disconnect(f, id);
+      expect([kept.response.status, kept.body.error, row(f, id).state]).toEqual([503, "workspace_disconnect_revocation_pending", "unknown"]);
+      expect(spy).toHaveBeenCalledOnce();
+      spy.mockRestore();
+      expect((await disconnect(f, id)).body.connection).toMatchObject({ state: "revoked" });
+    });
+    it("changes nothing when the accounts cannot be read", async () => {
+      const { f, id, spy } = await unclear(true), before = row(f, id);
+      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockRejectedValueOnce(new Error("offline"));
+      const failed = await disconnect(f, id);
+      expect([failed.response.status, failed.body.error]).toEqual([503, "workspace_disconnect_check_failed"]);
+      expect(row(f, id)).toEqual(before);
+      expect(spy).not.toHaveBeenCalled();
+    });
+    it("sees an account listed under another key for the same app", async () => {
+      const { f, id, spy } = await unclear(true);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET provider_key='meta' WHERE id=?").run(id);
+      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "ocg_other", providerKey: "metaads", provider: "openconnector", connectionState: "unavailable" }]);
+      expect((await disconnect(f, id)).response.status).toBe(503);
+      expect(spy).toHaveBeenCalledOnce();
+      expect(row(f, id).state).toBe("unknown");
+    });
+    it("counts an account that matches only by consent", async () => {
+      const { f, id } = await unclear(true), { fingerprint } = f.sqlite.prepare("SELECT fingerprint FROM workspace_app_connections WHERE id=?").get(id) as { fingerprint: string };
+      vi.spyOn(getIntegrationProvider(f.env), "listConnections").mockResolvedValue([{ id: "ocg_other", providerKey: "renamed", provider: "openconnector", authorizationFingerprint: fingerprint }]);
+      expect((await disconnect(f, id)).response.status).toBe(503);
+      expect(row(f, id).state).toBe("unknown");
+    });
+    it.each(["active", "unknown"])("refuses an %s account made in another connector service", async (state) => {
+      const { f, id } = await unclear(true);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET state=? WHERE id=?").run(state, id);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET provider_connection_id='cmp_fixture' WHERE id=?").run(id);
+      const refused = await disconnect(f, id);
+      expect([refused.response.status, refused.body.error, row(f, id).state]).toEqual([409, "workspace_disconnect_requires_inspection", state]);
+    });
+    it("clears a revoking row only after two minutes", async () => {
+      const { f, id } = await unclear(true);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET state='revoking',updated_at=? WHERE id=?").run(Date.now(), id);
+      expect((await disconnect(f, id)).body.error).toBe("workspace_disconnect_requires_inspection");
+      f.sqlite.prepare("UPDATE workspace_app_connections SET updated_at=? WHERE id=?").run(Date.now() - 121_000, id);
+      expect((await disconnect(f, id)).body.connection).toMatchObject({ state: "revoked" });
+    });
+    it("refuses a member", async () => {
+      const { f, id } = await unclear(true);
+      actor.email = MEMBER;
+      expect((await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: row(f, id).version })).response.status).toBe(403);
+      expect(row(f, id).state).toBe("unknown");
+    });
+    it("clears a first connect that failed", async () => {
+      const f = await fixture();
+      vi.spyOn(getIntegrationProvider(f.env), "beginConnect").mockResolvedValueOnce({ ok: false, provider: "openconnector" });
+      expect((await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" })).response.status).toBe(503);
+      const { id } = f.sqlite.prepare("SELECT id FROM workspace_app_connections WHERE state='unknown'").get() as { id: string };
+      expect((await disconnect(f, id)).body.connection).toMatchObject({ state: "revoked" });
+      await f.connect();
+    });
+    it.each([[true, 200, "revoked"], [false, 503, "unknown"]] as const)("settles a never-active row in one call when nothing remains: %s", async (gone, status, state) => {
+      const f = await fixture();
+      const created = await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" });
+      const { id } = created.body.connection as { id: string }, provider = getIntegrationProvider(f.env);
+      vi.spyOn(provider, "disconnect").mockRejectedValue(pendingRevocation());
+      vi.spyOn(provider, "listConnections").mockResolvedValue(gone ? [] : [{ id: "ocg_left", providerKey: "github", provider: "openconnector" }]);
+      f.sqlite.prepare("UPDATE workspace_app_connections SET pending_expires_at=1 WHERE id=?").run(id);
+      expect((await disconnect(f, id)).response.status).toBe(status);
+      expect(row(f, id).state).toBe(state);
+    });
+  });
+
+  it("keeps an open OpenConnector sign-in unclear until its link expires", async () => {
+    const f = await fixture(), created = await f.call("/connect", "POST", { providerKey: "github", audienceConsent: "workspace-members" });
+    const { id, version } = created.body.connection as { id: string; version: number };
+    vi.spyOn(getIntegrationProvider(f.env), "disconnect").mockRejectedValue(new ConnectorProviderError("Not found."));
+    const first = await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version });
+    expect(first.body.connection).toMatchObject({ state: "unknown" });
+    const again = await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version + 2 });
+    expect([again.response.status, again.body.error]).toEqual([503, "workspace_disconnect_check_failed"]);
+    f.sqlite.prepare("UPDATE workspace_app_connections SET pending_expires_at=1 WHERE id=?").run(id);
+    expect((await f.call(`/connections/${id}/disconnect`, "POST", { expectedVersion: version + 2 })).body.connection).toMatchObject({ state: "revoked" });
+  });
+
+  it("tells a member that an app is connected only when the shared account is active", async () => {
+    const f = await fixture(), { connection } = await f.connect();
+    f.sqlite.prepare("UPDATE workspace_app_connections SET state='pending' WHERE id=?").run(connection.id);
+    actor.email = MEMBER;
+    expect(((await f.call("/catalog")).body.items as Array<{ isConnected: boolean }>)[0]!.isConnected).toBe(false);
   });
 
   it("keeps append-only migration compatibility and requires fresh consent and grants after disconnect", async () => {
@@ -451,6 +569,33 @@ describe("workspace-shared connections with real route/SQLite and fixture siblin
     const catalog = await f.call("/catalog");
     expect(catalog.response.status).toBe(503);
     expect(catalog.body).toEqual({ error: "workspace_integrations_unavailable" });
+  });
+
+  it("lets a member browse the catalog without account ids", async () => {
+    const f = await fixture(); await f.connect();
+    const read = async (email: string) => {
+      actor.email = email;
+      const { response, body } = await f.call("/catalog");
+      expect(response.status).toBe(200);
+      const items = body.items as Array<Record<string, unknown>>, featured = body.featured as Array<Record<string, unknown>>;
+      return [items[0]!, featured.find((item) => item.id === "github")!];
+    };
+    for (const item of await read(MEMBER)) { expect(item.isConnected).toBe(true); expect(item).not.toHaveProperty("connectionId"); }
+    for (const item of await read(ADMIN)) expect(item.connectionId).toMatch(/^ocg_/);
+  });
+
+  it("passes a valid category to the provider and rejects others", async () => {
+    const f = await fixture(), listed = vi.spyOn(getIntegrationProvider(f.env), "listCatalog");
+    const personal = (category: string) => handleIntegrationProviderRoutes(new Request(`https://shiba.test/api/integrations/provider/catalog?category=${encodeURIComponent(category)}`), f.env);
+    expect((await f.call(`/catalog?category=${encodeURIComponent("sales & crm")}`)).response.status).toBe(200);
+    expect((await personal("sales & crm"))!.status).toBe(200);
+    expect(listed.mock.calls.map(([query]) => query.category)).toEqual(["sales & crm", "sales & crm"]);
+    for (const category of ["<b>", "a".repeat(81)]) {
+      const shared = await f.call(`/catalog?category=${encodeURIComponent(category)}`), own = await personal(category);
+      expect([shared.response.status, shared.body]).toEqual([400, { error: "invalid_category" }]);
+      expect([own!.status, await own!.json()]).toEqual([400, expect.objectContaining({ code: "invalid_category" })]);
+    }
+    expect(listed).toHaveBeenCalledTimes(2);
   });
 
   it("merges live provider rows into featured entries when bound", async () => {

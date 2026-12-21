@@ -4,12 +4,13 @@ import type { Env } from "./env.js";
 import { resolveOrgForApiRequest } from "./org-request-auth.js";
 import { rejectCrossOriginMutation } from "./dashboard-mutation.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
-import { isConnectorSetupError, connectorProviderGate, parseReadiness } from "./integrations-provider-routes.js";
-import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog } from "@shiba/shared";
+import { isConnectorSetupError, connectorProviderGate, parseCatalogCategory, parseReadiness } from "./integrations-provider-routes.js";
+import { mergeFeaturedWithLive, parseIntegrationCollection, setupRequiredCatalog, workspaceAppRequestCreateSchema, workspaceAppRequestDecisionSchema } from "@shiba/shared";
 import {
-  WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
+  WorkspaceIntegrationError, activeWorkspaceAppKeys, assertWorkspaceMemberCurrent, connectionDto, createWorkspaceConnection,
   disconnectWorkspaceConnection, listWorkspaceConnections, reconcileWorkspaceConnection, revokeWorkspaceGrant, saveWorkspaceGrant, testWorkspaceConnection, workspaceEmployeeGrants, workspaceGrantDirectory,
 } from "./workspace-integrations-store.js";
+import { closeAppRequestsForConnection, createWorkspaceAppRequest, decideWorkspaceAppRequest, listWorkspaceAppRequests, withdrawWorkspaceAppRequest } from "./workspace-app-requests-store.js";
 import { decideWorkspaceAction, discoverWorkspaceActions, executeWorkspaceAction, listWorkspaceApprovals, requestWorkspaceAction } from "./workspace-integration-actions.js";
 import { resolveWorkspaceNativeMember, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { membersCanShareInWorkspace } from "./governance/governance-store.js";
@@ -99,16 +100,32 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     if (readiness === null) return json({ error: "invalid_readiness" }, 400);
     const collection = parseIntegrationCollection(url.searchParams.get("collection"));
     if (collection === null) return json({ error: "invalid_collection" }, 400);
-    await assertWorkspaceMemberCurrent(env, member, true);
+    const category = parseCatalogCategory(url.searchParams.get("category"));
+    if (category === null) return json({ error: "invalid_category" }, 400);
+    await assertWorkspaceMemberCurrent(env, member);
     const setup = (query: string) => json({ ...setupRequiredCatalog(query, collection?.serviceIds, getIntegrationProvider(env).id), workspaceId: member.workspaceId });
     const provider = getIntegrationProvider(env);
     if (!provider.capabilities.configured) return setup(url.searchParams.get("query") ?? "");
     let result: Awaited<ReturnType<typeof provider.listCatalog>>;
-    try { result = await provider.listCatalog({ userId: member.userId, workspaceId: member.workspaceId, ...(readiness ? { readiness } : {}), ...(collection ? { services: collection.serviceIds } : {}),
+    try { result = await provider.listCatalog({ userId: member.userId, workspaceId: member.workspaceId, ...(readiness ? { readiness } : {}), ...(collection ? { services: collection.serviceIds } : {}), ...(category ? { category } : {}),
       query: (url.searchParams.get("query") ?? "").slice(0, 200), limit: Math.max(1, Math.min(50, Number(url.searchParams.get("limit")) || 20)), cursor: url.searchParams.get("cursor") ?? undefined });
     } catch (error) { if (isConnectorSetupError(error)) return setup(url.searchParams.get("query") ?? ""); throw error; }
-    await assertWorkspaceMemberCurrent(env, member, true);
-    return json({ ok: true, workspaceId: member.workspaceId, provider: provider.id, configured: true, featured: mergeFeaturedWithLive(result.items), ...result });
+    await assertWorkspaceMemberCurrent(env, member);
+    // Members can browse and see what their team really shares, but not which account.
+    const shared = member.role === "member" ? await activeWorkspaceAppKeys(env, member) : null;
+    const items = shared ? result.items.map(({ connectionId: _hidden, ...item }) => ({ ...item, isConnected: shared.has(item.providerKey.toLowerCase()) })) : result.items;
+    return json({ ok: true, workspaceId: member.workspaceId, provider: provider.id, configured: true, featured: mergeFeaturedWithLive(items), ...result, items });
+  }
+  if (suffix === "/requests" && request.method === "GET") return json(await listWorkspaceAppRequests(env, member));
+  if (suffix === "/requests" && request.method === "POST") {
+    const result = await createWorkspaceAppRequest(env, member, await parse(request, workspaceAppRequestCreateSchema));
+    return json(result.body, result.created ? 201 : 200);
+  }
+  const appRequest = /^\/requests\/(war_[a-f0-9]{32})\/(withdraw|decision)$/.exec(suffix);
+  if (appRequest && request.method === "POST") {
+    if (appRequest[2] === "decision") return json(await decideWorkspaceAppRequest(env, member, appRequest[1]!, await parse(request, workspaceAppRequestDecisionSchema)));
+    await parse(request, z.object({}).strict());
+    return json(await withdrawWorkspaceAppRequest(env, member, appRequest[1]!));
   }
   if (suffix === "/connect" && request.method === "POST") {
     if (member.role === "member" && !await membersCanShareInWorkspace(env, member.workspaceId)) throw new WorkspaceIntegrationError("workspace_sharing_restricted", 403);
@@ -131,6 +148,7 @@ async function dispatch(request: Request, env: Env, member: WorkspaceNativeMembe
     if (operation === "reconcile" && request.method === "POST") {
       const input = await parse(request, reconcile);
       const row = await reconcileWorkspaceConnection(env, member, connectionId, input.expectedVersion, input.pendingId, input.authorizationFingerprint);
+      await closeAppRequestsForConnection(env, member, row);
       return json({ ok: true, workspaceId: member.workspaceId, connection: await connectionDto(env, row, true) });
     }
     if (operation === "disconnect" && request.method === "POST") {
