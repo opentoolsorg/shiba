@@ -117,6 +117,57 @@ describe("ChatMessageComposer", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
   });
 
+  it("accepts files from the hidden picker and renders removable attachment chips", () => {
+    const onAttachFiles = vi.fn();
+    const onRemoveAttachment = vi.fn();
+    const view = render(
+      <ChatMessageComposer
+        value="Read this brief"
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onStop={vi.fn()}
+        onRetry={vi.fn()}
+        busy={false}
+        streaming={false}
+        failed={false}
+        onAttachFiles={onAttachFiles}
+        attachments={[{ name: "brief.pdf", sha256: "abc123", size: 2048 }]}
+        onRemoveAttachment={onRemoveAttachment}
+      />,
+    );
+    const file = new File(["brief"], "brief.pdf", { type: "application/pdf" });
+    const input = view.container.querySelector('input[type="file"]');
+    expect(input).toBeTruthy();
+    fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+    expect(onAttachFiles).toHaveBeenCalledWith([file]);
+    expect(screen.getByRole("group", { name: "Attached files" }).textContent).toContain("brief.pdf");
+    expect(screen.getByRole("group", { name: "Attached files" }).textContent).toContain("2.0 KB");
+    fireEvent.click(screen.getByRole("button", { name: "Remove brief.pdf" }));
+    expect(onRemoveAttachment).toHaveBeenCalledWith("brief.pdf");
+  });
+
+  it("keeps send available but disabled while an attachment upload finishes", () => {
+    const onSubmit = vi.fn();
+    render(
+      <ChatMessageComposer
+        value="Read this brief"
+        onChange={vi.fn()}
+        onSubmit={onSubmit}
+        onStop={vi.fn()}
+        onRetry={vi.fn()}
+        busy={false}
+        streaming={false}
+        failed={false}
+        onAttachFiles={vi.fn()}
+        attachmentsUploading
+      />,
+    );
+    expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("group", { name: "Attached files" }).textContent).toContain("Uploading");
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", shiftKey: false });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("keeps the textbox editable while a response is streaming", () => {
     render(<ChatMessageComposer value="Draft" onChange={vi.fn()} onSubmit={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()} busy={true} streaming={true} failed={false} />);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false);

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskHistoryItem } from "./TaskHistory";
 import {
@@ -20,7 +20,7 @@ describe("WorkBoardView", () => {
     render(<WorkBoardView tasks={[]} onOpen={vi.fn()} />);
     expect(screen.getByRole("region", { name: "Work board" })).toBeDefined();
     for (const label of ["Backlog", "Todo", "In progress", "In review", "Done"]) {
-      const column = screen.getByRole("region", { name: label });
+      const column = screen.getByRole("region", { name: `${label}, 0 tasks` });
       expect(within(column).getByRole("heading").textContent).toBe(`${label}0`);
       expect(within(column).getByText("Nothing here")).toBeDefined();
     }
@@ -41,7 +41,7 @@ describe("WorkBoardView", () => {
     expect(text("backlog")).toContain("Triage later");
     expect(text("todo")).toContain("Setup database");
     expect(text("in_review")).toContain("Connection timed out");
-    expect(screen.getByRole("region", { name: "Todo" }).querySelector("h3")?.textContent).toBe(
+    expect(screen.getByRole("region", { name: "Todo, 1 tasks" }).querySelector("h3")?.textContent).toBe(
       "Todo1",
     );
     expect(text("in_progress")).toContain("Build chat UI");
@@ -98,7 +98,7 @@ describe("WorkBoardView", () => {
     const onMove = vi.fn();
     render(
       <WorkBoardView
-        tasks={[{ id: "t1", title: "Drag me", status: "queued" }]}
+        tasks={[{ id: "t1", title: "Drag me", status: "todo" }]}
         onOpen={vi.fn()}
         onMove={onMove}
       />,
@@ -121,7 +121,7 @@ describe("WorkBoardView", () => {
     const onMove = vi.fn();
     render(
       <WorkBoardView
-        tasks={[{ id: "t1", title: "Stay", status: "queued" }]}
+        tasks={[{ id: "t1", title: "Stay", status: "todo" }]}
         onOpen={vi.fn()}
         onMove={onMove}
       />,
@@ -131,20 +131,17 @@ describe("WorkBoardView", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("offers a keyboard status menu that moves the task", () => {
+  it("offers a keyboard status menu that moves the task", async () => {
     const onMove = vi.fn();
     render(
       <WorkBoardView
-        tasks={[{ id: "t1", title: "Keyboard task", status: "queued" }]}
+        tasks={[{ id: "t1", title: "Keyboard task", status: "todo" }]}
         onOpen={vi.fn()}
         onMove={onMove}
       />,
     );
-    const menu = screen.getByRole("combobox", {
-      name: "Status of Keyboard task",
-    }) as HTMLSelectElement;
-    expect(menu.value).toBe("todo");
-    fireEvent.change(menu, { target: { value: "in_review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Status of Keyboard task: Todo" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "In review" }));
     expect(onMove).toHaveBeenCalledWith("t1", "in-review");
   });
 
@@ -158,14 +155,131 @@ describe("WorkBoardView", () => {
       />,
     );
     expect(screen.getByTestId("board-column-in_progress").textContent).toContain("Wire task");
-    fireEvent.drop(screen.getByTestId("board-column-in_progress"), {
-      dataTransfer: { getData: () => "w1" },
-    });
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      setData: (key: string, value: string) => store.set(key, value),
+      getData: (key: string) => store.get(key) ?? "",
+      effectAllowed: "",
+    };
+    const card = screen.getByTestId("board-card-w1");
+    fireEvent.dragStart(card, { dataTransfer });
+    fireEvent.drop(screen.getByTestId("board-column-in_progress"), { dataTransfer });
     expect(onMove).not.toHaveBeenCalled();
-    fireEvent.drop(screen.getByTestId("board-column-backlog"), {
-      dataTransfer: { getData: () => "w1" },
-    });
+    fireEvent.dragStart(card, { dataTransfer });
+    fireEvent.drop(screen.getByTestId("board-column-backlog"), { dataTransfer });
     expect(onMove).toHaveBeenCalledWith("w1", "backlog");
+  });
+
+  it("orders cards by persistent rank inside a column", () => {
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "later", title: "Later", status: "todo", rank: 2048 },
+          { id: "first", title: "First", status: "todo", rank: 1024 },
+        ]}
+        onOpen={vi.fn()}
+      />,
+    );
+    const text = screen.getByTestId("board-column-todo").textContent ?? "";
+    expect(text.indexOf("First")).toBeLessThan(text.indexOf("Later"));
+  });
+
+  it("sends positional neighbours for Alt-arrow keyboard moves", () => {
+    const onMove = vi.fn();
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "first", title: "First", status: "todo", rank: 1024 },
+          { id: "second", title: "Second", status: "todo", rank: 2048 },
+        ]}
+        onOpen={vi.fn()}
+        onMove={onMove}
+      />,
+    );
+    fireEvent.keyDown(screen.getByTestId("board-card-first"), { key: "ArrowDown", altKey: true });
+    expect(onMove).toHaveBeenCalledWith("first", "todo", { afterId: "second", beforeId: null });
+  });
+
+  it("ignores handoff cards as positional neighbours and keeps them read-only", () => {
+    const onMove = vi.fn();
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "first", title: "First", status: "todo", rank: 1024 },
+          { id: "handoff", title: "Room handoff", status: "queued", createdAt: 1500 },
+          { id: "second", title: "Second", status: "todo", rank: 2048 },
+        ]}
+        onOpen={vi.fn()}
+        onMove={onMove}
+      />,
+    );
+
+    expect(screen.getByTestId("board-card-handoff").getAttribute("draggable")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Status of Room handoff: Todo" })).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("board-card-first"), { key: "ArrowDown", altKey: true });
+    expect(onMove).toHaveBeenCalledWith("first", "todo", { afterId: "second", beforeId: null });
+  });
+
+  it("ignores cancelled cards as positional neighbours in Done", () => {
+    const onMove = vi.fn();
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "first", title: "First", status: "done", rank: 1024 },
+          { id: "cancelled", title: "Cancelled", status: "cancelled", rank: 1500 },
+          { id: "second", title: "Second", status: "done", rank: 2048 },
+        ]}
+        onOpen={vi.fn()}
+        onMove={onMove}
+      />,
+    );
+
+    expect(screen.getByTestId("board-card-cancelled").getAttribute("draggable")).toBe("false");
+    fireEvent.keyDown(screen.getByTestId("board-card-first"), { key: "ArrowDown", altKey: true });
+    expect(onMove).toHaveBeenCalledWith("first", "done", { afterId: "second", beforeId: null });
+  });
+
+  it("shows Proposed only when it has tasks and keeps people from moving other work into it", () => {
+    const onMove = vi.fn();
+    const { rerender } = render(
+      <WorkBoardView tasks={[{ id: "normal", title: "Normal", status: "backlog" }]} onOpen={vi.fn()} onMove={onMove} />,
+    );
+    expect(screen.queryByTestId("board-column-proposed")).toBeNull();
+
+    rerender(
+      <WorkBoardView
+        tasks={[
+          { id: "normal", title: "Normal", status: "backlog" },
+          { id: "idea", title: "Agent idea", status: "proposed" },
+        ]}
+        onOpen={vi.fn()}
+        onMove={onMove}
+      />,
+    );
+    expect(screen.getByTestId("board-column-proposed").textContent).toContain("Agent idea");
+    fireEvent.keyDown(screen.getByTestId("board-card-normal"), { key: "ArrowLeft", altKey: true });
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId("board-card-idea"), { key: "ArrowRight", altKey: true });
+    expect(onMove).toHaveBeenCalledWith("idea", "backlog", { afterId: null, beforeId: "normal" });
+  });
+
+  it("omits Proposed from the status menu except on an existing proposal", async () => {
+    render(
+      <WorkBoardView
+        tasks={[
+          { id: "normal", title: "Normal", status: "todo" },
+          { id: "idea", title: "Agent idea", status: "proposed" },
+        ]}
+        onOpen={vi.fn()}
+        onMove={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Status of Normal: Todo" }));
+    expect(screen.queryByRole("menuitemradio", { name: "Proposed" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Status of Agent idea: Proposed" }));
+    expect(screen.getByRole("menuitemradio", { name: "Proposed" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
   });
 
   it("is read-only without onMove", () => {
@@ -219,6 +333,7 @@ describe("WorkBoardView", () => {
 describe("toWireStatus", () => {
   it("maps every column id to its hyphenated wire status and back", () => {
     const pairs = [
+      ["proposed", "proposed"],
       ["backlog", "backlog"],
       ["todo", "todo"],
       ["in_progress", "in-progress"],
@@ -235,6 +350,7 @@ describe("toWireStatus", () => {
 
 describe("boardColumn", () => {
   it("maps run and planning statuses onto the five columns", () => {
+    expect(boardColumn("proposed")).toBe("proposed");
     expect(boardColumn("backlog")).toBe("backlog");
     expect(boardColumn("unknown")).toBe("backlog");
     expect(boardColumn("pending")).toBe("todo");
@@ -321,7 +437,7 @@ describe("normalizeBoardTask", () => {
     });
   });
 
-  it("refuses a drop on Done and omits Done from the status menu when the task cannot be completed", () => {
+  it("refuses a drop on Done and omits Done from the status menu when the task cannot be completed", async () => {
     const onMove = vi.fn();
     render(
       <WorkBoardView
@@ -343,12 +459,18 @@ describe("normalizeBoardTask", () => {
     fireEvent.dragStart(screen.getByTestId("board-card-locked"), { dataTransfer });
     fireEvent.drop(screen.getByTestId("board-column-done"), { dataTransfer });
     expect(onMove).not.toHaveBeenCalled();
+    fireEvent.dragStart(screen.getByTestId("board-card-locked"), { dataTransfer });
     fireEvent.drop(screen.getByTestId("board-column-todo"), { dataTransfer });
     expect(onMove).toHaveBeenCalledWith("locked", "todo");
-    const options = (name: string) =>
-      Array.from((screen.getByRole("combobox", { name }) as HTMLSelectElement).options).map((o) => o.value);
-    expect(options("Status of Locked task")).not.toContain("done");
-    expect(options("Status of Free task")).toContain("done");
-    expect(options("Status of Finished locked")).toContain("done");
+    const menuHasDone = async (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      const present = screen.queryByRole("menuitemradio", { name: "Done" }) !== null;
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      return present;
+    };
+    expect(await menuHasDone("Status of Locked task: In progress")).toBe(false);
+    expect(await menuHasDone("Status of Free task: In progress")).toBe(true);
+    expect(await menuHasDone("Status of Finished locked: Done")).toBe(true);
   });
 });

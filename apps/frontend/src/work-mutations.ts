@@ -9,26 +9,54 @@ import { useTeamWorkItems } from "./team-work-client";
 import type { TeamWorkItem } from "./team-work-items";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "./team-workspaces-client";
 
-export type WorkTaskPatch = { reviewerId?: TeamWorkItem["reviewerId"] | null } & Partial<
+type ClearableWorkField = "startDate" | "endDate" | "parentId" | "objective";
+type ClearableWorkPatch = { [K in ClearableWorkField]?: TeamWorkItem[K] | null };
+export type WorkTaskPatch = { reviewerId?: TeamWorkItem["reviewerId"] | null; ownerId?: TeamWorkItem["ownerId"] | null } & ClearableWorkPatch & Partial<
   Pick<
     TeamWorkItem,
     | "title"
     | "status"
-    | "ownerId"
     | "priority"
-    | "startDate"
-    | "endDate"
-    | "parentId"
     | "blocked"
-    | "objective"
     | "waitingOn"
     | "context"
     | "doneWhen"
   >
->;
+> & { afterId?: string | null; beforeId?: string | null };
 
-function applyTaskPatch(task: TeamWorkItem, { reviewerId, ...patch }: WorkTaskPatch): TeamWorkItem {
-  return { ...task, ...patch, reviewerId: reviewerId === undefined ? task.reviewerId : reviewerId ?? undefined };
+function applyTaskPatch(task: TeamWorkItem, { reviewerId, ownerId, startDate, endDate, parentId, objective, afterId: _afterId, beforeId: _beforeId, ...patch }: WorkTaskPatch): TeamWorkItem {
+  return {
+    ...task,
+    ...patch,
+    reviewerId: reviewerId === undefined ? task.reviewerId : reviewerId ?? undefined,
+    ownerId: ownerId === undefined ? task.ownerId : ownerId ?? undefined,
+    startDate: startDate === undefined ? task.startDate : startDate ?? undefined,
+    endDate: endDate === undefined ? task.endDate : endDate ?? undefined,
+    parentId: parentId === undefined ? task.parentId : parentId ?? undefined,
+    objective: objective === undefined ? task.objective : objective ?? undefined,
+  };
+}
+
+
+const MOVE_RANK_STEP = 1024;
+const orderValue = (task: TeamWorkItem) => task.rank ?? task.createdAt ?? task.updatedAt ?? 0;
+
+/** Mirrors the server's neighbour calculation closely enough to keep a dragged card in place while the write is in flight. */
+function optimisticMoveRank(tasks: readonly TeamWorkItem[], id: string, patch: WorkTaskPatch, current: TeamWorkItem): number | undefined {
+  const targetStatus = patch.status ?? current.status;
+  const moveRequested = patch.afterId !== undefined || patch.beforeId !== undefined;
+  const statusChanged = patch.status !== undefined && patch.status !== current.status;
+  if (!moveRequested && !statusChanged) return undefined;
+  const column = tasks
+    .filter((task) => task.id !== id && task.status === targetStatus)
+    .sort((a, b) => orderValue(a) - orderValue(b) || a.id.localeCompare(b.id));
+  if (!moveRequested) return (column.at(-1) ? orderValue(column.at(-1)!) : 0) + MOVE_RANK_STEP;
+  const after = patch.afterId ? column.find((task) => task.id === patch.afterId) : undefined;
+  const before = patch.beforeId ? column.find((task) => task.id === patch.beforeId) : undefined;
+  if (!after && !before) return (column.at(-1) ? orderValue(column.at(-1)!) : 0) + MOVE_RANK_STEP;
+  if (after && !before) return orderValue(after) + MOVE_RANK_STEP;
+  if (!after && before) return orderValue(before) - MOVE_RANK_STEP;
+  return orderValue(after!) + (orderValue(before!) - orderValue(after!)) / 2;
 }
 
 const base = (workspaceId: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/work`;
@@ -46,8 +74,8 @@ const send = async (workspaceId: string, path: string, method: string, body: unk
 };
 export const createTaskRequest = (ws: string, title: string, patch: WorkTaskPatch = {}) =>
   send(ws, "", "POST", { title, ...patch });
-export const updateTaskRequest = (ws: string, id: string, patch: WorkTaskPatch) =>
-  send(ws, `/${encodeURIComponent(id)}`, "PATCH", { patch });
+export const updateTaskRequest = (ws: string, id: string, patch: WorkTaskPatch, expectedVersion?: number) =>
+  send(ws, `/${encodeURIComponent(id)}`, "PATCH", { patch, ...(expectedVersion === undefined ? {} : { expectedVersion }) });
 export const archiveTaskRequest = (ws: string, id: string) =>
   send(ws, `/${encodeURIComponent(id)}/archive`, "POST", {});
 export type TaskReviewDecision = { decision: "approve" } | { decision: "send-back"; reason: string };
@@ -156,8 +184,9 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
         title,
         assigneeKind: patch.ownerId?.startsWith("agent:") ? "agent" : "human",
         assigneeActorId: patch.ownerId ?? undefined,
-        status: "queued",
+        status: patch.status ?? "todo",
         updatedAt: Date.now(),
+        createdAt: Date.now(),
       }, patch);
       const task = await run(id, draft, () => createTaskRequest(workspaceId, title, patch));
       if (task) {
@@ -169,11 +198,15 @@ export function useWorkTasks(actorId: string | null, workspaceId: string, enable
     [workspaceId, run, put],
   );
   const update = useCallback(
-    (id: string, patch: WorkTaskPatch) =>
+    (id: string, patch: WorkTaskPatch, expectedVersion?: number) =>
       run(
         id,
-        (t) => applyTaskPatch(t, patch),
-        () => updateTaskRequest(workspaceId, id, patch),
+        (t) => {
+          const updated = applyTaskPatch(t, patch);
+          const rank = optimisticMoveRank(mergedRef.current, id, patch, t);
+          return rank === undefined ? updated : { ...updated, rank };
+        },
+        () => updateTaskRequest(workspaceId, id, patch, expectedVersion),
       ),
     [workspaceId, run],
   );

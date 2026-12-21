@@ -23,11 +23,15 @@ test('every industry detail page has a Rerun-style playbook with real local inte
   }
 });
 
-test('homepage hero is centered and flows directly into the interactive dashboard preview', () => {
+test('homepage leads with outcomes and gives visitors a path to the sample work', () => {
   const page = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-  assert.equal(page.includes('hero-illustration'), false);
-  assert.ok(page.indexOf('class="hero-copy"') < page.indexOf('<ThemedScreenshot />'));
-  assert.match(page, /data-surface-tab="dashboard"|ThemedScreenshot/);
+  const examples = readFileSync(new URL('../src/components/landing/WorkExamples.astro', import.meta.url), 'utf8');
+  assert.match(page, /href="#work-examples"/);
+  assert.ok(page.indexOf('<WorkExamples />') < page.indexOf('<EmployeeCast />'));
+  assert.ok(page.indexOf('<WorkExamples />') < page.indexOf('<ThemedScreenshot />'));
+  assert.match(examples, /type="radio" name="shiba-home-example"/);
+  assert.match(examples, /No Shopify connection or store changes/);
+  assert.match(examples, /@supports selector\(:has\(\*\)\)/);
 });
 
 test('playbook integration names and captions remain available to screen readers', () => {

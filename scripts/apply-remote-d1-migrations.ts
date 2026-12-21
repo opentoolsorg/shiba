@@ -117,7 +117,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const database =
       process.argv.find((arg) => arg.startsWith("--database="))?.slice(11) ?? "shiba-audit";
-    const result = applyRemoteD1Migrations({ database });
+    const config =
+      process.argv.find((arg) => arg.startsWith("--config="))?.slice(9) ?? "apps/backend/wrangler.jsonc";
+    const result = applyRemoteD1Migrations({ database, config });
     console.log(`D1 migrations applied to ${result.database}`);
   } catch (error) {
     console.error(`  ✗ ${(error as Error).message}`);
