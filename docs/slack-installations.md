@@ -52,8 +52,10 @@ the original workspace, native UUID, pending intent ID and purpose. The intent
 also pins native membership revision, scopes, callback/client/app configuration,
 stable request UUID and a ten-minute deadline. A duplicate begin request cannot
 recover its state or mint a renewed OAuth launch. At most three starts per
-owner per ten minutes, 128 live pending exchanges and 16 stored installations
-are admitted. Expired pending verifiers are cleared without renewing consent.
+owner per ten minutes and 128 live pending exchanges are admitted. Each Shiba
+workspace can store 16 installations, revoked ones included. There is no limit
+on how many workspaces connect. Expired pending verifiers are cleared without
+renewing consent.
 
 Callback requires the original native owner session and exact current
 provenance before claiming state. A fixed Slack token endpoint exchanges the
