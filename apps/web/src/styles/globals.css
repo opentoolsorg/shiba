@@ -104,8 +104,6 @@
 	   and the docs bar (57px). Sticky rails and scroll margins read these. */
 	--nb-site-height: 76px;
 	--nb-header-height: calc(var(--nb-site-height) + 57px);
-	/* Used only by the API reference (registry: api-layout); harmless elsewhere. */
-	--nb-code-rail-width: 34rem;
 
 	/* Shared Shiba typography: Geist, Geist Mono, Geist. */
 	--nb-font-sans:
@@ -296,8 +294,8 @@ body {
 /* ---- Shiki code-block styling + copy button ---- */
 
 /* A code block is one dark surface in both themes, so its bar, badge, button
-   and text read the names below. The API code rail keeps the page's colours. */
-:is(.nb-code-figure, pre.astro-code):not([data-nb-api-coderail] *) {
+   and text read the names below. So does the panel of samples on an API page. */
+:is(.nb-code-figure, pre.astro-code, [data-nb-api-coderail]) {
 	--nb-card: var(--nb-code-bg);
 	--nb-foreground: var(--nb-code-fg);
 	--nb-border: color-mix(in srgb, var(--nb-code-fg) 14%, transparent);
@@ -330,14 +328,8 @@ pre.astro-code > code {
 }
 
 /* Classed Shiki tokens set --shiki-light/--shiki-dark once in _nimbus/shiki.css. */
-[data-nb-api-coderail] pre.astro-code span {
-	color: var(--shiki-light, inherit);
-}
-[data-mode="dark"] [data-nb-api-coderail] pre.astro-code span {
-	color: var(--shiki-dark, inherit);
-}
 /* A step toward the text colour, so comments read at 4.5:1 too. */
-pre.astro-code:not([data-nb-api-coderail] *) span {
+pre.astro-code span {
 	color: color-mix(in srgb, var(--shiki-dark, currentColor) 82%, var(--nb-code-fg));
 }
 

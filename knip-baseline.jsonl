@@ -85,8 +85,6 @@
 ["files","apps/backend/src/sandbox/interface.ts","apps/backend/src/sandbox/interface.ts"]
 ["files","apps/frontend/src/components/AskUserCard.tsx","apps/frontend/src/components/AskUserCard.tsx"]
 ["files","apps/web/src/components/ApiEndpoint.astro","apps/web/src/components/ApiEndpoint.astro"]
-["files","apps/web/src/components/ui/code/Code.astro","apps/web/src/components/ui/code/Code.astro"]
-["files","apps/web/src/components/ui/code/index.ts","apps/web/src/components/ui/code/index.ts"]
 ["files","apps/web/src/components/ui/collapsible/Collapsible.astro","apps/web/src/components/ui/collapsible/Collapsible.astro"]
 ["files","apps/web/src/components/ui/collapsible/CollapsibleContent.astro","apps/web/src/components/ui/collapsible/CollapsibleContent.astro"]
 ["files","apps/web/src/components/ui/collapsible/CollapsibleTrigger.astro","apps/web/src/components/ui/collapsible/CollapsibleTrigger.astro"]

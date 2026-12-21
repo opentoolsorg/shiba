@@ -1,0 +1,39 @@
+/* The generated API pages. Colours come from site-tokens.css. */
+.api-cols { flex: 1; min-width: 0; padding-block: 1.75rem 3rem; }
+.api-cols h1 { font-size: var(--nb-h1-size); line-height: var(--nb-h1-leading); font-weight: var(--nb-h1-weight); letter-spacing: var(--nb-h1-tracking); text-wrap: balance; overflow-wrap: anywhere; }
+.api-text { color: var(--muted); font-size: 1.05rem; line-height: 1.6; overflow-wrap: anywhere; }
+.api-rail { margin-top: 2.6rem; }
+.api-next { margin-top: 2.6rem; }
+
+@media (min-width: 48rem) { .api-cols { padding: 2.25rem 0 3rem 2rem; } }
+@media (min-width: 76rem) {
+	.api-cols { padding-left: 2.4rem; }
+	.api-cols--rail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 2.2rem; align-items: start; }
+	.api-cols--rail > :is(.api-main, .api-next) { grid-column: 1; }
+	.api-rail { grid-area: 1 / 2 / span 2; position: sticky; top: calc(var(--nb-header-height) + 1.5rem); margin: 0; max-height: calc(100vh - var(--nb-header-height) - 3rem); overflow-y: auto; border-radius: 18px; }
+}
+
+/* HTML made from the Markdown of the OpenAPI file. */
+.nb-md > :first-child { margin-top: 0; }
+.nb-md > :last-child { margin-bottom: 0; }
+.nb-md p { margin: .6rem 0 0; }
+.nb-md a { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+.nb-md :is(ul, ol) { margin: .5rem 0 0; padding-inline-start: 1.25em; }
+.nb-md ul { list-style: disc; }
+.nb-md ol { list-style: decimal; }
+.nb-md code { padding: .1em .35em; border-radius: 6px; background: var(--panel); color: var(--ink); font-family: var(--mono); font-size: .9em; }
+.nb-md pre { margin: .6rem 0 0; overflow-x: auto; }
+
+/* The sidebar: a filter, then plain group names. */
+[data-nb-api-tree] input { min-height: 44px; padding-inline: 1.1rem; border-radius: 99px; font-size: 1rem; }
+[data-nb-api-tree] kbd { inset-inline-end: .8rem; }
+[data-nb-api-nav] > ul > li > a:not([aria-current]), [data-nb-api-nav] > ul > li > details > summary { color: var(--ink); }
+[data-nb-api-nav] i[data-m] { align-self: start; margin-top: .1rem; }
+[data-nb-api-nav]:not(:has(li > a:not([data-nb-sidebar-hidden])))::after { content: "No operation has that name."; display: block; padding: .4rem .7rem; color: var(--muted); font-size: .95rem; }
+
+/* What needs script steps aside when there is none. */
+@media (scripting: none) {
+	.dlist, [data-nb-api-tree] [data-slot="sidebar-filter"], .fl-toggle, .fl-count { display: none; }
+	.api-cols .fl-expand-trigger { display: list-item; padding-block: .3rem; color: var(--link); cursor: pointer; }
+	.fl-expand-trigger::after { content: "Fields inside"; }
+}
