@@ -732,6 +732,8 @@ export interface Env {
   FILES?: R2Bucket;
   /** Workspace-scoped live update fan-out (hibernatable WebSockets). */
   WorkspaceEvents?: DurableObjectNamespace;
+  /** One private query copy per uploaded CSV version, for Employees → Jobs → Ask a file. */
+  DataTable?: DurableObjectNamespace;
   AUTH_RATE_LIMIT?: RateLimit;
   UPLOAD_RATE_LIMIT?: RateLimit;
   /** Optional per-connection limit on live "Test connection" probes; absent falls back to an in-isolate cooldown. */

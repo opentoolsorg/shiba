@@ -1,4 +1,4 @@
-import type { AgentJob, AgentJobSummary, CallFollowupInput } from "@shiba/shared";
+import type { AgentJob, AgentJobSummary, CallFollowupInput, DataQuestionInput, KnowledgeFile } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** A failed job still has a row, so the list can show it with its reason. */
@@ -34,7 +34,22 @@ export async function removeJob(workspaceId: string | null, id: string): Promise
   await jobRequest(`/api/jobs/${id}`, workspaceId, { method: "DELETE" });
 }
 
-export async function startCallFollowup(workspaceId: string | null, input: CallFollowupInput): Promise<AgentJob> {
-  const body = JSON.stringify(input);
-  return (await jobRequest<{ job: AgentJob }>("/api/jobs/call-followup", workspaceId, { method: "POST", body })).job;
+async function startJob(path: string, workspaceId: string | null, input: unknown): Promise<AgentJob> {
+  return (await jobRequest<{ job: AgentJob }>(path, workspaceId, { method: "POST", body: JSON.stringify(input) })).job;
+}
+
+export const startCallFollowup = (workspaceId: string | null, input: CallFollowupInput): Promise<AgentJob> =>
+  startJob("/api/jobs/call-followup", workspaceId, input);
+
+export const startDataQuestion = (workspaceId: string | null, input: DataQuestionInput): Promise<AgentJob> =>
+  startJob("/api/jobs/data-question", workspaceId, input);
+
+/** The newest CSV files this person can read: their own, then the shared ones of the workspace. */
+export async function listQuestionFiles(workspaceId: string | null): Promise<KnowledgeFile[]> {
+  const pages = await Promise.all(
+    ["personal", "workspace"].map((scope) =>
+      jobRequest<{ files: KnowledgeFile[] }>(`/api/files?${new URLSearchParams({ scope })}`, workspaceId),
+    ),
+  );
+  return pages.flatMap((page) => page.files.filter((file) => file.mime === "text/csv" || /\.csv$/i.test(file.name)));
 }

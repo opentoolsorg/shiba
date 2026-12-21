@@ -250,6 +250,7 @@
       { "name": "EmployeeRuntime", "class_name": "EmployeeRuntime" },
       { "name": "DISCORD_GATEWAY", "class_name": "DiscordGateway" },
       { "name": "BrowserSession", "class_name": "BrowserSession" },
+      { "name": "DataTable", "class_name": "DataTable" },
     ],
   },
   // Email attachment bodies >256KB go here, keyed `emailId/partId`
@@ -354,5 +355,6 @@
     "WorkspaceEvents": { "type": "durable-object", "storage": "sqlite" },
     "EmployeeRuntime": { "type": "durable-object", "storage": "sqlite" },
     "BrowserSession": { "type": "durable-object", "storage": "sqlite" },
+    "DataTable": { "type": "durable-object", "storage": "sqlite" },
   },
 }

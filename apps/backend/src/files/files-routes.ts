@@ -10,6 +10,7 @@ import { GENERATED_DOCUMENT_PREFIX } from "../tools/document-gen.js";
 import {
   archiveFile, copyFileToWorkspace, createEmptyTextFile, createFolder, FilesStoreError, getFile, listArchivedFilesPage, listFilesPage, listFolders, restoreFile, retryFileIngestion, updateFileDetails, updateTextFileContent,
 } from "./files-store.js";
+import { forgetDataTable } from "../jobs/data/data-question.js";
 import {
   completeMultipartUpload, createMultipartUploadSession, maxUploadBytes, uploadPart,
 } from "./files-uploads.js";
@@ -384,7 +385,10 @@ export async function handleFiles(request: Request, env: Env): Promise<Response 
         resourceId: file.id,
         resourceKind: "file",
       });
-      return json({ file: await archiveFile(env, fileId) });
+      const archived = await archiveFile(env, fileId);
+      // The copy also expires by itself, so a failure here must not fail the delete.
+      await forgetDataTable(env, file).catch(() => undefined);
+      return json({ file: archived });
     } catch (error) {
       if (error instanceof FilesStoreError || error instanceof KnowledgeAccessError) {
         return json({ error: error.message }, error.status);
