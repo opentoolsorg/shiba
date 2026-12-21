@@ -1,0 +1,344 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CollaborationView } from "./CollaborationView";
+import { ConfirmHost } from "./ui/ConfirmDialog";
+
+const WORKSPACE = "ws_0123456789abcdef01234567";
+const LAUNCH = "room_0123456789abcdef01234567";
+const SUPPORT = "room_abcdef0123456789abcdef01";
+const ASHA = "asha@example.test";
+const BEN = "ben@example.test";
+
+type Row = {
+  messageId: string; roomId: string; seq: number; senderUserId: string; senderActorId: string; senderKind: "human";
+  body: string; createdAt: number; threadRootId: string | null; editedAt?: number; deletedAt?: number;
+  attachments?: Array<Record<string, unknown>>;
+};
+type Listener = (event: { data?: string; code?: number }) => void;
+
+/** One browser socket. It serves both the room hook (listeners) and the workspace hook (on* handlers). */
+class TeamSocket {
+  static OPEN = 1;
+  static team: Team;
+  readyState = 0;
+  sent: string[] = [];
+  onopen?: Listener; onmessage?: Listener; onclose?: Listener; onerror?: Listener;
+  private listeners = new Map<string, Listener[]>();
+  readonly url: URL;
+  constructor(url: string | URL) {
+    this.url = new URL(String(url));
+    TeamSocket.team.accept(this);
+  }
+  addEventListener(type: string, listener: Listener) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
+  send(raw: string) { this.sent.push(raw); }
+  emit(type: "open" | "message" | "close", event: { data?: string; code?: number } = {}) {
+    this[`on${type}`]?.(event);
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+  frame(value: unknown) { if (this.readyState === 1) this.emit("message", { data: JSON.stringify(value) }); }
+  close(code = 1000) { if (this.readyState === 3) return; this.readyState = 3; this.emit("close", { code }); }
+}
+
+/**
+ * The routes and frames the room view uses, with the contract of
+ * collaboration-room-routes.ts: a write commits first, then every open room
+ * socket gets a refresh and every member's workspace socket gets the event.
+ * Asha owns the mounted browser. Ben acts from another browser.
+ */
+class Team {
+  rooms = new Map([
+    [LAUNCH, { roomId: LAUNCH, title: "Launch", visibility: "private", kind: "room", members: new Map([[ASHA, "owner"], [BEN, "member"]]) }],
+    [SUPPORT, { roomId: SUPPORT, title: "Support", visibility: "private", kind: "room", members: new Map([[ASHA, "owner"], [BEN, "member"]]) }],
+  ]);
+  messages: Row[] = [];
+  readCursor = new Map<string, number>();
+  sockets: TeamSocket[] = [];
+  online = true;
+  calls: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [];
+  /** Holds or refuses a request before the default handler runs. */
+  intercept?: (method: string, path: string) => Promise<Response> | Response | undefined;
+  private clock = 1_800_000_000_000;
+
+  install() {
+    TeamSocket.team = this;
+    vi.stubGlobal("WebSocket", TeamSocket);
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => this.handle(String(input), init)));
+  }
+  accept(socket: TeamSocket) {
+    this.sockets.push(socket);
+    queueMicrotask(() => act(() => {
+      if (!this.online) return socket.close(1006);
+      socket.readyState = 1;
+      socket.emit("open");
+    }));
+  }
+  live(kind: "realtime" | "events") { return this.sockets.filter((socket) => socket.readyState === 1 && socket.url.pathname.endsWith(kind)); }
+  presence(roomId: string, viewers: Array<{ label: string; typing?: boolean }>) {
+    for (const socket of this.live("realtime")) socket.frame({
+      type: "collaboration:presence", roomId,
+      viewers: viewers.map(({ label, typing }, index) => ({
+        viewerId: `00000000-0000-4000-8000-00000000000${index}`, label, typing: Boolean(typing), cursor: null, lastSeenAt: this.clock, status: "online", actorKind: "human",
+      })),
+    });
+  }
+  commit(user: string, roomId: string, body: string, extra: Partial<Row> = {}): Row {
+    const row: Row = {
+      messageId: `msg_${this.messages.length + 1}`, roomId, seq: this.messages.filter((item) => item.roomId === roomId).length + 1,
+      senderUserId: user, senderActorId: `human:${user}`, senderKind: "human", body, createdAt: ++this.clock, threadRootId: null, ...extra,
+    };
+    this.messages.push(row);
+    return row;
+  }
+  refreshRoom(roomId: string) {
+    for (const socket of this.live("realtime")) if (socket.url.pathname.includes(roomId)) socket.frame({ type: "collaboration:refresh", roomId });
+  }
+  event(kind: string, roomId: string, payload: unknown = {}) {
+    for (const socket of this.live("events")) socket.frame({ id: "wse", workspaceId: WORKSPACE, kind, entityId: roomId, at: this.clock, payload });
+  }
+  created(row: Row) {
+    this.event("message.created", row.roomId, { message: {
+      messageId: row.messageId, senderUserId: row.senderUserId, senderActorId: row.senderActorId, senderKind: "human",
+      body: row.body, createdAt: row.createdAt, threadRootId: row.threadRootId,
+    } });
+  }
+  /** Ben sends from his own browser. */
+  post(user: string, roomId: string, body: string, extra: Partial<Row> = {}): Row {
+    const row = this.commit(user, roomId, body, extra);
+    act(() => { this.refreshRoom(roomId); this.created(row); });
+    return row;
+  }
+  change(row: Row, patch: Partial<Row>) {
+    Object.assign(row, patch);
+    act(() => { this.refreshRoom(row.roomId); this.event("collaboration.change", row.roomId); });
+  }
+  sentBodies() { return this.calls.filter((call) => call.method === "POST" && call.path.endsWith("/messages")).map((call) => call.body?.body); }
+
+  private detail(roomId: string) {
+    const { members, ...room } = this.rooms.get(roomId)!;
+    return {
+      room, currentUserId: ASHA, handoffs: [], memory: [], olderCursor: null,
+      members: [...members].map(([userId, role]) => ({ roomId, userId, actorId: `human:${userId}`, actorKind: "human", role, status: "active", displayName: userId === ASHA ? "Asha" : "Ben" })),
+      messages: this.messages.filter((row) => row.roomId === roomId).map(({ seq: _seq, ...row }) => row),
+    };
+  }
+  private async handle(path: string, init?: RequestInit): Promise<Response> {
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
+    this.calls.push({ method, path, body });
+    const held = this.intercept?.(method, path);
+    if (held) return held;
+    if (!this.online) throw new TypeError("Failed to fetch");
+    const url = new URL(path, "http://localhost");
+    if (url.pathname === "/api/collaboration/rooms") {
+      const kind = url.searchParams.get("kind");
+      return Response.json({ rooms: [...this.rooms.values()].filter((room) => room.members.has(ASHA) && room.kind === kind).map(({ members, ...room }) => {
+        const last = this.messages.filter((row) => row.roomId === room.roomId).length;
+        return { ...room, memberCount: members.size, lastMessageSeq: last, unreadCount: Math.max(0, last - (this.readCursor.get(room.roomId) ?? 0)), archivedAt: null };
+      }) });
+    }
+    if (url.pathname === "/api/collaboration/read-cursors" && method === "PUT") {
+      this.readCursor.set(String(body?.roomId), Number(body?.lastReadSeq));
+      return Response.json({ updated: true });
+    }
+    if (url.pathname === `/api/workspaces/${WORKSPACE}`)
+      return Response.json({ workspace: { workspaceId: WORKSPACE, members: [ASHA, BEN].map((userId) => ({ userId, role: "member" })) } });
+    const [, roomId, rest] = /^\/api\/collaboration\/rooms\/([^/]+)(?:\/(.*))?$/.exec(url.pathname) ?? [];
+    if (!roomId) return Response.json({ agents: [], computers: [], notifications: [] });
+    const room = this.rooms.get(roomId);
+    if (!room?.members.has(ASHA)) return Response.json({ error: "Room not found." }, { status: 404 });
+    if (!rest) return Response.json(this.detail(roomId));
+    if (rest === "messages" && method === "POST") {
+      const row = this.commit(ASHA, roomId, String(body?.body).trim(), { messageId: String(body?.messageId), threadRootId: (body?.threadRootMessageId as string) ?? null });
+      act(() => { this.refreshRoom(roomId); this.created(row); });
+      const { seq: _seq, ...message } = row;
+      return Response.json({ message }, { status: 201 });
+    }
+    const [, messageId, upload] = /^messages\/([^/]+)(\/attachments)?$/.exec(rest) ?? [];
+    const row = this.messages.find((item) => item.messageId === messageId);
+    if (row && upload) {
+      this.change(row, { attachments: [{ attachmentId: `a${row.attachments?.length ?? 0}`, direction: "outbound", fileName: "plan.md", mime: "text/markdown", sizeBytes: 12, status: "mirrored" }, ...(row.attachments ?? [])] });
+      return Response.json({ attachment: {} }, { status: 201 });
+    }
+    if (row && method === "PATCH") {
+      this.change(row, { body: String(body?.body), editedAt: ++this.clock });
+      return Response.json({ message: { messageId, body: row.body, editedAt: row.editedAt } });
+    }
+    if (row && method === "DELETE") {
+      this.change(row, { body: "", deletedAt: ++this.clock });
+      return Response.json({ deleted: true });
+    }
+    const [, actorId] = /^members\/(.+)$/.exec(rest) ?? [];
+    if (actorId && method === "DELETE") {
+      if (room.members.get(ASHA) !== "owner") return Response.json({ error: "Only room owners can remove members." }, { status: 403 });
+      const removed = room.members.delete(decodeURIComponent(actorId).slice("human:".length));
+      return removed ? Response.json({ removed: true }) : Response.json({ error: "Member not found or cannot be removed." }, { status: 404 });
+    }
+    return Response.json({ presence: [], tasks: [] });
+  }
+}
+
+async function open(prepare?: (team: Team) => void) {
+  const team = new Team();
+  prepare?.(team);
+  team.install();
+  const view = render(<><ConfirmHost /><CollaborationView workspaceId={WORKSPACE} initialRoomId={LAUNCH} /></>);
+  await screen.findByRole("heading", { name: "Launch" });
+  await waitFor(() => expect(team.live("realtime").length + team.live("events").length).toBe(2));
+  await settle();
+  return { team, view };
+}
+const settle = () => act(async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+const log = () => screen.getByRole("log", { name: "Conversation messages" });
+const composer = () => screen.getByLabelText("Message") as HTMLTextAreaElement;
+const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+const say = (text: string) => { fireEvent.change(composer(), { target: { value: text } }); fireEvent.click(send()); };
+const rail = (title: string) => within(screen.getByRole("list", { name: "Rooms" })).getByText(title).closest("button") as HTMLButtonElement;
+const article = (text: string) => within(log()).getByText(text).closest("article") as HTMLElement;
+const attach = (name: string) => fireEvent.change(screen.getByLabelText("Attach file"), { target: { files: [new File(["x"], name)] } });
+
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("two people in one room", () => {
+  it("shows Ben's message live and keeps what Asha is typing", async () => {
+    const { team } = await open();
+    fireEvent.change(composer(), { target: { value: "Half a thou" } });
+    team.post(BEN, LAUNCH, "Budget approved");
+    await settle();
+    expect(within(log()).getAllByText("Budget approved")).toHaveLength(1);
+    expect(composer().value).toBe("Half a thou");
+  });
+
+  it("shows Asha's message once when the live echo beats the HTTP answer", async () => {
+    const { team } = await open();
+    let answer!: () => void;
+    const gate = new Promise<void>((resolve) => { answer = resolve; });
+    const handler = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const response = await handler(input, init);
+      if (init?.method === "POST" && String(input).endsWith("/messages")) await gate;
+      return response;
+    });
+    say("Ship on Friday");
+    await settle();
+    expect(team.sentBodies()).toEqual(["Ship on Friday"]);
+    expect(within(log()).getAllByText("Ship on Friday")).toHaveLength(1);
+    answer();
+    await settle();
+    expect(within(log()).getAllByText("Ship on Friday")).toHaveLength(1);
+    expect(screen.queryByText("Sending…")).toBeNull();
+  });
+
+  it("orders messages by the server's time when their events arrive out of order", async () => {
+    const { team } = await open();
+    team.intercept = (method, path) => method === "GET" && path.endsWith(LAUNCH) ? new Promise<Response>(() => {}) : undefined;
+    const first = team.commit(BEN, LAUNCH, "First");
+    const second = team.commit(BEN, LAUNCH, "Second");
+    act(() => { team.created(second); team.created(first); team.created(second); });
+    expect([...log().querySelectorAll("article")].map((item) => item.textContent!.match(/First|Second/)![0])).toEqual(["First", "Second"]);
+  });
+
+  it("recovers messages missed while offline, once each", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Before"));
+    vi.useFakeTimers();
+    team.online = false;
+    act(() => { for (const socket of [...team.sockets]) socket.close(1006); });
+    team.commit(BEN, LAUNCH, "Missed one");
+    team.commit(BEN, LAUNCH, "Missed two");
+    team.online = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    for (const text of ["Before", "Missed one", "Missed two"]) expect(within(log()).getAllByText(text)).toHaveLength(1);
+  });
+
+  it("sends once when Asha submits twice in the same moment", async () => {
+    const { team } = await open();
+    fireEvent.change(composer(), { target: { value: "Only once" } });
+    const form = send().closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await settle();
+    expect(team.sentBodies()).toEqual(["Only once"]);
+    expect(within(log()).getAllByText("Only once")).toHaveLength(1);
+  });
+
+  it("applies Ben's edit and delete to messages that arrived live", async () => {
+    const { team } = await open();
+    const price = team.post(BEN, LAUNCH, "Price is 10");
+    const secret = team.post(BEN, LAUNCH, "Wrong room, sorry");
+    await settle();
+    team.change(price, { body: "Price is 12", editedAt: 9 });
+    team.change(secret, { body: "", deletedAt: 9 });
+    await settle();
+    expect(within(log()).queryByText("Price is 10")).toBeNull();
+    expect(within(log()).getByText("Price is 12")).toBeTruthy();
+    expect(within(log()).queryByText("Wrong room, sorry")).toBeNull();
+    expect(within(log()).getByText("This message was deleted.")).toBeTruthy();
+  });
+
+  it("applies Asha's own edit to a message she just sent", async () => {
+    await open();
+    say("Helo team");
+    await settle();
+    fireEvent.click(within(article("Helo team")).getByRole("button", { name: "Edit message" }));
+    fireEvent.change(screen.getByLabelText("Edit message text"), { target: { value: "Hello team" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save edit" }));
+    await settle();
+    expect(within(log()).queryByText("Helo team")).toBeNull();
+    expect(within(log()).getByText("Hello team")).toBeTruthy();
+  });
+
+  it("drops Ben from presence and typing when he leaves", async () => {
+    const { team } = await open();
+    act(() => team.presence(LAUNCH, [{ label: ASHA }, { label: BEN, typing: true }]));
+    expect(screen.getByRole("status", { name: "Typing" }).textContent).toBe("ben is typing…");
+    const people = () => within(screen.getByRole("list", { name: "Room members and employee status" })).getAllByRole("listitem");
+    expect(people()).toHaveLength(2);
+    act(() => team.presence(LAUNCH, [{ label: ASHA }]));
+    expect(people()).toHaveLength(1);
+    expect(screen.queryByRole("status", { name: "Typing" })).toBeNull();
+  });
+});
+
+describe("files from the composer", () => {
+  it("shows the file on the sent message", async () => {
+    await open();
+    attach("plan.md");
+    say("Here is the plan");
+    await settle();
+    expect(within(article("Here is the plan")).getByText("plan.md")).toBeTruthy();
+  });
+});
+
+describe("access changes while the room is open", () => {
+  it("clears the room at once when Ben removes Asha", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Private plan"));
+    team.rooms.get(LAUNCH)!.members.delete(ASHA);
+    act(() => { for (const socket of team.live("realtime")) socket.close(1008); });
+    expect(screen.queryByText("Private plan")).toBeNull();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Access to this room ended");
+    await settle();
+    expect(screen.queryByText("Private plan")).toBeNull();
+  });
+
+  it("drops a room added live from the list after Asha is removed from it", async () => {
+    const { team } = await open();
+    const pricing = "room_00000000000000000000beef";
+    team.rooms.set(pricing, { roomId: pricing, title: "Pricing", visibility: "private", kind: "room", members: new Map([[BEN, "owner"], [ASHA, "member"]]) });
+    act(() => team.event("room.updated", pricing, { room: { roomId: pricing, title: "Pricing", visibility: "private", kind: "room" } }));
+    expect(rail("Pricing")).toBeTruthy();
+    team.rooms.get(pricing)!.members.delete(ASHA);
+    act(() => team.event("collaboration.change", LAUNCH));
+    await settle();
+    expect(within(screen.getByRole("list", { name: "Rooms" })).queryByText("Pricing")).toBeNull();
+  });
+
+  it("clears the room when a refused action shows that membership ended", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Private plan"));
+    team.rooms.get(LAUNCH)!.members.delete(ASHA);
+    say("Am I in?");
+    await settle();
+    expect(screen.queryByText("Private plan")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Access to this room ended");
+  });
+});

@@ -25,7 +25,7 @@ import { resolveHandoffStatus, type HandoffCardStatus } from "./collab/HandoffCa
 import { MessageCards } from "./collab/MessageCards";
 import { MessageBody } from "./collab/MessageBody";
 import { MessageList } from "./collab/MessageList";
-import { foldRoomHistory } from "./collab/room-history";
+import { addRoomMessages, foldRoomHistory } from "./collab/room-history";
 import { MessageRow } from "./collab/MessageRow";
 import { AgentAvatar } from "./AgentAvatar";
 import { OwnMessageActions, useLongPress } from "./collab/OwnMessageActions";
@@ -599,21 +599,33 @@ function ScopedCollaborationView({
   const messageListScrollTop = useRef(0);
   const olderScrollAnchor = useRef<number | null>(null);
   const positionedRoomId = useRef("");
-  const roomPatches = useRef(new Map<string, Room>());
-  const messagePatches = useRef(new Map<string, Map<string, Message>>());
-  const mergeRoomList = useCallback((loaded: Room[], current: Room[]) => {
+  // Live patches cover only reads that started before them. Any later read already holds
+  // the change, and may hold a newer edit, delete or removal, so it retires the patch.
+  const patchClock = useRef(0);
+  const roomPatches = useRef(new Map<string, { room: Room; at: number }>());
+  const messagePatches = useRef(new Map<string, Map<string, { message: Message; at: number }>>());
+  const patchMessage = useCallback((roomId: string, message: Message) => {
+    const patches = messagePatches.current.get(roomId) ?? new Map<string, { message: Message; at: number }>();
+    patches.set(message.messageId, { message, at: ++patchClock.current });
+    messagePatches.current.set(roomId, patches);
+    setDetail((current) => current?.room.roomId === roomId
+      ? { ...current, messages: addRoomMessages(current.messages, [message]) } : current);
+  }, []);
+  const mergeRoomList = useCallback((loaded: Room[], current: Room[], startedAt: number) => {
     const rows = new Map(loaded.map((room) => [room.roomId, room]));
-    for (const room of roomPatches.current.values()) {
-      if ((room.kind ?? "room") === roomListTab) rows.set(room.roomId, { ...rows.get(room.roomId), ...room });
+    for (const { room, at } of [...roomPatches.current.values()]) {
+      if ((room.kind ?? "room") !== roomListTab) continue;
+      if (at <= startedAt) roomPatches.current.delete(room.roomId);
+      else rows.set(room.roomId, { ...rows.get(room.roomId), ...room });
     }
     for (const room of current) if (room.roomId.startsWith("pending_")) rows.set(room.roomId, room);
     return [...rows.values()];
   }, [roomListTab]);
-  const mergeRoomDetail = useCallback((loaded: RoomDetail) => {
-    if (!messagePatches.current.has(loaded.room.roomId)) return loaded;
-    const messages = new Map(loaded.messages.map((message) => [message.messageId, message]));
-    for (const message of messagePatches.current.get(loaded.room.roomId)?.values() ?? []) messages.set(message.messageId, message);
-    return { ...loaded, messages: [...messages.values()] };
+  const mergeRoomDetail = useCallback((loaded: RoomDetail, startedAt: number) => {
+    const patches = messagePatches.current.get(loaded.room.roomId);
+    if (!patches) return loaded;
+    for (const [messageId, { at }] of [...patches]) if (at <= startedAt) patches.delete(messageId);
+    return { ...loaded, messages: addRoomMessages(loaded.messages, [...patches.values()].map(({ message }) => message)) };
   }, []);
   const [presence, setPresence] = useState<Array<{ actorId: string; label: string; state: PresenceState }>>([]);
   const [roomOwner, setRoomOwner] = useState("");
@@ -792,11 +804,12 @@ function ScopedCollaborationView({
     onRefresh: (roomId) => {
       if (activeRoomRef.current !== roomId || revokedRooms.current.has(roomId)) return;
       const epoch = ++roomReadEpoch.current;
+      const startedAt = patchClock.current;
       setDetailFailureRoomId(null);
       void api<RoomDetail>(`/api/collaboration/rooms/${encodeURIComponent(roomId)}`)
         .then((loaded) => {
           if (!isCurrentRoomRead(epoch, roomId)) return;
-          setDetail(mergeRoomDetail(loaded));
+          setDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
         })
         .catch((cause) => {
@@ -848,6 +861,7 @@ function ScopedCollaborationView({
   const refresh = useCallback(
     async (roomId = activeRoomRef.current) => {
       const epoch = ++roomReadEpoch.current;
+      const startedAt = patchClock.current;
       const previousRoomId = activeRoomRef.current;
       let selected = previousRoomId;
       try {
@@ -861,7 +875,7 @@ function ScopedCollaborationView({
         if (!isCurrentRoomRead(epoch, previousRoomId)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current));
+        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -880,7 +894,7 @@ function ScopedCollaborationView({
           `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
         );
         if (!isCurrentRoomRead(epoch, selected)) return;
-        setDetail(mergeRoomDetail(loaded));
+        setDetail(mergeRoomDetail(loaded, startedAt));
         setDetailFailureRoomId(null);
         setError("");
         setRetryableError(false);
@@ -906,7 +920,7 @@ function ScopedCollaborationView({
         const room = event.payload?.room as Room | undefined;
         if (!room || room.roomId !== event.entityId || typeof room.title !== "string" ||
           !["private", "shared"].includes(room.visibility) || revokedRooms.current.has(room.roomId)) return;
-        roomPatches.current.set(room.roomId, room);
+        roomPatches.current.set(room.roomId, { room, at: ++patchClock.current });
         if ((room.kind ?? "room") === roomListTab) {
           setRooms((current) => [...current.filter((item) => item.roomId !== room.roomId), { ...current.find((item) => item.roomId === room.roomId), ...room }]);
         }
@@ -914,11 +928,7 @@ function ScopedCollaborationView({
         const message = event.payload?.message as Message | undefined;
         if (!message || typeof message.messageId !== "string" || typeof message.body !== "string" ||
           message.senderKind !== "human" || typeof message.createdAt !== "number") return;
-        const patches = messagePatches.current.get(event.entityId) ?? new Map<string, Message>();
-        patches.set(message.messageId, message);
-        messagePatches.current.set(event.entityId, patches);
-        setDetail((current) => current?.room.roomId === event.entityId && !current.messages.some((item) => item.messageId === message.messageId)
-          ? { ...current, messages: [...current.messages, message] } : current);
+        patchMessage(event.entityId, message);
       } else if (event.kind === "collaboration.change" || event.kind === "room.message") {
         void refresh();
       }
@@ -929,6 +939,7 @@ function ScopedCollaborationView({
     let cancelled = false;
     const load = async () => {
       const epoch = ++roomReadEpoch.current;
+      const startedAt = patchClock.current;
       // Read the live selection, like refresh does: a poll that started before
       // activeRoomId was set must not clear the room this surface is showing.
       let selected = activeRoomRef.current;
@@ -942,7 +953,7 @@ function ScopedCollaborationView({
         if (cancelled || !isCurrentRoomRead(epoch, activeRoomRef.current)) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
-        setRooms((current) => mergeRoomList(availableRooms, current));
+        setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
         setTabUnread((current) => ({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
@@ -957,7 +968,7 @@ function ScopedCollaborationView({
             `/api/collaboration/rooms/${encodeURIComponent(selected)}`,
           );
           if (cancelled || !isCurrentRoomRead(epoch, selected)) return;
-          setDetail(mergeRoomDetail(loaded));
+          setDetail(mergeRoomDetail(loaded, startedAt));
           setDetailFailureRoomId(null);
           setError("");
           setRetryableError(false);
@@ -1616,14 +1627,8 @@ function ScopedCollaborationView({
             if (attachmentInput.current) attachmentInput.current.value = "";
           }).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Attachment upload failed."));
         }
-        const patches = messagePatches.current.get(roomId) ?? new Map<string, Message>();
-        patches.set(result.message.messageId, { ...result.message, threadRootId });
-        messagePatches.current.set(roomId, patches);
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));
-        setDetail((current) => current?.room.roomId === roomId ? { ...current,
-          messages: [...current.messages.filter((item) => item.messageId !== result.message.messageId),
-            { ...result.message, threadRootId }],
-        } : current);
+        patchMessage(roomId, { ...result.message, threadRootId });
       },
       rollback: () => {
         setPendingMessages((current) => current.filter((item) => item.messageId !== optimistic.messageId));

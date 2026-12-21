@@ -19,3 +19,10 @@ export function foldRoomHistory<T extends RoomOrdered>(history: readonly T[], wi
   if (!start) return [...history];
   return [...history.filter((message) => compareRoomOrder(message, start) < 0), ...window];
 }
+
+/** Puts live messages the room's latest window does not hold yet in room order; the window's own copy wins. */
+export function addRoomMessages<T extends RoomOrdered>(window: readonly T[], live: readonly T[]): T[] {
+  const known = new Set(window.map((message) => message.messageId));
+  const missing = live.filter((message) => !known.has(message.messageId));
+  return missing.length ? [...window, ...missing].sort(compareRoomOrder) : [...window];
+}
