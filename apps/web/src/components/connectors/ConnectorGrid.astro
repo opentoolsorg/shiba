@@ -29,7 +29,7 @@ const { apps, four = false } = Astro.props;
 	.cards li { display: grid; }
 	.cards li .capp { display: flex; flex-direction: column; align-items: flex-start; min-height: 164px; padding: 1.1rem; border: 1px solid var(--line); border-radius: 22px; color: var(--ink); text-decoration: none; transition: background .15s ease, border-color .15s ease; }
 	.chd { display: flex; align-items: center; gap: .9rem; }
-	.capp b { font-size: 1.08rem; font-weight: 560; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: break-word; }
+	.capp b { font-size: 1.08rem; font-weight: 560; line-height: 1.25; letter-spacing: -.015em; flex: 1; }
 	.capp small { margin: .7rem 0 .8rem; color: var(--muted); font-size: .95rem; line-height: 1.42; }
 	.capp .tag { margin-top: auto; white-space: nowrap; }
 	@media (hover: hover) { .cards li .capp:hover { background: var(--panel); border-color: var(--line2); } .capp:hover :global(.amark:not(.plain)) { background: #fff; } }
