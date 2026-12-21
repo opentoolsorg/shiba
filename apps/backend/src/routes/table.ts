@@ -936,7 +936,7 @@ export const ROUTES: readonly RouteEntry[] = [
     "billing",
     "model",
     "*",
-    "^/api/billing(?:$|/(?:checkout|portal)$)",
+    "^/api/billing(?:$|/(?:checkout|portal|plan/(?:trial|checkout))$)",
     "session",
     handlers.billingResponse,
   ),

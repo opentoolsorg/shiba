@@ -17,7 +17,7 @@ vi.mock("agents/routing", () => ({
 import { createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
 import { creditedMicroUsd, reserveWorkspaceCredit } from "../src/workspace-billing.js";
 import { handleWorkspaceBilling } from "../src/workspace-billing-routes.js";
-import { readWorkspacePlan } from "../src/workspace-plans.js";
+import { hasLiveSubscription, readWorkspacePlan } from "../src/workspace-plans.js";
 
 interface D1Runtime {
   getD1Database(name: string): Promise<D1Database>;
@@ -166,6 +166,7 @@ beforeEach(async () => {
   vi.unstubAllGlobals();
   for (const table of [
     "workspace_plans",
+    "workspace_plan_checkouts",
     "workspace_billing_grants",
     "workspace_billing_pending",
     "workspace_billing_debits",
@@ -314,6 +315,110 @@ describe("paid plans", () => {
       plan: "scale",
       status: "canceled",
     });
+  });
+
+  it("keeps one plan Checkout open per workspace", async () => {
+    const calls: { url: string; body: string; key: string | null }[] = [];
+    let sessions = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({
+          url,
+          body: String(init?.body),
+          key: new Headers(init?.headers).get("idempotency-key"),
+        });
+        if (url.endsWith("/customers")) return Response.json({ id: "cus_team" });
+        if (url.endsWith("/expire")) return Response.json({ status: "expired" });
+        sessions += 1;
+        return Response.json({
+          id: `cs_${sessions}`,
+          url: `https://checkout.stripe.com/c/pay/cs_${sessions}`,
+        });
+      }),
+    );
+    const created = () => calls.filter((call) => call.url.endsWith("/checkout/sessions"));
+
+    // Two clicks at once: only one wins the claim and talks to Stripe.
+    const racing = await Promise.all([
+      post("/api/billing/plan/checkout", { plan: "business" }),
+      post("/api/billing/plan/checkout", { plan: "business" }),
+    ]);
+    expect(racing.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(created()).toHaveLength(1);
+    expect(created()[0]!.key).toMatch(/^shiba-plan-checkout-/);
+    expect(new URLSearchParams(created()[0]!.body).get("expires_at")).toMatch(/^\d+$/);
+
+    // A later click for the same plan reuses the open session.
+    expect(await (await post("/api/billing/plan/checkout", { plan: "business" })).json()).toEqual({
+      url: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+    expect(created()).toHaveLength(1);
+
+    // Another plan ends the open session at Stripe before it opens a new one.
+    expect(await (await post("/api/billing/plan/checkout", { plan: "scale" })).json()).toEqual({
+      url: "https://checkout.stripe.com/c/pay/cs_2",
+    });
+    expect(calls.some((call) => call.url.endsWith("/checkout/sessions/cs_1/expire"))).toBe(true);
+    expect(created()).toHaveLength(2);
+
+    // Once Stripe expires the session, the next click opens a fresh one.
+    await webhook("checkout.session.expired", {
+      id: "cs_2",
+      mode: "subscription",
+      customer: "cus_team",
+      metadata: { kind: "shiba_workspace_plan", shiba_subject: SUBJECT, shiba_plan: "scale" },
+    });
+    expect(await (await post("/api/billing/plan/checkout", { plan: "scale" })).json()).toEqual({
+      url: "https://checkout.stripe.com/c/pay/cs_3",
+    });
+  });
+
+  it("never moves the plan back on a late or redelivered event", async () => {
+    await seedCustomer("cus_team");
+    await webhook("checkout.session.completed", {
+      id: "cs_plan",
+      mode: "subscription",
+      subscription: "sub_1",
+      customer: "cus_team",
+      metadata: { kind: "shiba_workspace_plan", shiba_subject: SUBJECT, shiba_plan: "business" },
+    });
+    await webhook("customer.subscription.updated", {
+      id: "sub_1",
+      customer: "cus_team",
+      status: "active",
+      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_805_000_000 }] },
+    });
+    // An older update arriving late does not move the period back.
+    await webhook("customer.subscription.updated", {
+      id: "sub_1",
+      customer: "cus_team",
+      status: "past_due",
+      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_802_000_000 }] },
+    });
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({
+      status: "active",
+      periodEnd: 1_805_000_000_000,
+    });
+
+    await webhook("customer.subscription.deleted", {
+      id: "sub_1",
+      customer: "cus_team",
+      status: "canceled",
+    });
+    // A redelivered invoice still grants its own month once, but cannot revive the plan.
+    expect(await (await webhook("invoice.paid", invoice(1_800_000_000))).json()).toMatchObject({
+      granted: true,
+    });
+    await webhook("customer.subscription.updated", {
+      id: "sub_1",
+      customer: "cus_team",
+      status: "active",
+      items: { data: [{ price: { id: "price_business" }, current_period_end: 1_805_000_000 }] },
+    });
+    expect(await readWorkspacePlan(db, SUBJECT)).toMatchObject({ status: "canceled" });
+    expect(await hasLiveSubscription(db, SUBJECT)).toBe(false);
   });
 
   it("ignores plan events for a customer that is not the workspace's", async () => {

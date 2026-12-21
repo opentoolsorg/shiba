@@ -10,7 +10,7 @@
  * workspace when the request names one the caller belongs to. Both keys are
  * resolved server-side; nothing here trusts a client-supplied owner.
  */
-import { isPaidWorkspacePlanId, isTeamWorkspaceId, isValidWorkspaceTopUpUsd, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD } from "@shiba/shared";
+import { isPaidWorkspacePlanId, isTeamWorkspaceId, type PaidWorkspacePlanId, isValidWorkspaceTopUpUsd, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { audit } from "./audit.js";
 import { isAuthorizedRequest } from "./request-auth.js";
@@ -25,8 +25,9 @@ import {
   settleTopUp, stripePost, StripeRequestError, verifyStripeSignature,
 } from "./workspace-billing.js";
 import {
-  applyPaidPlan, grantPlanCredits, hasLiveSubscription, monthlyGrantMicroUsd, planForPriceId, planPriceId, planStatusFromStripe,
-  readWorkspacePlan, startWorkspaceTrial, subjectForSubscription, WorkspacePlanError,
+  applyPaidPlan, claimPlanCheckout, closePlanCheckout, grantPlanCredits, hasLiveSubscription, monthlyGrantMicroUsd, planForPriceId, planPriceId,
+  type PlanCheckoutClaim, planStatusFromStripe, readWorkspacePlan, releasePlanCheckout, savePlanCheckout, startWorkspaceTrial, subjectForSubscription,
+  WorkspacePlanError,
 } from "./workspace-plans.js";
 
 export const STRIPE_WEBHOOK_PATH = "/api/billing/stripe/webhook";
@@ -109,6 +110,9 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
     if (await hasLiveSubscription(env.AGENT_AUDIT, subject.key)) {
       return Response.json({ error: "This workspace already has a paid plan. Change it in Manage billing." }, { status: 409 });
     }
+    const claim = await openPlanCheckoutClaim(env, subject.key, input.plan);
+    if (claim instanceof Response) return claim;
+    if (claim.kind === "open") return Response.json({ url: claim.url });
     try {
       const customer = await ensureStripeCustomer(env, subject.key, account);
       const metadata = { kind: PLAN_KIND, shiba_subject: subject.key, shiba_plan: input.plan };
@@ -118,11 +122,14 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
         line_items: [{ quantity: 1, price }],
         metadata,
         subscription_data: { metadata },
+        expires_at: Math.floor(claim.expiresAt / 1000),
         success_url: `${returnUrl}&billing=success`,
         cancel_url: `${returnUrl}&billing=cancelled`,
-      });
+      }, `shiba-plan-checkout-${claim.claimId}`);
+      await savePlanCheckout(env.AGENT_AUDIT, subject.key, claim.claimId, { id: session.id, url: session.url, expiresAt: claim.expiresAt });
       return Response.json({ url: session.url });
     } catch (error) {
+      await releasePlanCheckout(env.AGENT_AUDIT, subject.key, claim.claimId);
       return billingError(error);
     }
   }
@@ -163,6 +170,30 @@ export async function handleWorkspaceBilling(request: Request, env: Env): Promis
   } catch (error) {
     return billingError(error);
   }
+}
+
+const PLAN_CHECKOUT_BUSY = "A plan checkout is already starting for this workspace. Try again in a minute.";
+
+/**
+ * The organization's one plan Checkout. The same plan reuses the open session.
+ * Another plan ends the open session at Stripe first, so the workspace never
+ * holds two sessions that could each start a subscription.
+ */
+async function openPlanCheckoutClaim(env: Env, subject: string, plan: PaidWorkspacePlanId): Promise<Exclude<PlanCheckoutClaim, { kind: "busy" }> | Response> {
+  const claim = await claimPlanCheckout(env.AGENT_AUDIT, subject, plan);
+  if (claim.kind === "busy") return Response.json({ error: PLAN_CHECKOUT_BUSY }, { status: 409 });
+  if (claim.kind !== "open" || claim.plan === plan) return claim;
+  try {
+    await stripePost(env, `checkout/sessions/${encodeURIComponent(claim.sessionId)}/expire`, {});
+  } catch (error) {
+    if (error instanceof StripeRequestError) {
+      return Response.json({ error: `A checkout for the ${claim.plan} plan is still open. Finish it or wait 30 minutes.` }, { status: 409 });
+    }
+    throw error;
+  }
+  await closePlanCheckout(env.AGENT_AUDIT, subject, claim.sessionId);
+  const next = await claimPlanCheckout(env.AGENT_AUDIT, subject, plan);
+  return next.kind === "claimed" ? next : Response.json({ error: PLAN_CHECKOUT_BUSY }, { status: 409 });
 }
 
 /** The subject's Stripe customer, created once with an idempotency key. */
@@ -239,7 +270,7 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
 
   const session = object as CheckoutSessionObject;
   if (typeof session.id !== "string") return Response.json({ received: true, ignored: true });
-  if (session.metadata?.kind === PLAN_KIND) return handlePlanCheckout(env, session, event.type);
+  if (session.metadata?.kind === PLAN_KIND) return handlePlanCheckout(env, { ...session, id: session.id }, event.type);
   // Any other Checkout traffic on this Stripe account is not ours: acknowledge
   // it so Stripe neither retries nor disables the endpoint.
   if (session.metadata?.kind !== TOP_UP_KIND) return Response.json({ received: true, ignored: true });
@@ -324,12 +355,20 @@ async function ownedSubject(env: Env, subject: unknown, customer: unknown): Prom
   return account !== null && account.stripe_customer_id !== null && customer === account.stripe_customer_id ? account.owner : null;
 }
 
-/** A finished subscription Checkout links the subscription to the workspace; credits come with the paid invoice. */
-async function handlePlanCheckout(env: Env, session: CheckoutSessionObject, type: string | undefined): Promise<Response> {
-  if (type !== "checkout.session.completed" || session.mode !== "subscription" || typeof session.subscription !== "string") {
+/**
+ * A finished subscription Checkout links the subscription to the workspace;
+ * credits come with the paid invoice. A finished or expired session also
+ * frees the workspace's one open plan Checkout.
+ */
+async function handlePlanCheckout(env: Env, session: CheckoutSessionObject & { id: string }, type: string | undefined): Promise<Response> {
+  const finished = type === "checkout.session.completed" || type === "checkout.session.expired";
+  if (!finished) return Response.json({ received: true });
+  const subject = await ownedSubject(env, session.metadata?.shiba_subject, session.customer);
+  if (type === "checkout.session.expired") {
+    if (subject !== null) await closePlanCheckout(env.AGENT_AUDIT, subject, session.id);
     return Response.json({ received: true });
   }
-  const subject = await ownedSubject(env, session.metadata?.shiba_subject, session.customer);
+  if (session.mode !== "subscription" || typeof session.subscription !== "string") return Response.json({ received: true });
   const plan = session.metadata?.shiba_plan;
   if (subject === null || !isPaidWorkspacePlanId(plan)) {
     logStructured("error", { event: "billing.unmatched_plan_checkout", detail: "reason=foreign_customer_or_plan" });
@@ -337,8 +376,10 @@ async function handlePlanCheckout(env: Env, session: CheckoutSessionObject, type
   }
   const known = await readWorkspacePlan(env.AGENT_AUDIT, subject);
   // The invoice may land first and already hold the period end; keep it.
-  await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId: session.subscription, status: "active", periodEnd: known?.periodEnd ?? null });
-  return Response.json({ received: true, plan });
+  const applied = await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId: session.subscription, status: "active", periodEnd: known?.periodEnd ?? null });
+  if (!applied) logStructured("warn", { event: "billing.plan_event_skipped", detail: `session=${session.id} reason=stale_or_second_subscription` });
+  await closePlanCheckout(env.AGENT_AUDIT, subject, session.id);
+  return Response.json({ received: true, plan, applied });
 }
 
 function seconds(value: unknown): number | null {
@@ -362,7 +403,12 @@ async function handlePlanInvoice(env: Env, invoice: InvoiceObject): Promise<Resp
     logStructured("error", { event: "billing.unmatched_plan_invoice", detail: `subscription=${subscriptionId} reason=unknown_price_or_period` });
     return Response.json({ error: "Paid invoice has no known plan price." }, { status: 500 });
   }
-  await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId, status: "active", periodEnd: seconds(line?.period?.end) });
+  // The invoice links a subscription that no Checkout event has linked yet.
+  // After that, subscription events own the plan state, so a late or
+  // redelivered invoice only grants its own period's credits.
+  if (recorded === null) {
+    await applyPaidPlan(env.AGENT_AUDIT, { subject, plan, subscriptionId, status: "active", periodEnd: seconds(line?.period?.end) });
+  }
   // Only a new or renewed month grants credits; a mid-month plan change bills a proration, not a month.
   if (invoice.billing_reason !== "subscription_create" && invoice.billing_reason !== "subscription_cycle") {
     return Response.json({ received: true, granted: false });
