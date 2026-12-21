@@ -321,7 +321,8 @@ export class ConversationRoom extends DurableObject<Env> {
       return Response.json({ error: "Room not found." }, { status: 404 });
     }
     if (!this.bindIdentity(`collaboration:${identity.tenantId}:${identity.workspaceId}`, identity.roomId)) return Response.json({ error: "Room identity does not match." }, { status: 403 });
-    const authorized = await this.authorizedCollaborationSockets();
+    // Close sockets that lost access before they count against the bound.
+    await this.authorizedCollaborationSockets();
     // Another upgrade may finish during the D1 checks above. Check the live
     // count without yielding between enforcing the bound and accepting a socket.
     const connected = this.ctx.getWebSockets().filter((socket) => socket.readyState === 1 && attachmentFor(socket)?.collaboration).length;
@@ -335,8 +336,10 @@ export class ConversationRoom extends DurableObject<Env> {
       cursor: null, cursorAt: 0, collaboration: identity, status: "online", lastSeenAt: Date.now(),
     } satisfies RoomSocketAttachment);
     this.ctx.acceptWebSocket(server);
-    const sockets = [...authorized, server];
     await this.refreshCollaborationAgentPresence(identity);
+    // Read the sockets again after accepting this one. People who open the room
+    // at the same moment would otherwise announce themselves to an older list.
+    const sockets = await this.authorizedCollaborationSockets();
     this.send(server, { type: "collaboration:snapshot", roomId: identity.roomId, selfViewerId: viewerId, viewers: this.collaborationViewers(sockets) });
     this.broadcastCollaborationPresence(sockets, identity.roomId);
     await this.scheduleMaintenanceAlarm();

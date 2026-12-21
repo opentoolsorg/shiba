@@ -366,6 +366,25 @@ describe("authenticated shared-room realtime", () => {
     expect(sockets).toHaveLength(64);
   });
 
+  it("shows people to each other when they open the room at the same moment", async () => {
+    const { room, sockets } = await fixture();
+    vi.stubGlobal("WebSocketPair", class { 0 = new Socket(); 1 = new Socket(); });
+    const people = [scope.userId, "teammate@example.test"];
+    await Promise.all(people.map(async (actor) => {
+      try {
+        await room.fetch(new Request("https://internal/internal/collaboration-room", { headers: { Upgrade: "websocket", "x-shiba-room-tenant": identity.tenantId, "x-shiba-room-workspace": identity.workspaceId, "x-shiba-room-session": identity.roomId, "x-shiba-room-actor": actor, "x-shiba-room-viewer": crypto.randomUUID() } }));
+      } catch (error) {
+        // Node's Response rejects the 101 status that Workers use for an upgrade.
+        if (!(error instanceof RangeError)) throw error;
+      }
+    }));
+    expect(sockets).toHaveLength(2);
+    for (const socket of sockets) {
+      const latest = socket.events.filter((event) => event.type === "collaboration:presence").at(-1);
+      expect((latest?.viewers as Array<{ label: string }>).map((viewer) => viewer.label).sort()).toEqual([...people].sort());
+    }
+  });
+
   it("shares authenticated presence and rejects message, execution, approval and server-frame forgery", async () => {
     const { room, addSocket, db } = await fixture();
     const owner = await addSocket("owner@example.test");
