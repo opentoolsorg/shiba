@@ -409,6 +409,15 @@ describe("access changes while the room is open", () => {
     expect(screen.queryByText("Private plan")).toBeNull();
   });
 
+  it("adds a room Asha joined while the open room is busy", async () => {
+    const { team } = await open();
+    const pricing = "room_00000000000000000000beef";
+    team.rooms.set(pricing, { roomId: pricing, title: "Pricing", visibility: "private", kind: "room", members: new Map([[BEN, "owner"], [ASHA, "member"]]) });
+    act(() => { team.event("collaboration.change", pricing); team.refreshRoom(LAUNCH); });
+    await settle();
+    expect(rail("Pricing")).toBeTruthy();
+  });
+
   it("drops a room added live from the list after Asha is removed from it", async () => {
     const { team } = await open();
     const pricing = "room_00000000000000000000beef";

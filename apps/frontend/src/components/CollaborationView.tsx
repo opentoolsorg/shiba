@@ -730,6 +730,8 @@ function ScopedCollaborationView({
   const [copyLinkStatus, setCopyLinkStatus] = useState("");
   const activeRoomRef = useRef(activeRoomId);
   const roomReadEpoch = useRef(0);
+  // Counted apart from room reads: a live refresh of the open room must not discard a list read.
+  const roomListEpoch = useRef(0);
   const revokedRooms = useRef(new Set<string>());
   // Rooms whose contents this mount has shown. Losing one of them is news; a remembered,
   // linked or auto-picked room that never opened is only a stale selection.
@@ -884,6 +886,7 @@ function ScopedCollaborationView({
   const refresh = useCallback(
     async (roomId = activeRoomRef.current) => {
       const epoch = ++roomReadEpoch.current;
+      const listEpoch = ++roomListEpoch.current;
       const startedAt = patchClock.current;
       const previousRoomId = activeRoomRef.current;
       let selected = previousRoomId;
@@ -895,7 +898,7 @@ function ScopedCollaborationView({
           return;
         }
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
-        if (!isCurrentRoomRead(epoch, previousRoomId)) return;
+        if (roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
@@ -903,6 +906,7 @@ function ScopedCollaborationView({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
+        if (!isCurrentRoomRead(epoch, previousRoomId)) return;
         selected = roomId || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
@@ -1018,6 +1022,7 @@ function ScopedCollaborationView({
     let cancelled = false;
     const load = async () => {
       const epoch = ++roomReadEpoch.current;
+      const listEpoch = ++roomListEpoch.current;
       const startedAt = patchClock.current;
       // Read the live selection, like refresh does: a poll that started before
       // activeRoomId was set must not clear the room this surface is showing.
@@ -1029,7 +1034,7 @@ function ScopedCollaborationView({
           return;
         }
         const loadedRooms = await loadRoomsForTab<{ rooms: Room[] }>(api, roomListTab);
-        if (cancelled || !isCurrentRoomRead(epoch, activeRoomRef.current)) return;
+        if (cancelled || roomListEpoch.current !== listEpoch) return;
         const availableRooms = loadedRooms.filter((room) => !revokedRooms.current.has(room.roomId));
         const activeRooms = availableRooms.filter((room) => !room.archivedAt);
         setRooms((current) => mergeRoomList(availableRooms, current, startedAt));
@@ -1037,6 +1042,7 @@ function ScopedCollaborationView({
           ...current,
           [roomListTab]: activeRooms.reduce((sum, room) => sum + (room.unreadCount ?? 0), 0),
         }));
+        if (!isCurrentRoomRead(epoch, activeRoomRef.current)) return;
         selected = activeRoomRef.current || (revokedRooms.current.size ? "" : activeRooms[0]?.roomId) || "";
         if (revokedRooms.current.has(selected)) return;
         activeRoomRef.current = selected;
