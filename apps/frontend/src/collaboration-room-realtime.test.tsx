@@ -109,6 +109,17 @@ describe("shared collaboration room realtime", () => {
     expect(hook.result.current.status).toBe("connected");
   });
 
+  it("removes its window listener with the room", () => {
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    const { hook } = fixture();
+    hook.unmount();
+    const blur = (calls: unknown[][]) => calls.filter(([type]) => type === "blur").map(([, listener]) => listener);
+    expect(blur(added.mock.calls)).toHaveLength(1);
+    expect(blur(removed.mock.calls)).toEqual(blur(added.mock.calls));
+    vi.restoreAllMocks();
+  });
+
   it("ignores room A frames and close events after navigating to room B", () => {
     const { sockets, hook, onRefresh, onAccessLost, initial } = fixture();
     act(() => sockets[0]!.open());
