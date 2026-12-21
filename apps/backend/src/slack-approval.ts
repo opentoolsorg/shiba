@@ -21,7 +21,7 @@ import type { ApprovalKind } from "./pending-approvals.js";
 import { redactSecrets } from "./security.js";
 import { slackChannel, slackTransport } from "./channels/slack/index.js";
 import type { ChannelPublicationCardInput, ChannelPublicationResult } from "./ports/channel/index.js";
-import { buildSlackThreadName, parseSlackCommandScope, parseSlackThreadName, slackApprovalOrchestratorName } from "./slack-thread.js";
+import { parseSlackCommandScope, parseSlackThreadName, slackApprovalOrchestratorName } from "./slack-thread.js";
 import { answerSlackUiBlock, type SlackUiPayload } from "./slack-ui-blocks.js";
 import { log } from "./obs/log.js";
 import { isApprover, parseApproverAllowlist } from "./slack-approvers.js";
@@ -420,6 +420,19 @@ interface BlockActionPayload {
   blocks: unknown[];
 }
 
+/**
+ * Whether a click came from where its card was delivered: the approval's own
+ * thread or, for a channel shared outside the workspace, the reviewer's DM
+ * (see deliverSlackThreadReply). Only this app can post a card with its own
+ * buttons, and the approver allowlist still decides who may use them.
+ */
+function clickedOnDeliveredCard(threadKey: string, teamId?: string, channelId?: string, threadTs?: string): boolean {
+  const thread = parseSlackThreadName(threadKey);
+  if (!thread || teamId !== thread.teamId || !channelId) return false;
+  if (channelId === thread.channelId) return threadTs === thread.threadTs;
+  return channelId.startsWith("D") && !thread.channelId.startsWith("D");
+}
+
 function parseBlockActionsPayload(payloadParam: string | null): BlockActionPayload {
   if (!payloadParam) {
     throw new Error("Missing interaction payload.");
@@ -456,14 +469,13 @@ function parseBlockActionsPayload(payloadParam: string | null): BlockActionPaylo
   if (employeeAction) {
     const team = record.team as { id?: string } | undefined;
     const channel = record.channel as { id?: string } | undefined;
-    const threadKey = buildSlackThreadName(team?.id ?? "", channel?.id ?? "", threadTs ?? "");
     const employeePointer = parseEmployeeToolApprovalValue(value);
-    if (employeePointer.threadKey !== threadKey) throw new Error("Employee approval does not belong to this chat thread.");
+    if (!clickedOnDeliveredCard(employeePointer.threadKey, team?.id, channel?.id, threadTs)) throw new Error("Employee approval does not belong to this chat thread.");
     return {
       userId,
       actionId,
       employeePointer,
-      employeeThreadKey: threadKey,
+      employeeThreadKey: employeePointer.threadKey,
       responseUrl,
       blocks,
     };
@@ -484,7 +496,7 @@ function parseBlockActionsPayload(payloadParam: string | null): BlockActionPaylo
   if (thread) {
     const team = record.team as { id?: string } | undefined;
     const channel = record.channel as { id?: string } | undefined;
-    if (team?.id !== thread.teamId || channel?.id !== thread.channelId || threadTs !== thread.threadTs) {
+    if (!clickedOnDeliveredCard(pointer.threadKey, team?.id, channel?.id, threadTs)) {
       throw new Error("Approval does not belong to this Slack workspace and thread.");
     }
   }

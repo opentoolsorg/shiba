@@ -37,7 +37,7 @@ The manifest now includes four scopes this needs:
 - `users:read` confirms an approver is a live member of this workspace, not a member of the other organization.
 - `im:write` opens the reviewer's DM and checks it is a separate conversation.
 
-Without them Shiba cannot classify the channel and posts nothing there; it tells an approver in their DM which scopes to add. The reviewer is the first user in `SLACK_APPROVERS` who is a current member of the workspace. Approval cards for shared channels, such as a task or publication approval, also go to that DM rather than the channel, and they are separate from the reply draft's send button. Files are never attached to a shared channel; they stay in Shiba with their dashboard link.
+Without them Shiba cannot classify the channel and posts nothing there; it tells an approver in their DM which scopes to add. The reviewer is the first user in `SLACK_APPROVERS` who is a current member of the workspace. Approval cards for shared channels, such as a task or publication approval, also go to that DM rather than the channel. The approver decides with the buttons in that DM. The cards are not published to the channel, and they are separate from the reply draft's send button. Files are never attached to a shared channel; they stay in Shiba with their dashboard link.
 
 ## Configure delivery
 
