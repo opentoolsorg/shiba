@@ -10,7 +10,7 @@ import {
   dueWeeklySlot,
 } from "../src/notifications/checkins.js";
 import { setCheckinPreferences } from "../src/notifications/checkins-store.js";
-import { tickCheckins } from "../src/notifications/checkins-tick.js";
+import { readCheckinSources, tickCheckins } from "../src/notifications/checkins-tick.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 // Monday 14 December 2026, 14:00 UTC = 09:00 in New York (EST) and 19:30 in Kolkata.
@@ -174,5 +174,20 @@ describe("check-in tick", () => {
     await setCheckinPreferences(env, scope, { enabled: true, timeZone: "America/New_York" }, 1);
     expect(await tickCheckins(env, MONDAY_14_UTC, busy)).toEqual({ sent: 0, empty: 0, failed: 0 });
     expect(db.sqlite.prepare("SELECT COUNT(*) AS n FROM checkin_deliveries").get()).toEqual({ n: 0 });
+  });
+
+  it("reads shared schedules for the personal workspace only while automations are unscoped", async () => {
+    const { env } = fixture();
+    const nextRunAt = MONDAY_14_UTC + HOUR;
+    env.Automations = {
+      idFromName: () => "id",
+      get: () => ({ fetch: async () => Response.json({ automations: [
+        { id: "auto-a", name: "Daily sweep", prompt: "Sweep", triggers: [{ kind: "schedule", cron: "0 15 * * *" }], enabled: true, nextRunAt },
+      ] }) }),
+    } as never;
+    const personal = await readCheckinSources(env, { ...scope, role: "owner", orgId: "self-hosted" }, MONDAY_14_UTC);
+    expect(personal.routines).toEqual([{ id: "auto-a", name: "Daily sweep", nextRunAt }]);
+    const team = await readCheckinSources(env, { ...scope, workspaceId: "ws", role: "owner", orgId: "team:ws" }, MONDAY_14_UTC);
+    expect(team.routines).toEqual([]);
   });
 });

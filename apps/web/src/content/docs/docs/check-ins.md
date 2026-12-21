@@ -15,7 +15,7 @@ Shiba builds each check-in from its own records. No model reads your work to wri
 - **Runs that finished since your last check-in,** with how many completed, failed or were cancelled.
 - **Runs that need a look:** runs that failed, and runs still marked as working that have stopped making progress.
 - **Tasks waiting on you:** team tasks in review with you as reviewer, or tasks that list you as the person they are waiting on.
-- **Automations scheduled later today** in your time zone.
+- **Automations scheduled later today** in your time zone. Team workspace check-ins leave these out, unless your deployment stores automations per workspace.
 - **Workspace credits,** for owners and admins when billing is on. A low or used-up balance is worth a check-in on its own; a healthy balance is only mentioned alongside other news.
 
 If there is nothing to report, Shiba sends nothing. The next check-in then covers the time since the empty one.

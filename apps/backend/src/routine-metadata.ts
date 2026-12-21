@@ -2,6 +2,7 @@ import type { Automation } from "./automations.js";
 import { computeNextRunAt } from "./automation-schedules.js";
 import { automationsStub } from "./automations-stub.js";
 import type { Env } from "./env.js";
+import { DASHBOARD_ORG_ID } from "./org-request-auth.js";
 
 export interface RoutineMetadata {
   id: string;
@@ -15,6 +16,8 @@ type RoutineRecord = Automation & { nextRunAt?: number | null };
 
 export async function readRoutines(env: Env, workspaceId?: string): Promise<RoutineRecord[]> {
   if (!env.Automations) return [];
+  // While unscoped, all workspaces share one list, so only self-hosted reads may use it.
+  if (env.SHIBA_SCOPED_DO !== "1" && (workspaceId ?? DASHBOARD_ORG_ID) !== DASHBOARD_ORG_ID) return [];
   try {
     const response = await automationsStub(env, workspaceId).fetch(new Request("https://internal/api/automations"));
     if (!response.ok) return [];
