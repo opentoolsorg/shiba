@@ -135,8 +135,9 @@ export default defineConfig({
 			markdown: { hastPlugins: [tableScroll()] },
 			sitemap: {
 				serialize: (item) => {
+					// App pages can be noindex. src/pages/sitemap.xml.ts knows their state and lists the ready ones.
 					const pathname = new URL(item.url).pathname;
-					if (pathname === '/mascot-preview/' || pathname.startsWith('/blog/category/') || pathname.startsWith('/marketplace/planned-') || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
+					if (pathname === '/mascot-preview/' || pathname.startsWith('/blog/category/') || pathname.startsWith('/marketplace/planned-') || /^\/connectors\/[^/]+\//.test(pathname) || (pathname.startsWith('/reference/api/') && pathname !== '/reference/api/')) return undefined;
 					return item;
 				},
 			},
