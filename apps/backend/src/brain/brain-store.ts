@@ -417,7 +417,8 @@ export class BrainStore {
    * later statement runs only under the new token, and, with `confirm`, only while that claim
    * still has one of the statuses the caller read. So the writes land together or not at all.
    * - `locked`: another change committed after the read; nothing was written. Read again.
-   * - `changed`: the claim to confirm changed status since the read; nothing was written.
+   * - `changed`: the claim to confirm changed status or record since the read; nothing was
+   *   written.
    * - `applied`: all writes landed.
    */
   async commitGroup(
@@ -447,9 +448,9 @@ export class BrainStore {
     const heldArgs = [workspaceId, entityId, predicate, token];
     const fromJson = JSON.stringify(confirm?.from ?? []);
     const still = confirm
-      ? " AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.status IN (SELECT value FROM json_each(?)))"
+      ? " AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=? AND i.status IN (SELECT value FROM json_each(?)))"
       : "";
-    const stillArgs = confirm ? [workspaceId, confirm.claimId, fromJson] : [];
+    const stillArgs = confirm ? [workspaceId, confirm.claimId, entityId, fromJson] : [];
     const statements = [
       this.db
         .prepare(
@@ -494,7 +495,7 @@ export class BrainStore {
         this.db
           .prepare(
             `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?
-             WHERE workspace_id=? AND id=? AND status IN (SELECT value FROM json_each(?)) AND ${held}`,
+             WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?)) AND ${held}`,
           )
           .bind(
             confirm.status,
@@ -504,6 +505,7 @@ export class BrainStore {
             now,
             workspaceId,
             confirm.claimId,
+            entityId,
             fromJson,
             ...heldArgs,
           ),

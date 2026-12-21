@@ -135,11 +135,14 @@ function ReviewItem({
   onAction,
   busy,
   candidates,
+  conflict = false,
 }: {
   claim: BrainClaim;
   subject: string;
   busy: boolean;
   candidates?: Array<{ entityId: string; name: string }>;
+  /** A confirmed value that disagrees with another; it is settled by dismissing or editing. */
+  conflict?: boolean;
   onAction: (body: Record<string, unknown>) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -156,8 +159,13 @@ function ReviewItem({
       <p className="mt-1 font-mono text-[12px] text-(--muted-foreground-2)">
         {claimSourceLabel(claim)}
       </p>
+      {conflict ? (
+        <p className="mt-1 text-xs text-(--muted-foreground-2)">
+          Dismiss the value that is wrong. The other value then becomes current.
+        </p>
+      ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
-        {candidates ? (
+        {conflict ? null : candidates ? (
           candidates.map((candidate) => (
             <button
               key={candidate.entityId}
@@ -229,7 +237,7 @@ function ReviewItem({
             maxLength={400}
           />
           <button type="submit" className={PRIMARY} disabled={busy || !draft.trim()}>
-            Save and accept
+            {conflict ? "Save" : "Save and accept"}
           </button>
         </form>
       ) : null}
@@ -488,6 +496,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
                   key={claim.id}
                   claim={claim}
                   subject={`${claim.entityName} (sources disagree)`}
+                  conflict
                   busy={busy}
                   onAction={act}
                 />
