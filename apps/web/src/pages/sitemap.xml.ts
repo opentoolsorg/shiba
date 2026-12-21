@@ -3,6 +3,7 @@ import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, i
 import { getPublishedPosts } from '../lib/journal';
 import { pageCount, pageHref } from '../lib/blog-listing';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
+import { USE_CASES } from '../data/use-cases';
 import { loadMarketplace } from '../lib/marketplace';
 
 const SITE = 'https://tryshiba.dev';
@@ -34,6 +35,7 @@ export async function GET() {
 		{ path: '/employees/' },
 		{ path: '/features/' },
 		{ path: '/industries/' },
+		{ path: '/use-cases/' },
 		{ path: '/research/' },
 		{ path: '/blog/', lastmod: newest(posts) },
 		{ path: '/privacy/' },
@@ -51,6 +53,7 @@ export async function GET() {
 	for (const post of posts) entries.push({ path: `/blog/${post.id}/`, lastmod: postDay(post) });
 	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
 	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
+	for (const entry of USE_CASES) entries.push({ path: `/use-cases/${entry.slug}/` });
 	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
 	// Planned marketplace listings are noindex: they carry only a name and a category.
 	const marketplace = loadMarketplace();
