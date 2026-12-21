@@ -111,13 +111,17 @@ export interface SlackRunDone {
   workspaceLabel?: string;
 }
 
+const SUMMARY_CHARS = 2000;
+
 /** Terminal success post: what changed and where to look. */
 export function slackRunCompleted(input: SlackRunDone): string {
   const target = input.workspaceLabel || (input.repoUrl ? shortRepoName(input.repoUrl) : "this workspace");
   const lines = [`done. here's what changed in ${target}:`];
   const summary = input.summary.trim();
   if (summary) {
-    lines.push(boundTail(summary, 1500));
+    // An answer starts with its result, so a long one keeps its start, not its end.
+    lines.push(summary.length <= SUMMARY_CHARS ? summary
+      : `${summary.slice(0, SUMMARY_CHARS).trimEnd()}…\nthis answer is longer than i can post here. the rest is in Shiba.`);
   }
   if (typeof input.changedFiles === "number") {
     lines.push(`${input.changedFiles} file${input.changedFiles === 1 ? "" : "s"} changed.`);
