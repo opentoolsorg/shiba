@@ -46,10 +46,16 @@ function fakeWorkBackend() {
         roomTitle: "",
         title: body.title,
         assigneeKind: "human",
-        status: "todo",
-        priority: "medium",
+        status: body.status ?? "todo",
+        priority: body.priority ?? "medium",
         ownerId: body.ownerId,
         reviewerId: body.reviewerId,
+        startDate: body.startDate,
+        endDate: body.endDate,
+        parentId: body.parentId,
+        objective: body.objective,
+        waitingOn: body.waitingOn,
+        context: body.context,
         updatedAt: ++clock,
         activity: [{ id: `a-${seq}`, at: Date.now(), kind: "created", text: "created this task" }],
       };
@@ -94,8 +100,8 @@ function WorkHarness() {
       onScopeChange={vi.fn()}
       onCreateTask={work.create}
       onUpdateTask={(id, patch) => void work.update(id, patch)}
-      onArchiveTask={(id) => void work.archive(id)}
-      onCommentTask={(id, text) => void work.comment(id, text)}
+      onArchiveTask={(id) => work.archive(id)}
+      onCommentTask={(id, text) => work.comment(id, text)}
       agents={[{ id: "agent-1", name: "Coder", role: "engineering" }]}
     />
   );
@@ -104,7 +110,7 @@ function WorkHarness() {
 async function renderWorkWithTask(title: string) {
   const backend = fakeWorkBackend();
   render(<WorkHarness />);
-  const input = await screen.findByRole("textbox", { name: "Write a task…" });
+  const input = await screen.findByRole("textbox", { name: "Describe a task" });
   input.focus();
   fireEvent.change(input, { target: { value: title } });
   fireEvent.keyDown(input, { key: "Enter" });
@@ -124,9 +130,9 @@ describe("Work flow", () => {
     fakeWorkBackend();
     render(<WorkHarness />);
     expect(await screen.findByText("No tasks yet")).toBeTruthy();
-    expect(screen.getByText("New tasks land in Todo.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write a task…" }));
+    expect(screen.getByText("Tasks added to the workspace are shared with its members.")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "c" });
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" }));
     expect(everything().getByText("No open tasks")).toBeTruthy();
   });
 
@@ -135,7 +141,7 @@ describe("Work flow", () => {
     const create = fetcher.mock.calls.find(
       ([url, init]) => url === `/api/workspaces/${WS}/work` && init?.method === "POST",
     );
-    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ title: "Write launch notes" });
+    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ title: "Write launch notes", status: "todo", priority: "medium" });
     expect(store.get(TASK)?.status).toBe("todo");
     expect((input as HTMLInputElement).value).toBe("");
     expect(document.activeElement).toBe(input);
@@ -198,9 +204,8 @@ describe("Work flow", () => {
   it("moving a card from its Board status picker updates the task", async () => {
     const { store } = await renderWorkWithTask("Write launch notes");
     fireEvent.click(leftNav().getByRole("button", { name: /Board/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Status of Write launch notes" }), {
-      target: { value: "in_review" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Status of Write launch notes: Todo" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "In review" }));
     await waitFor(() => expect(store.get(TASK)?.status).toBe("in-review"));
     expect(
       within(screen.getByTestId("board-column-in_review")).getByText("Write launch notes"),
@@ -211,11 +216,11 @@ describe("Work flow", () => {
     const { store, fetcher } = fakeWorkBackend();
     render(<WorkHarness />);
     await screen.findByText("No tasks yet");
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
     const quickReviewer = screen.getByLabelText("Reviewer");
     expect(within(quickReviewer).getByRole("option", { name: "Coder" })).toBeTruthy();
     fireEvent.change(quickReviewer, { target: { value: "human:reviewer@example.test" } });
-    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    const input = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(input, { target: { value: "Launch notes" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(store.get(TASK)?.reviewerId).toBe("human:reviewer@example.test"));
@@ -235,12 +240,11 @@ describe("Work flow", () => {
     const { store } = fakeWorkBackend();
     render(<WorkHarness />);
     await screen.findByText("No tasks yet");
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
-    const quickOwner = screen.getByLabelText("Assignee");
-    expect(within(quickOwner).getByRole("option", { name: "Coder" })).toBeTruthy();
-    expect(within(quickOwner).getByRole("option", { name: "reviewer@example.test" })).toBeTruthy();
-    fireEvent.change(quickOwner, { target: { value: "human:reviewer@example.test" } });
-    const input = screen.getByRole("textbox", { name: "Write a task…" });
+    fireEvent.click(screen.getByRole("button", { name: "Assignee" }));
+    expect(screen.getByRole("button", { name: "Coder" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "reviewer@example.test" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "reviewer@example.test" }));
+    const input = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(input, { target: { value: "Launch owner" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(store.get(TASK)?.ownerId).toBe("human:reviewer@example.test"));

@@ -190,7 +190,7 @@ describe("writable shared Work tasks", () => {
       expect(created.body.task.approvalRequired).toBeUndefined();
     });
 
-    it("projects only allowed task fields and never trusts an owner conversation on a stored row", async () => {
+    it("projects only documented task fields and never trusts an owner conversation on a stored row", async () => {
       const f = await fixture();
       const profile = await hire(f);
       const ownerId = `agent:${profile.id}`;
@@ -212,7 +212,7 @@ describe("writable shared Work tasks", () => {
         expect(allowed).toMatchObject({ id: task.id, title: task.title, viewerCanApprove: false });
         expect(allowed?.ownerConversation).toEqual({ ownerId, employeeId: profile.id });
         expect(allowed).not.toHaveProperty("privateNote");
-        expect(allowed).not.toHaveProperty("createdBy");
+        expect(allowed).toHaveProperty("createdBy", humanActorId(MEMBER));
 
         await setEmployeeAccess(f.env, f.workspaceId, profile.id, OWNER, { principalKind: "everyone", level: "view" });
         expect(await listed(f)).not.toHaveProperty("ownerConversation");

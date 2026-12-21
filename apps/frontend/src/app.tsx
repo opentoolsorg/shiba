@@ -184,7 +184,9 @@ import {
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { quoteForReply } from "./reply-quote";
 import {
+  CHAT_ATTACHMENT_NOTICE,
   type ComposerSubmissionInput,
   composerTargetFields,
   dashboardCommandOutcome,
@@ -691,6 +693,17 @@ export function App(): React.JSX.Element {
     if (typeof window === "undefined") return "";
     return readPromptParam(window.location.search).prompt ?? "";
   });
+  // Reply quotes the chosen employee message above the draft, then puts the
+  // caret at the end so the person types their answer under the quote.
+  const replyToMessage = useCallback((text: string) => {
+    setTask((current) => quoteForReply(text, current));
+    window.setTimeout(() => {
+      const composer = visibleComposerInput();
+      if (!composer) return;
+      composer.focus();
+      composer.setSelectionRange(composer.value.length, composer.value.length);
+    }, 0);
+  }, []);
   useEffect(() => {
     const { prompt, nextSearch } = readPromptParam(window.location.search);
     if (prompt !== null) {
@@ -1058,6 +1071,9 @@ export function App(): React.JSX.Element {
     const next = attachmentsRef.current.filter((a) => a.name !== name);
     attachmentsRef.current = next;
     updateWorkDraft({ attachments: next });
+    if (next.length === 0) {
+      setNotice((current) => current === CHAT_ATTACHMENT_NOTICE ? null : current);
+    }
   }, [updateWorkDraft]);
   // Persistent workspace panel removed from the thread view; functionality promoted to standalone views.
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false);
@@ -5898,15 +5914,11 @@ export function App(): React.JSX.Element {
                     onRetrySharedTasks={sharedWork.reload}
                     workspaceHumanReviewers={sharedWork.reviewerCandidates}
                     onCreateTask={(title, patch) => sharedWork.create(title, patch)}
-                    onUpdateTask={(id, patch) => {
-                      void sharedWork.update(id, patch);
+                    onUpdateTask={(id, patch, expectedVersion) => {
+                      void sharedWork.update(id, patch, expectedVersion);
                     }}
-                    onArchiveTask={(id) => {
-                      void sharedWork.archive(id);
-                    }}
-                    onCommentTask={(id, text) => {
-                      void sharedWork.comment(id, text);
-                    }}
+                    onArchiveTask={(id) => sharedWork.archive(id)}
+                    onCommentTask={(id, text) => sharedWork.comment(id, text)}
                     agents={
                       teamWorkspaceId
                         ? mentionableAgents.map((agent) => ({ ...agent, id: `agent:${agent.id}` }))
@@ -6578,6 +6590,7 @@ export function App(): React.JSX.Element {
                             onStarter={(starterTask) => {
                               setTask(starterTask);
                             }}
+                            onReply={conversationMode === "chat" ? replyToMessage : undefined}
                           />
                         ) : null}
                         {reviewThreadId ? (
@@ -6841,6 +6854,10 @@ export function App(): React.JSX.Element {
                                     : [...current, id],
                                 )
                               }
+                              attachments={attachments}
+                              attachmentsUploading={attachmentsUploading}
+                              onAttachFiles={attachFiles}
+                              onRemoveAttachment={removeAttachment}
                             />
                           </div>
                         ) : (

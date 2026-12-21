@@ -1,8 +1,10 @@
 import { type FormEvent, type JSX, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { ArrowUp, AtSign, BookOpen, Globe2, ListChecks, ListEnd, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Plus, Square, X } from "lucide-react";
+import type { RunAttachment } from "@shiba/shared";
 import type { ChatLookupId, ChatLookupOption } from "../chat-lookups";
 import { useVoiceInput } from "../hooks/useVoiceInput";
 import { isImeComposing } from "../ime";
+import { formatBytes } from "../ui-helpers";
 import { ComposerModelNotice, useComposerModelGate } from "./ComposerModelGate";
 import type { MenuController } from "@ui-sdk/react/menu";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
@@ -44,7 +46,10 @@ export function ChatMessageComposer({
   failed,
   placeholder = "What do you want to get done?",
   agentName = "Shiba",
-  onAttach,
+  onAttachFiles,
+  attachments = [],
+  attachmentsUploading = false,
+  onRemoveAttachment,
   mentionMenu,
   textareaRef,
   onPrepareWork,
@@ -66,7 +71,10 @@ export function ChatMessageComposer({
   failed: boolean;
   placeholder?: string;
   agentName?: string;
-  onAttach?: () => void;
+  onAttachFiles?: (files: File[]) => void;
+  attachments?: readonly RunAttachment[];
+  attachmentsUploading?: boolean;
+  onRemoveAttachment?: (name: string) => void;
   /** Connects the Mention button to a menu the parent renders; without it there is no Mention button. */
   mentionMenu?: MenuController;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -82,6 +90,7 @@ export function ChatMessageComposer({
   children?: ReactNode;
 }): JSX.Element {
   const formRef = useRef<HTMLFormElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const localTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const resolvedTextareaRef = textareaRef ?? localTextareaRef;
   // With no usable model the draft stays editable, but nothing sends or queues.
@@ -92,7 +101,7 @@ export function ChatMessageComposer({
     onTranscript: (text) => onChange(value.trim() ? `${value.trim()} ${text}` : text),
   });
 
-  const hasToolsMenu = Boolean(onAttach || (onToggleLookup && lookups.length) || onCreateChange);
+  const hasToolsMenu = Boolean(onAttachFiles || (onToggleLookup && lookups.length) || onCreateChange);
   const activeChips = [
     ...lookups.filter((lookup) => lookup.on && onToggleLookup).map((lookup) => ({ key: lookup.id, label: lookup.label, clear: () => onToggleLookup?.(lookup.id) })),
     ...(createChoice && onCreateChange ? [{ key: "create", label: `Create ${createChoice}`, clear: () => onCreateChange(undefined) }] : []),
@@ -124,7 +133,7 @@ export function ChatMessageComposer({
         enqueueDraft();
         return;
       }
-      if (!busy && value.trim() !== "") {
+      if (!busy && !attachmentsUploading && value.trim() !== "") {
         formRef.current?.requestSubmit();
       }
     }
@@ -196,6 +205,31 @@ export function ChatMessageComposer({
           </div>
         ) : null}
         <label htmlFor="chat-message" className="sr-only">Message {agentName}</label>
+        {attachments.length > 0 || attachmentsUploading ? (
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 px-1 pt-1" aria-label="Attached files">
+            {attachments.map((file) => (
+              <span
+                key={file.name}
+                className="inline-flex items-center gap-1 rounded-button border border-(--border-1) bg-(--card) px-2 py-0.5 text-[12px] font-medium text-(--fg)"
+              >
+                <Paperclip aria-hidden="true" className="size-2.5 text-(--muted-foreground-2)" />
+                <span className="max-w-48 truncate">{file.name}</span>
+                <span className="text-(--muted-foreground-2)">({formatBytes(file.size)})</span>
+                {onRemoveAttachment ? (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => onRemoveAttachment(file.name)}
+                    className="inline-flex size-5 items-center justify-center rounded-full text-(--muted-foreground-2) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+                  >
+                    <X aria-hidden="true" className="size-2.5" />
+                  </button>
+                ) : null}
+              </span>
+            ))}
+            {attachmentsUploading ? <span role="status" className="text-[12px] font-medium text-(--muted-foreground-2)">Uploading…</span> : null}
+          </fieldset>
+        ) : null}
         <textarea
           ref={resolvedTextareaRef}
           id="chat-message"
@@ -221,8 +255,8 @@ export function ChatMessageComposer({
               <Plus aria-hidden="true" className="size-4" />
             </MenuTrigger>
             <MenuContent side="top" align="start" className="w-60">
-              {onAttach ? (
-                <MenuItem value="attach" onSelect={onAttach}>
+              {onAttachFiles ? (
+                <MenuItem value="attach" disabled={attachmentsUploading} onSelect={() => fileInputRef.current?.click()}>
                   <Paperclip aria-hidden="true" className="size-4" />Attach a file
                 </MenuItem>
               ) : null}
@@ -305,7 +339,10 @@ export function ChatMessageComposer({
               <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
                 {agentName} is responding
+                {queue && !modelBlocked && value.trim() !== "" ? <span aria-hidden="true" data-testid="composer-key-hint">· ↵ queue</span> : null}
               </span>
+            ) : value.trim() !== "" && !modelBlocked && !busy ? (
+              <span aria-hidden="true" data-testid="composer-key-hint">↵ send · ⇧↵ new line</span>
             ) : null}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -345,7 +382,7 @@ export function ChatMessageComposer({
             ) : null}
             <button
               type="submit"
-              disabled={modelBlocked || value.trim() === "" || (streaming ? !queue : busy)}
+              disabled={modelBlocked || attachmentsUploading || value.trim() === "" || (streaming ? !queue : busy)}
               aria-describedby={modelBlocked ? modelReasonId : undefined}
               title={streaming && queue && !modelBlocked ? "Queue this message to send when the response finishes" : undefined}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
@@ -356,6 +393,21 @@ export function ChatMessageComposer({
           </div>
         </div>
         {children}
+        {onAttachFiles ? (
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            tabIndex={-1}
+            className="sr-only"
+            aria-hidden="true"
+            onChange={(event) => {
+              const files = event.target.files ? Array.from(event.target.files) : [];
+              if (files.length > 0) onAttachFiles(files);
+              event.target.value = "";
+            }}
+          />
+        ) : null}
         {computerRunId ? (
           <label key={computerRunId} className="flex min-h-9 items-center gap-2 border-t border-(--line) px-1 pt-1.5 text-[12px] text-(--muted-foreground-1) touch:min-h-11">
             <input type="checkbox" name="useComputer" disabled={busy || streaming} />

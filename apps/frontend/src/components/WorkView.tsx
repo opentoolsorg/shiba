@@ -121,7 +121,7 @@ export interface WorkViewProps {
   onScopeChange?: (scope: WorkScope) => void;
   /** Workspace scope: resolves to the created task, or null on failure (draft is kept). `patch` holds only optional fields the user filled in. */
   onCreateTask?: (title: string, patch?: WorkTaskPatch) => Promise<TeamWorkItem | null>;
-  onUpdateTask?: (id: string, patch: WorkTaskPatch) => unknown;
+  onUpdateTask?: (id: string, patch: WorkTaskPatch, expectedVersion?: number) => unknown;
   onArchiveTask?: (id: string) => unknown;
   onCommentTask?: (id: string, text: string) => unknown;
   /** Opens an employee owner's page with the task brief; only offered for tasks whose owner the viewer may chat with. */
@@ -717,9 +717,9 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
         </section>
       )}
       {/* Bottom-docked task composer for the work surface. */}
-      <div className="shrink-0 px-4 pb-2 pt-2 sm:pb-4">
+      <div className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
         <WorkQuickAdd
-          onSubmit={(text) => onQuickAddTask?.(text)}
+          onSubmit={(text, patch) => onQuickAddTask?.(patch?.objective ? `${text}\n${patch.objective}` : text)}
           disabled={!onQuickAddTask}
         />
       </div>
@@ -758,13 +758,27 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   </>;
 }
 
+function WorkEmptyState({ searching, workspace }: { searching: boolean; workspace: boolean }): JSX.Element {
+  return (
+    <div className="flex flex-1 items-center justify-center px-6 py-16" data-testid="work-empty">
+      <div className="max-w-sm text-center select-none">
+        <ListChecks className="mx-auto mb-3 size-[22px] text-(--muted-foreground-3)" strokeWidth={1.5} aria-hidden="true" />
+        <h2 className="text-sm font-medium text-(--fg)">{searching ? "Nothing matches" : "No tasks yet"}</h2>
+        <p className="mt-1 text-sm leading-6 text-(--muted-foreground-1)">
+          {searching ? "Try another search." : workspace ? "Tasks added to the workspace are shared with its members." : "Describe a task below. It lands in Todo."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 interface TeamWorkViewProps extends WorkViewProps {
   workspaceId: string;
   taskId: string | null;
   onTaskChange: (id: string | null) => void;
 }
 
-const NEEDS_REASON_LABEL = { approval: undefined, review: "In review", blocked: "Blocked" } as const;
+const NEEDS_REASON_LABEL = { approval: undefined, proposal: "Proposal", review: "In review", blocked: "Blocked" } as const;
 
 function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const {
@@ -802,6 +816,19 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const [searchOpen, setSearchOpen] = useState(false);
   const quickAddRef = useRef<HTMLDivElement>(null);
   const focusSearch = useCallback((input: HTMLInputElement | null) => { input?.focus(); }, []);
+  useEffect(() => {
+    const newTaskKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "c" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (typeof target?.closest === "function" && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      const input = quickAddRef.current?.querySelector("textarea");
+      if (!input) return;
+      event.preventDefault();
+      input.focus();
+    };
+    document.addEventListener("keydown", newTaskKey);
+    return () => document.removeEventListener("keydown", newTaskKey);
+  }, []);
 
   // An authorization/loading failure must never leave cached room data visible.
   const agentNames = new Map(agents.map((agent) => [agent.id, agent.name]));
@@ -830,8 +857,9 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     return !task.assigneeName && name ? { ...task, assigneeName: name } : task;
   });
   const q = query.trim().toLowerCase();
-  const tasks = all.filter((task) => !q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q));
-  const open = all.filter((task) => workListGroup(task.status) !== "done");
+  const active = all.filter((task) => !task.archived);
+  const tasks = active.filter((task) => !q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q));
+  const open = active.filter((task) => workListGroup(task.status) !== "done");
   const selected = taskId ? all.find((task) => task.id === taskId) : undefined;
   const assignable = [...workspaceHumanReviewers, ...agents];
   const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
@@ -874,6 +902,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
         onNewTask={newTask}
         activeView={view}
         onViewChange={onViewChange}
+        showNewTask={false}
         className="border-b border-(--border-1)"
       />
       {searchOpen ? (
@@ -907,10 +936,28 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       {sharedTasksError && view !== "list" ? <p role="alert" className="px-4 pt-3 text-sm text-(--destructive-fg)">{sharedTasksError}</p> : null}
       {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {view === "list" ? (
+          {!sharedTasksLoading && !sharedTasksError && view !== "organization" && tasks.length === 0 ? (
+            <WorkEmptyState searching={q.length > 0} workspace />
+          ) : view === "list" ? (
             <section aria-label="List view" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-              <WorkListView agents={agents} tasks={tasks} selectedId={selected?.id} onOpen={onTaskChange} onToggleDone={toggleDone} canComplete={mayComplete} onNewTask={onCreateTask || onNewTask ? newTask : undefined}
-                loading={sharedTasksLoading} error={sharedTasksError} onRetry={onRetrySharedTasks} query={query} onClearQuery={() => setQuery("")} />
+              <div className="mx-auto w-full max-w-4xl px-3 sm:px-4">
+                <WorkListView
+                  agents={agents}
+                  owners={assignable}
+                  tasks={tasks}
+                  selectedId={selected?.id}
+                  viewerActorId={currentActorId}
+                  onOpen={onTaskChange}
+                  onToggleDone={toggleDone}
+                  onUpdateTask={onUpdateTask}
+                  canComplete={mayComplete}
+                  loading={sharedTasksLoading}
+                  error={sharedTasksError}
+                  onRetry={onRetrySharedTasks}
+                  query={query}
+                  onClearQuery={() => setQuery("")}
+                />
+              </div>
             </section>
           ) : sharedTasksError && view !== "organization" ? (
             // The error line above already reports the failure; an empty board or timeline would read as "no tasks".
@@ -918,23 +965,30 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
           ) : view === "board" ? (
             <section aria-label="Board view" className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {onUpdateTask ? <p className="shrink-0 px-4 pt-2 text-xs text-(--muted-foreground-2)">Moving a card changes planning status only; execution approval stays separate.</p> : null}
-              <WorkBoardView
-                agents={agents}
-                tasks={tasks}
-                onOpen={onTaskChange}
-                onMove={onUpdateTask ? (id, status) => onUpdateTask(id, { status }) : undefined}
-                canComplete={(id) => { const task = all.find((item) => item.id === id); return !task || mayComplete(task); }}
-                className="h-full"
-              />
+              <div className="mx-auto min-h-0 w-full max-w-4xl flex-1 overflow-x-auto overflow-y-hidden">
+                <WorkBoardView
+                  agents={agents}
+                  tasks={tasks}
+                  onOpen={onTaskChange}
+                  viewerActorId={currentActorId}
+                  selectedId={selected?.id}
+                  onMove={onUpdateTask ? (id, status, position) => onUpdateTask(id, { status, ...(position ?? {}) }) : undefined}
+                  canComplete={(id) => { const task = all.find((item) => item.id === id); return !task || mayComplete(task); }}
+                  className="h-full"
+                />
+              </div>
             </section>
           ) : view === "timeline" ? (
-            <section aria-label="Timeline view" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-              <WorkTimelineView
-                tasks={tasks.map((task) => ({ ...task, canSchedule: task.roomId === "" && !task.archived }))}
-                onOpen={onTaskChange}
-                onSchedule={onUpdateTask ? onTaskChange : undefined}
-                className="h-full"
-              />
+            <section aria-label="Timeline view" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
+              <div className="mx-auto w-full max-w-4xl px-3 sm:px-4">
+                <WorkTimelineView
+                  tasks={tasks.map((task) => ({ ...task, canSchedule: task.roomId === "" && !task.archived }))}
+                  selectedId={selected?.id}
+                  onOpen={onTaskChange}
+                  onUpdateDates={onUpdateTask ? (id, patch, expectedVersion) => onUpdateTask(id, patch, expectedVersion) : undefined}
+                  className="h-full"
+                />
+              </div>
             </section>
           ) : (
             <section aria-label="Organization view" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -942,12 +996,13 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             </section>
           )}
           {view !== "organization" ? (
-            <div ref={quickAddRef} className="shrink-0 px-4 pb-2 pt-2 sm:pb-4">
+            <div ref={quickAddRef} className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
               <WorkQuickAdd
+                workspaceId={workspaceId}
                 onSubmit={async (title, patch) => (onCreateTask ? (await (patch ? onCreateTask(title, patch) : onCreateTask(title))) !== null : false)}
-                fields={{ owners: assignable, reviewers: assignable, tasks: all.filter((task) => !task.archived) }}
+                fields={{ owners: assignable, reviewers: assignable, tasks: active }}
                 disabled={!onCreateTask}
-                      failureMessage="Could not create the task. Your draft has been kept. Try again."
+                      failureMessage="Retry with your saved draft and settings."
               />
             </div>
           ) : null}
@@ -971,8 +1026,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             tasks={all}
             onChange={(patch) => onUpdateTask?.(selected.id, patch)}
             onComment={onCommentTask ? (text) => onCommentTask(selected.id, text) : undefined}
-            onArchive={() => {
-              onArchiveTask?.(selected.id);
+            onArchive={async () => {
+              await onArchiveTask?.(selected.id);
               closeTask();
             }}
             onClose={closeTask}

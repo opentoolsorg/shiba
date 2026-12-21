@@ -208,6 +208,9 @@ ephemeral UI state in a global store unless several routes truly share it.
 The work composer owns its execution options in a local draft. A successful
 orchestrator send clears environment entries and attachments without changing
 the selected options. Chat and Work share separate per-thread text persistence.
+The chat composer may collect files into that same draft, but ordinary chat
+cannot send them: the person moves the draft into Work review or removes the
+files first.
 
 Optimistic updates are allowed only when the action has a stable client mutation
 and rollback path. Approval, cancellation, publication, integration mutation,

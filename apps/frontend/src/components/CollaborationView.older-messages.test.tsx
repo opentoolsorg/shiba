@@ -134,6 +134,17 @@ describe("loading earlier room messages", () => {
     expect(screen.getByText("Beginning of conversation")).toBeTruthy();
   });
 
+  it("groups the timeline by day and keeps sender identity compact", async () => {
+    mount({ messages: [message("a", Date.UTC(2026, 0, 1, 10)), message("b", Date.UTC(2026, 0, 2, 10))] });
+    const first = await screen.findByText("text a");
+    const article = first.closest("article") as HTMLElement;
+    expect(within(article).getByText("O")).toBeTruthy();
+    expect(within(article).queryByText("Person")).toBeNull();
+    const separators = [...document.querySelectorAll("p > time")].map((node) => node.textContent);
+    expect(separators).toHaveLength(2);
+    expect(separators[0]).not.toBe(separators[1]);
+  });
+
   it("reports a failed load and retries from the same place", async () => {
     const pages: Pages = { "cursor-e": { status: 500, body: { error: "unavailable" } } };
     const fetchMock = mount({ messages: [message("e", 5)], olderCursor: "cursor-e", pages });
