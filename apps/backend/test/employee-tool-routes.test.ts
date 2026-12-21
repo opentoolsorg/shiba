@@ -247,7 +247,7 @@ describe("employee tool local workflow", () => {
     expect(integrations.executeTool).not.toHaveBeenCalled();
   });
 
-  it.each(["provider_failure", "revoked_during_lookup", "wrong_service"])("reports %s through the public MCP tool without an unauthorized write", async (scenario) => {
+  it.each(["provider_failure", "provider_outcome_unknown", "lookup_failure", "revoked_during_lookup", "wrong_service"])("reports %s through the public MCP tool without an unauthorized write", async (scenario) => {
     authState.dashboard = true;
     const bindings = env();
     const employee = await createCustomAgent(bindings, "self-hosted", "connector-failure", {
@@ -273,6 +273,10 @@ describe("employee tool local workflow", () => {
     }), bindings))?.status).toBe(200);
     if (scenario === "provider_failure") {
       integrations.executeTool.mockResolvedValueOnce({ ok: false, status: "failed", output: { id: 0 } });
+    } else if (scenario === "provider_outcome_unknown") {
+      integrations.executeTool.mockResolvedValueOnce({ ok: false, status: "failed", code: "outcome_unknown", error: "Could not reach the provider." } as never);
+    } else if (scenario === "lookup_failure") {
+      integrations.searchActions.mockRejectedValueOnce(new Error("Could not reach the provider."));
     } else if (scenario === "wrong_service") {
       integrations.searchActions.mockResolvedValueOnce([{ id: "github.create_issue", service: "slack", name: "Wrong service" }]);
     } else {
@@ -286,9 +290,22 @@ describe("employee tool local workflow", () => {
     authState.dashboard = false;
     const failed = await registry.invoke("integrations.execute", args, principal);
     expect(failed.isError).toBe(true);
-    expect(integrations.executeTool).toHaveBeenCalledTimes(scenario === "provider_failure" ? 1 : 0);
-    await registry.invoke("integrations.execute", args, principal);
-    expect(integrations.executeTool).toHaveBeenCalledTimes(scenario === "provider_failure" ? 1 : 0);
+    const dispatched = scenario.startsWith("provider_") ? 1 : 0;
+    expect(integrations.executeTool).toHaveBeenCalledTimes(dispatched);
+    const unknown = scenario === "provider_outcome_unknown";
+    // One receipt is for the public call and one is for the employee action.
+    const receipts = await bindings.AGENT_AUDIT.prepare("SELECT status, error_code FROM capability_invocations WHERE tool = ? AND error_code IS NOT NULL ORDER BY error_code")
+      .bind("integrations.execute").all();
+    expect(receipts.results).toEqual(unknown
+      ? [{ status: "unknown_outcome", error_code: "outcome_unknown" }, { status: "unknown_outcome", error_code: "outcome_unknown" }]
+      : [{ status: "failed", error_code: dispatched ? "tool_error" : "not_sent" }, { status: "failed", error_code: "tool_error" }]);
+    expect(failed._meta?.["com.shiba/invocation"]).toMatchObject({ status: unknown ? "unknown_outcome" : "failed" });
+    const guidance = expect.stringContaining("may have gone through. Do not send it again. Check the app first");
+    if (unknown) expect(failed.structuredContent).toMatchObject({ guidance, result: { structuredContent: { guidance } } });
+    else expect(failed.structuredContent).not.toHaveProperty("guidance");
+    const replay = await registry.invoke("integrations.execute", args, principal);
+    if (unknown) expect(replay).toMatchObject({ isError: true, structuredContent: { guidance }, _meta: { "com.shiba/invocation": { status: "unknown_outcome" } } });
+    expect(integrations.executeTool).toHaveBeenCalledTimes(dispatched);
   });
 
   it("does not request integration approval when the caller lacks its execute scope", async () => {

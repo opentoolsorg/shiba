@@ -186,6 +186,16 @@ describe("connect app card", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
+  it("does not report an unconfirmed resumed call as completed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/integrations/provider/connections")
+      ? Response.json({ ok: true, provider: "openconnector", configured: true, connections: [{ id: "connection-github", provider: "openconnector", providerKey: "github", executionReady: true }] })
+      : Response.json({ ok: true, resume: { status: "unknown" } })));
+    render(<UiBlockCard {...props} block={connectApp} />);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Resume run" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
+    await screen.findByText(/may have gone through. Check the app/);
+  });
+
   it("resumes the paused call and reports the approval it now needs", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).startsWith("/api/integrations/provider/connections")) return Response.json({ ok: true, provider: "openconnector", configured: true,

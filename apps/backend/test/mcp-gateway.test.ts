@@ -584,6 +584,16 @@ describe("tool registry", () => {
     expect(String(insert.params[6])).toContain("store unreachable");
   });
 
+  it.each([["outcome_unknown", "unknown_outcome", "outcome_unknown"], ["other", "failed", "tool_error"]])("records a tool error with code %s as %s", async (code, status, errorCode) => {
+    const { env, d1 } = makeEnv();
+    const registry = createToolRegistry(env);
+    registry.registerTool("send", "email:read", async () => ({ content: [], structuredContent: { code }, isError: true }));
+    const result = await registry.invoke("send", {}, principal);
+    expect(result._meta?.["com.shiba/invocation"]).toMatchObject({ status });
+    const update = d1.calls.find((c) => c.sql.startsWith("UPDATE capability_invocations"))!;
+    expect(update.params).toEqual(expect.arrayContaining([status, errorCode]));
+  });
+
   it("answers isError for an unregistered tool — and still audits it", async () => {
     const { env, d1 } = makeEnv();
     const registry = createToolRegistry(env);

@@ -1,4 +1,5 @@
 import type { TeamWorkspaceMembership, WorkspaceIntegrationApproval } from "@shiba/shared";
+import { INTEGRATION_OUTCOME_UNKNOWN_CODE } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { hashToolArgs } from "./mcp-gateway.js";
 import { getIntegrationProvider } from "./ports/connector/registry.js";
@@ -213,11 +214,11 @@ export async function executeWorkspaceAction(env: Env, member: WorkspaceNativeMe
       } });
     if (output.ok) { status = "completed"; result = safeResult(output.output); errorCode = null; }
     else if (output.status === "cancelled" || output.code === "cancelled") {
-      if (output.cancelledBeforeDispatch === true || /before dispatch/i.test(output.error ?? "")) { status = "failed"; errorCode = "workspace_action_cancelled_before_dispatch"; }
+      if (output.cancelledBeforeDispatch === true) { status = "failed"; errorCode = "workspace_action_cancelled_before_dispatch"; }
       else { status = "unknown"; errorCode = "workspace_action_cancelled_outcome_unknown"; }
     }
     else if (preflightFailed) { status = "failed"; errorCode = "workspace_action_authority_changed"; }
-    else if (/could not reach|request failed|timed out/i.test(output.error ?? "")) { status = "unknown"; errorCode = "workspace_action_outcome_unknown"; }
+    else if (output.code === INTEGRATION_OUTCOME_UNKNOWN_CODE) { status = "unknown"; errorCode = "workspace_action_outcome_unknown"; }
     else { status = "failed"; errorCode = output.code ?? "workspace_action_provider_failed"; }
   } finally {
     const encoded = JSON.stringify(result);
