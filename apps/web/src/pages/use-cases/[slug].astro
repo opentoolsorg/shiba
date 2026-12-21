@@ -1,0 +1,145 @@
+---
+import '../../styles/crew.css';
+import Film from '../../components/film/Film.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
+import AskList from '../../components/use-cases/AskList.astro';
+import UseCard from '../../components/use-cases/UseCard.astro';
+import { DATA_FILM } from '../../data/films';
+import { EARLY_ACCESS } from '../../data/site-navigation';
+import { closeTo, USE_APPS, USE_CASES, type UseCase } from '../../data/use-cases';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import { crew } from '../../lib/crew';
+
+export function getStaticPaths() { return USE_CASES.map((entry) => ({ params: { slug: entry.slug }, props: { entry } })); }
+interface Props {
+	entry: UseCase;
+}
+const { entry } = Astro.props;
+const path = `/use-cases/${entry.slug}/`;
+const tone = `var(--tint-${entry.coat})`;
+const early = entry.stage === 'early';
+const near = closeTo(entry);
+const handover = [
+	{ label: 'You give', text: entry.give },
+	{ label: 'You get', text: entry.get },
+	{ label: 'It asks first', text: entry.before },
+];
+---
+
+<MarketingPage
+	fresh
+	title={entry.seoTitle}
+	description={entry.seoDescription}
+	path={path}
+	breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Use cases', path: '/use-cases/' }, { name: entry.name, path }]}
+>
+	<section class="ptop">
+		<div class="wrap">
+			<div class="pcrew" data-walk-in set:html={crew({ coat: entry.coat })} />
+			<h1>{entry.title}</h1>
+			<p class="lead">{entry.lead}</p>
+			<p class="stage-note">{early ? <><span class="tag">Early access</span> Not live for customers yet.</> : <span class="tag g">Live</span>}</p>
+			<div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="/use-cases/">All use cases</a></div>
+		</div>
+	</section>
+
+	<div class="wrap">
+		<Film class="bigfilm" spec={entry.film === 'data' ? DATA_FILM : entry.film} tint={tone} />
+		<p class="fine filmnote">The names and numbers on this page are made up. The screens are simplified.</p>
+	</div>
+
+	<section aria-label="What you give and what you get">
+		<dl class="wrap ioline">
+			{handover.map((part, index) => (
+				<div class:list={[index === 2 && 'stop']}><dt>{part.label}</dt><dd>{part.text}{index === 2 && <span class="waits" aria-hidden="true" set:html={crew({ coat: entry.coat, state: 'asking' })} />}</dd></div>
+			))}
+		</dl>
+	</section>
+
+	<section class="tight" aria-label="What it does">
+		<div class="wrap split3">{entry.does.map((part) => <div><h2>{part.title}</h2><p>{part.text}</p></div>)}</div>
+	</section>
+
+	<section class="tight" aria-labelledby="asks-title"><AskList asks={entry.asks} coat={entry.coat} /></section>
+
+	<section class="tight" aria-labelledby="limits-title">
+		<div class="wrap honest">
+			<div><h2 id="limits-title">{early ? 'What it cannot do yet.' : 'What it does not do.'}</h2>{early && <p class="lead">We are still building this job. These are the limits today.</p>}</div>
+			<ul>{entry.limits.map((limit) => <li>{limit}</li>)}</ul>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="apps-title">
+		<div class="wrap">
+			<div class="top"><h2 id="apps-title">Apps that fit this job.</h2><p class="lead">Each app page says what works today, and what does not.</p></div>
+			<ul class="uapps" data-count={entry.apps.length}>
+				{entry.apps.map((slug) => {
+					const app = USE_APPS[slug];
+					return <li><a href={`/connectors/${slug}/`}><span class="mark">{app.logo ? <img src={`/integration-logos/${app.logo}`} alt="" width="34" height="34" loading="lazy" decoding="async" /> : <b class="first" aria-hidden="true">{app.name[0]}</b>}</span><b>{app.name}</b></a></li>;
+				})}
+			</ul>
+		</div>
+	</section>
+
+	<section class="tight" aria-labelledby="near-title">
+		<div class="wrap">
+			<h2 class="mb" id="near-title">Close to this job</h2>
+			<ul class="near">{near.map((other) => <UseCard entry={other} />)}</ul>
+		</div>
+	</section>
+
+	<PageEnd title="Try it on one real job." lead="Pick one that you can check in five minutes." />
+</MarketingPage>
+
+<style>
+	.stage-note { margin-top: 1.1rem; color: var(--muted); }
+	.stage-note .tag { margin-right: .35rem; }
+
+	/* One bar in three parts. The blue part is the one that waits for a person. */
+	.ioline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr); margin-block: 0; }
+	.ioline > div { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 2.4rem; min-height: 236px; padding: clamp(20px, 2.4vw, 34px); background: var(--panel); }
+	.ioline > div:first-child { border-radius: 32px 0 0 32px; }
+	.ioline > div:nth-child(2) { border-left: 1px solid var(--line2); }
+	.ioline > .stop { padding-right: clamp(150px, 14vw, 196px); border-radius: 0 32px 32px 0; background: var(--accent); color: var(--on); }
+	dt { color: var(--muted); font-size: 1.05rem; }
+	.stop dt { color: inherit; }
+	dd { margin: 0; font-size: clamp(1.45rem, 2.3vw, 2.05rem); font-weight: 550; line-height: 1.12; letter-spacing: -.04em; text-wrap: balance; }
+	.waits { position: absolute; right: 10px; bottom: -8px; width: clamp(136px, 13vw, 184px); }
+
+	.uapps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.uapps[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.uapps[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+	.uapps a { display: flex; align-items: center; gap: 1.1rem; min-height: 112px; padding: 1.2rem 1.5rem; border: 1px solid var(--line); border-radius: 26px; color: var(--ink); font-size: clamp(1.2rem, 1.8vw, 1.5rem); letter-spacing: -.03em; line-height: 1.15; text-decoration: none; transition: background .15s ease; }
+	.uapps b { font-weight: 550; }
+	/* Some marks are black, so the tile stays white in both themes. */
+	.mark { display: grid; flex: none; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 18px; background: white; }
+	.mark img { width: 34px; height: 34px; object-fit: contain; }
+	.uapps .first { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 17px; background: var(--accent); color: var(--on); font-weight: 600; }
+	@media (hover: hover) { .uapps a:hover { background: var(--panel); } }
+
+	.near { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+
+	@media (max-width: 980px) {
+		.ioline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.ioline > div { min-height: 176px; }
+		.ioline > div:first-child { border-radius: 28px 0 0; }
+		.ioline > div:nth-child(2) { border-radius: 0 28px 0 0; }
+		.ioline > .stop { grid-column: span 2; border-radius: 0 0 28px 28px; }
+		.near > :global(li) { min-height: 300px; }
+	}
+	@media (max-width: 760px) {
+		.near { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+		.near > :global(li) { min-height: 0; }
+	}
+	@media (max-width: 640px) {
+		.ioline { grid-template-columns: minmax(0, 1fr); }
+		.ioline > div { gap: .5rem; min-height: 0; padding: 20px; }
+		.ioline > div:first-child { border-radius: 24px 24px 0 0; }
+		.ioline > div:nth-child(2) { border-top: 1px solid var(--line2); border-left: 0; border-radius: 0; }
+		.ioline > .stop { grid-column: auto; min-height: 132px; padding-right: 126px; border-radius: 0 0 24px 24px; }
+		.waits { right: 4px; bottom: -5px; width: 120px; }
+		.uapps, .uapps[data-count='2'] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+		.uapps a { min-height: 88px; padding: .8rem 1.1rem; border-radius: 22px; }
+		.mark { width: 56px; height: 56px; border-radius: 16px; }
+	}
+</style>

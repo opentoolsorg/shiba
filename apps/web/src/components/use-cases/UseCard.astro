@@ -1,0 +1,51 @@
+---
+import '../../styles/crew.css';
+import type { UseCase } from '../../data/use-cases';
+import { crew, type CrewState } from '../../lib/crew';
+
+/** One job on a card: the crew member that does it, on its own tint. The heading is the link. */
+interface Props {
+	entry: UseCase;
+	state?: CrewState;
+}
+const { entry, state = 'idle' } = Astro.props;
+---
+
+<li class="tile ucard" style={`--tone:var(--tint-${entry.coat})`}>
+	<div class="words">
+		<h3><a href={`/use-cases/${entry.slug}/`}>{entry.name}</a></h3>
+		<p>{entry.card}</p>
+		{entry.stage === 'live' && <span class="tag g">Live</span>}
+	</div>
+	<div class="dog" set:html={crew({ coat: entry.coat, state })} />
+</li>
+
+<style>
+	.ucard { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 1.2rem; min-height: 340px; padding: clamp(18px, 1.9vw, 26px); padding-bottom: 0; border-radius: 28px; background: var(--tone); overflow: hidden; }
+	.ucard h3 { font-size: clamp(1.45rem, 2vw, 1.8rem); line-height: 1.12; letter-spacing: -.038em; font-weight: 550; }
+	.ucard h3 a { color: inherit; text-decoration: none; }
+	/* One link for each card, named by its heading. Its hit area is the whole card. */
+	.ucard h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 28px; }
+	.ucard h3 a:focus-visible { outline: none; }
+	.ucard h3 a:focus-visible::after { outline: 3px solid var(--link); outline-offset: -5px; }
+	.ucard p { margin-top: .5rem; max-width: 24rem; color: var(--tint-ink); line-height: 1.42; text-wrap: pretty; }
+	.ucard .tag { margin-top: .8rem; }
+	.dog { flex: none; width: 158px; margin: 0 -6px -10px auto; }
+	.ucard:active { transform: scale(.985); }
+	.ucard { transition: transform .16s var(--out); }
+	@media (hover: hover) {
+		.dog { transition: transform .22s var(--out); }
+		:global(html:not(.still)) .ucard:hover .dog { transform: translateY(-9px); }
+	}
+	/* A phone gets a low card, with the crew member beside the words. */
+	@media (max-width: 640px) {
+		.ucard { flex-direction: row; align-items: flex-end; gap: .4rem; min-height: 0; padding: 18px 0 0 18px; border-radius: 24px; }
+		.ucard h3 a::after { border-radius: 24px; }
+		.words { flex: 1; align-self: center; padding-bottom: 18px; }
+		.ucard h3 { font-size: 1.4rem; }
+		.dog { width: 112px; margin: 0 -2px -7px 0; }
+	}
+	@media (prefers-reduced-motion: reduce) { .ucard, .dog { transition: none; } .ucard:active, :global(html:not(.still)) .ucard:hover .dog { transform: none; } }
+	:global(.still) .ucard, :global(.still) .dog { transition: none; }
+	:global(.still) .ucard:active { transform: none; }
+</style>
