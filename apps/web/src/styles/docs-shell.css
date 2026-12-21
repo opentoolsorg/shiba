@@ -1,7 +1,6 @@
 /* The docs bar under the site header, the rails beside the page, and the parts that
    must win over a component's own utilities. Colours come from site-tokens.css. */
 .dwrap{width:calc(100% - 40px);max-width:1240px;margin-inline:auto}
-.dwide{max-width:1480px}
 
 .dbar{position:sticky;top:var(--nb-site-height);z-index:20;background:color-mix(in srgb,var(--page) 97%,transparent);border-bottom:1px solid var(--line)}
 .dbar>.dwrap{display:flex;align-items:center;gap:1rem;height:56px}

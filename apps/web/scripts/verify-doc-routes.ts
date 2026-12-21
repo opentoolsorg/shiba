@@ -16,7 +16,7 @@ async function verifyPages(dir: any) {
   }
 }
 await verifyPages(content);
-for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/get/threads/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
+for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/approvals/listApprovals/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
 if (!landing.includes('Good help that asks first.</h1>')) throw new Error('Landing page is missing its title');
 await access(join(dist, 'employees/index.html'));
