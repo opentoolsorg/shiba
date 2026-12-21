@@ -1,6 +1,10 @@
 ---
 import '../styles/tailwind.css';
-import MarketingNav from '../components/marketing/MarketingNav.astro';
+import '../styles/site-tokens.css';
+import '../styles/site.css';
+import SiteFooter from '../components/site/SiteFooter.astro';
+import SiteHeader from '../components/site/SiteHeader.astro';
+import ThemeButton from '../components/site/ThemeButton.astro';
 
 interface Props {
 	title: string;
@@ -19,6 +23,8 @@ interface Props {
 	/** Paginated listings: the previous and next page paths, for rel=prev/next. */
 	prev?: string;
 	next?: string;
+	/** The new look: puts the page inside `.site`, so src/styles/site.css applies. */
+	fresh?: boolean;
 }
 const {
 	title,
@@ -34,6 +40,7 @@ const {
 	noindex = false,
 	prev,
 	next,
+	fresh = false,
 } = Astro.props;
 const canonical = new URL(path, 'https://tryshiba.dev').href;
 const ogImageUrl = new URL(ogImage, 'https://tryshiba.dev').href;
@@ -107,8 +114,8 @@ const finalSchemas = schema
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     <meta name="author" content="Prince Pal" />
-    <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14100e" media="(prefers-color-scheme: dark)" />
 
     <!-- Open Graph -->
     <meta property="og:type" content={type} />
@@ -172,7 +179,7 @@ const finalSchemas = schema
             : (stored === 'dark' ? 'dark' : 'light');
           root.dataset.theme = theme;
           document.querySelectorAll('meta[name="theme-color"]').forEach(function(meta) {
-            meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#f3f4f8');
+            meta.setAttribute('content', theme === 'dark' ? '#14100e' : '#ffffff');
           });
           document.querySelectorAll('source[data-theme-source]').forEach(function(source) {
             source.media = theme === 'dark' ? 'all' : 'not all';
@@ -220,229 +227,13 @@ const finalSchemas = schema
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
-    <MarketingNav path={path} />
-    <main id="main" tabindex="-1"><slot /></main>
-    <footer class="site-footer">
-      <div class="shell">
-        <div class="footer-inner">
-          <div class="footer-brand">
-            <a class="footer-mark" href="/" aria-label="Shiba home">
-              <img src="/shiba-mark.svg" alt="" width="26" height="26" />
-              <span class="wordmark-name">Shiba</span>
-            </a>
-            <p class="footer-tagline">AI employees you own. Approve every move.</p>
-          </div>
-          <nav class="footer-col" aria-labelledby="footer-product">
-            <h2 class="footer-h" id="footer-product">Product</h2>
-            <ul>
-              <li><a href="/features/">Features</a></li>
-              <li><a href="/employees/">Employees</a></li>
-              <li><a href="/marketplace/">Marketplace</a></li>
-              <li><a href="/industries/">Industries</a></li>
-              <li><a href="/security/">Security</a></li>
-              <li><a href="/pricing/">Pricing</a></li>
-            </ul>
-          </nav>
-          <nav class="footer-col" aria-labelledby="footer-developers">
-            <h2 class="footer-h" id="footer-developers">Developers</h2>
-            <ul>
-              <li><a href="/docs/overview/">Docs overview</a></li>
-              <li><a href="/docs/getting-started/">Quickstart</a></li>
-              <li><a href="/docs/self-hosting/">Self-hosting</a></li>
-              <li><a href="/docs/api/">API guide</a></li>
-              <li><a href="/docs/product-status/">Product status</a></li>
-              <li><a href="https://github.com/opentoolsorg/shiba" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></li>
-            </ul>
-          </nav>
-          <nav class="footer-col" aria-labelledby="footer-company">
-            <h2 class="footer-h" id="footer-company">Company</h2>
-            <ul>
-              <li><a href="/about/">About</a></li>
-              <li><a href="/blog/">Blog</a></li>
-              <li><a href="/research/">Research</a></li>
-              <li><a href="/why-shiba/">Why Shiba</a></li>
-              <li><a href="/licensing/">Licensing</a></li>
-            </ul>
-          </nav>
-        </div>
-        <div class="footer-bottom">
-          <p>© {new Date().getFullYear()} Shiba. Open source under AGPL-3.0-only.</p>
-          <div class="footer-legal">
-            <a href="/privacy/">Privacy</a>
-            <a href="/terms/">Terms</a>
-          </div>
-        </div>
-      </div>
-    </footer>
+    <SiteHeader path={path}><ThemeButton slot="actions" /></SiteHeader>
+    <main id="main" tabindex="-1" class:list={[fresh && 'site']}><slot /></main>
+    <SiteFooter />
 
     <script>
-      const menuBtn = document.getElementById('nav-menu-btn');
-      const siteNav = document.getElementById('site-nav');
-      if (menuBtn && siteNav) {
-        const mobileNav = matchMedia('(max-width: 800px)');
-        const pageContent = Array.from(document.querySelectorAll<HTMLElement>('main, footer'));
-        const setMenu = (open: boolean) => {
-          menuBtn.setAttribute('aria-expanded', String(open));
-          menuBtn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
-          siteNav.classList.toggle('nav-open', open);
-          const modal = open && mobileNav.matches;
-          document.body.style.overflow = modal ? 'hidden' : '';
-          if (modal) {
-            siteNav.setAttribute('role', 'dialog');
-            siteNav.setAttribute('aria-modal', 'true');
-          } else {
-            siteNav.removeAttribute('role');
-            siteNav.removeAttribute('aria-modal');
-          }
-          pageContent.forEach((element) => { (element as HTMLElement & { inert: boolean }).inert = modal; });
-          if (modal) requestAnimationFrame(() => siteNav.querySelector<HTMLElement>('.nav-dropdown-trigger')?.focus({ preventScroll: true }));
-        };
-        menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
-        document.addEventListener('keydown', event => {
-          if (event.key !== 'Escape' || menuBtn.getAttribute('aria-expanded') !== 'true') return;
-          if (document.querySelector('[data-nav-dropdown][open]')) return;
-          setMenu(false);
-          menuBtn.focus();
-        });
-        siteNav.addEventListener('keydown', event => {
-          if (event.key !== 'Tab' || menuBtn.getAttribute('aria-expanded') !== 'true' || !mobileNav.matches) return;
-          const focusable = Array.from(siteNav.querySelectorAll<HTMLElement>('summary, a[href], button:not([disabled])'))
-            .filter((element) => element.getClientRects().length > 0);
-          if (focusable.length === 0) return;
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        });
-        siteNav.addEventListener('click', event => {
-          const target = event.target as HTMLElement;
-          if (target.closest('[data-nav-mobile-close]')) {
-            setMenu(false);
-            menuBtn.focus();
-            return;
-          }
-          if (target.closest('a')) setMenu(false);
-        });
-        document.addEventListener('pointerdown', event => {
-          const target = event.target as Node;
-          if (!siteNav.contains(target) && !menuBtn.contains(target)) setMenu(false);
-        });
-        siteNav.addEventListener('focusout', () => {
-          requestAnimationFrame(() => {
-            if (!siteNav.contains(document.activeElement) && document.activeElement !== menuBtn) setMenu(false);
-          });
-        });
-        matchMedia('(max-width: 800px)').addEventListener('change', () => setMenu(false));
-      }
-
-      const dropdowns = Array.from(document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown]'));
-      const syncDropdown = (dropdown: HTMLDetailsElement) => {
-        dropdown.querySelector<HTMLElement>('.nav-dropdown-trigger')?.setAttribute('aria-expanded', String(dropdown.open));
-      };
-      const setDropdown = (dropdown: HTMLDetailsElement, open: boolean) => {
-        if (open) cancelCloseAnimation(dropdown);
-        dropdown.open = open;
-        syncDropdown(dropdown);
-      };
-      const closeTimers = new Map<HTMLDetailsElement, number>();
-      const cancelDropdownClose = (dropdown: HTMLDetailsElement) => {
-        const timer = closeTimers.get(dropdown);
-        if (timer !== undefined) window.clearTimeout(timer);
-        closeTimers.delete(dropdown);
-      };
-      const closeAnimations = new Map<HTMLDetailsElement, Animation>();
-      const cancelCloseAnimation = (dropdown: HTMLDetailsElement) => {
-        closeAnimations.get(dropdown)?.cancel();
-        closeAnimations.delete(dropdown);
-      };
-      const closeDropdown = (dropdown: HTMLDetailsElement) => {
-        if (!dropdown.open || closeAnimations.has(dropdown)) return;
-        const panel = dropdown.querySelector<HTMLElement>('.nav-dropdown-panel');
-        const animateClose = panel
-          && matchMedia('(min-width: 801px)').matches
-          && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!panel || !animateClose) {
-          setDropdown(dropdown, false);
-          return;
-        }
-        const animation = panel.animate(
-          [
-            { opacity: 1, transform: 'translateX(-50%) scale(1)' },
-            { opacity: 0, transform: 'translateX(-50%) scale(.98)' },
-          ],
-          { duration: 120, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
-        );
-        closeAnimations.set(dropdown, animation);
-        void animation.finished.catch(() => undefined).then(() => {
-          if (closeAnimations.get(dropdown) !== animation) return;
-          closeAnimations.delete(dropdown);
-          setDropdown(dropdown, false);
-          animation.cancel();
-        });
-      };
-      const closeDropdowns = (except?: HTMLDetailsElement) => dropdowns.forEach((dropdown) => {
-        if (dropdown !== except) closeDropdown(dropdown);
-      });
-      dropdowns.forEach((dropdown) => {
-        const trigger = dropdown.querySelector<HTMLElement>('.nav-dropdown-trigger');
-        if (!trigger) return;
-        dropdown.addEventListener('toggle', () => {
-          syncDropdown(dropdown);
-          if (dropdown.open) closeDropdowns(dropdown);
-        });
-        trigger.addEventListener('click', (event) => {
-          if (!dropdown.open) return;
-          event.preventDefault();
-          if (closeAnimations.has(dropdown)) {
-            cancelCloseAnimation(dropdown);
-            syncDropdown(dropdown);
-            return;
-          }
-          if (event.detail !== 0 && matchMedia('(hover: hover) and (min-width: 801px)').matches) return;
-          closeDropdown(dropdown);
-        });
-        trigger.addEventListener('keydown', (event) => {
-          if (event.key !== 'ArrowDown') return;
-          event.preventDefault();
-          closeDropdowns(dropdown);
-          setDropdown(dropdown, true);
-          dropdown.querySelector<HTMLElement>('.nav-menu-item')?.focus();
-        });
-        dropdown.addEventListener('pointerenter', () => {
-          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
-            cancelDropdownClose(dropdown);
-            closeDropdowns(dropdown);
-            setDropdown(dropdown, true);
-          }
-        });
-        dropdown.addEventListener('pointerleave', () => {
-          if (matchMedia('(hover: hover) and (min-width: 801px)').matches) {
-            cancelDropdownClose(dropdown);
-            closeTimers.set(dropdown, window.setTimeout(() => {
-              closeDropdown(dropdown);
-              closeTimers.delete(dropdown);
-            }, 180));
-          }
-        });
-        dropdown.addEventListener('focusout', () => {
-          requestAnimationFrame(() => {
-            if (!dropdown.contains(document.activeElement)) closeDropdown(dropdown);
-          });
-        });
-      });
-      document.addEventListener('pointerdown', (event) => {
-        const target = event.target as Node;
-        if (!dropdowns.some((dropdown) => dropdown.contains(target))) closeDropdowns();
-      });
-      document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        const activeElement = document.activeElement;
-        const activeDropdown = activeElement
-          ? dropdowns.find((dropdown) => dropdown.contains(activeElement))
-          : undefined;
-        closeDropdowns();
-        activeDropdown?.querySelector<HTMLElement>('.nav-dropdown-trigger')?.focus();
-      });
+      import { initSiteMotion } from '../lib/site-motion';
+      initSiteMotion();
     </script>
   </body>
 </html>
@@ -459,14 +250,6 @@ const finalSchemas = schema
   .icon-moon { display: block; }
   html[data-theme='dark'] .icon-sun { display: block; }
   html[data-theme='dark'] .icon-moon { display: none; }
-
-  /* Mobile menu button and icon transitions (B7) */
-  .nav-menu-toggle { display: none; position: relative; }
-  .nav-ico { font-family: 'Geist Mono', monospace; font-size: 16px; line-height: 1; transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms cubic-bezier(0.22, 1, 0.36, 1); }
-  .close-ico { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; opacity: 0; transform: rotate(-90deg) scale(0.8); }
-  .menu-ico { opacity: 1; transform: rotate(0) scale(1); }
-  .nav-menu-toggle[aria-expanded='true'] .menu-ico { opacity: 0; transform: rotate(90deg) scale(0.8); }
-  .nav-menu-toggle[aria-expanded='true'] .close-ico { opacity: 1; transform: rotate(0) scale(1); }
 
   .footer-ok-dot { background: var(--ok); }
   .status-ok { color: var(--ok); }
@@ -500,87 +283,6 @@ const finalSchemas = schema
   [hidden] { display: none !important; }
   .skip-link { position: fixed; top: 8px; left: 20px; z-index: 100; padding: 10px 16px; background: var(--foreground); color: var(--background); transform: translateY(-160%); }
   .skip-link:focus { transform: translateY(0); }
-
-  /* Header. Sticky, hairline bottom border, one calm surface. */
-  .site-header { position: sticky; top: 0; z-index: 80; width: 100%; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--background) 88%, transparent); backdrop-filter: blur(var(--overlay-blur)); -webkit-backdrop-filter: blur(var(--overlay-blur)); }
-  .header-inner { width: min(1240px, calc(100% - 40px)); min-height: 64px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; }
-  .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; white-space: nowrap; }
-  .wordmark-name { font-family: 'Geist', system-ui, sans-serif; font-size: 20px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
-  .nav-links { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; white-space: nowrap; }
-  .nav-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; font: 500 14px/1.3 'Geist', system-ui, sans-serif; text-decoration: none; color: var(--ink-2); border: 0; background: transparent; cursor: pointer; border-radius: 10px; list-style: none; transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
-  .nav-link[aria-current='page'], .nav-link[data-active='true'] { color: var(--ink); font-weight: 600; }
-  .nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-  .nav-mobile-close { display: none; }
-  .nav-app-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border-radius: 999px; background: var(--foreground); color: var(--background); font: 600 13px/1.2 'Geist', system-ui, sans-serif; text-decoration: none; transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out); }
-  .nav-theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
-  .nav-dropdown { position: relative; }
-  .nav-dropdown:not([open]) > .nav-dropdown-panel { display: none; }
-  .nav-dropdown-trigger { user-select: none; }
-  .nav-dropdown-trigger::-webkit-details-marker { display: none; }
-  .nav-dropdown-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .nav-chevron { width: 14px; height: 14px; flex: none; opacity: .6; transition: rotate 150ms var(--ease-out); }
-  .nav-dropdown[open] > .nav-dropdown-trigger { color: var(--ink); }
-  .nav-dropdown[open] > .nav-dropdown-trigger .nav-chevron { rotate: x 180deg; }
-  /* Panel: anchored under its trigger, one column, hairline border and layered shadow. */
-  .nav-dropdown-panel { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 70; width: 480px; max-width: calc(100vw - 32px); padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-elevated); box-shadow: var(--shadow-overlay); transform: translateX(-50%); transform-origin: top center; animation: nav-panel-in 150ms var(--ease-out) both; }
-  @keyframes nav-panel-in { from { opacity: 0; transform: translateX(-50%) scale(.98); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
-  .nav-menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
-  .nav-menu-item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px; border-radius: 10px; color: inherit; text-decoration: none; transition: background-color 150ms var(--ease-out); }
-  .nav-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--ink-2); transition: color 150ms var(--ease-out); }
-  .nav-menu-icon svg { width: 18px; height: 18px; display: block; stroke-width: 1.5; }
-  .nav-menu-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-  .nav-menu-title { color: var(--ink); font: 500 14px/1.3 'Geist', system-ui, sans-serif; }
-  .nav-menu-desc { color: var(--ink-2); font: 400 12px/1.4 'Geist', system-ui, sans-serif; }
-  .nav-menu-all { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; padding: 0 8px; border-top: 1px solid var(--hairline); color: var(--ink); font: 500 14px/1.3 'Geist', system-ui, sans-serif; text-decoration: none; }
-  .nav-menu-all span:last-child { color: var(--ink-2); transition: translate 150ms var(--ease-out); }
-  .nav-menu-item[aria-current='page'] .nav-menu-title { color: var(--accent); font-weight: 600; }
-  @media (hover: hover) and (pointer: fine) {
-    .nav-link:hover, .nav-theme-toggle:hover { color: var(--foreground); background: var(--surface-muted); }
-    .nav-app-link:hover { opacity: .88; }
-    .nav-menu-item:hover { background: var(--surface-muted); }
-    .nav-menu-item:hover .nav-menu-icon, .nav-menu-item:focus-visible .nav-menu-icon { color: var(--foreground); }
-    .nav-menu-all:hover span:last-child { translate: 2px 0; color: var(--foreground); }
-  }
-  .nav-menu-item:focus-visible, .nav-menu-all:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* Wide panel (Industries): three columns of 40px icon tiles, one-line descriptions, scrollable if tall. */
-  .nav-dropdown-panel[data-variant='wide'] { width: min(860px, calc(100vw - 48px)); max-height: min(76vh, 680px); overflow-y: auto; overscroll-behavior: contain; }
-  .nav-dropdown-panel[data-variant='wide'] .nav-menu-item { min-height: 64px; align-items: center; }
-  .nav-menu-tile { width: 40px; height: 40px; flex: none; align-items: center; justify-content: center; border-radius: 12px; background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
-  .nav-menu-tile svg { width: 20px; height: 20px; stroke-width: 1.5; }
-  .nav-dropdown-panel[data-variant='wide'] .nav-menu-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
-  .nav-dropdown-panel[data-variant='wide'] .nav-menu-copy { min-width: 0; flex: 1; }
-  .nav-dropdown-panel[data-variant='wide'] { width: min(1120px, calc(100vw - 48px)); }
-  .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (min-width: 801px) { .nav-dropdown-panel[data-variant='wide'] { position: fixed; top: 72px; left: 50%; } }
-  @media (max-width: 1060px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 800px) { .nav-dropdown-panel[data-variant='wide'] .nav-menu-grid { grid-template-columns: 1fr; } }
-  .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:hover .nav-menu-tile, .nav-dropdown-panel[data-variant='wide'] .nav-menu-item:focus-visible .nav-menu-tile { color: var(--foreground); }
-  footer a { text-decoration: none; }
-  /* Footer: brand and tagline, three link columns, one quiet bottom bar. */
-  .site-footer { margin-top: 96px; padding: 56px 0 28px; border-top: 1px solid var(--line); background: var(--paper); }
-  .footer-inner { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 40px; }
-  .footer-brand { max-width: 320px; }
-  .footer-mark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); }
-  .footer-mark img { width: 26px; height: 26px; }
-  .footer-tagline { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
-  .footer-h { margin: 0 0 14px; color: var(--ink); font: 600 14px/1.4 'Geist', system-ui, sans-serif; letter-spacing: -0.005em; }
-  .footer-col ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .footer-col a { color: var(--muted); font-size: 14px; line-height: 1.4; transition: color 150ms var(--ease-out); }
-  .footer-col a:hover { color: var(--foreground); }
-  .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; line-height: 1.5; }
-  .footer-legal { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
-  .footer-legal a { display: inline-flex; align-items: center; min-height: 40px; color: var(--muted); }
-  .footer-legal a:hover { color: var(--foreground); }
-  @media (max-width: 900px) {
-    .footer-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .footer-brand { grid-column: 1 / -1; max-width: 420px; }
-  }
-  @media (max-width: 560px) {
-    .site-footer { margin-top: 72px; padding-top: 44px; }
-    .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
-    .footer-col:last-child { grid-column: 1 / -1; }
-    .footer-bottom { flex-direction: column; align-items: flex-start; }
-  }
 
   /* Reusable typography scale */
   .heading-1 { font: 600 60px/60px 'Geist', sans-serif; letter-spacing: -0.035em; font-style: normal; }

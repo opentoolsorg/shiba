@@ -1,0 +1,100 @@
+/* The Shiba crew: poses and motion. Only transform and opacity move. */
+.crew{display:block;width:100%;height:auto;overflow:visible}
+.crew g,.crew circle,.crew path,.crew rect,.crew ellipse{transform-box:view-box}
+.crew .eyes,.crew .hold,.crew .think,.crew .love,.crew .card,.crew .hearts,.crew .m-small,.crew .m-open{display:none}
+.crew[data-state=idle] .e-idle,.crew[data-state=thinking] .e-thinking,.crew[data-state=asking] .e-asking,.crew[data-state=done] .e-done,.crew[data-state=love] .e-love{display:block}
+.crew[data-state=asking] .hold,.crew[data-state=done] .hold,.crew[data-state=thinking] .think,.crew[data-state=love] .love,.crew[data-state=love] .hearts{display:block}
+.crew:not([data-state=idle]) .rest,.crew:not([data-state=idle]):not([data-state=asking]) .m-soft{display:none}
+.crew[data-state=thinking] .m-small,.crew[data-state=done] .m-open,.crew[data-state=love] .m-open{display:block}
+.crew[data-state=asking] .ask,.crew[data-state=done] .ok{display:block}
+.crew .lamp,.crew .halo{fill:#fffaf0}.crew .halo{opacity:.28}
+.crew[data-state=thinking] :is(.lamp,.halo){fill:#6cbcff}
+.crew[data-state=asking] :is(.lamp,.halo){fill:#ffb224}
+.crew[data-state=done] :is(.lamp,.halo){fill:#35d08f}
+.crew[data-state=love] :is(.lamp,.halo){fill:#ff8f9c}
+.crew .go{fill:var(--accent,#2f6fed)}
+.crew .head{transform-origin:100px 130px}
+.crew .ear{transform-origin:66px 40px}
+.crew .tail{transform-origin:138px 188px}
+.crew .body,.crew .hop{transform-origin:100px 210px}
+.crew .eyes{transform-origin:100px 75px}
+.crew .look{transition:transform .16s ease-out}
+.crew .front{transform-origin:61px 150px}
+.crew[data-state=thinking] .front{transform-origin:139px 150px}
+.crew[data-state=thinking] .head{transform:rotate(6deg)}
+.pet{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:20px}
+
+.crew{transform-origin:50% 92%}
+.crew .neck{transform-origin:100px 122px}
+.crew .foot{transform-origin:100px 210px}
+.crew .rest{transform-origin:62px 148px}.crew .rest.two{transform-origin:138px 148px}
+@media (prefers-reduced-motion:no-preference){
+  .crew .head{animation:nod 8.4s cubic-bezier(.45,0,.4,1) var(--p,0s) infinite}
+  .crew .body{animation:breathe 3.6s ease-in-out var(--p,0s) infinite}
+  .crew .neck{animation:scarf 3.6s ease-in-out var(--p,0s) infinite}
+  .crew .tail{animation:sway 2.8s ease-in-out var(--p,0s) infinite}
+  .crew .rest{animation:arm 3.6s ease-in-out var(--p,0s) infinite}
+  .crew .e-idle,.crew .e-asking{animation:blink 5.6s linear var(--p,0s) infinite}
+  .crew .ear.l{animation:flick 6.8s ease-in-out var(--p,0s) infinite}
+  .crew .ear.r{animation:flick 9.4s ease-in-out var(--p,0s) infinite}
+  .crew .halo{animation:glow 2.4s ease-in-out infinite}
+  .crew .brows{animation:brow 8.4s ease-in-out var(--p,0s) infinite}
+  .crew[data-state=thinking] .head{animation:ponder 3.4s cubic-bezier(.45,0,.4,1) infinite}
+  .crew .e-thinking circle{animation:step 1.1s cubic-bezier(.3,0,.3,1) infinite}
+  .crew .e-thinking circle:nth-child(2){animation-delay:.15s}
+  .crew .e-thinking circle:nth-child(3){animation-delay:.3s}
+  .crew[data-state=thinking] .front{animation:tap 1.7s ease-in-out infinite}
+  .crew[data-state=thinking] .tail{animation:sway 1.6s ease-in-out infinite}
+  .crew[data-state=asking] .ear{animation:perk 2.6s ease-in-out var(--p,0s) infinite}
+  .crew[data-state=asking] .head{animation:please 5.200s cubic-bezier(.45,0,.4,1) var(--p,0s) infinite}
+  .crew[data-state=asking] .card{animation:rise .55s cubic-bezier(.2,1.7,.4,1) both,offer 2.6s cubic-bezier(.45,0,.4,1) .6s infinite}
+  .crew[data-state=asking] .front{animation:offer 2.6s cubic-bezier(.45,0,.4,1) .6s infinite}
+  .crew[data-state=done] .hop{animation:hop .72s cubic-bezier(.4,0,.3,1) 2}
+  .crew[data-state=done] .ear.l,.crew[data-state=done] .ear.r{animation:lag .72s ease-out 2,flick 6.8s ease-in-out 1.6s infinite}
+  .crew[data-state=done] .foot{animation:tuck .72s cubic-bezier(.4,0,.3,1) 2}
+  .crew[data-state=done] .shade,.crew[data-state=love] .shade{transform-origin:102px 214px;animation:shade .72s cubic-bezier(.4,0,.3,1) 2}
+  .crew[data-state=done] .tail{animation:wag .22s ease-in-out 12 alternate,sway 2.8s ease-in-out 2.7s infinite}
+  .crew[data-state=done] .card{animation:rise .55s cubic-bezier(.2,1.7,.4,1) both,offer 3s ease-in-out 1.6s infinite}
+  .crew[data-state=love] .hop{animation:wiggle .46s ease-in-out infinite}
+  .crew[data-state=love] .tail{animation:wag .17s ease-in-out infinite alternate}
+  .crew[data-state=love] .ear{animation:lag .46s ease-in-out infinite}
+  .crew[data-state=love] .e-love{animation:beat2 .6s ease-in-out infinite}
+  .crew .hearts g{animation:float 1.4s ease-out infinite}
+  .crew .hearts g:nth-child(2){animation-delay:.35s}
+  .crew .hearts g:nth-child(3){animation-delay:.7s}
+  .crew[data-walk] .hop{animation:waddle .5s ease-in-out infinite}
+  .crew[data-walk] .foot.l{animation:walk .5s ease-in-out infinite}
+  .crew[data-walk] .foot.r{animation:walk .5s ease-in-out -.25s infinite}
+  .crew[data-walk] .rest{animation:swing .5s ease-in-out infinite alternate}
+  .crew[data-walk] .rest.two{animation-direction:alternate-reverse}
+  .crew[data-walk] .tail{animation:wag .25s ease-in-out infinite alternate}
+  .crew[data-walk] .ear{animation:lag .25s ease-in-out infinite}
+}
+@keyframes nod{0%,100%{transform:none}18%{transform:translateY(2px) rotate(-1deg)}36%{transform:none}48%,62%{transform:rotate(7deg) translateY(1px)}72%,84%{transform:rotate(-4deg)}}
+@keyframes please{0%,100%{transform:none}25%{transform:translateY(2px)}45%,70%{transform:rotate(-8deg)}}
+@keyframes breathe{50%{transform:scale(1.018,.976)}}
+@keyframes scarf{50%{transform:translateY(2px) rotate(1.500deg)}}
+@keyframes arm{50%{transform:translateY(2.500px) rotate(3deg)}}
+@keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+@keyframes wag{from{transform:rotate(-15deg)}to{transform:rotate(14deg)}}
+@keyframes blink{0%,46%,49%,92%,96%,100%{transform:scaleY(1)}47.500%,94%,97.500%{transform:scaleY(.07)}}
+@keyframes flick{0%,93%,100%{transform:rotate(0)}94.500%{transform:rotate(-14deg)}96%{transform:rotate(5deg)}97.500%{transform:rotate(-8deg)}}
+@keyframes lag{0%,100%{transform:rotate(0)}35%{transform:rotate(-13deg) scaleY(.94)}75%{transform:rotate(7deg)}}
+@keyframes perk{0%,60%,100%{transform:rotate(3deg)}70%{transform:rotate(-7deg) scaleY(1.05)}80%{transform:rotate(1deg)}}
+@keyframes brow{0%,44%,100%{transform:none}48%,62%{transform:translateY(-4px)}}
+@keyframes ponder{0%,100%{transform:rotate(4deg)}50%{transform:rotate(11deg) translateY(1px)}}
+@keyframes step{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-8px);opacity:1}}
+@keyframes tap{0%,62%,78%,100%{transform:none}70%,86%{transform:rotate(7deg)}}
+@keyframes rise{from{transform:translateY(44px) rotate(12deg) scale(.6);opacity:0}}
+@keyframes offer{50%{transform:translateY(-7px)}}
+@keyframes glow{50%{opacity:.05}}
+@keyframes hop{0%,100%{transform:none}14%{transform:scale(1.09,.86)}30%{transform:translateY(-24px) scale(.93,1.1)}48%{transform:translateY(-38px)}66%{transform:translateY(-16px) scale(.96,1.05)}80%{transform:scale(1.08,.88)}92%{transform:scale(.98,1.03)}}
+@keyframes tuck{0%,20%,75%,100%{transform:none}48%{transform:translateY(-9px)}}
+@keyframes shade{48%{transform:scaleX(.55);opacity:.18}}
+@keyframes wiggle{0%,100%{transform:rotate(-3.500deg)}50%{transform:rotate(3.500deg) translateY(-3px)}}
+@keyframes beat2{50%{transform:scale(1.14)}}
+@keyframes float{0%{transform:translateY(18px);opacity:0}30%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
+@keyframes waddle{0%,100%{transform:rotate(-3deg)}25%,75%{transform:translateY(-6px)}50%{transform:rotate(3deg)}}
+@keyframes walk{0%,50%,100%{transform:none}25%{transform:translateY(-13px)}}
+@keyframes swing{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
+.crew.face :is(.card,.arm){display:none!important}

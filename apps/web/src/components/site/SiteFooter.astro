@@ -1,0 +1,20 @@
+---
+import '../../styles/crew.css';
+import '../../styles/site-shell.css';
+import { EARLY_ACCESS, FOOTER_COLUMNS } from '../../data/site-navigation';
+import { crew } from '../../lib/crew';
+
+/** The one footer for every page. */
+const walker = crew({}).replace('data-state="idle"', 'data-state="idle" data-walk=""');
+---
+
+<footer class="sitefoot">
+	<div class="road" aria-hidden="true"><div class="walker" set:html={walker} /></div>
+	<div class="shell2 fbrand"><p>Good help that asks first.</p><a class="btn2" href={EARLY_ACCESS}>Get early access</a></div>
+	<div class="shell2 fcols">
+		{FOOTER_COLUMNS.map((col, i) => (
+			<nav aria-labelledby={`foot-${i}`}><h2 id={`foot-${i}`}>{col.title}</h2><ul>{col.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul></nav>
+		))}
+	</div>
+	<div class="shell2 base"><p>© {new Date().getFullYear()} Shiba. Open source under AGPL-3.0-only.</p><button type="button" data-pause>Pause motion</button></div>
+</footer>

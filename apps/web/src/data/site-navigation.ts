@@ -1,0 +1,61 @@
+import type { Coat } from '../lib/crew';
+import { BUSINESSES } from './businesses';
+import { CREW } from './crew';
+
+export interface SiteLink {
+	title: string;
+	text: string;
+	href: string;
+	coat?: Coat;
+}
+export type SiteMenu =
+	| { kind: 'link'; label: string; href: string; active: string[] }
+	| { kind: 'menu'; id: string; label: string; active: string[]; links: SiteLink[]; all?: { label: string; href: string }; feature?: SiteLink };
+
+export const EARLY_ACCESS = '/waitlist/';
+export const APP_URL = 'https://app.tryshiba.dev/tasks/';
+
+/** The one menu that every page shares, the docs included. */
+export const SITE_MENU: SiteMenu[] = [
+	{
+		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/connections/', '/security/', '/features/', '/marketplace/'],
+		links: [
+			{ title: 'How it works', text: 'One job, from ask to done', href: '/how-it-works/' },
+			{ title: 'Connections', text: 'Chat, email and your apps', href: '/connections/' },
+			{ title: 'Security', text: 'What it can reach, and what it cannot', href: '/security/' },
+			{ title: 'Marketplace', text: 'Employees, skills and tools to start from', href: '/marketplace/' },
+			{ title: 'All features', text: 'Every part, in one list', href: '/features/' },
+			{ title: 'Run it yourself', text: 'Open source, on your own servers', href: '/docs/self-hosting/' },
+		],
+		feature: { title: 'Watch one job', text: 'See Shiba plan, ask and finish.', href: '/how-it-works/', coat: 'main' },
+	},
+	{
+		kind: 'menu', id: 'employees', label: 'Employees', active: ['/employees/'],
+		links: CREW.map((c) => ({ title: c.name, text: c.soon ? 'Preview' : c.does[0], href: `/employees/#${c.id}`, coat: c.id })),
+		all: { label: 'Meet the whole crew', href: '/employees/' },
+	},
+	{
+		kind: 'menu', id: 'business', label: 'For your business', active: ['/industries/'],
+		links: BUSINESSES.map((b) => ({ title: b.name, text: b.menu, href: `/industries/${b.slug}/`, coat: b.coat })),
+		all: { label: 'All industries', href: '/industries/' },
+	},
+	{ kind: 'link', label: 'Prices', href: '/pricing/', active: ['/pricing/'] },
+	{ kind: 'link', label: 'Docs', href: '/docs/', active: ['/docs/', '/reference/'] },
+];
+
+export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
+	{ title: 'Product', links: [
+		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Features', href: '/features/' }, { label: 'Connections', href: '/connections/' },
+		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Prices', href: '/pricing/' },
+	] },
+	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },
+	{ title: 'For your business', links: [...BUSINESSES.map((b) => ({ label: b.name, href: `/industries/${b.slug}/` })), { label: 'All industries', href: '/industries/' }] },
+	{ title: 'Learn', links: [
+		{ label: 'Docs', href: '/docs/' }, { label: 'First steps', href: '/docs/getting-started/' }, { label: 'Run it yourself', href: '/docs/self-hosting/' },
+		{ label: 'API guide', href: '/docs/api/' }, { label: 'Product status', href: '/docs/product-status/' }, { label: 'Blog', href: '/blog/' }, { label: 'Research', href: '/research/' },
+	] },
+	{ title: 'Shiba', links: [
+		{ label: 'About', href: '/about/' }, { label: 'Why Shiba', href: '/why-shiba/' }, { label: 'Licensing', href: '/licensing/' }, { label: 'GitHub', href: 'https://github.com/opentoolsorg/shiba' },
+		{ label: 'Privacy', href: '/privacy/' }, { label: 'Terms', href: '/terms/' },
+	] },
+];

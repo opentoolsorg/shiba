@@ -1,0 +1,28 @@
+/* The website's look: warm white, near-black text and one sky blue, with colour in the crew.
+   It overrides the shared tokens for apps/web only. The dashboard keeps packages/theme/tokens.css. */
+:root:root {
+  color-scheme: light;
+  --page: #fff; --panel: #f6f4f1; --card: #fff; --ink: #1d1513; --muted: #6a5f59; --line: #e8e3dd; --line2: #d5cdc4;
+  --accent: #2f6fed; --hover: #1f5cd6; --on: #fff; --link: #1d52bf; --soft: #e3ecff;
+  --ok: #0f7a4f; --oksoft: #dcf4e8; --wait: #8a5200; --waitsoft: #ffefcf; --bad: #8f2418; --badsoft: #ffe3df;
+  --tint-main: #ffe3d0; --tint-marketing: #ffedc2; --tint-operations: #e3f0c9; --tint-research: #ebe1fb;
+  --tint-engineering: #dbe9fa; --tint-sales: #ffe1de; --tint-support: #d3f1ea; --tint-sky: var(--soft); --tint-ink: #443a35;
+  --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+  --out: cubic-bezier(.23, 1, .32, 1);
+
+  /* The shared names, for pages and components that already use them. */
+  --background: var(--page); --foreground: var(--ink); --paper: var(--page); --border: var(--line); --hairline: var(--line);
+  --surface-muted: var(--panel); --surface-subtle: var(--panel); --surface-elevated: var(--card); --canvas-deep: var(--panel);
+  --muted-light: var(--muted); --muted-faint: var(--muted); --ink-2: var(--muted);
+  --border-strong: var(--line2); --sidebar-surface: var(--panel); --input-background: var(--card); --input-border: #8a7d74;
+  --button-primary-bg: var(--accent); --button-primary-hover: var(--hover); --button-primary-text: var(--on); --accent-contrast: var(--on);
+  --accent-hover: var(--hover); --accent-deep: var(--link); --on-accent: var(--on); --accent-tint: var(--soft); --accent-soft: var(--soft);
+}
+:root:root:is([data-theme='dark'], [data-mode='dark']) {
+  color-scheme: dark;
+  --page: #14100e; --panel: #211b18; --card: #1a1512; --ink: #f8eee4; --muted: #b9aca2; --line: #362d28; --line2: #4c413a;
+  --accent: #78a6ff; --hover: #97bbff; --on: #0a1a3a; --link: #9dbfff; --soft: #1b2a4b;
+  --ok: #6fdca8; --oksoft: #123525; --wait: #ffc978; --waitsoft: #3b2a0c; --bad: #ffb3a6; --badsoft: #45201a;
+  --tint-main: #46291a; --tint-marketing: #43340f; --tint-operations: #2b3a17; --tint-research: #342a48;
+  --tint-engineering: #1d3046; --tint-sales: #472726; --tint-support: #173b35; --tint-ink: #e6d9ce;
+}

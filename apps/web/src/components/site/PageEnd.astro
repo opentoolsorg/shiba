@@ -1,0 +1,22 @@
+---
+import '../../styles/crew.css';
+import { EARLY_ACCESS } from '../../data/site-navigation';
+import { crew } from '../../lib/crew';
+
+/** The last block of a marketing page. */
+interface Props {
+	title: string;
+	lead: string;
+}
+const { title, lead } = Astro.props;
+const team = [['operations', 'done'], ['main', 'asking'], ['marketing', 'idle']] as const;
+---
+
+<section class="pend">
+	<div class="wrap">
+		<div class="endcard">
+			<div><h2>{title}</h2><p class="lead">{lead}</p><div class="row"><a class="btn" href={EARLY_ACCESS}>Get early access</a><a class="btn quiet" href="/docs/getting-started/">Read the first steps</a></div></div>
+			<div class="endcrew">{team.map(([coat, state]) => <button type="button" class="pet" aria-label="Pet a Shiba" set:html={crew({ coat, state })} />)}</div>
+		</div>
+	</div>
+</section>
