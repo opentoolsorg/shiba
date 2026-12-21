@@ -1,0 +1,19 @@
+---
+/** App marks with their names. The name is visible text, so each picture has an empty alt. */
+interface Props {
+	apps: Array<{ src: string; label: string }>;
+	label: string;
+}
+const { apps, label } = Astro.props;
+---
+
+<ul class="marks" aria-label={label}>
+	{apps.map((app) => <li><span><img src={app.src} alt="" width="18" height="18" loading="lazy" decoding="async" /></span>{app.label}</li>)}
+</ul>
+<style>
+	.marks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+	.marks li { display: inline-flex; align-items: center; gap: .55rem; padding: .35rem .85rem .35rem .4rem; border-radius: 99px; background: var(--panel); font-size: .95rem; line-height: 1.3; }
+	/* Some marks are black, so the tile stays white in both themes. */
+	.marks span { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: white; }
+	.marks img { width: 18px; height: 18px; object-fit: contain; }
+</style>
