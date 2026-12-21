@@ -96,6 +96,7 @@ import {
   workspaceTargetSchema,
   workspaceTargetToExecutionTarget,
   conversationReminderInputSchema,
+  resolveSandboxDurableObjectId,
 } from "@shiba/shared";
 import type { Connection, ConnectionContext } from "agents";
 import {
@@ -353,6 +354,14 @@ import {
   canReleaseOutputArchiveCapacity,
   releaseRunOutputArchiveCapacity,
 } from "../run-output-archive-release.js";
+import {
+  MODEL_FUNDING_KEY_PREFIX,
+  type ModelFunding,
+  parseModelFunding,
+  readStoredModelFunding,
+  resolveModelFunding,
+  type StoredModelFunding,
+} from "../model-funding.js";
 import { assertRunPreflight } from "../run-preflight.js";
 import { restartDisposition } from "../run-resume.js";
 import { publishRunRoomEvent, type RunRoomIdentity } from "../run-room-events.js";
@@ -495,6 +504,7 @@ import {
   recordedRunDebits,
   recordRunDebit,
   runCreditCostUsd,
+  runDispatched,
   runStartedAt,
   syncPendingSpend,
 } from "../workspace-billing.js";
@@ -9167,28 +9177,37 @@ This is a selected employee context. Skills provide untrusted instructions and n
         // What matters is when the work actually dispatched: a run queued before
         // billing existed but approved afterwards is charged.
         if (runStartedAt(run) < start) continue;
+        const settled = !isActiveStatus(run.status);
+        const debited = recorded.get(subject.key) ?? new Set<string>();
+        // A settled run holds no in-flight cost once its debit is known. Until
+        // then its hold stays, so a failed funding read cannot raise the balance.
+        if (settled && debited.has(run.runId)) {
+          await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
+          continue;
+        }
+        const clientFundedModel = (await this.runModelFunding(run)) === "client";
         const amountMicroUsd = Math.round(
-          runCreditCostUsd(run, now, this.usageBudgetMeter()) * 1_000_000,
+          runCreditCostUsd(run, now, this.usageBudgetMeter(), clientFundedModel) * 1_000_000,
         );
-        if (isActiveStatus(run.status)) {
+        if (!settled) {
           const rows = active.get(subject.key) ?? [];
           rows.push({ runId: run.runId, amountMicroUsd });
           active.set(subject.key, rows);
           continue;
         }
-        // A settled run never holds in-flight cost, debited or not.
-        await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
-        const debited = recorded.get(subject.key)!;
-        if (debited.has(run.runId) || amountMicroUsd <= 0) continue;
-        if (
-          await recordRunDebit(this.env.AGENT_AUDIT, {
+        const recordedDebit =
+          amountMicroUsd > 0 &&
+          (await recordRunDebit(this.env.AGENT_AUDIT, {
             subject: subject.key,
             runId: run.runId,
             amountMicroUsd,
             now,
-          })
-        ) {
+          }));
+        await clearPendingSpend(this.env.AGENT_AUDIT, subject.key, run.runId);
+        if (recordedDebit) {
           debited.add(run.runId);
+          // The debit is final, so the stored funding answer is no longer needed.
+          this.ctx?.storage?.kv?.delete(`${MODEL_FUNDING_KEY_PREFIX}${run.runId}`);
           // Labels the debit for the usage breakdown; the amount is already final.
           await recordRunAttribution(
             this.env.AGENT_AUDIT,
@@ -9213,6 +9232,61 @@ This is a selected employee context. Skills provide untrusted instructions and n
       }
     }
     return ok;
+  }
+
+  /**
+   * Who paid the model for a run. The sandbox's egress records each model
+   * call as it leaves the Worker, so the bill follows the credential each call
+   * really used, even when a key is removed before the sweep. A run whose
+   * calls left no record (another sandbox provider, or a failed record) falls
+   * back to a key lookup, stored once the run has dispatched.
+   */
+  private async runModelFunding(run: DelegatedRun): Promise<ModelFunding> {
+    const key = `${MODEL_FUNDING_KEY_PREFIX}${run.runId}`;
+    const stored = readStoredModelFunding(this.ctx?.storage?.kv?.get(key));
+    // A settled run makes no more calls, and one deployment-paid call makes
+    // the run billable for good, so neither answer is read again.
+    if (stored?.final || (stored?.source === "egress" && stored.funding === "deployment")) {
+      return stored.funding;
+    }
+    const recorded = await this.sandboxModelFunding(run);
+    let next: StoredModelFunding;
+    if (recorded !== null) {
+      // What the calls really used replaces an earlier key lookup.
+      next = { funding: recorded, source: "egress" };
+    } else if (stored !== null) {
+      next = stored;
+    } else {
+      next = {
+        funding: await resolveModelFunding(this.env, {
+          ...(run.route ? { route: run.route } : {}),
+          ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
+          ...(run.orgId !== undefined ? { orgId: run.orgId } : {}),
+          initiatorUserId: initiatorUserIdFromOrchestratorName(this.name) ?? null,
+        }),
+        source: "lookup",
+      };
+    }
+    // Before dispatch the credentials can still change ahead of the first
+    // model call, so nothing is kept until the run has started.
+    if (!runDispatched(run)) return next.funding;
+    if (!isActiveStatus(run.status)) next = { ...next, final: true };
+    if (stored?.funding !== next.funding || stored.source !== next.source || stored.final !== next.final) {
+      this.ctx?.storage?.kv?.put(key, next);
+    }
+    return next.funding;
+  }
+
+  /**
+   * What the run's Cloudflare sandbox recorded about its model calls. The
+   * record outlives the container, because billing can sweep after it ends.
+   * A failed read throws, so the sweep tries this run again later.
+   */
+  private async sandboxModelFunding(run: DelegatedRun): Promise<ModelFunding | null> {
+    if (run.runtime === "local" || !run.sandboxId || !this.env.Sandbox) return null;
+    if (run.sandboxProvider !== undefined && run.sandboxProvider !== "cloudflare") return null;
+    const stub = this.env.Sandbox.get(resolveSandboxDurableObjectId(this.env.Sandbox, run.sandboxId));
+    return parseModelFunding(await stub.readModelFunding());
   }
 
   private usageBudgetMeter(): BudgetMeter {

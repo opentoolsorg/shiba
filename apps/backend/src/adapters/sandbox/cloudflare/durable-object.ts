@@ -7,6 +7,12 @@ import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../../env.js";
 import { resolveInstanceType } from "../../../instance-type.js";
+import {
+  mergeModelFunding,
+  type ModelFunding,
+  parseModelFunding,
+  SANDBOX_MODEL_FUNDING_KEY,
+} from "../../../model-funding.js";
 import { SANDBOX_RESOURCES } from "../../../sandbox-metering.js";
 import { assertCustomEndpointHostAllowed, type EgressOverride } from "../../../harness/types.js";
 import { boundTail, redactSecrets } from "../../../security.js";
@@ -131,6 +137,21 @@ export class Sandbox extends DurableObject<Env> {
     this.persistOutbound(config);
   }
 
+  /**
+   * Egress calls this before each model call leaves the Worker. A call the
+   * deployment paid stays recorded, so the run's model cost is billed.
+   */
+  async recordModelFunding(funding: ModelFunding): Promise<void> {
+    const previous = this.readModelFunding();
+    const next = mergeModelFunding(previous, funding);
+    if (next !== previous) this.ctx.storage.kv.put(SANDBOX_MODEL_FUNDING_KEY, next);
+  }
+
+  /** Who paid this sandbox's model calls, or null when it sent none. */
+  readModelFunding(): ModelFunding | null {
+    return parseModelFunding(this.ctx.storage.kv.get(SANDBOX_MODEL_FUNDING_KEY));
+  }
+
   async approveHarnessEgress(hosts: string[]): Promise<void> {
     const config = this.getOutboundConfig();
     config.allowedHosts = [...hosts];
@@ -181,9 +202,12 @@ export class Sandbox extends DurableObject<Env> {
     try { if (this.#container.running) await this.#container.destroy(); }
     catch (error) { failure = error; }
     // Never deleteAll then recreate the tombstone: another event could see an
-    // unclaimed old ID in that window. Keep only nonsecret one-shot identity.
+    // unclaimed old ID in that window. Keep only nonsecret one-shot identity,
+    // and the model funding record that billing reads after the run ends.
     const entries = await this.ctx.storage.list();
-    const discard = [...entries.keys()].filter((key) => key !== RETIRED_KEY && !key.startsWith("execution-journal:"));
+    const discard = [...entries.keys()].filter(
+      (key) => key !== RETIRED_KEY && key !== SANDBOX_MODEL_FUNDING_KEY && !key.startsWith("execution-journal:"),
+    );
     if (discard.length) await this.ctx.storage.delete(discard);
     if (failure) throw failure;
   }

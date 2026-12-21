@@ -7,7 +7,7 @@
  * Stripe keys stay in the Worker: the dashboard sees balances and legit
  * Stripe-hosted URLs, never a key, a customer id or a Checkout Session id.
  */
-import { WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
+import { isActiveStatus, WORKSPACE_TOP_UP_MAX_USD, WORKSPACE_TOP_UP_MIN_USD, type DelegatedRun, type WorkspaceBilling, type WorkspaceTopUp } from "@shiba/shared";
 import type { Env } from "./env.js";
 import type { BudgetMeter } from "./usage-budget.js";
 
@@ -290,11 +290,21 @@ export function runStartedAt(run: Pick<DelegatedRun, "createdAt" | "signals">): 
 }
 
 /**
- * What one run costs the deployment: metered compute always, and model spend
- * unless a plan subscription or a paired local daemon carried it.
+ * True once a run has started work (a sandbox was ready or a harness started)
+ * or has finished. Before that, nothing has called a model yet.
  */
-export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter): number {
-  const userFunded = run.authAccount !== undefined || run.runtime === "local";
+export function runDispatched(run: Pick<DelegatedRun, "status" | "signals">): boolean {
+  return !isActiveStatus(run.status) || (run.signals ?? []).some((signal) => signal.kind === "sandbox.ready" || signal.kind === "harness.started");
+}
+
+/**
+ * What one run costs the deployment: metered compute always, and model spend
+ * unless the client paid the provider itself: a plan subscription, a paired
+ * local daemon, or the client's own model key (`clientFundedModel`, from
+ * resolveModelFunding in model-funding.ts).
+ */
+export function runCreditCostUsd(run: DelegatedRun, now: number, meter: BudgetMeter, clientFundedModel = false): number {
+  const userFunded = clientFundedModel || run.authAccount !== undefined || run.runtime === "local";
   return (userFunded ? 0 : run.usage?.costUsd ?? 0) + meter(run, now).costUsd;
 }
 

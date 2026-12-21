@@ -506,6 +506,14 @@ export interface Env {
    */
   SHIBA_HOSTED_PROVIDER_KILL_SWITCH?: string;
   /**
+   * Client-owned model access: "1"/"true"/"on" refuses model calls the
+   * deployment would pay for (its AI Gateway token and deployment-owned model
+   * connections). Personal keys, team workspace model keys, plan
+   * subscriptions, custom endpoints and paired local computers keep working,
+   * and credits then cover compute only.
+   */
+  SHIBA_CLIENT_MODEL_KEYS_ONLY?: string;
+  /**
    * One yes/no for whether runs paid for by a plan subscription or paired local
    * daemon also stop at zero credits. Unset = yes (every lane stops); "0" exempts them.
    */
