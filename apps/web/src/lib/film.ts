@@ -178,16 +178,16 @@ const KINDS: Record<FilmKind, Kind> = {
     beats: [["Talk", 0, 3.6], ["Hand it over", 3.9, 5.6], ["One yes", 5.8, 7.4], ["Everyone sees it", 9.2, 12.2]],
     html: () => {
       const dog = (state: CrewState = "idle"): string => `<i class="pic">${crew({ coat: "marketing", head: true, state })}</i>`;
-      const feed = (main: boolean): string => `<div class="feed"><div class="flow">
+      const feed = (): string => `<div class="feed"><div class="flow">
         <div class="ms r1"><i class="pic pa">A</i><p><b>Asha</b>The client wants the October numbers by Friday.</p></div>
         <div class="ms r2"><i class="pic pb">B</i><p><b>Ben</b>My notes are saved in this room.</p></div>
-        <div class="ms r3"><i class="pic pa">A</i><p><b>Asha</b><span class="hand"><span>Asha → Marketing: write the October report</span><em class="hs" data-s="2"><u>Pending approval</u><u>Working</u><u>Reported</u></em></span>${main ? '<span class="yes"><em class="fgo">Approve</em><em class="said">Approved by Asha</em></span>' : ""}</p></div>
+        <div class="ms r3"><i class="pic pa">A</i><p><b>Asha</b><span class="hand"><span>Asha → Marketing: write the October report</span><em class="hs" data-s="2"><u>Pending approval</u><u>Working</u><u>Reported</u></em></span></p></div>
         <div class="ms r4">${dog("done")}<p><b>Shiba Marketing</b><span class="att"><i></i>October report.docx<small>One number needs a source</small></span></p></div>
         <div class="ms r5"><i class="pic pb">B</i><p><b>Ben</b>I have that source. I will add it.</p></div></div></div>`;
-      const who = (): string => `<span class="stack"><i class="pa">A</i><i class="pb">B</i><i class="pd live">${crew({ coat: "marketing", head: true })}</i></span>`;
-      return `<div class="win rm"><aside>${bar(64)}<span class="chn on"># client-report</span><span class="chn"># launch</span><span class="chn"># shop</span><small>In this room</small><span class="chn"><i class="pa">A</i>Asha</span><span class="chn"><i class="pb">B</i>Ben</span><span class="chn"><i class="pd live">${crew({ coat: "marketing", head: true })}</i>Marketing</span></aside>
-        <div class="rmain"><header><b># client-report</b>${who()}</header>${feed(true)}<p class="types"></p><div class="rbox"><span>Message the room</span><em class="give">Hand to Marketing</em></div></div></div>
-        <div class="phone"><header><b># client-report</b>${who()}</header>${feed(false)}<p class="types"></p></div>${cursor("you")}`;
+      const who = (): string => `<span class="stack"><i class="pa">A</i><i class="pb">B</i><i class="pd">${crew({ coat: "marketing", head: true })}</i></span>`;
+      return `<div class="win rm"><aside>${bar(64)}<span class="chn on"># client-report</span><span class="chn"># launch</span><span class="chn"># shop</span><small>In this room</small><span class="chn"><i class="pa">A</i>Asha</span><span class="chn"><i class="pb">B</i>Ben</span><span class="chn"><i class="pd">${crew({ coat: "marketing", head: true })}</i>Marketing</span></aside>
+        <div class="rmain"><header><b># client-report</b>${who()}</header>${feed()}<p class="types"></p><div class="rfoot"><div class="rbox"><span>Message the room</span><em class="give">Hand to Marketing</em></div><div class="rask"><span>Start this job?</span><span class="yes"><em class="fgo">Approve</em><em class="said">Approved by Asha</em></span></div></div></div></div>
+        <div class="phone"><header><b># client-report</b>${who()}</header>${feed()}<p class="types"></p></div>${cursor("you")}`;
     },
     draw(t, q, f) {
       const out = seg(t, 15.2, 15.8, INOUT), all = q.all;
@@ -198,10 +198,12 @@ const KINDS: Record<FilmKind, Kind> = {
       all(".types").forEach((el, i) => { const say = working || (i ? "" : typing); if (el.textContent !== say) el.textContent = say; });
       press(q(".give"), t, 4.4);
       press(q(".fgo"), t, 6.5);
+      // The approval has its own place under the chat. It is not a message.
+      const ask = seg(t, 5, 5.4) - seg(t, 7.9, 8.3);
+      lift(q(".rask"), ask, 14); q(".rbox").style.opacity = String(1 - ask);
       const ok = seg(t, 6.58, 6.8), done = seg(t, 9.2, 9.5);
       q(".fgo").style.opacity = String(1 - ok); lift(q(".said"), ok, 8);
       all(".hs").forEach((el) => { [1 - ok, ok * (1 - done), done].forEach((v, i) => { (el.children[i] as HTMLElement).style.opacity = v.toFixed(3); }); el.dataset.s = done ? "2" : ok ? "1" : "0"; });
-      all(".pd").forEach((el) => { el.classList.toggle("live", t > 6.6 && t < 15.4); el.classList.toggle("wait", t > 4.6 && t <= 6.6); });
       // Each screen scrolls by what its own feed hides.
       const boxes = all(".feed"), flows = all(".feed .flow");
       flows.forEach((flow, i) => {
