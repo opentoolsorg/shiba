@@ -62,9 +62,15 @@ jobs:
           SANDBOX_IMAGE: ${{ inputs.sandbox_image }}
           SLACK_CANVAS_OWNERS: ${{ vars.SLACK_CANVAS_OWNERS || '[]' }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
+          LIVE_D1_MIGRATIONS: ${{ vars.SHIBA_LIVE_D1_MIGRATIONS || '0' }}
         # Both stage configs preserve existing Worker secrets and undeclared
-        # vars with keep_vars. Real deploys apply the append-only D1 history
+        # vars with keep_vars. Dogfood deploys apply the append-only D1 history
         # before replacing the Worker; plans remain read-only dry runs.
+        # Many live migrations were applied by hand, so the live d1_migrations
+        # history is incomplete. Wrangler would replay those files and fail on
+        # columns that already exist. Live deploys
+        # apply migrations only after an operator backfills d1_migrations and
+        # sets the repository variable SHIBA_LIVE_D1_MIGRATIONS=1.
         run: |
           if [ "$DEPLOY_OPERATION" = "plan" ]; then
             node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler --plan
@@ -72,6 +78,10 @@ jobs:
             node scripts/apply-remote-d1-migrations.ts --database=shiba-audit-dogfood --config=apps/backend/wrangler.dogfood.jsonc
             node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
           else
-            node scripts/apply-remote-d1-migrations.ts --database=shiba-audit --config=apps/backend/wrangler.jsonc
+            if [ "$LIVE_D1_MIGRATIONS" = "1" ]; then
+              node scripts/apply-remote-d1-migrations.ts --database=shiba-audit --config=apps/backend/wrangler.jsonc
+            else
+              echo "::warning::Live D1 migrations skipped. Apply new migrations by hand, or backfill d1_migrations and set SHIBA_LIVE_D1_MIGRATIONS=1."
+            fi
             node scripts/deploy.ts --stage="$ALCHEMY_STAGE" --wrangler
           fi
