@@ -273,6 +273,9 @@ describe("CollaborationView room access polling", () => {
     expect(sockets[0]!.sent.map((raw) => JSON.parse(raw))).toContainEqual({ type: "client_presence", cursor: { x: .25, y: .75 } });
     const viewer = { viewerId: "11111111-1111-4111-8111-111111111111", label: "teammate@example.test", typing: false, cursor: { x: .5, y: .25 } };
     act(() => sockets[0]!.receive({ type: "collaboration:presence", roomId: "room-1", viewers: [viewer] }));
+    expect(screen.queryByTestId("collaboration-cursors")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Room options" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Show live cursors" }));
     const cursorLayer = screen.getByTestId("collaboration-cursors"); const marker = cursorLayer.querySelector<HTMLElement>("[data-room-cursor-viewer]");
     expect(marker?.style.left).toBe("50%"); expect(marker?.style.top).toBe("25%"); expect(marker?.textContent).toContain("teammate@example.test"); expect(cursorLayer.className).toContain("pointer-events-none"); expect(cursorLayer.getAttribute("aria-hidden")).toBe("true");
     fireEvent.pointerLeave(pane); expect(JSON.parse(sockets[0]!.sent.at(-1)!)).toEqual({ type: "client_presence", cursor: null });
@@ -694,6 +697,7 @@ describe("CollaborationView room access polling", () => {
     }));
 
     render(<CollaborationView />);
+    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
     fireEvent.change(screen.getByRole("textbox", { name: "New room title" }), { target: { value: "Release planning" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("heading", { name: "Release planning" });
@@ -1716,7 +1720,7 @@ describe("coordination cards", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Shiba → Fixer: Fix the README/ }));
     expect((await screen.findByRole("complementary", { name: "Thread" })).textContent).toContain("Child task");
     fireEvent.click(screen.getByRole("button", { name: "Close thread" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reported result: Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open thread for reported result: Done" }));
     expect((await screen.findByRole("complementary", { name: "Thread" })).textContent).toContain("Child task");
   });
 

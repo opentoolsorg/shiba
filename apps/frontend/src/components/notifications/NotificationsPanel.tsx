@@ -109,13 +109,13 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
     <div className={`relative ${className}`.trim()}>
       <DialogTrigger
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-        className="relative flex min-h-11 min-w-11 items-center justify-center border border-(--line) bg-(--card) text-(--ink) hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
+        className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-(--muted-foreground-1) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)"
       >
         <Bell className="size-4" strokeWidth={1.75} aria-hidden="true" />
         {unreadCount > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex size-4 items-center justify-center bg-(--navy) font-mono text-[12px] font-bold text-(--paper-title-fg)"
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-(--primary) px-1 text-[11px] font-semibold tabular-nums text-(--primary-text)"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -127,7 +127,7 @@ export function NotificationsPanel({ workspaceId, className = "", onOpenSource, 
           inline
           position="none"
           aria-label="Workspace notifications"
-          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-none border-(--line) bg-(--paper) text-(--ink) shadow-card"
+          className="absolute right-0 z-50 mt-2 block max-h-none w-[min(22rem,calc(100vw-2rem))] max-w-none overflow-visible rounded-xl border-(--border-1) bg-(--popover) text-(--fg) shadow-overlay"
         >
           <header className="flex items-center justify-between gap-2 border-b border-(--line) px-3 py-2">
             <p className="font-mono text-[12px] text-(--ink-2)">Notifications</p>

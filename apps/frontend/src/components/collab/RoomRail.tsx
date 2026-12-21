@@ -1,8 +1,9 @@
-import type { FormEvent, JSX } from "react";
+import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import type { CollabRoomKind } from "@shiba/shared";
-import { Archive, RotateCcw } from "../../icons";
+import { Archive, Hash, Lock, Plus, RotateCcw, Users, X } from "../../icons";
 import { SegmentedControlItem, SegmentedControlRoot, SegmentedControlSelection } from "../ui/Tabs";
 import { primaryButtonClass } from "../ui/button-classes";
+import { PersonAvatar } from "./PersonAvatar";
 
 type RoomListTab = CollabRoomKind | "saved";
 
@@ -21,6 +22,9 @@ interface RailRoom {
   unreadCount?: number;
   archivedAt?: number | null;
 }
+
+const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
+const FIELD = "min-h-11 min-w-0 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base text-(--fg) sm:text-sm";
 
 interface SavedRef {
   roomId: string;
@@ -63,33 +67,46 @@ export function RoomRail({
   onSetRoomArchived?: (room: RailRoom, archived: boolean) => void;
   onSelectRoom: (roomId: string) => void;
 }): JSX.Element {
+  const [creating, setCreating] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (creating) titleInput.current?.focus(); }, [creating]);
+  // A title that came back after a failed create opens the form again, so the text is not lost.
+  const formOpen = creating || roomTitle !== "";
   const visibleRooms = rooms.filter((room) => !room.archivedAt);
   const archivedRooms = rooms.filter((room) => room.archivedAt);
   const renderRoom = (room: RailRoom, archived: boolean): JSX.Element => {
     const pending = room.roomId.startsWith("pending_");
+    const active = room.roomId === activeRoomId;
+    const unread = room.unreadCount ?? 0;
+    const Kind = roomListTab === "channel" ? Hash : room.visibility === "private" ? Lock : Users;
     return (
       <li key={room.roomId} className={pending ? "opacity-60" : undefined}>
-        <div className="flex min-w-0 items-stretch">
+        <div className={`group/room flex min-w-0 items-stretch rounded-lg ${active ? "bg-(--primary-soft)" : "hover:bg-(--secondary)"}`}>
           <button
             type="button"
             disabled={pending}
             onClick={() => onSelectRoom(room.roomId)}
-            aria-current={room.roomId === activeRoomId ? "page" : undefined}
-            className={`min-h-11 min-w-0 flex-1 border-l-2 px-3 py-2 text-left text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy) ${room.roomId === activeRoomId ? "border-(--navy) bg-(--panel-2) text-(--ink)" : "border-transparent text-(--ink-2) hover:bg-(--panel-2)"}`}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-(--fg) ${FOCUS}`}
           >
-            <span className="flex items-center gap-2 truncate font-medium">
-              <span className="truncate">{room.title}</span>
-              {room.roomId === activeRoomId && activePresenceCount > 0 ? (
-                <span role="img" aria-label={`${activePresenceCount} online`} className="flex shrink-0 items-center gap-1 text-[12px]">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-(--success)" />{activePresenceCount}
-                </span>
-              ) : null}
-              {(room.unreadCount ?? 0) > 0 ? (
-                <span className="shrink-0 font-mono text-[12px] text-(--navy)">{room.unreadCount}<span className="sr-only"> unread</span></span>
-              ) : null}
-            </span>
-            <span className="block text-[12px] text-(--ink-2)">
-              {room.visibility} · {room.memberCount ?? 0} members
+            {roomListTab === "dm" ? <PersonAvatar label={room.title} className="size-7 text-[12px]" /> : (
+              <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-md bg-(--secondary) text-(--muted-foreground-1)"><Kind className="size-3.5" /></span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className={`flex items-center gap-2 ${unread > 0 || active ? "font-semibold" : "font-medium"}`}>
+                <span className="truncate" title={room.title}>{room.title}</span>
+                {active && activePresenceCount > 0 ? (
+                  <span role="img" aria-label={`${activePresenceCount} online`} className="flex shrink-0 items-center gap-1 text-[12px] font-medium tabular-nums text-(--muted-foreground-2)">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-(--success)" />{activePresenceCount}
+                  </span>
+                ) : null}
+                {unread > 0 ? (
+                  <span className="ml-auto shrink-0 rounded-full bg-(--primary) px-1.5 text-[12px] font-semibold leading-5 tabular-nums text-(--primary-text)">{unread}<span className="sr-only"> unread</span></span>
+                ) : null}
+              </span>
+              <span className="block truncate text-[12px] leading-4 text-(--muted-foreground-2)">
+                {room.visibility} · {room.memberCount ?? 0} members
+              </span>
             </span>
           </button>
           {!pending && onSetRoomArchived ? (
@@ -99,7 +116,7 @@ export function RoomRail({
               aria-label={`${archived ? "Unarchive" : "Archive"} ${room.title}`}
               title={`${archived ? "Unarchive" : "Archive"} ${room.title}`}
               onClick={() => onSetRoomArchived(room, !archived)}
-              className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center border-l border-(--line) text-(--ink-2) hover:bg-(--panel-2) hover:text-(--ink) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy) disabled:opacity-50"
+              className={`inline-flex min-h-11 w-9 shrink-0 items-center justify-center rounded-lg text-(--muted-foreground-2) opacity-0 hover:text-(--fg) focus-visible:opacity-100 group-hover/room:opacity-100 disabled:opacity-50 touch:w-11 touch:opacity-100 ${FOCUS}`}
             >
               {archived ? <RotateCcw aria-hidden="true" className="size-4" /> : <Archive aria-hidden="true" className="size-4" />}
             </button>
@@ -109,7 +126,7 @@ export function RoomRail({
     );
   };
   return (
-    <aside aria-label="Group chats" className="flex min-w-0 flex-col gap-3 border border-(--line) bg-(--card) p-3">
+    <aside aria-label="Group chats" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-(--surface-subtle) p-3">
       <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full">
         <SegmentedControlSelection />
           {(
@@ -128,35 +145,47 @@ export function RoomRail({
                 className="min-h-11 min-w-0 flex-auto flex-wrap content-center gap-x-1 px-1.5 text-xs font-medium leading-4"
               >
                 {tab.label}
-                {unread > 0 ? <span className="text-xs tabular-nums text-(--navy)">({unread > 99 ? "99+" : unread})</span> : null}
+                {unread > 0 ? <span className="text-xs tabular-nums text-(--text-link)">({unread > 99 ? "99+" : unread})</span> : null}
               </SegmentedControlItem>
             );
           })}
       </SegmentedControlRoot>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-medium text-(--ink-2)">
+      <div className="flex min-h-9 items-center gap-2">
+        <h2 className="min-w-0 truncate text-xs font-medium text-(--muted-foreground-2)">
           {SECTION_LABELS[roomListTab]}
         </h2>
-        <span className="text-xs tabular-nums text-(--ink-2)">
+        <span className="text-xs tabular-nums text-(--muted-foreground-2)">
           {roomListTab === "saved" ? savedItems.length : visibleRooms.length}
         </span>
+        {roomListTab !== "saved" ? (
+          <button
+            type="button"
+            aria-expanded={formOpen}
+            onClick={() => { setCreating(!formOpen); if (formOpen) onTitle(""); }}
+            className={`ml-auto inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary-hover) touch:min-h-11 ${FOCUS}`}
+          >
+            {formOpen ? <X aria-hidden="true" className="size-3.5" /> : <Plus aria-hidden="true" className="size-3.5" />}
+            {formOpen ? "Cancel" : "New group chat"}
+          </button>
+        ) : null}
       </div>
-      {roomListTab !== "saved" ? (
-        <form onSubmit={onCreate} className="flex flex-col gap-2">
+      {roomListTab !== "saved" && formOpen ? (
+        <form onSubmit={(event) => { setCreating(false); onCreate(event); }} className="flex flex-col gap-2">
           <input
+            ref={titleInput}
             aria-label="New room title"
             value={roomTitle}
             onChange={(event) => onTitle(event.target.value)}
             placeholder="Name a group chat"
             maxLength={120}
-            className="min-h-11 min-w-0 rounded-md border border-(--line) bg-(--card) px-2 py-2 text-base sm:text-sm"
+            className={FIELD}
           />
           <div className="flex gap-2">
             <select
               aria-label="Room visibility"
               value={roomVisibility}
               onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
-              className="min-h-11 min-w-0 flex-1 rounded-md border border-(--line) bg-(--card) px-2 py-2 text-base sm:text-sm"
+              className={`${FIELD} flex-1`}
             >
               <option value="private">Private</option>
               <option value="shared">Shared (membership required)</option>
@@ -172,36 +201,36 @@ export function RoomRail({
         </form>
       ) : null}
       {roomListTab === "saved" ? (
-        <ul aria-label="Saved messages" className="flex max-h-60 flex-col gap-1 overflow-y-auto lg:max-h-none">
+        <ul aria-label="Saved messages" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {savedItems.map((item) => (
             <li key={`${item.roomId}-${item.messageId}`}>
               <button
                 type="button"
                 onClick={() => onOpenSaved(item.roomId, item.messageId)}
-                className="min-h-11 w-full border-l-2 border-transparent px-3 py-2 text-left text-sm hover:bg-(--panel-2) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
+                className="min-h-11 w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-(--secondary) focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)"
               >
-                <span className="block truncate font-mono text-xs text-(--ink)">{item.messageId}</span>
-                <span className="block text-[12px] text-(--ink-2)">
+                <span className="block truncate font-mono text-xs text-(--fg)">{item.messageId}</span>
+                <span className="block text-[12px] text-(--muted-foreground-2)">
                   Room {item.roomId} · {new Date(item.savedAt).toLocaleString()}
                 </span>
               </button>
             </li>
           ))}
           {savedItems.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-(--ink-2)">Save messages from a conversation to find them here.</li>
+            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">Save messages from a conversation to find them here.</li>
           ) : null}
         </ul>
       ) : (
         <>
-        <ul aria-label="Rooms" className="flex max-h-60 flex-col gap-1 overflow-y-auto lg:max-h-none">
+        <ul aria-label="Rooms" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {visibleRooms.map((room) => renderRoom(room, false))}
           {visibleRooms.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-(--ink-2)">Create a group chat, then choose who can join.</li>
+            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">Create a group chat, then choose who can join.</li>
           ) : null}
         </ul>
         {archivedRooms.length > 0 ? (
-          <div className="border-t border-(--line) pt-2">
-            <h3 className="px-1 pb-1 text-xs font-medium text-(--ink-2)">Archived</h3>
+          <div className="shrink-0 border-t border-(--border-1) pt-2">
+            <h3 className="px-1 pb-1 text-xs font-medium text-(--muted-foreground-2)">Archived</h3>
             <ul aria-label="Archived rooms" className="flex max-h-40 flex-col gap-1 overflow-y-auto">
               {archivedRooms.map((room) => renderRoom(room, true))}
             </ul>

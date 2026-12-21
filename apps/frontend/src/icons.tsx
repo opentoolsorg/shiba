@@ -140,6 +140,7 @@ import {
   TextItalicIcon,
   TextStrikethroughIcon,
   TextUnderlineIcon,
+  ThumbsUpIcon,
   Tick02Icon,
   TickDouble02Icon,
   ToggleLeftIcon,
@@ -267,6 +268,7 @@ export const Star = defineIcon("Star", StarIcon);
 export const SquareArrowOutUpRight = defineIcon("SquareArrowOutUpRight", SquareArrowOutUpRightIcon);
 export const StickyNote = defineIcon("StickyNote", StickyNote01Icon);
 export const Strikethrough = defineIcon("Strikethrough", TextStrikethroughIcon);
+export const ThumbsUp = defineIcon("ThumbsUp", ThumbsUpIcon);
 export const Terminal = defineIcon("Terminal", ComputerTerminal01Icon);
 export const Type = defineIcon("Type", TextFontIcon);
 export const Underline = defineIcon("Underline", TextUnderlineIcon);

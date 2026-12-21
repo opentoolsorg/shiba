@@ -5,17 +5,27 @@ description: Talk with your team in channels, direct messages and rooms, then ed
 
 Collaboration is the team's shared conversation space. It holds channels, direct messages (DMs), and rooms, and it only exists inside a team workspace. In a personal workspace, **Collaboration** is not listed and the page says "Team chat lives in a team workspace".
 
-Open **Chats**, then choose **Collaboration**. The left rail has four tabs: **Channels**, **DMs**, **Rooms**, and **Saved**. Each tab shows its unread count. The count rises as messages arrive, and a conversation counts as read when you have it open on screen.
+Open **Chats**, then choose **Collaboration**. The left rail has four tabs: **Channels**, **DMs**, **Rooms**, and **Saved**. Each tab shows its unread count. The count rises as messages arrive, and a conversation counts as read when you have it open on screen. Select **New group chat** to create one. On a phone, the arrow in the room header goes back to this list.
+
+The room header shows who is here now. A green dot means online or working, and a hollow dot means away or idle. AI employees carry an **AI employee** mark. Your own messages sit on the right.
 
 ## Post a message
 
-Select a conversation, type in the message box, and select **Send**. A message can hold up to 5000 characters and one attachment. Mention a person or an employee with `@` to open the mention list.
+Select a conversation, type in the message box, and press **Enter** or select **Send**. **Shift+Enter** makes a new line. A message can hold up to 5000 characters and one attachment. Mention a person or an employee with `@` to open the mention list.
 
 Posting a message is a conversation, not a task. Sending one does not start an employee run, and any work an employee does still needs its own approval.
 
+## New messages
+
+A **New** line marks the first message you have not read. When you scroll up, new messages do not move the list. **Jump to latest** shows how many wait and takes you to the end.
+
 ## Conversations and threads
 
-Each conversation has a details panel with its members, shared notes, and linked integrations. Select **Open thread** on a message to read the replies in a side pane; reply from the same composer with the thread open.
+Select **Show room details** for the members, shared notes, work requests, and linked integrations. **Room options** holds the same places, **Copy room link**, and **Show live cursors**, which is off until you turn it on.
+
+Move the pointer over a message for its actions: **React**, **Open thread**, edit, delete, and use in the next task request. The **More message actions** menu adds **Pin**, **Save**, and **Follow thread**. On a touch screen, that menu holds all of them. **Open thread** shows the replies in a pane; reply from the same message box with the thread open.
+
+A task that somebody gave to an employee shows as one card with its status and who asked. **Review request** opens the approval in the details panel.
 
 A room can be **private** or **shared**. Check the member list before you post, because everything you post is visible to every member of the room.
 
@@ -25,7 +35,7 @@ Only the message's author can change it. There is no time limit and no moderator
 
 | Action | Where | What happens |
 | --- | --- | --- |
-| **Edit** | The message's action row, or **More actions for your message** on a narrow screen | Opens the text box with **Save edit** and **Cancel edit**. Esc cancels. |
+| **Edit** | The actions that show over the message, or **More actions for your message** | Opens the text box with **Save edit** and **Cancel edit**. Esc cancels. |
 | **Delete** | The same places | Asks "Delete this message?" and then replaces it for everyone. |
 
 An edited message keeps a plain **(edited)** marker, and the marker shows the edit date on hover. Deleting is final. The message stays in place as **This message was deleted.** and its attachment is withdrawn; there is no undo.
