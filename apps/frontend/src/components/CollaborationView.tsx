@@ -1682,8 +1682,8 @@ function ScopedCollaborationView({
       if (selectedAttachment && activeRoomRef.current === roomId) setAttachmentFile((current) => current ?? selectedAttachment);
     };
     const threadRootId = openThreadId || null;
-    // A lost answer does not say whether the server saved the message. The same text sent
-    // again keeps its id, so the server refuses a second copy.
+    // A lost answer or a server error does not say whether the message was saved. The same
+    // text sent again keeps its id, so the server refuses a second copy.
     const sendKey = JSON.stringify([roomId, threadRootId, text.trim()]);
     const retriedId = unconfirmedSend.current?.key === sendKey ? unconfirmedSend.current.messageId : null;
     const optimistic: Message & { roomId: string } = {
@@ -1701,10 +1701,10 @@ function ScopedCollaborationView({
           ...(threadRootId ? { threadRootMessageId: threadRootId } : {}) }),
       ).catch((cause: unknown) => {
         const answered = cause instanceof CollaborationApiError;
-        const alreadySaved = answered ? Boolean(retriedId) && cause.status === 409
+        const alreadySaved = answered && cause.status < 500 ? Boolean(retriedId) && cause.status === 409
           : Boolean(shownDetail.current?.messages.some((item) => item.messageId === optimistic.messageId));
         if (alreadySaved) return { message: optimistic };
-        if (!answered) unconfirmedSend.current = { key: sendKey, messageId: optimistic.messageId };
+        if (!answered || cause.status >= 500) unconfirmedSend.current = { key: sendKey, messageId: optimistic.messageId };
         throw cause;
       }),
       reconcile: (result) => {

@@ -285,6 +285,26 @@ describe("two people in one room", () => {
     expect(composer().value).toBe("");
   });
 
+  it("keeps one copy when the server saves a message and then answers with an error", async () => {
+    const { team } = await open();
+    let fail = true;
+    team.intercept = (method, path) => {
+      if (!fail || method !== "POST" || !path.endsWith("/messages")) return undefined;
+      fail = false;
+      const sent = team.calls.at(-1)!.body!;
+      team.commit(ASHA, LAUNCH, String(sent.body), { messageId: String(sent.messageId) });
+      return Response.json({ error: "Collaboration operation failed." }, { status: 503 });
+    };
+    say("Ship on Friday");
+    await settle();
+    expect(composer().value).toBe("Ship on Friday");
+    fireEvent.click(send());
+    await settle();
+    expect(team.messages).toHaveLength(1);
+    expect(within(log()).getAllByText("Ship on Friday")).toHaveLength(1);
+    expect(composer().value).toBe("");
+  });
+
   it("applies Ben's edit and delete to messages that arrived live", async () => {
     const { team } = await open();
     const price = team.post(BEN, LAUNCH, "Price is 10");
