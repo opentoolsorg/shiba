@@ -599,6 +599,30 @@ describe("company brain routes", () => {
     expect([g.status(g.a), g.status(g.b)]).toEqual(["rejected", "rejected"]);
   });
 
+  it("settles an accepted fact on the record a merge moved it to while the accept was on its way", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    // A is the survivor record's current value; B, two days newer, waits on the old record.
+    const into = await g.store.createEntity(f.workspaceId, "project", "Project Falcon");
+    f.sqlite
+      .prepare("UPDATE brain_claims SET entity_id=?, stated_at=stated_at - ? WHERE id=?")
+      .run(into, 2 * 24 * 60 * 60 * 1000, g.a);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    expect(g.status(g.a)).toBe("current");
+    const token = g.store.groupToken.bind(g.store);
+    let raced = false;
+    g.store.groupToken = async (...args) => {
+      if (!raced) {
+        raced = true;
+        // The merge lands after the accept read B's record and before it reads the group.
+        expect(await g.store.mergeEntities(f.workspaceId, g.entity, into)).toBe(true);
+      }
+      return token(...args);
+    };
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["history", "current"]);
+  });
+
   it("keeps a fact dismissed when a merge moves it while the dismissal is on its way", async () => {
     const f = await fixture();
     const g = await twoPendingStatuses(f);

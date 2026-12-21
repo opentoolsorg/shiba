@@ -25,7 +25,7 @@ const claim = {
 
 function mockFetch(
   calls: Array<{ url: string; body?: unknown; workspace?: string | null }>,
-  options: { pageFails?: boolean } = {},
+  options: { pageFails?: boolean; conflict?: boolean } = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -53,11 +53,17 @@ function mockFetch(
           ],
         });
       if (url === "/api/brain/open-items")
-        return Response.json({
-          pending: [{ ...claim, subject: "Ada Lovelace" }],
-          unresolved: [],
-          conflicts: [],
-        });
+        return Response.json(
+          options.conflict
+            ? {
+                pending: [],
+                unresolved: [],
+                conflicts: [
+                  { ...claim, status: "conflict", confirmedAt: statedAt, entityName: "Ada Lovelace" },
+                ],
+              }
+            : { pending: [{ ...claim, subject: "Ada Lovelace" }], unresolved: [], conflicts: [] },
+        );
       if (url === "/api/brain/entities/bent_1/page")
         return Response.json({
           markdown:
@@ -91,6 +97,22 @@ describe("BrainView", () => {
       action: "accept_claim",
       claimId: "bclm_1",
     });
+  });
+
+  it("offers dismiss, not accept, on a value that disagrees with another", async () => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    mockFetch(calls, { conflict: true });
+    render(<BrainView />);
+    expect(await screen.findByText("Needs your review (1)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.getByText(/The other value then becomes current/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
+        action: "dismiss_claim",
+        claimId: "bclm_1",
+      }),
+    );
   });
 
   it("renders page markdown as text, never as HTML", () => {

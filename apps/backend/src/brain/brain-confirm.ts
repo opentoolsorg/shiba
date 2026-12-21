@@ -143,13 +143,19 @@ async function settleBrainGroup(
   },
 ): Promise<"applied" | "changed"> {
   const from = confirm?.from === "pending" ? ["pending"] : ["current", "conflict"];
+  // A merge can move the claim to confirm onto another record; its group then follows it.
+  let groupId = entityId;
   for (let attempt = 0; attempt < GROUP_ATTEMPTS; attempt += 1) {
-    const token = await store.groupToken(workspaceId, entityId, predicate);
-    const claims = (await store.liveClaims(workspaceId, entityId, predicate)).map(groupClaim);
+    const token = await store.groupToken(workspaceId, groupId, predicate);
+    const claims = (await store.liveClaims(workspaceId, groupId, predicate)).map(groupClaim);
     let incoming: GroupClaim | null = null;
     if (confirm) {
       const row = await store.claim(workspaceId, confirm.claimId);
-      if (!row || !from.includes(row.status)) return "changed";
+      if (!row?.entity_id || !from.includes(row.status)) return "changed";
+      if (row.entity_id !== groupId) {
+        groupId = row.entity_id;
+        continue;
+      }
       const value = confirm.edit?.value ?? row.value;
       const index = claims.findIndex((claim) => claim.id === row.id);
       if (index >= 0) {
@@ -185,13 +191,19 @@ async function settleBrainGroup(
     }
     const outcome = await store.commitGroup(
       workspaceId,
-      entityId,
+      groupId,
       predicate,
       token,
       others,
       confirmStep,
     );
-    if (outcome !== "locked") return outcome;
+    if (outcome === "applied") return outcome;
+    if (outcome === "changed") {
+      // Read again only when the claim moved to another record; any other change ends here.
+      const row = confirm ? await store.claim(workspaceId, confirm.claimId) : null;
+      if (!row?.entity_id || row.entity_id === groupId || !from.includes(row.status))
+        return "changed";
+    }
   }
   throw new BrainConfirmError("Someone else is changing this record. Try again.", 409);
 }
