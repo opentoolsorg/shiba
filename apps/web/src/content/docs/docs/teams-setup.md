@@ -27,7 +27,7 @@ Set these through your [deployment configuration](/docs/configuration/):
 | `TEAMS_APP_TENANT_ID` | Worker environment variable | The Entra Directory (tenant) ID for the Teams tenant. |
 | `TEAMS_WORKSPACE_ID` | Worker environment variable | The selected native Shiba workspace’s `ws_…` ID, not its display name or a Teams ID. |
 | `TEAMS_APPROVERS` | Worker environment variable | Comma-separated Entra **user object IDs** from that tenant. Use the Object ID from each user’s Entra record, not their email, Teams user ID, or app ID. At least one approver is required to enable Teams. |
-| `TEAMS_CHANNEL_REPOS` | Optional Worker environment variable | JSON mapping the exact Teams activity `conversation.id` (not the channel name or team ID) to a canonical repository URL. For example: `{"19:example@thread.tacv2":"https://github.com/owner/repo"}`. A repository URL in the request takes precedence. |
+| `TEAMS_CHANNEL_REPOS` | Optional Worker environment variable | JSON mapping a Teams channel or chat ID (not the channel name or team ID) to a canonical repository URL. A channel ID covers every thread in that channel. To map one thread only, use its full activity `conversation.id`, which ends in `;messageid=…`. For example: `{"19:example@thread.tacv2":"https://github.com/owner/repo"}`. A repository URL in the request takes precedence. |
 | `TEAMS_AGENT_HARNESS` | Optional Worker environment variable | Override the deployment’s `AGENT_HARNESS` for Teams tasks. If omitted, Teams uses `AGENT_HARNESS`. |
 
 Never include the client secret in the Teams package, a message, or the endpoint URL.
@@ -60,7 +60,7 @@ In a channel or group chat, use the real Teams **@Shiba** mention; plain, unment
 @Shiba https://github.com/owner/repo Summarize how the tests are organized.
 ```
 
-In a one-to-one chat with Shiba, send the question directly: `https://github.com/owner/repo Where are the tests defined?` No mention or command is needed. Include a GitHub repository URL unless you’ve mapped that exact conversation. Keep the task itself to **1,500 characters** so the approval card can show the full text.
+In a one-to-one chat with Shiba, send the question directly: `https://github.com/owner/repo Where are the tests defined?` No mention or command is needed. Include a GitHub repository URL unless you’ve mapped that channel or chat. Keep the task itself to **1,500 characters** so the approval card can show the full text.
 
 Shiba posts an Adaptive Card in the originating conversation with **Approve** and **Reject** (`Action.Submit`). Only users in `TEAMS_APPROVERS` can decide. Nothing starts before approval. Try rejecting a small request first, then approve a new one and check for the completed run summary in the same conversation. The first Teams approval authorizes the run only. When repository changes are ready, Shiba posts a separate publication approval card; only a second allowlisted decision may push the captured files and open a GitHub pull request. Rejecting the publication card leaves the completed run unpublished.
 

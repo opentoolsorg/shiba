@@ -36,6 +36,7 @@ import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeam
 import type { ChannelAdapter, ChannelTransport, InboundAction, InboundMessage } from "./ports/channel/index.js";
 import type { Env } from "./env.js";
 import { redactSecrets } from "./security.js";
+import { parseChannelRepoMap } from "./slack-context.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
 
 export const TEAMS_MESSAGES_PATH = "/api/teams/messages";
@@ -80,6 +81,17 @@ export function teamsControlKey(conversationId: string): string {
   return `teams:conversation:${conversationId}`;
 }
 
+/**
+ * The TEAMS_CHANNEL_REPOS key for one conversation. A channel conversation id
+ * carries its thread (`<channel>;messageid=<root>`), so a mapped channel covers
+ * every thread in it; an exact thread entry still wins.
+ */
+function repoMapKey(repoMap: string | undefined, conversationId: string): string {
+  return Object.hasOwn(parseChannelRepoMap(repoMap), conversationId)
+    ? conversationId
+    : conversationId.replace(/;messageid=\d+$/, "");
+}
+
 async function handleMessage(message: InboundMessage, context: ActivityContext): Promise<void> {
   const { env, adapter, deps, settings, generation, deliveryKey, activity, botId, recipientId } = context;
   const addressed = message.isDirect || message.mentionedUserIds.includes(botId);
@@ -122,7 +134,7 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
   }
   const parsed = parseChatTaskRequest({
     text: employeeResolution.taskText,
-    conversationId: message.placeId,
+    conversationId: repoMapKey(env.TEAMS_CHANNEL_REPOS, message.placeId),
     repoMap: env.TEAMS_CHANNEL_REPOS,
     mapName: "TEAMS_CHANNEL_REPOS",
     usage: TEAMS_USAGE,

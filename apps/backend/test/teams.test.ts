@@ -151,6 +151,19 @@ describe("handleTeamsMessages", () => {
     expect(native.attachments[0]?.content.body[0]?.text).toContain("Approval requested");
   });
 
+  it("applies a mapped channel to its threads and lets an exact thread entry win", async () => {
+    const thread = `${CONVERSATION};messageid=1700000000001`;
+    env.TEAMS_CHANNEL_REPOS = JSON.stringify({ [CONVERSATION]: REPO, [thread]: "https://github.com/acme/docs" });
+    const { deps, runBodies } = makeDeps();
+    const ask = (id: string, conversationId: string) => handleTeamsMessages(post(activity({
+      id, conversation: { id: conversationId, conversationType: "channel", tenantId: TENANT }, ...mention("tidy the readme"),
+    })), env, undefined, deps);
+    await ask("map-1", `${CONVERSATION};messageid=1700000000002`);
+    await ask("map-2", thread);
+    await ask("map-3", "19:other@thread.tacv2;messageid=1700000000002");
+    expect(runBodies.map((body) => body.repoUrl)).toEqual([REPO, "https://github.com/acme/docs"]);
+  });
+
   it("ignores channel chatter that does not address the bot", async () => {
     const { deps, posts, runBodies } = makeDeps();
     await handleTeamsMessages(post(activity({ text: `${REPO} fix it` })), env, undefined, deps);
