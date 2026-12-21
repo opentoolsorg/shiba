@@ -21,7 +21,7 @@ function drawer(open: boolean): void {
 	head.classList.toggle('open', open);
 	head.querySelector('[data-burger]')?.setAttribute('aria-expanded', String(open));
 	document.documentElement.classList.toggle('lock', open);
-	document.querySelectorAll<HTMLElement>('main, footer').forEach((el) => { el.inert = open; });
+	document.querySelectorAll<HTMLElement>('main, footer, .skip-link').forEach((el) => { el.inert = open; });
 	if (!open) openMenu(null);
 }
 

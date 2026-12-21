@@ -13,3 +13,7 @@ export const JOB_FILMS = {
 export type JobFilm = keyof typeof JOB_FILMS;
 export const WEB_FILM: FilmSpec = { kind: 'web' };
 export const CHAT_FILM: FilmSpec = { kind: 'chat' };
+/** Connecting an app, a team room on two screens, and a question about a table. */
+export const LINK_FILM: FilmSpec = { kind: 'link', coat: 'marketing' };
+export const ROOM_FILM: FilmSpec = { kind: 'room', coat: 'marketing' };
+export const DATA_FILM: FilmSpec = { kind: 'data', coat: 'research' };

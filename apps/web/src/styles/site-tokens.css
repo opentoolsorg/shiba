@@ -17,8 +17,9 @@
   --border-strong: var(--line2); --sidebar-surface: var(--panel); --input-background: var(--card); --input-border: #8a7d74;
   --button-primary-bg: var(--accent); --button-primary-hover: var(--hover); --button-primary-text: var(--on); --accent-contrast: var(--on);
   --accent-hover: var(--hover); --accent-deep: var(--link); --on-accent: var(--on); --accent-tint: var(--soft); --accent-soft: var(--soft);
+  --text-link: var(--link); --ring: var(--link);
 }
-:root:root:is([data-theme='dark'], [data-mode='dark']) {
+:root:root:root:root:is([data-theme='dark'], [data-mode='dark']) {
   color-scheme: dark;
   --page: #14100e; --panel: #211b18; --card: #1a1512; --ink: #f8eee4; --muted: #b9aca2; --line: #362d28; --line2: #4c413a;
   --accent: #78a6ff; --hover: #97bbff; --on: #0a1a3a; --link: #9dbfff; --soft: #1b2a4b;

@@ -25,7 +25,7 @@ main:focus{outline:none}
 .lock :is(.dbar,.drail){visibility:hidden}
 
 /* "Pause motion" in the footer. */
-.still *,.still ::before,.still ::after{animation-play-state:paused!important}
+.still :is(*,::before,::after){animation:none!important}
 
 @media(max-width:47.999rem){.dlist{display:grid}.dbar>.dwrap{gap:.7rem}}
 @media(max-width:640px){.dwrap{width:calc(100% - 28px)}}

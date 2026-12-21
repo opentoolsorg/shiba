@@ -3,7 +3,7 @@
 // `renderFilm` writes the markup on the server. `startFilms` runs the clock in the browser.
 import { crew, type Coat, type CrewState } from "./crew.ts";
 
-export type FilmKind = "job" | "web" | "chat";
+export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data";
 export interface FilmSpec {
 	kind: FilmKind;
 	coat?: Coat;
@@ -31,6 +31,8 @@ interface Film {
 	seen: boolean;
 	slim: boolean;
 	size: readonly [number, number];
+	/** How far the feed has scrolled, so the pointer lands on what people see. */
+	scroll: number;
 	gap(a: string, b: string): number;
 	mood(state: CrewState): void;
 	camera(el: HTMLElement, p: number, zoom: number): void;
@@ -133,6 +135,127 @@ const KINDS: Record<FilmKind, Kind> = {
       f.mood(t < 3.4 ? "thinking" : t < 7.5 ? "asking" : t < 9.4 ? "thinking" : t < 12.8 ? "asking" : "idle");
     },
   },
+  // Connecting one app: Shiba asks, you sign in, you choose what it may do, the job goes on.
+  link: {
+    wide: [1040, 540], slim: [390, 540], length: 14.5, poster: 11.6,
+    beats: [["Shiba asks", 0, 2.4], ["You sign in", 3.4, 5], ["You choose", 6.4, 8.6], ["Work goes on", 9.6, 11.6]],
+    html: () => `<div class="win lnk"><div class="lk1"><div class="ms"><i class="pic">${crew({ coat: "marketing", head: true })}</i><p><b>Shiba Marketing</b>I need the October notes from Google Drive.</p></div>
+      <div class="lcard"><img src="/integration-logos/google-drive.svg" alt=""><span><b>Google Drive</b><small class="off">Not connected</small><small class="onn">Connected by you</small></span><em class="lgo">Connect</em><em class="lok"><svg viewBox="0 0 16 16"><path d="M3.500 8.500l3 3 6-7"/></svg></em></div>
+      <div class="lrows"><div><span>Look for files</span><em class="t1">Auto</em></div><div><span>Change a file</span><em class="t2">Ask me</em></div></div>
+      <em class="lres">Resume the job</em></div>
+      <div class="lk2"><div class="rest2">${bar(40)}${bar(66)}${bar(52)}</div><div class="doc2"><header>october-report.docx</header><div class="sheet2"><h5>October in one page</h5>${bar(92)}${bar(84)}${bar(58)}${bar(88)}${bar(70)}</div></div></div>
+      <div class="sign"><b>Sign in to Google</b><i class="fld"></i><i class="fld"></i><em class="sbtn">Allow</em><small>You do this step. Shiba does not see it.</small></div></div>${cursor("you")}`,
+    draw(t, q, f) {
+      const out = seg(t, 13.3, 13.9, INOUT), all = q.all;
+      q(".lk1").style.cssText = `transform:translateY(${(-out * 60).toFixed(1)}px);opacity:${1 - out}`;
+      lift(q(".ms"), seg(t, .2, .6), 24);
+      lift(q(".lcard"), seg(t, .9, 1.3), 24);
+      press(q(".lgo"), t, 3.1);
+      const pop = seg(t, 3.4, 3.8) - seg(t, 5.7, 5.95);
+      q(".sign").style.opacity = String(Math.max(0, pop));
+      q(".sign").style.transform = `translateY(${((1 - pop) * 26).toFixed(1)}px) scale(${(.95 + .05 * pop).toFixed(3)})`;
+      press(q(".sbtn"), t, 5.5);
+      const ok = seg(t, 5.9, 6.2);
+      q(".lgo").style.opacity = String(1 - ok); q(".off").style.opacity = String(1 - ok); q(".onn").style.opacity = String(ok); lift(q(".lok"), ok, 6);
+      lift(q(".lrows"), seg(t, 6.4, 6.8), 20);
+      q(".t2").classList.toggle("sel", t > 7.95);
+      press(q(".t2"), t, 7.9);
+      lift(q(".lres"), seg(t, 8.5, 8.85), 14);
+      press(q(".lres"), t, 9.5);
+      const open = seg(t, 9.8, 10.4) * (1 - out);
+      q(".rest2").style.opacity = String(1 - open);
+      q(".doc2").style.transform = `translateY(${((1 - open) * 108).toFixed(2)}%)`;
+      q("h5").style.opacity = String(seg(t, 10.2, 10.5));
+      all(".sheet2 .ln").forEach((el, i) => { el.style.transform = `scaleX(${seg(t, 10.4 + i * .28, 10.9 + i * .28).toFixed(3)})`; });
+      f.camera(q(".lcard"), seg(t, 1.4, 2.2, INOUT) - seg(t, 8.8, 9.6, INOUT), f.slim ? 1.02 : 1.12);
+      f.move(q(".you"), t, [[0, null, .7, .8], [1.9, null, .7, .8], [2.95, ".lgo", .55, .6], [4.2, ".lgo", .55, .6], [5.35, ".sbtn", .55, .6], [6.7, ".sbtn", .55, .6], [7.75, ".t2", .5, .6], [8.6, ".t2", .5, .6], [9.35, ".lres", .5, .6], [10, ".lres", .5, .6], [11, null, .7, .8]]);
+      f.mood(t < 3.2 ? "asking" : t < 9.6 ? "idle" : t < 11.8 ? "thinking" : t < 13.3 ? "done" : "idle");
+    },
+  },
+  // A team room: one conversation on two screens. One person hands the job over, everyone sees it.
+  room: {
+    wide: [1040, 540], slim: [390, 540], length: 16.5, poster: 12.2,
+    beats: [["Talk", 0, 3.6], ["Hand it over", 3.9, 5.6], ["One yes", 5.8, 7.4], ["Everyone sees it", 9.2, 12.2]],
+    html: () => {
+      const dog = (state: CrewState = "idle"): string => `<i class="pic">${crew({ coat: "marketing", head: true, state })}</i>`;
+      const feed = (main: boolean): string => `<div class="feed"><div class="flow">
+        <div class="ms r1"><i class="pic pa">A</i><p><b>Asha</b>The client wants the October numbers by Friday.</p></div>
+        <div class="ms r2"><i class="pic pb">B</i><p><b>Ben</b>My notes are in the shared folder.</p></div>
+        <div class="ms r3"><i class="pic pa">A</i><p><b>Asha</b><span class="hand"><span>Marketing: write the October report</span><em class="hs"><u>Waits for a yes</u><u>Working</u><u>Done</u></em></span>${main ? '<span class="yes"><em class="fgo">Approve</em><em class="said">Approved by Asha</em></span>' : ""}</p></div>
+        <div class="ms r4">${dog("done")}<p><b>Shiba Marketing</b><span class="att"><i></i>October report.docx<small>One number needs a source</small></span></p></div>
+        <div class="ms r5"><i class="pic pb">B</i><p><b>Ben</b>I have that source. I will add it.</p></div></div></div>`;
+      const who = `<span class="stack"><i class="pa">A</i><i class="pb">B</i><i class="pd">${crew({ coat: "marketing", head: true })}</i></span>`;
+      return `<div class="win rm"><aside>${bar(64)}<span class="chn on"># client-report</span><span class="chn"># launch</span><span class="chn"># shop</span><small>People</small><span class="chn"><i class="pa">A</i>Asha</span><span class="chn"><i class="pb">B</i>Ben</span><span class="chn"><i class="pd">${crew({ coat: "marketing", head: true })}</i>Marketing</span></aside>
+        <div class="rmain"><header><b># client-report</b>${who}</header>${feed(true)}<p class="types"></p><div class="rbox"><span>Message the room</span><em class="give">Hand to Marketing</em></div></div></div>
+        <div class="phone"><header><b># client-report</b>${who}</header>${feed(false)}<p class="types"></p></div>${cursor("you", "Asha")}`;
+    },
+    draw(t, q, f) {
+      const out = seg(t, 15.2, 15.8, INOUT), all = q.all;
+      const show = (n: number, at: number): void => all(`.r${n}`).forEach((el, i) => lift(el, seg(t, at + i * .12, at + .4 + i * .12) - out, 22));
+      show(1, .3); show(2, 2.9); show(3, 4.6); show(4, 9.2); show(5, 12.9);
+      const say = t > 1.3 && t < 2.9 ? "Ben is typing..." : t > 6.6 && t < 9.2 ? "Shiba Marketing is working..." : t > 11.4 && t < 12.9 ? "Ben is typing..." : "";
+      all(".types").forEach((el) => { if (el.textContent !== say) el.textContent = say; });
+      press(q(".give"), t, 4.4);
+      press(q(".fgo"), t, 6.5);
+      const ok = seg(t, 6.58, 6.8), done = seg(t, 9.2, 9.5);
+      q(".fgo").style.opacity = String(1 - ok); lift(q(".said"), ok, 8);
+      all(".hs").forEach((el) => { [1 - ok, ok * (1 - done), done].forEach((v, i) => { (el.children[i] as HTMLElement).style.opacity = v.toFixed(3); }); el.dataset.s = done ? "2" : ok ? "1" : "0"; });
+      all(".pd").forEach((el) => el.classList.toggle("live", t > 6.6 && t < 15.4));
+      // Each screen scrolls by what its own feed hides.
+      const boxes = all(".feed"), flows = all(".feed .flow");
+      flows.forEach((flow, i) => {
+        if (!boxes[i].offsetHeight) return;
+        const need = (sel: string): number => { const el = all(sel)[i]; return Math.max(0, el.offsetTop + el.offsetHeight + 14 - boxes[i].clientHeight); };
+        const a = need(".r3"), b = need(".r4"), c = need(".r5");
+        const y = a * seg(t, 4.5, 5, INOUT) + (b - a) * seg(t, 9.1, 9.7, INOUT) + (c - b) * seg(t, 12.8, 13.4, INOUT);
+        flow.style.transform = `translateY(${(-y * (1 - out)).toFixed(1)}px)`;
+        if (!i) f.scroll = y * (1 - out);
+      });
+      const zoom = seg(t, 10, 10.9, INOUT) - seg(t, 13.6, 14.5, INOUT);
+      if (!f.slim) q(".phone").style.transform = `translateY(${((1 - seg(t, .1, .8)) * 60).toFixed(1)}px) scale(${(1 + zoom * .06).toFixed(4)})`;
+      f.move(q(".you"), t, [[0, null, .66, .5], [3.5, null, .66, .5], [4.3, ".give", .5, .6], [5.1, ".give", .5, .6], [6.35, ".fgo", .55, .62], [7.2, ".fgo", .55, .62], [8.4, null, .6, .72]]);
+      f.mood(t < 4.6 ? "idle" : t < 6.6 ? "asking" : t < 9.2 ? "thinking" : t < 15.2 ? "done" : "idle");
+    },
+  },
+  // One question on a table: the answer comes with the rows it came from.
+  data: {
+    wide: [1040, 540], slim: [390, 540], length: 15.5, poster: 12,
+    beats: [["Ask", 0, 2.6], ["Agree", 3, 4.6], ["Count", 5.8, 8], ["Prove", 9, 12]],
+    html: () => {
+      const rows = [["1 Oct", "Linen shirt", "$110"], ["2 Oct", "Wool socks", "$18"], ["2 Oct", "Linen shirt", "$110"], ["4 Oct", "Canvas bag", "$64"], ["5 Oct", "Linen shirt", "$220"], ["7 Oct", "Wool socks", "$36"], ["8 Oct", "Linen shirt", "none"], ["9 Oct", "Canvas bag", "$64"], ["11 Oct", "Linen shirt", "$110"]];
+      return `<div class="win dt"><div class="dask"><p class="fask">Which product brought in the most in October?</p>
+        <div class="dplan"><b>I add up the Total column.</b><span>Orders with no price stay out. Is that right?</span><div class="yes"><em class="fgo">Yes, count it</em><em class="said">Agreed by you</em></div></div>
+        <div class="dans"><small>Linen shirt</small><strong></strong><span class="proof">From 38 orders</span><span class="warn">2 orders have no price</span></div></div>
+        <div class="dsheet"><header>orders-october.csv</header><div class="dtab"><div class="dr dh"><span>Date</span><span>Product</span><span>Total</span></div>${rows.map((r) => `<div class="dr" data-p="${r[1]}" data-n="${r[2] === "none" ? 1 : 0}">${r.map((c) => `<span>${c === "none" ? "" : c}</span>`).join("")}</div>`).join("")}</div>
+        <div class="dchart"><b>October, by product</b>${[["Linen shirt", 100], ["Canvas bag", 58], ["Wool socks", 31]].map(([n, v]) => `<div><span>${n}</span><i><u data-v="${v}"></u></i></div>`).join("")}</div></div></div>${cursor("you")}`;
+    },
+    draw(t, q, f) {
+      const out = seg(t, 14.2, 14.8, INOUT), all = q.all;
+      q(".dask").style.opacity = String(1 - out);
+      lift(q(".fask"), seg(t, .7, 1.1), 40);
+      lift(q(".dplan"), seg(t, 2.8, 3.2), 24);
+      press(q(".fgo"), t, 5.1);
+      const ok = seg(t, 5.2, 5.4);
+      q(".fgo").style.opacity = String(1 - ok); lift(q(".said"), ok, 8);
+      const rows = all(".dtab .dr").slice(1);
+      rows.forEach((el, i) => {
+        const at = 5.8 + i * .2, hit = el.dataset.p === "Linen shirt";
+        el.style.setProperty("--h", String(hit && el.dataset.n === "0" ? (seg(t, at, at + .25) * (1 - out)).toFixed(3) : 0));
+        el.style.setProperty("--w", String(el.dataset.n === "1" ? (seg(t, at, at + .25) * (1 - out)).toFixed(3) : 0));
+        el.style.opacity = String(hit ? 1 : 1 - .6 * seg(t, at, at + .25) * (1 - out));
+      });
+      lift(q(".dans"), seg(t, 5.9, 6.3), 24);
+      q("strong").textContent = `$${Math.round(4180 * seg(t, 6, 8)).toLocaleString("en-US")}`;
+      lift(q(".proof"), seg(t, 8.2, 8.5), 8); lift(q(".warn"), seg(t, 8.5, 8.8), 8);
+      press(q(".proof"), t, 11);
+      const up = seg(t, 9, 9.6) * (1 - out);
+      q(".dchart").style.transform = `translateY(${((1 - up) * 112).toFixed(2)}%)`;
+      all(".dchart u").forEach((el, i) => { el.style.transform = `scaleX(${seg(t, 9.4 + i * .15, 10.1 + i * .15).toFixed(3)})`; });
+      f.camera(q(".dans"), seg(t, 6.2, 7, INOUT) - seg(t, 8.6, 9.3, INOUT), f.slim ? 1.03 : 1.14);
+      f.move(q(".you"), t, [[0, null, .62, .74], [3.6, null, .62, .74], [4.95, ".fgo", .6, .62], [5.8, ".fgo", .6, .62], [6.8, null, .6, .8], [9.8, null, .6, .8], [10.85, ".proof", .6, .6], [11.8, ".proof", .6, .6], [13, null, .62, .74]]);
+      f.mood(t < 2.8 ? "idle" : t < 5.2 ? "asking" : t < 8.2 ? "thinking" : t < 14.2 ? "done" : "idle");
+    },
+  },
   // A team chat thread.
   chat: {
     wide: [600, 330], slim: [390, 330], length: 12.5, poster: 9.6,
@@ -166,14 +289,17 @@ const press = (el: HTMLElement, t: number, at: number, keep = false) => {
 };
 
 
+// These films leave room for a crew member beside the window.
+const HOSTED: FilmKind[] = ["job", "link", "room", "data"];
+
 /** The whole film as markup. The clock then moves the same parts. */
 export function renderFilm(spec: FilmSpec): string {
 	const kind = KINDS[spec.kind], label = kind.beats.map((b) => b[0]).join(", ");
-	return `<div class="plate" role="img" aria-label="Example film, in ${kind.beats.length} steps: ${label}."><div class="fstage" aria-hidden="true"><div class="cam">${kind.html(spec)}</div></div>${spec.kind === "job" ? `<div class="host" aria-hidden="true">${crew({ coat: spec.coat ?? "main" })}</div>` : ""}</div><div class="beats">${kind.beats.map((b) => `<button type="button"><i></i>${b[0]}</button>`).join("")}</div>`;
+	return `<div class="plate" role="img" aria-label="Example film, in ${kind.beats.length} steps: ${label}."><div class="fstage" aria-hidden="true"><div class="cam">${kind.html(spec)}</div></div>${HOSTED.includes(spec.kind) ? `<div class="host" aria-hidden="true">${crew({ coat: spec.coat ?? "main" })}</div>` : ""}</div><div class="beats" role="group" aria-label="Steps of the film">${kind.beats.map((b) => `<button type="button"><i></i>${b[0]}</button>`).join("")}</div>`;
 }
 
 const FILMS = new Set<Film>();
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("still");
 const held = () => document.hidden || document.documentElement.classList.contains("still");
 
 function startFilm(root: HTMLElement): void {
@@ -204,7 +330,7 @@ function startFilm(root: HTMLElement): void {
 		return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 	};
 	const f: Film = {
-		root, stage, spec, t: 0, seen: false, slim: false, size: kind.wide,
+		root, stage, spec, t: 0, seen: false, slim: false, size: kind.wide, scroll: 0,
 		gap: (a, b) => { const p = spot(q(a)), r = spot(q(b)); return Math.max(0, p.y + p.h + 18 - (r.y + Math.min(r.h, f.size[1] - r.y))); },
 		mood: (s) => { if (host && host.dataset.state !== s) host.dataset.state = s; },
 		camera: (el, p, zoom) => {
@@ -216,7 +342,7 @@ function startFilm(root: HTMLElement): void {
 		move: (el, t, path) => {
 			let i = path.findIndex((s) => s[0] > t);
 			if (i < 0) i = path.length;
-			const at = (s: Step): [number, number] => { if (!s[1]) return [f.size[0] * s[2], f.size[1] * s[3]]; const b = spot(q(s[1])); return [b.x + b.w * s[2], b.y + b.h * s[3]]; };
+			const at = (s: Step): [number, number] => { if (!s[1]) return [f.size[0] * s[2], f.size[1] * s[3]]; const b = spot(q(s[1])); return [b.x + b.w * s[2], b.y + b.h * s[3] - (q(s[1]).closest(".feed") ? f.scroll : 0)]; };
 			const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i)];
 			const p = a === b ? 1 : seg(t, a[0], b[0], INOUT), [ax, ay] = at(a), [bx, by] = at(b);
 			const d = Math.hypot(bx - ax, by - ay), arc = Math.sin(Math.PI * p) * Math.min(46, d * .13);
@@ -262,7 +388,7 @@ function tick(now: number): void {
 		if (!f.root.isConnected) FILMS.delete(f);
 		else if (f.seen) { any = true; f.run(dt); }
 	});
-	going = any && !held();
+	going = any && !held() && !calm();
 	if (going) requestAnimationFrame(tick);
 }
 

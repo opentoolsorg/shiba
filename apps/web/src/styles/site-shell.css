@@ -12,7 +12,7 @@ html.lock{overflow:hidden}
 .brand2{display:flex;align-items:center;gap:.5rem;font-weight:620;font-size:1.4rem;letter-spacing:-.045em;color:var(--ink);text-decoration:none}.brand2 span{width:46px;display:block}
 .sitehead nav{display:flex;flex:1;align-items:center;justify-content:space-between;gap:1rem}
 .sitehead ul{list-style:none;display:flex;gap:.15rem;margin:0;padding:0}
-.sitehead li>button,.sitehead li>a,.ends>a:not(.btn2){display:inline-flex;align-items:center;min-height:44px;padding:0 .95rem;border:0;border-radius:99px;background:none;font-size:.98rem;color:var(--ink);text-decoration:none;transition:background .15s ease}
+.sitehead li>button,.sitehead li>a,.ends>a:not(.btn2){white-space:nowrap;display:inline-flex;align-items:center;min-height:44px;padding:0 .95rem;border:0;border-radius:99px;background:none;font-size:.98rem;color:var(--ink);text-decoration:none;transition:background .15s ease}
 .sitehead li>button::after{content:"";width:7px;height:7px;margin:-3px 0 0 .55rem;border:solid var(--muted);border-width:0 1.500px 1.500px 0;transform:rotate(45deg);transition:transform .2s var(--out)}.sitehead [aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)!important}
 .sitehead :is(li>button,li>a)[data-on],.sitehead li>button[aria-expanded=true]{background:var(--panel)}
 .ends{display:flex;align-items:center;gap:.4rem}
@@ -30,10 +30,11 @@ html.lock{overflow:hidden}
 .sitefoot{padding-block:3rem 2.4rem}
 .fcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2.4rem 1.6rem}
 .fbrand{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center;justify-content:space-between;padding-bottom:2.6rem}.fbrand p{margin:0;color:var(--ink);font-weight:550;letter-spacing:-.046em;line-height:1.05;font-size:clamp(2.2rem,5.6vw,4.6rem)}
-.fcols h2{margin:0;color:var(--ink);font-weight:560;letter-spacing:-.01em;line-height:1.4;font-size:.98rem;margin-bottom:.5rem}.fcols a{display:block;color:var(--muted);text-decoration:none;padding-block:.36rem;font-size:.98rem}.fcols a:hover{color:var(--ink);text-decoration:underline}
+.fcols h2{margin:0;color:var(--ink);font-weight:560;letter-spacing:-.01em;line-height:1.4;font-size:.98rem;margin-bottom:.5rem}.fcols a{display:block;color:var(--muted);text-decoration:none;padding-block:.36rem;font-size:.98rem}@media(hover:hover){.fcols a:hover{color:var(--ink);text-decoration:underline}}
 .sitefoot .base{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:1rem;margin-top:2.4rem}.sitefoot .base p{margin:0;color:var(--muted);font-size:.92rem}.sitefoot [data-pause]{min-height:44px;padding:0 1rem;border:1px solid var(--line2);border-radius:99px;background:none;color:var(--muted);font-size:.92rem;cursor:pointer}
 .fcols ul{display:block;list-style:none;margin:0;padding:0}
 .road{position:relative;height:74px;border-bottom:2px solid var(--ink);overflow:hidden;margin-bottom:2.6rem}.walker{position:absolute;bottom:-6px;left:0;width:82px}
+@media(min-width:981px) and (max-width:1200px){.ends>a:not(.btn2){display:none}.sitehead li>button,.sitehead li>a{padding:0 .7rem;font-size:.94rem}.sitehead>.shell2{gap:.8rem}}
 @media(max-width:980px){
  .burger{display:grid;gap:7px;place-content:center;width:48px;height:48px;margin-left:auto;border:0;border-radius:50%;background:var(--panel)}
  .burger i{display:block;width:20px;height:2px;border-radius:2px;background:var(--ink);transition:transform .2s var(--out)}
@@ -66,4 +67,7 @@ html.lock{overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.walker{animation:shiba-cross 26s linear infinite}}
 @media(prefers-reduced-motion:reduce){.walker{left:calc(50% - 41px)}.sitefoot [data-pause]{display:none}.pane,.burger i{transition:none}}
 @keyframes shiba-cross{from{transform:translateX(-120px)}to{transform:translateX(calc(100vw + 20px))}}
-.still .sitefoot *{animation-play-state:paused!important}
+.still :is(.sitehead,.sitefoot) *{animation:none!important}.still .walker{left:calc(50% - 41px)}
+/* With scripts off, the menu is one open list. */
+@media(scripting:none){.burger,.sitefoot [data-pause]{display:none}.sitehead{position:static}.sitehead>.shell2{flex-wrap:wrap}.sitehead nav{display:block;flex-basis:100%}.sitehead ul{display:block}.pane{display:block!important;position:static;visibility:visible;opacity:1;transform:none;width:100%;box-shadow:none}}
+@media(pointer:coarse){.fcols a{display:flex;align-items:center;min-height:44px}}

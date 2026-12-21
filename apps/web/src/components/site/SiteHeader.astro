@@ -22,7 +22,7 @@ const isActive = (prefixes: string[]) => prefixes.some((p) => path.startsWith(p)
 					<li><a href={entry.href} data-on={isActive(entry.active) ? '' : undefined} aria-current={path === entry.href ? 'page' : undefined}>{entry.label}</a></li>
 				) : (
 					<li>
-						<button type="button" data-menu data-on={isActive(entry.active) ? '' : undefined} aria-expanded="false" aria-controls={`pane-${entry.id}`}>{entry.label}</button>
+						<button type="button" data-menu data-on={isActive(entry.active) ? '' : undefined} aria-current={isActive(entry.active) ? 'true' : undefined} aria-expanded="false" aria-controls={`pane-${entry.id}`}>{entry.label}</button>
 						<div class:list={['pane', entry.feature && 'wide']} id={`pane-${entry.id}`}>
 							<div class:list={['links', !entry.feature && 'three']}>
 								{entry.links.map((link) => (
