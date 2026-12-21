@@ -176,6 +176,20 @@ describe("handleTeamsMessages", () => {
     expect(runBodies[0]?.task).toBe("ask Priya Rao to review the plan");
   });
 
+  it("still runs a command that also mentions a colleague", async () => {
+    env.SHIBA_CHAT_COMMANDS = "1";
+    const { deps, posts, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity({
+      text: "<at>Shiba</at> !help <at>Priya Rao</at>",
+      entities: [
+        { type: "mention", text: "<at>Shiba</at>", mentioned: { id: "28:bot", name: "Shiba" } },
+        { type: "mention", text: "<at>Priya Rao</at>", mentioned: { id: "29:priya", name: "Priya Rao" } },
+      ],
+    })), env, undefined, deps);
+    expect(posts[0]?.text).toContain("Chat commands.");
+    expect(runBodies).toHaveLength(0);
+  });
+
   it("ignores channel chatter that does not address the bot", async () => {
     const { deps, posts, runBodies } = makeDeps();
     await handleTeamsMessages(post(activity({ text: `${REPO} fix it` })), env, undefined, deps);
@@ -512,6 +526,27 @@ describe("Teams rate limits", () => {
       expect(posts).toHaveLength(tries);
     }
   });
+});
+
+it("shares one rate-limit wait between the calls of a delivery", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    let tries = 0;
+    const adapter = createTeamsAdapter({ ...credentials, fetch: vi.fn(async (url: string | URL | Request) => {
+      if (String(url).startsWith("https://login.microsoftonline.com/")) return Response.json({ access_token: "token-fixture", expires_in: 3600 });
+      tries += 1;
+      return new Response("{}", { status: 429, headers: { "Retry-After": "8" } });
+    }) as unknown as typeof globalThis.fetch });
+    const first = expect(adapter.post({ placeId: CONVERSATION, text: "card" })).rejects.toThrow("(429)");
+    await vi.advanceTimersByTimeAsync(16_000);
+    await first;
+    expect(tries).toBe(3);
+    // No wait is left, so the fallback message fails at once and the error can be recorded.
+    await expect(adapter.post({ placeId: CONVERSATION, text: "fallback" })).rejects.toThrow("(429)");
+    expect(tries).toBe(4);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe("Teams Graph history", () => {

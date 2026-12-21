@@ -58,9 +58,11 @@ const CHANNEL_CONVERSATION_ID = /^(19:[A-Za-z0-9_.-]+@thread\.(?:tacv2|skype))(?
 const CLOCK_SKEW_S = 300;
 const KEYS_TTL_MS = 24 * 60 * 60 * 1000;
 const KEYS_REFRESH_COOLDOWN_MS = 60_000;
-/** A 429 was not processed, so repeating it cannot post twice. Kept inside the 30s waitUntil budget. */
+/** A 429 was not processed, so repeating it cannot post twice. */
 const RATE_LIMIT_RETRIES = 2;
 const RATE_LIMIT_MAX_WAIT_MS = 8_000;
+/** All waits of one adapter, which serves one delivery. Kept inside the 30s waitUntil budget. */
+const RATE_LIMIT_TOTAL_WAIT_MS = 16_000;
 
 /** How long to wait before the next try, or null when Microsoft asks for longer than this delivery can wait. */
 function rateLimitWait(response: Response, attempt: number): number | null {
@@ -100,7 +102,7 @@ function serviceBase(serviceUrl: string): string {
 }
 
 /** Teams marks mentions inline as <at>Name</at>; ids live only in entities. */
-function stripTeamsMentions(text: string): string {
+export function stripTeamsMentions(text: string): string {
   return text.replace(/<at>[^<]*<\/at>/gi, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -220,6 +222,7 @@ export function createTeamsAdapter(input: TeamsCredentials & {
   ]);
   const base = serviceBase(input.serviceUrl ?? TEAMS_DEFAULT_SERVICE_URL);
   const serviceOrigin = new URL(base).origin;
+  let waitLeft = RATE_LIMIT_TOTAL_WAIT_MS;
   let cached: { token: string; expiresAt: number } | null = null;
   const token = async (): Promise<string> => {
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
@@ -236,7 +239,8 @@ export function createTeamsAdapter(input: TeamsCredentials & {
       });
       if (response.ok) return readJsonObject(response).catch(() => ({}));
       const wait = response.status === 429 && attempt < RATE_LIMIT_RETRIES ? rateLimitWait(response, attempt) : null;
-      if (wait === null) throw new Error(`Teams ${label} failed (${response.status}).`);
+      if (wait === null || wait > waitLeft) throw new Error(`Teams ${label} failed (${response.status}).`);
+      waitLeft -= wait;
       await response.body?.cancel().catch(() => undefined);
       await new Promise((resolve) => setTimeout(resolve, wait));
     }

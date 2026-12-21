@@ -29,7 +29,7 @@ import {
   type ResolveOrchestrator,
 } from "./chat-lane.js";
 import { chatEmployeeQueueExtras, chatEmployeeRosterText, isChatEmployeeRosterCommand, resolveChatEmployeeFromText } from "./chat-employee.js";
-import { isTeamsServiceUrl, parseTeamsActivity, teamsAdapterFromEnv, teamsRequestText, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
+import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsRequestText, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
 import { completeTeamsFileConsent, TEAMS_FILE_CONSENT_INVOKE } from "./channels/teams/files.js";
 import { flag } from "./config/flags.js";
 import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsConversationThreads, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
@@ -103,7 +103,9 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
   const reply = (body: string, native?: Record<string, unknown>) =>
     adapter.post({ placeId: message.placeId, replyToMessageId: message.messageId, text: body, native: { ...address, ...native } });
   const controlKey = teamsControlKey(message.placeId);
-  const command = chatCommandsEnabled(env) ? parseChatCommand(text, { slashArgument: commandWord }) : null;
+  // A command stands alone, so a colleague mentioned beside it does not turn it into a task.
+  const words = stripTeamsMentions(message.text);
+  const command = chatCommandsEnabled(env) ? parseChatCommand(words.replace(COMMAND, ""), { slashArgument: COMMAND.test(words) }) : null;
   if (command) {
     const aadObjectId = typeof activity.from?.aadObjectId === "string" ? activity.from.aadObjectId : "";
     const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
