@@ -1,0 +1,39 @@
+---
+import AppMark from './AppMark.astro';
+import { KINDS, STATES, connectorPath, type Connector } from '../../data/connectors';
+
+/** App cards. The data attributes are what the filters on /connectors/ read. */
+interface Props {
+	apps: Connector[];
+	/** Four cards in a row on a wide screen, not three. */
+	four?: boolean;
+}
+const { apps, four = false } = Astro.props;
+---
+
+<ul class:list={['cards', { four }]} data-cards>
+	{apps.map((app) => (
+		<li data-kind={app.kind} data-state={app.state} data-words={`${app.name} ${KINDS[app.kind]} ${app.line ?? ''}`.toLowerCase()}>
+			<a class="capp" href={connectorPath(app)}>
+				<span class="chd"><AppMark name={app.name} logo={app.logo} /><b>{app.name}</b></span>
+				<small>{app.line ?? KINDS[app.kind]}</small>
+				<span class:list={['tag', STATES[app.state].tag]}>{STATES[app.state].label}</span>
+			</a>
+		</li>
+	))}
+</ul>
+
+<style>
+	.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: .9rem 0 0; padding: 0; list-style: none; }
+	.cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
+	.cards li { display: grid; }
+	.cards li .capp { display: flex; flex-direction: column; align-items: flex-start; min-height: 164px; padding: 1.1rem; border: 1px solid var(--line); border-radius: 22px; color: var(--ink); text-decoration: none; transition: background .15s ease, border-color .15s ease; }
+	.chd { display: flex; align-items: center; gap: .9rem; }
+	.capp b { font-size: 1.08rem; font-weight: 560; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: break-word; }
+	.capp small { margin: .7rem 0 .8rem; color: var(--muted); font-size: .95rem; line-height: 1.42; }
+	.capp .tag { margin-top: auto; white-space: nowrap; }
+	@media (hover: hover) { .cards li .capp:hover { background: var(--panel); border-color: var(--line2); } .capp:hover :global(.amark:not(.plain)) { background: #fff; } }
+	@media (max-width: 1100px) { .cards, .cards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (max-width: 640px) { .cards, .cards.four { grid-template-columns: minmax(0, 1fr); } .cards li .capp { min-height: 0; } }
+	@media (prefers-reduced-motion: reduce) { .cards li .capp { transition: none; } }
+</style>

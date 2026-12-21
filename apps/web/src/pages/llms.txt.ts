@@ -40,7 +40,7 @@ export async function GET() {
 - Docs: ${SITE}/docs/overview/
 - GitHub source (AGPL-3.0-only): https://github.com/opentoolsorg/shiba
 - How it works (one job, from ask to done): ${SITE}/how-it-works/
-- Connections (chat, email and apps, with what is not connected yet): ${SITE}/connections/
+- Connectors (chat, email and apps, each with its real state): ${SITE}/connectors/
 - Why self-host AI employees: ${SITE}/why-shiba/
 - Employee role templates: ${SITE}/employees/
 - Features (approval gates, self-hosted control, private workspaces, reviewable runs): ${SITE}/features/

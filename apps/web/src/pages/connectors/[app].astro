@@ -1,0 +1,143 @@
+---
+import AppMark from '../../components/connectors/AppMark.astro';
+import ConnectorGrid from '../../components/connectors/ConnectorGrid.astro';
+import Crew from '../../components/crew/Crew.astro';
+import Film from '../../components/film/Film.astro';
+import MarketingPage from '../../layouts/MarketingPage.astro';
+import { CONNECTORS, KINDS, STATES, connectorJobs, connectorPath, type Connector } from '../../data/connectors';
+import { CHAT_FILM } from '../../data/films';
+import { EARLY_ACCESS } from '../../data/site-navigation';
+import { requestLink } from '../../lib/connector-request';
+
+export function getStaticPaths() {
+	return CONNECTORS.map((app) => ({ params: { app: app.slug }, props: { app } }));
+}
+
+interface Props { app: Connector }
+const { app } = Astro.props;
+const path = connectorPath(app);
+const state = STATES[app.state];
+const jobs = connectorJobs(app);
+const waiting = app.state === 'ask';
+const line = app.line ?? `${app.name} is not ready in Shiba yet. Tell us that you need it.`;
+
+const starts = {
+	built: { lead: 'This one is part of Shiba. You still set it up once.', steps: ['Open the guide', 'Do the setup once', 'Give the first small job'] },
+	composio: { lead: 'Shiba connects this app through Composio, a separate service.', steps: ['The person who runs Shiba sets the app up once', 'You sign in to your own account', 'You choose which employee may use it'] },
+	mcp: { lead: 'Shiba has a starting setup for the tool server of this app.', steps: ['The person who runs Shiba sets the app up once', 'You connect your own account', 'You read each tool, and turn on the ones you need'] },
+	ask: { lead: 'Each request helps us choose what to build next.', steps: ['Ask for the app', 'We look at what people need most', 'You connect it when it is ready'] },
+}[app.state === 'setup' ? app.through ?? 'composio' : app.state];
+const know = app.state === 'setup' ? [...(app.know ?? []), 'We have not tested every app with a live account. Try one small job first.'] : app.know;
+
+// Same kind first, then the apps that you can use today.
+const more = [...CONNECTORS.filter((other) => other.kind === app.kind), ...CONNECTORS.filter((other) => other.kind !== app.kind)].filter((other) => other !== app).slice(0, 4);
+const sameKind = more.every((other) => other.kind === app.kind);
+
+const inTitle = { api: 'your own API', mcp: 'MCP servers', email: 'email', webhooks: 'webhooks' }[app.slug] ?? app.name;
+const title = waiting ? `${app.name} for Shiba: not ready yet` : `Connect ${inTitle} to Shiba AI employees`;
+const description = waiting
+	? `${line} See what it could do, and what you can use today.`
+	: `${line} See three good first jobs, how the setup starts, and what stays with you.`;
+const schema = waiting
+	? undefined
+	: {
+			'@context': 'https://schema.org',
+			'@type': 'WebPage',
+			name: title,
+			description,
+			url: `https://tryshiba.dev${path}`,
+			isPartOf: { '@type': 'CollectionPage', name: 'Shiba connectors', url: 'https://tryshiba.dev/connectors/' },
+		};
+---
+
+<MarketingPage fresh title={title} description={description} path={path} noindex={waiting} schema={schema} breadcrumbs={[{ name: 'Home', path: '/' }, { name: 'Connectors', path: '/connectors/' }, { name: app.name, path }]}>
+	<div class="appage">
+		<section class="ptop">
+			<div class="wrap">
+				<div class="alogo"><AppMark name={app.name} logo={app.logo} size={52} /><span><Crew coat={jobs[0]!.coat} state={waiting ? 'thinking' : 'idle'} /></span></div>
+				<h1>{app.name}</h1>
+				<p class="lead">{line}</p>
+				<p class="state"><span class:list={['tag', state.tag]}>{state.label}</span></p>
+				<div class="row">
+					{waiting
+						? <a class="btn" href={requestLink(app.name)} target="_blank" rel="noopener noreferrer">Ask for {app.name}<span class="sr-only"> on GitHub (opens in a new tab)</span></a>
+						: <a class="btn" href={EARLY_ACCESS}>Get early access</a>}
+					{app.guide && <a class="btn quiet" href={app.guide}>Read the guide</a>}
+					{!app.guide && app.market && <a class="btn quiet" href={app.market}>See the setup steps</a>}
+					{waiting && <a class="btn quiet" href="/connectors/">See all apps</a>}
+				</div>
+			</div>
+		</section>
+
+		{app.slug === 'slack' && (
+			<section class="tight"><div class="wrap"><Film spec={CHAT_FILM} tint="var(--tint-support)" class="midfilm" /><p class="fine filmnote">A made-up example. The screens are simplified.</p></div></section>
+		)}
+
+		<section class="tight">
+			<div class="wrap">
+				<div class="top">
+					<h2>{waiting ? 'What it could do.' : 'Good first jobs.'}</h2>
+					<p class="lead">{waiting ? 'Ideas for this kind of app. Shiba does not do them with this app today.' : 'These are examples. Start with one that you can check.'}</p>
+				</div>
+				<div class="firsts three">
+					{jobs.map((job) => <article style={`--tone:var(--tint-${job.coat})`}><span class="fc"><Crew coat={job.coat} head /></span><h3>{job.title}</h3><p>{job.text}</p></article>)}
+				</div>
+			</div>
+		</section>
+
+		<section class="tight">
+			<div class="wrap honest">
+				<div><h2>How it starts.</h2><p class="lead">{starts.lead}</p></div>
+				<ol>{starts.steps.map((step) => <li>{step}</li>)}</ol>
+			</div>
+		</section>
+
+		{know && (
+			<section class="tight">
+				<div class="wrap honest">
+					<div>
+						<h2>Good to know.</h2>
+						<p class="lead">The limits of this app in Shiba today.</p>
+						{app.guide && app.market && <a class="btn quiet setup" href={app.market}>See the setup steps</a>}
+					</div>
+					<ul>{know.map((fact) => <li>{fact}</li>)}</ul>
+				</div>
+			</section>
+		)}
+
+		{waiting && (
+			<section class="tight">
+				<div class="wrap honest">
+					<div><h2>Do you need it sooner?</h2><p class="lead">If {app.name} gives you one of these, you can add it yourself.</p></div>
+					<ul>
+						<li><a href="/connectors/api/">A web API</a></li>
+						<li><a href="/connectors/mcp/">A remote tool server (MCP)</a></li>
+					</ul>
+				</div>
+			</section>
+		)}
+
+		<section class="tight">
+			<div class="wrap">
+				<div class="morehead"><h2>{sameKind ? `More for ${KINDS[app.kind].toLowerCase()}` : 'More apps'}</h2><a class="btn small quiet" href="/connectors/">See all apps</a></div>
+				<ConnectorGrid apps={more} four />
+			</div>
+		</section>
+	</div>
+</MarketingPage>
+
+<style>
+	.ptop .wrap { grid-template-columns: minmax(0, 1fr); }
+	.alogo { --tile: 96px; --round: 28px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1rem; }
+	.alogo :global(.amark) { z-index: 1; margin: 0 -14px 8px 0; }
+	.alogo > span:last-child { width: 150px; }
+	.state { margin-top: 1rem; }
+	.firsts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.appage .honest ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+	.appage .honest ol li { counter-increment: step; }
+	.appage .honest ol li::before { content: counter(step) '. '; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.setup { margin-top: 1.4rem; }
+	.morehead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem; }
+	.morehead h2 { font-size: clamp(1.7rem, 2.9vw, 2.5rem); }
+	@media (max-width: 980px) { .firsts.three { grid-template-columns: minmax(0, 1fr); } }
+</style>

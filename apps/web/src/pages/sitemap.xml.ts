@@ -3,6 +3,7 @@ import { entryRouteKey, getCollectionUrl, getVersionStatus, getVisibleEntries, i
 import { getPublishedPosts } from '../lib/journal';
 import { pageCount, pageHref } from '../lib/blog-listing';
 import { FEATURES, INDUSTRIES, RESEARCH_GUIDES } from '../data/marketing-catalogs';
+import { CONNECTORS, connectorPath } from '../data/connectors';
 import { loadMarketplace } from '../lib/marketplace';
 
 const SITE = 'https://tryshiba.dev';
@@ -20,7 +21,7 @@ export async function GET() {
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
 		{ path: '/how-it-works/' },
-		{ path: '/connections/' },
+		{ path: '/connectors/' },
 		{ path: '/why-shiba/' },
 		{ path: '/licensing/' },
 		{ path: '/pricing/' },
@@ -52,6 +53,8 @@ export async function GET() {
 	for (const item of FEATURES) entries.push({ path: `/features/${item.slug}/` });
 	for (const item of INDUSTRIES) entries.push({ path: `/industries/${item.slug}/` });
 	for (const item of RESEARCH_GUIDES) entries.push({ path: `/research/${item.slug}/` });
+	// Apps in the "ask" state are noindex: Shiba has nothing real to say about them yet.
+	for (const app of CONNECTORS) if (app.state !== 'ask') entries.push({ path: connectorPath(app) });
 	// Planned marketplace listings are noindex: they carry only a name and a category.
 	const marketplace = loadMarketplace();
 	for (const category of marketplace.categories) {
