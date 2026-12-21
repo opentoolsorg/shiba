@@ -220,6 +220,15 @@ it("posts a rate-limited approval card once Slack's Retry-After has passed", asy
     f.post.mockResolvedValueOnce(limited("60"));
     await expect(deliverSlackThreadReply(f.env, destination, "long", { text: "Long" })).rejects.toThrow("ratelimited");
     expect(f.post).toHaveBeenCalledTimes(5);
+
+    // The limit covers the whole delivery, so the audience check and the post cannot each wait ten seconds.
+    const slackFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementationOnce(async () => limited("8")).mockImplementation(slackFetch);
+    f.post.mockResolvedValueOnce(limited("8"));
+    const both = expect(deliverSlackThreadReply(f.env, destination, "both", { text: "Both" })).rejects.toThrow("ratelimited");
+    await vi.advanceTimersByTimeAsync(8_000);
+    await both;
+    expect(f.post).toHaveBeenCalledTimes(6);
   } finally {
     vi.useRealTimers();
   }
