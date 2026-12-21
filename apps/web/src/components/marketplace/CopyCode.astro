@@ -41,33 +41,29 @@ const { code } = Astro.props;
 	.mp-code { position: relative; }
 	pre {
 		margin: 0;
-		padding: 12px 72px 12px 14px;
+		padding: 16px 84px 16px 16px;
 		overflow-x: auto;
-		border-radius: 12px;
-		background: var(--surface-muted);
-		color: var(--foreground);
-		font: 13px/20px var(--font-mono, 'Geist Mono', ui-monospace, monospace);
+		border-radius: 16px;
+		background: var(--card);
+		color: var(--ink);
+		font: 500 .85rem/1.5 var(--mono);
 		white-space: pre;
 	}
-	pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.mp-copy {
 		position: absolute;
-		top: 4px;
-		right: 4px;
-		min-width: 60px;
-		min-height: 36px;
-		padding: 0 10px;
+		top: 6px;
+		right: 6px;
+		min-width: 66px;
+		min-height: 42px;
+		padding: 0 .8rem;
 		border: 0;
-		border-radius: 8px;
-		background: var(--surface-elevated);
-		box-shadow: inset 0 0 0 1px var(--border);
-		color: var(--foreground);
-		font: 500 12px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
-		cursor: pointer;
+		border-radius: 99px;
+		background: var(--panel);
+		color: var(--ink);
+		font-size: .88rem;
+		font-weight: 560;
+		transition: background-color .15s ease;
 	}
-	.mp-copy::before { content: ''; position: absolute; inset: -4px; }
-	.mp-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	@media (hover: hover) and (pointer: fine) {
-		.mp-copy:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
-	}
+	.mp-copy::before { content: ''; position: absolute; inset: -1px; }
+	@media (hover: hover) { .mp-copy:hover { background: var(--line); } }
 </style>

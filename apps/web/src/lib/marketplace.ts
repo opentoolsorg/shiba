@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { INTEGRATION_CATALOG, type IntegrationCatalogEntry } from '@shiba/shared/integration-catalog';
 import { CURATED_MCP_VENDORS } from '@shiba/shared/curated-mcp-vendors';
 import { plannedTools } from '../data/planned-integrations.ts';
+import type { Coat } from './crew.ts';
 
 export const REPO_URL = 'https://github.com/opentoolsorg/shiba';
 const APP_URL = 'https://app.tryshiba.dev';
@@ -86,7 +87,7 @@ export interface MarketplaceItem {
 	featured: boolean;
 	/** Key for the shared integration logo map. */
 	logoKey?: string;
-	/** RobotAvatar character for employee templates. */
+	/** Role key of an employee template. `crewCoat` turns it into a crew member. */
 	robot?: string;
 	/** Plugin packages: what the importer translates and what it refuses. */
 	accepts?: { accepted: string[]; rejected: string[] };
@@ -149,6 +150,14 @@ const ROBOT_BY_CATEGORY: Record<string, string> = {
 	marketing: 'marketing',
 	community: 'shiba',
 };
+
+const CREW_ROLES = new Set<string>(['marketing', 'operations', 'research', 'engineering', 'sales', 'support']);
+
+/** The crew member that stands for a role or a category. Roles without their own one get the main Shiba. */
+export function crewCoat(role: string | undefined): Coat {
+	const id = role === 'ops' ? 'operations' : role;
+	return id && CREW_ROLES.has(id) ? (id as Coat) : 'main';
+}
 
 const REQUIRED_TEMPLATE_FIELDS = ['id', 'name', 'description', 'categories', 'skills', 'plugins', 'version'] as const;
 

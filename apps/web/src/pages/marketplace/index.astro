@@ -1,10 +1,12 @@
 ---
-import '../../styles/landing.css';
 import { Search01Icon } from '@hugeicons/core-free-icons';
 import MarketingPage from '../../layouts/MarketingPage.astro';
 import MarketplaceCard from '../../components/marketplace/MarketplaceCard.astro';
 import MarketplaceIcon from '../../components/marketplace/MarketplaceIcon.astro';
 import StatusBadge from '../../components/marketplace/StatusBadge.astro';
+import Crew from '../../components/crew/Crew.astro';
+import PageEnd from '../../components/site/PageEnd.astro';
+import PageTop from '../../components/site/PageTop.astro';
 import { renderIconSvg } from '../../lib/icon-svg';
 import {
 	STATUS_ORDER,
@@ -14,6 +16,7 @@ import {
 	byName,
 	categoriesByCount,
 	categoryLabel,
+	crewCoat,
 	formatBuildDate,
 	itemsInCategory,
 	loadMarketplace,
@@ -42,6 +45,7 @@ const searchIcon = renderIconSvg(Search01Icon);
 const description = `Browse ${total} Shiba employee templates, skills, integrations, MCP presets and browser extensions, each with its real status and exact setup steps.`;
 ---
 <MarketingPage
+	fresh
 	title="Marketplace: AI employee templates, skills, integrations | Shiba"
 	description={description}
 	path="/marketplace/"
@@ -55,22 +59,22 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 		mainEntity: { '@type': 'ItemList', numberOfItems: total },
 	}}
 >
-	<div class="landing mp">
-		<section class="lp-shell mp-hero" aria-labelledby="mp-title">
-			<h1 id="mp-title">Marketplace</h1>
-			<p class="mp-sub">Templates, skills, connections and tools for your AI employees. Each listing says what it is, how far along it is and how to set it up.</p>
-			<p class="mp-meta">
-				<span class="tabular">{total} listings</span>
-				<span aria-hidden="true">·</span>
-				<span>Built from the repository on <time datetime={catalog.builtOn}>{builtOn}</time></span>
-			</p>
-		</section>
-
-		<section class="lp-shell mp-featured" aria-labelledby="mp-featured-title">
-			<h2 id="mp-featured-title" class="mp-section-title">Featured</h2>
+	<PageTop
+		title="Marketplace"
+		lead="Templates, skills, connections and tools for your AI employees. Each one says how far along it is, and how to set it up."
+		coat="support"
+		state="done"
+		cta={false}
+	/>
+	<div class="mp">
+		<section class="wrap mp-featured" aria-labelledby="mp-featured-title">
+			<div class="mp-featured-head">
+				<h2 id="mp-featured-title">Good ones to start with</h2>
+				<p class="fine"><span class="tabular">{total} listings</span>, built from the repository on <time datetime={catalog.builtOn}>{builtOn}</time>.</p>
+			</div>
 			<ul class="mp-featured-grid">
 				{featured.map((item) => (
-					<li class="mp-feature">
+					<li class="mp-feature" style={`--tone:var(--tint-${item.robot ? crewCoat(item.robot) : 'sky'})`}>
 						<div class="mp-feature-head">
 							<MarketplaceIcon item={item} size="lg" />
 							<div class="mp-feature-title">
@@ -83,7 +87,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 							<StatusBadge status={item.status} />
 							{item.install.primary && (
 								<a
-									class="lp-btn lp-btn-primary mp-feature-action"
+									class="btn small mp-feature-action"
 									href={item.install.primary.href}
 									target={item.install.primary.external ? '_blank' : undefined}
 									rel={item.install.primary.external ? 'noopener noreferrer' : undefined}
@@ -99,7 +103,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 			</ul>
 		</section>
 
-		<section class="lp-shell mp-browse" aria-labelledby="mp-browse-title">
+		<section class="wrap mp-browse" aria-labelledby="mp-browse-title">
 			<h2 id="mp-browse-title" class="sr-only">Browse listings</h2>
 			<script is:inline>
 				(function () {
@@ -191,14 +195,15 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 					))}
 				</ul>
 				<div class="mp-empty" data-mp-empty hidden>
+					<div class="mp-empty-who"><Crew state="thinking" /></div>
 					<h3>No listings match</h3>
 					<p>Try a shorter search, or clear the filters to see all {total} listings.</p>
-					<button type="button" class="lp-btn lp-btn-secondary" data-mp-clear>Clear filters</button>
+					<button type="button" class="btn quiet small" data-mp-clear>Clear filters</button>
 				</div>
 			</div>
 		</section>
 
-		<section class="lp-shell mp-honesty" aria-labelledby="mp-honesty-title">
+		<section class="wrap mp-honesty" aria-labelledby="mp-honesty-title">
 			<h2 id="mp-honesty-title">What the statuses mean</h2>
 			<dl>
 				<div><dt><StatusBadge status="Available" /></dt><dd>Ships in the open-source code with a documented setup path. Still confirm it in your own installation.</dd></div>
@@ -208,6 +213,7 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 			<p>A listing never connects an account, grants a tool or approves a run. <a href="/docs/product-status/">Read the product status</a>.</p>
 		</section>
 	</div>
+	<PageEnd title="Not on the list?" lead="Write the job in your own words, and make your own employee." />
 </MarketingPage>
 
 <script>
@@ -356,150 +362,82 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 </script>
 
 <style>
-	.mp { padding-bottom: 24px; }
-	.mp-hero { padding-top: 72px; padding-bottom: 40px; }
-	.mp-hero h1 {
-		max-width: none;
-		margin: 0;
-		color: var(--foreground);
-		font: 600 clamp(44px, 5.6vw, 64px)/1 var(--font-sans, 'Geist', system-ui, sans-serif);
-		letter-spacing: -0.04em;
-	}
-	.mp-sub { max-width: 60ch; margin: 16px 0 0; color: var(--muted); font-size: 18px; line-height: 28px; text-wrap: pretty; }
-	.mp-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 16px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
-	.mp-meta .tabular { color: var(--foreground); font-weight: 500; }
-
-	.mp-section-title { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mp-featured { padding-bottom: 48px; }
+	/* Featured */
+	.mp-featured { padding-block: 0 clamp(48px, 6vw, 84px); }
+	.mp-featured-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 2rem; margin-bottom: 1.4rem; }
+	.mp-featured-head h2, .mp-honesty h2 { font-size: clamp(1.7rem, 2.9vw, 2.5rem); }
 	.mp-featured-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-	.mp-feature {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-		min-width: 0;
-		padding: 24px;
-		border-radius: 20px;
-		background: var(--surface-elevated);
-		border: 1px solid var(--border);
-		transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-	}
-	.mp-feature-head { display: flex; align-items: center; gap: 16px; min-width: 0; }
+	.mp-feature { position: relative; display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; padding: clamp(20px, 2.4vw, 30px); border-radius: 28px; background: var(--tone); }
+	.mp-feature-head { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 	.mp-feature-title { min-width: 0; }
-	.mp-feature-title h3 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mp-feature-title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+	.mp-feature-title h3 { font-size: clamp(1.35rem, 2.1vw, 1.7rem); line-height: 1.15; letter-spacing: -.035em; }
+	.mp-feature-title p { margin-top: .25rem; color: var(--tint-ink); font-size: .95rem; line-height: 1.4; }
 	.mp-feature-link { color: inherit; text-decoration: none; }
-	.mp-feature-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+	.mp-feature-link::after { content: ''; position: absolute; inset: 0; border-radius: 28px; }
 	.mp-feature-link:focus-visible { outline: none; }
-	.mp-feature:has(.mp-feature-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-	.mp-feature-desc { margin: 0; color: var(--muted); font-size: 15px; line-height: 24px; text-wrap: pretty; }
-	.mp-feature-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
-	.mp-feature-action { position: relative; z-index: 1; }
-	@media (hover: hover) and (pointer: fine) {
-		.mp-feature:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); }
-	}
+	.mp-feature-link:focus-visible::after { outline: 3px solid var(--link); outline-offset: 3px; }
+	.mp-feature-desc { color: var(--tint-ink); text-wrap: pretty; }
+	.mp-feature-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: auto; }
+	.mp-feature .mp-feature-action { position: relative; z-index: 1; gap: .35rem; background: var(--card); color: var(--ink); }
+	@media (hover: hover) { .mp-feature .mp-feature-action:hover { background: var(--ink); color: var(--page); } }
 
 	/* Filters */
-	.mp-browse { padding-bottom: 48px; }
-	.mp-filters {
-		display: grid;
-		gap: 16px;
-		margin-bottom: 32px;
-		padding: 16px;
-		border-radius: 20px;
-		background: var(--surface-muted);
-	}
+	.mp-browse { padding-block: 0 clamp(48px, 6vw, 84px); }
+	.mp-filters { display: grid; gap: 1.1rem; margin-bottom: clamp(32px, 4vw, 56px); padding: clamp(14px, 1.8vw, 24px); border-radius: 30px; background: var(--panel); }
 	.mp-filter-top { display: flex; flex-wrap: wrap; gap: 8px; }
-	.mp-search {
-		position: relative;
-		display: flex;
-		flex: 1 1 320px;
-		align-items: center;
-		min-width: 0;
-	}
-	.mp-search-icon { position: absolute; left: 14px; display: inline-flex; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
-	.mp-search-icon :global(svg) { width: 18px; height: 18px; stroke-width: 1.5; }
-	.mp-search input {
-		width: 100%;
-		min-height: 44px;
-		padding: 0 14px 0 42px;
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		background: var(--surface-elevated);
-		color: var(--foreground);
-		font: 400 16px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
-	}
-	.mp-search input::placeholder { color: var(--muted); }
-	.mp-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+	.mp-search { position: relative; display: flex; flex: 1 1 300px; align-items: center; min-width: 0; }
+	.mp-search-icon { position: absolute; left: 20px; display: inline-flex; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+	.mp-search-icon :global(svg) { width: 20px; height: 20px; stroke-width: 1.7; }
+	.mp-search input, .mp-sort select { min-height: 56px; border: 1px solid var(--input-border); border-radius: 99px; background-color: var(--card); color: var(--ink); font: inherit; }
+	.mp-search input { width: 100%; padding: 0 1.2rem 0 3.2rem; font-size: 1.08rem; }
+	.mp-search input::placeholder { color: var(--muted); opacity: 1; }
+	.mp-search input:focus-visible, .mp-sort select:focus-visible { border-radius: 99px; }
+	.mp-sort { display: inline-flex; align-items: center; gap: .6rem; padding-left: .6rem; color: var(--muted); font-size: .98rem; }
 	.mp-sort select {
-		min-height: 44px;
-		padding: 0 36px 0 12px;
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		background: var(--surface-elevated) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
-		color: var(--foreground);
-		font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		padding: 0 2.7rem 0 1.2rem;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='gray' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 1.1rem center;
+		font-size: 1rem;
 		appearance: none;
 		cursor: pointer;
 	}
 
-	.mp-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 14px; background: var(--surface-elevated); box-shadow: inset 0 0 0 1px var(--border); scrollbar-width: none; }
-	.mp-tabs::-webkit-scrollbar { display: none; }
-	.mp-tab {
+	.mp-tabs, .mp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+	.mp-tab, .mp-chip-btn, .mp-more {
+		position: relative;
 		display: inline-flex;
 		flex: none;
 		align-items: center;
-		gap: 8px;
-		min-height: 40px;
-		padding: 0 14px;
+		gap: .45rem;
 		border: 0;
-		border-radius: 10px;
-		background: transparent;
-		color: var(--muted);
-		font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
+		border-radius: 99px;
+		background: var(--card);
+		color: var(--ink);
 		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+		transition: background-color .15s ease, color .15s ease, transform .16s var(--out);
 	}
-	.mp-tab[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
-	.mp-count { color: inherit; opacity: 0.6; font-size: 12px; font-weight: 500; }
-	/* Muted label at 60% falls under 4.5:1; the unpressed tab count keeps the full muted color. */
-	.mp-tab:not([aria-pressed='true']) .mp-count { opacity: 1; }
-
-	.mp-filter-rows { display: grid; gap: 12px; }
-	.mp-filter-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 8px; }
-	.mp-filter-label { padding-top: 10px; color: var(--muted); font-size: 13px; font-weight: 500; }
-	.mp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-	.mp-chip-btn, .mp-more {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 36px;
-		padding: 0 12px;
-		border: 0;
-		border-radius: var(--radius-full);
-		background: var(--surface-elevated);
-		box-shadow: inset 0 0 0 1px var(--border);
-		color: var(--foreground);
-		font: 500 13px/1 var(--font-sans, 'Geist', system-ui, sans-serif);
-		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-	}
-	.mp-chip-btn { position: relative; }
-	/* 44px touch target around a 36px pill. */
-	.mp-chip-btn::before, .mp-more::before { content: ''; position: absolute; inset: -4px 0; }
-	.mp-more { position: relative; background: transparent; box-shadow: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-	.mp-chip-btn[aria-pressed='true'] { background: var(--foreground); box-shadow: none; color: var(--background); }
+	.mp-tab { min-height: 48px; padding: 0 1.15rem; font-size: 1rem; }
+	.mp-chip-btn, .mp-more { min-height: 40px; padding: 0 .95rem; font-size: .93rem; }
+	/* A 44px touch target around a 40px pill. */
+	.mp-chip-btn::before, .mp-more::before { content: ''; position: absolute; inset: -2px 0; }
+	.mp-tab:active, .mp-chip-btn:active, .mp-more:active { transform: scale(.97); }
+	.mp-tab[aria-pressed='true'], .mp-chip-btn[aria-pressed='true'] { background: var(--ink); color: var(--page); }
 	.mp-chip-btn[hidden] { display: none; }
-	@media (hover: hover) and (pointer: fine) {
-		.mp-tab:not([aria-pressed='true']):hover { background: var(--surface-muted); color: var(--foreground); }
-		.mp-chip-btn:not([aria-pressed='true']):hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+	.mp-count { color: var(--muted); font-size: .86em; }
+	[aria-pressed='true'] .mp-count { color: inherit; }
+	.mp-more, .mp-clear { background: none; color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+	.mp-tab:focus-visible, .mp-chip-btn:focus-visible, .mp-more:focus-visible, .mp-clear:focus-visible { border-radius: 99px; }
+	@media (hover: hover) {
+		.mp-tab:not([aria-pressed='true']):hover, .mp-chip-btn:not([aria-pressed='true']):hover { background: var(--line); }
 	}
-	.mp-tab:focus-visible, .mp-chip-btn:focus-visible, .mp-more:focus-visible, .mp-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	.mp-resultbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-top: 12px; border-top: 1px solid var(--border); }
-	.mp-result-count { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 500; }
-	.mp-clear { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent); font: 500 14px/1 var(--font-sans, 'Geist', system-ui, sans-serif); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+	.mp-filter-rows { display: grid; gap: .9rem; }
+	.mp-filter-row { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: start; gap: .5rem; }
+	.mp-filter-label { padding-top: .5rem; color: var(--muted); font-size: .95rem; }
+	.mp-resultbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding-top: .8rem; border-top: 1px solid var(--line); }
+	.mp-result-count { font-weight: 560; }
+	.mp-clear { min-height: 44px; padding: 0 .4rem; border: 0; font-size: .98rem; }
 
 	/* Views: shelves by default, one flat grid once anything is filtered. Without JS the flat grid is the whole catalog. */
 	:global(html:not(.nav-js)) .mp-filters, :global(html:not(.nav-js)) .mp-shelves { display: none; }
@@ -507,50 +445,43 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 	:global(html[data-mp-filtered]) .mp-shelves, :global(html[data-mp-filtered]) .mp-featured { display: none; }
 	:global(html.nav-js) .mp-results-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-	.mp-shelves { display: grid; gap: 48px; }
-	.mp-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
-	.mp-shelf-head h2 { margin: 0; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mp-shelf-count { color: var(--muted); font-size: 14px; }
-	.mp-viewall { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: auto; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: none; }
-	.mp-viewall:hover { text-decoration: underline; text-underline-offset: 3px; }
-	.mp-results-title { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); }
-	.mp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+	.mp-shelves { display: grid; gap: clamp(40px, 4.6vw, 64px); }
+	.mp-shelf { padding: 0; }
+	.mp-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem; margin-bottom: 1rem; }
+	.mp-shelf-head h2, .mp-results-title { font-size: clamp(1.45rem, 2.2vw, 1.8rem); letter-spacing: -.035em; }
+	.mp-results-title { margin-bottom: 1rem; }
+	.mp-shelf-count { color: var(--muted); font-size: .98rem; }
+	.mp-viewall { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-left: auto; font-weight: 560; text-decoration: none; white-space: nowrap; }
+	@media (hover: hover) { .mp-viewall:hover { text-decoration: underline; } }
+	.mp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 	.mp-grid :global(li[hidden]) { display: none; }
 
-	.mp-empty { display: grid; justify-items: center; gap: 8px; padding: 56px 24px; border-radius: 20px; background: var(--surface-muted); text-align: center; }
-	.mp-empty h3 { margin: 0; font-size: 18px; }
-	.mp-empty p { max-width: 44ch; margin: 0 0 8px; color: var(--muted); }
+	.mp-empty { display: grid; justify-items: center; gap: .5rem; padding: 40px 24px 48px; border-radius: 30px; background: var(--panel); text-align: center; }
+	.mp-empty[hidden] { display: none; }
+	.mp-empty-who { width: 150px; }
+	.mp-empty h3 { font-size: 1.6rem; }
+	.mp-empty p { max-width: 26rem; margin-bottom: .8rem; color: var(--muted); }
+	.mp-empty .btn { background: var(--card); }
 
-	.mp-honesty { padding-block: 48px 24px; }
-	.mp-honesty h2 { margin: 0 0 16px; font: 600 20px/28px var(--font-sans, 'Geist', system-ui, sans-serif); letter-spacing: -0.015em; }
-	.mp-honesty dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
-	.mp-honesty dl div { display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: 16px; background: var(--surface-muted); }
-	.mp-honesty dt { margin: 0; }
-	.mp-honesty dd { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; text-wrap: pretty; }
-	.mp-honesty > p { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
-	.mp-honesty a { color: var(--accent); text-underline-offset: 3px; }
+	/* What the statuses mean */
+	.mp-honesty { padding-block: 0 clamp(56px, 7.5vw, 108px); }
+	.mp-honesty dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem 3rem; margin: 1.6rem 0 0; }
+	.mp-honesty dl div { display: grid; align-content: start; gap: .7rem; padding-top: 1.1rem; border-top: 1px solid var(--line2); }
+	.mp-honesty dt :global([data-status='planned']) { background: var(--panel); }
+	.mp-honesty dd { margin: 0; color: var(--muted); text-wrap: pretty; }
+	.mp-honesty > p { margin-top: 1.6rem; color: var(--muted); }
 
 	@media (max-width: 1100px) { .mp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@media (max-width: 860px) {
 		.mp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.mp-featured-grid { grid-template-columns: 1fr; }
-		.mp-honesty dl { grid-template-columns: 1fr; }
+		.mp-featured-grid, .mp-honesty dl { grid-template-columns: minmax(0, 1fr); }
 	}
 	@media (max-width: 600px) {
-		.mp-hero { padding-top: 48px; padding-bottom: 32px; }
-		.mp-sub { font-size: 16px; line-height: 24px; }
-		.mp-meta { flex-direction: column; }
-		.mp-meta > [aria-hidden='true'] { display: none; }
-		.mp-grid { grid-template-columns: 1fr; }
-		.mp-feature { padding: 20px; }
-		.mp-filters { padding: 12px; margin-inline: -4px; }
-		.mp-filter-row { grid-template-columns: 1fr; gap: 4px; }
+		.mp-grid { grid-template-columns: minmax(0, 1fr); }
+		.mp-filters { border-radius: 24px; }
+		.mp-filter-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
 		.mp-filter-label { padding-top: 0; }
-		.mp-sort { flex: 1; justify-content: space-between; }
-		.mp-sort select { flex: 1; font-size: 16px; }
-		.mp-tabs { flex-wrap: wrap; }
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.mp-tab, .mp-chip-btn, .mp-feature { transition: none; }
+		.mp-sort { flex: 1; }
+		.mp-sort select { flex: 1; }
 	}
 </style>
