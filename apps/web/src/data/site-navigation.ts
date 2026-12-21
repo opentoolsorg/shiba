@@ -1,6 +1,7 @@
 import type { Coat } from '../lib/crew';
 import { BUSINESSES } from './businesses';
 import { CREW } from './crew';
+import { USE_CASES } from './use-cases';
 
 export interface SiteLink {
 	title: string;
@@ -12,16 +13,19 @@ export type SiteMenu =
 	| { kind: 'link'; label: string; href: string; active: string[] }
 	| { kind: 'menu'; id: string; label: string; active: string[]; links: SiteLink[]; all?: { label: string; href: string }; feature?: SiteLink };
 
+/** The jobs that the menu shows. The page has all of them. */
+const MENU_JOBS = ['data', 'call-follow-up', 'content', 'support'];
+
 export const EARLY_ACCESS = '/waitlist/';
 export const APP_URL = 'https://app.tryshiba.dev/tasks/';
 
 /** The one menu that every page shares, the docs included. */
 export const SITE_MENU: SiteMenu[] = [
 	{
-		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/connections/', '/security/', '/features/', '/marketplace/'],
+		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/security/', '/features/', '/marketplace/'],
 		links: [
 			{ title: 'How it works', text: 'One job, from ask to done', href: '/how-it-works/' },
-			{ title: 'Connections', text: 'Chat, email and your apps', href: '/connections/' },
+			{ title: 'Connectors', text: 'Slack, Gmail, HubSpot and more', href: '/connectors/' },
 			{ title: 'Security', text: 'What it can reach, and what it cannot', href: '/security/' },
 			{ title: 'Marketplace', text: 'Employees, skills and tools to start from', href: '/marketplace/' },
 			{ title: 'All features', text: 'Every part, in one list', href: '/features/' },
@@ -35,17 +39,21 @@ export const SITE_MENU: SiteMenu[] = [
 		all: { label: 'Meet the whole crew', href: '/employees/' },
 	},
 	{
-		kind: 'menu', id: 'business', label: 'For your business', active: ['/industries/'],
-		links: BUSINESSES.map((b) => ({ title: b.name, text: b.menu, href: `/industries/${b.slug}/`, coat: b.coat })),
-		all: { label: 'All industries', href: '/industries/' },
+		kind: 'menu', id: 'use-cases', label: 'Use cases', active: ['/use-cases/', '/industries/'],
+		links: [
+			...MENU_JOBS.flatMap((slug) => USE_CASES.filter((u) => u.slug === slug)).map((u) => ({ title: u.name, text: u.card, href: `/use-cases/${u.slug}/`, coat: u.coat })),
+			...BUSINESSES.map((b) => ({ title: b.name, text: b.menu, href: `/industries/${b.slug}/`, coat: b.coat })),
+		],
+		all: { label: 'All use cases', href: '/use-cases/' },
 	},
+	{ kind: 'link', label: 'Connectors', href: '/connectors/', active: ['/connectors/'] },
 	{ kind: 'link', label: 'Prices', href: '/pricing/', active: ['/pricing/'] },
 	{ kind: 'link', label: 'Docs', href: '/docs/', active: ['/docs/', '/reference/'] },
 ];
 
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
 	{ title: 'Product', links: [
-		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Features', href: '/features/' }, { label: 'Connections', href: '/connections/' },
+		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
 		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Prices', href: '/pricing/' },
 	] },
 	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },

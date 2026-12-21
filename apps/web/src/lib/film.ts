@@ -70,7 +70,7 @@ const KINDS: Record<FilmKind, Kind> = {
         <p class="fask">${s.ask}</p>
         <div class="reply"><span class="dots"><i></i><i></i><i></i></span><div class="plan1"><b>${s.title}</b><ol>${(s.plan ?? []).map(row).join("")}</ol><div class="yes"><em class="fgo">Approve</em><em class="said">Approved by you</em></div></div></div>
       </div><div class="box"><span class="typed"></span><i class="caret"></i><em class="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.500 7.500L8 3l4.500 4.500"/></svg></em></div></div>
-      <div class="side"><div class="frest">${bar(34)}${bar(62)}${bar(48)}</div><div class="doc"><header>${s.file}<em class="ready">Ready for your check</em></header><div class="sheet"><h4>${s.head}</h4>${bar(94)}${bar(88)}${bar(61)}<p class="mk"><span>${s.flag}</span><em>${s.why}</em></p>${bar(91)}${bar(74)}</div></div></div>
+      <div class="side"><div class="frest">${bar(34)}${bar(62)}${bar(48)}</div><div class="doc"><header>${s.file}<em class="ready">Ready</em></header><div class="sheet"><h4>${s.head}</h4>${bar(94)}${bar(88)}${bar(61)}<p class="mk"><span>${s.flag}</span><em>${s.why}</em></p>${bar(91)}${bar(74)}</div></div></div>
     </div>${cursor()}`,
     draw(t, q, f) {
       const s = f.spec, out = seg(t, 13.5, 14.1, INOUT), all = q.all;
@@ -141,7 +141,7 @@ const KINDS: Record<FilmKind, Kind> = {
     beats: [["Shiba asks", 0, 2.4], ["You sign in", 3.4, 5], ["You choose", 6.4, 8.6], ["Work goes on", 9.6, 11.6]],
     html: () => `<div class="win lnk"><div class="lk1"><div class="ms"><i class="pic">${crew({ coat: "marketing", head: true })}</i><p><b>Shiba Marketing</b>I need the October notes from Google Drive.</p></div>
       <div class="lcard"><img src="/integration-logos/google-drive.svg" alt=""><span><b>Google Drive</b><small class="off">Not connected</small><small class="onn">Connected by you</small></span><em class="lgo">Connect</em><em class="lok"><svg viewBox="0 0 16 16"><path d="M3.500 8.500l3 3 6-7"/></svg></em></div>
-      <div class="lrows"><div><span>Look for files</span><em class="t1">Auto</em></div><div><span>Change a file</span><em class="t2 sel">Ask me</em></div></div>
+      <div class="lrows"><div><span>Look for files</span><em class="t1">Ask me</em></div><div><span>Change a file</span><em class="t2 sel">Ask me</em></div></div>
       <em class="lres">Resume the job</em></div>
       <div class="lk2"><div class="rest2">${bar(40)}${bar(66)}${bar(52)}</div><div class="doc2"><header>october-report.docx</header><div class="sheet2"><h5>October in one page</h5>${bar(92)}${bar(84)}${bar(58)}${bar(88)}${bar(70)}</div></div></div>
       <div class="sign"><b>Sign in to Google</b><i class="fld"></i><i class="fld"></i><em class="sbtn">Allow</em><small>You do this. Shiba does not see your password.</small></div></div>${cursor("you")}`,
