@@ -35,7 +35,7 @@ const schema = [
       'AI employees for engineering, marketing, research and operations work',
       'Approval before every proposed run',
       'A record of what each run changed',
-      'Self-hosted on your own servers',
+      'Self-hosted in your own Cloudflare account',
       'Repository tasks and configured private file workspaces',
       'Open source under AGPL-3.0-only',
     ],
@@ -68,8 +68,8 @@ const schema = [
       <HomeBoard />
       <div class="facts">
         <div><b>Your yes first</b><p>No workspace run starts before you approve its plan.</p></div>
-        <div><b>One team price</b><p>You pay for the company, not for each person.</p></div>
-        <div><b>Open source</b><p>Read the code, or <a href="/docs/self-hosting/">run Shiba on your own servers</a>.</p></div>
+        <div><b>One team price</b><p>The planned prices are for the company, not for each person.</p></div>
+        <div><b>Open source</b><p>Read the code, or <a href="/docs/self-hosting/">run Shiba in your own Cloudflare account</a>.</p></div>
       </div>
     </div>
   </section>
@@ -132,7 +132,7 @@ const schema = [
           <article class:list={[plan === business && 'mid']}><h3>{plan.name}</h3><p class="big">$<span data-price>{plan.priceUsd}</span><small> a month</small></p><p>Up to {plan.maxPeople} people</p><p class="fine">Includes ${plan.creditUsd} of run credit each month</p></article>
         ))}
       </div>
-      <p class="fine own">Or run Shiba on your own servers for free, under AGPL-3.0. <a href="/docs/self-hosting/">Read how</a></p>
+      <p class="fine own">Or run Shiba in your own Cloudflare account. The software is free, under AGPL-3.0. <a href="/docs/self-hosting/">Read how</a></p>
     </div>
   </section>
 

@@ -10,13 +10,13 @@ const path = [
 ];
 const steps = [
 	{ title: 'Describe it', text: 'Name the result you need, and choose the place for it. For money work, give the numbers. For research, give the sources.' },
-	{ title: 'Read the request', text: 'The card shows the task, the place, and if it wants to publish. Work begins after your yes.' },
+	{ title: 'Read the request', text: 'The card shows the task, the place, and whether it wants to publish. Work begins after your yes.' },
 	{ title: 'Check the result', text: 'Read the draft, the changes and the checks. Then use it, change it or publish it.' },
 ];
 const tools: { name: string; kind: string; text: string; href: string; logo?: string }[] = [
 	{ name: 'OpenCode', logo: 'opencode', kind: 'The default', text: 'Does an approved task in its working repository.', href: '/docs/agents/opencode/' },
-	{ name: 'Claude Code', logo: 'claude', kind: 'Adapter', text: 'Uses your own Claude Code connection for an approved task.', href: '/docs/agents/claude-code/' },
-	{ name: 'Codex', logo: 'openai', kind: 'Adapter', text: 'Works with the same approval and the same review.', href: '/docs/agents/codex/' },
+	{ name: 'Claude Code', logo: 'claude', kind: 'You choose it', text: 'Uses your own Anthropic API key for an approved task.', href: '/docs/agents/claude-code/' },
+	{ name: 'Codex', logo: 'openai', kind: 'You choose it', text: 'Works with the same approval and the same review.', href: '/docs/agents/codex/' },
 	{ name: 'ACP agents', kind: 'From the registry', text: 'A compatible agent that your workspace owner set up and allowed.', href: '/docs/claude-code/' },
 ];
 const surfaces: { name: string; text: string; href: string; logo?: string }[] = [
@@ -30,8 +30,8 @@ const surfaces: { name: string; text: string; href: string; logo?: string }[] = 
 	{ name: 'MCP', text: 'Ask for work from an MCP client.', href: '/docs/mcp/' },
 ];
 const faqs = [
-	{ q: 'Do the employees talk to each other?', a: 'No. Shiba sends each approved task to one AI tool. Direct messages between employees are only an idea for later.' },
-	{ q: 'Do all the AI tools run on every task?', a: 'No. Each run uses one AI tool that you choose. You can use other tools for other tasks. They do not form a team by themselves, and they do not share memory.' },
+	{ q: 'Do the employees talk to each other?', a: 'In a chat, yes. An employee can ask another one for help, and you can turn that off. This never starts a run. Each run uses one AI tool.' },
+	{ q: 'Do all the AI tools run on every task?', a: 'No. Each run uses one AI tool that you choose. You can use other tools for other tasks. They do not work as a team by themselves, and they do not share memory.' },
 	{ q: 'Who approves the work?', a: 'A person with permission reads the request and approves it before the run starts. Scheduled tasks need the same approval.' },
 	{ q: 'Can I use this with my team?', a: 'Yes. You can save instructions for work that your team repeats, such as campaign drafts. Engineering, Marketing, Research and Operations have templates to start from. Other roles use your own instructions. Read the setup and readiness guides before you rely on an installation.' },
 	{ q: 'Is every connection proven in a live installation?', a: 'No. A supported connection still needs setup and a successful test in your installation. The readiness guide lists what is not proven yet.' },
@@ -116,7 +116,7 @@ const faqSchema = {
 		<div class="wrap honest">
 			<h2 id="planned-title">What is not ready.</h2>
 			<div class="prose">
-				<p>Employees cannot send messages or hand work to each other. It is an idea. There is no API for it and no date.</p>
+				<p>A team of employees does not run a project by itself. In a chat, an employee can ask another one for help. It cannot start a run.</p>
 				<p>For now, keep related work in one thread. Save good instructions for tasks that repeat.</p>
 			</div>
 		</div>
