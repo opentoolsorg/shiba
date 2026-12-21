@@ -342,6 +342,25 @@ describe("files from the composer", () => {
 });
 
 describe("access changes while the room is open", () => {
+  it("keeps Asha in the room with the reason when an action is refused after her role changed", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Still here"));
+    team.rooms.get(LAUNCH)!.members.set(ASHA, "member");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("Only room owners can remove members.")).toBeTruthy();
+    expect(within(log()).getByText("Still here")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByText(/Access to this room ended/)).toBeNull();
+  });
+
+  it("says so and stays when another owner already removed the same person", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "Still here"));
+    team.rooms.get(LAUNCH)!.members.delete(BEN);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("Member not found or cannot be removed.")).toBeTruthy();
+    expect(within(log()).getByText("Still here")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  });
+
   it("clears the room at once when Ben removes Asha", async () => {
     const { team } = await open((server) => server.commit(BEN, LAUNCH, "Private plan"));
     team.rooms.get(LAUNCH)!.members.delete(ASHA);

@@ -1319,11 +1319,14 @@ function ScopedCollaborationView({
         setRetryableError(false);
       } else if (refused) {
         return;
-      } else if (isMembershipLost(cause)) {
-        loseRoomAccess(operationRoomId);
       } else {
+        const deniedAction = isMembershipLost(cause);
+        // A refused action is not lost access: roles change and targets go away while the
+        // room is open. Only a refused room read, which refresh makes, closes the room.
+        if (deniedAction) await refresh(operationRoomId);
+        if (activeRoomRef.current !== operationRoomId) return;
         setError(cause instanceof Error ? cause.message : String(cause));
-        setRetryableError(true);
+        setRetryableError(!deniedAction);
       }
     } finally {
       setBusy(false);
@@ -1646,7 +1649,7 @@ function ScopedCollaborationView({
       },
       onError: (cause) => {
         toast.error(cause instanceof Error ? cause.message : "Message could not be sent.");
-        if (activeRoomRef.current === roomId && isMembershipLost(cause)) loseRoomAccess(roomId);
+        if (activeRoomRef.current === roomId && isMembershipLost(cause)) void refresh(roomId);
       },
     }).finally(() => setBusy(false));
   };
