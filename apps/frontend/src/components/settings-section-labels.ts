@@ -18,7 +18,7 @@ export type SettingsSectionId =
   | "workspace-facts";
 
 /** Single source for section labels — the modal nav groups render from this. */
-export const SETTINGS_SECTION_LABELS: Record<SettingsSectionId, { label: string; blurb: string }> =
+const SETTINGS_SECTION_LABELS: Record<SettingsSectionId, { label: string; blurb: string }> =
   {
     providers: { label: "Providers", blurb: "Your AI accounts & default provider" },
     account: { label: "Account", blurb: "Identity, auth lane & sign out" },

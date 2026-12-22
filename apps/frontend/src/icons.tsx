@@ -48,7 +48,6 @@ import {
   Copy01Icon,
   CornerLeftUpIcon,
   CpuIcon,
-  CreditCardIcon,
   CursorRectangleSelectionIcon,
   DashboardSpeed01Icon,
   DashboardSquare01Icon,
@@ -297,7 +296,6 @@ export const Command = defineIcon("Command", CommandIcon);
 export const Container = defineIcon("Container", ContainerIcon);
 export const CornerLeftUp = defineIcon("CornerLeftUp", CornerLeftUpIcon);
 export const Cpu = defineIcon("Cpu", CpuIcon);
-export const CreditCard = defineIcon("CreditCard", CreditCardIcon);
 export const Eraser = defineIcon("Eraser", EraserIcon);
 export const FileEdit = defineIcon("FileEdit", FileEditIcon);
 export const GanttChart = defineIcon("GanttChart", SquareChartGanttIcon);
