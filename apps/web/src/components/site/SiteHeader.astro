@@ -3,6 +3,7 @@ import '../../styles/crew.css';
 import '../../styles/site-shell.css';
 import { APP_URL, EARLY_ACCESS, SITE_MENU } from '../../data/site-navigation';
 import { crew } from '../../lib/crew';
+import GitHubStars from '../GitHubStars.astro';
 
 /** The one header for every page. The docs put their own search and theme buttons in the `actions` slot. */
 interface Props {
@@ -40,12 +41,11 @@ const isActive = (prefixes: string[]) => prefixes.some((p) => path.startsWith(p)
 					</li>
 				))}
 			</ul>
-			<div class="ends"><slot name="actions" /><a href={APP_URL}>Open app</a><a class="btn2" href={EARLY_ACCESS}>Get early access</a></div>
+			<div class="ends"><slot name="actions" /><GitHubStars /><a href={APP_URL}>Open app</a><a class="btn2" href={EARLY_ACCESS}>Get early access</a></div>
 		</nav>
 	</div>
 </header>
 <script>
 	import { initSiteShell } from '../../lib/site-shell';
-	import { wakeFilms } from '../../lib/film';
-	initSiteShell(wakeFilms);
+	initSiteShell();
 </script>

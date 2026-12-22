@@ -19,9 +19,6 @@ main:focus{outline:none}
 /* The theme button sits in the site header, and in its menu on a phone. */
 .ends>[data-nb-theme-toggle]{color:var(--muted);cursor:pointer}
 
-/* "Pause motion" in the footer. */
-.still :is(*,::before,::after){animation:none!important}
-
 @media(max-width:47.999rem){.dlist{display:grid}.dbar>.dwrap{gap:.7rem}}
 @media(max-width:640px){.dwrap{width:calc(100% - 28px)}}
 @media(max-height:480px){header.sitehead{position:relative}}

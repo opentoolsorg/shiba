@@ -98,4 +98,3 @@
 @keyframes walk{0%,50%,100%{transform:none}25%{transform:translateY(-13px)}}
 @keyframes swing{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
 .crew.face :is(.card,.arm){display:none!important}
-.still .crew *{animation:none!important}
