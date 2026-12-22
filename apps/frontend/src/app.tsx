@@ -203,6 +203,7 @@ import {
 } from "./composer-submission";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState } from "./state/approvals";
 import { type ComposerDraft, useComposerDraft } from "./state/composer-draft";
+import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs-you";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
@@ -251,7 +252,7 @@ const SpacesView = lazyView(() => import("./components/SpacesView").then((m) => 
 const SwarmDeskView = lazyView(() => import("./components/SwarmDeskView").then((m) => ({ default: m.SwarmDeskView })));
 const ActivityReportView = lazyView(() => import("./components/ActivityReportView").then((m) => ({ default: m.ActivityReportView })));
 const ActivityView = lazyView(() => import("./components/ActivityView").then((m) => ({ default: m.ActivityView })));
-const ApprovalsView = lazyView(() => import("./components/ApprovalsView").then((m) => ({ default: m.ApprovalsView })));
+const NeedsYouView = lazyView(() => import("./components/NeedsYouView").then((m) => ({ default: m.NeedsYouView })));
 const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
 const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
 const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
@@ -259,7 +260,6 @@ const MarketplaceView = lazyView(() => import("./components/MarketplaceView").th
 const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
 const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
 const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
-const OperationalInboxView = lazyView(() => import("./components/OperationalInboxView").then((m) => ({ default: m.OperationalInboxView })));
 const TeamWorkspaceView = lazyView(() => import("./components/TeamWorkspaceView").then((m) => ({ default: m.TeamWorkspaceView })));
 const TasksHomeView = lazyView(() => import("./components/TasksHomeView").then((m) => ({ default: m.TasksHomeView })));
 const RoomApprovalReview = lazyView(() => import("./components/RoomApprovalReview").then((m) => ({ default: m.RoomApprovalReview })));
@@ -2773,15 +2773,8 @@ export function App(): React.JSX.Element {
       window.clearInterval(timer);
     };
   }, [refreshToken, selectedSessionId, sessionApiAvailable, privateDataEnabled, mainView]);
-  const approvalsEnabled =
-    privateDataEnabled &&
-    (mainView === "approvals" ||
-      mainView === "tasks" ||
-      mainView === "threads" ||
-      mainView === "dashboard" ||
-      mainView === "home" ||
-      mainView === "work" ||
-      mainView === "diff");
+  // The menu counts what needs the person on every page, so the approvals are read on every page.
+  const approvalsEnabled = privateDataEnabled;
   const workspaceEventsEnabled =
     Boolean(teamWorkspaceId) &&
     (mainView === "tasks" || mainView === "work" || mainView === "threads");
@@ -4053,6 +4046,28 @@ export function App(): React.JSX.Element {
 
   const threadHasWork = chat.messages.length > 0 || reviewThreadId !== null;
   const pendingApprovalCount = pendingApprovals.length + visibleStoredApprovals.length;
+  const needsYouShown = mainView === "operations" || mainView === "approvals";
+  const needsYouSources = useNeedsYouSources(
+    signedIn && workspaceAuthorityReady && !teamDirectory.error && (Boolean(teamWorkspaceId) || privateDataEnabled),
+    teamWorkspaceId,
+    orchestratorName,
+    needsYouShown,
+  );
+  const { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems } = needsYouSources;
+  const needsYouItems = useMemo(
+    () =>
+      buildNeedsYouItems({
+        actorId: orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined,
+        toolApprovals: teamWorkspaceId ? [] : pendingApprovals,
+        toolDecisions: decisions,
+        storedApprovals: teamWorkspaceId ? [] : visibleStoredApprovals,
+        storedDecisions: storedApprovalDecisions.decisions,
+        tasks: teamWorkspaceId ? sharedWork.tasks : [],
+        sources: { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems },
+      }),
+    [orchestratorName, teamWorkspaceId, pendingApprovals, decisions, visibleStoredApprovals, storedApprovalDecisions.decisions, sharedWork.tasks, needsYouRequests, needsYouQuestions, needsYouProblems],
+  );
+  const needsYouCount = countOpen(needsYouItems);
   const hasSignInApproval = pendingApprovals.some(
     (approval) => approval.tool === "browser_sign_in",
   );
@@ -4339,6 +4354,20 @@ export function App(): React.JSX.Element {
     },
     [teamWorkspaceId, selectedSessionId, visibleWebSessions, handleSelectSession, inspectWork],
   );
+  const openRoomTask = (roomId: string, handoffId: string) => {
+    roomRoute.clear();
+    setSharedRoomId(roomId);
+    setSharedHandoffId(handoffId);
+    setSharedEmployeeId(undefined);
+    openView("threads");
+  };
+  /** A team keeps a run in the room that asked for it, so the Work list opens only when no room is known. */
+  const openNeedsYouRun = (runId: string, sessionId?: string) => {
+    const shared = teamWorkspaceId ? sharedWork.tasks.find((item) => item.runId === runId && item.roomId) : undefined;
+    if (shared) openRoomTask(shared.roomId, shared.id);
+    else if (teamWorkspaceId) openView("work");
+    else void openOperationalRun(runId, sessionId);
+  };
 
   sessionsNavRef.current = sessions;
   selectedNavIdRef.current = selectedRunId ?? selectedSessionId;
@@ -5393,9 +5422,7 @@ export function App(): React.JSX.Element {
         onHireEmployee={hireEmployee}
         companyBrainAvailable={companyBrainAvailable}
         checklist={renderOnboardingChecklist(true)}
-        pendingApprovalCount={
-          teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
-        }
+        pendingApprovalCount={needsYouCount}
         theme={theme}
         onToggleTheme={toggleTheme}
         activeSandboxCount={activeSandboxCount}
@@ -5461,9 +5488,7 @@ export function App(): React.JSX.Element {
                 openArea(view);
                 setMobileNavOpen(false);
               }}
-              pendingApprovalCount={
-                teamWorkspaceId ? 0 : pendingApprovals.length + visibleStoredApprovals.length
-              }
+              pendingApprovalCount={needsYouCount}
               theme={theme}
               onToggleTheme={toggleTheme}
               activeSandboxCount={activeSandboxCount}
@@ -5854,26 +5879,61 @@ export function App(): React.JSX.Element {
                   </button>
                 ) : null}
               </section>
-            ) : mainView === "operations" ? (
-              <OperationalInboxView
+            ) : needsYouShown ? (
+              <NeedsYouView
                 key={teamWorkspaceId || "personal"}
+                items={needsYouItems}
+                // A team-only member has no personal data to wait for.
+                loading={(Boolean(teamWorkspaceId) || !restrictedTeamMember) && (needsYouSources.loading || (teamWorkspaceId ? sharedWork.loading : !storedApprovalsSettled))}
+                failed={[
+                  ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
+                  ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
+                  ...needsYouSources.failed,
+                ]}
+                truncated={needsYouSources.truncated || Boolean(teamWorkspaceId && sharedWork.truncated)}
+                onRefresh={() => {
+                  needsYouSources.reload();
+                  if (teamWorkspaceId) sharedWork.reload();
+                  else refreshRuns();
+                }}
                 workspaceId={teamWorkspaceId || undefined}
-                onOpenApprovals={() => openView("approvals")}
-                onOpenAutomation={(automationId) => {
-                  setSelectedAutomationId(automationId ?? null);
-                  openView("automations");
+                workspaceName={teamWorkspace?.name}
+                actorEmail={orchestratorName}
+                employeeName={(id) => customAgentRecords.find((record) => record.id === id)?.config.name}
+                onOpenProblem={(problem) => {
+                  const { surface, automationId, runId, sessionId, roomId, handoffId } = problem.target;
+                  if (surface === "automations") {
+                    setSelectedAutomationId(automationId ?? null);
+                    openView("automations");
+                  } else if (surface === "work" && runId) openNeedsYouRun(runId, sessionId);
+                  else if (surface === "threads" && roomId && handoffId) openRoomTask(roomId, handoffId);
+                  else openView("activity");
                 }}
-                onOpenRun={(runId, sessionId) => {
-                  void openOperationalRun(runId, sessionId);
+                onOpenTask={(item) => {
+                  if (item.roomId) {
+                    openRoomTask(item.roomId, item.id);
+                    return;
+                  }
+                  applyWorkSelection({ view: "list", task: item.id, tab: "steps" }, "push");
+                  setMainView("work");
                 }}
-                onOpenHandoff={(roomId, handoffId) => {
-                  roomRoute.clear();
-                  setSharedRoomId(roomId);
-                  setSharedHandoffId(handoffId);
-                  setSharedEmployeeId(undefined);
-                  openView("threads");
+                onOpenRun={(runId) => openNeedsYouRun(runId)}
+                onOpenToolPolicy={() => openView("employee-tools")}
+                approvals={teamWorkspaceId ? null : {
+                  decisions,
+                  onDecide: decideApproval,
+                  stored: storedApprovalDecisions,
+                  decided: decidedStoredApprovals,
+                  orchestratorName,
+                  reviewAfterPublishById,
+                  onOpenInWork: (approval) => inspectWork(approval.approvalId, "approval", "approval"),
+                  onInspectRunDiff: (runId) => {
+                    applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
+                    setMainView("work");
+                  },
+                  onOpenRunEvidence: (runId) => inspectWork(runId, "run", "steps"),
+                  liveHarness: true,
                 }}
-                onOpenActivity={() => openView("activity")}
               />
             ) : mainView === "inbox" ? null : mainView === "work" ? (
               <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
@@ -5922,7 +5982,7 @@ export function App(): React.JSX.Element {
                     onOpenEmployee={openEmployeePage}
                     // The approvals queue is personal-only; team workspaces would land on a notice.
                     onOpenApprovals={teamWorkspaceId ? undefined : () => setMainView("approvals")}
-                    onOpenInbox={() => openView("operations")}
+                    problems={{ count: needsYouProblems.length, onOpen: () => openView("operations") }}
                     onOpenChief={
                       teamWorkspaceId
                         ? undefined
@@ -7154,47 +7214,6 @@ export function App(): React.JSX.Element {
                 error={runsError}
                 liveHarness
               />
-            ) : mainView === "approvals" ? (
-              <ApprovalsView
-                pendingApprovals={pendingApprovals}
-                decisions={decisions}
-                onDecideApproval={decideApproval}
-                storedApprovals={visibleStoredApprovals}
-                storedApprovalDecisions={storedApprovalDecisions}
-                decidedStoredApprovals={decidedStoredApprovals}
-                storedApprovalsError={storedApprovalsError}
-                storedApprovalsLoading={approvalsEnabled && !storedApprovalsSettled}
-                orchestratorName={orchestratorName}
-                onRefresh={refreshRuns}
-                reviewAfterPublishById={reviewAfterPublishById}
-                onOpenInWork={(approval) => {
-                  applyWorkSelection(
-                    {
-                      view: "board",
-                      task: approval.approvalId,
-                      taskKind: "approval",
-                      tab: "approval",
-                    },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                onInspectRunDiff={(runId) => {
-                  applyWorkSelection(
-                    { view: "board", task: runId, taskKind: "run", tab: "diff" },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                onOpenRunEvidence={(runId) => {
-                  applyWorkSelection(
-                    { view: "board", task: runId, taskKind: "run", tab: "steps" },
-                    "push",
-                  );
-                  setMainView("work");
-                }}
-                liveHarness
-              />
             ) : mainView === "memory" ? (
               <MemoryTab
                 activeView={memoryView}
@@ -7899,7 +7918,8 @@ export function App(): React.JSX.Element {
                 setSettingsSection(section);
                 openView("settings");
               }}
-              onOpenNeedsYou={() => openView("work")}
+              needsYouCount={needsYouCount}
+              onOpenNeedsYou={() => openView("operations")}
               onToggleTheme={toggleTheme}
               onOpenShortcuts={() => setShowShortcutsModal(true)}
               onInsertAgentMention={(agentId) => {

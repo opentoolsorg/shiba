@@ -4919,3 +4919,48 @@ describe("boot reads shared between loaders", () => {
     }, 20_000);
   });
 });
+
+describe("Needs you", () => {
+  const teamId = `ws_${"a".repeat(24)}`, actor = "member@example.com";
+  const problem = { id: "delegation:h1", kind: "delegation", severity: "warning", state: "not-started", title: "Mira did not start the work", detail: "", createdAt: 1, updatedAt: 1, target: { surface: "threads", roomId: "r1", handoffId: "h1" } };
+  const stub = (team: boolean) => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    if (team) localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, teamId);
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json(team ? { agent: actor, auth: "better-auth", teamMember: true } : { agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: team ? [{ workspaceId: teamId, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: teamId, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] : [] });
+      if (path === `/api/workspaces/${teamId}/work`) return Response.json({ workspaceId: teamId, currentActorId: `human:${actor}`, truncated: false, tasks: [{ workspaceId: teamId, id: "task_1", roomId: "", roomTitle: "", title: "Pricing page copy", assigneeKind: "agent", status: "in-review", reviewerId: `human:${actor}`, updatedAt: 9 }] });
+      if (path === "/api/approvals") return Response.json({ approvals: [{ approvalId: "gate", threadKey: "t", task: "Ship the receipt fix", repoUrl: "https://github.com/acme/shop", createdAt: 1, kind: "run", status: "pending" }], decided: [] });
+      if (path === "/api/operational-inbox") return Response.json({ generatedAt: 1, truncated: false, counts: {}, items: [problem] });
+      return originalFetch(url, options);
+    }));
+  };
+  it.each([
+    ["a person", false, "/operations/", "Ship the receipt fix"],
+    ["a person", false, "/approvals/", "Ship the receipt fix"],
+    ["a team", true, "/operations/", "Pricing page copy"],
+    ["a team", true, "/approvals/", "Pricing page copy"],
+  ])("opens the one page for %s (team: %s) from %s, with the same count in the menu", async (_who, team, address, waiting) => {
+    window.history.replaceState(null, "", address);
+    stub(team);
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeTruthy();
+    expect(await screen.findByText("2 open")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Needs you" });
+    expect(within(list).getAllByText(waiting).length).toBeGreaterThan(0);
+    expect(within(list).getByText("Mira did not start the work")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Needs you ?, 2 waiting$/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByText(/personal workspace to/i)).toBeNull();
+  }, 20_000);
+
+  it("opens a team task in Work", async () => {
+    window.history.replaceState(null, "", "/operations/");
+    stub(true);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open task: Pricing page copy" }));
+    expect(await screen.findByLabelText("Task details")).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("task")).toBe("task_1");
+  }, 20_000);
+});

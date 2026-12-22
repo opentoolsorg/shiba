@@ -18,7 +18,8 @@ import { TaskComposer } from "../../frontend/src/components/TaskComposer";
 import { createComposerDraft } from "../../frontend/src/state/composer-draft";
 import { AppNavRail } from "../../frontend/src/components/AppNavRail";
 import { DiffView } from "../../frontend/src/components/DiffView";
-import { ApprovalsView } from "../../frontend/src/components/ApprovalsView";
+import { NeedsYouView } from "../../frontend/src/components/NeedsYouView";
+import { buildNeedsYouItems } from "../../frontend/src/state/needs-you";
 import type { AgentPrincipal } from "../../frontend/src/types";
 
 const sessions: SessionItem[] = [
@@ -201,8 +202,8 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).not.toContain(">Home<");
     expect(html).not.toContain("Architecture");
     // Real badge on Needs you: a hidden visual count plus screen-reader text inside the button.
-    expect(html).toMatch(new RegExp(`${areaButton("Needs you", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 pending approvals</span></button>`));
-    expect(html.match(/, 3 pending approvals/g)).toHaveLength(1);
+    expect(html).toMatch(new RegExp(`${areaButton("Needs you", true).source}<span class="shiba-app-rail-badge" aria-hidden="true">3</span><span class="sr-only">, 3 waiting</span></button>`));
+    expect(html.match(/, 3 waiting/g)).toHaveLength(1);
   });
 
   it("DiffView renders diff inspection and run switcher", () => {
@@ -235,53 +236,64 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("DiffView");
   });
 
-  it("ApprovalsView renders pending approvals, stored DO approvals, and outcomes", () => {
+  it("NeedsYouView renders pending approvals, stored DO approvals, and outcomes", () => {
     const html = renderToStaticMarkup(
-      React.createElement(ApprovalsView, {
-        pendingApprovals: [
-          {
-            messageId: "msg-1",
-            toolCallId: "call-1",
-            approvalId: "apv-tool",
-            tool: "run_sandbox",
-            input: { command: "pnpm test" },
-          },
-        ],
-        decisions: {},
-        onDecideApproval: () => {},
-        storedApprovals: [
-          {
-            approvalId: "apv-email",
-            kind: "email_send",
-            status: "pending",
-            repoUrl: "contact@example.com",
-            task: "Send outbound email to user",
-            createdAt: Date.now() - 1000,
-            threadKey: "mail-thread-1",
-          },
-        ],
-        storedApprovalDecisions: {
+      React.createElement(NeedsYouView, {
+        items: buildNeedsYouItems({
+          toolApprovals: [
+            {
+              messageId: "msg-1",
+              toolCallId: "call-1",
+              approvalId: "apv-tool",
+              tool: "run_sandbox",
+              input: { command: "pnpm test" },
+            },
+          ],
+          toolDecisions: {},
+          storedApprovals: [
+            {
+              approvalId: "apv-email",
+              kind: "email_send",
+              status: "pending",
+              repoUrl: "contact@example.com",
+              task: "Send outbound email to user",
+              createdAt: Date.now() - 1000,
+              threadKey: "mail-thread-1",
+            },
+          ],
+          storedDecisions: {},
+          tasks: [],
+          sources: { requests: [], questions: [], problems: [] },
+        }),
+        onRefresh: () => {},
+        onOpenProblem: () => {},
+        onOpenTask: () => {},
+        onOpenRun: () => {},
+        approvals: {
           decisions: {},
-          conflicts: {},
-          receipts: {},
-          decide: async () => ({ status: "ignored" as const }),
-        },
-        decidedStoredApprovals: [
-          {
-            approvalId: "apv-done",
-            kind: "run",
-            status: "approved",
-            repoUrl: "https://github.com/shiba/core",
-            task: "Run safe migrations",
-            createdAt: Date.now() - 10000,
-            threadKey: "main",
-            execution: { status: "executed", executedAt: Date.now() },
+          onDecide: () => {},
+          stored: {
+            decisions: {},
+            conflicts: {},
+            receipts: {},
+            decide: async () => ({ status: "ignored" as const }),
           },
-        ],
-        storedApprovalsError: null,
+          decided: [
+            {
+              approvalId: "apv-done",
+              kind: "run",
+              status: "approved",
+              repoUrl: "https://github.com/shiba/core",
+              task: "Run safe migrations",
+              createdAt: Date.now() - 10000,
+              threadKey: "main",
+              execution: { status: "executed", executedAt: Date.now() },
+            },
+          ],
+        },
       })
     );
-    expect(html).toContain(">Approvals<");
+    expect(html).toContain(">Needs you<");
     expect(html).toContain("2 open");
     expect(html).toContain("Needs approval");
     expect(html).toContain("run_sandbox");

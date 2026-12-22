@@ -71,21 +71,21 @@ describe("WorkLeftPanel", () => {
     expect(props.onOpenTask).toHaveBeenCalledWith("approval:a1");
   });
 
-  it("shows one Inbox row with its count in Needs you, after the approvals, and opens it", () => {
+  it("shows one Problems row with its count in Needs you, after the approvals, and opens it", () => {
     const onOpen = vi.fn();
-    setup({ needsYou: [{ id: "approval:a1", title: "Approve deploy", status: "needs-approval" }], inbox: { count: 3, onOpen } });
+    setup({ needsYou: [{ id: "approval:a1", title: "Approve deploy", status: "needs-approval" }], problems: { count: 3, onOpen } });
     const section = screen.getByRole("region", { name: "Needs you" });
     const rows = within(section).getAllByRole("listitem").map((item) => item.textContent);
-    expect(rows).toEqual(["Approve deploy", "Inbox3"]);
+    expect(rows).toEqual(["Approve deploy", "Problems3"]);
     expect(within(section).getByRole("button", { name: /Needs you/ }).textContent).toContain("4");
-    fireEvent.click(within(section).getByRole("button", { name: /Inbox/ }));
+    fireEvent.click(within(section).getByRole("button", { name: /Problems/ }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
-  it("keeps Nothing needs you when the inbox is empty", () => {
-    setup({ inbox: { count: 0, onOpen: vi.fn() } });
+  it("keeps Nothing needs you when there are no problems", () => {
+    setup({ problems: { count: 0, onOpen: vi.fn() } });
     expect(screen.getByText("Nothing needs you")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Inbox/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Problems/ })).toBeNull();
   });
 
   it("offers search only when a handler is given", () => {

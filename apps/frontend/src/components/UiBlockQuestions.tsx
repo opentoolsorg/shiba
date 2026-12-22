@@ -5,7 +5,8 @@ import { UiBlockCard } from "./UiBlockCard";
 
 interface Question { runId?: string; blockId: string; block: unknown; fallbackText: string; status: "pending" | "answered" | "cancelled"; answer?: UiAnswer }
 
-export function UiBlockQuestions({ runId, sessionId }: { runId: string; sessionId?: string }) {
+/** `blockId` shows one question of the run instead of all of them. */
+export function UiBlockQuestions({ runId, sessionId, blockId }: { runId: string; sessionId?: string; blockId?: string }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -27,6 +28,6 @@ export function UiBlockQuestions({ runId, sessionId }: { runId: string; sessionI
   }, [runId, sessionId]);
   return <section aria-label="Interactive questions">
     {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
-    {questions.map((question) => <UiBlockCard key={`${question.runId ?? runId}:${question.blockId}`} {...question} runId={question.runId ?? runId} sessionId={sessionId} />)}
+    {questions.filter((question) => !blockId || question.blockId === blockId).map((question) => <UiBlockCard key={`${question.runId ?? runId}:${question.blockId}`} {...question} runId={question.runId ?? runId} sessionId={sessionId} />)}
   </section>;
 }

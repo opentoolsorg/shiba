@@ -184,7 +184,7 @@ export function buildOperationalInbox(input: OperationalInboxInput): Operational
       kind: "delegation",
       severity: budgetExhausted ? "critical" : "warning",
       state: budgetExhausted ? "budget-exhausted" : "not-started",
-      title: `Delegation to ${delegation.recipientLabel || "an employee"} stalled`,
+      title: `${delegation.recipientLabel || "An employee"} did not start the work`,
       detail: budgetExhausted
         ? "The delegation budget is exhausted and no progress has been recorded."
         : "No executor run or progress has been recorded for this delegation.",

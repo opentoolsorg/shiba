@@ -41,7 +41,7 @@ export function CommandPalette({
   onClose: () => void;
   workspaceId: string | null;
   roomThreadOpen: boolean;
-  needsYouCount?: number | null;
+  needsYouCount?: number;
   settings: PaletteSetting[];
   extraActions?: PaletteAction[];
   onNewTask: () => void;
@@ -63,7 +63,6 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [pick, setPick] = useState<null | "dm" | "mention" | "about">(null);
   const [recents, setRecents] = useState<string[]>([]);
-  const [needs, setNeeds] = useState<number | null>(needsYouCount ?? null);
   const [menu, setMenu] = useState<{ id: string; slot: number } | null>(null);
   const [live, setLive] = useState("");
   const modifier = useRef(false);
@@ -75,29 +74,17 @@ export function CommandPalette({
 
   useEffect(() => { if (!open) { setQuery(""); setPick(null); setMenu(null); } }, [open]);
   useEffect(() => { if (open && workspaceId) setRecents(readRecents(workspaceId)); }, [open, workspaceId]);
-  useEffect(() => { setNeeds(needsYouCount ?? null); }, [needsYouCount]);
-  useEffect(() => {
-    if (!open || !workspaceId || needsYouCount != null) return;
-    let cancelled = false;
-    void fetch("/api/needs-you", { credentials: "same-origin", headers: teamWorkspaceHeaders(workspaceId) })
-      .then(async (response) => response.ok ? await response.json() as { approvals?: unknown[]; questions?: unknown[]; mentions?: unknown[]; handoffs?: unknown[]; blocked?: unknown[] } : null)
-      .then((body) => {
-        if (cancelled || !body) return;
-        setNeeds((body.approvals?.length ?? 0) + (body.questions?.length ?? 0) + (body.mentions?.length ?? 0) + (body.handoffs?.length ?? 0) + (body.blocked?.length ?? 0));
-      }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [needsYouCount, open, workspaceId]);
 
   const actions = useMemo<PaletteAction[]>(() => [
     { id: "new-task", label: "New task…", hint: newTaskBlockedReason, disabled: Boolean(newTaskBlockedReason), run: onNewTask },
     { id: "new-channel", label: "New channel", run: onNewChannel },
     { id: "message-bot", label: "Message an employee…", run: () => setPick("dm") },
     ...(roomThreadOpen ? [{ id: "mention-thread", label: "Mention an employee in this thread", run: () => setPick("mention") }] : []),
-    { id: "needs-you", label: `Open Needs you${needs == null ? "" : ` (${needs})`}`, run: onOpenNeedsYou },
+    { id: "needs-you", label: `Open Needs you${needsYouCount ? ` (${needsYouCount})` : ""}`, run: onOpenNeedsYou },
     { id: "theme", label: "Toggle theme", run: onToggleTheme },
     { id: "shortcuts", label: "Keyboard shortcuts", run: onOpenShortcuts },
     ...extraActions,
-  ], [extraActions, needs, newTaskBlockedReason, onNewChannel, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
+  ], [extraActions, needsYouCount, newTaskBlockedReason, onNewChannel, onNewTask, onOpenNeedsYou, onOpenShortcuts, onToggleTheme, roomThreadOpen, trimmed]);
 
   const remember = (id: string) => { if (workspaceId) setRecents(pushRecent(workspaceId, id)); };
   const openBot = (bot: PaletteBot, focus: boolean) => {

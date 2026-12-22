@@ -11,6 +11,7 @@ import {
   pathForMemoryView,
   pathForView,
   readNavigationView,
+  TEAM_WORKSPACE_VIEWS,
 } from "./app-navigation";
 
 describe("deployed navigation contracts", () => {
@@ -107,14 +108,19 @@ describe("deployed navigation contracts", () => {
       automations: [],
       settings: ["settings", "team", "providers", "remote"],
     });
-    const personalOnly = ["approvals", "tasks", "swarm", "activity", "employee-tools", "chief-of-staff", "automations", "outputs", "spaces", "inbox", "analytics"];
+    const personalOnly = ["tasks", "swarm", "activity", "employee-tools", "chief-of-staff", "automations", "outputs", "spaces", "inbox", "analytics"];
     expect(listed(false).flatMap(([, views]) => views)).toEqual(expect.arrayContaining(personalOnly));
     // Old links still resolve, so a direct address reaches the personal-workspace notice.
     expect(readNavigationView("/work/", "?tab=automations")).toBe("automations");
   });
-  it("opens Needs you on the page that works in the selected workspace", () => {
-    expect(areaEntryView(areaForView("approvals"), false)).toBe("approvals");
-    expect(areaEntryView(areaForView("approvals"), true)).toBe("operations");
+  it("has one Needs you page, and its older approvals address opens in both workspaces", () => {
+    for (const team of [false, true]) {
+      expect(areaViewsForScope(areaForView("approvals"), team)).toEqual(["operations"]);
+      expect(areaEntryView(areaForView("approvals"), team)).toBe("operations");
+    }
+    expect(TEAM_WORKSPACE_VIEWS.has("approvals")).toBe(true);
+    expect(navigationLabel("approvals")).toBe("Needs you");
+    expect(navigationLabel("operations")).toBe("Needs you");
   });
   it("emits canonical container URLs for retired flat surfaces", () => {
     expect(pathForView("operations")).toBe("/home/?tab=operations");

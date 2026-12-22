@@ -54,6 +54,7 @@ export interface AppNavRailProps {
   theme?: "dark" | "light";
   onToggleTheme?: () => void;
   activeSandboxCount?: number;
+  /** Everything open on the Needs you page. */
   pendingApprovalCount?: number;
   /** Opens the first-run guide. The rail checklist is the one place that counts setup steps. */
   onOpenSetup?: () => void;
@@ -263,7 +264,7 @@ export function AppNavRail({
                 <span className="shiba-app-rail-badge" aria-hidden="true">
                   {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
                 </span>
-                <span className="sr-only">, {pendingApprovalCount} pending approvals</span>
+                <span className="sr-only">, {pendingApprovalCount} waiting</span>
               </>
             ) : null}
           </button>
