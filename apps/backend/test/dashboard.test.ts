@@ -99,28 +99,19 @@ describe("dashboard rendering", () => {
     expect(markup).toContain("Checking workspace access");
     expect(markup).not.toContain('data-testid="task-composer"');
   });
-  it("renders the dashboard overview and links to real capability surfaces", () => {
+  it("renders Home with a greeting and the way to a first employee", () => {
     const markup = renderToStaticMarkup(React.createElement(DashboardView, {
-      runs: [],
-      pendingApprovals: [],
-      storedApprovals: [],
-      connectionLabel: "Connected",
-      connectionTone: "ok",
-      runsError: null,
+      needsYou: { items: [], actions: { onRefresh: vi.fn(), onOpenProblem: vi.fn(), onOpenTask: vi.fn(), onOpenRun: vi.fn(), approvals: null } },
       onNavigate: vi.fn(),
-      onNewTask: vi.fn(),
-      onInspectRun: vi.fn(),
+      onHireEmployee: vi.fn(),
+      onOpenEmployee: vi.fn(),
+      onAskEmployee: vi.fn(),
+      onStartJob: vi.fn(),
     }));
 
-    expect(markup).toContain("Your work, decisions, and agents.");
-    expect(markup).toContain("Add useful context");
-    expect(markup).toContain("Meet your agents");
-    expect(markup).toContain("No runs yet");
-    // Retain capability-surface coverage alongside the shared overview copy.
-    expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Home<\/h1>/);
-    expect(markup).toContain("Your AI employees");
-    expect(markup).toContain("No employees yet.");
-    expect(markup).toContain("Connect your tools");
+    expect(markup).toMatch(/<h1 id="dashboard-title"[^>]*>Good (morning|afternoon|evening)<\/h1>/);
+    expect(markup).toContain("Hire an employee");
+    expect(markup).toContain("Follow up after a call");
   });
 
   it("lands bare / on Employees, not the retired Home overview", () => {

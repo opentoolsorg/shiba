@@ -12,3 +12,6 @@ export const composerIconButtonClass = "inline-flex size-9 shrink-0 items-center
 
 /** Round submit control at the end of a composer. */
 export const composerSendButtonClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition hover:bg-(--button-primary-hover) active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+
+/** The same submit control while another button on the screen is the main one. */
+export const composerSendQuietButtonClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-(--border-1) bg-(--secondary) text-(--fg) transition hover:bg-(--secondary-hover) active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";

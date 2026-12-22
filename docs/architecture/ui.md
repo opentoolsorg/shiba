@@ -158,6 +158,28 @@ after `GET /api/brain/settings` answers, and hides it on a 404, which means that
 the brain off. An unlisted page keeps its address, and a direct link in a team shows the
 personal-workspace notice.
 
+Home (`components/DashboardView.tsx`) is one narrow column in a personal and a team workspace. Its only
+title is a greeting from the clock of the device. The blocks have a fixed order, and an empty block does
+not show:
+
+1. Needs you: the newest three entries of the Needs you list, then "N more in Needs you". Home and the
+   page share the list, the entry (`NeedsYouEntry.tsx`) and its actions, so they always agree. On Home a
+   team approval starts closed: **Review** opens the exact content, and Approve is only there.
+2. Setup (`TeamStartCard`) while a team is new. One step is open; the others are one line each, and a
+   press on a line opens that step. The first-job choices belong to the step "Get your first result".
+3. The message box (`AskEmployee.tsx`). It opens the chat of the chosen employee with the text in place
+   and sends nothing. It offers only employees that the person may chat with, and the browser remembers
+   the last one for each workspace. Without an employee, one line says how to hire or who to ask.
+4. Four starters that open the ready-made jobs. A team with a known type of business sees the first jobs
+   of its starter pack first. They hide while the setup asks for the first job.
+5. AI employees: one row each, at most eight, with the same status word and newest work as the menu. A
+   Slack problem replaces the work and puts the row first.
+
+One button is blue: the open setup step, until the message box has text; then the send button. Without an
+open setup step it is always the send button, or **Hire an employee** when there is nobody to write to.
+An approval card keeps its own Approve button. Home shows no counts, no run history and no
+connection chip; one line appears when the personal connection fails or no provider is connected.
+
 Needs you is one page (`components/NeedsYouView.tsx`) in a personal and a team workspace. The menu
 opens it as `operations`; `approvals` is its older address and shows the same page. It is one list,
 newest first, built by `buildNeedsYouItems` (`state/needs-you.ts`), and the menu, search and the page
@@ -177,7 +199,7 @@ automations. A source that fails is named above the list with Try again, and the
 "Nothing needs you". An answered card stays with its result until the page closes, but it is not
 counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
 nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
-on the page and every minute elsewhere. Personal decisions and the audit log are under History.
+on the page and on Home, and every minute elsewhere. Personal decisions and the audit log are under History.
 
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and

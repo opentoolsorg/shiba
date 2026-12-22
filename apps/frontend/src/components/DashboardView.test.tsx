@@ -1,326 +1,192 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { EmployeeSurfacesOverview, TeamStartStatus } from "@shiba/shared";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DashboardView } from "./DashboardView";
-import type { EmployeeSurfacesOverview } from "@shiba/shared";
-import type { RetainedRun } from "../types";
+import { buildNeedsYouItems, type NeedsYouInput } from "../state/needs-you";
+import type { TeamWorkItem } from "../team-work-items";
+import { DashboardView, type DashboardViewProps } from "./DashboardView";
 
-/** What the Worker says about Slack. Each test may change it before it renders. */
+const WORKSPACE = `ws_${"a".repeat(24)}`;
+const START: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: true, employeeAnswered: false, invited: false, managers: [], guidance: { instructions: false, voice: false }, starterEmployees: {} };
+/** What the Worker says. Each test may change it before it renders. */
 let overview: EmployeeSurfacesOverview;
+let started: TeamStartStatus;
 beforeEach(() => {
   overview = { days: 7, employees: [], incomplete: false };
-  vi.stubGlobal("fetch", async (path: string) => path === "/api/custom-agents/surfaces" ? Response.json(overview) : Response.json({}, { status: 404 }));
+  started = START;
+  vi.stubGlobal("fetch", vi.fn(async (path: string) =>
+    path === "/api/custom-agents/surfaces" ? Response.json(overview)
+      : path.endsWith("/start") ? Response.json({ start: started })
+        : Response.json({}, { status: 404 })));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const mockRun: RetainedRun = {
-  runId: "run-12345678",
-  sandboxId: "sb-123",
-  generation: 1,
-  task: "Optimize database queries",
-  repoUrl: "https://github.com/shiba/core",
-  baseBranch: "main",
-  status: "completed",
-  createdAt: 1000,
-  updatedAt: 60000,
-  publishPullRequest: true,
-};
-
-describe("DashboardView", () => {
-  it("renders overview heading, breadcrumb, connection state and a new task action", () => {
-    const onNewTask = vi.fn();
-    render(
-      <DashboardView
-        runs={[]}
-        pendingApprovals={[]}
-        storedApprovals={[]}
-        connectionLabel="Connected"
-        connectionTone="ok"
-        runsError={null}
-        onNavigate={vi.fn()}
-        onNewTask={onNewTask}
-        onInspectRun={vi.fn()}
-        scope="workspace"
-      />,
-    );
-
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy();
-    expect(screen.getAllByText("Workspace").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: "Workspace" })).toBeTruthy();
-    expect(screen.getByText("Connected")).toBeTruthy();
-
-    // New task button
-    const newTaskBtn = screen.getByRole("button", { name: "New task" });
-    fireEvent.click(newTaskBtn);
-    expect(onNewTask).toHaveBeenCalledOnce();
-  });
-
-  it("renders stat cards with computed metrics and navigates", () => {
-    const onNavigate = vi.fn();
-    render(
-      <DashboardView
-        runs={[mockRun]}
-        pendingApprovals={[
-          { approvalId: "app-1", messageId: "m1", toolCallId: "tc1", tool: "deploy", input: {} },
-        ]}
-        storedApprovals={[]}
-        connectionLabel="Connected"
-        connectionTone="ok"
-        runsError={null}
-        onNavigate={onNavigate}
-        onNewTask={vi.fn()}
-        onInspectRun={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Total runs")).toBeTruthy();
-    expect(screen.getByText("1 requested a PR")).toBeTruthy();
-    expect(screen.getByText("Pending approvals")).toBeTruthy();
-    expect(screen.getByText("100%")).toBeTruthy();
-
-    fireEvent.click(screen.getByText("Total runs").closest("button")!);
-    expect(onNavigate).toHaveBeenCalledWith("analytics");
-  });
-
-  it("shows launch blocked banner and runs error when present", () => {
-    render(
-      <DashboardView
-        runs={[]}
-        pendingApprovals={[]}
-        storedApprovals={[]}
-        connectionLabel="Error"
-        connectionTone="error"
-        launchBlocked={true}
-        runsError="Failed to fetch runs"
-        onNavigate={vi.fn()}
-        onNewTask={vi.fn()}
-        onInspectRun={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId("launch-blocked-banner")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("Failed to fetch runs");
-    expect(screen.getByRole("button", { name: /Total runs/ }).textContent).toContain("—");
-    expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
-  });
-
-  it("inspects recent run on click", () => {
-    const onInspectRun = vi.fn();
-    render(
-      <DashboardView
-        runs={[mockRun]}
-        pendingApprovals={[]}
-        storedApprovals={[]}
-        connectionLabel="Connected"
-        connectionTone="ok"
-        runsError={null}
-        onNavigate={vi.fn()}
-        onNewTask={vi.fn()}
-        onInspectRun={onInspectRun}
-      />,
-    );
-
-    fireEvent.click(screen.getByText("Optimize database queries").closest("button")!);
-    expect(onInspectRun).toHaveBeenCalledWith("run-12345678");
-  });
-
-  it("shows the workspace employee roster and marks employees with active shared work", () => {
-    render(
-      <DashboardView
-        runs={[{ ...mockRun, status: "running", customAgentId: "employee-2" }]}
-        pendingApprovals={[]}
-        storedApprovals={[]}
-        employees={[
-          { id: "employee-1", name: "Ava", role: "Engineer", emoji: "🛠️" },
-          { id: "employee-2", name: "Mira", role: "Researcher", emoji: "🔎" },
-        ]}
-        sharedTasks={[
-          { id: "task-1", workspaceId: "ws-1", roomId: "room-1", roomTitle: "Team room", title: "Prepare checkout fix", assigneeKind: "agent", assigneeActorId: "agent:employee-1", status: "in-progress", updatedAt: 1000 },
-        ]}
-        workspaceName="Acme operations"
-        scope="workspace"
-        connectionLabel="Connected"
-        connectionTone="ok"
-        runsError={null}
-        onNavigate={vi.fn()}
-        onNewTask={vi.fn()}
-        onInspectRun={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole("heading", { name: "Acme operations" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Your AI employees" })).toBeTruthy();
-    expect(screen.getByText("2 employees · 1 working now")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ava Engineer 1 working/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Mira Researcher$/ })).toBeTruthy();
-    const summary = screen.getByRole("region", { name: "Run summary" });
-    expect(within(summary).queryByText("Total runs")).toBeNull();
-    expect(within(summary).queryByText("Active sandboxes")).toBeNull();
-    expect(within(summary).queryByText("Success rate")).toBeNull();
-    expect(within(summary).getByRole("button", { name: /Shared tasks.*1 active in this workspace/ })).toBeTruthy();
-    expect(within(summary).getByRole("button", { name: /Slack threads/ })).toBeTruthy();
-    expect(within(summary).getByRole("button", { name: /Completion rate.*No finished shared tasks yet/ })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Work is in motion" })).toBeTruthy();
-    expect(screen.getByText("1 shared task is queued or in progress. Open Work to follow progress and next steps.")).toBeTruthy();
-    expect(screen.queryByText(/run is running or pending/)).toBeNull();
-  });
-
-  it("keeps workspace actions in workspace scope and opens the selected shared task", () => {
-    const onOpenSharedTask = vi.fn();
-    render(
-      <DashboardView
-        runs={[]}
-        pendingApprovals={[{ approvalId: "personal-1", messageId: "m1", toolCallId: "tc1", tool: "personal-deploy", input: {} }]}
-        storedApprovals={[]}
-        employees={[{ id: "employee-1", name: "Ava", role: "Engineer", emoji: "🛠️" }]}
-        sharedTasks={[
-          {
-            id: "task-1",
-            workspaceId: "ws-1",
-            roomId: "room-1",
-            roomTitle: "Team room",
-            title: "Prepare checkout fix",
-            assigneeKind: "agent",
-            assigneeActorId: "agent:employee-1",
-            status: "in-progress",
-            updatedAt: 1000,
-          },
-        ]}
-        workspaceId="ws-1"
-        workspaceName="Acme operations"
-        scope="workspace"
-        connectionLabel="Connected"
-        connectionTone="ok"
-        runsError={null}
-        onNavigate={vi.fn()}
-        onNewTask={vi.fn()}
-        onInspectRun={vi.fn()}
-        onOpenSharedTask={onOpenSharedTask}
-      />,
-    );
-
-    expect(screen.getByRole("heading", { name: "Shared work queue" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Your AI employees" })).toBeTruthy();
-    expect(screen.queryByText("Recent activity")).toBeNull();
-    expect(screen.queryByText("MCP principals")).toBeNull();
-    expect(screen.getByText("Manage people")).toBeTruthy();
-    expect(screen.queryByText("personal-deploy")).toBeNull();
-    expect(screen.getByRole("button", { name: /Pending approvals.*0.*all caught up/ })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Needs your review" })).toBeNull();
-    expect(screen.getByText("1 working")).toBeTruthy();
-    fireEvent.click(screen.getByText("Prepare checkout fix").closest("button")!);
-    expect(onOpenSharedTask).toHaveBeenCalledWith(expect.objectContaining({ id: "task-1", roomId: "room-1" }));
-  });
+const items = (input: Partial<NeedsYouInput>) => buildNeedsYouItems({
+  actorId: "human:owner@example.test", toolApprovals: [], toolDecisions: {}, storedApprovals: [], storedDecisions: {}, tasks: [],
+  sources: { requests: [], questions: [], problems: [] }, ...input,
 });
+const task = (id: string, extra: Partial<TeamWorkItem> = {}): TeamWorkItem => ({
+  id, workspaceId: WORKSPACE, roomId: "room-1", roomTitle: "Launch", title: `Task ${id}`, assigneeKind: "agent", assigneeName: "Rex",
+  status: "needs-approval", approvalRequired: true, viewerCanApprove: true, updatedAt: Number(id), ...extra,
+});
+const PEOPLE = [{ id: "a", name: "Rex", role: "Researcher" }, { id: "b", name: "Mia", role: "Writer" }];
+const setupSteps = { workspaceId: WORKSPACE, workspaceName: "Acme", actorId: "owner@example.test", viewerRole: "owner" as const, onOpenAiSettings: vi.fn(), onOpenJob: vi.fn(), onOpenApps: vi.fn(), onHireEmployee: vi.fn(), onOpenInvitations: vi.fn(), onOpenGroupChats: vi.fn(), onEmployeesAdded: vi.fn(), onChatWithEmployee: vi.fn() };
 
-describe("Dashboard overview hierarchy", () => {
-  const props = {
-    runs: [],
-    pendingApprovals: [],
-    storedApprovals: [],
-    connectionLabel: "Connected",
-    connectionTone: "ok" as const,
-    runsError: null,
-    onNavigate: vi.fn(),
-    onNewTask: vi.fn(),
-    onInspectRun: vi.fn(),
-  };
+function show(props: Partial<DashboardViewProps> = {}) {
+  const handlers = { onNavigate: vi.fn(), onOpenEmployee: vi.fn(), onChatWithEmployee: vi.fn(), onAskEmployee: vi.fn(), onStartJob: vi.fn(), onHireEmployee: vi.fn() };
+  const needs = { onRefresh: vi.fn(), onOpenProblem: vi.fn(), onOpenTask: vi.fn(), onOpenRun: vi.fn(), approvals: { decisions: {}, onDecide: vi.fn(), stored: { decisions: {}, conflicts: {}, receipts: {}, decide: vi.fn() }, decided: [] } };
+  render(<DashboardView needsYou={{ items: [], actions: needs }} employees={PEOPLE} {...handlers} {...props} {...(props.needsYou ? { needsYou: { ...props.needsYou, actions: { ...needs, ...props.needsYou.actions } } } : {})} />);
+  return { ...handlers, needs };
+}
+const needsYou = (input: Partial<NeedsYouInput>, failed = false) => ({ items: items(input), failed, actions: {} as DashboardViewProps["needsYou"]["actions"] });
+const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "What do you need done?" });
+const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Open the chat with this message" });
+const isMain = (button: HTMLElement) => button.className.includes("bg-(--primary)");
 
-  it("puts the approval review ahead of setup and keeps exact inline decisions available", () => {
-    const onNavigate = vi.fn();
-    render(
-      <DashboardView
-        {...props}
-        onNavigate={onNavigate}
-        launchBlocked
-        pendingApprovals={[
-          { approvalId: "a", messageId: "m", toolCallId: "tc", tool: "deploy", input: {} },
-        ]}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: "Your review comes first" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Review approvals" }));
-    expect(onNavigate).toHaveBeenCalledWith("approvals");
-    expect(screen.getByRole("button", { name: /^Approve$/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Reject$/ })).toBeTruthy();
-  });
-
-  it("directs a blocked empty workspace to setup and never fabricates a success rate", () => {
-    const onNavigate = vi.fn();
-    render(<DashboardView {...props} launchBlocked onNavigate={onNavigate} />);
-    expect(screen.getByRole("heading", { name: "Connect a provider to get started" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Success rate/ }).textContent).toContain("—");
-    expect(screen.queryByText("100%")).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Open providers" })[0] as HTMLButtonElement,
-    );
-    expect(onNavigate).toHaveBeenCalledWith("providers");
-  });
-
-  it("keeps workspace shortcuts connected to their owning routes", () => {
-    const onNavigate = vi.fn();
-    render(<DashboardView {...props} onNavigate={onNavigate} />);
-    for (const [label, route] of [
-      ["Connect your tools", "integrations"],
-      ["Add useful context", "memory"],
-      ["Meet your agents", "custom-agents"],
-    ] as const) {
-      fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
-      expect(onNavigate).toHaveBeenLastCalledWith(route);
+describe("Home", () => {
+  it("has one title, a greeting from the clock of the device", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (const [hour, words] of [[4, "Good evening"], [5, "Good morning"], [12, "Good afternoon"], [18, "Good evening"]] as const) {
+      vi.setSystemTime(new Date(2026, 11, 22, hour));
+      show();
+      expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual([words]);
+      cleanup();
     }
   });
 
-  it("sorts recent activity by the latest update and limits it to six runs", () => {
-    const onInspectRun = vi.fn();
-    const runs = Array.from({ length: 8 }, (_, index) => ({
-      ...mockRun,
-      runId: `run-${index}`,
-      task: `Task ${index}`,
-      updatedAt: 1000 + index,
-    }));
-    render(<DashboardView {...props} runs={runs} onInspectRun={onInspectRun} />);
-    expect(screen.queryByText("Task 0")).toBeNull();
-    expect(screen.queryByText("Task 1")).toBeNull();
-    expect(screen.getByText("6 shown")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Task 7/ }));
-    expect(onInspectRun).toHaveBeenCalledWith("run-7");
+  it("shows no block for something that is empty", () => {
+    show();
+    expect(screen.queryByRole("heading", { name: "Needs you" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/%|—/)).toBeNull();
   });
 
-  it("shows the shared employee work queue and opens the owning employee", () => {
-    const onOpenEmployee = vi.fn();
-    const onOpenSharedTask = vi.fn();
-    const task = {
-      id: "task-1", workspaceId: "ws-1", roomId: "room-1", roomTitle: "Launch room",
-      title: "Prepare launch brief", assigneeKind: "agent" as const, assigneeActorId: "agent:emp-1",
-      assigneeName: "Rex", status: "in-progress" as const, updatedAt: 2000,
-    };
-    render(
-      <DashboardView
-        {...props}
-        scope="workspace"
-        workspaceId="ws-1"
-        workspaceName="Acme"
-        employees={[{ id: "emp-1", name: "Rex", role: "Researcher" }]}
-        sharedTasks={[task]}
-        onOpenEmployee={onOpenEmployee}
-        onOpenSharedTask={onOpenSharedTask}
-      />,
-    );
-    expect(screen.getByRole("heading", { name: "Shared work queue" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Your AI employees" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Prepare launch brief/ }));
-    expect(onOpenSharedTask).toHaveBeenCalledWith(task);
-    fireEvent.click(screen.getByRole("button", { name: /Rex Researcher/ }));
-    expect(onOpenEmployee).toHaveBeenCalledWith("emp-1");
+  it("decides a personal approval on the card and counts the rest", () => {
+    const { needs, onNavigate } = show({ needsYou: needsYou({
+      toolApprovals: [{ approvalId: "t", messageId: "m", toolCallId: "c", tool: "deploy", input: {} }],
+      sources: { requests: [], questions: [], problems: ["1", "2", "3", "4"].map((id) => ({ id, kind: "orphaned-run", target: { surface: "work", runId: id }, severity: "critical", state: "no-progress", title: `Problem ${id}`, detail: "", createdAt: Number(id), updatedAt: Number(id) })) },
+    }) });
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(needs.approvals.onDecide).toHaveBeenCalledWith("t", false);
+    expect(screen.getAllByText(/^Problem \d$/).map((title) => title.textContent)).toEqual(["Problem 4", "Problem 3"]);
+    fireEvent.click(screen.getByRole("button", { name: "2 more in Needs you" }));
+    expect(onNavigate).toHaveBeenCalledWith("operations");
   });
 
-  it("counts the team's Slack threads, and leaves out a suggestion when nothing waits", async () => {
-    overview.employees = [{ employeeId: "emp-1", access: "chat", lastAnswerAt: Date.now(), recentThreads: 4, places: [{ surface: "slack", kind: "app", workspaceName: "Acme", channelName: null, problem: null }] }];
-    render(<DashboardView {...props} scope="workspace" workspaceId="ws-1" employees={[{ id: "emp-1", name: "Rex", role: "Researcher" }]} />);
-    expect(await screen.findByRole("button", { name: /Slack threads.*4.*last 7 days/ })).toBeTruthy();
-    expect(screen.getByText("1 employee · 1 in Slack")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Make room for your next idea" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Meet your agents/ })).toBeNull();
+  it("offers no approve for a team task before its content is open", () => {
+    const review = task("2", { approvalRequired: false, viewerCanApprove: false, status: "in-review", reviewerId: "human:owner@example.test" });
+    const { needs } = show({ workspaceId: WORKSPACE, needsYou: needsYou({ tasks: [task("1"), review] }) });
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Review: Task 1" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Open task: Task 2" }));
+    expect(needs.onOpenTask).toHaveBeenCalledWith(review);
+  });
+
+  it("does not stay silent when the requests cannot be read", () => {
+    const { onNavigate } = show({ needsYou: needsYou({}, true) });
+    expect(screen.getByRole("status").textContent).toBe("Some requests did not load.");
+    fireEvent.click(screen.getByRole("button", { name: "Open Needs you" }));
+    expect(onNavigate).toHaveBeenCalledWith("operations");
+  });
+
+  it("opens the chat of the chosen employee with the text, and remembers the employee", async () => {
+    const { onAskEmployee } = show({ workspaceId: WORKSPACE });
+    expect(send().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "To: Rex. Choose an AI employee" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Mia" }));
+    fireEvent.change(box(), { target: { value: "  Write a reply " } });
+    fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    expect(onAskEmployee).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(onAskEmployee).toHaveBeenCalledWith("b", "Write a reply"));
+    cleanup();
+    show({ workspaceId: WORKSPACE });
+    expect(screen.getByRole("button", { name: /^To: Mia/ })).toBeTruthy();
+    cleanup();
+    show();
+    expect(screen.getByRole("button", { name: /^To: Rex/ })).toBeTruthy();
+  });
+
+  it("opens one chat for a double press", async () => {
+    let done = () => {};
+    const onAskEmployee = vi.fn(() => new Promise<void>((resolve) => { done = resolve; }));
+    show({ onAskEmployee });
+    fireEvent.change(box(), { target: { value: "Go" } });
+    fireEvent.click(send());
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onAskEmployee).toHaveBeenCalledOnce();
+    await act(async () => done());
+    // The chat did not open: the text is still here to try again.
+    expect(box().value).toBe("Go");
+    expect(send().disabled).toBe(false);
+  });
+
+  it("asks for a hire when there is no employee, and tells a member who can hire", () => {
+    const { onHireEmployee } = show({ employees: [] });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "AI employees" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hire an employee" }));
+    expect(onHireEmployee).toHaveBeenCalledOnce();
+    cleanup();
+    show({ employees: [], onHireEmployee: undefined });
+    expect(screen.getByText(/Ask an owner or admin of this workspace to hire one/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Hire/ })).toBeNull();
+  });
+
+  it("writes only to employees that this person may chat with", async () => {
+    overview.employees = [{ employeeId: "a", access: "view", places: [], lastAnswerAt: null, recentThreads: 0 }];
+    show({ workspaceId: WORKSPACE });
+    expect(await screen.findByRole("button", { name: /^To: Mia/ })).toBeTruthy();
+    cleanup();
+    show({ workspaceId: WORKSPACE, employees: PEOPLE.slice(0, 1) });
+    expect(await screen.findByText(/not chat with them/)).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("opens a ready-made job, the first jobs of the business first", async () => {
+    const chips = () => within(screen.getByRole("region", { name: "Ready-made jobs" })).getAllByRole("button").map((chip) => chip.textContent);
+    const { onStartJob } = show();
+    expect(chips()).toEqual(["Follow up after a call", "Ask a spreadsheet", "Write a post", "Read ad results"]);
+    fireEvent.click(screen.getByRole("button", { name: "Ask a spreadsheet" }));
+    expect(onStartJob).toHaveBeenCalledWith("data_question");
+    cleanup();
+    started = { ...START, aiReady: true, business: { type: "local-business", website: "", firstWork: "content_draft" } };
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    await screen.findByRole("heading", { name: "Set up Acme" });
+    expect(chips()).toEqual(["Write a post", "Improve a web page", "Ask a spreadsheet", "Follow up after a call"]);
+    // The business stays known after the card is hidden.
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(chips()?.[0]).toBe("Write a post");
+  });
+
+  it("has one main button: the open setup step, or the message box once it has text", async () => {
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    expect(isMain(send())).toBe(true);
+    const step = await screen.findByRole("button", { name: "Connect a key" });
+    expect([isMain(step), isMain(send())]).toEqual([true, false]);
+    fireEvent.change(box(), { target: { value: "Hello" } });
+    expect([isMain(step), isMain(send())]).toEqual([false, true]);
+    fireEvent.change(box(), { target: { value: "" } });
+    expect([isMain(step), isMain(send())]).toEqual([true, false]);
+  });
+
+  it("hides the starters while the setup asks for the first job", async () => {
+    started = { ...START, aiReady: true };
+    show({ workspaceId: WORKSPACE, teamStart: setupSteps });
+    fireEvent.click(await screen.findByRole("button", { name: "Write posts and newsletters" }));
+    expect(screen.getByRole("region", { name: "Ready-made jobs" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.queryByRole("region", { name: "Ready-made jobs" })).toBeNull();
+  });
+
+  it("says that the personal connection fails, or that no provider is connected", () => {
+    const { onNavigate } = show({ launchBlocked: true });
+    fireEvent.click(screen.getByRole("button", { name: "Connect a provider" }));
+    expect(onNavigate).toHaveBeenCalledWith("providers");
+    cleanup();
+    show({ connectionError: "Connection error: offline", launchBlocked: true });
+    expect(screen.getByRole("status").textContent).toBe("Connection error: offline");
   });
 });

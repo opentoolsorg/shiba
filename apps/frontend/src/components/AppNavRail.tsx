@@ -152,7 +152,7 @@ const AREA_ICONS: Record<AppArea, typeof Bot> = {
 const MENU_EMPLOYEE_LIMIT = 8;
 
 /** The state shown under an employee's name. Quiet and unknown say nothing, so the menu never claims an employee is ready. */
-function menuStatusWord(status: EmployeeStatus | undefined): string | null {
+export function menuStatusWord(status: EmployeeStatus | undefined): string | null {
   if (status?.kind === "needs-you") return "Needs you";
   if (status?.kind === "working") return "Working";
   return null;

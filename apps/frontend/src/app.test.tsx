@@ -3138,7 +3138,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await screen.findByRole("heading", { level: 1, name: "Design team" });
+    await screen.findByRole("heading", { level: 1, name: /^Good / });
     expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
     // The address follows in an effect after the heading is on screen.
     await waitFor(() => expect(window.location.pathname).toBe("/home/"));

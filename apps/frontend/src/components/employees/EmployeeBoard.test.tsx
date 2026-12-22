@@ -2,66 +2,66 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { EmployeeSurfacePlace, EmployeeSurfaceSummary } from "@shiba/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EmployeeStatus } from "../../agent-status";
 import { EmployeeBoard, type EmployeeBoardProps } from "./EmployeeBoard";
 
 afterEach(cleanup);
 
-const row = (id: string, name: string, work: Partial<EmployeeBoardProps["rows"][number]> = {}) =>
-  ({ employee: { id, name, role: "Support" }, open: 0, needsViewer: 0, working: 0, ...work });
+const mia = { id: "a", name: "Mia", role: "Support" };
+const leo = { id: "b", name: "Leo", role: "Support" };
 const app: EmployeeSurfacePlace = { surface: "slack", kind: "app", workspaceName: "Acme", channelName: null, problem: null };
 const surface = (employeeId: string, patch: Partial<EmployeeSurfaceSummary> = {}): EmployeeSurfaceSummary =>
   ({ employeeId, access: "chat", places: [], lastAnswerAt: null, recentThreads: 0, ...patch });
 
-function show(props: Partial<EmployeeBoardProps>, employees?: EmployeeSurfaceSummary[]) {
-  const actions = { onOpen: vi.fn(), onOpenRoster: vi.fn(), onChat: vi.fn(), onOpenSlack: vi.fn(), refresh: vi.fn() };
-  render(<EmployeeBoard rows={[]} {...actions} surfaces={{ data: employees ? { days: 7, incomplete: false, employees } : null, failed: false, refresh: actions.refresh }} {...props} />);
+function show(props: Partial<EmployeeBoardProps>, places?: EmployeeSurfaceSummary[]) {
+  const actions = { onOpen: vi.fn(), onOpenRoster: vi.fn(), onChat: vi.fn(), onOpenSlack: vi.fn(), onHire: vi.fn(), refresh: vi.fn() };
+  const { refresh, ...handlers } = actions;
+  render(<EmployeeBoard employees={[]} {...handlers} surfaces={{ data: places ? { days: 7, incomplete: false, employees: places } : null, failed: false, refresh }} {...props} />);
   return actions;
 }
-const card = (name: string) => within(screen.getByText(name).closest("li")!);
+const row = (name: string) => within(screen.getAllByRole("listitem").find((item) => item.textContent?.startsWith(name))!);
 
 describe("EmployeeBoard", () => {
-  it("shows a member where each employee works, and no setup", () => {
-    const actions = show({ rows: [row("a", "Mia"), row("b", "Leo")] }, [
-      surface("a", { places: [app, { ...app, kind: "channel", channelName: "#support" }], lastAnswerAt: Date.now() - 120_000, recentThreads: 3 }), surface("b"),
+  it("shows the job and the newest work of each employee, or where it works in Slack", () => {
+    const status: Record<string, EmployeeStatus> = { a: { kind: "needs-you", count: 1 }, b: { kind: "quiet", lastActiveAt: 1 } };
+    const actions = show({ employees: [mia, leo], statusFor: ({ id }) => status[id]!, latestWorkFor: (id) => id === "a" ? "Refund reply" : null }, [
+      surface("a", { places: [app] }), surface("b", { places: [app, { ...app, kind: "channel", channelName: "#support" }] }),
     ]);
-    expect(card("Mia").getByText("Works in Slack: its own app in Acme, #support")).toBeTruthy();
-    expect(card("Mia").getByText("Slack · Acme +1")).toBeTruthy();
-    expect(card("Mia").getByText("Last answer 2m ago · 3 threads in 7 days")).toBeTruthy();
-    expect(card("Leo").queryByText(/Slack/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Put in Slack|Check Slack/ })).toBeNull();
+    fireEvent.click(row("Mia").getByRole("button", { name: "Mia · Support Needs you · Refund reply" }));
+    expect(actions.onOpen).toHaveBeenCalledWith("a");
+    expect(row("Leo").getByText("Works in Slack: its own app in Acme, #support")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Chat with Leo" }));
     expect(actions.onChat).toHaveBeenCalledWith("b");
-    fireEvent.click(screen.getByRole("button", { name: /Mia Support/ }));
-    expect(actions.onOpen).toHaveBeenCalledWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "Hire" }));
+    expect(actions.onHire).toHaveBeenCalledOnce();
   });
 
-  it("gives a manager the setup and puts a problem first", () => {
-    const actions = show({ rows: [row("a", "Mia", { working: 1 }), row("b", "Leo")] }, [
-      surface("a", { access: "manage" }), surface("b", { access: "manage", places: [{ ...app, problem: "Slack did not answer." }] }),
+  it("puts a Slack problem first, with the way to check it", () => {
+    const actions = show({ employees: [mia, leo], statusFor: ({ id }) => id === "a" ? { kind: "working", count: 1 } : { kind: "loading" } }, [
+      surface("a"), surface("b", { access: "manage", places: [{ ...app, problem: "Slack did not answer." }] }),
     ]);
-    expect(screen.getAllByRole("listitem").map((item) => within(item).getByText(/^(Mia|Leo)$/).textContent)).toEqual(["Leo", "Mia"]);
-    expect(card("Leo").getByText("Slack did not answer.", { exact: false }).textContent).toContain("Problem in Slack: ");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent?.slice(0, 3))).toEqual(["Leo", "Mia"]);
+    expect(row("Leo").getByText(/Problem in Slack: Slack did not answer\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Check Slack for Leo" }));
-    fireEvent.click(screen.getByRole("button", { name: "Put in Slack: Mia" }));
-    expect(actions.onOpenSlack.mock.calls).toEqual([["b"], ["a"]]);
+    expect(actions.onOpenSlack).toHaveBeenCalledWith("b");
+    expect(row("Mia").getByText("Working")).toBeTruthy();
   });
 
-  it("offers no chat to a person who may only view the employee", () => {
-    show({ rows: [row("a", "Mia")] }, [surface("a", { access: "view" })]);
-    expect(screen.queryByRole("button", { name: /Chat/ })).toBeNull();
+  it("offers no chat and no hire to a person who may not", () => {
+    show({ employees: [mia], onHire: undefined }, [surface("a", { access: "view" })]);
+    expect(screen.queryByRole("button", { name: /Chat|Hire/ })).toBeNull();
   });
 
   it("keeps the employees when Slack cannot be checked", () => {
     const refresh = vi.fn();
-    show({ rows: [row("a", "Mia")], surfaces: { data: null, failed: true, refresh } });
+    show({ employees: [mia], surfaces: { data: null, failed: true, refresh } });
     expect(screen.getByRole("status").textContent).toContain("could not check Slack");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Chat with Mia" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Put in Slack/ })).toBeNull();
   });
 
-  it("has a loading, a failed and an empty state", () => {
+  it("has a loading and a failed state, and shows nothing without employees", () => {
     show({ loading: true });
     expect(screen.getByRole("status", { name: "Loading employees" })).toBeTruthy();
     cleanup();
@@ -71,18 +71,14 @@ describe("EmployeeBoard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledOnce();
     cleanup();
-    const { onOpenRoster } = show({});
-    fireEvent.click(screen.getByRole("button", { name: "Create employee" }));
-    expect(onOpenRoster).toHaveBeenCalledOnce();
-    cleanup();
-    show({ canCreate: false });
-    expect(screen.getByText("An owner or admin of this workspace can create one.")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    show({});
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
-  it("shows six employees and leads to the rest", () => {
-    show({ rows: Array.from({ length: 8 }, (_, index) => row(`e${index}`, `Employee ${index}`)) }, []);
-    expect(screen.getAllByRole("listitem")).toHaveLength(6);
-    expect(screen.getByRole("button", { name: "See all 8" })).toBeTruthy();
+  it("shows eight employees and leads to the rest", () => {
+    const { onOpenRoster } = show({ employees: Array.from({ length: 9 }, (_, index) => ({ id: `e${index}`, name: `Employee ${index}`, role: "Support" })) }, []);
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: "See all 9" }));
+    expect(onOpenRoster).toHaveBeenCalledOnce();
   });
 });

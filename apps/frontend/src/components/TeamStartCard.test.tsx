@@ -9,7 +9,7 @@ const DONE: TeamStartStatus = { ...EMPTY, aiReady: true, firstResult: true, appC
 
 function open(start: TeamStartStatus | null, props: Partial<TeamStartCardProps> = {}) {
   vi.stubGlobal("fetch", vi.fn(async () => start ? Response.json({ start }) : new Response(null, { status: 500 })));
-  const actions = { onOpenAiSettings: vi.fn(), onOpenJob: vi.fn(), onOpenApps: vi.fn(), onOpenEmployees: vi.fn(), onOpenInvitations: vi.fn(), onOpenGroupChats: vi.fn(), onEmployeesAdded: vi.fn(), onChatWithEmployee: vi.fn() };
+  const actions = { onOpenAiSettings: vi.fn(), onOpenJob: vi.fn(), onOpenApps: vi.fn(), onHireEmployee: vi.fn(), onOpenInvitations: vi.fn(), onOpenGroupChats: vi.fn(), onEmployeesAdded: vi.fn(), onChatWithEmployee: vi.fn() };
   render(<TeamStartCard workspaceId={`ws_${"a".repeat(24)}`} workspaceName="Acme" actorId="ana@example.com" viewerRole="owner" {...actions} {...props} />);
   return actions;
 }
@@ -17,17 +17,23 @@ const press = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe("the first steps of a workspace", () => {
-  it("asks an owner one question, waits for the key, then opens the chosen job", async () => {
+  it("opens one step at a time: the key, then the question, then the chosen job", async () => {
     const waiting = open(EMPTY);
     await screen.findByRole("heading", { name: "Set up Acme" });
     screen.getByText("0 of 5 steps done");
-    press("Write posts and newsletters");
-    screen.getByText("Give a short brief. Get a draft in your voice.");
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
-    // Without a key each job is refused, so the page offers the key and not the job.
-    expect(screen.queryByRole("button", { name: "Start the job" })).toBeNull();
+    // Only the next step has its text and its button.
+    expect(screen.queryByText("What should Shiba do first?")).toBeNull();
+    expect(screen.queryByText(/^Start with/)).toBeNull();
     press("Connect a key");
     expect(waiting.onOpenAiSettings).toHaveBeenCalledOnce();
+    // A person can open a later step first.
+    press("Get your first result");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Set up Acme" }));
+    expect(screen.queryByRole("button", { name: "Connect a key" })).toBeNull();
+    press("Write posts and newsletters");
+    screen.getByText("Give a short brief. Get a draft in your voice. Connect the AI key first.");
+    // Without a key each job is refused, so the page does not offer the job.
+    expect(screen.queryByRole("button", { name: "Start the job" })).toBeNull();
     cleanup();
 
     // The answer stays for the next visit.
@@ -43,8 +49,9 @@ describe("the first steps of a workspace", () => {
   it("offers a new employee when the workspace has none", async () => {
     const actions = open({ ...EMPTY, aiReady: true }, { onChatWithEmployee: undefined });
     await screen.findByText("Test an AI employee");
-    press("Add an employee");
-    expect(actions.onOpenEmployees).toHaveBeenCalledOnce();
+    press("Test an AI employee");
+    press("Hire an employee");
+    expect(actions.onHireEmployee).toHaveBeenCalledOnce();
   });
 
   it("goes away when each step is done, when a person hides it, and when the read fails", async () => {
@@ -107,9 +114,10 @@ describe("the first steps of a workspace", () => {
       }],
     ]);
     expect(actions.onEmployeesAdded).toHaveBeenCalledOnce();
-    screen.getByText("Start with Slack or Google Drive.");
     press("Start the job");
     expect(actions.onOpenJob).toHaveBeenCalledWith("ad_report");
+    press("Connect one app");
+    screen.getByText("Start with Slack or Google Drive.");
   });
 
   it("keeps the text of a person through Back, a corrected address and a page that cannot be read", async () => {
@@ -165,7 +173,9 @@ describe("the first steps of a workspace", () => {
     screen.getByText("0 of 6 steps done");
     cleanup();
     open(NEW);
-    await screen.findByText("Tell Shiba about your business");
+    // "Not now" leaves the question as a line, and the next step is open.
+    await screen.findByRole("button", { name: "Connect a key" });
+    press("Tell Shiba about your business");
     press("Start");
     screen.getByText("What kind of business is it?");
     cleanup();

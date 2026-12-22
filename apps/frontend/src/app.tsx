@@ -61,7 +61,6 @@ import { AppNavRail, type AppNavView } from "./components/AppNavRail";
 import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AccessRequestsCard } from "./components/AccessRequestsCard";
-import { TeamStartCard } from "./components/TeamStartCard";
 import { AuthScreen, SessionPending, SessionProblem } from "./components/AuthScreen";
 import type { AutomationRecord } from "./components/AutomationsView";
 import type { BotRunsScope } from "./components/bot/BotPanel";
@@ -205,6 +204,7 @@ import {
 } from "./composer-submission";
 import { PERSONAL_APPROVAL_SCOPE, useApprovalsState } from "./state/approvals";
 import { type ComposerDraft, useComposerDraft } from "./state/composer-draft";
+import type { NeedsYouActions } from "./components/NeedsYouEntry";
 import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs-you";
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
@@ -4057,11 +4057,12 @@ export function App(): React.JSX.Element {
   const threadHasWork = chat.messages.length > 0 || reviewThreadId !== null;
   const pendingApprovalCount = pendingApprovals.length + visibleStoredApprovals.length;
   const needsYouShown = mainView === "operations" || mainView === "approvals";
+  const homeShown = mainView === "dashboard" || mainView === "home";
   const needsYouSources = useNeedsYouSources(
     signedIn && workspaceAuthorityReady && !teamDirectory.error && (Boolean(teamWorkspaceId) || privateDataEnabled),
     teamWorkspaceId,
     orchestratorName,
-    needsYouShown,
+    needsYouShown || homeShown,
   );
   const { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems } = needsYouSources;
   const needsYouItems = useMemo(
@@ -4559,9 +4560,9 @@ export function App(): React.JSX.Element {
   /** Opens an employee's chat with `text` in the message box. The person reads it and presses Send. */
   const askEmployee = (employeeId: string, text: string) => {
     const employee = customAgentRecords.find((record) => record.id === employeeId);
-    if (!employee) return;
+    if (!employee) return Promise.resolve();
     if (teamWorkspaceId) leaveRuntimeDraft(teamWorkspaceId, employeeId, text);
-    void handleStartAgentThread(employee).then((sessionId) => {
+    return handleStartAgentThread(employee).then((sessionId) => {
       if (sessionId) setTask(text);
     }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
   };
@@ -5197,6 +5198,10 @@ export function App(): React.JSX.Element {
     !(mainView === "memory" && memoryView === "brain");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
+  const openStartJob = (kind: AgentJobKind) => {
+    setStartJobKind(kind);
+    openView("jobs");
+  };
   const hireEmployee = () => {
     // The page editor owns the address while it is open: it has to settle any
     // unsaved draft before the roster can show the hire form.
@@ -5206,6 +5211,57 @@ export function App(): React.JSX.Element {
     }
     openView("custom-agents");
     setHireRequested(true);
+  };
+  /** Needs you and Home show the same entries with the same actions. */
+  const needsYouFailed = [
+    ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
+    ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
+    ...needsYouSources.failed,
+  ];
+  const needsYouActions: NeedsYouActions = {
+    onRefresh: () => {
+      needsYouSources.reload();
+      if (teamWorkspaceId) sharedWork.reload();
+      else refreshRuns();
+    },
+    workspaceId: teamWorkspaceId || undefined,
+    workspaceName: teamWorkspace?.name,
+    actorEmail: orchestratorName,
+    employeeName: (id) => customAgentRecords.find((record) => record.id === id)?.config.name,
+    onOpenProblem: (problem) => {
+      const { surface, automationId, runId, sessionId, roomId, handoffId } = problem.target;
+      if (surface === "automations") {
+        setSelectedAutomationId(automationId ?? null);
+        openView("automations");
+      } else if (surface === "work" && runId) openNeedsYouRun(runId, sessionId);
+      else if (surface === "threads" && roomId && handoffId) openRoomTask(roomId, handoffId);
+      else openView("activity");
+    },
+    onOpenTask: (item) => {
+      if (item.roomId) {
+        openRoomTask(item.roomId, item.id);
+        return;
+      }
+      applyWorkSelection({ view: "list", task: item.id, tab: "steps" }, "push");
+      setMainView("work");
+    },
+    onOpenRun: (runId) => openNeedsYouRun(runId),
+    onOpenToolPolicy: () => openView("employee-tools"),
+    approvals: teamWorkspaceId ? null : {
+      decisions,
+      onDecide: decideApproval,
+      stored: storedApprovalDecisions,
+      decided: decidedStoredApprovals,
+      orchestratorName,
+      reviewAfterPublishById,
+      onOpenInWork: (approval) => inspectWork(approval.approvalId, "approval", "approval"),
+      onInspectRunDiff: (runId) => {
+        applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
+        setMainView("work");
+      },
+      onOpenRunEvidence: (runId) => inspectWork(runId, "run", "steps"),
+      liveHarness: true,
+    },
   };
   // The page's own list, beside the menu. Pages that have none use the full width.
   let destinationPanel: React.ReactNode = null;
@@ -5922,55 +5978,9 @@ export function App(): React.JSX.Element {
                 items={needsYouItems}
                 // A team-only member has no personal data to wait for.
                 loading={(Boolean(teamWorkspaceId) || !restrictedTeamMember) && (needsYouSources.loading || (teamWorkspaceId ? sharedWork.loading : !storedApprovalsSettled))}
-                failed={[
-                  ...(!teamWorkspaceId && storedApprovalsError !== null ? ["approvals"] : []),
-                  ...(teamWorkspaceId && sharedWork.error ? ["approvals", "tasks"] : []),
-                  ...needsYouSources.failed,
-                ]}
+                failed={needsYouFailed}
                 truncated={needsYouSources.truncated || Boolean(teamWorkspaceId && sharedWork.truncated)}
-                onRefresh={() => {
-                  needsYouSources.reload();
-                  if (teamWorkspaceId) sharedWork.reload();
-                  else refreshRuns();
-                }}
-                workspaceId={teamWorkspaceId || undefined}
-                workspaceName={teamWorkspace?.name}
-                actorEmail={orchestratorName}
-                employeeName={(id) => customAgentRecords.find((record) => record.id === id)?.config.name}
-                onOpenProblem={(problem) => {
-                  const { surface, automationId, runId, sessionId, roomId, handoffId } = problem.target;
-                  if (surface === "automations") {
-                    setSelectedAutomationId(automationId ?? null);
-                    openView("automations");
-                  } else if (surface === "work" && runId) openNeedsYouRun(runId, sessionId);
-                  else if (surface === "threads" && roomId && handoffId) openRoomTask(roomId, handoffId);
-                  else openView("activity");
-                }}
-                onOpenTask={(item) => {
-                  if (item.roomId) {
-                    openRoomTask(item.roomId, item.id);
-                    return;
-                  }
-                  applyWorkSelection({ view: "list", task: item.id, tab: "steps" }, "push");
-                  setMainView("work");
-                }}
-                onOpenRun={(runId) => openNeedsYouRun(runId)}
-                onOpenToolPolicy={() => openView("employee-tools")}
-                approvals={teamWorkspaceId ? null : {
-                  decisions,
-                  onDecide: decideApproval,
-                  stored: storedApprovalDecisions,
-                  decided: decidedStoredApprovals,
-                  orchestratorName,
-                  reviewAfterPublishById,
-                  onOpenInWork: (approval) => inspectWork(approval.approvalId, "approval", "approval"),
-                  onInspectRunDiff: (runId) => {
-                    applyWorkSelection({ view: "board", task: runId, taskKind: "run", tab: "diff" }, "push");
-                    setMainView("work");
-                  },
-                  onOpenRunEvidence: (runId) => inspectWork(runId, "run", "steps"),
-                  liveHarness: true,
-                }}
+                {...needsYouActions}
               />
             ) : mainView === "inbox" ? null : mainView === "work" ? (
               <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
@@ -6274,62 +6284,37 @@ export function App(): React.JSX.Element {
                   agentsOpen={!sessionsCollapsed}
                 />
               </div>
-            ) : mainView === "dashboard" || mainView === "home" ? (
+            ) : homeShown ? (
               <DashboardView
-                start={teamWorkspace && orchestratorName ? (
-                  <TeamStartCard
-                    key={`${teamWorkspace.workspaceId}:${orchestratorName}`}
-                    workspaceId={teamWorkspace.workspaceId}
-                    workspaceName={teamWorkspace.name}
-                    actorId={orchestratorName.trim().toLowerCase()}
-                    viewerRole={teamWorkspace.membership.role}
-                    onOpenAiSettings={openTeamAiSettings}
-                    onOpenJob={(kind) => {
-                      setStartJobKind(kind);
-                      openView("jobs");
-                    }}
-                    onOpenApps={() => openView("marketplace")}
-                    onOpenEmployees={() => openView("custom-agents")}
-                    onOpenInvitations={() => openTeamTab("invitations")}
-                    onOpenGroupChats={() => openView("collaboration")}
-                    onChatWithEmployee={chatWithFirstEmployee}
-                    onEmployeesAdded={refreshCustomAgents}
-                  />
-                ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
-                runs={retainedRuns}
-                pendingApprovals={pendingApprovals}
-                storedApprovals={visibleStoredApprovals}
-                decisions={decisions}
-                onDecideApproval={decideApproval}
-                storedApprovalDecisions={storedApprovalDecisions}
-                orchestratorName={orchestratorName}
+                key={teamWorkspaceId || "personal"}
                 workspaceId={teamWorkspaceId || undefined}
-                currentActorId={
-                  orchestratorName ? `human:${orchestratorName.trim().toLowerCase()}` : undefined
-                }
-                sharedTasksLoading={Boolean(teamWorkspaceId && sharedWork.loading)}
-                scope={teamWorkspaceId ? "workspace" : "personal"}
-                launchBlocked={launchBlocked}
-                // A team has no personal agent connection, so it has nothing to wait for.
-                connectionLabel={teamWorkspaceId ? "Shared workspace" : connectionState}
-                connectionTone={
-                  teamWorkspaceId && !identityError ? "ok" : identityError || agent.connectionError
-                    ? "error"
-                    : launchBlocked || !agent.identified
-                      ? "pending"
-                      : "ok"
-                }
-                runsError={runsError}
+                needsYou={{ items: needsYouItems, failed: needsYouFailed.length > 0, actions: needsYouActions }}
+                teamStart={teamWorkspace && orchestratorName ? {
+                  workspaceId: teamWorkspace.workspaceId,
+                  workspaceName: teamWorkspace.name,
+                  actorId: orchestratorName.trim().toLowerCase(),
+                  viewerRole: teamWorkspace.membership.role,
+                  onOpenAiSettings: openTeamAiSettings,
+                  onOpenJob: openStartJob,
+                  onOpenApps: () => openView("marketplace"),
+                  onHireEmployee: hireEmployee,
+                  onOpenInvitations: () => openTeamTab("invitations"),
+                  onOpenGroupChats: () => openView("collaboration"),
+                  onChatWithEmployee: chatWithFirstEmployee,
+                  onEmployeesAdded: refreshCustomAgents,
+                } : undefined}
+                start={!teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
+                // A team has no personal agent connection and no personal provider.
+                connectionError={!teamWorkspaceId && (identityError || agent.connectionError) ? connectionState : null}
+                launchBlocked={!teamWorkspaceId && launchBlocked}
                 onNavigate={openView}
-                onNewTask={handleNewTask}
-                onInspectRun={openRunInAnalytics}
                 employees={workEmployees}
-                workspaceName={teamWorkspace?.name}
-                sharedTasks={sharedWork.tasks}
                 employeesLoading={customAgentsLoading}
                 employeesError={customAgentsError}
                 onRetryEmployees={refreshCustomAgents}
-                canCreateEmployees={teamWorkspace?.membership.role !== "member"}
+                employeeStatusFor={employeeStatusFor}
+                latestWorkFor={latestWorkFor}
+                onHireEmployee={teamWorkspace?.membership.role === "member" ? undefined : hireEmployee}
                 onOpenEmployee={openEmployeePage}
                 onChatWithEmployee={(id) => {
                   const employee = customAgentRecords.find((record) => record.id === id);
@@ -6339,17 +6324,8 @@ export function App(): React.JSX.Element {
                   openView("custom-agents");
                   employeeRoute.open(id, "slack");
                 }}
-                onOpenSharedTask={(item) => {
-                  if (!item.roomId) {
-                    applyWorkSelection({ view: workViewMode, task: item.id, tab: "steps" }, "push");
-                    setMainView("work");
-                    return;
-                  }
-                  roomRoute.clear();
-                  setSharedRoomId(item.roomId);
-                  setSharedHandoffId(item.id);
-                  setMainView("threads");
-                }}
+                onAskEmployee={askEmployee}
+                onStartJob={openStartJob}
               />
             ) : mainView === "threads" && teamWorkspaceId ? (
               <CollaborationView
