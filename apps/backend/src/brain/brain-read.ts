@@ -74,14 +74,19 @@ export class BrainReader {
    */
   private async nameEvidence(
     entityId: string,
+    options: { pending?: boolean } = {},
   ): Promise<{ newest: string | null; backs: (nameKey: string) => boolean }> {
-    const claims = (
-      await this.access.filter(await this.store.anyEntityClaims(this.workspaceId, entityId))
-    ).sort((a, b) => b.stated_at - a.stated_at);
+    const claims = await this.access.filter(
+      await this.store.nameClaims(this.workspaceId, entityId, options),
+    );
     const subjects = claims
       .filter((claim) => claim.entity_id === entityId)
       .map((claim) => claim.subject);
-    const keys = new Set(subjects.map(brainNameKey));
+    // A name a person gave this record counts for everyone who can see the record.
+    const keys = new Set([
+      ...subjects.map(brainNameKey),
+      ...(await this.store.personNames(this.workspaceId, entityId)),
+    ]);
     // A link's value always names the record it points at, e.g. "Leads (Falcon)".
     const values = claims
       .filter((claim) => claim.object_entity_id === entityId)
@@ -154,8 +159,8 @@ export class BrainReader {
   }
 
   /** The record's name for this viewer: its own name when a readable claim states it, else the newest readable name for it. */
-  private async displayName(row: BrainEntityRow): Promise<string> {
-    const evidence = await this.nameEvidence(row.id);
+  private async displayName(row: BrainEntityRow, options: { pending?: boolean } = {}): Promise<string> {
+    const evidence = await this.nameEvidence(row.id, options);
     if (evidence.backs(brainNameKey(row.name))) return row.name;
     return evidence.newest ?? "Unnamed record";
   }
@@ -173,11 +178,14 @@ export class BrainReader {
     };
   }
 
-  private async names(ids: Array<string | null>): Promise<Map<string, string>> {
+  private async names(
+    ids: Array<string | null>,
+    options: { pending?: boolean } = {},
+  ): Promise<Map<string, string>> {
     const names = new Map<string, string>();
     for (const id of new Set(ids.filter((value): value is string => Boolean(value)))) {
       const entity = await this.store.entity(this.workspaceId, id);
-      if (entity) names.set(id, await this.displayName(entity));
+      if (entity) names.set(id, await this.displayName(entity, options));
     }
     return names;
   }
@@ -230,6 +238,8 @@ export class BrainReader {
     const hits = [
       ...(alias ? await this.store.entitiesByAliases(this.workspaceId, [alias]) : []),
       ...(await this.store.entitiesByName(this.workspaceId, name, kind)),
+      // A record shown under the name its readable facts use must be found by that name too.
+      ...(await this.store.entitiesBySubject(this.workspaceId, name)).map((id) => ({ id })),
     ];
     const rows: BrainEntityRow[] = [];
     for (const id of new Set(hits.map((hit) => hit.id))) {
@@ -471,7 +481,11 @@ export class BrainReader {
 
   async openItems(): Promise<BrainOpenItems> {
     const rows = await this.access.filter(await this.store.openClaims(this.workspaceId, 100));
-    const names = await this.names(rows.flatMap((row) => [row.entity_id, row.object_entity_id]));
+    // The review page may name a record by a fact still waiting for review.
+    const names = await this.names(
+      rows.flatMap((row) => [row.entity_id, row.object_entity_id]),
+      { pending: true },
+    );
     const pending: BrainOpenItems["pending"] = [];
     const unresolved: BrainOpenItems["unresolved"] = [];
     const conflicts: BrainOpenItems["conflicts"] = [];

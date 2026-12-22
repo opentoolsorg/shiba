@@ -258,19 +258,102 @@ export class BrainStore {
     return id;
   }
 
-  /** First writer wins: an alias never moves to another entity without a human merge. */
+  /**
+   * First writer wins: an alias never moves to another entity without a human merge.
+   * `addedBy` is the person who gave this name (add_alias, resolve_claim); readers who can see
+   * the record use such a name even when no fact repeats it.
+   */
   async addAlias(
     workspaceId: string,
     alias: { kind: BrainAliasKind; value: string },
     entityId: string,
+    addedBy: string | null = null,
   ): Promise<void> {
     if (!alias.value) return;
     await this.db
       .prepare(
-        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at) VALUES (?,?,?,?,?)",
+        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by) VALUES (?,?,?,?,?,?)",
       )
-      .bind(workspaceId, alias.kind, alias.value, entityId, this.now())
+      .bind(workspaceId, alias.kind, alias.value, entityId, this.now(), addedBy)
       .run();
+  }
+
+  /** Name aliases a person gave this record. */
+  async personNames(workspaceId: string, entityId: string): Promise<string[]> {
+    const rows = await this.db
+      .prepare(
+        "SELECT value FROM brain_aliases WHERE workspace_id=? AND entity_id=? AND alias_kind='name' AND added_by IS NOT NULL",
+      )
+      .bind(workspaceId, entityId)
+      .all<{ value: string }>();
+    return rows.results.map((row) => row.value);
+  }
+
+  /**
+   * The names facts use for a record, one row per name and source, newest first: the subject of
+   * each claim about it and the value of each claim that points at it. Grouping by source keeps
+   * a record with many facts from one source to a few rows, so readable names are not cut off
+   * behind facts the reader cannot see. Only accepted facts count, unless `pending` is set
+   * (review pages, where the facts waiting for review are the point).
+   */
+  async nameClaims(
+    workspaceId: string,
+    entityId: string,
+    options: { pending?: boolean } = {},
+  ): Promise<
+    Array<
+      Pick<
+        BrainClaimRow,
+        | "workspace_id"
+        | "entity_id"
+        | "object_entity_id"
+        | "subject"
+        | "value"
+        | "source_kind"
+        | "source_id"
+        | "source_version"
+        | "source_scope"
+        | "source_created_by"
+        | "confirmed_at"
+        | "stated_at"
+      >
+    >
+  > {
+    const statuses = options.pending
+      ? "('current','history','conflict','pending','unresolved')"
+      : "('current','history','conflict')";
+    const rows = await this.db
+      .prepare(
+        `SELECT workspace_id, entity_id, object_entity_id, subject, value, source_kind, source_id,
+                source_version, source_scope, source_created_by,
+                MAX(confirmed_at) AS confirmed_at, MAX(stated_at) AS stated_at
+         FROM (SELECT workspace_id, entity_id, object_entity_id, subject,
+                      CASE WHEN object_entity_id=? THEN value ELSE '' END AS value,
+                      source_kind, source_id, source_version, source_scope, source_created_by,
+                      confirmed_at, stated_at, confirmed_at IS NULL AS unconfirmed
+               FROM brain_claims
+               WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status IN ${statuses}
+                 ${options.pending ? "" : "AND confirmed_at IS NOT NULL"})
+         GROUP BY entity_id, object_entity_id, subject, value, source_kind, source_id, source_version,
+                  source_scope, source_created_by, unconfirmed
+         ORDER BY stated_at DESC LIMIT 2000`,
+      )
+      .bind(entityId, workspaceId, entityId, entityId)
+      .all();
+    return rows.results as never;
+  }
+
+  /** Active records that accepted facts name with this exact name (any case), for lookups. */
+  async entitiesBySubject(workspaceId: string, name: string): Promise<string[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT DISTINCT entity_id FROM brain_claims
+         WHERE workspace_id=? AND subject=? COLLATE NOCASE AND entity_id IS NOT NULL
+           AND confirmed_at IS NOT NULL AND status IN ('current','history','conflict') LIMIT 10`,
+      )
+      .bind(workspaceId, name.trim())
+      .all<{ entity_id: string }>();
+    return rows.results.map((row) => row.entity_id);
   }
 
   async aliases(

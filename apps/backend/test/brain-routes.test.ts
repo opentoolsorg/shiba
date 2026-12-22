@@ -1204,4 +1204,53 @@ describe("company brain routes", () => {
     spy.mockRestore();
     expect(read.status).toBe(503);
   });
+  it("finds a record's readable name past many facts the reader cannot see, and never by a pending one", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    f.sqlite
+      .prepare(
+        `INSERT INTO brain_entities (id,workspace_id,kind,name,name_key,status,created_at,updated_at) VALUES ('bent_hawk',?,'person','Codename Hawk','codename hawk','active',?,?)`,
+      )
+      .run(f.workspaceId, now, now);
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,'bent_hawk',?,'note',?,'person',?,1,?,?,?,?,?,?,?,?,?)`,
+    );
+    // 250 private facts, each from its own source, older than the one shared fact.
+    Array.from({ length: 250 }, (_, index) =>
+      claim.run(`c_p${index}`, f.workspaceId, "Codename Hawk", `Secret ${index}`, `${ADA}#${index}`, "personal", ADA, now - 100_000 + index, "history", `fp-p${index}`, `th-p${index}`, ADA, now, now),
+    );
+    claim.run("c_shared", f.workspaceId, "Ada Lovelace", "Engineer", BEN, "workspace", BEN, now - 1000, "current", "fp-s", "th-s", BEN, now, now);
+    // A newer readable fact still waiting for review does not rename the record.
+    claim.run("c_pending", f.workspaceId, "Ada L. (draft)", "Maybe a lead", BEN, "workspace", BEN, now, "pending", "fp-d", "th-d", null, null, now);
+    const ben = new BrainReader(f.env, BEN, f.workspaceId);
+    expect((await ben.detail("bent_hawk"))?.entity.name).toBe("Ada Lovelace");
+    // No name alias holds "Ada Lovelace"; the readable fact's subject is enough to find it.
+    expect((await ben.lookup("Ada Lovelace")).found).toBe(true);
+    expect(await ben.lookup("Codename Hawk")).toEqual({ found: false, matches: [] });
+  });
+
+  it("lets everyone who can see a record use a name a person gave it", async () => {
+    const f = await fixture();
+    const saved = await f.call("/api/brain/corrections", "POST", {
+      action: "state_fact",
+      fact: { subject: "Falcon", subjectKind: "project", predicate: "status", value: "On track" },
+    });
+    expect(saved.status).toBe(200);
+    const entity = (f.sqlite.prepare("SELECT entity_id FROM brain_claims WHERE id=?").get(saved.body.claimId) as {
+      entity_id: string;
+    }).entity_id;
+    const added = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "add_alias", entityId: entity, alias: "Project Hawk" },
+      BEN,
+    );
+    expect(added.status).toBe(200);
+    expect((await new BrainReader(f.env, BEN, f.workspaceId).lookup("Project Hawk")).found).toBe(true);
+    expect((await new BrainReader(f.env, ADA, f.workspaceId).detail(entity))?.aliases).toContainEqual({
+      kind: "name",
+      value: "project hawk",
+    });
+  });
 });

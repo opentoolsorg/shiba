@@ -138,7 +138,7 @@ async function applyCorrection(
         await store.resolveClaim(workspaceId, claim.id, entity.id);
         const alias = brainAliasOf(claim.subject);
         // The person's answer becomes an alias, so the next mention of this name matches directly.
-        if (alias) await store.addAlias(workspaceId, alias, entity.id);
+        if (alias) await store.addAlias(workspaceId, alias, entity.id, actor);
         // Picking the record is the person's acceptance of the fact.
         await acceptBrainClaim(env, store, workspaceId, claim.id, actor);
         break;
@@ -177,7 +177,7 @@ async function applyCorrection(
         const alias = brainAliasOf(correction.alias);
         if (!entity || !alias || !(await reader.entityKnown(entity.id)))
           return json({ error: "Record not found." }, 404);
-        await store.addAlias(workspaceId, alias, entity.id);
+        await store.addAlias(workspaceId, alias, entity.id, actor);
         break;
       }
       case "state_fact": {

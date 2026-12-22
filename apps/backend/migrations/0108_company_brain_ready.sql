@@ -19,6 +19,9 @@ CREATE INDEX IF NOT EXISTS brain_claim_aliases_value
 -- removes its aliases.
 ALTER TABLE brain_aliases ADD COLUMN claim_id TEXT;
 CREATE INDEX IF NOT EXISTS brain_aliases_claim ON brain_aliases(claim_id);
+-- The person who gave a name (add_alias, resolve_claim). Everyone who can see the record may use
+-- such a name, even when no fact repeats it. NULL for names that came from facts or the system.
+ALTER TABLE brain_aliases ADD COLUMN added_by TEXT;
 
 -- A dismissal stops the same fact from coming back from the same source only. Another source
 -- that states it still produces its own review item. brain_dismissed (workspace-wide) is no
