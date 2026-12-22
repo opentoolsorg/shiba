@@ -12,6 +12,9 @@ export interface PollPauseSource {
   subscribe(onChange: () => void): () => void;
 }
 
+/** A request that never answers would stop its poll, so a polled read gives up after this time. */
+export const POLL_REQUEST_TIMEOUT_MS = 20_000;
+
 export interface CompletionDrivenPollOptions {
   /** Delay between one load settling and the next load starting. */
   intervalMs: number;

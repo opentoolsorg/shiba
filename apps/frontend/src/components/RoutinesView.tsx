@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deliveryTargetLabel, parseDeliveryTarget, reportRoutineSource, routineCadence, routineCron, routineInfo, WEEKDAYS, type ConversationReminder, type DeliveryKind, type RoutineDeliveryTarget, type RoutinePreset, type RoutineRecord, type RoutineSource, type RoutineTestRun } from "../routines";
-import { createCompletionDrivenPoll, documentVisibilityPause } from "../polling";
+import { createCompletionDrivenPoll, documentVisibilityPause, POLL_REQUEST_TIMEOUT_MS } from "../polling";
 import { WorkDetailModal } from "./WorkDetailModal";
 import { SwitchControl, SwitchControlThumb } from "./ui/Controls";
 
@@ -18,7 +18,7 @@ export function useRoutines(enabled: boolean, refreshToken = 0) {
     const load = async () => {
       const requestGeneration = ++generation;
       try {
-        const response = await fetch("/api/automations");
+        const response = await fetch("/api/automations", { signal: AbortSignal.timeout(POLL_REQUEST_TIMEOUT_MS) });
         if (!response.ok) throw new Error(`Routines request failed (${response.status}).`);
         const body = await response.json() as { automations?: RoutineRecord[] };
         if (current && generation === requestGeneration) { setRoutines((body.automations ?? []).filter((item) => item.triggers.some((trigger) => trigger.kind === "schedule" || trigger.kind === "webhook"))); setError(""); }
