@@ -372,13 +372,13 @@ describe("an employee's own Slack app", () => {
     const id = await connectOwnApp(f);
     const db = new DatabaseSync(":memory:");
     startRuntime(db, f.env);
-    db.prepare("INSERT INTO employee_slack_messages VALUES(?, ?, '1800000101.000100', 'open', 1)").run(`${id}:EV1`, JSON.stringify({
+    db.prepare("INSERT INTO employee_surface_messages VALUES(?, 'slack', ?, '1800000101.000100', 'open', 1)").run(`slack:${id}:EV1`, JSON.stringify({
       connectionId: id, eventId: "EV1", userId: "UASHA", text: "hi", ts: "1800000000.000001", threadTs: null, channelId: "CSUPPORT", direct: false, addressed: true,
     }));
     startRuntime(db, f.env);
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "update", body: { ts: "1800000101.000100", text: expect.stringContaining("interrupted") } });
-    expect(db.prepare("SELECT state, payload_json FROM employee_slack_messages").get()).toEqual({ state: "done", payload_json: "{}" });
+    expect(db.prepare("SELECT state, payload_json FROM employee_surface_messages").get()).toEqual({ state: "done", payload_json: "{}" });
   });
 
   it("answers one thread in order, and another thread meanwhile", async () => {

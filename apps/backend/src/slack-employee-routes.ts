@@ -83,8 +83,8 @@ async function slackAppId(token: string, botId: string): Promise<string> {
 async function forgetSlackConversations(env: Env, row: { id: string; org_id: string; employee_id: string }): Promise<void> {
   if (!env.EmployeeRuntime) return;
   await employeeRuntimeStub(env, row.org_id, row.employee_id)
-    .fetch("https://internal/internal/employee-runtime/slack/forget", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ connectionId: row.id }),
+    .fetch("https://internal/internal/employee-runtime/surfaces/forget", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sourceId: row.id }),
     })
     .catch((error: unknown) => log.error("Slack conversations not erased", redactSecrets(String(error))));
 }

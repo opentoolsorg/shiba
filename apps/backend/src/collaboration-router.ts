@@ -1,3 +1,5 @@
+import { isTeamWorkspaceId } from "@shiba/shared";
+import { askRoomEmployees } from "./collaboration-room-employees.js";
 import {
   createRootCollaborationHandoff,
   humanActorId,
@@ -217,7 +219,13 @@ export async function coordinateHumanMessage(
   const parsed = parseCollaborationMentions(input.body);
   if (parsed.agents.length > 0 || parsed.users.length > 0) {
     const mentions = await handleCollaborationMentions(env, scope, input);
-    if (parsed.agents.length > 0) return { action: "silent", handoffs: mentions.handoffs, startedRun: false };
+    if (parsed.agents.length > 0 && !isTeamWorkspaceId(scope.workspaceId))
+      return { action: "silent", handoffs: mentions.handoffs, startedRun: false };
+  }
+  // A team's chat works like any team chat: an employee answers when somebody asks it, and stays quiet otherwise.
+  if (isTeamWorkspaceId(scope.workspaceId)) {
+    const asked = await askRoomEmployees(env, scope, input);
+    return { action: asked.length > 0 ? "owner" : "silent", handoffs: [], startedRun: false };
   }
   if (await ackThreadOwner(env, scope, {
     roomId: input.roomId,

@@ -1,3 +1,4 @@
+import { teamDisplayNameSql } from "./team-display-name.js";
 import {
   COLLABORATION_CAPABILITIES,
   isTeamWorkspaceId,
@@ -310,7 +311,7 @@ function rowMembership(row: Record<string, unknown>): CollaborationMembershipRow
     tenantId: String(row.tenant_id),
     workspaceId: String(row.workspace_id),
     userId: String(row.user_id),
-    displayName: String(row.display_name),
+    displayName: (typeof row.person_name === "string" && row.person_name.trim()) || String(row.display_name),
     actorId: String(row.actor_id),
     actorKind: row.actor_kind as CollaborationActorKind,
     role: row.role as CollaborationRole,
@@ -596,7 +597,7 @@ export async function listCollaborationMemberships(
   await ensureCollaborationSchema(env);
   await ensureCollaborationScopeSchema(env, scope);
   const rows = await env.AGENT_AUDIT.prepare(
-    `SELECT * FROM collaboration_memberships WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status='active' AND ${teamMemberSql(scope, 'collaboration_memberships')} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY role,created_at`,
+    `SELECT *,CASE WHEN actor_kind='human' THEN ${teamDisplayNameSql("collaboration_memberships.user_id")} END AS person_name FROM collaboration_memberships WHERE tenant_id=? AND workspace_id=? AND room_id=? AND status='active' AND ${teamMemberSql(scope, 'collaboration_memberships')} AND EXISTS (SELECT 1 FROM collaboration_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.room_id=? AND reader.user_id=? AND reader.status='active' AND ${teamMemberSql(scope, 'reader')}) ORDER BY role,created_at`,
   )
     .bind(
       scope.tenantId,

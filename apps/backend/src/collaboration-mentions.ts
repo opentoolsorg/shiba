@@ -1,3 +1,4 @@
+import { isTeamWorkspaceId } from "@shiba/shared";
 import type { CollaborationScope } from "./collaboration-store.js";
 import {
   createRootCollaborationHandoff,
@@ -91,7 +92,8 @@ export async function handleCollaborationMentions(
       });
     }
   }
-  if (parsed.agents.length === 0) return { handoffs: [] };
+  // In a team, a mentioned employee answers in the chat (`askRoomEmployees`). Work with an approval has its own button.
+  if (parsed.agents.length === 0 || isTeamWorkspaceId(scope.workspaceId)) return { handoffs: [] };
   const handoffs: CollaborationHandoffRow[] = [];
   let taskId: string | undefined;
   for (const profileId of await filterEmployeesByAccess(env, scope, parsed.agents, "chat", (id) => id)) {

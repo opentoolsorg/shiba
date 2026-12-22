@@ -47,8 +47,9 @@ import { canonicalMemoryScope, EmployeeRuntimeStore, MAX_ANSWER_LENGTH, MAX_STRE
 import { classifyEmployeeRuntimeError, employeeRuntimeErrorLog, employeeRuntimeErrorSentence } from "./employee-runtime-errors.js";
 import { createEmployeeRunTools, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { log } from "./obs/log.js";
-import { SlackEmployeeInbox } from "./slack-employee-inbox.js";
-import type { PreparedSlackTurn } from "./slack-employee-reply.js";
+import { EmployeeSurfaceInbox, type SurfaceTurn } from "./employee-surface-inbox.js";
+import { roomSurface } from "./employee-room-reply.js";
+import { slackSurface } from "./slack-employee-reply.js";
 import { loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
 import { renderInspectableMemoryFiles } from "./employee-memory-files.js";
@@ -313,7 +314,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
   initialState: RuntimeState = { startedAt: 0 };
 
   private readonly store: EmployeeRuntimeStore;
-  private readonly slack: SlackEmployeeInbox;
+  private readonly surfaces: EmployeeSurfaceInbox;
   private readonly active = new Map<string, AbortController>();
   /** Conversations with a turn that is still being checked and has no execution yet. */
   private readonly admitting = new Set<string>();
@@ -325,26 +326,26 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     const exec = (sql: string, ...params: Array<string | number | boolean | null>) =>
       ctx.storage.sql.exec(sql, ...params).toArray() as unknown as SqlRow[];
     this.store = new EmployeeRuntimeStore(exec);
-    this.slack = new SlackEmployeeInbox({
+    this.surfaces = new EmployeeSurfaceInbox({
       exec,
       env: () => this.env,
       knowsConversation: (conversationId) => this.store.listMessages(conversationId, 1).length > 0,
       forgetConversation: (conversationId) => this.store.clearConversation(conversationId),
-      answer: (turn, started) => this.answerSlackTurn(turn, started),
+      answer: (turn, started) => this.answerSurfaceTurn(turn, started),
       background: (run) => {
         void this.keepAliveWhile(run).catch((error: unknown) => {
-          log.error("employee_runtime_slack_failed", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
+          log.error("employee_runtime_surface_failed", { error: redactSecrets(error instanceof Error ? error.message : String(error)) });
         });
       },
-    });
+    }, { slack: slackSurface, room: roomSurface });
   }
 
   override async onStart(): Promise<void> {
     this.store.init();
     if (!this.state.startedAt) this.setState({ startedAt: Date.now() });
     this.settleDeadTurns();
-    this.slack.init();
-    this.slack.settleInterrupted();
+    this.surfaces.init();
+    this.surfaces.settleInterrupted();
   }
 
   override async onRequest(request: Request): Promise<Response> {
@@ -354,11 +355,12 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
       if (url.pathname === `${PREFIX}/chat` && request.method === "POST") return await this.chat(request);
       if (url.pathname === `${PREFIX}/chat/stream` && request.method === "POST") return await this.streamChat(request);
       if (url.pathname === `${PREFIX}/chat/stream/resume` && request.method === "POST") return await this.streamResume(request);
-      if (url.pathname === `${PREFIX}/slack` && request.method === "POST") return json(this.slack.receive(await bodyObject(request)), { status: 202 });
-      if (url.pathname === `${PREFIX}/slack/forget` && request.method === "POST") {
-        this.slack.forgetConnection(z.string().min(1).max(64).parse((await bodyObject(request)).connectionId));
+      const surface = new RegExp(`^${PREFIX}/surfaces/([a-z]+)$`).exec(url.pathname)?.[1];
+      if (surface === "forget" && request.method === "POST") {
+        this.surfaces.forgetSource(z.string().min(1).max(64).parse((await bodyObject(request)).sourceId));
         return json({ ok: true });
       }
+      if (surface && request.method === "POST") return json(this.surfaces.receive(surface, await bodyObject(request)), { status: 202 });
       if (url.pathname === `${PREFIX}/state` && request.method === "GET") return this.stateResponse(url);
       if (url.pathname === `${PREFIX}/status` && request.method === "GET") {
         const stored = this.store.executionStatusSummary();
@@ -719,11 +721,11 @@ ${input.prompt}`, mode: "chat" };
     return json({ ...problem, execution }, { status: execution.status === "failed" ? 502 : 409 });
   }
 
-  /** One Slack message is one ordinary chat turn. Its checks, limits and tools are the same as in the dashboard. */
-  private async answerSlackTurn(slack: PreparedSlackTurn, started: () => Promise<void>): Promise<string> {
+  /** One message from Slack or a group chat is one ordinary chat turn. Its checks, limits and tools are the same as in the dashboard. */
+  private async answerSurfaceTurn(message: SurfaceTurn, started: () => Promise<void>): Promise<string> {
     const body: ChatBody = {
-      profile: slack.profile, conversationId: slack.conversationId, message: slack.message, mode: "chat", surfaceNote: slack.surfaceNote,
-      ...(slack.toolActorId ? { toolActorId: slack.toolActorId } : {}),
+      profile: message.profile, conversationId: message.conversationId, message: message.message, mode: "chat", surfaceNote: message.surfaceNote,
+      ...(message.toolActorId ? { toolActorId: message.toolActorId } : {}),
     };
     const turn = await this.startTurn(body);
     if (turn instanceof Response) {
@@ -733,8 +735,7 @@ ${input.prompt}`, mode: "chat" };
     await started();
     const settled = await this.runTurn(turn, () => this.answer(body, turn.controller.signal, turn.execution.id));
     void this.consolidateAfterTurn(body, settled, turn.controller.signal);
-    const { message, error } = settled;
-    return message?.content || error || employeeRuntimeErrorSentence("failed", body.profile.orgId);
+    return settled.message?.content || settled.error || employeeRuntimeErrorSentence("failed", body.profile.orgId);
   }
 
   private async streamChat(request: Request): Promise<Response> {
@@ -897,7 +898,7 @@ ${input.prompt}`, mode: "chat" };
 
   private async runtimeTools(body: ChatBody, executionId: string): Promise<ToolSet> {
     if (body.inferenceOnly) return {};
-    // People in Slack can reach this employee only, not every employee that its owner can.
+    // People in Slack or a group chat can reach this employee only, not every employee that its owner can.
     const delegationTools = body.surfaceNote !== undefined || await this.delegationLevel(body) === "off" ? {} : this.createDelegationTools(body, executionId);
     if (!body.toolActorId) return delegationTools;
     const appTools = createEmployeeRunTools(
@@ -1419,7 +1420,7 @@ ${input.prompt}`, mode: "chat" };
 
   private async consolidateConversation(body: ChatBody, signal: AbortSignal): Promise<void> {
     try {
-      // Many people can write in Slack, so their words never become lasting memories by themselves.
+      // Many people can write in Slack or a group chat, so their words never become lasting memories by themselves.
       if (body.surfaceNote === undefined) this.queueConversationMemoryReview(body, signal);
       const messages = this.store.listMessages(body.conversationId, 500)
         .filter((message) => message.role === "user" || message.role === "assistant");

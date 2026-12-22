@@ -5,7 +5,6 @@
  * the answer. An own app posts as itself. The shared app posts under the
  * employee's name and picture.
  */
-import type { CustomAgentRecord, EmployeeRuntimeProfile } from "@shiba/shared";
 import { z } from "zod";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import { createSlackAdapter, slackMentions } from "./channels/slack/index.js";
@@ -14,7 +13,8 @@ import { getCustomAgentById } from "./custom-agents-store.js";
 import type { Env } from "./env.js";
 import { resolveEmployeeAccess } from "./governance/employee-access.js";
 import { redactSecrets } from "./security.js";
-import { getSlackConnection, slackAppSecret, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
+import { type EmployeeSurface, SURFACE_INTERRUPTED_TEXT, SURFACE_WORKING_TEXT, surfaceProfile, type SurfaceTurn } from "./employee-surface-inbox.js";
+import { getSlackConnection, noteSlackMessage, slackAppSecret, type SlackEmployeeConnectionRow } from "./slack-employee-store.js";
 import { slackEmployeeIdentity } from "./slack-persona.js";
 import { fetchOnceMoreWhenRateLimited } from "./slack-reply-review.js";
 
@@ -37,9 +37,6 @@ const CHUNK_CHARS = 3500;
 const MAX_CHUNKS = 5;
 const THREAD_CONTEXT_MESSAGES = 30;
 const THREAD_CONTEXT_CHARS = 3000;
-
-export const SLACK_WORKING_TEXT = "Working on it…";
-export const SLACK_INTERRUPTED_TEXT = "I was interrupted before I finished. Please send your message again.";
 
 /**
  * Slack's own markup from a model's Markdown. Everything is escaped first, so
@@ -121,32 +118,6 @@ const PROBLEMS = {
   unknown: "Slack did not say who can read the conversation, so the employee did not answer. Check the app's permissions.",
 } as const;
 
-export interface PreparedSlackTurn {
-  profile: EmployeeRuntimeProfile;
-  conversationId: string;
-  message: string;
-  surfaceNote: string;
-  toolActorId?: string;
-  /** Posts one message and returns its Slack timestamp. */
-  post(text: string): Promise<string>;
-  edit(ts: string, text: string): Promise<void>;
-  remove(ts: string): Promise<void>;
-}
-
-export function slackEmployeeProfile(orgId: string, agent: CustomAgentRecord): EmployeeRuntimeProfile {
-  const { name, title, instructions, model, responseStyle } = agent.config;
-  return {
-    orgId,
-    employeeId: agent.id,
-    employeeVersion: agent.version,
-    name,
-    ...(title ? { role: title } : {}),
-    instructions: instructions ?? "",
-    ...(model ? { model } : {}),
-    ...(responseStyle ? { responseStyle } : {}),
-  };
-}
-
 async function connectionToken(env: Env, row: SlackEmployeeConnectionRow): Promise<string | null> {
   if (row.kind === "app") return slackAppSecret(env, row, "token");
   // The shared app answers only for the workspace that runs it.
@@ -205,7 +176,7 @@ export async function prepareSlackTurn(
   env: Env,
   message: SlackEmployeeMessage,
   conversationIsNew: boolean,
-): Promise<PreparedSlackTurn | { problem: string } | null> {
+): Promise<SurfaceTurn | { problem: string } | null> {
   const target = await slackReplyTarget(env, message);
   if (!target) return null;
   if (target.problem !== undefined) return { problem: target.problem };
@@ -226,13 +197,37 @@ export async function prepareSlackTurn(
   const toolActorId = row.tool_actor_id && await stillManages(env, row, row.tool_actor_id) ? row.tool_actor_id : null;
   const name = author.name.replace(/[\r\n:]+/g, " ").trim().slice(0, 80) || "A Slack user";
   return {
-    profile: slackEmployeeProfile(row.org_id, agent),
+    profile: surfaceProfile(row.org_id, agent),
     conversationId: slackConversationId(message),
     message: `${before}${name}: ${words || "(only mentioned you)"}`,
     surfaceNote: surfaceNote(agent.config.name, message.direct, toolActorId !== null),
     ...(toolActorId ? { toolActorId } : {}),
-    post: target.post,
-    edit: target.edit,
-    remove: target.remove,
+    begin: () => target.post(SURFACE_WORKING_TEXT),
+    // The answer is a new message and not an edit of that line. Only a new
+    // message notifies people, and only a post can keep link previews off.
+    async finish(sign, answer) {
+      for (const chunk of slackChunks(slackText(answer))) await target.post(chunk);
+      if (sign !== null) await target.remove(sign).catch(() => undefined);
+    },
+    giveUp: (sign, reason) => target.edit(sign, reason),
   };
 }
+
+const NOTES = {
+  flood: "Too many messages came at once, so some got no answer.",
+  unavailable: "Slack did not answer, or the app lost its permissions. The last message got no answer.",
+} as const;
+
+export const slackSurface: EmployeeSurface<SlackEmployeeMessage> = {
+  parse: (raw) => slackEmployeeMessageSchema.parse(raw),
+  sourceId: (message) => message.connectionId,
+  eventId: (message) => message.eventId,
+  conversationId: slackConversationId,
+  prepare: prepareSlackTurn,
+  async interrupted(env, message, sign) {
+    const target = await slackReplyTarget(env, message);
+    if (target && target.problem === undefined) await target.edit(sign, SURFACE_INTERRUPTED_TEXT);
+  },
+  note: (env, message, problem) =>
+    noteSlackMessage(env, message.connectionId, problem === null ? null : typeof problem === "string" ? NOTES[problem] : problem.text),
+};

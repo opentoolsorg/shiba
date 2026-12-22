@@ -945,11 +945,12 @@ export class EmployeeRuntimeStore {
   }
 
   private pruneExecutions(): void {
-    // A busy Slack channel must not push out the turns that people see in the dashboard.
-    for (const group of ["LIKE", "NOT LIKE"]) {
+    // A busy Slack channel or group chat must not push out the turns that people see in the dashboard.
+    const outside = "(conversation_id LIKE 'slack:%' OR conversation_id LIKE 'room:%')";
+    for (const group of [outside, `NOT ${outside}`]) {
       this.exec(
-        `DELETE FROM employee_runtime_executions WHERE conversation_id ${group} 'slack:%' AND id NOT IN (
-          SELECT id FROM employee_runtime_executions WHERE conversation_id ${group} 'slack:%' ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
+        `DELETE FROM employee_runtime_executions WHERE ${group} AND id NOT IN (
+          SELECT id FROM employee_runtime_executions WHERE ${group} ORDER BY created_at DESC, rowid DESC,id DESC LIMIT ?
         )`, MAX_EXECUTIONS,
       );
     }
