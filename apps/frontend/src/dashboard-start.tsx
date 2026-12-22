@@ -23,11 +23,25 @@ const loadDashboard = async () => {
 
 const ConfirmHost = lazyView(() => import("./components/ui/ConfirmDialog").then((m) => ({ default: m.ConfirmHost })), { quiet: true });
 
-/** Only a view of the dashboard asks for confirmation, so the dialog loads after the first page. */
+const CONFIRM_RETRY_MS = 10_000;
+
+/**
+ * Only a view of the dashboard asks for confirmation, so the dialog loads after the first page.
+ * It shows only once its code is there: a failed load must not take the dashboard away.
+ */
 function IdleConfirmHost(): JSX.Element | null {
-  const [idle, setIdle] = useState(false);
-  useEffect(() => whenIdle(() => setIdle(true)), []);
-  return idle ? <ConfirmHost /> : null;
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let stopped = false;
+    let retry: number | undefined;
+    const load = () => void ConfirmHost.preload().then(
+      () => setLoaded(true),
+      () => { if (!stopped) retry = window.setTimeout(load, CONFIRM_RETRY_MS); },
+    );
+    const cancel = whenIdle(load);
+    return () => { stopped = true; cancel(); window.clearTimeout(retry); };
+  }, []);
+  return loaded ? <ConfirmHost /> : null;
 }
 
 /**

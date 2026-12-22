@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { takeWhoamiBootstrap } from "./whoami-bootstrap";
@@ -54,6 +54,8 @@ afterEach(() => {
   cleanup();
   delete holder.__shibaWhoamiBootstrap;
   vi.doUnmock("./app");
+  vi.doUnmock("./components/ui/ConfirmDialog");
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -115,6 +117,27 @@ describe("DashboardStart", () => {
     expect(await screen.findByRole("alertdialog", { name: "Delete this note?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await answer).toBe(true);
+  });
+
+  it("keeps the dashboard open when the question dialog does not load, and shows a question after the next try", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let loads = 0;
+    vi.doMock("./components/ui/ConfirmDialog", async (original) => {
+      if (loads++ === 0) throw new Error("chunk failed");
+      return original();
+    });
+    earlyAnswer(Promise.resolve(Response.json({ agent: "operator" })));
+    await start(Promise.resolve());
+    expect(await screen.findByText("Dashboard")).toBeTruthy();
+    await vi.waitFor(() => expect(loads).toBe(1));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Dashboard")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    const { confirmAction } = await import("./components/ui/ConfirmDialog");
+    void confirmAction({ title: "Delete this note?" });
+    expect(await screen.findByRole("alertdialog", { name: "Delete this note?" })).toBeTruthy();
   });
 
   it("hands a dashboard that cannot load to the error boundary", async () => {
