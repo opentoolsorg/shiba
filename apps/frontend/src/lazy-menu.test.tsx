@@ -50,6 +50,17 @@ describe("a menu whose code arrives after the first paint", () => {
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("does not open, or take the focus, when the person went on to another field before the code came", async () => {
+    render(<input aria-label="Message" />);
+    const { arrive } = open();
+    trigger().focus();
+    fireEvent.click(trigger());
+    screen.getByRole("textbox", { name: "Message" }).focus();
+    await arrive();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("asks for the code again when the first load failed", async () => {
     const { load, arrive, fail } = open();
     fireEvent.click(trigger());

@@ -27,11 +27,15 @@ export function lazyMenu<T extends ComponentType<any>>(
     const [Ready, setReady] = useState(() => ready);
     const button = useRef<HTMLButtonElement>(null);
     const pressed = useRef(false);
+    const focusAtPress = useRef<Element | null>(null);
     const focused = useRef(false);
     const start = useCallback(() => {
       preload().then(
         () => {
-          focused.current = button.current !== null && document.activeElement === button.current;
+          const focus = document.activeElement;
+          focused.current = button.current !== null && focus === button.current;
+          // The person went on to another field, so the menu must not take the focus from it.
+          if (!focused.current && focus !== document.body && focus !== focusAtPress.current) pressed.current = false;
           setReady(() => ready);
         },
         () => {
@@ -49,7 +53,7 @@ export function lazyMenu<T extends ComponentType<any>>(
       focused.current = pressed.current = false;
     }, [Ready]);
     if (Ready) return <Ready {...props} triggerRef={button} />;
-    const press = () => { pressed.current = true; start(); };
+    const press = () => { pressed.current = true; focusAtPress.current = document.activeElement; start(); };
     return (
       <button
         type="button"
