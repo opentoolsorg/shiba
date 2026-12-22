@@ -4464,7 +4464,12 @@ export function App(): React.JSX.Element {
     if (!employee) return Promise.resolve();
     if (teamWorkspaceId) leaveRuntimeDraft(teamWorkspaceId, employeeId, text);
     return handleStartAgentThread(employee).then((sessionId) => {
-      if (sessionId) setTask(text);
+      if (!sessionId || !orchestratorName) return;
+      // The new thread restores its own saved draft when it opens, which would replace a plain setTask.
+      const scope = composerDraftScope(orchestratorName, sessionId);
+      quickDraft.current = { scope, text };
+      writeDraft(scope, text);
+      setTask(text);
     }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
   };
   const chatWithEmployee = (employeeId: string) => {
