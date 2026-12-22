@@ -129,6 +129,23 @@ describe("the Apps page", () => {
   }
   afterEach(() => { window.history.replaceState(null, "", home); localStorage.removeItem("shiba.advanced"); });
 
+  it("leaves out what only the deployment operator can set up for an invited person", async () => {
+    stubApps();
+    localStorage.setItem("shiba.advanced", "1");
+    const team = { workspaceId: `ws_${"a".repeat(24)}`, workspaceName: "Acme", workspaceRole: "owner" as const, allowPersonalScope: false };
+    window.history.replaceState(null, "", "/settings/?tab=integrations");
+    const view = render(<IntegrationsView actorId="alice" onNavigate={vi.fn()} {...team} />);
+    await screen.findByRole("heading", { level: 1, name: "Apps" });
+    expect(screen.getByRole("link", { name: /^Skill library/ })).toBeTruthy();
+    for (const name of [/^MCP servers/, /^Custom APIs/]) expect(screen.queryByRole("link", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^MCP clients and tokens|custom app/ })).toBeNull();
+    view.unmount();
+    render(<IntegrationsView actorId="alice" initialPart="mcp" {...team} />);
+    expect(screen.getByText(/Only the person who runs this Shiba can add an MCP server/)).toBeTruthy();
+    const paths = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(paths.filter((path) => path.startsWith("/api/v1/mcp") || path.startsWith("/api/custom-apis"))).toEqual([]);
+  });
+
   it("opens the list of apps, with the developer pages closed behind Advanced", async () => {
     stubApps();
     const onNavigate = vi.fn();

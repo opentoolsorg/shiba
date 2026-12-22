@@ -179,6 +179,7 @@ interface IntegrationsViewProps {
   workspaceId?: string;
   workspaceName?: string;
   workspaceRole?: TeamWorkspaceRole;
+  /** False for an invited account. The server also keeps MCP servers, MCP tokens and custom APIs from it. */
   allowPersonalScope?: boolean;
   onPersonalScope?: () => void;
   onChooseWorkspace?: () => void;
@@ -226,14 +227,15 @@ export function IntegrationsView({ initialPart, ...props }: IntegrationsViewProp
 
   const scopeKey = `${props.actorId}:${props.workspaceId ?? ""}:${props.workspaceRole}`;
   const workspaceLabel = props.workspaceId ? props.workspaceName ?? "Workspace" : "Personal";
+  const invited = props.allowPersonalScope === false;
   return (
     <AppsPartContext value={openPart}>
       <div ref={page} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-hidden">
         {part === null ? (
           <div className="min-h-0 flex-1 overflow-y-auto bg-(--bg)">
             <MarketplaceApps actorId={props.actorId?.trim().toLowerCase() ?? null} workspaceId={props.workspaceId} workspaceName={props.workspaceName}
-              workspaceRole={props.workspaceRole} onAddCustom={() => openPart("mcp")}
-              footer={<AdvancedApps team={Boolean(props.workspaceId)} onNavigate={props.onNavigate} />} />
+              workspaceRole={props.workspaceRole} onAddCustom={invited ? undefined : () => openPart("mcp")} operatorSetup={!invited}
+              footer={<AdvancedApps team={Boolean(props.workspaceId)} invited={invited} onNavigate={props.onNavigate} />} />
           </div>
         ) : part === "skill-library" ? (
           <AppsPartPage workspace={workspaceLabel} part={part}>
@@ -367,9 +369,14 @@ function WorkspaceAppsPart({ part, workspaceLabel, ...props }: IntegrationsViewP
   const openPart = useContext(AppsPartContext);
   const open = (view: AppNavView) => () => onNavigate?.(view);
   const page = (children: ReactNode) => <AppsPartPage workspace={workspaceLabel} part={part}>{children}</AppsPartPage>;
+  const invited = props.allowPersonalScope === false;
+  if (invited && (part === "mcp" || part === "apis")) return <>
+    <ViewHeader workspace={workspaceLabel} section="Apps" view={part === "mcp" ? "MCP servers" : "Custom APIs"} leading={<BackToApps />} />
+    <p className="px-4 py-6 text-sm text-(--muted-foreground-1) lg:px-8">Only the person who runs this Shiba can add {part === "mcp" ? "an MCP server" : "a custom API"}. Your team can use the apps on the Apps page.</p>
+  </>;
   switch (part) {
     case "connectors": return page(<>
-      <IntegrationsSetupCard workspaceId={workspaceId} />
+      {invited ? null : <IntegrationsSetupCard workspaceId={workspaceId} />}
       <WorkspaceConnectorsPanel bindingInputs={UNREAD_PRIVATE_BINDINGS}
         actorId={props.actorId} workspaceId={workspaceId} workspaceName={props.workspaceName} workspaceRole={props.workspaceRole}
         allowPersonalScope={props.allowPersonalScope} onPersonalScope={props.onPersonalScope} />
@@ -389,7 +396,7 @@ function WorkspaceAppsPart({ part, workspaceLabel, ...props }: IntegrationsViewP
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
         <CapabilityMarketplaceCatalog workspaceId={workspaceId} scopeLabel="Workspace"
           onOpenAgents={open("custom-agents")} onOpenSkills={open("skills")} onOpenMemory={open("memory")}
-          onOpenMcp={() => openPart?.("mcp")} onOpenConnectors={() => openPart?.("connectors")} onImportPlugin={() => openPart?.("plugins")} />
+          onOpenMcp={invited ? undefined : () => openPart?.("mcp")} onOpenConnectors={() => openPart?.("connectors")} onImportPlugin={() => openPart?.("plugins")} />
       </div>
     </>;
   }

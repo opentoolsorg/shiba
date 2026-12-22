@@ -154,6 +154,8 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A person who joined by invitation can use their whole team workspace. **Needs you**, search and the usage of the team answer instead of an error. Account, Notifications and Appearance open in the team. The choice "Personal workspace", the `+` to hire for a member, and the setup of MCP servers and custom APIs no longer show where they cannot work. Needs you never shows items of the person who runs the installation.
+- Search and employee previews leave out a room whose linked Slack channel does not allow its audience, as the room list does.
 - A person who joined by invitation sees what they can do before they type. A room shows **Assign a task** for people, and rooms and employee goals say who can request a run. Before, the form accepted the request, refused it, and left an open handoff in the room. The rule is the same: an invited account cannot start a run.
 - The website's articles and docs match the app again. They say who can run tasks today, which answers need no approval, and what differs in a team workspace. **Jobs** has its own docs page. Three articles and five docs pages moved into others, and their old addresses redirect.
 - **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.

@@ -438,6 +438,7 @@ export function AppNavRail({
             agents={customAgentRecords}
             threads={agentThreads}
             selectedId={selectedSessionId}
+            team={teamSelected}
             onOpenThread={(id) => {
               onSelectSession?.(id);
               onClose?.();
@@ -455,7 +456,8 @@ export function AppNavRail({
             onOpenAgent={onOpenAgent ? (agent) => { onOpenAgent(agent?.id); onClose?.(); } : undefined}
           />
         ) : null}
-        {sheet ? (
+        {/* Private threads belong to the personal workspace. */}
+        {sheet && !teamSelected ? (
           <section aria-label="Threads" className="border-t border-(--border-1) pt-3">
             <button
               type="button"

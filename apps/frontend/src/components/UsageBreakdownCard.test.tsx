@@ -24,8 +24,10 @@ function breakdown(overrides: Partial<UsageBreakdown> = {}): UsageBreakdown {
 
 function stub(body: unknown) {
   const urls: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     urls.push(String(input));
+    // The server compares the header with the address, so both name the same team.
+    expect(new Headers(init?.headers).get("X-Shiba-Workspace")).toBe(new URL(String(input), "https://x.test").searchParams.get("workspace"));
     return Response.json(body);
   }));
   return urls;
@@ -52,4 +54,11 @@ it("explains why a breakdown is unavailable", async () => {
   stub({ breakdown: null, reason: "Team spend is broken down from workspace credits, which are off on this deployment." });
   render(<UsageBreakdownCard sessionId="s" sessionApiAvailable={false} workspaceId="ws_0123456789abcdef01234567" />);
   expect(await screen.findByText(/workspace credits, which are off/)).toBeTruthy();
+});
+
+it("says in plain words that the spend did not load", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "no" }, { status: 403 })));
+  render(<UsageBreakdownCard sessionId="s" sessionApiAvailable={false} workspaceId="ws_0123456789abcdef01234567" />);
+  expect(await screen.findByText("The spend did not load.")).toBeTruthy();
+  expect(screen.queryByText(/failed: 403/)).toBeNull();
 });

@@ -42,6 +42,16 @@ const ownApi = [
 ];
 /** Every billing route except the Stripe webhook, which only Stripe calls. */
 const billingApi = /^\/api\/billing(?:\/(?:checkout|portal|plan\/(?:trial|checkout)))?$/;
+const usageBreakdownApi = /^\/api\/usage\/breakdown$/;
+/** These routes also read the workspace from `?workspace=`, so the gate compares it with the checked one. */
+const namedWorkspaceApi = [billingApi, usageBreakdownApi];
+/**
+ * Before you add a route: it must read its workspace from `X-Shiba-Workspace`,
+ * check the membership itself, and answer only with what this person may see in
+ * that team. `/api/needs-you` stays out: it reads runs, approvals and notices of
+ * the person and the deployment, and its answers go through `/api/runs`, which
+ * is closed.
+ */
 const workspaceApi = [
   /^\/api\/collaboration(?:\/|$)/,
   /^\/api\/personal-execution(?:\/|$)/,
@@ -78,7 +88,11 @@ const workspaceApi = [
   /^\/api\/workspace-notifications(?:\/|$)/,
   // Company AI and billing: each route below checks membership and role itself.
   /^\/api\/org\/model-keys(?:\/(?:settings|test|anthropic|openai|google|openrouter|xai))?$/,
-  billingApi,
+  ...namedWorkspaceApi,
+  // An invited person gets only the room work they may read; see `handleOperationalInbox`.
+  /^\/api\/operational-inbox$/,
+  /^\/api\/search$/,
+  /^\/api\/palette\/(?:bots|pins\/[1-9])$/,
 ];
 
 /**
@@ -119,8 +133,8 @@ export async function enforceTeamMemberApiPolicy(request: Request, env: Env): Pr
     if (!workspaceId || !isTeamWorkspaceId(workspaceId)) {
       return deny("team_workspace_required", "Select an active team workspace to use this feature.");
     }
-    // Billing also reads `?workspace=`. Without a match it could mean personal billing.
-    if (billingApi.test(path) && url.searchParams.getAll("workspace").some((named) => named !== workspaceId)) {
+    // Without a match, `?workspace=` could mean personal billing or personal usage.
+    if (namedWorkspaceApi.some((rule) => rule.test(path)) && url.searchParams.getAll("workspace").some((named) => named !== workspaceId)) {
       return deny("team_workspace_required", "Use one consistent workspace selector for this route.");
     }
     const account = await resolveBetterAuthSessionAccount(request, env, redactSecrets);

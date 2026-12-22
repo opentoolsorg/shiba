@@ -42,7 +42,7 @@ export function UsageBreakdownCard({ sessionId, sessionApiAvailable, workspaceId
       {result.state.kind === "loading" ? (
         <p className="px-4 py-4 text-[12px] text-(--muted-foreground-1)">Loading spend…</p>
       ) : result.state.kind === "error" ? (
-        <div className="px-4 py-3"><LoadErrorState message={result.state.message} onRetry={result.reload} /></div>
+        <div className="px-4 py-3"><LoadErrorState message="The spend did not load." onRetry={result.reload} /></div>
       ) : result.state.data.breakdown ? (
         <BreakdownBody breakdown={result.state.data.breakdown} />
       ) : (

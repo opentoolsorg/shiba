@@ -1,10 +1,11 @@
 import { getAgentByName } from "agents/routing";
-import type { DelegatedRun, OperationalInboxResponse, OperationalInboxSource } from "@shiba/shared";
+import { isTeamWorkspaceId, type DelegatedRun, type OperationalInboxResponse, type OperationalInboxSource } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { handleApprovals } from "./approvals-routes.js";
 import { handleAutomations } from "./automations-routes.js";
 import { isAuthorizedRequest, resolveUserId } from "./request-auth.js";
 import { DASHBOARD_ORG_ID, resolveOrgForApiRequest } from "./org-request-auth.js";
+import { isRestrictedTeamMember } from "./team-member-auth.js";
 import { orchestratorNameFor } from "./platform/do-resolver.js";
 import { ORCHESTRATOR_NAME } from "./slack-routes.js";
 import { buildSessionAgentName, DEFAULT_SESSION_ID, isValidSessionId, parseSessionAgentName } from "./web-sessions.js";
@@ -15,6 +16,7 @@ import {
   listCollaborationHandoffs,
   listCollaborationMemberships,
   listCollaborationRooms,
+  slackAudienceRoomIds,
 } from "./collaboration-store.js";
 import {
   buildOperationalInbox,
@@ -22,6 +24,7 @@ import {
   type InboxDelegationRecord,
   type InboxProcessRecord,
   type InboxRunRecord,
+  type OperationalInboxBuildResult,
 } from "./operational-inbox.js";
 
 const INBOX_PATH = "/api/operational-inbox";
@@ -158,7 +161,10 @@ async function collectDelegations(
   const workspaceId = workspaceHeader || COLLAB_WORKSPACE_ID;
   try {
     const scope = { tenantId: COLLAB_TENANT_ID, workspaceId, userId };
-    const rooms = await listCollaborationRooms(env, scope);
+    const joined = await listCollaborationRooms(env, scope);
+    // Same rule as the room list: a Slack-linked room shows only while the channel allows this audience.
+    const readable = isTeamWorkspaceId(workspaceId) ? await slackAudienceRoomIds(env, scope, joined.map((room) => room.roomId)) : null;
+    const rooms = readable ? joined.filter((room) => readable.has(room.roomId)) : joined;
     const truncated = rooms.length > MAX_ROOMS;
     let failed = false;
     const rows = await Promise.all(rooms.slice(0, MAX_ROOMS).map(async (room) => {
@@ -175,7 +181,8 @@ async function collectDelegations(
         handoffId: handoff.handoffId,
         roomId: handoff.roomId,
         roomTitle: room.title,
-        recipientLabel: labels.get(handoff.recipientActorId) ?? handoff.recipientActorId,
+        // Without a name the row says "An employee"; an id means nothing to a reader.
+        recipientLabel: labels.get(handoff.recipientActorId),
         taskId: handoff.taskId,
         status: handoff.status,
         createdAt: handoff.createdAt,
@@ -213,6 +220,15 @@ export async function handleOperationalInbox(request: Request, env: Env): Promis
   const org = await resolveOrgForApiRequest(request, env);
   if (org instanceof Response) return org;
 
+  // Approvals, automations, runs and processes can sit in one object for the whole deployment
+  // (`SHIBA_SCOPED_DO` off), next to the owner's personal ones. An invited account cannot start or
+  // decide any of them, so it reads only the work given in rooms that it belongs to.
+  if (env.BETTER_AUTH_SECRET && await isRestrictedTeamMember(request, env)) {
+    const { delegations, truncated, failed } = await collectDelegations(request, env, userId);
+    const built = buildOperationalInbox({ now: Date.now(), approvals: [], automations: [], delegations, runs: [], processes: [] });
+    return inboxResponse(built, truncated, failed ? ["delegations"] : []);
+  }
+
   const [approvalsResponse, automationsResponse] = await Promise.all([
     handleApprovals(scopedRequest(request, "/api/approvals"), env),
     handleAutomations(scopedRequest(request, "/api/automations"), env),
@@ -245,9 +261,13 @@ export async function handleOperationalInbox(request: Request, env: Env): Promis
   if (delegationState.failed) incomplete.add("delegations");
   if (orchestratorDiscovery.failed || state.failed) incomplete.add("orchestrators");
   const incompleteSources = INBOX_SOURCE_ORDER.filter((source) => incomplete.has(source));
+  return inboxResponse(built, orchestratorDiscovery.truncated || delegationState.truncated, incompleteSources);
+}
+
+function inboxResponse(built: OperationalInboxBuildResult, truncated: boolean, incompleteSources: OperationalInboxSource[]): Response {
   const body: OperationalInboxResponse = {
     generatedAt: Date.now(),
-    truncated: built.truncated || orchestratorDiscovery.truncated || delegationState.truncated,
+    truncated: built.truncated || truncated,
     incomplete: incompleteSources.length > 0,
     ...(incompleteSources.length > 0 ? { incompleteSources } : {}),
     items: built.items,

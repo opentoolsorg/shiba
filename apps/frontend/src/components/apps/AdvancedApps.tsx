@@ -12,14 +12,16 @@ interface AdvancedRow {
   opens: { part: AppsPart } | { view: AppNavView };
   /** Left out where the page does not work in that scope. */
   only?: "team" | "personal";
+  /** The server keeps this for the person who runs the deployment; its records can hold deployment credentials. */
+  operator?: true;
 }
 
 const ROWS: readonly AdvancedRow[] = [
   { name: "Accounts and access", line: "Check, reconnect or remove an account, and choose who can use it.", opens: { part: "connectors" } },
   { name: "Slack, Teams, Discord and email", line: "Set up the channels where people talk to Shiba.", opens: { part: "channels" } },
-  { name: "MCP servers", line: "Add a tool server, then turn on the tools that you need.", opens: { part: "mcp" } },
-  { name: "MCP clients and tokens", line: "Client configuration, the gateway and agent tokens.", opens: { view: "agents" } },
-  { name: "Custom APIs", line: "Turn a REST API into tools for your employees.", opens: { part: "apis" } },
+  { name: "MCP servers", line: "Add a tool server, then turn on the tools that you need.", opens: { part: "mcp" }, operator: true },
+  { name: "MCP clients and tokens", line: "Client configuration, the gateway and agent tokens.", opens: { view: "agents" }, operator: true },
+  { name: "Custom APIs", line: "Turn a REST API into tools for your employees.", opens: { part: "apis" }, operator: true },
   { name: "Saved logins", line: "Browser sign-ins that approved work can use.", opens: { part: "logins" } },
   { name: "Skill library", line: "Read, install and export skill bundles.", opens: { part: "skill-library" } },
   { name: "Full catalog", line: "Templates, skills, packages and servers in one list.", opens: { part: "marketplace" } },
@@ -32,10 +34,10 @@ const ROWS: readonly AdvancedRow[] = [
 const rowClass = "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-(--surface-subtle) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
 
 /** Everything on Apps that a developer needs, closed until someone asks for it. */
-export function AdvancedApps({ team, onNavigate }: { team: boolean; onNavigate?: (view: AppNavView) => void }): JSX.Element {
+export function AdvancedApps({ team, invited = false, onNavigate }: { team: boolean; invited?: boolean; onNavigate?: (view: AppNavView) => void }): JSX.Element {
   const [shown, setShown] = useAdvancedSwitch();
   const listId = useId();
-  const rows = ROWS.filter((row) => (row.only === undefined || row.only === (team ? "team" : "personal")) && ("part" in row.opens || onNavigate));
+  const rows = ROWS.filter((row) => (row.only === undefined || row.only === (team ? "team" : "personal")) && !(invited && row.operator) && ("part" in row.opens || onNavigate));
   return (
     <section className="flex flex-col gap-2 border-t border-(--border-1) pt-4">
       <h2>

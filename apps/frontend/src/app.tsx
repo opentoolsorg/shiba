@@ -1217,6 +1217,7 @@ export function App(): React.JSX.Element {
   const teamDirectory = useTeamWorkspaceDirectory({
     actorId: teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
     enabled: teamIdentityAvailable,
+    personalAllowed: !restrictedTeamMember,
   });
   const roomRoute = useRoomLinkRoute(
     teamIdentityAvailable ? (orchestratorName?.trim().toLowerCase() ?? null) : null,
@@ -4063,6 +4064,7 @@ export function App(): React.JSX.Element {
     teamWorkspaceId,
     orchestratorName,
     needsYouShown || homeShown,
+    !restrictedTeamMember,
   );
   const { requests: needsYouRequests, questions: needsYouQuestions, problems: needsYouProblems } = needsYouSources;
   const needsYouItems = useMemo(
@@ -5195,13 +5197,20 @@ export function App(): React.JSX.Element {
   const personalOnlyNotice =
     Boolean(teamWorkspaceId) &&
     !TEAM_WORKSPACE_VIEWS.has(mainView) &&
-    !(mainView === "memory" && memoryView === "brain");
+    !(mainView === "memory" && memoryView === "brain") ||
+    // MCP clients and tokens belong to the deployment; the server keeps them from an invited account.
+    (Boolean(teamWorkspaceId) && restrictedTeamMember && mainView === "agents");
   const noMailboxCounts: Partial<MailboxCounts> = {};
   const noMemoryCounts: Partial<MemoryCounts> = {};
   const openStartJob = (kind: AgentJobKind) => {
     setStartJobKind(kind);
     openView("jobs");
   };
+  // In a team workspace only owners and admins hire employees.
+  const canHire =
+    !teamWorkspaceId ||
+    teamWorkspace?.membership.role === "owner" ||
+    teamWorkspace?.membership.role === "admin";
   const hireEmployee = () => {
     // The page editor owns the address while it is open: it has to settle any
     // unsaved draft before the roster can show the hire form.
@@ -5335,7 +5344,7 @@ export function App(): React.JSX.Element {
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
         showDefault={!teamWorkspaceId}
-        onNewAgent={hireEmployee}
+        onNewAgent={canHire ? hireEmployee : undefined}
       />
     );
   } else if (!teamWorkspaceId && (mainView === "collaboration" || mainView === "threads")) {
@@ -5483,9 +5492,11 @@ export function App(): React.JSX.Element {
         authorityReady: workspaceAuthorityReady,
         onSelect: selectWorkspaceFromMenu,
         onCreate: openTeamWorkspaceCreate,
+        personalAllowed: !restrictedTeamMember || !hasTeamWorkspaces,
       }}
     >
-      <ChromeBrowserBridge sessionId={selectedSessionId} />
+      {/* The server refuses the Chrome helper to an invited account, so it does not ask each second. */}
+      {signedIn && !restrictedTeamMember ? <ChromeBrowserBridge sessionId={selectedSessionId} /> : null}
       {/* LEFT: app navigation rail (lg+; phones use the sheet below) */}
       <AppNavRail
         workspaceSwitcher={
@@ -5512,7 +5523,7 @@ export function App(): React.JSX.Element {
         employeeStatusFor={employeeStatusFor}
         latestWorkFor={latestWorkFor}
         onOpenEmployee={openEmployeePage}
-        onHireEmployee={hireEmployee}
+        onHireEmployee={canHire ? hireEmployee : undefined}
         companyBrainAvailable={companyBrainAvailable}
         checklist={renderOnboardingChecklist(true)}
         pendingApprovalCount={needsYouCount}
@@ -5896,7 +5907,7 @@ export function App(): React.JSX.Element {
                           teamDirectory.selectWorkspace("");
                         }}
                       >
-                        Open personal workspace
+                        {restrictedTeamMember ? "Open my workspaces" : "Open personal workspace"}
                       </button>
                     )}
                   </>
@@ -5937,26 +5948,29 @@ export function App(): React.JSX.Element {
                 aria-label="Personal workspace feature"
               >
                 <h1 className="text-xl font-medium">
-                  Open this feature in your personal workspace
+                  {restrictedTeamMember ? "This page is not part of a team" : "Open this feature in your personal workspace"}
                 </h1>
                 <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                  This view uses personal or deployment settings. Team messages, context and results
-                  stay in the selected team’s shared chat and Work views.
+                  {restrictedTeamMember
+                    ? "Only the person who runs this Shiba can use this page. Your team’s messages, tasks and results are in Chats and Work."
+                    : "This view uses personal or deployment settings. Team messages, context and results stay in the selected team’s shared chat and Work views."}
                 </p>
+                {restrictedTeamMember ? null : (
+                  <button
+                    type="button"
+                    className="mr-3 mt-4 min-h-11 border border-(--border-1) px-4"
+                    onClick={() => {
+                      roomRoute.clear();
+                      employeeRoute.clearForWorkspaceSelection("");
+                      teamDirectory.selectWorkspace("");
+                    }}
+                  >
+                    Switch to personal workspace
+                  </button>
+                )}
                 <button
                   type="button"
                   className="mt-4 min-h-11 border border-(--border-1) px-4"
-                  onClick={() => {
-                    roomRoute.clear();
-                    employeeRoute.clearForWorkspaceSelection("");
-                    teamDirectory.selectWorkspace("");
-                  }}
-                >
-                  Switch to personal workspace
-                </button>
-                <button
-                  type="button"
-                  className="ml-3 min-h-11 border border-(--border-1) px-4"
                   onClick={() => openView("threads")}
                 >
                   Open team chat
@@ -6039,14 +6053,7 @@ export function App(): React.JSX.Element {
                           }
                     }
                     onOpenChiefPage={teamWorkspaceId ? undefined : () => openView("chief-of-staff")}
-                    // In a team workspace only owners and admins configure employees.
-                    onHireEmployee={
-                      teamWorkspaceId &&
-                      teamWorkspace?.membership.role !== "owner" &&
-                      teamWorkspace?.membership.role !== "admin"
-                        ? undefined
-                        : () => openView("custom-agents")
-                    }
+                    onHireEmployee={canHire ? () => openView("custom-agents") : undefined}
                     onOpenOutputs={teamWorkspaceId ? undefined : () => openView("outputs")}
                     workspaceId={teamWorkspaceId || undefined}
                     workspaceName={teamWorkspace?.name}
@@ -7440,18 +7447,11 @@ export function App(): React.JSX.Element {
                   aria-label="Personal provider setup unavailable"
                 >
                   <h1 className="text-xl font-medium">
-                    Personal provider setup needs an explicit account grant
+                    You cannot connect an AI account here
                   </h1>
                   <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                    Your invitation gives you team collaboration access. Connecting Claude or Codex
-                    and launching employee execution are unavailable for invited accounts until an
-                    owned provider and its billing permissions are verified. A deployment operator
-                    can request approved work and share its results in your team room.
-                  </p>
-                  <p className="mt-3 max-w-xl text-(--muted-foreground-2)">
-                    Your account will not fall back to a deployment credential. You can continue
-                    using shared chat, selected context, workspace membership and permitted employee
-                    recipes.
+                    Your account joined by invitation. Your team’s AI key pays for its chats and jobs.
+                    A team owner or admin can add the key in Settings, AI and spending.
                   </p>
                 </section>
               ) : (
@@ -7731,7 +7731,7 @@ export function App(): React.JSX.Element {
                 withPanel={false}
                 showSectionSwitcher={sessionsCollapsed}
                 onOpenPersonalWorkspace={
-                  teamWorkspaceId
+                  teamWorkspaceId && !restrictedTeamMember
                     ? () => {
                         employeeRoute.clearForWorkspaceSelection("");
                         teamDirectory.selectWorkspace("");

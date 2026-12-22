@@ -626,7 +626,7 @@ function AccountSection({ onSignOut }: { onSignOut?: () => Promise<void> }): JSX
   if (!identity) {
     return (
       <Card>
-        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Reading /api/whoami…</div>
+        <div className="px-4 py-6 text-center text-xs text-(--muted-foreground-2)">Loading your account…</div>
       </Card>
     );
   }
@@ -1055,7 +1055,7 @@ export function SettingsSectionBody({
     return (
       <SectionShell
         title="Account"
-        description="Who you are to this deployment — the identity GET /api/whoami proves, plus the auth lane and sign-out."
+        description="Your profile, your sign-in and your other sessions."
       >
         <AccountSection onSignOut={onSignOut} />
       </SectionShell>
@@ -1074,7 +1074,7 @@ export function SettingsSectionBody({
     return (
       <SectionShell
         title="Appearance"
-        description="Dashboard theme — stored per browser, shared with the nav rail toggle and the D shortcut."
+        description="The colors of Shiba in this browser."
       >
         <AppearanceSection />
         {onSelectSection ? <SectionLink label="Next: notifications" onClick={() => onSelectSection("notifications")} /> : null}

@@ -319,13 +319,14 @@ export function CapabilityMarketplaceCatalog({
       onOpen: () => onOpenSkills?.(),
       onAdd: () => { void installSkill(skill.slug); },
     }));
-    const mcpEntries: MarketplaceEntry[] = CURATED_MCP_VENDORS.map((vendor) => ({
+    // Without a handler this viewer cannot add a server, so the list leaves them out.
+    const mcpEntries: MarketplaceEntry[] = !onOpenMcp ? [] : CURATED_MCP_VENDORS.map((vendor) => ({
       id: `mcp-${vendor.catalogId}`,
       name: vendor.name,
       description: vendor.setupNotice,
       logo: { kind: "node", node: <IntegrationLogo providerKey={vendor.catalogId} /> } as const,
       status: vendor.connectionMethods.includes("oauth") ? "OAuth" : "Bearer",
-      onOpen: () => onOpenMcp?.(),
+      onOpen: onOpenMcp,
     }));
     const connectorEntries: MarketplaceEntry[] = INTEGRATION_CATALOG.map((entry) => ({
       id: `connector-${entry.id}`,
@@ -378,7 +379,7 @@ export function CapabilityMarketplaceCatalog({
   const addActions = [
     { id: "plugin", label: "Import plugin package", icon: Box, run: () => onImportPlugin?.() },
     { id: "skill", label: "Review skills", icon: Sparkles, run: () => onOpenSkills?.() },
-    { id: "mcp", label: "Add MCP server", icon: Server, run: () => onOpenMcp?.() },
+    ...(onOpenMcp ? [{ id: "mcp", label: "Add MCP server", icon: Server, run: onOpenMcp }] : []),
   ];
 
   let body: ReactNode;

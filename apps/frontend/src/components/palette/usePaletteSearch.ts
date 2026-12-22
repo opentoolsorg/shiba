@@ -55,9 +55,9 @@ export function usePaletteSearch(workspaceId: string | null, query: string, open
         signal: ctrl.signal,
       }).then(async (response) => {
         if (seq.current !== id) return;
-        if (response.status === 503) { setUnavailable(true); setChats([]); setTasks([]); setKnowledge([]); return; }
+        // A refused search is not an empty one: the menu must not say that nothing matches.
+        if (!response.ok) { setUnavailable(true); setChats([]); setTasks([]); setKnowledge([]); return; }
         setUnavailable(false);
-        if (!response.ok) return;
         const body = await response.json() as { chats?: PaletteChatHit[]; tasks?: PaletteTaskHit[]; knowledge?: PaletteKnowledgeHit[] };
         setChats(body.chats ?? []);
         setTasks(body.tasks ?? []);

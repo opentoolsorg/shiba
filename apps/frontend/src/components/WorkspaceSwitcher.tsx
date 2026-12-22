@@ -33,6 +33,7 @@ export function WorkspaceSwitcher({
   onManage,
 }: WorkspaceSwitcherProps): JSX.Element {
   const selectorId = useId();
+  const personalAllowed = useShellWorkspaceMenu()?.personalAllowed !== false;
   const unknownSelection = Boolean(selectedWorkspaceId && !workspaces.some((item) => item.workspaceId === selectedWorkspaceId));
   // The select only stages a choice; switching waits for the explicit Switch click, so arrow
   // keys moving through options (Windows fires change per step) never switch repeatedly.
@@ -57,7 +58,7 @@ export function WorkspaceSwitcher({
           aria-busy={loading}
           className="min-h-11 min-w-0 flex-1 border border-(--line) bg-(--card) px-2 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)"
         >
-          <option value="">{loading ? "Checking workspaces…" : workspaceChoiceLabel("Personal", false)}</option>
+          {personalAllowed || !knownSelection ? <option value="">{loading ? "Checking workspaces…" : personalAllowed ? workspaceChoiceLabel("Personal", false) : "Choose a workspace"}</option> : null}
           {unknownSelection ? <option value={selectedWorkspaceId}>{loading ? "Checking selected workspace…" : "Workspace unavailable"}</option> : null}
           {workspaces.map((item) => (
             <option key={item.workspaceId} value={item.workspaceId}>
@@ -160,7 +161,7 @@ export function WorkspaceHeaderSwitcher({
   );
 }
 
-/** Account-menu WORKSPACES list: personal plus verified workspaces, check on the current one. */
+/** Account-menu WORKSPACES list: personal (when this account has one) plus verified workspaces, check on the current one. */
 export function WorkspaceMenuList({
   workspaces,
   selectedWorkspaceId,
@@ -172,13 +173,16 @@ export function WorkspaceMenuList({
   onSelect: (workspaceId: string) => void;
   onCreate: () => void;
 }): JSX.Element {
+  const personalAllowed = useShellWorkspaceMenu()?.personalAllowed !== false;
   return (
     <MenuGroup className="border-b border-(--border-1) p-1.5">
       <MenuGroupLabel className="text-[12px] font-semibold text-(--muted-foreground-3)">Workspaces</MenuGroupLabel>
       <MenuRadioGroup value={selectedWorkspaceId} onValueChange={(workspaceId) => onSelect(workspaceId)}>
-        <MenuRadioItem value="" closeOnSelect className="text-[13px]">
-          <span className="flex-1 truncate">Personal workspace</span>
-        </MenuRadioItem>
+        {personalAllowed ? (
+          <MenuRadioItem value="" closeOnSelect className="text-[13px]">
+            <span className="flex-1 truncate">Personal workspace</span>
+          </MenuRadioItem>
+        ) : null}
         {workspaces.map((item) => (
           <MenuRadioItem key={item.workspaceId} value={item.workspaceId} closeOnSelect className="text-[13px]">
             <span className="flex-1 truncate">{item.name}</span>

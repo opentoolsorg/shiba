@@ -20,7 +20,10 @@ export interface MarketplaceAppsProps {
   workspaceId?: string;
   workspaceName?: string;
   workspaceRole?: TeamWorkspaceRole;
+  /** Absent where this viewer cannot add a custom app. */
   onAddCustom?: () => void;
+  /** Whether this viewer runs the deployment and can follow the setup steps. */
+  operatorSetup?: boolean;
   /** Shown after the list: the developer pages. */
   footer?: ReactNode;
 }
@@ -36,7 +39,7 @@ function viewerFor(workspaceId: string | undefined, actorId: string | null | und
   return actorId && (role === "owner" || role === "admin") ? "manager" : "member";
 }
 
-function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCustom, footer }: MarketplaceAppsProps): JSX.Element {
+function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCustom, operatorSetup = true, footer }: MarketplaceAppsProps): JSX.Element {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -184,7 +187,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
   const categoryName = data.categories.find((entry) => entry.id === category)?.name;
   const appName = (key: string) => known.get(key)?.name ?? nameFromKey(key);
   const requestName = (request: WorkspaceAppRequest) => known.get(request.providerKey ?? "")?.name ?? request.name;
-  const missingHelp = (children?: ReactNode, name = "") => viewer === "unknown" || (viewer === "member" && !canAsk) ? null : (
+  const missingHelp = (children?: ReactNode, name = "") => viewer === "unknown" || (!canAsk && (viewer === "member" || !onAddCustom)) ? null : (
     <MissingAppHelp canAsk={canAsk} suggestToComposio={isManager && list?.provider === "composio"} onAsk={() => setAsk({ providerKey: null, name })} onAddCustom={onAddCustom}>{children}</MissingAppHelp>
   );
 
@@ -201,7 +204,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
         {signedOut ? <AppsMessage>Sign in to Shiba to connect apps.</AppsMessage> : null}
         {list && !list.configured ? (
           viewer === "member" || viewer === "unknown" ? <AppsMessage>App connections are not set up yet. Ask your team owner.</AppsMessage> : (
-            <AppsMessage action={<AppsPartLink part="connectors" className={appQuietButtonClass}>See the steps</AppsPartLink>}>
+            <AppsMessage action={operatorSetup ? <AppsPartLink part="connectors" className={appQuietButtonClass}>See the steps</AppsPartLink> : undefined}>
               App connections are not set up yet. The person who runs this Shiba {list.provider === "composio" ? "must add a Composio key first." : "must turn them on first."}
             </AppsMessage>
           )

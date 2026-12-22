@@ -1,6 +1,7 @@
 import { isTeamWorkspaceId } from "@shiba/shared";
 import type { Env } from "./env.js";
 import { getCustomAgentById } from "./custom-agents-store.js";
+import { visibleEmployees } from "./governance/employee-access.js";
 import { clearPalettePin, listPaletteBots, setPalettePin } from "./palette-store.js";
 import { isAuthorizedRequest, requireApplicationJson, requireSameOriginBrowserMutation, resolveUserId } from "./request-auth.js";
 import { getTeamWorkspaceMembership, normalizeTeamWorkspaceEmail } from "./team-workspaces-store.js";
@@ -65,7 +66,7 @@ export async function handlePalette(request: Request, env: Env): Promise<Respons
   const actorId = typeof body === "object" && body && "actorId" in body ? String((body as { actorId?: unknown }).actorId ?? "") : "";
   if (!actorId.startsWith("agent:")) return json({ error: "A bot actor is required." }, 400);
   const agent = await getCustomAgentById(env, scope.orgId, actorId.slice("agent:".length));
-  if (!agent) return json({ error: "Bot not found." }, 404);
+  if (!agent || (await visibleEmployees(env, scope.workspaceId, scope.userId, [agent])).length === 0) return json({ error: "Bot not found." }, 404);
   try {
     await setPalettePin(env, scope.workspaceId, scope.userId, actorId, slot);
   } catch {
