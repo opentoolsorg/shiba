@@ -208,7 +208,7 @@ Read [the security page](https://tryshiba.dev/security/) and [the operator secur
 | Discord and Teams | Implemented narrower adapters. Capability parity is incomplete. |
 | Employee app actions | Partial. Connector-specific behavior and verification depth vary. |
 | Cloud Team pricing | Planned. Price is `TODO(price)`. |
-| Commercial licence | Planned. Price is `TODO(price)`. |
+| Commercial license | By signed agreement. See [`COMMERCIAL_LICENSE.md`](COMMERCIAL_LICENSE.md). The price is not decided yet. |
 | macOS desktop app | Unsigned GitHub release artifact. Ad-hoc signed only, with no Developer ID and no notarization, so macOS blocks the first launch until the person allows the app. [Desktop app](https://tryshiba.dev/docs/desktop/) says what to expect. |
 
 ## Repository layout
@@ -226,4 +226,13 @@ Read [the security page](https://tryshiba.dev/security/) and [the operator secur
 
 ## License
 
-Shiba is AGPL-3.0-only. Commercial licensing is a separate planned agreement using the same codebase. See [`LICENSE`](LICENSE) and [the licensing page](https://tryshiba.dev/licensing/).
+Shiba is open source under [AGPL-3.0-only](LICENSE), and free to run at any company size. A paid [commercial license](COMMERCIAL_LICENSE.md) is the second option for the same code.
+
+| Use | What you need |
+| --- | --- |
+| Run Shiba for yourself or inside your company | AGPL-3.0-only. It is free. |
+| Change Shiba and offer it to others over a network | AGPL-3.0-only. Offer your source code to the users. |
+| Do that and keep your changes private | A commercial license |
+| Put Shiba in a closed product, or sell it under your own brand | A commercial license |
+
+This is a summary, and [`LICENSE`](LICENSE) decides. Other projects' code keeps its own license: see [`NOTICE.md`](NOTICE.md). See also [the licensing page](https://tryshiba.dev/licensing/).
