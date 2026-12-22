@@ -8,6 +8,7 @@
 import type { EmployeeAccessLevel, EmployeeSurfacesOverview, EmployeeSurfaceSummary } from "@shiba/shared";
 import { teamWorkspaceFromOrgId } from "./billing-subject.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
+import { readTogether } from "./d1-read-together.js";
 import type { Env } from "./env.js";
 import { employeeAccessDenial, resolveEmployeeAccess } from "./governance/employee-access.js";
 import { log } from "./obs/log.js";
@@ -21,9 +22,8 @@ export const EMPLOYEE_SURFACES_ROUTE = /^\/api\/custom-agents\/surfaces\/?$/;
 export const EMPLOYEE_SURFACE_ROUTE = /^\/api\/custom-agents\/([^/]+)\/surfaces\/slack\/conversations(?:\/([^/]+))?\/?$/;
 
 const DAYS = 7;
-/** Bounds for one request: employees, access checks at the same time, and the wait for each of them. */
+/** Bounds for one request: employees, and the wait for each access check. */
 const MAX_EMPLOYEES = 100;
-const CHECKS_AT_ONCE = 8;
 const CHECK_TIMEOUT_MS = 3_000;
 
 const json = (body: unknown, status = 200) =>
@@ -35,7 +35,8 @@ async function accessReader(request: Request, env: Env, auth: ResolvedOrgAuth): 
   const workspaceId = teamWorkspaceFromOrgId(auth.orgId);
   if (workspaceId === null) return async () => "manage";
   const userId = auth.workspace?.userId ?? await resolveUserId(request, env);
-  return async (employeeId) => userId ? resolveEmployeeAccess(env, workspaceId, employeeId, userId) : "none";
+  const reads = { ...env, AGENT_AUDIT: readTogether(env.AGENT_AUDIT) };
+  return async (employeeId) => userId ? resolveEmployeeAccess(reads, workspaceId, employeeId, userId) : "none";
 }
 
 /** `null` when the check failed or took too long. */
@@ -76,14 +77,11 @@ export async function handleEmployeeSurfacesOverview(request: Request, env: Env,
   const checked = agents.slice(0, MAX_EMPLOYEES);
   const visible = new Map<string, EmployeeAccessLevel>();
   let incomplete = agents.length > checked.length;
-  for (let start = 0; start < checked.length; start += CHECKS_AT_ONCE) {
-    const group = checked.slice(start, start + CHECKS_AT_ONCE);
-    const levels = await Promise.all(group.map(({ id }) => checkInTime(accessTo(id))));
-    for (const [index, { id }] of group.entries()) {
-      const access = levels[index] ?? null;
-      if (access === null) incomplete = true;
-      else if (access !== "none") visible.set(id, access);
-    }
+  const levels = await Promise.all(checked.map(({ id }) => checkInTime(accessTo(id))));
+  for (const [index, { id }] of checked.entries()) {
+    const access = levels[index] ?? null;
+    if (access === null) incomplete = true;
+    else if (access !== "none") visible.set(id, access);
   }
   const names = await channelNames(env, auth.orgId, places.filter((place) => visible.has(place.employee_id)));
   // Counted after the names, so a channel that Slack now calls private does not count.
