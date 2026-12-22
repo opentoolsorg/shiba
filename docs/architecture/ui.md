@@ -98,10 +98,19 @@ The exact route names can change during implementation. The required property is
 that approvals, employees, goals, runs, deliverables, and publication receipts
 are independently addressable.
 
-Settings pages are addressable today as `/settings/?section=<id>`. Six sections read
+Settings opens on seven links: General, Members, AI and spending, Slack and Teams, Account,
+Notifications and Appearance. Everything else is behind the Advanced switch, which Apps shares
+(`advanced-switch.ts`). `settings-section-labels.ts` is the one owner of the section ids, the links, the
+older ids (`overview` and `experimental`) and which section works in a team. A team's menu lists only
+sections that work for a team. A direct link to an advanced section always opens it and marks its link. A
+direct link to a personal section in a team shows the personal-workspace notice. Some sections have no link
+of their own: Billing, Usage and Providers mark AI and spending, and Slack import marks Slack and Teams.
+
+Settings pages are addressable today as `/settings/?section=<id>`. A bare `/settings/` opens General. Six sections read
 real state in the scope the app is in (`components/settings/`): `workspace`, `members`,
-`connections`, `billing`, `usage` and `integrations`. Each page makes authorized GET
-reads only and holds no credential, grant or purchase control. `workspace` and
+`connections`, `billing`, `usage` and `integrations`. They hold no credential, grant or purchase
+control. In a team, `workspace` (General) can also rename the workspace. `ai` (AI and spending) puts the AI key or the personal
+providers, the credits and the usage breakdown on one page, from the existing cards. `workspace` and
 `members` read `GET /api/workspaces/:id`; a record or member that names another
 workspace is refused. `connections` reads `GET /api/workspace-integrations/connections`
 for a team and `GET /api/integrations/provider/connections` for a personal scope; it
@@ -122,6 +131,17 @@ A heading opens the area's own page, and the current area unfolds its other page
 no second menu beside the page: a side panel exists only where a page has a list of its own
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
+
+Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
+apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
+cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
+signed out or the connector service is not set up. A team member asks for an app from the tile, and an
+owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
+Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
+browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
+Slack and Discord install returns). The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
+keep their own views and addresses, but only the Advanced list links to them.
 
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
 of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out

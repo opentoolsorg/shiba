@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { INTEGRATION_SETUP_GUIDE, type FeaturedCatalogItem } from "@shiba/shared";
 
 type SetupCatalog = { configured: false; items: FeaturedCatalogItem[]; setup: typeof INTEGRATION_SETUP_GUIDE };
@@ -12,8 +12,6 @@ function Logo({ item }: { item: FeaturedCatalogItem }): JSX.Element {
 /** Shown only while the selected connector provider is not set up. */
 export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string }): JSX.Element | null {
   const [catalog, setCatalog] = useState<SetupCatalog | null>(null);
-  const cardRef = useRef<HTMLElement>(null);
-  const [asked, setAsked] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,11 +29,9 @@ export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string })
   }, [workspaceId]);
 
   if (!catalog) return null;
-  const openSetup = (id: string) => {
-    setAsked(id); cardRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }); cardRef.current?.focus(); };
   return (
     <div className="space-y-4 border-b border-(--border-1) px-4 py-4 lg:px-8">
-      <section ref={cardRef} tabIndex={-1} aria-labelledby="integrations-setup-title" className="border border-(--border-1) bg-(--card) p-4">
+      <section aria-labelledby="integrations-setup-title" className="border border-(--border-1) bg-(--card) p-4">
         <h3 id="integrations-setup-title" className="text-sm font-semibold">{catalog.setup.title}</h3>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-(--muted-foreground-2)">
           {catalog.setup.steps.map((step) => <li key={step}>{step}</li>)}
@@ -52,8 +48,6 @@ export function IntegrationsSetupCard({ workspaceId }: { workspaceId?: string })
                 <span className="border border-(--border-1) px-1.5 text-[12px] text-(--muted-foreground-2)">Needs setup</span>
               </div>
               <p className="mt-0.5 text-xs text-(--muted-foreground-2)">{item.description}</p>
-              <button type="button" onClick={() => openSetup(item.id)} aria-label={`Connect ${item.name}`} className="mt-2 min-h-11 border border-(--border-1) px-3 text-xs font-semibold hover:bg-(--card-hover) lg:min-h-8">Connect</button>
-              {asked === item.id ? <p role="status" className="mt-2 text-xs text-(--muted-foreground-2)">{item.name} cannot connect until the operator finishes the setup steps above.</p> : null}
             </div>
           </li>
         ))}

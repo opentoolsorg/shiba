@@ -801,7 +801,9 @@ describe("app Work and Threads routing", () => {
     const diffRun = await screen.findByRole("combobox", { name: "Select run for diff inspection" });
     fireEvent.change(diffRun, { target: { value: otherRun.runId } });
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Analytics" }));
+    const settingsList = within(await screen.findByRole("complementary", { name: "Settings" }));
+    fireEvent.click(settingsList.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(settingsList.getByRole("button", { name: "Analytics" }));
     const usageRow = await screen.findByRole("row", { name: new RegExp(otherRun.task) });
     expect(usageRow.hasAttribute("aria-current")).toBe(false);
     expect(document.activeElement).not.toBe(usageRow);
@@ -1239,12 +1241,28 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   });
 
-  it("opens the settings overview when no section is selected", async () => {
+  it("opens General when no section is selected", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/settings/");
     render(<App />);
-    await screen.findByRole("heading", { name: "Settings overview" });
-    expect(new URLSearchParams(window.location.search).get("section")).toBe("overview");
+    await screen.findByRole("heading", { name: "General" });
+    expect(new URLSearchParams(window.location.search).get("section")).toBe("workspace");
+  });
+
+  it("goes back to the list of apps when Apps is chosen on one of its advanced pages", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/settings/?tab=marketplace&marketplace=agents");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) =>
+      ["/api/setup/status", "/api/mailboxes"].includes(String(url)) ? Response.json({ error: "unavailable" }, { status: 503 }) : originalFetch(url, options)));
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Employee templates" })).toBeTruthy();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("tab")).toBe("integrations"));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Primary Left Rail" })).getByRole("button", { name: "Apps" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Apps" })).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/settings/?tab=integrations");
+    await act(async () => { window.history.back(); });
+    expect(await screen.findByRole("heading", { level: 1, name: "Employee templates" })).toBeTruthy();
   });
 
   it("restores the Settings section on history navigation without dispatching work", async () => {
@@ -1267,7 +1285,7 @@ describe("app Work and Threads routing", () => {
     expect(fetch).not.toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   });
 
-  it("lands a bare /settings/ on Overview, on first load and on history navigation, and keeps explicit sections", async () => {
+  it("lands a bare /settings/ on General, on first load and on history navigation, and keeps explicit sections", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     const section = () => new URLSearchParams(window.location.search).get("section");
     const travel = async (url: string) => {
@@ -1279,7 +1297,7 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/settings/");
     render(<App />);
     await screen.findByRole("heading", { name: "Settings" });
-    await waitFor(() => expect(section()).toBe("overview"));
+    await waitFor(() => expect(section()).toBe("workspace"));
     await travel("/work/?view=timeline");
     await screen.findByRole("region", { name: "Timeline view" });
     await travel("/settings/?section=appearance");
@@ -1289,7 +1307,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("region", { name: "Timeline view" });
     await travel("/settings/");
     await screen.findByRole("heading", { name: "Settings" });
-    await waitFor(() => expect(section()).toBe("overview"));
+    await waitFor(() => expect(section()).toBe("workspace"));
   });
 
   it("preserves an explicit local artifact selection instead of silently switching to sandbox", async () => {
@@ -2292,10 +2310,10 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", scout.id));
 
     await act(async () => {
-      window.history.pushState(null, "", "/settings/?section=overview");
+      window.history.pushState(null, "", "/custom-agents/");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Manage employee access" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tool policy" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
 

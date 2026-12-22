@@ -51,9 +51,9 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
   { id: "work", label: "Work", description: "Tasks, board, timeline, and runs" },
   { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
-  { id: "integrations", label: "Apps", description: "Connected apps, marketplace, MCP, spaces, and mailbox" },
+  { id: "integrations", label: "Apps", description: "Connected apps and apps to add" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
-  { id: "settings", label: "Settings", description: "Members, providers, and operator settings" },
+  { id: "settings", label: "Settings", description: "Members, AI and spending, your account and more" },
 ];
 
 /** Canonical flat destinations: one per area. */
@@ -85,7 +85,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "pages", label: "Pages", description: "Hosted pages, dashboards and reports" },
   { id: "projects", label: "Projects", description: "Group files and notes" },
   { id: "outputs", label: "Outputs", description: "Run deliverables and generated media" },
-  { id: "marketplace", label: "Marketplace", description: "Apps, agents, skills and extension types" },
+  { id: "marketplace", label: "Apps", description: "Old address of the Apps page" },
   { id: "remote", label: "Remote Access", description: "Paired Local Computers & Daemon Fleet" },
 ];
 
@@ -116,7 +116,9 @@ interface AppAreaDefinition {
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
 // `approvals` is the older address of the Needs you page, which the menu opens as `operations`.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals"]);
+// Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
+// Settings lists its own pages beside itself, so the menu shows only the heading.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
 // Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
 // The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [

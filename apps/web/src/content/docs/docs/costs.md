@@ -47,7 +47,7 @@ Like the emergency stop below, this setting does not stop the Workers AI feature
 
 ## See where the money went
 
-**Settings → Usage** shows the spend for the last 7, 30 or 90 days. It splits the spend by person, employee, thread, automation and model. In your personal workspace, **Analytics** shows the same.
+**Settings → AI and spending** shows the spend for the last 7, 30 or 90 days. It splits the spend by person, employee, thread, automation and model. In your personal workspace, **Analytics** shows the same.
 
 - **With prepaid credits on**, the amounts come from the credit ledger, so they match what left the balance. Older spend without details shows as "Not recorded".
 - **With prepaid credits off**, your personal page uses your saved runs. A team workspace shows no spend.
@@ -60,7 +60,7 @@ This is off until a host sets it up. A host can ask each workspace to pay in adv
 
 ### Add credits
 
-1. In your personal workspace, open **Analytics → Workspace credits**. In a team workspace, open **Settings → Team → General**.
+1. Open **Settings → AI and spending** and find **Workspace credits**.
 2. Choose an amount from $5 to $500, in whole dollars.
 3. Pay in Stripe Checkout.
 

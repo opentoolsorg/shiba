@@ -120,7 +120,7 @@ export function ConnectionsSettings({ workspaceId, onOpenIntegrations }: { works
       </ReadBoundary>
       {onOpenIntegrations ? (
         <div>
-          <button type="button" className={settingsActionClass} onClick={onOpenIntegrations}>Open Integrations to connect or disconnect<span aria-hidden="true">→</span></button>
+          <button type="button" className={settingsActionClass} onClick={onOpenIntegrations}>Open Apps to connect or disconnect<span aria-hidden="true">→</span></button>
         </div>
       ) : null}
     </SettingsPageFrame>

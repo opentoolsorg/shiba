@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ownedAppConnections } from "../../integration-oauth";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { workspaceAccessChanged, workspaceAppConnections, WorkspaceIntegrationRequestError, workspaceIntegrationFailure } from "../../workspace-integrations-client";
-import { connectionStatusLabel, type MarketplaceConnectedApp, type MarketplaceConnectionsState } from "./app-state";
+import { connectionStatusLabel, type MarketplaceConnectedApp } from "./app-state";
 
 const catalogPageSchema = z.object({
   provider: integrationsProviderIdSchema.optional(),
@@ -93,9 +93,8 @@ interface LoadedList {
  * hook when either changes, and every read is aborted on unmount, so one
  * workspace never shows another's rows.
  */
-export function useAppsData({ actorId, workspaceId, query, category, revision, onConnectionsChange }: {
+export function useAppsData({ actorId, workspaceId, query, category, revision }: {
   actorId?: string | null; workspaceId?: string; query: string; category: string | null; revision: number;
-  onConnectionsChange?: (state: MarketplaceConnectionsState) => void;
 }) {
   const view = `${query}\0${category ?? ""}`;
   const [list, setList] = useState<LoadedList | null>(null);
@@ -109,14 +108,10 @@ export function useAppsData({ actorId, workspaceId, query, category, revision, o
   const controller = useRef(new AbortController());
   const loaded = useRef(list);
   loaded.current = list;
-  const report = useRef(onConnectionsChange);
-  report.current = onConnectionsChange;
 
   const remember = useCallback((items: readonly IntegrationProviderCatalogItem[]) => {
     setKnown((current) => new Map([...current, ...items.map((item) => [item.providerKey, item] as const)]));
   }, []);
-
-  useEffect(() => { report.current?.({ kind: "loading" }); }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision and attempt re-read the same view after a sign-in or a retry.
   useEffect(() => {
@@ -142,7 +137,6 @@ export function useAppsData({ actorId, workspaceId, query, category, revision, o
         setList(null);
         setConnections([]);
         setError({ view, message });
-        report.current?.({ kind: "error", message });
         return;
       }
       const apps = accounts.status === "fulfilled" ? accounts.value : [];
@@ -159,7 +153,6 @@ export function useAppsData({ actorId, workspaceId, query, category, revision, o
         setCategories((current) => mergeCategories(current, page.items));
       }
       setConnections(apps);
-      report.current?.({ kind: "ready", apps });
     })();
     return () => abort.abort();
   }, [actorId, workspaceId, query, category, view, remember, revision, attempt]);

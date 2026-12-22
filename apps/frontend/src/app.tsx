@@ -58,6 +58,7 @@ import {
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AccessRequestsCard } from "./components/AccessRequestsCard";
 import { TeamStartCard } from "./components/TeamStartCard";
@@ -98,11 +99,11 @@ import { RunProgressCard } from "./components/RunProgressCard";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
-import { isTeamScopeSection, normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
+import { SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaFigure } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { StepTimeline } from "./components/StepTimeline";
-import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
+import { isTeamScopeSection, settingsLinksForScope, settingsSectionFromSearch } from "./components/settings-section-labels";
 import { TaskComposer } from "./components/TaskComposer";
 import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
@@ -256,7 +257,6 @@ const NeedsYouView = lazyView(() => import("./components/NeedsYouView").then((m)
 const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
 const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
 const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
-const MarketplaceView = lazyView(() => import("./components/MarketplaceView").then((m) => ({ default: m.MarketplaceView })));
 const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
 const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
 const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
@@ -533,13 +533,6 @@ function toolRunInput(run: ToolRunRecord): Record<string, unknown> {
 
 type MainView = AppNavView;
 const DEFAULT_VIEW: MainView = "custom-agents";
-/**
- * A bare /settings/ lands on Overview; an explicit ?section= deep-link keeps its section.
- * normalizeSettingsSection validates the requested section against the settings nav.
- */
-function settingsSectionFromSearch(search: string): string {
-  return normalizeSettingsSection(new URLSearchParams(search).get("section") || "overview");
-}
 /** Views that carry no header of their own; the app renders the shared view header above them. */
 const AREA_HEADER_VIEWS: readonly MainView[] = [
   "files",
@@ -571,7 +564,9 @@ function viewFromUrl(): AppNavView | null {
   const toRoom = link === "invalid" || Boolean(link?.roomId);
   if (toRoom || params.has("run") || readPromptParam(search).prompt !== null)
     return "threads";
-  return readNavigationView(window.location.pathname, search);
+  const view = readNavigationView(window.location.pathname, search);
+  // Marketplace is part of Apps now. Its links keep their query, which picks the part to open.
+  return view === "marketplace" ? "integrations" : view;
 }
 
 // WorkView writes ?view=/?task= itself; app state only seeds from them and follows back/forward.
@@ -852,6 +847,8 @@ export function App(): React.JSX.Element {
   const [settingsSection, setSettingsSection] = useState<string>(() =>
     settingsSectionFromSearch(typeof window === "undefined" ? "" : window.location.search),
   );
+  // An address may name a page that this workspace cannot use. It stays, and the page offers the switch.
+  const settingsLinked = useRef(true);
   const [teamWorkspaceCreateOpen, setTeamWorkspaceCreateOpen] = useState(false);
   const previousViewRef = useRef<MainView>(DEFAULT_VIEW);
   const clearRoomIntentRef = useRef<() => void>(() => {});
@@ -867,7 +864,14 @@ export function App(): React.JSX.Element {
   // to the area of the view on screen, so Chats is current when Chats was chosen.
   const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
   const teamWorkspaceSelectedRef = useRef(false);
-  const openView = useCallback((view: AppNavView) => {
+  // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
+  const [appsVisit, setAppsVisit] = useState(0);
+  const openView = useCallback((target: AppNavView) => {
+    const view = target === "marketplace" ? "integrations" : target;
+    if (view === "integrations" && currentNavigation.current.view === view && currentAppsPart() !== null) {
+      window.history.pushState(null, "", appsPartPath(null));
+      setAppsVisit((visit) => visit + 1);
+    }
     // A team shares only the Company brain; the other memory views are personal.
     if (view === "memory" && teamWorkspaceSelectedRef.current) setMemoryView("brain");
     if (view !== "threads") nonThreadNavigationSeq.current += 1;
@@ -879,11 +883,13 @@ export function App(): React.JSX.Element {
       employeesLandingPending.current = false;
       closeEmployeeLinkRef.current();
     }
-    if (view === "settings")
+    if (view === "settings") {
+      settingsLinked.current = false;
       previousViewRef.current =
         currentNavigation.current.view === "settings"
           ? previousViewRef.current
           : currentNavigation.current.view;
+    }
     setMainView(view);
   }, []);
   const openTeamWorkspaceCreate = useCallback(() => {
@@ -1440,8 +1446,10 @@ export function App(): React.JSX.Element {
         setMainView(nextView);
       }
       if (view === "analytics") return;
-      if (view === "settings")
+      if (view === "settings") {
+        settingsLinked.current = true;
         setSettingsSection(settingsSectionFromSearch(window.location.search));
+      }
       if (readRoomLink(window.location.search) !== null) return;
       const linked = readThreadLink(window.location.search);
       // A dead link — deleted, or never ours to open — restores the default
@@ -1479,9 +1487,10 @@ export function App(): React.JSX.Element {
     // The personal task queue must never execute in a team workspace.
     if (teamWorkspaceId && mainView === "tasks") setMainView("work");
   }, [teamWorkspaceId, mainView]);
-  // Entering Settings inside a team workspace lands on Team unless the link names a page that reads team state, so it never shows a personal-only notice.
+  // Settings opened from a menu, or kept open while the workspace changes, moves to General when the last page is not for a team.
   useEffect(() => {
-    if (mainView === "settings" && teamWorkspaceId) setSettingsSection((section) => (isTeamScopeSection(section) ? section : "team"));
+    if (mainView === "settings" && teamWorkspaceId && !settingsLinked.current)
+      setSettingsSection((section) => (isTeamScopeSection(section) ? section : "workspace"));
   }, [mainView, teamWorkspaceId]);
   // The directory forgets its selection when switching to Personal; keep the last team separately for the Workspace tab.
   useEffect(() => {
@@ -4146,7 +4155,6 @@ export function App(): React.JSX.Element {
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
-      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       revalidateCustomAgents();
@@ -4547,12 +4555,20 @@ export function App(): React.JSX.Element {
 
   const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
   const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
-  const openTeamTab = useCallback((tab: "settings" | "invitations") => {
+  const openTeamTab = useCallback((tab: "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
   }, [openView, router]);
-  /** "AI for this workspace" is on the General tab of the team's settings. */
-  const openTeamAiSettings = useCallback(() => openTeamTab("settings"), [openTeamTab]);
+  const openAppsPart = useCallback((part: AppsPart) => {
+    openView("integrations");
+    router.history.push(appsPartPath(part));
+    setAppsVisit((visit) => visit + 1);
+  }, [openView, router]);
+  /** The AI key of the team is under Settings, AI and spending. */
+  const openTeamAiSettings = useCallback(() => {
+    setSettingsSection("ai");
+    openView("settings");
+  }, [openView]);
   const startSidebarAgentThread = async (profile?: CustomAgentWire) => {
     const creationScope = activeSurfaceScopeRef.current;
     try {
@@ -5184,7 +5200,7 @@ export function App(): React.JSX.Element {
   // The page's own list, beside the menu. Pages that have none use the full width.
   let destinationPanel: React.ReactNode = null;
   let employeesPanelShown = false;
-  if (personalOnlyNotice || mainView === "marketplace") {
+  if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -5275,11 +5291,13 @@ export function App(): React.JSX.Element {
         onSearchClick={() => setCommandMenuOpen(true)}
       />
     );
-  } else if (mainView === "providers" || mainView === "remote") {
-    // Providers and Remote Access are Settings views: keep the Settings panel; picking a section opens Settings there.
+  } else if (mainView === "providers" || mainView === "remote" || mainView === "team" || mainView === "analytics") {
+    // These are Settings views: keep the Settings panel; picking a section opens Settings there.
     destinationPanel = (
       <SettingsPanel
         active={mainView}
+        team={Boolean(teamWorkspaceId)}
+        onOpenView={openView}
         onSelect={(section) => {
           if (section === mainView) return;
           setSettingsSection(section);
@@ -5320,7 +5338,9 @@ export function App(): React.JSX.Element {
     destinationPanel = (
       <SettingsPanel
         active={settingsSection}
+        team={Boolean(teamWorkspaceId)}
         onSelect={setSettingsSection}
+        onOpenView={openView}
         onBack={closeSettings}
       />
     );
@@ -5343,7 +5363,7 @@ export function App(): React.JSX.Element {
     else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
-    else if (id === "slack") openView("integrations");
+    else if (id === "slack") openAppsPart("channels");
     else if (id === "automations") openView("automations");
     else openView("remote");
   };
@@ -7423,7 +7443,7 @@ export function App(): React.JSX.Element {
                 }}
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
               />
             ) : mainView === "providers" ? (
               restrictedTeamMember ? (
@@ -7695,6 +7715,7 @@ export function App(): React.JSX.Element {
               />
             ) : mainView === "integrations" ? (
               <IntegrationsView
+                key={appsVisit}
                 onNavigate={openView}
                 onAdoptSlackTask={adoptSlackTask}
                 onOpenSlackHandoff={openSlackHandoff}
@@ -7709,18 +7730,6 @@ export function App(): React.JSX.Element {
                   teamDirectory.selectWorkspace("");
                 }}
                 onChooseWorkspace={() => openView("team")}
-                sidebarCollapsed={sessionsCollapsed}
-                onToggleSidebar={togglePagePanel}
-              />
-            ) : mainView === "marketplace" ? (
-              <MarketplaceView
-                actorId={orchestratorName?.trim().toLowerCase() ?? null}
-                workspaceId={teamWorkspaceId || undefined}
-                workspaceName={teamWorkspace?.name}
-                workspaceRole={teamWorkspace?.membership.role}
-                onNavigate={(view) => openView(view as never)}
-                onOpenAgents={() => openView("custom-agents")}
-                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView
@@ -7749,6 +7758,7 @@ export function App(): React.JSX.Element {
                 onToggleSidebar={togglePagePanel}
                 onNavigate={openView}
                 onSignOut={authMode === "better-auth" ? handleSignOut : undefined}
+                nativeSession={authMode === "better-auth"}
                 actorId={orchestratorName ?? null}
                 checklistScopes={checklistScopes}
                 workspaceId={teamWorkspaceId || undefined}
@@ -7774,9 +7784,7 @@ export function App(): React.JSX.Element {
                 onChanged={() => {
                   void teamDirectory.refresh();
                 }}
-                onOpenChat={() => openView("threads")}
-                onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
                 onChatWithEmployee={chatWithFirstEmployee}
               />
             ) : null}
@@ -7873,20 +7881,14 @@ export function App(): React.JSX.Element {
                 sharedRoomId &&
                   (mainView === "collaboration" || (mainView === "threads" && teamWorkspaceId)),
               )}
-              settings={Object.entries(SETTINGS_SECTION_LABELS).map(([id, item]) => ({
-                id,
-                label: item.label,
-              }))}
+              settings={settingsLinksForScope(Boolean(teamWorkspaceId)).map(({ id, label }) => ({ id, label }))}
               extraActions={[
                 ...(teamWorkspaceId
                   ? [
                       {
                         id: "connect-app",
                         label: "Connect app",
-                        run: () => {
-                          setSettingsSection("integrations");
-                          openView("settings");
-                        },
+                        run: () => openView("integrations"),
                       },
                     ]
                   : []),
@@ -7924,6 +7926,10 @@ export function App(): React.JSX.Element {
               }}
               onOpenKnowledge={() => openView("files")}
               onOpenSettings={(section) => {
+                if (section === "remote" || section === "analytics") {
+                  openView(section);
+                  return;
+                }
                 setSettingsSection(section);
                 openView("settings");
               }}

@@ -99,7 +99,7 @@ When you clear a conversation, Shiba removes the memories that this review creat
 
 ## Export or wipe your memory
 
-Go to **Settings → Workspace → Your memory** to export or delete your own saved facts and session summaries. API keys cannot do this.
+Go to **Settings → General → Your memory** to export or delete your own saved facts and session summaries. API keys cannot do this.
 
 - **Export as JSON** gives a file for another program. **Export as Markdown** gives a file to read. Each file holds up to 500 facts and 500 session summaries. The JSON file has `"truncated": true` when it reached a limit. The Markdown file does not tell you.
 - **Wipe memory** permanently deletes your saved facts and session summaries. Type `wipe my memory` to confirm. You cannot undo it. Your sources, employee working memory and approved work stay as they are.
