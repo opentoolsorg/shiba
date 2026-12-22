@@ -142,6 +142,7 @@ How to use this file:
 
 ### Fixed
 - A connected-app action that was sent but not confirmed, for example after a timeout, is now recorded as unknown instead of failed. The employee is told not to send it again and to check the app. A refused shared-account action, such as a rate limit, no longer blocks the account.
+- Composio works on the Worker runtime. Every Composio request failed there with "Could not reach Composio.", because the Worker refuses the global `fetch` when it is called as a method of another object.
 - A shared app account that ended in an unclear state after a disconnect or a failed first connect no longer blocks that app for ever. An owner or admin can disconnect it again; Shiba checks that no account remains before it allows a new sign-in. Switching back to Shiba during a shared sign-in no longer closes the sign-in window.
 - External MCP servers connect again on the Worker runtime. Discovery and tool calls no longer fail on workerd's unsupported `redirect: "error"` fetch mode (the same fix covers the Gmail API and revoke calls, the GitHub connection test, the personal-execution public-repository check and MCP OAuth exchanges, which now reject redirects explicitly), the MCP client validates schemas without runtime code generation, and tool schemas that declare a standard `$schema` dialect (`http://` or `https://`) are accepted. Remote tool calls skip the SDK's output-schema check, so a server-supplied `pattern` or a `structuredContent` mismatch can neither stall the Worker nor fail a call that already ran. Neither retrying discovery nor enabling a tool brings a disconnected server back or leaves an enabled tool row behind, and the page explains discovery errors instead of showing raw codes.
 - ChatGPT sign-in names the missing `MODEL_CREDENTIAL_KEY` instead of a generic "ChatGPT auth failed.", and a featured connector that cannot connect yet says the operator must finish setup.
@@ -151,6 +152,8 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has a new tab icon, drawn from the Shiba character.
+- The website has a phone design on every page. Cards become short rows, demo films fit the screen, and tables keep their first column in view. The menu opens as a panel on the right, and a Resources menu holds the docs, blog, research and API reference.
 - Every docs page was checked against the code and rewritten in plain words. Many menu names, limits, defaults and setup steps were wrong and are now correct.
 - The API reference has the look of the other docs pages, with readable names, groups by subject and a sample panel. Twelve operations have new permanent addresses, and the old ones redirect.
 - The blog has covers drawn in code, a featured post, a contents list, related posts and a new share picture.

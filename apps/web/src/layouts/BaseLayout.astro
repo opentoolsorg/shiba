@@ -12,6 +12,7 @@ import {
 import AgentDirective from "@/components/AgentDirective.astro";
 import { SearchDialog } from "@/components/ui/search";
 import NimbusHead from "@cloudflare/nimbus-docs/components/NimbusHead.astro";
+import SiteIcons from "@/components/site/SiteIcons.astro";
 import WebMCP from "@/components/WebMCP.astro";
 import SiteFooter from "@/components/site/SiteFooter.astro";
 import type { BasePageProps } from "@cloudflare/nimbus-docs/types";
@@ -164,6 +165,7 @@ const resolvedMarkdownUrl =
       apiVersion={apiVersion}
       coordinate={coordinate}
     />
+    <SiteIcons />
     <ClientRouter />
     <script defer data-website-id="6z2l59176o1m005i" src="https://minilytics.princepal.dev/js/script.js"></script>
   </head>

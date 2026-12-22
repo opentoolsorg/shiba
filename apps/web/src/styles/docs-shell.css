@@ -18,10 +18,6 @@ main:focus{outline:none}
 
 /* The theme button sits in the site header, and in its menu on a phone. */
 .ends>[data-nb-theme-toggle]{color:var(--muted);cursor:pointer}
-@media(max-width:980px){.ends>[data-nb-theme-toggle]{width:100%;height:54px;background:var(--panel)}}
-
-/* The site menu covers the page on a phone, so nothing below it may take focus. */
-.lock :is(.dbar,.drail){visibility:hidden}
 
 /* "Pause motion" in the footer. */
 .still :is(*,::before,::after){animation:none!important}
