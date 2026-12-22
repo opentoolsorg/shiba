@@ -1318,14 +1318,16 @@ export function App({ invitationToken: suppliedInvitation = "", signedInHere = f
       !teamDirectory.workspaces.some((item) => item.workspaceId === firstRunSeed.result?.workspaceId) &&
       !teamDirectory.error,
   );
+  // The seed creates a workspace only for an account that has none, so an account with one does not wait for it.
+  const seedSettled = firstRunSeed.completed || hasTeamWorkspaces;
   const workspaceAuthorityReady =
     roomRoute.ready &&
     (!teamIdentityAvailable || teamDirectory.verified) &&
-    firstRunSeed.completed &&
+    seedSettled &&
     !seededWorkspacePending;
   // A link that cannot open is an answer, not a check that still runs, so the page says so.
   const roomLinkProblem =
-    teamDirectory.verified && firstRunSeed.completed && !seededWorkspacePending
+    teamDirectory.verified && seedSettled && !seededWorkspacePending
       ? roomRoute.problem
       : null;
   const teamWorkspaceId = teamDirectory.selectedWorkspaceId;
