@@ -197,6 +197,8 @@ export const brainCorrectionSchema = z.discriminatedUnion("action", [
       action: z.literal("edit_claim"),
       claimId: z.string().min(1),
       value: z.string().trim().min(1).max(BRAIN_MAX_VALUE_CHARS),
+      /** The value the person saw. A fact that changed since then is not overwritten (409). */
+      expectedValue: z.string().max(BRAIN_MAX_VALUE_CHARS).optional(),
     })
     .strict(),
   z

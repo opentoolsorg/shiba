@@ -2422,6 +2422,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
         ...createChatAgentMediaTools(this.env, {
           runId,
           orgId: this.employeeToolOrgId(),
+          brainOrgId: () => this.sessionWorkspaceOrgId(),
           budgetKey: this.chatBudgetKey(),
           userId: initiatorUserIdFromOrchestratorName(this.name),
           ...(isDashboardAgentName(this.name)
@@ -2698,12 +2699,7 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
   private async workspaceBehaviourBlock(): Promise<string> {
     if (!this.env.AGENT_AUDIT) return "";
     try {
-      let orgId = this.employeeToolOrgId();
-      if (parseSessionAgentName(this.name)) {
-        const { teamWorkspaceId, orgId: sessionOrg } = (await resolveOwnedAppSession(this.env, this.name))?.metadata ?? {};
-        if (typeof sessionOrg === "string" && sessionOrg.startsWith("team:")) orgId = sessionOrg;
-        else if (isTeamWorkspaceId(teamWorkspaceId)) orgId = `team:${teamWorkspaceId}`;
-      }
+      const orgId = await this.sessionWorkspaceOrgId();
       const employeeId = this.employeeToolProfileId();
       const employee = employeeId ? await getCustomAgentById(this.env, orgId, employeeId) : null;
       const block = await loadWorkspaceBehaviourPrompt(this.env, orgId, employee?.config.responseStyle);
@@ -2716,11 +2712,24 @@ export class WorkOrchestrator extends Think<Env, OrchestratorState> {
     }
   }
 
-  /** Chat brain tools use the composer's org scope, so the switch is read for that workspace. */
+  /**
+   * The workspace this chat belongs to: a team session's team workspace, else the composer's org scope.
+   * The brain card, the brain switch and the brain tools all use it, so they read one workspace's brain.
+   */
+  private async sessionWorkspaceOrgId(): Promise<string> {
+    const orgId = this.employeeToolOrgId();
+    if (!parseSessionAgentName(this.name)) return orgId;
+    const { teamWorkspaceId, orgId: sessionOrg } = (await resolveOwnedAppSession(this.env, this.name))?.metadata ?? {};
+    if (typeof sessionOrg === "string" && sessionOrg.startsWith("team:")) return sessionOrg;
+    if (isTeamWorkspaceId(teamWorkspaceId)) return `team:${teamWorkspaceId}`;
+    return orgId;
+  }
+
+  /** The brain switch for this chat's own workspace (see sessionWorkspaceOrgId). */
   private async brainOnForTurn(): Promise<boolean> {
     if (!brainToolsConfigured(this.env)) return false;
     try {
-      return await companyBrainOnFor(this.env, brainWorkspaceForOrg(this.employeeToolOrgId()));
+      return await companyBrainOnFor(this.env, brainWorkspaceForOrg(await this.sessionWorkspaceOrgId()));
     } catch {
       return false;
     }

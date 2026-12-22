@@ -33,7 +33,9 @@ export async function resolveEntity(
     return alias && alias.kind !== "name" ? [alias] : [];
   });
   const nameHits = await store.entitiesByName(workspaceId, name, kind);
-  const aliasHits = await store.entitiesByAliases(workspaceId, aliases);
+  // Aliases still waiting for review count here too, so two files that name the same email
+  // before anyone reviews them do not make two records.
+  const aliasHits = await store.entitiesByAliases(workspaceId, aliases, { pending: true });
   // A name a person taught ("Countess" for Ada Lovelace, or their pick of a record for "Priya")
   // counts when no record has this exact name. An exact name still wins, so two records that
   // share a name stay a question for a person.

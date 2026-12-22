@@ -34,7 +34,12 @@ import {
   reconcileBrainGroup,
   stateBrainFact,
 } from "./brain-confirm.js";
-import { companyBrainEnabled, companyBrainOnFor, setCompanyBrainEnabled } from "./brain-ingest.js";
+import {
+  companyBrainEnabled,
+  companyBrainOnFor,
+  readCompanyBrainSwitch,
+  setCompanyBrainEnabled,
+} from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
 import { brainAliasOf } from "./brain-text.js";
 
@@ -61,6 +66,7 @@ async function applyCorrection(
     const claim = await store.claim(workspaceId, claimId);
     return claim && (await reader.access.canSee(claim)) ? claim : null;
   };
+  let previousValue: string | undefined;
   try {
     switch (correction.action) {
       case "accept_claim": {
@@ -76,7 +82,10 @@ async function applyCorrection(
           return json({ error: "A confirmed fact can be edited, not dismissed." }, 409);
         // A dismissed side of a disagreement leaves the other value current again. A merge
         // can move the claim during the dismissal, so both records it was on are recomputed.
-        for (const entityId of await store.dismissClaim(workspaceId, correction.claimId, actor))
+        const entityIds = await store.dismissClaim(workspaceId, correction.claimId, actor);
+        if (!entityIds)
+          return json({ error: "This fact was accepted meanwhile. Reload to see it." }, 409);
+        for (const entityId of entityIds)
           await reconcileBrainGroup(store, workspaceId, entityId, claim.predicate);
         break;
       }
@@ -138,6 +147,9 @@ async function applyCorrection(
         const claim = await visibleClaim(correction.claimId);
         if (!claim || !["pending", "current", "conflict"].includes(claim.status))
           return json({ error: "Fact not found." }, 404);
+        if (correction.expectedValue !== undefined && correction.expectedValue !== claim.value)
+          return json({ error: "This fact changed. Reload and try again." }, 409);
+        previousValue = claim.value;
         // A linked fact points at the one record its new value names, or at none: of the old
         // record's kind when there was one, otherwise of any kind.
         let objectEntityId: string | null = null;
@@ -176,10 +188,8 @@ async function applyCorrection(
     }
   } catch (error) {
     if (error instanceof BrainConfirmError) {
-      // Name only the records this viewer can already see.
-      const candidates = [];
-      for (const candidate of error.candidates ?? [])
-        if (await reader.entityKnown(candidate.entityId)) candidates.push(candidate);
+      // Name only the records this viewer can already see, by names they can see.
+      const candidates = await reader.knownCandidates(error.candidates ?? []);
       return json(
         { error: error.message, ...(error.candidates ? { candidates } : {}) },
         error.status,
@@ -187,7 +197,13 @@ async function applyCorrection(
     }
     throw error;
   }
-  await store.recordCorrection(workspaceId, actor, correction.action, correction);
+  // A correction keeps the value it replaced, so the log shows what was fixed.
+  await store.recordCorrection(
+    workspaceId,
+    actor,
+    correction.action,
+    previousValue === undefined ? correction : { ...correction, previousValue },
+  );
   return json({ ok: true });
 }
 
@@ -254,8 +270,12 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
     const canEdit = org.workspace
       ? org.workspace.role === "owner" || org.workspace.role === "admin"
       : org.orgId === DASHBOARD_ORG_ID;
-    if (request.method === "GET")
-      return json({ enabled: await companyBrainOnFor(env, workspaceId), canEdit });
+    if (request.method === "GET") {
+      const enabled = await readCompanyBrainSwitch(env, workspaceId).catch(() => null);
+      if (enabled === null)
+        return json({ error: "The setting could not be read. Try again." }, 503);
+      return json({ enabled, canEdit });
+    }
     if (request.method !== "PUT") return json({ error: "Method not allowed." }, 405);
     const blocked = requireSameOriginBrowserMutation(request);
     if (blocked) return blocked;

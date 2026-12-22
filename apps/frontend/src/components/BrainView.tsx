@@ -224,7 +224,12 @@ function ReviewItem({
           onSubmit={(event) => {
             event.preventDefault();
             // Saving the corrected value also accepts the fact.
-            onAction({ action: "edit_claim", claimId: claim.id, value: draft.trim() });
+            onAction({
+              action: "edit_claim",
+              claimId: claim.id,
+              value: draft.trim(),
+              expectedValue: claim.value,
+            });
             setEditing(false);
           }}
         >

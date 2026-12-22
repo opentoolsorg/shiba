@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { acceptBrainClaim, reconcileBrainGroup } from "../src/brain/brain-confirm.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
+import { resolveEntity } from "../src/brain/brain-entities.js";
 import { BrainReader } from "../src/brain/brain-read.js";
 import { tickBrainRooms } from "../src/brain/brain-rooms.js";
 import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
@@ -1015,5 +1016,192 @@ describe("company brain routes", () => {
         .prepare("SELECT value, object_entity_id FROM brain_claims WHERE id=?")
         .get(saved.body.claimId),
     ).toEqual({ value: "Carol King", object_entity_id: carol.id });
+  });
+  it("refuses a dismissal that arrives after the fact was accepted, and keeps what the accept added", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,'email','falcon@example.test',1)",
+      )
+      .run(f.workspaceId, g.a);
+    const dismiss = BrainStore.prototype.dismissClaim;
+    const spy = vi
+      .spyOn(BrainStore.prototype, "dismissClaim")
+      .mockImplementationOnce(async function (this: BrainStore, ...args) {
+        // Ada accepts the fact after Ben's page read it as pending.
+        await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+        return dismiss.apply(this, args);
+      });
+    const dismissed = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "dismiss_claim", claimId: g.a },
+      BEN,
+    );
+    spy.mockRestore();
+    expect(dismissed.status).toBe(409);
+    expect(g.status(g.a)).toBe("current");
+    expect(f.sqlite.prepare("SELECT entity_id, claim_id FROM brain_aliases WHERE alias_kind='email'").all()).toEqual([
+      { entity_id: g.entity, claim_id: g.a },
+    ]);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_dismissals").get()).toEqual({ n: 0 });
+  });
+
+  it("removes the aliases a dismissed side of a disagreement brought", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,'email','falcon@example.test',1)",
+      )
+      .run(f.workspaceId, g.b);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect(g.status(g.b)).toBe("conflict");
+    const dismissed = await f.call("/api/brain/corrections", "POST", { action: "dismiss_claim", claimId: g.b });
+    expect(dismissed.status).toBe(200);
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_aliases WHERE alias_kind='email'").get()).toEqual({ n: 0 });
+  });
+
+  it("never lets two people's edits of one fact overwrite each other", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    const value = () =>
+      (f.sqlite.prepare("SELECT value FROM brain_claims WHERE id=?").get(g.a) as { value: string }).value;
+    const edit = (to: string, user: string, expectedValue?: string) =>
+      f.call(
+        "/api/brain/corrections",
+        "POST",
+        { action: "edit_claim", claimId: g.a, value: to, ...(expectedValue ? { expectedValue } : {}) },
+        user,
+      );
+    // Ben edits while Ada's edit, read from the same value, is on its way.
+    const commit = BrainStore.prototype.commitGroup;
+    const spy = vi
+      .spyOn(BrainStore.prototype, "commitGroup")
+      .mockImplementationOnce(async function (this: BrainStore, ...args) {
+        expect((await edit("Paused", BEN)).status).toBe(200);
+        return commit.apply(this, args);
+      });
+    const ada = await edit("On hold", ADA);
+    spy.mockRestore();
+    expect(ada.status).toBe(409);
+    expect(value()).toBe("Paused");
+    // A page that still shows the old value cannot overwrite the newer one either.
+    expect((await edit("On hold", ADA, "On track")).status).toBe(409);
+    expect(value()).toBe("Paused");
+    // The log keeps the value each correction replaced.
+    const logged = f.sqlite
+      .prepare("SELECT payload_json FROM brain_corrections WHERE action='edit_claim'")
+      .all() as Array<{ payload_json: string }>;
+    expect(logged.map((row) => JSON.parse(row.payload_json).previousValue)).toEqual(["On track"]);
+  });
+
+  it("finds a record by an email only for people who can read the fact that gave it", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "person", "Bob Stone");
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,'Bob Stone',?,?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_private", f.workspaceId, entity, "note", "Home email noted", ADA, "personal", ADA, now, "fp-a", "th-a", ADA, now, now);
+    claim.run("c_shared", f.workspaceId, entity, "role", "Designer", ADA, "workspace", ADA, now, "fp-b", "th-b", ADA, now, now);
+    f.sqlite
+      .prepare(
+        "INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id) VALUES (?,'email','bob.home@example.test',?,?,'c_private')",
+      )
+      .run(f.workspaceId, entity, now);
+    const lookup = (user: string) => new BrainReader(f.env, user, f.workspaceId).lookup("bob.home@example.test");
+    expect(await lookup(BEN)).toEqual({ found: false, matches: [] });
+    expect((await lookup(ADA)).found).toBe(true);
+  });
+
+  it("puts two files that give one email before anyone reviews them on one record", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const first = await resolveEntity(f.env, store, f.workspaceId, "Priya Shah", "person", ["priya@example.test"]);
+    await store.insertClaim({
+      workspaceId: f.workspaceId,
+      entityId: first.entityId,
+      subject: "Priya Shah",
+      predicate: "role",
+      value: "Designer",
+      objectEntityId: null,
+      sourceKind: "file",
+      sourceId: "file_a",
+      sourceVersion: 1,
+      sourceScope: "workspace",
+      sourceCreatedBy: ADA,
+      statedAt: 1,
+      invalidAt: null,
+      status: "pending",
+      supersedes: null,
+      fingerprint: "fp-priya",
+      textHash: "th-priya",
+      confirmedBy: null,
+      confirmedAt: null,
+      pendingAliases: first.aliases,
+    });
+    const second = await resolveEntity(f.env, store, f.workspaceId, "P. Shah", "person", ["priya@example.test"]);
+    expect(second.entityId).toBe(first.entityId);
+    // Matching binds nothing: the email joins the index only when a person accepts a fact.
+    expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_aliases WHERE alias_kind='email'").get()).toEqual({ n: 0 });
+  });
+
+  it("names the records of an ambiguous name only by names the person can see", async () => {
+    const f = await fixture();
+    const now = Date.now();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    // One record's stored name came from Ada's personal note.
+    const hidden = await store.createEntity(f.workspaceId, "person", "Ada Nightingale");
+    const open = await store.createEntity(f.workspaceId, "person", "Ada Two");
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_1", f.workspaceId, hidden, "Ada Nightingale", "Secret", ADA, "personal", ADA, now, "fp-1", "th-1", ADA, now, now);
+    claim.run("c_2", f.workspaceId, hidden, "Ada One", "Kickoff", ADA, "workspace", ADA, now, "fp-2", "th-2", ADA, now, now);
+    claim.run("c_3", f.workspaceId, open, "Ada Two", "Planning", ADA, "workspace", ADA, now, "fp-3", "th-3", ADA, now, now);
+    const stated = await f.call(
+      "/api/brain/corrections",
+      "POST",
+      { action: "state_fact", fact: { subject: "Ada", subjectKind: "person", predicate: "role", value: "Lead" } },
+      BEN,
+    );
+    expect(stated.status).toBe(409);
+    expect(JSON.stringify(stated.body)).not.toContain("Nightingale");
+    expect(stated.body.candidates.map((candidate: { name: string }) => candidate.name).sort()).toEqual([
+      "Ada One",
+      "Ada Two",
+    ]);
+  });
+
+  it("gives a reader the value their own sources give when the newer fact became private", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    f.sqlite.prepare("UPDATE brain_claims SET stated_at=stated_at - ? WHERE id=?").run(30 * 24 * 60 * 60 * 1000, g.a);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.a, ADA);
+    await acceptBrainClaim(f.env, g.store, f.workspaceId, g.b, BEN);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["history", "current"]);
+    // Ben makes his statement private after it was accepted; Ada can no longer read it.
+    f.sqlite.prepare("UPDATE brain_claims SET source_scope='personal' WHERE id=?").run(g.b);
+    const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(g.entity);
+    expect(detail?.claims.map((claim) => [claim.value, claim.status])).toEqual([["On track", "current"]]);
+  });
+
+  it("answers 503, not off, when the brain setting cannot be read", async () => {
+    const f = await fixture();
+    const prepare = f.env.AGENT_AUDIT.prepare.bind(f.env.AGENT_AUDIT);
+    const spy = vi.spyOn(f.env.AGENT_AUDIT, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes("FROM brain_workspace_settings")) throw new Error("database is down");
+      return prepare(sql);
+    });
+    const read = await f.call("/api/brain/settings");
+    spy.mockRestore();
+    expect(read.status).toBe(503);
   });
 });

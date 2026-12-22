@@ -177,9 +177,7 @@ export async function rememberBrainFact(
     if (error instanceof BrainConfirmError) {
       // Name only records this person can already see; a record only a private source
       // supports stays hidden, as in the review queue.
-      const candidates: Array<{ entityId: string; name: string }> = [];
-      for (const candidate of error.candidates ?? [])
-        if (await reader.entityKnown(candidate.entityId)) candidates.push(candidate);
+      const candidates = await reader.knownCandidates(error.candidates ?? []);
       return { ok: false, error: error.message, candidates };
     }
     throw error;
@@ -187,12 +185,19 @@ export async function rememberBrainFact(
 }
 
 /** AI SDK tools for chat employees. Same workspace rule as `knowledge_search` in chat. */
-export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: string }): ToolSet {
+export function createBrainChatTools(
+  env: Env,
+  ctx: { userId?: string; orgId?: string; resolveOrgId?: () => Promise<string> },
+): ToolSet {
   const userId = ctx.userId;
   if (!userId || !brainToolsConfigured(env)) return {};
-  const workspaceId = brainWorkspaceForOrg(ctx.orgId);
-  // Tool creation is sync, so the workspace switch is read on each call.
-  const on = () => companyBrainOnFor(env, workspaceId);
+  // Tool creation is sync, so the workspace (a team session's team workspace when
+  // resolveOrgId is given) and its switch are read on each call.
+  const workspaceFor = async () => brainWorkspaceForOrg(ctx.resolveOrgId ? await ctx.resolveOrgId() : ctx.orgId);
+  const run = async <T>(call: (workspaceId: string) => Promise<T>) => {
+    const workspaceId = await workspaceFor();
+    return (await companyBrainOnFor(env, workspaceId)) ? call(workspaceId) : { ...BRAIN_UNAVAILABLE };
+  };
   return {
     ...Object.fromEntries(
       TOOLS.map((definition) => [
@@ -201,9 +206,7 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
           description: definition.description,
           inputSchema: definition.schema,
           execute: async (input: unknown) =>
-            (await on())
-              ? runBrainTool(env, userId, workspaceId, definition.name, input)
-              : { ...BRAIN_UNAVAILABLE },
+            run((workspaceId) => runBrainTool(env, userId, workspaceId, definition.name, input)),
         }),
       ]),
     ),
@@ -211,10 +214,7 @@ export function createBrainChatTools(env: Env, ctx: { userId?: string; orgId?: s
       description: BRAIN_REMEMBER_DESCRIPTION,
       inputSchema: brainRememberToolArgsSchema,
       needsApproval: async () => true,
-      execute: async (input) =>
-        (await on())
-          ? rememberBrainFact(env, userId, workspaceId, input)
-          : { ...BRAIN_UNAVAILABLE },
+      execute: async (input) => run((workspaceId) => rememberBrainFact(env, userId, workspaceId, input)),
     }),
   };
 }

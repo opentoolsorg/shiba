@@ -86,17 +86,25 @@ export async function companyBrainOnFor(
   env: Pick<Env, "AGENT_AUDIT">,
   workspaceId: string,
 ): Promise<boolean> {
-  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return false;
   try {
-    const row = await env.AGENT_AUDIT.prepare(
-      "SELECT enabled FROM brain_workspace_settings WHERE workspace_id=?",
-    )
-      .bind(workspaceId)
-      .first<{ enabled: number }>();
-    return Number(row?.enabled) === 1;
+    return await readCompanyBrainSwitch(env, workspaceId);
   } catch {
     return false;
   }
+}
+
+/** Like companyBrainOnFor, but a read error throws, so the settings page never shows "off" by mistake. */
+export async function readCompanyBrainSwitch(
+  env: Pick<Env, "AGENT_AUDIT">,
+  workspaceId: string,
+): Promise<boolean> {
+  if (!companyBrainEnabled(env) || !env.AGENT_AUDIT) return false;
+  const row = await env.AGENT_AUDIT.prepare(
+    "SELECT enabled FROM brain_workspace_settings WHERE workspace_id=?",
+  )
+    .bind(workspaceId)
+    .first<{ enabled: number }>();
+  return Number(row?.enabled) === 1;
 }
 
 export async function setCompanyBrainEnabled(

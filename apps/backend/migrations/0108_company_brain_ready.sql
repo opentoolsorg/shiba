@@ -9,6 +9,16 @@ CREATE TABLE IF NOT EXISTS brain_claim_aliases (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (claim_id, alias_kind, value)
 );
+-- Extraction matches a new subject on aliases still waiting for review, so two files that name
+-- the same email before anyone reviews them land on one record.
+CREATE INDEX IF NOT EXISTS brain_claim_aliases_value
+  ON brain_claim_aliases(workspace_id, alias_kind, value);
+
+-- The accepted claim an alias came from (NULL for names a person taught and chat identities).
+-- A reader sees an email or handle only when they can read that claim, and dismissing the claim
+-- removes its aliases.
+ALTER TABLE brain_aliases ADD COLUMN claim_id TEXT;
+CREATE INDEX IF NOT EXISTS brain_aliases_claim ON brain_aliases(claim_id);
 
 -- A dismissal stops the same fact from coming back from the same source only. Another source
 -- that states it still produces its own review item. brain_dismissed (workspace-wide) is no

@@ -22,7 +22,7 @@ import {
   BrainStore,
   brainVectorId,
 } from "./brain-store.js";
-import { brainAliasOf, brainNameKey, brainPromptSafe } from "./brain-text.js";
+import { type BrainAliasKind, brainAliasOf, brainNameKey, brainPromptSafe } from "./brain-text.js";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
@@ -99,16 +99,34 @@ export class BrainReader {
    * facts from several audiences, or who reads between a merge and its recompute, can see two
    * current values for one single-value fact. Decide them again over what this reader sees, for
    * the response only; nothing is written.
+   *
+   * A fact this reader cannot see (a source made private or archived after it was accepted, or a
+   * fact retired before audiences existed) may have moved a readable fact into history. In a group
+   * with such a hidden fact, readable history facts take part again, so the reader gets the answer
+   * their own sources give instead of no current value.
    */
-  private readerView(claims: BrainClaimRow[]): BrainClaimRow[] {
+  private readerView(claims: BrainClaimRow[], all: readonly BrainClaimRow[] = claims): BrainClaimRow[] {
+    const keyOf = (claim: BrainClaimRow) => `${claim.entity_id}\u0000${claim.predicate}`;
+    const shown = new Set(claims.map((claim) => claim.id));
+    const hiddenGroups = new Set(
+      all
+        .filter(
+          (claim) =>
+            !shown.has(claim.id) &&
+            claim.entity_id &&
+            ["current", "conflict", "history"].includes(claim.status),
+        )
+        .map(keyOf),
+    );
     const groups = new Map<string, BrainClaimRow[]>();
     for (const claim of claims) {
       if (!claim.entity_id || !isSingleValuePredicate(claim.predicate)) continue;
-      const key = `${claim.entity_id}\u0000${claim.predicate}`;
+      const key = keyOf(claim);
       groups.set(key, [...(groups.get(key) ?? []), claim]);
     }
     const overrides = new Map<string, { status: BrainClaimRow["status"]; invalidAt: number | null }>();
-    for (const group of groups.values()) {
+    for (const [key, group] of groups) {
+      const revive = hiddenGroups.has(key);
       const changes = reconcileSingleValue(
         group.map((claim) => ({
           id: claim.id,
@@ -117,10 +135,15 @@ export class BrainReader {
           statedAt: claim.stated_at,
           sourceKind: claim.source_kind,
           sourceId: claim.source_id,
-          status: claim.status,
+          status: revive && claim.status === "history" ? "conflict" : claim.status,
           invalidAt: claim.invalid_at,
         })),
       );
+      // The rule reports only changes, so a revived fact it left as it came in is a conflict here.
+      if (revive)
+        for (const claim of group)
+          if (claim.status === "history" && !changes.some((change) => change.id === claim.id))
+            changes.push({ id: claim.id, status: "conflict", invalidAt: null });
       for (const change of changes)
         overrides.set(change.id, { status: change.status, invalidAt: change.invalidAt });
     }
@@ -165,12 +188,36 @@ export class BrainReader {
     );
   }
 
+  /**
+   * The candidates of an ambiguous name that this reader can already see, each under a name a
+   * readable claim uses for it (never the stored name, which a private source may have set).
+   */
+  async knownCandidates(
+    candidates: ReadonlyArray<{ entityId: string }>,
+  ): Promise<Array<{ entityId: string; name: string }>> {
+    const known: Array<{ entityId: string; name: string }> = [];
+    for (const candidate of candidates) {
+      if (!(await this.entityKnown(candidate.entityId))) continue;
+      const entity = await this.store.resolve(this.workspaceId, candidate.entityId);
+      if (entity) known.push({ entityId: candidate.entityId, name: await this.displayName(entity) });
+    }
+    return known;
+  }
+
   /** For review actions: the viewer can see at least one claim (any review state) about this record. */
   async entityKnown(entityId: string): Promise<boolean> {
     return (
       (await this.access.filter(await this.store.anyEntityClaims(this.workspaceId, entityId)))
         .length > 0
     );
+  }
+
+  /** An indexed email or handle may be used by this reader (see resolveName). */
+  private async aliasReadable(alias: { kind: BrainAliasKind; value: string }): Promise<boolean> {
+    const claimId = await this.store.aliasClaimId(this.workspaceId, alias);
+    if (!claimId) return true;
+    const claim = await this.store.claim(this.workspaceId, claimId);
+    return Boolean(claim && claim.status !== "rejected" && (await this.access.canSee(claim)));
   }
 
   async entityVisible(entityId: string): Promise<boolean> {
@@ -192,9 +239,12 @@ export class BrainReader {
         (!kind || entity.kind === kind) &&
         !rows.some((row) => row.id === entity.id) &&
         (await this.entityVisible(entity.id)) &&
-        // A name links to a record only when a readable claim uses that name for it; an
-        // email or handle comes from workspace chat identities.
-        (alias?.kind !== "name" || (await this.nameEvidence(entity.id)).backs(alias.value))
+        // A name links to a record only when a readable claim uses that name for it. An email
+        // or handle that an accepted claim brought counts only when this reader can read that
+        // claim; one from workspace chat identities has no claim and always counts.
+        (alias?.kind === "name"
+          ? (await this.nameEvidence(entity.id)).backs(alias.value)
+          : !alias || (await this.aliasReadable(alias)))
       )
         rows.push({ ...entity, name: await this.displayName(entity) });
     }
@@ -204,7 +254,8 @@ export class BrainReader {
   async detail(entityId: string, includeHistory = false): Promise<BrainEntityDetail | null> {
     const entity = await this.store.resolve(this.workspaceId, entityId);
     if (!entity) return null;
-    const claims = this.readerView(await this.visibleClaims(entity.id, true)).filter(
+    const all = await this.store.entityClaims(this.workspaceId, entity.id, true);
+    const claims = this.readerView(await this.access.filter(all), all).filter(
       (claim) => includeHistory || claim.status !== "history",
     );
     if (!claims.length && !(await this.entityVisible(entity.id))) return null;

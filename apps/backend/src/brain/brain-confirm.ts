@@ -94,13 +94,14 @@ export async function pruneBrainVectors(env: Env, store: BrainStore): Promise<vo
 /** The stored fields of a person's new value for a claim. */
 export async function brainClaimEdit(
   workspaceId: string,
-  claim: Pick<BrainClaimRow, "subject" | "predicate">,
+  claim: Pick<BrainClaimRow, "subject" | "predicate" | "value">,
   value: string,
   objectEntityId: string | null,
 ): Promise<BrainClaimEdit> {
   const text = claimSearchText(claim.subject, claim.predicate, value);
   return {
     value,
+    previousValue: claim.value,
     objectEntityId,
     fingerprint: await claimFingerprint(workspaceId, claim.subject, claim.predicate, value),
     textHash: await claimTextHash(text),

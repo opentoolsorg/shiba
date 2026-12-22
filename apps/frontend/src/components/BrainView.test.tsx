@@ -140,6 +140,7 @@ describe("BrainView", () => {
         action: "edit_claim",
         claimId: "bclm_1",
         value: "Head of platform",
+        expectedValue: "Head of engineering",
       }),
     );
     expect(calls.every((call) => call.workspace === "ws_0123456789abcdef01234567")).toBe(true);

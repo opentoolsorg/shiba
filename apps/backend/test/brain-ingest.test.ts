@@ -377,6 +377,18 @@ describe("company brain extraction and reads", () => {
     // Turned on, the same chat tool answers from the brain.
     await setCompanyBrainEnabled(f.env, f.workspaceId, true, ADA);
     expect(await execute("brain_lookup", { name: "Ada Lovelace" })).toMatchObject({ found: false });
+    // A team chat reads its team workspace's brain, never the operator's own one.
+    const teamChat = createBrainChatTools(f.env, {
+      userId: ADA,
+      orgId: "self-hosted",
+      resolveOrgId: async () => `team:${f.workspaceId}`,
+    });
+    expect(
+      await (teamChat.brain_lookup as { execute: (input: unknown, options: unknown) => Promise<unknown> }).execute(
+        { name: "Ada Lovelace" },
+        { toolCallId: "t", messages: [] },
+      ),
+    ).toMatchObject({ found: false });
   });
 
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {

@@ -24,6 +24,8 @@ const SURVIVOR_OF_BOUND_ID = `(WITH RECURSIVE chain(id, hop) AS (
 /** A person's change to a claim's value; it lands in the same batch as its confirmation. */
 export interface BrainClaimEdit {
   value: string;
+  /** The value the person edited. The edit lands only while the fact still has it. */
+  previousValue: string;
   objectEntityId: string | null;
   fingerprint: string;
   textHash: string;
@@ -155,9 +157,15 @@ export class BrainStore {
     return current && current.status === "active" ? current : null;
   }
 
+  /**
+   * Records these aliases point to. With `pending`, an alias that is not in the index yet also
+   * matches the one record a claim still waiting for review proposed it for; this only matches
+   * and binds nothing.
+   */
   async entitiesByAliases(
     workspaceId: string,
     aliases: Array<{ kind: BrainAliasKind; value: string }>,
+    options: { pending?: boolean } = {},
   ): Promise<MatchEntity[]> {
     const hits: MatchEntity[] = [];
     for (const alias of aliases) {
@@ -167,10 +175,35 @@ export class BrainStore {
         )
         .bind(workspaceId, alias.kind, alias.value)
         .first<{ entity_id: string }>();
-      const entity = row ? await this.resolve(workspaceId, row.entity_id) : null;
+      let entityId = row?.entity_id ?? null;
+      if (!entityId && options.pending) {
+        const waiting = await this.db
+          .prepare(
+            `SELECT DISTINCT c.entity_id FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+             WHERE a.workspace_id=? AND a.alias_kind=? AND a.value=? AND c.entity_id IS NOT NULL
+               AND c.status IN ('pending','unresolved') LIMIT 2`,
+          )
+          .bind(workspaceId, alias.kind, alias.value)
+          .all<{ entity_id: string }>();
+        // Two records waiting on the same alias is a question for a person, not a match.
+        if (waiting.results.length === 1) entityId = waiting.results[0]!.entity_id;
+      }
+      const entity = entityId ? await this.resolve(workspaceId, entityId) : null;
       if (entity) hits.push(toMatch(entity));
     }
     return hits;
+  }
+
+  /** The accepted claim an indexed alias came from, or null (taught names, chat identities). */
+  async aliasClaimId(
+    workspaceId: string,
+    alias: { kind: BrainAliasKind; value: string },
+  ): Promise<string | null> {
+    const row = await this.db
+      .prepare("SELECT claim_id FROM brain_aliases WHERE workspace_id=? AND alias_kind=? AND value=?")
+      .bind(workspaceId, alias.kind, alias.value)
+      .first<{ claim_id: string | null }>();
+    return row?.claim_id ?? null;
   }
 
   async entitiesByName(
@@ -283,6 +316,13 @@ export class BrainStore {
            SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL)`,
         )
         .bind(kind, sourceId, version),
+      // Proposed aliases of claims that go away (a retry of this version, or stale older ones).
+      this.db
+        .prepare(
+          `DELETE FROM brain_claim_aliases WHERE claim_id IN (
+           SELECT id FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version<=? AND confirmed_at IS NULL)`,
+        )
+        .bind(kind, sourceId, version),
       this.db
         .prepare(
           "DELETE FROM brain_claims WHERE source_kind=? AND source_id=? AND source_version=? AND confirmed_at IS NULL",
@@ -336,24 +376,57 @@ export class BrainStore {
    * predicate a caller should recompute: the one read first and the one the claim is on after
    * the write, which differ when a merge moved the claim in between.
    */
-  async dismissClaim(workspaceId: string, claimId: string, actorUserId: string): Promise<string[]> {
+  /**
+   * Dismiss a pending claim, or one side of a disagreement. Returns null when the claim was
+   * accepted (or otherwise settled) since the caller read it: then nothing changes.
+   */
+  async dismissClaim(
+    workspaceId: string,
+    claimId: string,
+    actorUserId: string,
+  ): Promise<string[] | null> {
     const claim = await this.claim(workspaceId, claimId);
     if (!claim) return [];
     const now = this.now();
-    await this.db.batch([
+    // Every statement after the first runs only if this dismissal is the one that rejected it.
+    const mine =
+      "EXISTS (SELECT 1 FROM brain_claims r WHERE r.workspace_id=? AND r.id=? AND r.status='rejected' AND r.invalid_at=?)";
+    const mineArgs = [workspaceId, claimId, now];
+    const results = await this.db.batch([
       this.db
         .prepare(
-          "UPDATE brain_claims SET status='rejected', invalid_at=COALESCE(invalid_at, ?) WHERE workspace_id=? AND id=?",
+          `UPDATE brain_claims SET status='rejected', invalid_at=?
+           WHERE workspace_id=? AND id=? AND status IN ('pending','unresolved','conflict')
+             AND (confirmed_at IS NULL OR status='conflict')`,
         )
         .bind(now, workspaceId, claimId),
-      this.db.prepare("DELETE FROM brain_claims_fts WHERE claim_id=?").bind(claimId),
+      this.db.prepare(`DELETE FROM brain_claims_fts WHERE claim_id=? AND ${mine}`).bind(claimId, ...mineArgs),
       this.db
         .prepare(
           // Only this source is blocked: another source that states the same fact still gets
           // its own review item, which its own readers can accept.
-          "INSERT OR IGNORE INTO brain_dismissals (workspace_id,fingerprint,source_kind,source_id,dismissed_by,created_at) VALUES (?,?,?,?,?,?)",
+          `INSERT OR IGNORE INTO brain_dismissals (workspace_id,fingerprint,source_kind,source_id,dismissed_by,created_at)
+           SELECT ?,?,?,?,?,? WHERE ${mine}`,
         )
-        .bind(workspaceId, claim.fingerprint, claim.source_kind, claim.source_id, actorUserId, now),
+        .bind(workspaceId, claim.fingerprint, claim.source_kind, claim.source_id, actorUserId, now, ...mineArgs),
+      // A dismissed side of a disagreement takes its accepted aliases with it, unless another
+      // accepted claim on the same record proposed the same one.
+      this.db
+        .prepare(`DELETE FROM brain_aliases WHERE workspace_id=? AND claim_id=? AND ${mine}`)
+        .bind(workspaceId, claimId, ...mineArgs),
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+           SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, MIN(a.claim_id)
+           FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+           WHERE a.workspace_id=? AND c.workspace_id=? AND c.id<>? AND c.entity_id IS NOT NULL
+             AND c.confirmed_at IS NOT NULL AND c.status IN ('current','history','conflict')
+             AND EXISTS (SELECT 1 FROM brain_claim_aliases d WHERE d.claim_id=? AND d.alias_kind=a.alias_kind AND d.value=a.value)
+             AND ${mine}
+           GROUP BY a.alias_kind, a.value`,
+        )
+        .bind(now, workspaceId, workspaceId, claimId, claimId, ...mineArgs),
+      this.db.prepare(`DELETE FROM brain_claim_aliases WHERE claim_id=? AND ${mine}`).bind(claimId, ...mineArgs),
       // A recompute that read the group before this dismissal must read it again. The group is
       // taken from the row inside this transaction, so a merge that moved the claim after the
       // read above still bumps the group the claim is in now.
@@ -369,6 +442,7 @@ export class BrainStore {
         ? [this.bumpGroups(workspaceId, [claim.entity_id], [claim.predicate])]
         : []),
     ]);
+    if (!((results[0]?.meta?.changes ?? 0) > 0)) return null;
     const after = await this.claim(workspaceId, claimId);
     return [
       ...new Set([claim.entity_id, after?.entity_id].filter((id): id is string => Boolean(id))),
@@ -453,10 +527,21 @@ export class BrainStore {
       "EXISTS (SELECT 1 FROM brain_group_locks k WHERE k.workspace_id=? AND k.entity_id=? AND k.predicate=? AND k.token=?)";
     const heldArgs = [workspaceId, entityId, predicate, token];
     const fromJson = JSON.stringify(confirm?.from ?? []);
+    // With an edit, the claim must still hold the value the person edited (or, once the edit
+    // statement below ran, the new value): two people editing at once never overwrite each other.
+    const editGuard = confirm?.edit ? " AND i.value IN (?, ?)" : "";
     const still = confirm
-      ? " AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=? AND i.status IN (SELECT value FROM json_each(?)))"
+      ? ` AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=? AND i.status IN (SELECT value FROM json_each(?))${editGuard})`
       : "";
-    const stillArgs = confirm ? [workspaceId, confirm.claimId, entityId, fromJson] : [];
+    const stillArgs = confirm
+      ? [
+          workspaceId,
+          confirm.claimId,
+          entityId,
+          fromJson,
+          ...(confirm.edit ? [confirm.edit.previousValue, confirm.edit.value] : []),
+        ]
+      : [];
     const statements = [
       this.db
         .prepare(
@@ -471,7 +556,7 @@ export class BrainStore {
             this.db
               .prepare(
                 `UPDATE brain_claims SET value=?, object_entity_id=?, fingerprint=?, text_hash=?
-                 WHERE workspace_id=? AND id=? AND ${held}${still}`,
+                 WHERE workspace_id=? AND id=? AND value=? AND ${held}${still}`,
               )
               .bind(
                 confirm.edit.value,
@@ -480,6 +565,7 @@ export class BrainStore {
                 confirm.edit.textHash,
                 workspaceId,
                 confirm.claimId,
+                confirm.edit.previousValue,
                 ...heldArgs,
                 ...stillArgs,
               ),
@@ -501,7 +587,7 @@ export class BrainStore {
         this.db
           .prepare(
             `UPDATE brain_claims SET status=?, invalid_at=?, supersedes=?, confirmed_by=?, confirmed_at=?
-             WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?)) AND ${held}`,
+             WHERE workspace_id=? AND id=? AND entity_id=? AND status IN (SELECT value FROM json_each(?))${confirm.edit ? " AND value=?" : ""} AND ${held}`,
           )
           .bind(
             confirm.status,
@@ -513,6 +599,8 @@ export class BrainStore {
             confirm.claimId,
             entityId,
             fromJson,
+            // With an edit, the confirmation lands only if this batch's edit did.
+            ...(confirm.edit ? [confirm.edit.value] : []),
             ...heldArgs,
           ),
       );
@@ -523,8 +611,8 @@ export class BrainStore {
       statements.push(
         this.db
           .prepare(
-            `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at)
-             SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?
+            `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+             SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, a.claim_id
              FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
              WHERE a.claim_id=? AND c.entity_id=? AND c.confirmed_at=? AND c.confirmed_by=? AND ${held}`,
           )
