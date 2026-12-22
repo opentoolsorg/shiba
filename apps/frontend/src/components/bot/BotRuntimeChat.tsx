@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef,
 import { Activity, Bot, Check, ChevronDown, Copy, Eraser, ListChecks, LoaderCircle, Plus, Send, ShieldCheck, Users } from "lucide-react";
 import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES } from "@shiba/shared";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
+import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { employeeRole, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
@@ -12,7 +13,6 @@ import { RuntimeApprovals } from "./RuntimeApprovals";
 import { ComposerModelNotice, useComposerModelGate } from "../ComposerModelGate";
 
 type ChatMessage = Pick<EmployeeRuntimeMessage, "id" | "role" | "content" | "executionId">;
-const runtimeDrafts = new Map<string, string>();
 
 function runtimeMessage(id: string, role: "user" | "assistant", content: string): ChatMessage {
   return { id, role, content };
@@ -136,7 +136,7 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
   const [canRecover, setCanRecover] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const draftKey = `${workspaceId ?? "personal"}:${agentId}:${conversationId}`;
+  const draftKey = runtimeDraftKey(workspaceId, agentId, conversationId);
   const [localDraft, setLocalDraft] = useState(() => runtimeDrafts.get(draftKey) ?? "");
   const draft = controlledDraft ?? localDraft;
   const draftId = useId();

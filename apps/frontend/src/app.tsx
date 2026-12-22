@@ -191,6 +191,7 @@ import {
 } from "./saved";
 import { useSocketLiveness } from "./socket-liveness";
 import { focusVisibleComposerSoon, visibleComposerInput } from "./composer-focus";
+import { leaveRuntimeDraft } from "./runtime-drafts";
 import { quoteForReply } from "./reply-quote";
 import {
   CHAT_ATTACHMENT_NOTICE,
@@ -4555,6 +4556,15 @@ export function App(): React.JSX.Element {
 
   const firstTeamEmployee = teamWorkspaceId ? customAgentRecords[0] : undefined;
   const chatWithFirstEmployee = firstTeamEmployee && (() => void handleStartAgentThread(firstTeamEmployee));
+  /** Opens an employee's chat with `text` in the message box. The person reads it and presses Send. */
+  const askEmployee = (employeeId: string, text: string) => {
+    const employee = customAgentRecords.find((record) => record.id === employeeId);
+    if (!employee) return;
+    if (teamWorkspaceId) leaveRuntimeDraft(teamWorkspaceId, employeeId, text);
+    void handleStartAgentThread(employee).then((sessionId) => {
+      if (sessionId) setTask(text);
+    }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
+  };
   const openTeamTab = useCallback((tab: "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
