@@ -49,22 +49,6 @@ it("rejects runtime D1 DDL, new duplicates and gaps; permits local DO SQLite", (
   } finally { rmSync(fixture, { recursive: true, force: true }); }
 }, 30_000);
 
-it("lets a reserved number land late or never, but only once", () => {
-  const fixture = mkdtempSync(join(tmpdir(), "shiba-migrations-"));
-  const directory = join(fixture, "apps/backend/migrations");
-  for (const path of ["apps/backend/src", "apps/backend/migrations", "packages/auth/src"]) mkdirSync(join(fixture, path), { recursive: true });
-  const run = () => execFileSync(process.execPath, [script, fixture], { stdio: "pipe" });
-  try {
-    for (const file of readdirSync(migrations).filter((name) => name <= "0107_company_brain.sql")) writeFileSync(join(directory, file), "");
-    writeFileSync(join(directory, "0112_next.sql"), "");
-    expect(run().toString()).toContain("passed");
-    writeFileSync(join(directory, "0108_first.sql"), "");
-    expect(run().toString()).toContain("passed");
-    writeFileSync(join(directory, "0108_second.sql"), "");
-    expect(run).toThrow(/Duplicate migration prefix/);
-  } finally { rmSync(fixture, { recursive: true, force: true }); }
-}, 30_000);
-
 it("applies the entire migration history to fresh local D1 and covers queried tables", async () => {
   // Miniflare is supplied by the pinned Wrangler dev dependency.
   const require = createRequire(import.meta.url);

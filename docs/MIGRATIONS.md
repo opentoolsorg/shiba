@@ -22,10 +22,6 @@ been applied. They remain the sole duplicate-prefix exception. Historical gaps
 before 0060 remain unchanged too. From 0061 onward numbers must be contiguous;
 check open PRs before reserving the next number.
 
-`0112_workspace_ai_settings.sql` left 0108 to 0111 for open pull requests. The
-guard lets each of these numbers land later or never, but only once. If two
-pull requests hold the same number, the second one renames its file first.
-
 `0061_note_chat.sql` and `0062_media_generations.sql` retain their main-branch
 identities. The architecture migrations follow as `0063_runtime_d1_schema.sql`,
 `0064_thread_queue.sql`, and `0065_scheduled_job_slots.sql`, in that order.

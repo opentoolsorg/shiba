@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { handleAgentJobs } from "../src/jobs/jobs-routes.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
+import { saveWorkspaceAiSettings } from "../src/workspace-ai-settings-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const TEAM = "ws_abcdefabcdefabcdefabcdef";
@@ -30,6 +31,9 @@ const answer = {
   openQuestions: ["Who approves the ad budget?"],
   email: { subject: "Next steps for the launch", body: "Hi Lee,\n\nThanks for the call." },
 };
+
+/** The parts of an Anthropic answer that the SDK checks. */
+const message = { type: "message", id: "msg_1", role: "assistant", model: "claude", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
 
 function setup() {
   const { database, sqlite } = customAgentD1();
@@ -134,11 +138,27 @@ describe("call follow-up job", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("uses the provider and model that the workspace chose", async () => {
+    const { env } = setup();
+    state.orgId = `team:${TEAM}`;
+    await setOrgModelKey(env, state.orgId, "anthropic", "sk-ant-team-key");
+    await setOrgModelKey(env, state.orgId, "openrouter", "sk-or-team-key");
+    await saveWorkspaceAiSettings(env, state.orgId, { provider: "openrouter", model: "vendor/reply-1", backgroundModel: "vendor/small-1", dailyReplyLimit: 300 }, "owner@agency.test");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ id: "c1", object: "chat.completion", created: 1, model: "vendor/reply-1", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(answer) } }] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await start(env)).job?.status).toBe("ready");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(JSON.parse(init.body as string).model).toBe("vendor/reply-1");
+  });
+
   it("uses only the team's own key in a team workspace", async () => {
     const { env, run } = setup();
     state.orgId = `team:${TEAM}`;
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
-      Response.json({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(answer) }] }),
+      Response.json({ ...message, stop_reason: "end_turn", content: [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: JSON.stringify(answer) }] }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const missing = await start(env);
@@ -157,8 +177,8 @@ describe("call follow-up job", () => {
   it.each([
     [401, {}, 409, "refused"],
     [429, {}, 503, "busy"],
-    [200, { stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] }, 422, "cut off"],
-    [200, { stop_reason: "refusal", content: [] }, 422, "declined"],
+    [200, { ...message, stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] }, 422, "cut off"],
+    [200, { ...message, stop_reason: "refusal", content: [] }, 422, "declined"],
   ])("explains provider status %i", async (providerStatus, body, status, words) => {
     const { env } = setup();
     state.orgId = `team:${TEAM}`;
