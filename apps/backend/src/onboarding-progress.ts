@@ -145,6 +145,22 @@ async function readProviders(env: Env, ownerEmail: string): Promise<readonly Acp
   return (await readProviderSnapshot(env, ownerEmail)).providers;
 }
 
+/** Threads to ask before the rest. Most people have fewer, so they still get one round of reads. */
+const RECENT_THREADS = 10;
+
+async function hasFinishedRun(agent: RunAgentStub): Promise<boolean> {
+  const response = await agent.fetch("https://internal/api/runs");
+  if (!response.ok) throw new Error("Run evidence unavailable.");
+  const body: unknown = await response.json();
+  if (typeof body !== "object" || body === null || !Array.isArray((body as { runs?: unknown }).runs)) throw new Error("Invalid run evidence.");
+  return (body as { runs: unknown[] }).runs.some((run) => typeof run === "object" && run !== null && (run as { status?: unknown }).status === "completed");
+}
+
+/**
+ * True when any run store of this person holds a finished run. Each thread has
+ * its own store, so it stops at the first round that proves one. False needs an
+ * answer from every store; a store that does not answer makes it null.
+ */
 export async function readSuccessfulRunEvidence(
   env: Env,
   ownerEmail: string,
@@ -152,28 +168,35 @@ export async function readSuccessfulRunEvidence(
 ): Promise<boolean | null> {
   try {
     const base = await getAgent(env, ownerEmail);
-    const response = await base.fetch("https://internal/internal/web-sessions");
+    const [response, baseRuns] = await Promise.all([
+      base.fetch("https://internal/internal/web-sessions"),
+      Promise.allSettled([hasFinishedRun(base)]),
+    ]);
     if (!response.ok) return null;
     const body: unknown = await response.json();
     if (typeof body !== "object" || body === null || !Array.isArray((body as { sessions?: unknown }).sessions)) return null;
-    const names = new Set<string>([ownerEmail]);
+    const threads: WebSessionRecord[] = [];
     for (const candidate of (body as { sessions: unknown[] }).sessions) {
       if (validateSessionRecordIntegrity(candidate, ownerEmail) !== null) continue;
       const session = candidate as WebSessionRecord;
-      if (session.id === "default") continue;
-      const name = buildSessionAgentName(ownerEmail, session.id);
-      if (isAuthorizedSessionAgent(name, ownerEmail)) names.add(name);
+      if (session.id !== "default") threads.push(session);
     }
-    const results = await Promise.allSettled([...names].map(async (name) => {
-      const stub = name === ownerEmail ? base : await getAgent(env, name);
-      const runsResponse = await stub.fetch("https://internal/api/runs");
-      if (!runsResponse.ok) throw new Error("Run evidence unavailable.");
-      const runsBody: unknown = await runsResponse.json();
-      if (typeof runsBody !== "object" || runsBody === null || !Array.isArray((runsBody as { runs?: unknown }).runs)) throw new Error("Invalid run evidence.");
-      return (runsBody as { runs: unknown[] }).runs.some((run) => typeof run === "object" && run !== null && (run as { status?: unknown }).status === "completed");
-    }));
-    if (results.some((result) => result.status === "fulfilled" && result.value)) return true;
-    return results.every((result) => result.status === "fulfilled") ? false : null;
+    threads.sort((a, b) => b.updatedAt - a.updatedAt);
+    const names = [...new Set(threads.map((session) => buildSessionAgentName(ownerEmail, session.id)))]
+      .filter((name) => isAuthorizedSessionAgent(name, ownerEmail));
+    const readThread = async (name: string) => hasFinishedRun(await getAgent(env, name));
+    const rounds = [
+      () => baseRuns,
+      () => Promise.allSettled(names.slice(0, RECENT_THREADS).map(readThread)),
+      () => Promise.allSettled(names.slice(RECENT_THREADS).map(readThread)),
+    ];
+    let complete = true;
+    for (const read of rounds) {
+      const results = await read();
+      if (results.some((result) => result.status === "fulfilled" && result.value)) return true;
+      complete &&= results.every((result) => result.status === "fulfilled");
+    }
+    return complete ? false : null;
   } catch {
     return null;
   }
