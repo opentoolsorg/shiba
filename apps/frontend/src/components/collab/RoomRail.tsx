@@ -10,7 +10,7 @@ type RoomListTab = CollabRoomKind | "saved";
 const SECTION_LABELS: Record<RoomListTab, string> = {
   channel: "Channels",
   dm: "Direct messages",
-  room: "Rooms",
+  room: "Group chats",
   saved: "Saved messages",
 };
 
@@ -24,6 +24,8 @@ interface RailRoom {
 }
 
 const FOCUS = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ring)";
+/** Unread count: filled brand blue, the same on a tab and on a row. */
+const BADGE = "inline-flex shrink-0 items-center justify-center rounded-full bg-(--primary) px-1 font-semibold leading-none tabular-nums text-(--primary-text)";
 const FIELD = "min-h-11 min-w-0 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base text-(--fg) sm:text-sm";
 
 interface SavedRef {
@@ -81,16 +83,16 @@ export function RoomRail({
     const Kind = roomListTab === "channel" ? Hash : room.visibility === "private" ? Lock : Users;
     return (
       <li key={room.roomId} className={pending ? "opacity-60" : undefined}>
-        <div className={`group/room flex min-w-0 items-stretch rounded-lg ${active ? "bg-(--primary-soft)" : "hover:bg-(--secondary)"}`}>
+        <div className={`group/room flex min-w-0 items-stretch rounded-xl ${active ? "bg-(--primary-soft)" : "hover:bg-(--secondary)"}`}>
           <button
             type="button"
             disabled={pending}
             onClick={() => onSelectRoom(room.roomId)}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-(--fg) ${FOCUS}`}
+            className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm text-(--fg) ${FOCUS}`}
           >
             {roomListTab === "dm" ? <PersonAvatar label={room.title} className="size-7 text-[12px]" /> : (
-              <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-md bg-(--secondary) text-(--muted-foreground-1)"><Kind className="size-3.5" /></span>
+              <span aria-hidden="true" className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${active ? "bg-(--card) text-(--text-link)" : "bg-(--secondary) text-(--muted-foreground-1)"}`}><Kind className="size-3.5" /></span>
             )}
             <span className="min-w-0 flex-1">
               <span className={`flex items-center gap-2 ${unread > 0 || active ? "font-semibold" : "font-medium"}`}>
@@ -101,7 +103,7 @@ export function RoomRail({
                   </span>
                 ) : null}
                 {unread > 0 ? (
-                  <span className="ml-auto shrink-0 rounded-full bg-(--primary) px-1.5 text-[12px] font-semibold leading-5 tabular-nums text-(--primary-text)">{unread}<span className="sr-only"> unread</span></span>
+                  <span className={`${BADGE} ml-auto h-5 min-w-5 text-[12px]`}>{unread}<span className="sr-only"> unread</span></span>
                 ) : null}
               </span>
               <span className="block truncate text-[12px] leading-4 text-(--muted-foreground-2)">
@@ -126,14 +128,14 @@ export function RoomRail({
     );
   };
   return (
-    <aside aria-label="Group chats" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-(--surface-subtle) p-3">
-      <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full">
+    <aside aria-label="Conversations" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-(--card) p-3">
+      <SegmentedControlRoot aria-label="Conversation kinds" value={roomListTab} onValueChange={(next) => { if (next) onTab(next as RoomListTab); }} className="flex w-full shrink-0 overflow-x-auto [scrollbar-width:none]">
         <SegmentedControlSelection />
           {(
             [
               { id: "channel" as const, label: "Channels" },
               { id: "dm" as const, label: "DMs" },
-              { id: "room" as const, label: "Rooms" },
+              { id: "room" as const, label: SECTION_LABELS.room },
               { id: "saved" as const, label: "Saved" },
             ] as const
           ).map((tab) => {
@@ -142,10 +144,10 @@ export function RoomRail({
               <SegmentedControlItem
                 key={tab.id}
                 value={tab.id}
-                className="min-h-11 min-w-0 flex-auto flex-wrap content-center gap-x-1 px-1.5 text-xs font-medium leading-4"
+                className="min-h-11 shrink-0 grow gap-1 whitespace-nowrap px-1! text-xs font-medium focus-visible:-outline-offset-2!"
               >
-                {tab.label}
-                {unread > 0 ? <span className="text-xs tabular-nums text-(--text-link)">({unread > 99 ? "99+" : unread})</span> : null}
+                {tab.label}{" "}
+                {unread > 0 ? <span className={`${BADGE} h-4 min-w-4 text-[10px]`}>{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
               </SegmentedControlItem>
             );
           })}
@@ -162,7 +164,7 @@ export function RoomRail({
             type="button"
             aria-expanded={formOpen}
             onClick={() => { setCreating(!formOpen); if (formOpen) onTitle(""); }}
-            className={`ml-auto inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-(--text-link) hover:bg-(--secondary-hover) touch:min-h-11 ${FOCUS}`}
+            className={`ml-auto inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-(--text-link) hover:bg-(--primary-soft) touch:min-h-11 ${FOCUS}`}
           >
             {formOpen ? <X aria-hidden="true" className="size-3.5" /> : <Plus aria-hidden="true" className="size-3.5" />}
             {formOpen ? "Cancel" : "New group chat"}
@@ -173,7 +175,7 @@ export function RoomRail({
         <form onSubmit={(event) => { setCreating(false); onCreate(event); }} className="flex flex-col gap-2">
           <input
             ref={titleInput}
-            aria-label="New room title"
+            aria-label="Group chat name"
             value={roomTitle}
             onChange={(event) => onTitle(event.target.value)}
             placeholder="Name a group chat"
@@ -182,7 +184,7 @@ export function RoomRail({
           />
           <div className="flex gap-2">
             <select
-              aria-label="Room visibility"
+              aria-label="Group chat visibility"
               value={roomVisibility}
               onChange={(event) => onVisibility(event.target.value as "private" | "shared")}
               className={`${FIELD} flex-1`}
@@ -211,7 +213,7 @@ export function RoomRail({
               >
                 <span className="block truncate font-mono text-xs text-(--fg)">{item.messageId}</span>
                 <span className="block text-[12px] text-(--muted-foreground-2)">
-                  Room {item.roomId} · {new Date(item.savedAt).toLocaleString()}
+                  Conversation {item.roomId} · {new Date(item.savedAt).toLocaleString()}
                 </span>
               </button>
             </li>
@@ -222,7 +224,7 @@ export function RoomRail({
         </ul>
       ) : (
         <>
-        <ul aria-label="Rooms" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+        <ul aria-label={SECTION_LABELS[roomListTab]} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {visibleRooms.map((room) => renderRoom(room, false))}
           {visibleRooms.length === 0 ? (
             <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">Create a group chat, then choose who can join.</li>
@@ -231,7 +233,7 @@ export function RoomRail({
         {archivedRooms.length > 0 ? (
           <div className="shrink-0 border-t border-(--border-1) pt-2">
             <h3 className="px-1 pb-1 text-xs font-medium text-(--muted-foreground-2)">Archived</h3>
-            <ul aria-label="Archived rooms" className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+            <ul aria-label="Archived group chats" className="flex max-h-40 flex-col gap-1 overflow-y-auto">
               {archivedRooms.map((room) => renderRoom(room, true))}
             </ul>
           </div>

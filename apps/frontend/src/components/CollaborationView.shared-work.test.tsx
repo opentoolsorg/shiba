@@ -196,7 +196,7 @@ const log = () => screen.getByRole("log", { name: "Conversation messages" });
 const composer = () => screen.getByLabelText("Message") as HTMLTextAreaElement;
 const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 const say = (text: string) => { fireEvent.change(composer(), { target: { value: text } }); fireEvent.click(send()); };
-const rail = (title: string) => within(screen.getByRole("list", { name: "Rooms" })).getByText(title).closest("button") as HTMLButtonElement;
+const rail = (title: string) => within(screen.getByRole("list", { name: "Group chats" })).getByText(title).closest("button") as HTMLButtonElement;
 const article = (text: string) => within(log()).getByText(text).closest("article") as HTMLElement;
 const attach = (name: string) => fireEvent.change(screen.getByLabelText("Attach file"), { target: { files: [new File(["x"], name)] } });
 
@@ -467,7 +467,7 @@ describe("access changes while the room is open", () => {
     team.rooms.get(pricing)!.members.delete(ASHA);
     act(() => team.event("collaboration.change", LAUNCH));
     await settle();
-    expect(within(screen.getByRole("list", { name: "Rooms" })).queryByText("Pricing")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Group chats" })).queryByText("Pricing")).toBeNull();
   });
 
   it("clears the room when a refused action shows that membership ended", async () => {
@@ -536,10 +536,10 @@ describe("words and names a person meets", () => {
     const { team } = await open();
     team.intercept = () => Promise.reject(new TypeError("Failed to fetch"));
     fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
-    fireEvent.change(screen.getByLabelText("New room title"), { target: { value: "Pricing" } });
+    fireEvent.change(screen.getByLabelText("Group chat name"), { target: { value: "Pricing" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Could not reach Shiba. Check your connection and try again.")).toBeTruthy();
-    expect(screen.getByLabelText("New room title")).toHaveProperty("value", "Pricing");
+    expect(screen.getByLabelText("Group chat name")).toHaveProperty("value", "Pricing");
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
   });
 
@@ -548,8 +548,8 @@ describe("words and names a person meets", () => {
     fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
     fireEvent.click(screen.getByRole("button", { name: "Show room details" }));
     const controls = [
-      screen.getByRole("button", { name: "Notifications" }), screen.getByRole("radio", { name: "Rooms" }),
-      screen.getByRole("textbox", { name: "New room title" }), screen.getByRole("combobox", { name: "Room visibility" }),
+      screen.getByRole("button", { name: "Notifications" }), screen.getByRole("radio", { name: "Group chats" }),
+      screen.getByRole("textbox", { name: "Group chat name" }), screen.getByRole("combobox", { name: "Group chat visibility" }),
       screen.getByRole("button", { name: /^Support/ }), screen.getByRole("button", { name: "Archive Support" }),
       screen.getByRole("button", { name: "Copy room link" }), screen.getByRole("textbox", { name: "Message" }),
       screen.getByLabelText("Attach file"), screen.getByRole("tab", { name: "People" }),
@@ -802,11 +802,11 @@ describe("unread", () => {
     await waitFor(() => expect(badge("Launch")).toBe(""));
   });
 
-  it("shows a direct message from Ben on the DMs tab while Asha is in Rooms", async () => {
+  it("shows a direct message from Ben on the DMs tab while Asha is in Group chats", async () => {
     const dm = "dm_0123456789abcdef0123";
     const { team } = await open((server) => server.rooms.set(dm, { roomId: dm, title: "Ben", visibility: "private", kind: "dm", members: new Map([[ASHA, "member"], [BEN, "member"]]) }));
     team.post(BEN, dm, "Got a minute?");
-    await waitFor(() => expect(screen.getByRole("radio", { name: /DMs/ }).textContent).toContain("(1)"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /DMs/ }).textContent).toContain("1 unread"));
   });
 
   it("marks a direct message read when Asha opens it from a notification", async () => {

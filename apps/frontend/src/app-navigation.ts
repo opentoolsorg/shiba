@@ -71,7 +71,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "analytics", label: "Analytics", description: "Usage & Run Insights" },
   { id: "approvals", label: "Approvals", description: "Review & Decision Queue" },
   { id: "swarm", label: "Swarm", description: "Run Lanes, Modes & Share Links" },
-  { id: "collaboration", label: "Collaboration", description: "Private rooms for people and agents" },
+  { id: "collaboration", label: "Collaboration", description: "Group chats for people and AI employees" },
   { id: "team", label: "Team", description: "Workspaces, members and invitations" },
   { id: "providers", label: "Providers", description: "Connect AI Coding Agents" },
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
@@ -241,7 +241,7 @@ export function navigationLabel(view: AppNavView): string {
     work: "Board & timeline",
     settings: "General",
     team: "Members",
-    collaboration: "Rooms",
+    collaboration: "Group chats",
     "chief-of-staff": "Chief of staff",
   };
   return labels[view] ?? APP_SURFACE_ITEMS.find((item) => item.id === view)?.label ?? view;

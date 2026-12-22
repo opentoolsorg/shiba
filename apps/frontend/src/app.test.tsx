@@ -1877,7 +1877,7 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { name: "AI for this workspace" })).toBeTruthy();
     act(() => window.history.back());
 
-    await press("Start a room with Ledger");
+    await press("Start a group chat with Ledger");
     await waitFor(() => expect(posts).toEqual(["/api/collaboration/rooms", `/api/collaboration/rooms/${roomId}/agents`]));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     reloaded.unmount();
@@ -2052,7 +2052,7 @@ describe("app Work and Threads routing", () => {
     await screen.findByRole("heading", { name: "Room A" });
     // The area directory starts open, so Rooms is already listed.
     expect(screen.getByRole("button", { name: "Chats directory" }).getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Group chats" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
     fireEvent.click(screen.getByRole("button", { name: /Room B private/ }));

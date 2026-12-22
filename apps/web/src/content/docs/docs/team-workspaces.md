@@ -52,7 +52,7 @@ Members can chat with every employee by default, but they cannot edit one. An ow
 2. Under **AI for this workspace**, they save a key from the company's AI provider.
 3. Any member opens an employee and chooses **Chat**.
 
-Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a room**. Employees do not answer in rooms yet.
+Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. Employees do not answer in group chats yet.
 
 The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. The count restarts at midnight UTC.
 

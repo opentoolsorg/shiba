@@ -145,7 +145,7 @@ function EmployeePageBody({
       </div>
       <div className="flex flex-wrap gap-2">
         {onChat && !archived && section !== "chat" ? <button type="button" className={PRIMARY} disabled={!canChat || busy !== null} onClick={() => void start("chat", onChat)}>{busy === "chat" ? "Opening chat…" : "Chat"}<span className="sr-only"> with {config.name}</span></button> : null}
-        {onStartRoom && !archived ? <button type="button" className={ACTION} disabled={!canChat || busy !== null} onClick={() => void start("room", onStartRoom)}>{busy === "room" ? "Opening room…" : "Start a room"}<span className="sr-only"> with {config.name}</span></button> : null}
+        {onStartRoom && !archived ? <button type="button" className={ACTION} disabled={!canChat || busy !== null} onClick={() => void start("room", onStartRoom)}>{busy === "room" ? "Opening room…" : "Start a group chat"}<span className="sr-only"> with {config.name}</span></button> : null}
         {onEdit && !archived ? <button type="button" className={ACTION} disabled={!canManage || busy !== null} onClick={() => onEdit(employee)}>Edit profile</button> : null}
         {archived && onRestored && canManage ? <button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void restore()}>{busy === "restore" ? "Restoring…" : "Restore employee"}</button> : null}
       </div>

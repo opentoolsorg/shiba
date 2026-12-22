@@ -2291,7 +2291,7 @@ function ScopedCollaborationView({
       )}
 
       <div className="flex min-h-0 min-w-0 flex-1">
-        <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-66 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
+        <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-72 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
           <RoomRail
             roomListTab={roomListTab}
             tabUnread={tabUnread}

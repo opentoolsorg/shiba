@@ -10,7 +10,7 @@ it("shows DM unread badges and the active room's online count", () => {
     rooms={[{ roomId: "dm-a", title: "Asha", visibility: "private", unreadCount: 3 }, { roomId: "dm-b", title: "Ben", visibility: "private" }]}
     savedItems={[]} activeRoomId="dm-a" activePresenceCount={2} roomTitle="" roomVisibility="private" busy={false}
     onTab={vi.fn()} onCreate={vi.fn()} onTitle={vi.fn()} onVisibility={vi.fn()} onOpenSaved={vi.fn()} onSelectRoom={vi.fn()} />);
-  expect(screen.getByRole("radio", { name: "DMs (3)" })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: "DMs 3 unread" })).toBeTruthy();
   expect(within(screen.getByRole("button", { name: /Asha/ })).getByText("3")).toBeTruthy();
   expect(screen.getByRole("button", { name: /3 unread/ })).toBeTruthy();
   expect(screen.getByLabelText("2 online")).toBeTruthy();
@@ -28,8 +28,8 @@ it("separates archived rooms and exposes archive controls", () => {
     onTab={vi.fn()} onCreate={vi.fn()} onTitle={vi.fn()} onVisibility={vi.fn()} onOpenSaved={vi.fn()}
     onSetRoomArchived={onSetRoomArchived} onSelectRoom={vi.fn()} />);
 
-  expect(within(screen.getByRole("list", { name: "Rooms" })).queryByRole("button", { name: /^Old planning/ })).toBeNull();
-  expect(within(screen.getByRole("list", { name: "Archived rooms" })).getByRole("button", { name: /^Old planning/ })).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Group chats" })).queryByRole("button", { name: /^Old planning/ })).toBeNull();
+  expect(within(screen.getByRole("list", { name: "Archived group chats" })).getByRole("button", { name: /^Old planning/ })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Archive Active planning" }));
   expect(onSetRoomArchived).toHaveBeenCalledWith(expect.objectContaining({ roomId: "room-a" }), true);
