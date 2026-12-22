@@ -22,6 +22,7 @@ export async function GET() {
 	const entries: Array<{ path: string; lastmod?: string }> = [
 		{ path: '/' },
 		{ path: '/how-it-works/' },
+		{ path: '/company-brain/' },
 		{ path: '/connectors/' },
 		{ path: '/why-shiba/' },
 		{ path: '/licensing/' },

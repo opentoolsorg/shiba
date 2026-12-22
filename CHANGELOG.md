@@ -17,6 +17,7 @@ How to use this file:
 ### Added
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
 - The website has a page for each of 13 jobs at `/use-cases/`. Each page shows what you give, what you get, what Shiba asks before, and what it cannot do yet. All of them are early access.
+- The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, and lists what the feature cannot do yet. It is marked early access.
 - The home page shows team rooms: two people and Shiba work on one job, on two screens.
 - The API reference has a summary, a description and examples for all 82 operations. The words live in `apps/backend/src/v1/openapi-words.json`, and `pnpm openapi:generate` adds them.
 - Docs have a home page at `/docs/`, with the first steps, guides, connections, self-hosting and API reference in one place.

@@ -22,9 +22,10 @@ export const APP_URL = 'https://app.tryshiba.dev/tasks/';
 /** The one menu that every page shares, the docs included. */
 export const SITE_MENU: SiteMenu[] = [
 	{
-		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/security/', '/features/', '/marketplace/'],
+		kind: 'menu', id: 'product', label: 'Product', active: ['/how-it-works/', '/company-brain/', '/security/', '/features/', '/marketplace/'],
 		links: [
 			{ title: 'How it works', text: 'One job, from ask to done', href: '/how-it-works/' },
+			{ title: 'Company brain', text: 'Your company facts, each with its source', href: '/company-brain/' },
 			{ title: 'Connectors', text: 'Slack, Gmail, HubSpot and more', href: '/connectors/' },
 			{ title: 'Security', text: 'What it can reach, and what it cannot', href: '/security/' },
 			{ title: 'Marketplace', text: 'Employees, skills and tools to start from', href: '/marketplace/' },
@@ -53,7 +54,7 @@ export const SITE_MENU: SiteMenu[] = [
 
 export const FOOTER_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
 	{ title: 'Product', links: [
-		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
+		{ label: 'How it works', href: '/how-it-works/' }, { label: 'Company brain', href: '/company-brain/' }, { label: 'Features', href: '/features/' }, { label: 'Use cases', href: '/use-cases/' }, { label: 'Connectors', href: '/connectors/' },
 		{ label: 'Marketplace', href: '/marketplace/' }, { label: 'Security', href: '/security/' }, { label: 'Prices', href: '/pricing/' },
 	] },
 	{ title: 'Employees', links: CREW.map((c) => ({ label: c.name, href: `/employees/#${c.id}` })) },

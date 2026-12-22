@@ -3,7 +3,7 @@
 // `renderFilm` writes the markup on the server. `startFilms` runs the clock in the browser.
 import { crew, type Coat, type CrewState } from "./crew.ts";
 
-export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data";
+export type FilmKind = "job" | "web" | "chat" | "link" | "room" | "data" | "brain";
 export interface FilmSpec {
 	kind: FilmKind;
 	coat?: Coat;
@@ -260,6 +260,35 @@ const KINDS: Record<FilmKind, Kind> = {
       f.mood(t < 2.8 ? "idle" : t < 5.2 ? "asking" : t < 8.2 ? "thinking" : t < 14.2 ? "done" : "idle");
     },
   },
+  // The company brain: a found fact waits for a yes, then the record and the answer use it.
+  brain: {
+    wide: [1040, 540], slim: [390, 680], length: 15, poster: 10.4,
+    beats: [["Found", 0, 2.4], ["You accept", 2.8, 4.7], ["Recorded", 5, 6.4], ["Used", 6.8, 10.4]],
+    html: () => {
+      const fact = (cls: string, label: string, value: string, from: string): string => `<p class="bfact ${cls}"><b>${label}:</b> ${value}<small>${from}</small></p>`;
+      return `<div class="win br"><div class="bside"><div class="bfound"><small>Needs your review</small><p><b>Autumn launch</b> · Deadline: 14 November</p><small class="bfrom">Launch meeting notes · 28 October</small><div class="yes"><em class="fgo">Accept</em><em class="said">Accepted by you</em></div></div>
+        <div class="btalk"><p class="fask">When is the autumn launch?</p><p class="bans"><b>14 November.</b><span class="proof">Launch meeting notes · 28 October</span></p></div></div>
+        <div class="brec"><h5>Autumn launch</h5><small>Project</small><h6>Current facts</h6>${fact("bown", "Owner", "Ben", "Team plan · 2 October")}<div class="bswap">${fact("bold1", "Deadline", "7 November", "Team plan · 2 October")}${fact("bnew", "Deadline", "14 November", "Launch meeting notes · 28 October")}</div><div class="bpast"><h6>No longer true</h6>${fact("", "Deadline", "7 November", "Team plan · until 28 October")}</div></div></div>${cursor("you")}`;
+    },
+    draw(t, q, f) {
+      const out = seg(t, 13.8, 14.4, INOUT), back = 1 - out;
+      lift(q(".bfound"), seg(t, .4, .9) * back, 26);
+      press(q(".fgo"), t, 3.9);
+      const ok = seg(t, 4, 4.2);
+      q(".fgo").style.opacity = String(1 - ok); lift(q(".said"), ok, 8);
+      const moved = seg(t, 4.9, 5.4, INOUT) * back;
+      q(".bold1").style.opacity = String(1 - moved);
+      lift(q(".bnew"), moved, 18);
+      lift(q(".bpast"), seg(t, 5.3, 5.8) * back, 18);
+      lift(q(".fask"), seg(t, 7, 7.4) * back, 26);
+      lift(q(".bans"), seg(t, 8.7, 9.1) * back, 20);
+      lift(q(".proof"), seg(t, 9.3, 9.6) * back, 8);
+      q(".bnew").style.setProperty("--h", String((seg(t, 9.3, 9.8) * back).toFixed(3)));
+      const rest: [number, number] = f.slim ? [.9, .5] : [.42, .95];
+      f.move(q(".you"), t, [[0, null, ...rest], [2.6, null, ...rest], [3.75, ".fgo", .55, .62], [4.7, ".fgo", .55, .62], [6, null, ...rest]]);
+      f.mood(t < .6 ? "idle" : t < 4 ? "asking" : t < 5.6 ? "done" : t < 7.2 ? "idle" : t < 8.7 ? "thinking" : t < 13.6 ? "done" : "idle");
+    },
+  },
   // A team chat thread.
   chat: {
     wide: [600, 330], slim: [390, 330], length: 12.5, poster: 9.6,
@@ -294,7 +323,7 @@ const press = (el: HTMLElement, t: number, at: number, keep = false) => {
 
 
 // These films leave room for a crew member beside the window.
-const HOSTED: FilmKind[] = ["job", "link", "room", "data"];
+const HOSTED: FilmKind[] = ["job", "link", "room", "data", "brain"];
 
 /** The whole film as markup. The clock then moves the same parts. */
 export function renderFilm(spec: FilmSpec): string {

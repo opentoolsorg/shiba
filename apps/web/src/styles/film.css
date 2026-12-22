@@ -101,17 +101,26 @@
 .film .dsheet{position:relative;background:#faf8f5;border-left:1px solid #eee8e1;overflow:hidden}.film .dsheet>header{height:50px;display:flex;align-items:center;padding:0 22px;font-weight:560;font-size:14px;border-bottom:1px solid #eee8e1}.film .dtab{margin:0 70px 0 0}.film .dr{--h:0;--w:0;position:relative;display:grid;grid-template-columns:90px 1fr 80px;padding:10px 22px;font-size:14.500px;border-bottom:1px solid #eee8e1;font-variant-numeric:tabular-nums}.film .dr::before,.film .dr::after{content:"";position:absolute;inset:0;background:var(--soft);opacity:var(--h);transform-origin:0 0;transform:scaleX(var(--h));z-index:0}.film .dr::after{background:var(--waitsoft);opacity:var(--w);transform:scaleX(var(--w))}.film .dr span{position:relative;z-index:1}.film .dr span:last-child{text-align:right}.film .dh{color:var(--muted);font-size:13px}
 .film .dchart{position:absolute;left:22px;right:92px;bottom:78px;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #1d151317,0 -10px 44px -18px #1d151355;padding:18px 20px;display:grid;gap:10px;z-index:2}.film .dchart div{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;font-size:13.500px}.film .dchart i{height:20px}.film .dchart u{display:block;height:100%;border-radius:6px;background:#c9d8f8;transform-origin:0 0}.film .dchart div:nth-of-type(1) u{width:100%;background:var(--accent)}.film .dchart div:nth-of-type(2) u{width:58%}.film .dchart div:nth-of-type(3) u{width:31%}
 
-/* The three films above follow the width of their frame, so a phone gets its own layout with or without scripts. */
-:is(.film-link,.film-room,.film-data){container:film/inline-size}
+/* The company brain film */
+.film.film-brain .win{left:186px;top:42px;width:900px;height:560px;display:grid;grid-template-columns:400px 1fr}.film.film-brain .host{left:.6%;bottom:-1.500%;width:20%}
+.film .bside{padding:26px 24px;display:grid;gap:26px;align-content:start}.film .br small{display:block;color:var(--muted);font-size:13px}.film .br p{margin:0}
+.film .bfound{border-radius:18px;box-shadow:0 0 0 1px #1d15131a,0 8px 22px -12px #1d151340;padding:16px 18px;display:grid;gap:6px}.film .bfound .yes{margin-top:8px}
+.film .btalk{display:grid;gap:14px;justify-items:start}.film .btalk .fask{justify-self:end}.film .bans{display:grid;gap:8px;justify-items:start;font-size:19px;letter-spacing:-.02em}.film .bans .proof{border-radius:99px;padding:5px 13px;font-size:13px;font-weight:560;letter-spacing:0}
+.film .brec{background:#faf8f5;border-left:1px solid #eee8e1;padding:28px 80px 0 28px}.film .brec h5{margin:0;font-size:27px;letter-spacing:-.04em;font-weight:560;line-height:1.1}.film .brec h6{margin:20px 0 8px;font-size:13.500px;font-weight:560}
+.film .bfact{--h:0;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #1d151317;padding:9px 14px;font-size:15px}.film .bfact small{font-size:12.500px}.film .bfact+.bswap{margin-top:8px}.film .bswap{position:relative;margin-top:8px}.film .bold1{position:absolute;inset:0}.film .bnew{box-shadow:0 0 0 calc(1px + var(--h)*1px) color-mix(in srgb,var(--accent) calc(var(--h)*100%),#1d151317)}.film .bpast .bfact{color:var(--muted);background:none}
+
+/* The four films above follow the width of their frame, so a phone gets its own layout with or without scripts. */
+:is(.film-link,.film-room,.film-data,.film-brain){container:film/inline-size}
 @container film (width < 560px){
  .film.film-link .win{left:14px;top:88px;width:400px;display:block}.film.film-link .host{left:auto;right:6%;bottom:auto;top:1%;width:29%}.film .lk1{width:362px;padding:20px 16px}.film .lk2{position:absolute;inset:0;background:none;border:0;width:376px}.film .rest2{display:none}.film .doc2{left:12px;right:14px;top:182px}.film .sign{left:42px;top:96px}
  .film.film-room .win{left:14px;top:104px;width:362px;height:420px;display:block}.film .rm aside,.film .phone{display:none}.film .rmain{height:420px}.film.film-room .host{left:auto;right:7%;bottom:auto;top:1%;width:27%}
  .film.film-data .win{left:14px;top:88px;width:400px;display:block}.film.film-data .host{left:auto;right:6%;bottom:auto;top:1%;width:27%}.film .dask{width:362px;padding:24px 16px 16px}.film .dans{grid-template-columns:auto auto;justify-content:start;column-gap:8px}.film .dans :is(small,strong){grid-column:span 2}.film .dans span{white-space:nowrap}.film .dans strong{font-size:44px}.film .dsheet{position:absolute;left:0;right:24px;bottom:0;height:210px;border:0;background:none}.film .dtab,.film .dsheet>header{display:none}.film .dchart{left:14px;right:24px;bottom:60px;padding:12px 16px;gap:6px}
+ .film.film-brain .win{left:14px;top:88px;width:362px;height:620px;display:flex;flex-direction:column}.film.film-brain .host{left:auto;right:6%;bottom:auto;top:1%;width:26%}.film .bside{display:contents}.film .bfound{order:1;margin:16px 16px 14px;padding:14px 16px}.film .bfound p{font-size:14px}.film .bown{display:none}.film .brec{order:2;flex:none;border:0;padding:14px 16px}.film .brec h5{font-size:22px}.film .brec h6{margin:10px 0 6px}.film .bfact{padding:7px 12px;font-size:14px}.film .btalk{order:3;padding:14px 16px;gap:10px}
 }
 
 /* Before the clock starts, and with scripts off, the film is one finished still. */
 .film:not(.live) :is(.fgo,.dots,.cur,.caret){opacity:0}
-.film:not(.live) .rask{opacity:0}
+.film:not(.live) :is(.rask,.bold1){opacity:0}
 .film:not(.live) .plate{aspect-ratio:26/15}
 .film button{font:inherit;cursor:pointer}
 @media(scripting:none){.film .beats{display:none}}

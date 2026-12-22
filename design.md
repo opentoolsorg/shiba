@@ -393,6 +393,7 @@ Do not:
 - All rules in `apps/web/src/styles/site.css` sit inside `.site`. Check for a class name clash before you add a class.
 - Films are drawn from one clock in `apps/web/src/lib/film.ts`. A new film needs a poster time, a slim size and a finished frame for reduced motion.
 - The state of an app on `/connectors/` comes from the shared integration catalog. Do not type a state by hand.
+- Keep the limits on `/company-brain/` true to `docs/architecture/company-brain.md`. Remove the early access mark only after the feature is on for customers.
 - Set `stage` in `apps/web/src/data/use-cases.ts` to `live` only after that agent passes its live test.
 - Edit API words in `apps/backend/src/v1/openapi-words.json`, then run `pnpm openapi:generate` and `pnpm -C packages/sdk generate:types`.
 - `.md` docs pages do not render `:::` boxes. Use a quote with a bold first word.

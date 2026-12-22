@@ -17,3 +17,5 @@ export const CHAT_FILM: FilmSpec = { kind: 'chat' };
 export const LINK_FILM: FilmSpec = { kind: 'link', coat: 'marketing' };
 export const ROOM_FILM: FilmSpec = { kind: 'room', coat: 'marketing' };
 export const DATA_FILM: FilmSpec = { kind: 'data', coat: 'research' };
+/** A fact that waits for a yes, then sits on the record of a made-up project. */
+export const BRAIN_FILM: FilmSpec = { kind: 'brain', coat: 'main' };
