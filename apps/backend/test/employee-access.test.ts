@@ -325,7 +325,7 @@ describe("employee access", () => {
     await expect(set("everyone", "*", "invalid")).rejects.toThrow("Invalid employee access");
     expect(await listEmployeeAccess(env, workspaceId, employee.id)).toHaveLength(1);
   });
-  it("lists each visible employee with its level and reads the membership once", async () => {
+  it("lists each visible employee with its level in one D1 trip", async () => {
     const { env, workspaceId, employee, set } = await fixture();
     const second = await createCustomAgent({ AGENT_AUDIT: env.AGENT_AUDIT! }, employee.orgId, "legal", { name: "Legal", instructions: "Legal tasks", harness: "opencode" });
     await set("everyone", "*", "none");
@@ -335,6 +335,20 @@ describe("employee access", () => {
     const trips = countD1Trips(env);
     expect((await list(owner)).map(({ access }) => access)).toEqual(["manage", "manage"]);
     expect(trips()).toBe(1);
+    expect(await list(member)).toHaveLength(1);
+    expect(trips()).toBe(2);
+    expect(await filterEmployeesByAccess(env, { workspaceId, userId: member }, [employee.slug, `agent:${second.slug}`, "missing", null], "chat", (reference) => reference)).toEqual([`agent:${second.slug}`, null]);
+    expect(trips()).toBe(3);
+  });
+
+  it("leaves a session or run list to its own route, but still checks an explicit credential", async () => {
+    const { env, workspaceId, auth } = await fixture(); auth();
+    const headers = { "X-Shiba-Workspace": workspaceId };
+    vi.mocked(resolveOrgForApiRequest).mockClear();
+    for (const path of ["sessions", "runs"]) expect(await enforceEmployeeRouteAccess(new Request(`https://app.test/api/${path}`, { headers }), env)).toBeNull();
+    expect(resolveOrgForApiRequest).not.toHaveBeenCalled();
+    vi.mocked(resolveOrgForApiRequest).mockResolvedValueOnce(Response.json({ error: "Unauthorized." }, { status: 401 }));
+    expect((await enforceEmployeeRouteAccess(new Request("https://app.test/api/runs", { headers: { authorization: "Bearer unknown" } }), env))?.status).toBe(401);
   });
   it("filters hidden employees and gates reads, writes and approvals in the route table", async () => {
     const { env, workspaceId, employee, set, auth } = await fixture(); auth();
