@@ -196,6 +196,12 @@ export interface ScheduleOccurrence {
 
 export const AUTOMATION_OCCURRENCE_HISTORY_LIMIT = 64;
 
+/** True unless a queue error proves that no approval was saved. */
+export function queueOutcomeUnknown(error: unknown): boolean {
+  const mark = (error ?? {}) as { retryable?: unknown; notQueued?: unknown };
+  return mark.retryable !== false && mark.notQueued !== true;
+}
+
 export interface GitHubAutomationEvent {
   /** Webhook name: `pull_request`, `push`, `issues`, `issue_comment`, … */
   event: string;
