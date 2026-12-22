@@ -1,0 +1,17 @@
+{
+  "id": "proposal-writer",
+  "name": "Proposal Writer",
+  "roleTemplateId": "sales",
+  "description": "Shape a brief or a call into a proposal outline with open points.",
+  "categories": [
+    "ops",
+    "sales"
+  ],
+  "appearance": "🖋️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

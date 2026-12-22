@@ -115,6 +115,13 @@ const TEMPLATE_LOOKS: Record<string, AgentMascotLook> = {
   "slack-coworker": { shape: "squircle", color: "#f4e2c4", eyes: "wink", acc: "none" },
   "roster-manager": { shape: "bean", color: APP_COATS.hr, eyes: "pill", acc: "clipboard" },
   "reason-engineering-lead": { shape: "capsule", color: COATS.engineering, eyes: "code", acc: "compass" },
+  "client-report-writer": { shape: "capsule", color: COATS.marketing, eyes: "happy", acc: "chart" },
+  "proposal-writer": { shape: "round", color: COATS.sales, eyes: "squint", acc: "pen" },
+  "intake-brief-writer": { shape: "egg", color: COATS.operations, eyes: "big", acc: "list" },
+  "product-copywriter": { shape: "cloud", color: COATS.marketing, eyes: "wink", acc: "pen" },
+  "customer-reply-writer": { shape: "round", color: COATS.support, eyes: "big", acc: "headset" },
+  "review-reply-writer": { shape: "bean", color: COATS.support, eyes: "star", acc: "check" },
+  "quote-follow-up-writer": { shape: "hex", color: COATS.sales, eyes: "pill", acc: "clipboard" },
 };
 
 /**

@@ -1,7 +1,11 @@
-import type { TeamStartStatus } from "@shiba/shared";
+import { STARTER_PACKS, type TeamStartStatus } from "@shiba/shared";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import type { Env } from "./env.js";
+import { readWorkspaceBusiness } from "./workspace-business.js";
 import { getWorkspaceAiSettings } from "./workspace-ai-settings-store.js";
+import { getWorkspaceBehaviour } from "./workspace-behaviour-store.js";
+
+const STARTER_IDS = [...new Set(Object.values(STARTER_PACKS).flatMap((pack) => pack.employees))];
 
 /** The caller checks membership first. Every fact comes from a real record, so nothing here can be ticked by a click. */
 export async function readTeamStart(
@@ -11,8 +15,10 @@ export async function readTeamStart(
   now = Date.now(),
 ): Promise<TeamStartStatus> {
   const orgId = `team:${workspaceId}`;
-  const [settings, facts, managers] = await Promise.all([
+  const [settings, business, behaviour, facts, managers, starters] = await Promise.all([
     getWorkspaceAiSettings(env, orgId),
+    readWorkspaceBusiness(env, workspaceId),
+    getWorkspaceBehaviour(env, orgId),
     env.AGENT_AUDIT.prepare(
       `SELECT
         EXISTS(SELECT 1 FROM agent_jobs WHERE org_id = ?1 AND created_by = ?3 AND status = 'ready') AS first_result,
@@ -36,6 +42,12 @@ export async function readTeamStart(
     )
       .bind(COLLAB_TENANT_ID, workspaceId)
       .all<{ user_id: string }>(),
+    env.AGENT_AUDIT.prepare(
+      `SELECT slug, deleted_at IS NULL AND archived_at IS NULL AS active FROM org_custom_agents
+       WHERE org_id = ? AND slug IN (${STARTER_IDS.map(() => "?").join(",")})`,
+    )
+      .bind(orgId, ...STARTER_IDS)
+      .all<{ slug: string; active: number }>(),
   ]);
   return {
     aiReady: settings.provider !== null,
@@ -45,5 +57,8 @@ export async function readTeamStart(
     employeeAnswered: Boolean(facts?.employee_answered),
     invited: Boolean(facts?.invited),
     managers: managers.results.map((row) => row.user_id),
+    ...(business === undefined ? {} : { business }),
+    guidance: { instructions: Boolean(behaviour.instructions.trim()), voice: Boolean(behaviour.brand.voice?.trim()) },
+    starterEmployees: Object.fromEntries(starters.results.map((row) => [row.slug, row.active ? "active" : "removed"])),
   };
 }

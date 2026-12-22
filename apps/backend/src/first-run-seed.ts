@@ -33,6 +33,47 @@ function templateById(id: string) {
   if (!found) throw new Error(`Starter template ${id} is missing.`);
   return found;
 }
+
+/** A catalog template as a new employee. It has no tools and no connected app. */
+export function employeeFromTemplate(id: string): { slug: string; config: CustomAgentConfig } {
+  const template = templateById(id);
+  return {
+    slug: template.id,
+    config: {
+      name: template.name,
+      instructions: template.instructions,
+      harness: template.harness ?? "opencode",
+      ...(template.appearance ? { emoji: template.appearance } : {}),
+      ...(template.roleTemplateId ? { roleTemplateId: template.roleTemplateId } : {}),
+    },
+  };
+}
+
+/** Adds each employee that the workspace never had, and returns the slugs that are new. */
+export async function addStarterEmployees(
+  env: Pick<Env, "AGENT_AUDIT">,
+  orgId: string,
+  ownerId: string,
+  employees: readonly { slug: string; config: CustomAgentConfig }[],
+): Promise<string[]> {
+  const created: string[] = [];
+  for (const { slug, config } of employees) {
+    try {
+      const agent = await createCustomAgent(env, orgId, slug, config);
+      await recordEmployeeBundleProfileOwner(env, orgId, agent.id, ownerId);
+      created.push(slug);
+    } catch (error) {
+      // Slug unique index also covers archived/deleted rows, so a removed starter stays removed.
+      if (
+        !/already exists|UNIQUE constraint/i.test(
+          error instanceof Error ? error.message : String(error),
+        )
+      )
+        throw error;
+    }
+  }
+  return created;
+}
 const roster = templateById("roster-manager");
 const CHIEF_OF_STAFF: { slug: string; config: CustomAgentConfig } = {
   slug: "chief-of-staff",
@@ -46,22 +87,7 @@ const CHIEF_OF_STAFF: { slug: string; config: CustomAgentConfig } = {
 };
 
 function starterRoster(): { slug: string; config: CustomAgentConfig }[] {
-  return [
-    CHIEF_OF_STAFF,
-    ...STARTER_TEMPLATE_IDS.map((id) => {
-      const template = templateById(id);
-      return {
-        slug: template.id,
-        config: {
-          name: template.name,
-          instructions: template.instructions,
-          harness: template.harness ?? "opencode",
-          ...(template.appearance ? { emoji: template.appearance } : {}),
-          ...(template.roleTemplateId ? { roleTemplateId: template.roleTemplateId } : {}),
-        },
-      };
-    }),
-  ];
+  return [CHIEF_OF_STAFF, ...STARTER_TEMPLATE_IDS.map(employeeFromTemplate)];
 }
 
 export function seedWorkspaceName(user: string): string {
@@ -89,23 +115,7 @@ export async function ensureFirstRunSeed(
     if (!seeded) return { workspaceId: null, createdWorkspace: false, createdAgents: [] };
     workspaceId = seeded.workspaceId;
   }
-  const orgId = `team:${workspaceId}`;
-  const createdAgents: string[] = [];
-  for (const { slug, config } of starterRoster()) {
-    try {
-      const agent = await createCustomAgent(env, orgId, slug, config);
-      await recordEmployeeBundleProfileOwner(env, orgId, agent.id, user);
-      createdAgents.push(slug);
-    } catch (error) {
-      // Slug unique index also covers archived/deleted rows, so a removed starter stays removed.
-      if (
-        !/already exists|UNIQUE constraint/i.test(
-          error instanceof Error ? error.message : String(error),
-        )
-      )
-        throw error;
-    }
-  }
+  const createdAgents = await addStarterEmployees(env, `team:${workspaceId}`, user, starterRoster());
   return { workspaceId, createdWorkspace, createdAgents };
 }
 

@@ -8,6 +8,9 @@ import {
 } from "@shiba/shared";
 import { randomHex } from "../mailbox-store.js";
 
+/** Model calls per organization over 24 hours. It limits what one company can spend by mistake. */
+export const DAILY_CALL_LIMIT = 100;
+
 export interface JobOwner {
   orgId: string;
   userId: string;

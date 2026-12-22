@@ -1,0 +1,174 @@
+import { AGENT_TEMPLATES, BUSINESS_TYPES, type BusinessDraft, STARTER_PACKS, type TeamStartStatus } from "@shiba/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteCustomAgent, listCustomAgents } from "../src/custom-agents-store.js";
+import type { Env } from "../src/env.js";
+import { resolveEmployeeAccess } from "../src/governance/employee-access.js";
+import { JobError, type JobPrompt } from "../src/jobs/job-model.js";
+import { pageFacts } from "../src/jobs/seo/page-reader.js";
+import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation } from "../src/team-workspaces-store.js";
+import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
+import { getWorkspaceBehaviour, saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
+import { draftBusiness } from "../src/workspace-business.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+
+const auth = vi.hoisted(() => ({ userId: "alice@example.test" }));
+vi.mock("../src/request-auth.js", async (original) => ({
+  ...(await original<typeof import("../src/request-auth.js")>()),
+  isAuthorizedRequest: async () => true,
+  resolveUserId: async () => auth.userId,
+}));
+const alice = "alice@example.test", bob = "bob@example.test";
+
+async function setup() {
+  const { database, sqlite } = customAgentD1();
+  const env = { AGENT_AUDIT: database } as unknown as Env;
+  const { workspaceId } = await createTeamWorkspace(env, alice, { name: "Harbour Studio" });
+  const post = async (body: unknown, path = "") => {
+    const response = await handleTeamWorkspaces(
+      new Request(`https://worker.test/api/workspaces/${workspaceId}/business${path}`, {
+        method: "POST",
+        headers: { origin: "https://worker.test", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+    return { status: response!.status, ...((await response!.json()) as { start?: TeamStartStatus; created?: string[]; draft?: BusinessDraft; error?: string }) };
+  };
+  return { env, sqlite, workspaceId, orgId: `team:${workspaceId}`, post };
+}
+const agency = { type: "agencies", website: "harbour.example/about?token=secret#team", firstWork: "ad_report", about: "The company plans campaigns for cafes.", voice: "Short and warm.", employees: ["client-report-writer", "proposal-writer"] };
+
+beforeEach(() => { auth.userId = alice; });
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the starter packs", () => {
+  it("name only employees that exist, and three first jobs each", () => {
+    const ids = new Set(AGENT_TEMPLATES.map((template) => template.id));
+    for (const type of BUSINESS_TYPES) {
+      expect(STARTER_PACKS[type].employees.filter((id) => !ids.has(id))).toEqual([]);
+      expect(new Set(STARTER_PACKS[type].jobs).size).toBe(3);
+    }
+  });
+});
+
+describe("saving the business", () => {
+  it("saves the type, the text for every employee, and the chosen employees", async () => {
+    const { env, orgId, workspaceId, post } = await setup();
+    const saved = await post(agency);
+    expect(saved).toMatchObject({
+      status: 200,
+      created: ["client-report-writer", "proposal-writer"],
+      start: { business: { type: "agencies", website: "https://harbour.example/about", firstWork: "ad_report" }, hasEmployee: true, guidance: { instructions: true, voice: true } },
+    });
+    expect(await getWorkspaceBehaviour(env, orgId)).toMatchObject({
+      instructions: "About the company:\nThe company plans campaigns for cafes.",
+      brand: { voice: "Short and warm." },
+    });
+    const employees = await listCustomAgents(env, orgId);
+    expect(employees.map((employee) => employee.config.name).sort()).toEqual(["Client Report Writer", "Proposal Writer"]);
+    expect(await resolveEmployeeAccess(env, workspaceId, employees[0]!.id, alice)).toBe("manage");
+  });
+
+  it("keeps words from Settings and employees that are there, when somebody changes the type", async () => {
+    const { env, orgId, post } = await setup();
+    await saveWorkspaceBehaviour(env, orgId, {
+      expectedVersion: 0, instructions: "Use British spelling.", responseStyle: "direct",
+      brand: { primaryColor: "#112233", accentColor: "", fontFamily: "", voice: "" },
+    }, alice);
+    // A page that opened before those words were there must not drop the new ones without a word.
+    expect(await post(agency)).toMatchObject({ status: 409, error: expect.stringContaining("Copy your words") });
+    expect(await listCustomAgents(env, orgId)).toEqual([]);
+    expect((await post({ ...agency, about: "" })).status).toBe(200);
+    expect(await getWorkspaceBehaviour(env, orgId)).toMatchObject({
+      instructions: "Use British spelling.", responseStyle: "direct", brand: { primaryColor: "#112233", voice: "Short and warm." },
+    });
+    const changed = await post({ ...agency, type: "consulting-coaching", website: "", firstWork: "chat", about: "", voice: "", employees: ["proposal-writer", "intake-brief-writer"] });
+    expect(changed).toMatchObject({ created: ["intake-brief-writer"], start: { business: { type: "consulting-coaching", website: "", firstWork: "chat" } } });
+    const report = (await listCustomAgents(env, orgId)).find((employee) => employee.slug === "client-report-writer")!;
+    await deleteCustomAgent(env, orgId, report.id);
+    const again = await post({ ...agency, about: "", voice: "" });
+    expect(again).toMatchObject({ created: [], start: { starterEmployees: { "client-report-writer": "removed", "proposal-writer": "active" } } });
+  });
+
+  it("lets a person correct the text after a failure, because the text is saved after the employees", async () => {
+    const { env, orgId, sqlite, post } = await setup();
+    sqlite.exec("CREATE TRIGGER stop BEFORE INSERT ON org_custom_agents WHEN NEW.slug='proposal-writer' BEGIN SELECT RAISE(ABORT, 'disk'); END");
+    expect((await post(agency)).status).toBe(500);
+    sqlite.exec("DROP TRIGGER stop");
+    expect(await post({ ...agency, about: "The company plans menus." })).toMatchObject({ status: 200, created: ["proposal-writer"] });
+    expect((await getWorkspaceBehaviour(env, orgId)).instructions).toBe("About the company:\nThe company plans menus.");
+  });
+
+  it("saves nothing from a member, or for an employee, an address or a type that is not allowed", async () => {
+    const { env, orgId, workspaceId, sqlite, post } = await setup();
+    for (const wrong of [{ employees: ["pr-reviewer"] }, { website: "http://localhost/admin" }, { type: "bank" }, { firstWork: "seo_refresh" }, { extra: 1 }])
+      expect((await post({ ...agency, ...wrong })).status).toBe(400);
+    const invite = await createTeamWorkspaceInvitation(env, workspaceId, alice, { email: bob, role: "member" });
+    await acceptTeamWorkspaceInvitation(env, bob, invite.token);
+    auth.userId = bob;
+    expect((await post(agency)).status).toBe(403);
+    expect((await post({ website: "harbour.example" }, "/draft")).status).toBe(403);
+    expect(sqlite.prepare("SELECT * FROM workspace_business").all()).toEqual([]);
+    expect(await listCustomAgents(env, orgId)).toEqual([]);
+    expect((await getWorkspaceBehaviour(env, orgId)).version).toBe(0);
+  });
+
+  it("leaves Home working on a deployment without the database step", async () => {
+    const { env, orgId, workspaceId, sqlite, post } = await setup();
+    sqlite.exec("DROP TABLE workspace_business");
+    const response = await handleTeamWorkspaces(new Request(`https://worker.test/api/workspaces/${workspaceId}/start`), env);
+    const { start } = (await response!.json()) as { start: TeamStartStatus };
+    expect(start).toMatchObject({ hasEmployee: false });
+    expect(start).not.toHaveProperty("business");
+    expect((await post(agency)).status).toBe(503);
+    expect(await listCustomAgents(env, orgId)).toEqual([]);
+  });
+});
+
+const HTML = `<html><head><title>Harbour Studio</title><meta name="description" content="Campaigns for cafes in Leeds."></head>
+<body><main><h1>Campaigns for cafes</h1><p>We plan and run small campaigns for cafes in Leeds. Since 2019 we have worked with 40 cafes.
+We write the posts, take the photos and send you one clear report each month. Talk to us before your next opening.</p></main></body></html>`;
+const page = async () => ({ ...pageFacts(HTML, "https://harbour.example/"), cut: false });
+const model = (answer: unknown) => async () => vi.fn(async (_prompt: JobPrompt) => (typeof answer === "string" ? answer : JSON.stringify(answer)));
+
+describe("the draft from a website", () => {
+  it("leaves out a sentence with a number that the page does not have", async () => {
+    const draft = await draftBusiness(page, model({
+      about: "The company runs campaigns for cafes in Leeds. It worked with 40 cafes. It won 12 awards.",
+      voice: "Plain, short sentences.",
+    }));
+    expect(draft).toEqual({
+      about: "The company runs campaigns for cafes in Leeds. It worked with 40 cafes.",
+      voice: "Plain, short sentences.",
+      note: null,
+    });
+  });
+
+  it("uses the page's own words when there is no AI key or no readable answer", async () => {
+    const own = "Harbour Studio. Campaigns for cafes in Leeds.";
+    const noKey = async () => { throw new JobError("This workspace has no AI key yet.", 409); };
+    expect(await draftBusiness(page, noKey)).toMatchObject({ about: own, voice: "", note: expect.stringContaining("no AI key") });
+    expect(await draftBusiness(page, model("Sorry, I cannot."))).toMatchObject({ about: own });
+  });
+
+  it("lets the person write the text when the page cannot be read", async () => {
+    const closed = async () => { throw new JobError("There is no page at this address.", 422); };
+    const never = vi.fn();
+    expect(await draftBusiness(closed, never)).toEqual({ about: "", voice: "", note: "There is no page at this address. You can write the text yourself." });
+    const empty = async () => ({ ...pageFacts("<title>Harbour</title><body><div id=app></div>", "https://harbour.example/"), cut: false });
+    expect(await draftBusiness(empty, never)).toMatchObject({ about: "Harbour", note: expect.stringContaining("little text") });
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it("counts each draft with the jobs of the day, and opens only the named page", async () => {
+    const { sqlite, orgId, post } = await setup();
+    const opened = vi.fn(async (_url: string) => new Response(HTML, { headers: { "content-type": "text/html" } }));
+    vi.stubGlobal("fetch", opened);
+    expect(await post({ website: "harbour.example" }, "/draft")).toMatchObject({ status: 200, draft: { about: "Harbour Studio. Campaigns for cafes in Leeds." } });
+    expect(opened.mock.calls.map(([url]) => url)).toEqual(["https://harbour.example/"]);
+    const use = sqlite.prepare("INSERT INTO agent_job_calls (id,org_id,used_at) VALUES (?,?,?)");
+    for (let index = 0; index < 99; index++) use.run(`use_${index}`, orgId, Date.now());
+    expect((await post({ website: "harbour.example" }, "/draft")).status).toBe(429);
+    expect(opened).toHaveBeenCalledOnce();
+  });
+});
