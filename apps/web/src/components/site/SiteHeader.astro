@@ -15,6 +15,7 @@ const isActive = (prefixes: string[]) => prefixes.some((p) => path.startsWith(p)
 <header class="sitehead" data-site-head>
 	<div class="shell2">
 		<a class="brand2" href="/" aria-label="Shiba home"><span set:html={crew({ head: true })} />Shiba</a>
+		{path !== EARLY_ACCESS && <a class="btn2 quick" href={EARLY_ACCESS}>Early access</a>}
 		<button class="burger" type="button" data-burger aria-expanded="false" aria-controls="site-menu" aria-label="Menu"><i></i><i></i></button>
 		<nav aria-label="Main" id="site-menu">
 			<ul>
