@@ -8,16 +8,18 @@ import { viewButtonClass } from "../ui/button-classes";
 import { Field, fieldClass } from "./job-ui";
 
 /** Choose a CSV this person can read, or upload one that only they can see. */
-export function FilePicker({ workspaceId, hint, fileId, disabled, onFileId, onError }: {
+export function FilePicker({ workspaceId, hint, fileId, disabled, uploading, onFileId, onUploading, onError }: {
   workspaceId: string | null;
   hint: string;
   fileId: string;
   disabled: boolean;
+  /** The form holds this, so it cannot start a job on the old file during an upload. */
+  uploading: boolean;
   onFileId: (id: string) => void;
+  onUploading: (uploading: boolean) => void;
   onError: (message: string | null) => void;
 }): JSX.Element {
   const [files, setFiles] = useState<KnowledgeFile[] | null>(null);
-  const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -31,7 +33,7 @@ export function FilePicker({ workspaceId, hint, fileId, disabled, onFileId, onEr
   useEffect(() => void refresh(), [refresh]);
 
   async function upload(file: File) {
-    setUploading(true);
+    onUploading(true);
     onError(null);
     try {
       const saved = await uploadFile(file, {
@@ -44,7 +46,7 @@ export function FilePicker({ workspaceId, hint, fileId, disabled, onFileId, onEr
     } catch (cause) {
       onError(cause instanceof Error ? cause.message : "The file could not be uploaded.");
     } finally {
-      setUploading(false);
+      onUploading(false);
     }
   }
 

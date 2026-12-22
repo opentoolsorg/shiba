@@ -126,7 +126,7 @@ describe("JobsView", () => {
 
   it("compares two periods of an ad export and tidies campaign links", async () => {
     const now = { spend: 176.4, impressions: null, clicks: 420, results: 7, revenue: null };
-    const before = { spend: 105.7, impressions: null, clicks: 420, results: 0, revenue: null };
+    const before = { spend: 105.7, impressions: null, clicks: 420, results: 0, revenue: 90 };
     const job: AgentJob = {
       id: "job_dddddddddddddddddddddddd", kind: "ad_report", title: "ads.csv, last 14 days", status: "ready", error: null, createdAt: 1, updatedAt: 1,
       result: {
@@ -155,6 +155,29 @@ describe("JobsView", () => {
     expect(table.getByRole("row", { name: "Clicks 420 420 No change" })).toBeTruthy();
     expect(table.getByRole("row", { name: "Results 7 0 New" })).toBeTruthy();
     expect(table.queryByText("Impressions")).toBeNull();
+    // The earlier period had a value, so the row stays.
+    expect(table.getByRole("row", { name: "Sales from ads (USD) Not available 90" })).toBeTruthy();
     expect(posts).toEqual([{ fileId: "file_a", days: 14 }]);
+  });
+
+  it("cannot ask the old file while a new one uploads", async () => {
+    const file = { id: "file_a", name: "old.csv", mime: "text/csv", scope: "personal", updatedAt: 1 };
+    let finish = (_: Response) => {};
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST" || init?.method === "PUT") return new Promise<Response>((resolve) => { finish = resolve; });
+      return Promise.resolve(Response.json(url.startsWith("/api/files") ? { files: url.includes("personal") ? [file] : [] } : { jobs: [] }));
+    }));
+    render(<JobsView workspaceId={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Ask a file" }));
+    await screen.findByRole("option", { name: /old.csv/ });
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "file_a" } });
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "How much?" } });
+    const ask = screen.getByRole("button", { name: "Get the answer" }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [new File(["a\n1"], "new.csv", { type: "text/csv" })] } });
+    expect(ask.disabled).toBe(true);
+    finish(Response.json({ error: "The upload failed." }, { status: 500 }));
+    await screen.findByRole("alert");
+    expect(ask.disabled).toBe(false);
   });
 });

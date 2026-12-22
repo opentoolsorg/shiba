@@ -6,7 +6,9 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../../env.js";
 import { type Cell, decodeCsv, readTable, TableError, type TableInfo } from "./read-table.js";
 import {
+  currenciesSql,
   FILE_TABLE,
+  refuseMixedTotal,
   refuseQuery,
   RESULT_ROW_LIMIT,
   resultSql,
@@ -73,9 +75,17 @@ export class DataTable extends DurableObject<Env> {
     const refused = refuseQuery(query, table);
     if (refused) return { refused };
     let result: QueryResult | null = null;
+    let mixed: string | null = null;
     try {
       // The query only reads. The roll back is a second lock on the same door.
       this.ctx.storage.transactionSync(() => {
+        const several = table.columns.filter(
+          (column) =>
+            column.mixedCurrency &&
+            Number(this.ctx.storage.sql.exec(currenciesSql(query.filter, column.name)).toArray()[0]?.n ?? 0) > 1,
+        );
+        mixed = refuseMixedTotal(query, table, new Set(several.map((column) => column.name)));
+        if (mixed) throw new RollBack();
         const rows = this.ctx.storage.sql.exec(resultSql(query)).toArray();
         const used = this.ctx.storage.sql.exec(usedCountSql(query.filter)).toArray();
         const sample = this.ctx.storage.sql.exec(usedSampleSql(query.filter, SAMPLE_ROWS)).toArray();
@@ -92,7 +102,7 @@ export class DataTable extends DurableObject<Env> {
     } catch (error) {
       if (!(error instanceof RollBack)) return { refused: error instanceof Error ? error.message : "The query failed." };
     }
-    return result ? { result } : { refused: "The query failed." };
+    return result ? { result } : { refused: mixed ?? "The query failed." };
   }
 
   async forget(): Promise<void> {

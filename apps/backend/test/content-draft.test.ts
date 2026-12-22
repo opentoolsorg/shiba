@@ -29,6 +29,16 @@ describe("content draft job", () => {
     expect(linesToCheck(draft, input.brief)).toEqual(["See https://other.test/page.", "\"We would do it again tomorrow\", says Lee."]);
   });
 
+  it("finds a new quote of two sentences and a link that is only like the one in the brief", () => {
+    const quote = "\u201cThe launch was a huge success. Customers loved every moment.\u201d said Lee.";
+    expect(linesToCheck(quote, "Lee announced the launch.")).toEqual(["\u201cThe launch was a huge success.", "Customers loved every moment.\u201d said Lee."]);
+    const brief = "See https://agency.test/Acme-private, please.";
+    expect(linesToCheck("Read https://agency.test/Acme now.\nRead https://agency.test/acme-private now.\nRead https://agency.test/Acme-private.", brief)).toEqual([
+      "Read https://agency.test/Acme now.",
+      "Read https://agency.test/acme-private now.",
+    ]);
+  });
+
   it("fails in plain words when the answer has no text", async () => {
     await expect(runContentDraft(input, says({ title: "Only a title" }), "")).rejects.toThrow("Start the job again");
   });

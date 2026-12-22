@@ -17,6 +17,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
 }): JSX.Element {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
@@ -43,7 +44,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
         void submit();
       }}
     >
-      <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} onFileId={onFileId} onError={setError}
+      <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={setError}
         hint="A CSV export with headers, up to 10 MB. Uploaded files are private to you." />
       <Field label="Question" hint="Your AI provider gets the headers, short lists of values, the notes on the file and the result. It does not get the full file. Emails and phone numbers are hidden.">
         {(control) => (
@@ -53,7 +54,7 @@ export function AskFileForm({ workspaceId, fileId, onFileId, onDone }: {
       </Field>
       {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
       <div>
-        <button type="submit" className={primaryButtonClass} disabled={busy || !fileId || !question.trim()}>
+        <button type="submit" className={primaryButtonClass} disabled={busy || uploading || !fileId || !question.trim()}>
           {busy ? "Finding the answer" : "Get the answer"}
         </button>
       </div>

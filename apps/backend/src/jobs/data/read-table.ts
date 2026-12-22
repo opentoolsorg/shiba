@@ -293,8 +293,8 @@ export function readTable(csv: string): ReadTable {
       const few = [...distinct] as string[];
       if (few.length <= FEW_VALUES && few.every((value) => value.length <= FEW_VALUES_MAX_CHARS)) {
         column.values = few.sort();
-        column.mixedCurrency = few.length > 1 && few.every((value) => CURRENCY_CODES.has(value.toUpperCase()));
       }
+      column.mixedCurrency = few.length > 1 && few.every((value) => CURRENCY_CODES.has(value.toUpperCase()));
     } else if (typed.type === "date") {
       const days = ([...distinct] as string[]).sort();
       column.range = [days[0]!, days.at(-1)!];

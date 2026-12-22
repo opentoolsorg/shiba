@@ -17,6 +17,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
 }): JSX.Element {
   const [days, setDays] = useState<AdReportInput["days"]>(7);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
@@ -42,7 +43,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
           void submit();
         }}
       >
-        <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} onFileId={onFileId} onError={setError}
+        <FilePicker workspaceId={workspaceId} fileId={fileId} disabled={busy} uploading={uploading} onFileId={onFileId} onUploading={setUploading} onError={setError}
           hint="A CSV from one ad account, split by day, with campaign and spend. Include twice as many days as you compare." />
         <Field label="Compare" hint="Your AI provider gets the campaign names and the totals, not the full file.">
           {(control) => (
@@ -54,7 +55,7 @@ export function AdReportForm({ workspaceId, fileId, onFileId, onDone }: {
         </Field>
         {error ? <p role="alert" className="text-sm text-(--destructive)">{error}</p> : null}
         <div>
-          <button type="submit" className={primaryButtonClass} disabled={busy || !fileId}>
+          <button type="submit" className={primaryButtonClass} disabled={busy || uploading || !fileId}>
             {busy ? "Making the report" : "Make the report"}
           </button>
         </div>
@@ -96,7 +97,7 @@ function CampaignLinks(): JSX.Element {
   );
 }
 
-const number = (value: number | null) => (value === null ? "" : value.toLocaleString("en-US", { maximumFractionDigits: 2 }));
+const number = (value: number | null) => (value === null ? "Not available" : value.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 const over = (value: number | null, by: number | null) => (value === null || !by ? null : value / by);
 /** A dash is wrong here: "new" and "no change" are different facts. */
 function changeWords(now: number | null, before: number | null): string {
@@ -121,7 +122,8 @@ export function AdReportView({ result }: { result: AdReportResult }): JSX.Elemen
     [`Cost for each result${inMoney}`, (metrics) => over(metrics.spend, metrics.results)],
     [`Sales from ads${inMoney}`, (metrics) => metrics.revenue],
   ];
-  const shown = measures.filter(([, read]) => read(total.now) !== null);
+  // A period with no clicks has no cost for each click. Keep the row, because the other period can have one.
+  const shown = measures.filter(([, read]) => read(total.now) !== null || (total.before && read(total.before) !== null));
   return (
     <div className="flex flex-col gap-8">
       <Section title="What changed" description={`${dayWords(period.from)} to ${dayWords(period.to)}${previous ? `, against ${dayWords(previous.from)} to ${dayWords(previous.to)}` : ""}.`}>

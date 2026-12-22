@@ -33,21 +33,37 @@ const LINK = /https?:\/\/[^\s)\]>"']+|\bwww\.[^\s)\]>"']+/gi;
 const QUOTE = /["\u201c]([^"\u201c\u201d]{12,})["\u201d]/g;
 const plain = (text: string) => text.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").toLowerCase();
 
+/** Complete web addresses. The case of a path can change where a link goes, so it stays. */
+const linksIn = (text: string) =>
+  [...text.matchAll(LINK)].map(([link]) => {
+    const address = link.replace(/[.,;:!?]+$/, "");
+    const url = URL.parse(/^www\./i.test(address) ? `https://${address}` : address);
+    return url ? `${url.host}${url.pathname}${url.search}${url.hash}` : address;
+  });
+
 /** The lines that hold a number, a link or a quote that the brief does not have. */
 export function linesToCheck(draft: string, brief: string): string[] {
   const numbers = new Set(numbersIn(brief));
+  const links = new Set(linksIn(brief));
   const source = plain(brief);
-  return draft
-    .split(/\n+/)
-    .map((line) => line.replace(/^\s*(?:#{1,6}|[-*•]|\d+[.)])\s+/, ""))
-    .flatMap((line) => line.split(/(?<=[.!?])\s+(?=[\p{Lu}"\u201c])/u))
-    .map((line) => line.trim())
-    .filter(
-      (line) =>
-        numbersIn(line).some((number) => !numbers.has(number)) ||
-        [...line.matchAll(LINK)].some((match) => !source.includes(plain(match[0].replace(/[.,]$/, "")))) ||
-        [...line.matchAll(QUOTE)].some((match) => !source.includes(plain(match[1] ?? "").replace(/[.,]$/, ""))),
-    );
+  return draft.split(/\n+/).flatMap((raw) => {
+    const paragraph = raw.replace(/^\s*(?:#{1,6}|[-*•]|\d+[.)])\s+/, "");
+    // A quote can hold more than one sentence, so find quotes before the split.
+    const newQuotes = [...paragraph.matchAll(QUOTE)].filter((match) => !source.includes(plain(match[1] ?? "").replace(/[.,]$/, "")));
+    let end = 0;
+    return paragraph
+      .split(/(?<=[.!?])\s+(?=[\p{Lu}"\u201c])/u)
+      .filter((sentence) => {
+        const start = paragraph.indexOf(sentence, end);
+        end = start + sentence.length;
+        return (
+          numbersIn(sentence).some((number) => !numbers.has(number)) ||
+          linksIn(sentence).some((link) => !links.has(link)) ||
+          newQuotes.some((quote) => quote.index < end && quote.index + quote[0].length > start)
+        );
+      })
+      .map((sentence) => sentence.trim());
+  });
 }
 
 export async function runContentDraft(

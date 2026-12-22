@@ -51,14 +51,30 @@ function unsafe(sql: string): string | null {
 }
 
 const mentions = (sql: string, column: string) => new RegExp(`(?<![a-z0-9_])"?${column}"?(?![a-z0-9_])`, "i").test(sql);
+const withoutText = (sql: string) => sql.replace(/'(?:[^']|'')*'/g, " ");
+
+/** Whether a select that reads the rows also drops some of them, so the rows shown would be wrong. */
+function dropsRows(bare: string): boolean {
+  const open = [""];
+  const parts: string[] = [];
+  for (const character of bare) {
+    if (character === "(") open.push("");
+    else if (character === ")") parts.push(open.pop() ?? "");
+    else open[open.length - 1] += character;
+  }
+  return [...parts, ...open]
+    .flatMap((part) => part.split(/\b(?:union|intersect|except)\b/i))
+    .some((part) => /\bfrom\b[\s\S]*\bused\b[\s\S]*\bwhere\b/i.test(part));
+}
 
 export function refuseQuery({ filter, query }: TableQuery, table: TableInfo): string | null {
   const problem = unsafe(filter) ?? unsafe(query);
   if (problem) return problem;
   if (/\bselect\b/i.test(filter)) return "The filter is a condition on one row. It cannot hold a select.";
-  const bare = query.replace(/'(?:[^']|'')*'/g, " ");
+  const bare = withoutText(query);
   if (!/^\s*(?:select|with)\b/i.test(bare)) return "Start the query with select.";
   if (!/\bused\b/i.test(bare)) return "Read from the table named used.";
+  if (dropsRows(bare)) return "Put the condition on the rows in the filter, not in the query.";
   if (table.rowCount > ROW_PAIRS_LIMIT && /\bjoin\b|\bfrom\s+\w+(?:\s+(?:as\s+)?\w+)?\s*,/i.test(bare))
     return "This table is too large to join to itself. Use group by.";
   // A subquery that names a column of the outer query runs once for each row.
@@ -73,19 +89,29 @@ export function refuseQuery({ filter, query }: TableQuery, table: TableInfo): st
     )
       return `The column ${column.name} holds text, so it has no total.`;
 
-  if (/\b(?:sum|avg|total|min|max)\s*\(/i.test(bare)) {
-    const groups = [...bare.matchAll(/\bgroup\s+by\b([\s\S]*?)(?=\bhaving\b|\border\s+by\b|\blimit\b|\bgroup\s+by\b|$)/gi)];
-    const separated = ({ name }: { name: string }) =>
-      groups.some((group) => mentions(group[1]!, name)) ||
-      new RegExp(`(?<![a-z0-9_])"?${name}"?\\s*\\)?\\s*=\\s*\\w*\\(?\\s*'`, "i").test(`${filter} ${query}`);
-    const currencies = table.columns.filter((column) => column.mixedCurrency);
-    const ofFile = currencies.filter((column) => !column.currencyOf);
-    const missing = currencies.filter((column) => column.currencyOf && mentions(bare, column.currencyOf) && !separated(column));
-    if (ofFile.length && !ofFile.some(separated)) missing.push(...ofFile);
-    if (missing.length)
-      return `The file has more than one currency. Group by ${missing.map((column) => column.name).join(" and ")}. Never add two currencies.`;
-  }
   return null;
+}
+
+/**
+ * Refuses a total that adds two currencies. `several` names the currency columns that still hold
+ * more than one currency in the rows that the filter keeps, so the check does not guess from the SQL.
+ */
+export function refuseMixedTotal({ query }: TableQuery, table: TableInfo, several: ReadonlySet<string>): string | null {
+  const bare = withoutText(query);
+  if (!/\b(?:sum|avg|total|min|max)\s*\(/i.test(bare)) return null;
+  // With one select and no window, each total belongs to one group. A second step could add the groups.
+  const oneStep = (bare.match(/\bselect\b/gi) ?? []).length === 1 && !/\bover\b/i.test(bare);
+  const grouped = /\bgroup\s+by\b([\s\S]*?)(?=\bhaving\b|\border\s+by\b|\blimit\b|$)/i.exec(bare)?.[1] ?? "";
+  const terms = new Set(grouped.split(",").map((term) => term.trim().replace(/^used\./i, "").replace(/"/g, "").toLowerCase()));
+  const separated = ({ name }: { name: string }) => !several.has(name) || (oneStep && terms.has(name.toLowerCase()));
+
+  const currencies = table.columns.filter((column) => column.mixedCurrency);
+  const ofFile = currencies.filter((column) => !column.currencyOf);
+  const missing = currencies.filter((column) => column.currencyOf && mentions(bare, column.currencyOf) && !separated(column));
+  if (ofFile.length && !ofFile.some(separated)) missing.push(...ofFile);
+  if (!missing.length) return null;
+  const names = missing.map((column) => column.name).join(" and ");
+  return `These rows have more than one currency. Write one select with no window and group by ${names}, or keep one currency in the filter. Never add two currencies.`;
 }
 
 const view = (filter: string) =>
@@ -94,4 +120,5 @@ const view = (filter: string) =>
 export const resultSql = ({ filter, query }: TableQuery) =>
   `${view(filter)} SELECT * FROM (${query}) LIMIT ${RESULT_ROW_LIMIT + 1}`;
 export const usedCountSql = (filter: string) => `${view(filter)} SELECT COUNT(*) AS n FROM used`;
+export const currenciesSql = (filter: string, column: string) => `${view(filter)} SELECT COUNT(DISTINCT "${column}") AS n FROM used`;
 export const usedSampleSql = (filter: string, limit: number) => `${view(filter)} SELECT * FROM used LIMIT ${limit}`;

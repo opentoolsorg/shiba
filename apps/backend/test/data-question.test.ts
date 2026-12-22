@@ -249,10 +249,36 @@ describe("asking a file", () => {
     await table.describe("files/file_a");
     const ask = (query: string) => table.ask({ filter: "", query });
     expect(await ask("SELECT price_currency, SUM(price) AS p, SUM(fee) AS f FROM used GROUP BY price_currency")).toEqual({
-      refused: "The file has more than one currency. Group by fee_currency. Never add two currencies.",
+      refused: "These rows have more than one currency. Write one select with no window and group by fee_currency, or keep one currency in the filter. Never add two currencies.",
     });
     expect(await ask("SELECT price_currency, SUM(price) AS p FROM used GROUP BY price_currency")).toHaveProperty("result");
     expect(await ask("SELECT SUM(seats) AS seats FROM used")).toMatchObject({ result: { rows: [[5]] } });
+  });
+
+  it.each<[string, string, string]>([
+    ["a filter that keeps two currencies", "currency='USD' OR currency='EUR'", "SELECT SUM(amount) AS t FROM used"],
+    ["a second step that adds the groups", "", "WITH g AS (SELECT currency, SUM(amount) AS s FROM used GROUP BY currency) SELECT SUM(s) AS t FROM g"],
+    ["a window over the groups", "", "SELECT currency, SUM(SUM(amount)) OVER () AS t FROM used GROUP BY currency"],
+  ])("never adds two currencies: %s", async (_name, filter, query) => {
+    const codes = ["USD", "EUR", "GBP", "INR", "JPY", "AUD", "CAD", "CHF", "SEK", "NOK", "DKK", "SGD", "NZD"];
+    // Thirteen codes are more than the short list of values that the model sees.
+    const { copy } = setup(`Client,Currency,Amount\n${codes.map((code, index) => `C${index},${code},10`).join("\n")}\n`);
+    const { table } = copy("a");
+    await table.describe("files/file_a");
+    expect(await table.ask({ filter, query })).toMatchObject({ refused: expect.stringContaining("Never add two currencies") });
+    expect(await table.ask({ filter: "currency='USD'", query: "SELECT SUM(amount) AS t FROM used" })).toMatchObject({ result: { rows: [[10]] } });
+  });
+
+  it("takes conditions on rows only from the filter, so the rows shown are the rows used", async () => {
+    const { copy } = setup("Client,Amount\nAcme,10\nBirch,20\n");
+    const { table } = copy("a");
+    await table.describe("files/file_a");
+    expect(await table.ask({ filter: "", query: "SELECT SUM(amount) AS t FROM used WHERE client='Acme'" })).toEqual({
+      refused: "Put the condition on the rows in the filter, not in the query.",
+    });
+    expect(await table.ask({ filter: "", query: "SELECT client FROM (SELECT client, SUM(amount) AS t FROM used GROUP BY client) WHERE t > 15" })).toMatchObject({
+      result: { rows: [["Birch"]] },
+    });
   });
 
   it("cuts a very wide answer to a size that can be saved", async () => {
