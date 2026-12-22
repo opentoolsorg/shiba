@@ -25,7 +25,7 @@ let roomActor=actor;
 let calls:Array<{path:string;init?:RequestInit}>;
 beforeEach(()=>{
  localStorage.clear();localStorage.setItem(ONBOARDING_DISMISSED_KEY,'true');localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`,workspaceId);
- window.history.replaceState(null,'','/integrations/');vi.stubGlobal('WebSocket',undefined);calls=[];holdAdopt=false;roomActor=actor;releaseAdopt=undefined;mocks.chat.sendMessage.mockClear();
+ window.history.replaceState(null,'','/settings/?tab=integrations&integration=channels');vi.stubGlobal('WebSocket',undefined);calls=[];holdAdopt=false;roomActor=actor;releaseAdopt=undefined;mocks.chat.sendMessage.mockClear();
  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const path=String(input);calls.push({path,init});
   if(path==='/api/whoami')return Response.json({agent:actor,auth:'better-auth',teamMember:true});
@@ -45,10 +45,10 @@ describe('App Slack draft handoff',()=>{
  it('routes an adopted draft into current room review, requiring a second explicit copy and no work submission',async()=>{
   fireEvent.click(await openDraft());
   await screen.findByRole('heading',{name:'Team room'});fireEvent.click(screen.getByRole('tab',{name:'Work'}));
-  expect(await screen.findByText(draft.text)).toBeTruthy();expect(screen.getByLabelText('Employee task request')).toHaveProperty('value','');
+  expect(await screen.findByText(draft.text)).toBeTruthy();expect(screen.getByLabelText('Task instructions')).toHaveProperty('value','');
   fireEvent.click(screen.getByRole('button',{name:'Use Slack draft in this room task'}));
-  expect(screen.getByLabelText('Employee task request')).toHaveProperty('value',draft.text);
-  expect(screen.getByRole('button',{name:'Request / create handoff'})).toHaveProperty('disabled',true);
+  expect(screen.getByLabelText('Task instructions')).toHaveProperty('value',draft.text);
+  expect(screen.getByRole('button',{name:'Assign task'})).toHaveProperty('disabled',true);
   expect(screen.queryByRole('region',{name:'Review Slack draft'})).toBeNull();
   expect(calls.filter(({init})=>init?.method==='POST').map(({path})=>path)).toEqual(['/api/slack/coworker/drafts/adopt']);
   expect(mocks.chat.sendMessage).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe('App Slack draft handoff',()=>{
   roomActor='another@example.test';fireEvent.click(await openDraft());
   await screen.findByRole('heading',{name:'Team room'});fireEvent.click(screen.getByRole('tab',{name:'Work'}));
   expect(screen.queryByRole('region',{name:'Review Slack draft'})).toBeNull();
-  expect(screen.getByLabelText('Employee task request')).toHaveProperty('value','');
+  expect(screen.getByLabelText('Task instructions')).toHaveProperty('value','');
   expect(calls.filter(({init})=>init?.method==='POST').map(({path})=>path)).toEqual(['/api/slack/coworker/drafts/adopt']);
  });
 });

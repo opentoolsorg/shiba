@@ -765,7 +765,6 @@ try {
   await page.getByLabel("Message").fill("Please review the acceptance report.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Please review the acceptance report.", { exact: true }).waitFor();
-  await page.getByLabel("Task ID").fill("acceptance-room-task");
   await page
     .getByLabel("Employee task request")
     .fill("Review the acceptance report and summarize any gaps.");
@@ -782,7 +781,7 @@ try {
       page,
       `/api/collaboration/rooms/${encodeURIComponent(createdRoom.roomId)}`,
     );
-    return detail.handoffs?.find((handoff: any) => handoff.taskId === "acceptance-room-task") ?? null;
+    return detail.handoffs?.find((handoff: any) => handoff.taskId === "Review the acceptance report and summarize any gaps.") ?? null;
   });
   assert.ok(
     queuedRoomHandoff.approvalId,
@@ -825,7 +824,7 @@ try {
   assert.ok(room, "Room must be durable in the Worker store.");
   await nav(page, "collaboration");
   await page.getByRole("heading", { name: "Acceptance room" }).waitFor();
-  await page.getByText(/Completed approved task: acceptance-room-task/).waitFor();
+  await page.getByText(/Completed approved task: Review the acceptance report/).waitFor();
   const roomApi = await apiJson(
     page,
     `/api/collaboration/rooms/${encodeURIComponent(room.roomId)}`,
@@ -838,7 +837,7 @@ try {
   );
   assert.equal(employeeReply.sourceRunId, linkedRoomRun.run.runId);
   assert.equal(employeeReply.sourceHandoffId, roomApi.handoffs[0]?.handoffId);
-  assert.match(employeeReply.body, /Completed approved task: acceptance-room-task/);
+  assert.match(employeeReply.body, /Completed approved task: Review the acceptance report/);
   assert.match(employeeReply.body, /deterministic acceptance output/i);
   assert.equal(roomApi.handoffs[0]?.approvalId, roomApprovalId);
   assert.equal(roomApi.handoffs[0]?.runId, linkedRoomRun.run.runId);
