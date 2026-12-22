@@ -1418,6 +1418,33 @@ describe("one brain writer per workspace", () => {
     expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
   });
 
+  it("lets the next write start when one write holds the queue past its slot", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    class StuckWriter extends BrainWriter {
+      protected override slotMs = 20;
+      protected override async write(workspaceId: string, op: BrainWriteOp) {
+        // The first write hangs, as a stuck embedding call would.
+        if (op.kind === "correction" && "claimId" in op.correction && op.correction.claimId === g.a)
+          await gate;
+        return super.write(workspaceId, op);
+      }
+    }
+    brainWriterBinding(f.env, (ctx, env) => new StuckWriter(ctx, env));
+    const first = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.a });
+    const second = await f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.b });
+    expect(second.status).toBe(200);
+    expect(g.status(g.b)).toBe("current");
+    open();
+    expect((await first).status).toBe(200);
+    // The group lock still settles the two writes into the state either order gives.
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
   it("answers what the inline path answers, and runs inline without the binding", async () => {
     const answers = async (withWriter: boolean) => {
       const f = await fixture();

@@ -150,7 +150,8 @@ export async function scheduleBrainExtraction(
   try {
     if (env.INGEST_QUEUE)
       await enqueue("INGEST_QUEUE", message as unknown as Record<string, unknown>, env);
-    else await runBrainExtraction(env, message);
+    // With no queue the job runs now, still through the workspace's writer.
+    else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
   } catch (error) {
     console.error(
       "brain extraction could not be scheduled",

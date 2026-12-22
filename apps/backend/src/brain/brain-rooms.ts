@@ -10,11 +10,7 @@ import type { Env } from "../env.js";
 import { enqueue } from "../platform/queues.js";
 import { brainWorkspaceForCollaboration } from "./brain-access.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS } from "./brain-extract.js";
-import {
-  BRAIN_ROOM_BATCH_MESSAGES,
-  companyBrainEnabled,
-  runBrainExtraction,
-} from "./brain-ingest.js";
+import { BRAIN_ROOM_BATCH_MESSAGES, companyBrainEnabled } from "./brain-ingest.js";
 import { BrainStore } from "./brain-store.js";
 
 export const BRAIN_ROOMS_PER_TICK = 25;
@@ -111,7 +107,8 @@ export async function tickBrainRooms(env: Env, now = Date.now()): Promise<number
     };
     try {
       if (env.INGEST_QUEUE) await enqueue("INGEST_QUEUE", message, env);
-      else await runBrainExtraction(env, message);
+      // With no queue the job runs now, still through the workspace's writer.
+      else await (await import("./brain-writer.js")).runBrainExtractionWrite(env, message);
     } catch (error) {
       console.error(
         "brain room extraction could not be queued",

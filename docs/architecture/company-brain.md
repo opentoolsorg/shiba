@@ -25,6 +25,8 @@ Writes to one workspace's brain run one at a time. Each workspace has one Durabl
 
 The object holds no data. Claims stay in D1, so nothing moves. It runs the same functions as before (`applyCorrection`, `rememberBrainFact`, `runBrainExtraction`) in an in-object promise queue, and returns the same answer. Different workspaces do not wait for each other. An extraction job calls the model first, outside the queue, and sends the answers with the op, so a slow model call never holds up a review action. Without the binding (tests, a self-hosted install without it), `runBrainWrite` runs the op inline, the same as before. Reads never go through the object. Access checks stay in the route or the tool; the op carries the actor the route resolved, and the object reads access again as that actor.
 
+One write may hold the queue for at most `BRAIN_WRITE_SLOT_MS` (30 seconds). After that the next write starts and the slow one keeps running; the group locks still guard any overlap. If a source's text changed between the model call and the write, the write fails and the queue retries the job, so no model call runs inside the queue. With no ingest queue, extraction still runs through the writer.
+
 ## Rules
 
 - A claim is data. It never enters a system prompt as text, never grants approval, and never names a tool. The prompt blocks carry only record names and ids.

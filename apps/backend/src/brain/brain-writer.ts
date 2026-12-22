@@ -89,8 +89,15 @@ async function executeBrainWrite(
       const read = new Map(op.parts.map((part) => [part.key, part.claims]));
       // The model answers were read before the write. A part whose text changed since then
       // (an edited room message, a renamed file) is read again here, so the result is the same.
-      const replay: typeof extractBrainClaims = async (extractEnv, label, text) =>
-        read.get(await partKey(label, text)) ?? extractBrainClaims(extractEnv, label, text);
+      // A part whose text changed since the model read it is not read again here, because a model
+      // call inside the queue would hold every other write of this workspace. The job fails and
+      // the queue retries it, so the model reads the new text first.
+      const replay: typeof extractBrainClaims = async (_extractEnv, label, text) => {
+        const claims = read.get(await partKey(label, text));
+        if (!claims) throw new Error("Brain source changed while it was read; retry the job.");
+        return claims;
+      };
+      void extractBrainClaims;
       return jsonResponse(await runBrainExtraction(env, op.message, replay));
     }
   }
@@ -155,17 +162,31 @@ export async function runBrainExtractionWrite(
     message,
     parts,
   });
+  // A failed write must fail the job, so the queue retries it instead of dropping it.
+  if (!response.ok) throw new Error(`Brain extraction write failed (${response.status}).`);
   return response.json<BrainExtractionResult>();
 }
+
+/** How long one write may hold the workspace's queue before the next one starts. */
+export const BRAIN_WRITE_SLOT_MS = 30_000;
 
 /** The per-workspace writer. It keeps no state; it only runs writes one at a time. */
 export class BrainWriter extends DurableObject<Env> {
   private pending: Promise<unknown> = Promise.resolve();
+  /** BRAIN_WRITE_SLOT_MS; a test may shorten it. */
+  protected slotMs = BRAIN_WRITE_SLOT_MS;
 
-  /** Each request starts only after the one before it has finished, failed or not. */
+  /**
+   * Each request starts only after the one before it has finished, failed or not, or has run for
+   * BRAIN_WRITE_SLOT_MS. A write that hangs (a stuck embedding call) then no longer holds every
+   * other write of the workspace; it keeps running, and the group locks still guard the overlap.
+   */
   private serial<T>(execute: () => Promise<T>): Promise<T> {
     const result = this.pending.then(execute);
-    this.pending = result.catch(() => undefined);
+    this.pending = Promise.race([
+      result.catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, this.slotMs)),
+    ]);
     return result;
   }
 
