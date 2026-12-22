@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FilesPanel } from "./FilesPanel";
+import { AppShell } from "../layouts/AppShell";
 
 afterEach(cleanup);
 
@@ -23,5 +24,14 @@ describe("FilesPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Outputs" }));
     expect(onSelect).toHaveBeenCalledWith("outputs");
+  });
+
+  it("leaves Outputs out for a team", () => {
+    render(
+      <AppShell activeView="files" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
+        <FilesPanel scope="workspace" onScopeChange={vi.fn()} active="files" onSelect={vi.fn()} />
+      </AppShell>,
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Files", "Notes", "Pages", "Projects"]);
   });
 });

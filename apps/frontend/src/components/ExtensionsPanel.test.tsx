@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExtensionsPanel } from "./ExtensionsPanel";
+import { AppShell } from "../layouts/AppShell";
 
 afterEach(() => {
   cleanup();
@@ -43,6 +44,17 @@ describe("ExtensionsPanel", () => {
 
     fireEvent.click(connectorsBtn);
     expect(onSelect).toHaveBeenCalledWith("integrations");
+  });
+
+  it("leaves Spaces and Mailbox out for a team", () => {
+    render(
+      <AppShell activeView="skills" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
+        <ExtensionsPanel scope="workspace" onScopeChange={vi.fn()} active="skills" onSelect={vi.fn()} />
+      </AppShell>,
+    );
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent),
+    ).toEqual(["Search extensions", "Connectors", "Skills", "MCP"]);
   });
 
   it("handles alias active states like 'integrations', 'agents', 'mcp', 'spaces'", () => {

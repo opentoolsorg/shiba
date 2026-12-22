@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { AppNavRail, workspaceLabel, navStatusDotClass } from "./AppNavRail";
-import { APP_AREAS, APP_NAV_ITEMS, MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, navigationLabel, areaForView } from "../app-navigation";
+import { APP_AREAS, APP_NAV_ITEMS, MORE_MENU_AREAS, PRIMARY_RAIL_AREAS, areaViewsForScope, navigationLabel, areaForView } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
 import { ContextPanel } from "./ui/ContextPanel";
 import { WorkLeftPanel } from "./WorkLeftPanel";
@@ -36,7 +36,7 @@ describe("six-area desktop shell", () => {
         activeView={id}
         onNavigate={onNavigate}
         pendingApprovalCount={3}
-        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}
+        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "", onSelect: vi.fn(), onCreate: vi.fn() }}
       >
         <AppNavRail activeView={id} onNavigate={onNavigate} />
         <ContextPanel title="Surface controls">
@@ -70,7 +70,7 @@ describe("six-area desktop shell", () => {
         .getByRole("button", { name: destinationName(id) })
         .getAttribute("aria-current"),
     ).toBe("page");
-    for (const view of area.views) {
+    for (const view of areaViewsForScope(area, false)) {
       fireEvent.click(within(destinations).getByRole("button", { name: destinationName(view) }));
       expect(onNavigate).toHaveBeenLastCalledWith(view);
     }
@@ -131,6 +131,46 @@ describe("six-area desktop shell", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Files" }));
     });
     expect(onNavigate).toHaveBeenLastCalledWith("files");
+  });
+  it("leaves Automations out of a team's rail and More menu, even when it is pinned", async () => {
+    const more = async () => {
+      const button = screen.getByRole("button", { name: "More" });
+      button.focus();
+      await act(async () => {
+        fireEvent.keyDown(button, { key: "ArrowDown" });
+      });
+    };
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} selectedWorkspaceId="workspace-1" />);
+    await more();
+    expect(screen.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Files", "Pin Files to rail", "Extensions", "Pin Extensions to rail", "Customize rail…",
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Customize rail…" }));
+    });
+    expect(screen.getByText("Shows in your personal workspace only.")).toBeTruthy();
+    // Turning it on changes the personal rail; the team rail still leaves it out.
+    fireEvent.click(screen.getByRole("switch", { name: "Automations" }));
+    const rail = document.querySelector('[aria-label="Workspace areas"]');
+    expect(rail?.querySelector('[data-rail-area="work"]')).toBeTruthy();
+    expect(rail?.querySelector('[data-rail-area="automations"]')).toBeNull();
+    localStorage.clear();
+  });
+  it("lists only pages that open for a team beside the page", () => {
+    render(
+      <AppShell
+        activeView="work"
+        onNavigate={vi.fn()}
+        pendingApprovalCount={0}
+        workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}
+      >
+        <ContextPanel title="Surface controls">{null}</ContextPanel>
+      </AppShell>,
+    );
+    const destinations = screen.getByRole("navigation", { name: "Work destinations" });
+    expect(within(destinations).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Work directory", "Home", "Board & timeline", "Inbox",
+    ]);
   });
   it("keeps Settings out of the rail and reachable from the account menu", async () => {
     const onNavigate = vi.fn();
@@ -246,6 +286,13 @@ describe("mobile navigation", () => {
       expect(onNavigate).toHaveBeenLastCalledWith(item.id);
     }
     expect(onClose).toHaveBeenCalledTimes(APP_NAV_ITEMS.length);
+  });
+  it("leaves pages that do not open for a team out of the drawer", () => {
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" selectedWorkspaceId="workspace-1" />);
+    const drawer = screen.getByRole("navigation", { name: "Workspace areas" });
+    expect(within(drawer).getByRole("button", { name: "Memory" })).toBeTruthy();
+    for (const name of ["Automations", "Approvals", "Tasks", "Outputs", "Mailbox", "Analytics"])
+      expect(within(drawer).queryByRole("button", { name })).toBeNull();
   });
   it("filters real sessions and opens a selected thread", () => {
     const onSelectSession = vi.fn(),

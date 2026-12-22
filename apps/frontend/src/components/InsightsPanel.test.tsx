@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InsightsPanel } from "./InsightsPanel";
+import { AppShell } from "../layouts/AppShell";
 
 afterEach(cleanup);
 
@@ -48,6 +49,15 @@ describe("InsightsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
     expect(onSelect).toHaveBeenCalledWith("approvals");
+  });
+
+  it("lists only the dashboard for a team", () => {
+    render(
+      <AppShell activeView="dashboard" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
+        <InsightsPanel scope="workspace" onScopeChange={vi.fn()} active="dashboard" onSelect={vi.fn()} />
+      </AppShell>,
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Dashboard"]);
   });
 
   it("hides the pending badge when count is zero", () => {

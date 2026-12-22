@@ -115,6 +115,15 @@ for a team, `/api/integrations/provider/meta` for a personal scope). A 401, 403 
 renders "not available to you", a 501 or 503 renders unavailable, and anything else
 renders a retryable error.
 
+Menus list only pages that open in the selected workspace. `isViewListedForScope`
+(`apps/frontend/src/app-navigation.ts`) is the one rule, and the rail, its More menu,
+the phone drawer, the side panels, search and the Alt+number shortcuts all read it. A team does not see Approvals,
+Tasks, Swarm, Activity, Tool policy, Chief of staff, Automations, Outputs, Spaces,
+Mailbox or Analytics until each one works for a team: add the view to
+`TEAM_WORKSPACE_VIEWS` when it does. Memory stays listed for a team and opens the shared Company brain. An
+unlisted page keeps its address, and a direct link in a team shows the
+personal-workspace notice.
+
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and `&section=profile|work|goals|tools|access`
 for one section of the page (`employee-links.ts`; no `section` means Profile, an

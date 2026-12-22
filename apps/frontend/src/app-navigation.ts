@@ -131,12 +131,45 @@ export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((are
 // These views stay routable but are only listed while a team workspace is selected: Team chat needs a
 // team, and Home is where a team lands. The personal workspace opens the employee chat instead.
 const TEAM_ONLY_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["collaboration", "home"]);
+/** Views that work inside a team workspace; every other view is personal-only and shows a notice there. */
+export const TEAM_WORKSPACE_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>([
+  "home",
+  "remote",
+  "dashboard",
+  "team",
+  "work",
+  "operations",
+  "threads",
+  "collaboration",
+  "custom-agents",
+  "skills",
+  "agents",
+  "providers",
+  "integrations",
+  "marketplace",
+  "files",
+  "library",
+  "notes",
+  "pages",
+  "projects",
+  "jobs",
+  "settings",
+]);
+/**
+ * Whether menus, side panels, search and shortcuts offer a view in the selected workspace scope. An
+ * unlisted view stays routable. Memory is listed for a team because it opens the shared Company brain there.
+ */
+export function isViewListedForScope(view: AppNavView, teamWorkspaceSelected: boolean): boolean {
+  return teamWorkspaceSelected
+    ? view === "memory" || TEAM_WORKSPACE_VIEWS.has(view)
+    : !TEAM_ONLY_VIEWS.has(view);
+}
 /** An area's listed views for the selected workspace scope. */
 export function areaViewsForScope(
   area: Pick<AppAreaDefinition, "views">,
   teamWorkspaceSelected: boolean,
 ): readonly AppNavView[] {
-  return teamWorkspaceSelected ? area.views : area.views.filter((view) => !TEAM_ONLY_VIEWS.has(view));
+  return area.views.filter((view) => isViewListedForScope(view, teamWorkspaceSelected));
 }
 /** Areas that get their own rail icon; the other areas the rail offers live in its More menu. */
 export const PRIMARY_RAIL_AREAS: readonly AppArea[] = ["agents", "chat", "work"];

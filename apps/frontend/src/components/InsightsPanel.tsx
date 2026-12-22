@@ -5,6 +5,8 @@ import {
   CheckCheck,
   LayoutDashboard,
 } from "lucide-react";
+import { isViewListedForScope } from "../app-navigation";
+import { useTeamWorkspaceSelected } from "../layouts/AppShell";
 import {
   ContextPanel,
   PanelNavItem,
@@ -36,6 +38,7 @@ export function InsightsPanel({
   pendingApprovalsCount = 0,
   className = "",
 }: InsightsPanelProps): JSX.Element {
+  const teamSelected = useTeamWorkspaceSelected();
   return (
     <ContextPanel
       title="Insights"
@@ -51,19 +54,19 @@ export function InsightsPanel({
           active={active === "dashboard"}
           onClick={() => onSelect("dashboard")}
         />
-        <PanelNavItem
+        {isViewListedForScope("analytics", teamSelected) ? <PanelNavItem
           icon={BarChart3}
           label="Usage"
           active={active === "analytics" || active === "usage"}
           onClick={() => onSelect("analytics")}
-        />
-        <PanelNavItem
+        /> : null}
+        {isViewListedForScope("activity", teamSelected) ? <PanelNavItem
           icon={Activity}
           label="Activity"
           active={active === "activity"}
           onClick={() => onSelect("activity")}
-        />
-        <PanelNavItem
+        /> : null}
+        {isViewListedForScope("approvals", teamSelected) ? <PanelNavItem
           icon={CheckCheck}
           label="Approvals"
           active={active === "approvals"}
@@ -79,7 +82,7 @@ export function InsightsPanel({
               </span>
             ) : null
           }
-        />
+        /> : null}
       </nav>
     </ContextPanel>
   );
