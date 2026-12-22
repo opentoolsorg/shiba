@@ -6196,6 +6196,7 @@ export function App(): React.JSX.Element {
                     onOpenInvitations={() => openTeamTab("invitations")}
                     onOpenGroupChats={() => openView("collaboration")}
                     onChatWithEmployee={chatWithFirstEmployee}
+                    onEmployeesAdded={refreshCustomAgents}
                   />
                 ) : !teamWorkspaceId && nativePersonalSetup ? <AccessRequestsCard /> : undefined}
                 runs={retainedRuns}

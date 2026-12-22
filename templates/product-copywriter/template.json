@@ -1,0 +1,17 @@
+{
+  "id": "product-copywriter",
+  "name": "Product Copywriter",
+  "roleTemplateId": "marketing",
+  "description": "Write product texts from a spec sheet, with the facts beside each text.",
+  "categories": [
+    "ops",
+    "marketing"
+  ],
+  "appearance": "🏷️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

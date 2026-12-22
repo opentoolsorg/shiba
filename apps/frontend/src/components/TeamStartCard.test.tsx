@@ -4,12 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TeamStartCard, type TeamStartCardProps } from "./TeamStartCard";
 
-const EMPTY: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["ana@example.com"] };
+const EMPTY: TeamStartStatus = { aiReady: false, firstResult: false, appConnected: false, hasEmployee: false, employeeAnswered: false, invited: false, managers: ["ana@example.com"], guidance: { instructions: false, voice: false }, starterEmployees: {} };
 const DONE: TeamStartStatus = { ...EMPTY, aiReady: true, firstResult: true, appConnected: true, hasEmployee: true, employeeAnswered: true, invited: true };
 
 function open(start: TeamStartStatus | null, props: Partial<TeamStartCardProps> = {}) {
   vi.stubGlobal("fetch", vi.fn(async () => start ? Response.json({ start }) : new Response(null, { status: 500 })));
-  const actions = { onOpenAiSettings: vi.fn(), onOpenJob: vi.fn(), onOpenApps: vi.fn(), onOpenEmployees: vi.fn(), onOpenInvitations: vi.fn(), onOpenGroupChats: vi.fn(), onChatWithEmployee: vi.fn() };
+  const actions = { onOpenAiSettings: vi.fn(), onOpenJob: vi.fn(), onOpenApps: vi.fn(), onOpenEmployees: vi.fn(), onOpenInvitations: vi.fn(), onOpenGroupChats: vi.fn(), onEmployeesAdded: vi.fn(), onChatWithEmployee: vi.fn() };
   render(<TeamStartCard workspaceId={`ws_${"a".repeat(24)}`} workspaceName="Acme" actorId="ana@example.com" viewerRole="owner" {...actions} {...props} />);
   return actions;
 }
@@ -72,5 +72,106 @@ describe("the first steps of a workspace", () => {
     press("Open group chats");
     expect(actions.onChatWithEmployee).toHaveBeenCalledOnce();
     expect(actions.onOpenGroupChats).toHaveBeenCalledOnce();
+  });
+
+  const NEW: TeamStartStatus = { ...EMPTY, business: null };
+  const AGENCY: TeamStartStatus = { ...EMPTY, aiReady: true, hasEmployee: true, business: { type: "agencies", website: "https://harbour.example/", firstWork: "ad_report" } };
+  const choose = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+  const calls = () => vi.mocked(fetch).mock.calls.map(([url, init]) => [String(url), init?.body ? JSON.parse(String(init.body)) : null] as const).filter(([, body]) => body);
+
+  it("asks about the business, shows a draft to correct, then saves it with the chosen employees", async () => {
+    const actions = open(NEW);
+    await screen.findByText("What kind of business is it?");
+    // The jobs depend on the first answer.
+    expect(screen.queryByText("What should Shiba do first?")).toBeNull();
+    choose(/^Online shop/);
+    choose(/^Write posts/);
+    choose(/^Agency/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(true);
+    choose(/^Read ad results/);
+    fireEvent.change(screen.getByLabelText("Your website (optional)"), { target: { value: "harbour.example" } });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ draft: { about: "Runs campaigns.", voice: "Warm.", note: null } }));
+    press("Continue");
+    const heading = await screen.findByRole("heading", { name: "Check this before you save" });
+    expect(document.activeElement).toBe(heading);
+    fireEvent.change(screen.getByLabelText("About your company"), { target: { value: "Runs campaigns for cafes." } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Slack Digester/ }));
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ created: ["client-report-writer"], start: AGENCY }));
+    press("Save and add 2 employees");
+    await screen.findByText("2 of 6 steps done");
+    expect(calls()).toEqual([
+      [expect.stringMatching(/\/business\/draft$/), { website: "harbour.example" }],
+      [expect.stringMatching(/\/business$/), {
+        type: "agencies", website: "harbour.example", firstWork: "ad_report", about: "Runs campaigns for cafes.", voice: "Warm.",
+        employees: ["client-report-writer", "proposal-writer"],
+      }],
+    ]);
+    expect(actions.onEmployeesAdded).toHaveBeenCalledOnce();
+    screen.getByText("Start with Slack or Google Drive.");
+    press("Start the job");
+    expect(actions.onOpenJob).toHaveBeenCalledWith("ad_report");
+  });
+
+  it("keeps the text of a person through Back, a corrected address and a page that cannot be read", async () => {
+    open({ ...NEW, starterEmployees: { "proposal-writer": "removed", "slack-digester": "active" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    choose(/^Read ad results/);
+    const website = () => screen.getByLabelText("Your website (optional)");
+    fireEvent.change(website(), { target: { value: "localhost" } });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "Used all its jobs for today." }, { status: 429 }));
+    press("Continue");
+    await screen.findByText("Used all its jobs for today.");
+    fireEvent.change(screen.getByLabelText("About your company"), { target: { value: "My own words." } });
+    screen.getByText("Already in your workspace.");
+    screen.getByText(/^Removed from this workspace before/);
+    screen.getByRole("button", { name: "Save and add 1 employee" });
+    press("Back");
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^Agency/ }));
+    fireEvent.change(website(), { target: { value: "harbour.example" } });
+    press("Continue");
+    await screen.findByRole("heading", { name: "Check this before you save" });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("About your company").value).toBe("My own words.");
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("keeps the open form when the tab gets focus and the other steps are done", async () => {
+    open(NEW);
+    fireEvent.click(await screen.findByRole("radio", { name: /^Agency/ }));
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ start: { ...DONE, business: null } }));
+    fireEvent.focus(window);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Agency/ }).checked).toBe(true);
+  });
+
+  it("keeps what a person typed when saving fails, and does not ask for text that Settings has", async () => {
+    open({ ...NEW, guidance: { instructions: true, voice: true } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Local business/ }));
+    choose(/^Something else.*own words/);
+    press("Continue");
+    await screen.findByText("Your workspace already has instructions, so Shiba keeps them.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(calls()).toEqual([]);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "Not now." }, { status: 503 }));
+    press("Save and add 2 employees");
+    expect((await screen.findByRole("alert")).textContent).toBe("Not now.");
+    press("Back");
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Local business/ }).checked).toBe(true);
+  });
+
+  it("asks later as a step, and does not come back for a workspace that finished the rest", async () => {
+    open(NEW);
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    screen.getByText("0 of 6 steps done");
+    cleanup();
+    open(NEW);
+    await screen.findByText("Tell Shiba about your business");
+    press("Start");
+    screen.getByText("What kind of business is it?");
+    cleanup();
+    open({ ...DONE, business: null });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 });

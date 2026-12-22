@@ -1,0 +1,16 @@
+{
+  "id": "intake-brief-writer",
+  "name": "Intake Brief Writer",
+  "roleTemplateId": "operations",
+  "description": "Put a new client's form, mail and first call on one page.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "🗒️",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

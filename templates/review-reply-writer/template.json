@@ -1,0 +1,16 @@
+{
+  "id": "review-reply-writer",
+  "name": "Review Reply Writer",
+  "roleTemplateId": "support",
+  "description": "Draft a reply to each customer review, and flag the ones that need you.",
+  "categories": [
+    "ops"
+  ],
+  "appearance": "⭐",
+  "skills": [],
+  "plugins": [],
+  "chat_lanes": [
+    "slack"
+  ],
+  "version": "1.0.0"
+}

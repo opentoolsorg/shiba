@@ -9,7 +9,7 @@ const templateDirs = readdirSync(new URL('../../../templates/', import.meta.url)
 
 test('loads every template pack with its required fields', () => {
 	const packs = readTemplatePacks(findRepoRoot());
-	assert.equal(packs.length, 12);
+	assert.equal(packs.length, templateDirs.length);
 	assert.deepEqual(packs.map((p) => p.id).sort(), templateDirs.sort());
 	for (const pack of packs) {
 		for (const field of ['id', 'name', 'description', 'categories', 'skills', 'plugins', 'version'] as const) {
@@ -17,7 +17,7 @@ test('loads every template pack with its required fields', () => {
 		}
 	}
 	const templates = loadMarketplace().items.filter((item) => item.type === 'template');
-	assert.equal(templates.length, 12);
+	assert.equal(templates.length, templateDirs.length);
 	for (const item of templates) assert.ok(item.status === 'Available' || item.status === 'Preview', item.slug);
 });
 

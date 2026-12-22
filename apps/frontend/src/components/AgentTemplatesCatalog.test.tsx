@@ -21,7 +21,7 @@ describe("AgentTemplatesCatalog", () => {
   });
   it("filters real catalog cards with search and category chips", () => {
     render(<AgentTemplatesCatalog onUse={vi.fn()} />);
-    expect(document.querySelectorAll(".agent-template-card")).toHaveLength(12);
+    expect(document.querySelectorAll(".agent-template-card")).toHaveLength(AGENT_TEMPLATES.length);
     fireEvent.click(screen.getByRole("button", { name: "engineering" }));
     expect(document.querySelectorAll(".agent-template-card")).toHaveLength(4);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search templates" }), { target: { value: "reviewer" } });
@@ -167,7 +167,7 @@ describe("AgentTemplatesCatalog", () => {
     expect(screen.getByText(/Connecting a server does not give any employee access/).textContent).toBe("Connecting a server does not give any employee access. Grant access separately in Tool policy.");
     expect(request).not.toHaveBeenCalled();
     fireEvent.click(employees);
-    expect(document.querySelectorAll(".agent-template-card")).toHaveLength(12);
+    expect(document.querySelectorAll(".agent-template-card")).toHaveLength(AGENT_TEMPLATES.length);
   });
 
   it("moves between kind tabs with the arrow keys", () => {

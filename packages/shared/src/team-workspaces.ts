@@ -1,3 +1,4 @@
+import type { WorkspaceBusiness } from "./business-setup.js";
 /** Explicit human workspace grants. Occupational employee roles confer no authority. */
 export const TEAM_WORKSPACE_ROLES = ["owner", "admin", "member"] as const;
 export type TeamWorkspaceRole = (typeof TEAM_WORKSPACE_ROLES)[number];
@@ -57,6 +58,12 @@ export interface TeamStartStatus {
   invited: boolean;
   /** Owners and admins to ask, at most three. */
   managers: string[];
+  /** Null until an owner or admin tells Shiba about the business. Absent while the deployment cannot store it. */
+  business?: WorkspaceBusiness | null;
+  /** The workspace already has its own instructions or brand voice, so the setup does not write them. */
+  guidance: { instructions: boolean; voice: boolean };
+  /** Starter employees that this workspace has, or had and removed. The setup never adds one again. */
+  starterEmployees: Record<string, "active" | "removed">;
 }
 /** The invitation reply of the server. */
 export interface SentTeamWorkspaceInvitation extends CreatedTeamWorkspaceInvitation {

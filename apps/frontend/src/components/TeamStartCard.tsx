@@ -3,25 +3,15 @@
  * order; a member gets the places to begin. A step is done when the server
  * finds the record behind it, never because somebody clicked.
  */
-import type { AgentJobKind, TeamStartStatus, TeamWorkspaceRole } from "@shiba/shared";
+import { type AgentJobKind, type FirstWorkId, STARTER_PACKS, type TeamStartStatus, type TeamWorkspaceRole } from "@shiba/shared";
 import { Check } from "lucide-react";
 import { type JSX, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { teamWorkspaceHeaders, teamWorkspaceRequest } from "../team-workspaces-client";
+import { BusinessSetup } from "./BusinessSetup";
+import { FIRST_WORK } from "./first-work";
 import { primaryButtonClass, viewButtonClass } from "./ui/button-classes";
 
-type FirstWork = Exclude<AgentJobKind, "seo_refresh"> | "chat";
-
-const FIRST_WORK: Record<FirstWork, { choice: string; result: string }> = {
-  call_followup: { choice: "Follow up after calls", result: "Paste one client call. Get a recap and an email to edit." },
-  data_question: { choice: "Get answers from a spreadsheet", result: "Give an export and ask one question. Get a number with its rows." },
-  content_draft: { choice: "Write posts and newsletters", result: "Give a short brief. Get a draft in your voice." },
-  ad_report: { choice: "Read ad results", result: "Give an ad export. See what changed for each campaign." },
-  seo_brief: { choice: "Improve a web page", result: "Give a page and a search phrase. Get a brief for your writer." },
-  meeting_prep: { choice: "Prepare for a meeting", result: "Give an invite and your notes. Get one page before the call." },
-  chat: { choice: "Something else", result: "Tell an AI employee what you need, in your own words." },
-};
-
-interface Saved { first?: FirstWork; hidden?: true }
+interface Saved { first?: FirstWorkId; hidden?: true; later?: true }
 const storageKey = (workspaceId: string, actorId: string) => `shiba:team-start:${workspaceId}:${encodeURIComponent(actorId)}`;
 function readSaved(key: string): Saved {
   try {
@@ -29,6 +19,7 @@ function readSaved(key: string): Saved {
     return {
       ...(value?.first && Object.hasOwn(FIRST_WORK, value.first) ? { first: value.first } : {}),
       ...(value?.hidden === true ? { hidden: true } : {}),
+      ...(value?.later === true ? { later: true } : {}),
     };
   } catch {
     return {};
@@ -48,6 +39,7 @@ export interface TeamStartCardProps {
   onOpenEmployees: () => void;
   onOpenInvitations: () => void;
   onOpenGroupChats: () => void;
+  onEmployeesAdded: () => void;
   /** Absent while the workspace has no employee to talk to. */
   onChatWithEmployee?: () => void;
 }
@@ -95,7 +87,14 @@ export function TeamStartCard(props: TeamStartCardProps): JSX.Element | null {
   };
   return props.viewerRole === "member"
     ? <MemberStart {...props} status={status} onHide={hide} />
-    : <ManagerStart {...props} status={status} first={saved.first} onChoose={(first) => save(first ? { first } : {})} onHide={hide} />;
+    : <ManagerStart
+        {...props}
+        status={status}
+        saved={saved}
+        onSave={(change) => save({ ...saved, ...change })}
+        onStatus={setStatus}
+        onHide={hide}
+      />;
 }
 
 function StartFrame({ title, detail, onHide, headingRef, children }: { title: string; detail: string; onHide: () => void; headingRef?: RefObject<HTMLHeadingElement | null>; children: JSX.Element }): JSX.Element {
@@ -117,17 +116,31 @@ function StartFrame({ title, detail, onHide, headingRef, children }: { title: st
   );
 }
 
-function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCardProps & {
+const linkClass = "min-h-11 font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)";
+
+function ManagerStart({ status, saved, onSave, onStatus, onHide, ...props }: TeamStartCardProps & {
   status: TeamStartStatus;
-  first: FirstWork | undefined;
-  onChoose: (first: FirstWork | undefined) => void;
+  saved: Saved;
+  onSave: (change: Saved) => void;
+  onStatus: (status: TeamStartStatus) => void;
   onHide: () => void;
 }): JSX.Element | null {
   const heading = useRef<HTMLHeadingElement>(null);
+  const { business } = status;
+  // A new workspace starts with this question. One that already works gets it as a step.
+  const [asking, setAsking] = useState(business === null && !saved.later && !status.firstResult && !status.employeeAnswered);
+  const [choosing, setChoosing] = useState(false);
+  const pack = business ? STARTER_PACKS[business.type] : undefined;
+  const first = choosing ? undefined : (saved.first ?? business?.firstWork);
   // Each choice removes the button that was pressed.
-  const choose = (next: FirstWork | undefined) => {
+  const choose = (next: FirstWorkId | undefined) => {
     heading.current?.focus();
-    onChoose(next);
+    setChoosing(!next);
+    if (next) onSave({ first: next });
+  };
+  const showSetup = (open: boolean) => {
+    heading.current?.focus();
+    setAsking(open);
   };
   const employee = props.onChatWithEmployee
     ? { label: "Chat with an employee", run: props.onChatWithEmployee }
@@ -136,11 +149,13 @@ function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCa
   const result = !first || !status.aiReady ? undefined
     : first === "chat" ? employee : { label: "Start the job", run: () => props.onOpenJob(first) };
   const steps: Step[] = [
+    ...(business === undefined ? [] : [{ id: "business", title: "Tell Shiba about your business", detail: "Get first jobs and AI employees for your type of business.", done: business !== null,
+      action: { label: "Start", run: () => showSetup(true) } }]),
     { id: "ai", title: "Connect your company's AI key", detail: "Your company pays its own AI provider. You set a daily limit.", done: status.aiReady,
       action: { label: "Connect a key", run: props.onOpenAiSettings } },
     { id: "result", title: "Get your first result", detail: first ? FIRST_WORK[first].result : "Choose a first job above.",
       done: status.firstResult || (first === "chat" && status.employeeAnswered), ...(result ? { action: result } : {}) },
-    { id: "app", title: "Connect one app", detail: "Start with the app that holds the work.", done: status.appConnected,
+    { id: "app", title: "Connect one app", detail: `Start with ${pack?.firstApp ?? "the app that holds the work"}.`, done: status.appConnected,
       action: { label: "Open apps", run: props.onOpenApps } },
     { id: "test", title: "Test an AI employee", detail: "Give it one small task, and check the answer yourself.", done: status.hasEmployee && status.employeeAnswered,
       action: employee },
@@ -148,7 +163,29 @@ function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCa
       action: { label: "Invite people", run: props.onOpenInvitations } },
   ];
   const done = steps.filter((step) => step.done).length;
-  if (done === steps.length) return null;
+  if (asking)
+    return (
+      <StartFrame title={`Set up ${props.workspaceName}`} detail="Three questions. Then Shiba prepares your first jobs and AI employees." onHide={onHide} headingRef={heading}>
+        <BusinessSetup
+          workspaceId={props.workspaceId}
+          status={status}
+          onLater={() => {
+            showSetup(false);
+            onSave({ later: true });
+          }}
+          onSaved={(start, employeesAdded) => {
+            showSetup(false);
+            onSave({ first: undefined });
+            onStatus(start);
+            if (employeesAdded) props.onEmployeesAdded();
+          }}
+        />
+      </StartFrame>
+    );
+  // The question about the business does not bring the card back to a workspace that finished the rest.
+  if (steps.every((step) => step.done || step.id === "business")) return null;
+  const jobs = Object.keys(FIRST_WORK) as FirstWorkId[];
+  const choices = pack ? [...pack.jobs, ...jobs.filter((id) => !pack.jobs.some((job) => job === id))] : jobs;
   const next = steps.find((step) => !step.done && step.action)?.id;
   return (
     <StartFrame title={`Set up ${props.workspaceName}`} detail={`${done} of ${steps.length} steps done`} onHide={onHide} headingRef={heading}>
@@ -157,7 +194,7 @@ function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCa
           <fieldset className="border-t border-(--border-1) px-4 py-4 sm:px-5">
             <legend className="float-left mb-3 w-full text-sm font-medium text-(--fg)">What should Shiba do first?</legend>
             <div className="clear-both flex flex-wrap gap-2">
-              {(Object.keys(FIRST_WORK) as FirstWork[]).map((id) => (
+              {choices.map((id) => (
                 <button key={id} type="button" className={viewButtonClass} onClick={() => choose(id)}>{FIRST_WORK[id].choice}</button>
               ))}
             </div>
@@ -181,11 +218,11 @@ function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCa
             </li>
           ))}
         </ol>
-        {first && !status.firstResult ? (
-          <p className="border-t border-(--border-1) px-4 py-2 text-[13px] text-(--muted-foreground-1) sm:px-5">
-            First job: {FIRST_WORK[first].choice}.{" "}
-            <button type="button" className="min-h-11 font-medium text-(--text-link) hover:underline focus-visible:outline-2 focus-visible:outline-(--ring)" onClick={() => choose(undefined)}>Change</button>
-          </p>
+        {pack || (first && !status.firstResult) ? (
+          <div className="flex flex-wrap gap-x-6 border-t border-(--border-1) px-4 py-1 text-[13px] text-(--muted-foreground-1) sm:px-5">
+            {first && !status.firstResult ? <p>First job: {FIRST_WORK[first].choice}. <button type="button" className={linkClass} onClick={() => choose(undefined)}>Change</button></p> : null}
+            {pack ? <p>Type of business: {pack.name}. <button type="button" aria-label="Change the type of business" className={linkClass} onClick={() => showSetup(true)}>Change</button></p> : null}
+          </div>
         ) : null}
       </>
     </StartFrame>
@@ -193,9 +230,11 @@ function ManagerStart({ status, first, onChoose, onHide, ...props }: TeamStartCa
 }
 
 function MemberStart({ status, onHide, ...props }: TeamStartCardProps & { status: TeamStartStatus; onHide: () => void }): JSX.Element {
+  const work = status.business?.firstWork;
+  const job = work && work !== "chat" ? work : "call_followup";
   const places = [
     ...(props.onChatWithEmployee ? [{ title: "Chat with an AI employee", detail: "Only you can see this chat.", label: "Start a chat", run: props.onChatWithEmployee }] : []),
-    { title: "Try a ready-made job", detail: FIRST_WORK.call_followup.result, label: "Open jobs", run: () => props.onOpenJob("call_followup") },
+    { title: "Try a ready-made job", detail: FIRST_WORK[job].result, label: "Open jobs", run: () => props.onOpenJob(job) },
     { title: "Say hello to your team", detail: "Group chats are for the people here.", label: "Open group chats", run: props.onOpenGroupChats },
   ];
   return (
