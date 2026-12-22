@@ -295,10 +295,10 @@ export function ExternalMcpManagement({ workspaceId }: { workspaceId?: string } 
         <ol aria-label="Server review workflow" className="mt-2 list-decimal space-y-0.5 pl-4 text-xs text-(--muted-foreground-2)">
           <li>Import: register a server as a draft. It stays inactive.</li>
           <li>Review: discover its tools and set each tool’s reviewed effect.</li>
-          <li>Activate: enable a reviewed tool. Employee access is granted separately in tool policy.</li>
+          <li>Activate: enable a reviewed tool. Choose which employee may use it under What it may do.</li>
         </ol>
         <p className="mt-2 max-w-3xl text-xs text-(--muted-foreground-2)">
-          Integrations and external MCP servers let agents use outside tools. The Shiba MCP gateway is separate: it lets external coding clients connect to this workspace. A queued run still waits for human approval.
+          Apps and external MCP servers let agents use outside tools. The Shiba MCP gateway is separate: it lets external coding clients connect to this workspace. A queued run still waits for human approval.
         </p>
       </div>
       {error ? (

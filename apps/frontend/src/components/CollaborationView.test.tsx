@@ -696,7 +696,7 @@ describe("CollaborationView room access polling", () => {
     }));
 
     render(<CollaborationView />);
-    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Group chat name" }), { target: { value: "Release planning" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("heading", { name: "Release planning" });

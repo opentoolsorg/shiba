@@ -143,7 +143,7 @@ export function ConnectAppCard(props: ConnectAppCardProps) {
         </button>
       </fieldset>
       {!connected && !outcome ? <p className="mt-2 text-xs">Connect the account to enable resuming.</p> : null}
-      <p className="mt-2 text-xs"><a className="underline" href={employeeToolPolicyHref(props.employeeId)} target="_blank" rel="noopener noreferrer">Review this employee's app grants in Tool policy</a> (opens in a new tab; this run stays paused here).</p>
+      <p className="mt-2 text-xs"><a className="underline" href={employeeToolPolicyHref(props.employeeId)} target="_blank" rel="noopener noreferrer">See what this employee may do</a> (opens in a new tab; this run stays paused here).</p>
       {error ? <p role="alert" className="mt-2 text-sm text-(--destructive)">{error}</p> : null}
       {outcome ? <p role="status" className="mt-3 whitespace-pre-wrap text-sm">{outcomeText(outcome)}</p> : props.cancelled ? <p role="status">Question cancelled.</p> : null}
     </section>

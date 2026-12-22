@@ -5,6 +5,7 @@ import { defaultAgentToolRows, botToolRows, type BotToolPolicy } from "../bot-to
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks, type EmployeeTemplate, type EmployeeRole } from "../employee-templates";
+import { employeeJob } from "../employee-departments";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
 import { ViewHeader, viewButtonClass } from "./ui/ViewChrome";
@@ -49,8 +50,8 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
   const text = state === "pending"
     ? { heading: `Opening ${name}…`, body: "Its newest thread is loading. Nothing from another employee is shown or sent while this finishes." }
     : state === "unavailable"
-      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new thread." }
-      : { heading: `What should ${name} work on?`, body: "Start a new thread, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
+      ? { heading: `${name}'s thread could not be opened`, body: "Nothing from this employee's conversation is shown, and this employee's composer is not open. Reload to try again, or start a new chat." }
+      : { heading: `What should ${name} work on?`, body: "Start a new chat, or pick an earlier one from the list. Details, Library and Computer show what this employee is and what it has done." };
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center" aria-busy={state === "pending"}>
       <AgentAvatar agentId={agentId} name={name} mascotPreset={mascotPreset} avatar={avatar} look={look} slug={slug} role={role} large />
@@ -60,7 +61,7 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
         <div role="status" aria-busy="true" className="flex w-full max-w-xs flex-col gap-2"><span className="sr-only">Loading…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /></div>
       ) : (
         <button type="button" disabled={busy} onClick={onStart} className={viewButtonClass}>
-          Start a thread with {name}
+          Start a chat with {name}
         </button>
       )}
     </div>
@@ -81,7 +82,7 @@ export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: 
   };
   return <section aria-label="Set up your AI employees" className="w-full border-b border-(--border-1) bg-(--bg) px-4 py-4 text-(--fg) sm:px-6">
     <div className="mx-auto max-w-4xl">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-(--muted-foreground-2)">Choose a role to start a thread. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><div><h2 className="text-base font-medium">Set up your AI employees</h2><p className="mt-1 text-xs leading-5 text-(--muted-foreground-2)">Choose a role to start a chat. Work stays a draft until you approve.</p></div><button type="button" disabled={busy !== null} className={quietButton} onClick={onSkip}>Skip for now</button></div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{EMPLOYEE_TEMPLATES.map((template) => <button type="button" key={template.id} disabled={busy !== null} aria-pressed={busy === template.id} onClick={() => void choose(template)} className="flex min-h-11 items-start gap-2.5 rounded-lg bg-[color-mix(in_oklch,var(--surface-muted)_60%,transparent)] p-2.5 text-left transition-colors hover:bg-(--secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) disabled:opacity-60"><BaseAvatar id={template.id} name={template.label} role={template.id} size={28} decorative className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block text-xs font-medium leading-5">{busy === template.id ? `Setting up ${template.label.toLowerCase()}…` : template.label}</span><span className="mt-0.5 block text-[12px] leading-4 text-(--muted-foreground-2)">{template.description}</span></span></button>)}</div>
       {error ? <p role="alert" className="mt-3 text-xs text-(--destructive)">{error}</p> : null}
     </div>
@@ -336,7 +337,7 @@ export function AgentDetailsPanel({
           <p className="mt-1 truncate text-[12px] text-(--muted-foreground-2)">
             {workspaceName ? `${workspaceName} · ` : ""}
             {ownerName ? `${ownerName} · ` : ""}
-            {agent ? employeeRoleLabel(role) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
+            {agent ? (employeeJob(agent) ?? employeeRoleLabel(role)) : "Shiba"} · Runs on {agent?.config.harness ?? "workspace default"}
           </p>
           {directoryLoading ? (
             <div role="status" aria-busy="true" className="mt-2 flex max-w-xs flex-col gap-2"><span className="sr-only">Loading this employee…</span><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-1/2" aria-hidden="true" /></div>

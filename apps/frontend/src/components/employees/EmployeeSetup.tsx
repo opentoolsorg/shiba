@@ -32,9 +32,9 @@ export function FoldRow({ label, detail, open, onToggle, children }: { label: st
 
 /** Why an employee's tools cannot be changed here, or the way to change them. */
 function ToolPolicyNote({ employeeId, workspaceId, onOpenToolPolicy }: { employeeId: string; workspaceId?: string; onOpenToolPolicy?: (employeeId: string) => void }): JSX.Element {
-  if (workspaceId) return <p>Employee tool policy is currently available for personal employee profiles only.</p>;
-  if (!onOpenToolPolicy) return <p>Tool grants are managed in a personal workspace.</p>;
-  return <button type="button" onClick={() => onOpenToolPolicy(employeeId)} className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">Review employee tool policy</button>;
+  if (workspaceId) return <p>A team cannot change what an employee may do here yet.</p>;
+  if (!onOpenToolPolicy) return <p>You cannot change what it may do from here.</p>;
+  return <button type="button" onClick={() => onOpenToolPolicy(employeeId)} className="inline-flex min-h-11 items-center text-(--text-link) underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring)">See what it may do</button>;
 }
 
 function RelatedEmployee({ employee, workspaceId, onOpenEmployee }: { employee: CustomAgentWire; workspaceId?: string; onOpenEmployee?: (id: string) => void }) {

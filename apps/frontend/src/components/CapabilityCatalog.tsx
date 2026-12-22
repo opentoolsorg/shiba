@@ -167,7 +167,7 @@ export function CapabilityCatalog({
               <span className="sr-only">Filter by type</span>
               <select aria-label="Filter by type" value={kindFilter} onChange={(event) => setKindFilter(event.target.value as typeof kindFilter)} className="min-h-9 w-full border border-(--border-1) bg-(--card) px-2 text-xs text-(--fg)">
                 <option value="all">All types</option>
-                <option value="connector">Connectors</option>
+                <option value="connector">Apps</option>
                 <option value="mcp">MCP servers</option>
                 <option value="skill">Skills</option>
               </select>

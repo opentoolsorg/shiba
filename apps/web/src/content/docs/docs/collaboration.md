@@ -9,12 +9,12 @@ You need a team workspace. In your personal workspace the page says "Team chat l
 
 ## Open a conversation
 
-Open **Chats**, then choose **Group chats**. The list on the left has four tabs:
+Open **Chats**, then choose **Group chats**. The list on the left has these tabs:
 
-- **Channels**, **DMs** and **Group chats** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
+- **DMs** and **Group chats** hold conversations. **Channels** shows only when the workspace has a channel. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
 - **Saved** holds the messages that you saved.
 
-To start a group chat, open **Group chats** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+To start a group chat, open **Group chats** and select **New chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
 
 To message one person, open **People** in a room that you share, then select **Message** next to their name.
 
@@ -69,7 +69,7 @@ If you joined by invitation, the button is **Assign a task**, and you can give a
 
 
 1. Select **Request employee work** at the top of the conversation.
-2. Give the task a name, then describe what you want.
+2. Describe what you want. The first line is the name of the task.
 3. Choose where the work happens and which employee gets it.
 4. Select **Request / create handoff**.
 5. Read the approval that appears below the form. Work starts only after you approve it.

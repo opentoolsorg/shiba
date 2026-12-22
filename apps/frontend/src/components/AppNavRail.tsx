@@ -430,7 +430,7 @@ export function AppNavRail({
               <p className="pt-2" data-tone={connectionTone}>
                 {connectionLabel}
               </p>
-              <p>{activeSandboxCount} active sandboxes</p>
+              {activeSandboxCount > 0 ? <p>{activeSandboxCount} cloud {activeSandboxCount === 1 ? "computer" : "computers"} running</p> : null}
             </div>
             {workspaces && onSelectWorkspace ? (
               <WorkspaceMenuList

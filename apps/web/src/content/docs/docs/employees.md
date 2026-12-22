@@ -7,7 +7,7 @@ An AI employee is a saved profile for a job you want help with. It brings its na
 
 Open **Employees** in the dashboard to manage your employees. Not sure which job to give one first? See [jobs you can start with](/docs/jobs/).
 
-**Personal and team workspaces differ.** **Turn into task** and **Tool policy** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
+**Personal and team workspaces differ.** **Turn into task** and **What it may do** work only in your personal workspace today. In a team workspace, you ask for work in a [group chat](/docs/collaboration/#ask-an-employee-for-work), and an owner or admin gives access to apps.
 
 ## Choose a role
 
@@ -72,7 +72,7 @@ These are separate choices:
 
 - A **model connection** powers the employee.
 - An **app connection** links one account, such as a project tracker.
-- **Tool policy** sets which tools an employee in your personal workspace can use. Open **Setup → Apps** on its page and select **Manage in Tool policy**.
+- **What it may do** sets which tools an employee in your personal workspace can use. Open **Setup → Apps** on its page and select **Change what it may do**.
 - **Who can use it** sets who can use an employee in a team workspace. Open **Setup** on its page.
 
 Connect only what the job needs. Check the account and the resources that you share. In a team workspace, an owner or admin gives an employee access to a shared app account. [Connections and tools](/docs/connections/#connect-an-app-in-a-team-workspace) has the steps.
@@ -128,7 +128,7 @@ In a team workspace, you need manage access to that employee for these actions.
 
 ## What employees share with each other
 
-An employee can ask another employee in the same workspace a question. This is on by default. You can set it to **Ask** or **Off** for each employee in your personal workspace, in **Tool policy**.
+An employee can ask another employee in the same workspace a question. This is on by default. You can set it to **Ask** or **Off** for each employee in your personal workspace, in **What it may do**.
 
 - The other employee gets the question and the context that the first employee writes. It does not get the rest of your private chat.
 - It gets no extra access. It can use only tools that the first employee already has.

@@ -192,7 +192,7 @@ describe("notifyEmployeeToolApprovalInChat", () => {
       expect(body).toMatchObject({
         channel: "C1",
         thread_ts: "1758217392.000100",
-        text: "A private employee tool call needs approval. The connected account owner can review it in the dashboard under Tool policy.",
+        text: "A private employee tool call needs approval. The connected account owner can review it in the dashboard under What it may do.",
       });
       expect(body).not.toHaveProperty("blocks");
       expect(JSON.stringify(body)).not.toMatch(/fixture-private-message|eap-fixture|employee-fixture/);
@@ -299,7 +299,7 @@ describe("decideChatEmployeeToolApproval", () => {
         approvalId: pending.approvalId,
         approved,
         decidedBy: "slack:U1",
-      })).toEqual({ ok: false, error: "Only the connected account owner can decide this approval in the dashboard under Tool policy." });
+      })).toEqual({ ok: false, error: "Only the connected account owner can decide this approval in the dashboard under What it may do." });
     }
     expect(sqlite.prepare("SELECT status FROM employee_tool_approvals WHERE approval_id = ?").get(pending.approvalId)).toMatchObject({ status: "pending" });
   });

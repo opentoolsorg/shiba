@@ -315,7 +315,7 @@ function OwnedAppAccounts({
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-(--muted-foreground-1)">Discover</p>
-              <h3 className="mt-1 text-xl font-semibold">Integration catalog</h3>
+              <h3 className="mt-1 text-xl font-semibold">All apps</h3>
               <p className="mt-1 text-sm text-(--ink-2)">Browse reference integrations below, or open the provider catalog for all available services.</p>
             </div>
             <a className={BUTTON} href="/settings/?tab=integrations&integration=mcp">Set up MCP servers</a>

@@ -4,7 +4,7 @@ import { EMPLOYEE_RUNTIME_MESSAGE_MAX_LENGTH, EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_M
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset, CustomAgentRoleTemplateId, EmployeeRuntimeConversationSummary, EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange, EmployeeRuntimeExecution, EmployeeRuntimeMessage, EmployeeRuntimeState, EmployeeRuntimeStreamEvent, EmployeeRuntimeToolActivity } from "@shiba/shared";
 import { runtimeDraftKey, runtimeDrafts } from "../../runtime-drafts";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
-import { employeeRole, type EmployeeRole } from "../../employee-templates";
+import { employeeRole, starterTasks, type EmployeeRole } from "../../employee-templates";
 import { AgentAvatar } from "../AgentAvatar";
 import { MarkdownPreview } from "../TaskDetailSections";
 import { QUIET_BUTTON } from "./BotPanel";
@@ -28,11 +28,14 @@ function plainError(error: string | undefined, fallback: string): string {
   return ROUTE_ERROR_SENTENCES[error] ?? (/^[a-z0-9_]+$/.test(error) ? fallback : error);
 }
 
-const CHAT_STARTERS = [
-  "Explain what this employee can help with",
-  "Draft a plan for my next engineering task",
-  "Summarize what you remember about our work",
-] as const;
+/** Prompts for an empty chat, with one job from the employee's own role when it has one. */
+function chatStarters(role: EmployeeRole | undefined): readonly string[] {
+  return [
+    "Explain what this employee can help with",
+    (role && starterTasks(role)[0]) ?? "Draft a plan for my next task",
+    "Summarize what you remember about our work",
+  ];
+}
 
 async function readSse(response: Response, onEvent: (event: EmployeeRuntimeStreamEvent, eventId?: number) => void): Promise<void> {
   if (!response.body) throw new Error("The runtime stream is unavailable.");
@@ -94,7 +97,7 @@ function StepsFold({ fold, children }: { fold: boolean; children: ReactNode }) {
 }
 
 /** Lightweight provider-independent employee conversation. No sandbox, repository, or coding harness is created here. */
-export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = CHAT_STARTERS, beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
+export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant = "panel", draft: controlledDraft, onDraftChange, onPrepareWork, employeeNames, employee, starters = chatStarters(employee?.role), beforeComposer, foldSteps = false, onSent, onTurnEnd }: {
   agentId: string;
   workspaceId?: string;
   conversationId: string;
@@ -478,14 +481,14 @@ export function BotRuntimeChat({ agentId, workspaceId, conversationId, variant =
             <span className="min-w-0 truncate">
               <span className="font-medium text-(--muted-foreground-1)">Employee conversation</span>
               <span aria-hidden="true"> · </span>
-              <span>No sandbox</span>
+              <span>Chat only</span>
               <span aria-hidden="true"> · </span>
               <span>Approval-gated work</span>
             </span>
             <ChevronDown className="size-3 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
           <p className="max-w-2xl pb-1 pl-4 leading-5">
-            Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not create a repository, sandbox, or coding harness.
+            Lightweight Chat mode uses this employee's identity, instructions, and runtime memory directly. It does not open a repository or start a coding tool.
           </p>
         </details>
         <span className="inline-flex shrink-0 items-center gap-1.5" role="status" aria-label="Runtime status">

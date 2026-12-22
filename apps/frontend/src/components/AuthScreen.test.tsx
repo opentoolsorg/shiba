@@ -40,6 +40,21 @@ describe("AuthScreen", () => {
     return fetcher;
   }
 
+  it("tells the first account to check its email when no session starts", async () => {
+    policies(); signUp.mockResolvedValue({ data: { token: null, user: { emailVerified: false } } });
+    const onSignedIn = vi.fn(); render(<AuthScreen onSignedIn={onSignedIn} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create account" })); fillSignIn();
+    fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]!);
+    expect(await screen.findByText(/^Check your email and open the verification link/)).toBeTruthy();
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it.each([["", "Your email address is confirmed. Sign in to continue.", "status"], ["&error=TOKEN_EXPIRED", "That email link did not work. It can be old or used already. Sign in to get a new one.", "alert"]])("says what the email link did%s", (query, text, role) => {
+    policies(); window.history.replaceState(null, "", `/app/?email_verified=1${query}`);
+    render(<AuthScreen onSignedIn={vi.fn()} />);
+    expect(screen.getByRole(role).textContent).toBe(text);
+  });
+
   it("requests a reset through the mounted route and keeps the email response generic", async () => {
     window.history.replaceState(null, "", "/auth/forgot");
     const fetcher = policies();

@@ -132,7 +132,8 @@ import {
 } from "./conversation-room-realtime";
 import { isDesktopShell, useDesktopStatus } from "./desktop-status";
 import type { EmployeeTemplate } from "./employee-templates";
-import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks } from "./employee-templates";
+import { EMPLOYEE_TEMPLATES, employeeRole, starterTasks } from "./employee-templates";
+import { employeeJob } from "./employee-departments";
 import {
   type DashboardExecutionTargetFields,
   hasComposerInput,
@@ -1904,7 +1905,7 @@ export function App(): React.JSX.Element {
         id: record.id,
         name: record.config.name,
         role:
-          employeeRoleLabel(employeeRole(record.slug, record.config.roleTemplateId)) || "Employee",
+          employeeJob(record) ?? "AI employee",
         emoji: record.config.emoji,
         slug: record.slug,
         config: record.config,
@@ -4537,7 +4538,7 @@ export function App(): React.JSX.Element {
       setNotice(
         error instanceof Error
           ? error.message
-          : "Could not start a thread. Try again from the sidebar.",
+          : "Could not start a chat. Try again from the sidebar.",
       );
     }
   };
@@ -4641,7 +4642,7 @@ export function App(): React.JSX.Element {
       dismissEmployeeOnboarding();
       setMainView("threads");
       setNotice(
-        `Agent created. Start a new thread from its sidebar row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
+        `Agent created. Start a new chat from its row. ${error instanceof Error ? error.message : "Thread creation failed."}`,
       );
       refreshCustomAgents();
     }
@@ -7190,6 +7191,7 @@ export function App(): React.JSX.Element {
                     ? orchestratorName?.trim().toLowerCase()
                     : undefined
                 }
+                memoryAvailable={!teamWorkspaceId || companyBrainAvailable}
                 onNavigate={(view) => {
                   if (view === "memory") setMemoryView("sources");
                   openView(view);
@@ -7822,7 +7824,6 @@ export function App(): React.JSX.Element {
                 void handleNewTask();
               }}
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
-              onNewChannel={() => openView("threads")}
               onOpenBot={(bot, focusComposer) => {
                 if (bot.roomId) setSharedRoomId(bot.roomId);
                 openView("threads");

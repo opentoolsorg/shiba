@@ -86,7 +86,7 @@ An AI employee can also have its own Slack app, or answer one channel of the sha
 
 This step is optional. It gives an agent outside Shiba a mailbox that it can read through MCP.
 
-1. In the checklist, select **Open Inbox Setup**. Then open **Settings** in **Mailbox**.
+1. In the checklist, select **Open Mailbox setup**. Then open **Settings** in **Mailbox**.
 2. Register the address. In **Cloud agent token principal**, enter the name that you will give the token, such as `scout`.
 3. In Cloudflare Email Routing, send that address to your Worker. Registration does not change DNS or routing.
 4. Create a token for the same name. Start with read access only:
@@ -111,7 +111,7 @@ Shiba names the missing setting but never shows its value. Some steps are for th
 | **Connect a model to send messages** | Chat | You, or the host |
 | **Connect ChatGPT or Claude to run tasks** | First-run setup and **Work** | You, or the host |
 | **Connect your Slack workspace** | **Settings** | The host, with [Slack setup](/docs/slack-setup/) |
-| **Needs setup** on a tool | **Tool policy**, in your personal workspace | The host |
+| **Needs setup** on a tool | **What it may do**, in your personal workspace | The host |
 
 For the two model cards, open **Settings → Providers**. Sign in with ChatGPT or Claude if your installation offers it, or add an API key. The host can also add a model connection or set `AI_GATEWAY_TOKEN`. In a team workspace, an owner or admin [connects the company's AI key](/docs/team-workspaces/#chat-with-an-employee) for chat and jobs.
 
@@ -142,7 +142,7 @@ For the two model cards, open **Settings → Providers**. Sign in with ChatGPT o
 
 ## Run one test task
 
-Do this in your personal workspace, because **Turn into task** and **Approvals** work only there.
+Do this in your personal workspace, because **Turn into task** works only there.
 
 Use a small public repository that you own and can delete. Keep **Create pull request** off.
 

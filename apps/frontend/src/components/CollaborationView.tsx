@@ -905,6 +905,7 @@ function ScopedCollaborationView({
     dm: 0,
     room: 0,
   });
+  const [hasChannels, setHasChannels] = useState(false);
   const [savedItems, setSavedItems] = useState<SavedMessageRef[]>([]);
   const [activeRoomId, setActiveRoomId] = useState(initialRoomId ?? "");
   const [detail, setDetail] = useState<RoomDetail | null>(null);
@@ -1306,7 +1307,9 @@ function ScopedCollaborationView({
       for (const kind of ["channel", "dm", "room"] as const) {
         if (read.stopped) break;
         try {
-          const listed = (await loadRoomsForTab<{ rooms: Room[] }>(api, kind)).filter((room) => !room.archivedAt);
+          const all = await loadRoomsForTab<{ rooms: Room[] }>(api, kind);
+          if (kind === "channel" && !read.stopped) setHasChannels(all.length > 0);
+          const listed = all.filter((room) => !room.archivedAt);
           for (const room of listed) {
             const { lastMessageSeq } = room;
             let unreadCount = room.unreadCount ?? 0;
@@ -2376,6 +2379,7 @@ function ScopedCollaborationView({
   };
   const emptyRoomText = !workspaceId || detail?.room.kind === "dm"
     ? canAddPeople ? "Say hello below, or bring in the people and AI employees this work needs." : "Say hello below to start the conversation."
+    : onlyEmployee ? `Ask ${onlyEmployee.label} for something. The answer appears here, and everyone in this chat sees it.`
     : firstEmployee ? `Mention @${firstEmployee.label} and ask for something. The answer appears here, and everyone in this chat sees it.`
       : canAddPeople ? "Add an AI employee, then mention it in a message. It answers here, and everyone in this chat sees the answer."
         : "Say hello below. The owner of this chat can add an AI employee that answers here.";
@@ -2430,6 +2434,7 @@ function ScopedCollaborationView({
         <div className={`flex min-h-0 w-full min-w-0 shrink-0 flex-col border-(--border-1) @3xl/view:w-72 @3xl/view:border-r ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
           <RoomRail
             roomListTab={roomListTab}
+            hasChannels={hasChannels}
             tabUnread={tabUnread}
             rooms={rooms}
             activePresenceCount={onlineCount}
@@ -3428,7 +3433,7 @@ function ScopedCollaborationView({
                 </div>
               )
             ) : (
-              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a group chat or create one for your team." />
+              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a chat, or start one with New chat." />
             )}
         </main>
       </div>

@@ -65,7 +65,7 @@ Choose **Disable** to stop future requests. Choose **Enable** to start them agai
 
 **Disable** does not cancel a request already queued for approval, or a run in progress. A trigger already being evaluated can also add one more request. After you disable an automation:
 
-1. Open **Approvals** and reject the requests that you do not want.
+1. Open **Needs you** and reject the requests that you do not want.
 2. Cancel any run that you want to stop.
 3. Check again for late-arriving approvals.
 

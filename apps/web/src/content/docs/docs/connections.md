@@ -11,18 +11,18 @@ Use this page to let an AI employee work in the apps your team already uses. Sta
 | --- | --- | --- |
 | Model connection | Which AI service does the work. | **Providers** in **Settings** |
 | App connection | Which account Shiba may sign in to, such as a project tracker. | **Apps**. To check or remove an account, open **Apps → Advanced → Accounts and access**. |
-| Employee permissions | Which tools and resources one employee may use. | Personal: **Employees → Tool policy**. Team: the **Review … permissions** button on the shared account. |
+| Employee permissions | Which tools and resources one employee may use. | Personal: **Employees → What it may do**. Team: the **Review … permissions** button on the shared account. |
 
 A connected account gives no employee access. A person gives access to each employee. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
 
-**Tool policy** works only in your personal workspace today. Team workspaces have their own steps below.
+**What it may do** works only in your personal workspace today. Team workspaces have their own steps below.
 
 ## Connect an app in your personal workspace
 
 1. Open **Apps** and find the app.
 2. Read its setup status. A listed app is an option, not a connected account.
 3. Sign in with the account you want the employee to use.
-4. Open **Employees → Tool policy**. Grant the employee the tools and resources it needs.
+4. Open **Employees → What it may do**. Grant the employee the tools and resources it needs.
 5. Give the employee a small task. Check the result before you rely on it.
 
 To see your accounts and their state, open **Settings → Connections**.
@@ -68,7 +68,7 @@ An approval lets Shiba send the action. It does not prove that the app accepted 
 A task pauses when it needs an account that is not connected. The conversation shows a card for that app. Shiba does not start the action.
 
 1. Choose **Connect** on the card and sign in to the app.
-2. Check the employee's access. In your personal workspace, the card links to **Tool policy**.
+2. Check the employee's access. In your personal workspace, the card links to **What it may do**.
 3. Choose **Resume run**.
 
 Nothing runs by itself after you connect. A write asks for your approval again, with the exact action. A result that Shiba already recorded does not run twice.

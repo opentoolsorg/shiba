@@ -262,7 +262,7 @@ describe("Library view", () => {
     fireEvent.click(star);
     expect(star.getAttribute("aria-pressed")).toBe("false");
     expect(localStorage.getItem("shiba.agents.pinned")).toBe("[]");
-    fireEvent.click(sidebar().getByRole("button", { name: "New thread with Atlas" }));
+    fireEvent.click(sidebar().getByRole("button", { name: "New chat with Atlas" }));
     expect(onNewThread).toHaveBeenCalledWith("atlas");
   });
 
@@ -270,7 +270,7 @@ describe("Library view", () => {
     api();
     render(<LibraryView />);
     await screen.findByText("release-notes-v4.md");
-    expect(sidebar().queryByRole("button", { name: /New thread with/ })).toBeNull();
+    expect(sidebar().queryByRole("button", { name: /New chat with/ })).toBeNull();
   });
 
   it("lists files from deleted agents and shows deleted files as metadata only", async () => {

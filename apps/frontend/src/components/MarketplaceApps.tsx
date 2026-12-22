@@ -239,7 +239,7 @@ function AppsPage({ actorId, workspaceId, workspaceName, workspaceRole, onAddCus
                     action={category ? <button type="button" onClick={() => setCategory(null)} className={appButtonClass}>Search all apps</button> : missingHelp(undefined, query)} />
                 ) : category ? (
                   <EmptyState framed title="No apps in this group." action={<button type="button" onClick={() => setCategory(null)} className={appButtonClass}>Show all apps</button>} />
-                ) : yourApps.length === 0 ? <EmptyState framed title="No apps to show yet." /> : null}
+                ) : yourApps.length === 0 ? <EmptyState framed title="No apps to show yet." description="With an app, an AI employee can work in the tools that you use." action={<button type="button" onClick={data.retry} className={appButtonClass}>Try again</button>} /> : null}
               {list.hasMore ? (
                 <div className="flex flex-col items-center gap-2">
                   <button type="button" aria-disabled={data.loadingMore} onClick={() => { void data.loadMore(); }} className={appButtonClass}>{data.loadingMore ? "Loading…" : "Load more apps"}</button>

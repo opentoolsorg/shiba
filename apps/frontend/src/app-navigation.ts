@@ -77,7 +77,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
   { id: "spaces", label: "Spaces", description: "Hosted coworker mini-apps" },
   { id: "jobs", label: "Jobs", description: "Ready-made work: give Shiba a call, get a draft" },
-  { id: "employee-tools", label: "Tool policy", description: "Employee tool grants & approvals" },
+  { id: "employee-tools", label: "What it may do", description: "The tools that each AI employee may use" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
   { id: "library", label: "Library", description: "Files, attachments, deliverables and generated outputs" },
@@ -291,7 +291,6 @@ export function readNavigationView(pathname: string, search: string): AppNavView
 /** Destination labels distinguish a surface from its containing area. */
 export function navigationLabel(view: AppNavView): string {
   const labels: Partial<Record<AppNavView, string>> = {
-    work: "Board & timeline",
     settings: "General",
     team: "Members",
     collaboration: "Group chats",

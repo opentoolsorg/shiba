@@ -968,9 +968,9 @@ describe("employee directory and hire design", () => {
     await screen.findByRole("list", { name: "Saved employees" });
     hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
-    expect(within(stage).getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
-    expect(screen.getAllByText(/available for personal employee profiles only/)).toHaveLength(1);
-    expect(screen.queryByRole("link", { name: /employee tool policy/ })).toBeNull();
+    expect(within(stage).getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
+    expect(screen.getAllByText(/A team cannot change what an employee may do here yet/)).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /what it may do/ })).toBeNull();
   });
 
   it("shows the personal tool-access setup CTA after hiring without granting access", async () => {
@@ -1009,7 +1009,7 @@ describe("employee directory and hire design", () => {
     hire();
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
     expect(within(stage).getByText(/need your approval of the exact task before anything runs/)).toBeTruthy();
-    expect(within(stage).getByRole("link", { name: /Review employee tool policy/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
+    expect(within(stage).getByRole("link", { name: /See what it may do/ }).getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
   });
 
   it("opens the editor's tool policy in a new tab instead of leaving an unsaved edit", async () => {
@@ -1022,7 +1022,7 @@ describe("employee directory and hire design", () => {
     fireEvent.change(name, { target: { value: "Unsaved Auditor" } });
 
     const stage = screen.getByRole("heading", { name: "Set boundaries" }).closest("section") as HTMLElement;
-    const link = within(stage).getByRole("link", { name: /Review employee tool policy/ });
+    const link = within(stage).getByRole("link", { name: /See what it may do/ });
     expect(link).toHaveProperty("target", "_blank");
     expect(link.getAttribute("href")).toBe("/custom-agents/?tab=employee-tools");
     fireEvent.click(link);
@@ -1049,7 +1049,7 @@ describe("employee directory and hire design", () => {
     expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.getByText("Step 3 of 3")).toBeTruthy();
     const review = screen.getByRole("heading", { name: "Review the hire" }).closest("section") as HTMLElement;
-    expect(within(review).getByText("Not named yet · Custom")).toBeTruthy();
+    expect(within(review).getByText("Not named yet · AI employee")).toBeTruthy();
     expect(within(review).getByText("None required")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create employee" }).hasAttribute("disabled")).toBe(true);
 

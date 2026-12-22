@@ -18,7 +18,7 @@ Hosted pages are off by default. The person who hosts Shiba turns them on with `
 
 The file picker takes files, not folders, so every file goes at the top level. To use folders, ask an employee to build the page, or use the [API](#api).
 
-An employee in your personal workspace can also build the page for you. **Tool policy** is not available for team employees yet. Give the employee **Save hosted page previews** in **Tool policy**, then ask for the page. By default, you approve each set of files before Shiba saves it.
+An employee in your personal workspace can also build the page for you. **What it may do** is not available for team employees yet. Give the employee **Save hosted page previews** in **What it may do**, then ask for the page. By default, you approve each set of files before Shiba saves it.
 
 ### File types and limits
 
@@ -150,7 +150,7 @@ Each file is `{ path, content, encoding? }`. Set `encoding` to `utf8` (the defau
 - A data store for each page. Keep data in a JSON file in the page.
 - A custom domain for one page.
 - Visitor numbers for a page.
-- Page requests in **Needs you** or **Approvals**. An owner or admin must open the page to see a request.
+- Page requests in **Needs you**. An owner or admin must open the page to see a request.
 
 ## Related
 

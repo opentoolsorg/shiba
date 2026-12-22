@@ -137,7 +137,7 @@ describe("WorkspaceSettings", () => {
     expect(await screen.findByText("Name saved.")).toBeTruthy();
     expect(saved).toHaveBeenCalledExactlyOnceWith({ name: "Acme Ltd", expectedVersion: 3 });
     expect(onChanged).toHaveBeenCalledOnce();
-    expect(screen.getByRole("heading", { name: "Acme Ltd" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Acme Ltd" })).toBeTruthy();
   });
 
   it("lists the caller's team workspaces from the personal scope", async () => {

@@ -195,7 +195,7 @@ function summarizeEmployeePayload(payload: Record<string, unknown>, tool: string
 function clipPreview(preview: string): string {
   const limit = 1500;
   return preview.length <= limit ? preview
-    : `${preview.slice(0, limit)}… (${preview.length - limit} more characters, full payload in the dashboard under Tool policy)`;
+    : `${preview.slice(0, limit)}… (${preview.length - limit} more characters, full payload in the dashboard under What it may do)`;
 }
 
 /** Post an exact-payload employee-tool approval card into the originating chat thread. */
@@ -211,7 +211,7 @@ export async function notifyEmployeeToolApprovalInChat(
   const slackIds = parseSlackThreadName(threadName);
   const token = env.SLACK_BOT_TOKEN?.trim();
   if (record.accountId || record.action === "gmail_read" || record.action.startsWith("integrations.")) {
-    const text = "A private employee tool call needs approval. The connected account owner can review it in the dashboard under Tool policy.";
+    const text = "A private employee tool call needs approval. The connected account owner can review it in the dashboard under What it may do.";
     const relay = slackIds && token
       ? deliverSlackThreadReply(env, slackIds, `employee-private:${record.approvalId}`, { text })
       : postToChatThread(env, threadName, text);
@@ -300,7 +300,7 @@ export async function decideChatEmployeeToolApproval(
     return { ok: false, error: "This employee approval does not belong to this chat thread." };
   }
   if (row.account_id || row.action === "gmail_read" || row.action.startsWith("integrations.")) {
-    return { ok: false, error: "Only the connected account owner can decide this approval in the dashboard under Tool policy." };
+    return { ok: false, error: "Only the connected account owner can decide this approval in the dashboard under What it may do." };
   }
   if (row.status !== "pending") {
     return { ok: false, error: "This approval is already resolved or expired — nothing to do." };

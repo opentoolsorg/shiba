@@ -67,7 +67,7 @@ The full request must fit in 3,600 characters. If it is too long, shorten the pl
 
 ### In a personal workspace
 
-The approval card shows in the goal. You can also find it in **Approvals**.
+The approval card shows in the goal. You can also find it in **Needs you**.
 
 ### In a team workspace
 

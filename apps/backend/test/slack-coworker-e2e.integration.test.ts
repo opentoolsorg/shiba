@@ -589,7 +589,7 @@ describe("slack coworker end-to-end", () => {
     await notifyEmployeeToolApprovalInChat(instanceEnv, pending);
     const guidance = fixture.calls.filter((call) => call.channel === CHANNEL);
     expect(guidance).toHaveLength(1);
-    expect(guidance[0]!.text).toBe("A private employee tool call needs approval. The connected account owner can review it in the dashboard under Tool policy.");
+    expect(guidance[0]!.text).toBe("A private employee tool call needs approval. The connected account owner can review it in the dashboard under What it may do.");
     expect(guidance[0]!.blocks).toBeUndefined();
     expect(JSON.stringify(guidance[0]!.body)).not.toMatch(/fixture-private-message|eap-/);
 

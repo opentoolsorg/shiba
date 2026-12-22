@@ -37,7 +37,7 @@ function renderPalette(onOpenBot = vi.fn()) {
   render(
     <CommandPalette
       open workspaceId={workspaceId} roomThreadOpen={false} needsYouCount={1} settings={settings}
-      onClose={() => {}} onNewTask={() => {}} onNewChannel={() => {}} onOpenBot={onOpenBot}
+      onClose={() => {}} onNewTask={() => {}} onOpenBot={onOpenBot}
       onOpenChat={() => {}} onOpenTask={() => {}} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
       onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
       onSearchAll={() => {}} onMessageAbout={() => {}}
@@ -84,7 +84,7 @@ describe("CommandPalette", () => {
         extraActions={[{ id: "nav-collaboration", label: "Go to Collaboration", run: () => {} }]}
         onClose={() => {}}
         onNewTask={() => {}}
-        onNewChannel={() => {}}
+       
         onOpenBot={() => {}}
         onOpenChat={() => {}}
         onOpenTask={() => {}}
@@ -167,7 +167,7 @@ describe("CommandPalette", () => {
     render(
       <CommandPalette
         open workspaceId={workspaceId} roomThreadOpen={false} needsYouCount={0} settings={settings}
-        onClose={() => {}} onNewTask={() => {}} onNewChannel={() => {}} onOpenBot={() => {}}
+        onClose={() => {}} onNewTask={() => {}} onOpenBot={() => {}}
         onOpenChat={() => {}} onOpenTask={() => {}} onOpenKnowledge={onOpenKnowledge} onOpenSettings={() => {}} onOpenNeedsYou={() => {}}
         onToggleTheme={() => {}} onOpenShortcuts={() => {}} onInsertAgentMention={() => {}}
         onSearchAll={() => {}} onMessageAbout={() => {}}

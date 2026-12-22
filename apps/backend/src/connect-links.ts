@@ -214,7 +214,7 @@ const RESUME_TEXT: Record<ConnectLinkResumeState, string> = {
   awaiting_approval: "The paused request is queued again and is waiting for approval before it runs.",
   completed: "The paused request continued.",
   unknown: "The paused request may have gone through. Check the app before you ask for it again.",
-  needs_grant: "The employee is not allowed to use this account yet. Update its app access in Tool policy, then ask again here.",
+  needs_grant: "The employee is not allowed to use this account yet. Update its app access under What it may do, then ask again here.",
   not_pending: "The paused request was already handled.",
   failed: "The paused request could not continue. Ask again here to start over.",
 };

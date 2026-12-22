@@ -187,7 +187,7 @@ export function ChatsPanel({
       {scope === "personal" ? (
         <PanelGroup
           label="Recents"
-          emptyText={normalizedQuery ? "No chats match your search" : loading ? "Loading threads…" : "No personal chats yet"}
+          emptyText={normalizedQuery ? "No chats match your search" : loading ? "Loading chats…" : "No personal chats yet"}
           action={
             onNewChat ? (
               <PanelIconButton label="New chat" onClick={onNewChat}>

@@ -36,6 +36,7 @@ interface SavedRef {
 
 export function RoomRail({
   roomListTab,
+  hasChannels = true,
   tabUnread,
   rooms,
   savedItems,
@@ -53,6 +54,8 @@ export function RoomRail({
   onSelectRoom,
 }: {
   roomListTab: RoomListTab;
+  /** False hides the Channels tab: nobody can make a channel here, so the tab shows only when one exists. */
+  hasChannels?: boolean;
   tabUnread: Record<CollabRoomKind, number>;
   rooms: RailRoom[];
   savedItems: SavedRef[];
@@ -107,7 +110,7 @@ export function RoomRail({
                 ) : null}
               </span>
               <span className="block truncate text-[12px] leading-4 text-(--muted-foreground-2)">
-                {room.visibility} · {room.memberCount ?? 0} members
+                {room.visibility === "private" ? "Private" : "Shared"} · {room.memberCount ?? 0} {room.memberCount === 1 ? "member" : "members"}
               </span>
             </span>
           </button>
@@ -138,7 +141,7 @@ export function RoomRail({
               { id: "room" as const, label: SECTION_LABELS.room },
               { id: "saved" as const, label: "Saved" },
             ] as const
-          ).map((tab) => {
+          ).filter((tab) => tab.id !== "channel" || hasChannels || roomListTab === "channel").map((tab) => {
             const unread = tab.id === "saved" ? 0 : tabUnread[tab.id] ?? 0;
             return (
               <SegmentedControlItem
@@ -167,7 +170,7 @@ export function RoomRail({
             className={`ml-auto inline-flex min-h-9 shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-(--text-link) hover:bg-(--primary-soft) touch:min-h-11 ${FOCUS}`}
           >
             {formOpen ? <X aria-hidden="true" className="size-3.5" /> : <Plus aria-hidden="true" className="size-3.5" />}
-            {formOpen ? "Cancel" : "New group chat"}
+            {formOpen ? "Cancel" : "New chat"}
           </button>
         ) : null}
       </div>
@@ -227,7 +230,7 @@ export function RoomRail({
         <ul aria-label={SECTION_LABELS[roomListTab]} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {visibleRooms.map((room) => renderRoom(room, false))}
           {visibleRooms.length === 0 ? (
-            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">Create a group chat, then choose who can join.</li>
+            <li className="px-2 py-4 text-xs text-(--muted-foreground-2)">{roomListTab === "dm" ? "To message one person, open a chat and find them under People." : "Talk with people and AI employees here. Start with New chat, then choose who can join."}</li>
           ) : null}
         </ul>
         {archivedRooms.length > 0 ? (

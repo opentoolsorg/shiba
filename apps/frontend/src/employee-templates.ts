@@ -10,7 +10,7 @@ export function employeeRole(slug?: string, roleTemplateId?: CustomAgentRoleTemp
 }
 
 export function employeeRoleLabel(role: EmployeeRole): string {
-  return EMPLOYEE_TEMPLATES.find((template) => template.id === role)?.label ?? "Custom";
+  return EMPLOYEE_TEMPLATES.find((template) => template.id === role)?.label ?? "AI employee";
 }
 
 export interface EmployeeTemplate {

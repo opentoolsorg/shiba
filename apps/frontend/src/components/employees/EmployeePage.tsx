@@ -198,7 +198,7 @@ function EmployeePageBody({
       {archived && !(onRemoved && canManage) ? null : <Menu>
         <MenuTrigger aria-label={`More actions for ${config.name}`} disabled={busy !== null} className={ICON}><MoreHorizontal className="size-4" aria-hidden="true" /></MenuTrigger>
         <MenuContent align="end" className="w-52">
-          {onStartRoom && !archived ? <MenuItem value="room" disabled={!canChat} onSelect={() => void run("room", () => onStartRoom(employee), "Could not start a conversation.")}>Start a group chat</MenuItem> : null}
+          {onStartRoom && !archived ? <MenuItem value="room" disabled={!canChat} onSelect={() => void run("room", () => onStartRoom(employee), "Could not start a conversation.")}>New chat</MenuItem> : null}
           {onEdit && !archived ? <MenuItem value="edit" disabled={!editable} onSelect={() => onEdit(employee)}>Edit profile</MenuItem> : null}
           {onChanged && !archived ? <MenuItem value="avatar" disabled={!editable} onSelect={() => setAvatarOpen(true)}>Edit avatar</MenuItem> : null}
           {onRemoved ? <>

@@ -375,7 +375,7 @@ describe("bot profile tabs", () => {
     expect(screen.getByText("mini")).toBeTruthy();
     expect(screen.getByText("Offline")).toBeTruthy();
     expect(screen.getByText("air")).toBeTruthy();
-    expect(screen.getByText("Can't run this harness")).toBeTruthy();
+    expect(screen.getByText("Can't run this coding tool")).toBeTruthy();
     expect(screen.getByText("e2b")).toBeTruthy();
     expect(screen.getByText(/No paired computer can start this employee right now/)).toBeTruthy();
     rerender(<AgentDetailsPanel agent={libraryAgent} onClose={vi.fn()} onEdit={vi.fn()} runtime={{ ...runtime, error: "Local execution is not enabled on this deployment." }} />);
@@ -552,7 +552,7 @@ describe("bot panel workflows", () => {
     expect(screen.getAllByText("Off").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Not granted").length).toBeGreaterThan(0);
     expect(within(screen.getByRole("list", { name: "Employee tools" })).queryByRole("switch")).toBeNull();
-    expect(screen.getByRole("button", { name: /Employee tool policy/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Open What it may do/ })).toBeTruthy();
   });
 
   it("drops the previous bot's library, instructions and runs when the panel moves to another bot", async () => {
@@ -588,7 +588,7 @@ describe("threadless bot page", () => {
     render(<BotThreadlessState name="Engineering bot" onStart={onStart} />);
     expect(screen.getByRole("heading", { name: "What should Engineering bot work on?" })).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Start a thread with Engineering bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start a chat with Engineering bot" }));
     expect(onStart).toHaveBeenCalledOnce();
   });
 

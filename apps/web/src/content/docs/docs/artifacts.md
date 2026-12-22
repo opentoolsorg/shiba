@@ -5,7 +5,7 @@ description: Ask an AI employee for the files you need, check what Shiba saved, 
 
 An AI employee can give you files, such as a launch brief, a research note, a checklist or a spreadsheet. Use this page to ask for files, check them and request changes.
 
-Tasks, **Work target** and **Approvals** are in your personal workspace. In a team, [ask for files from a room](/docs/collaboration/#ask-an-employee-for-work).
+Tasks and **Work target** are in your personal workspace. In a team, [ask for files from a room](/docs/collaboration/#ask-an-employee-for-work).
 
 Use an **Artifact workspace** when the files do not belong in a GitHub repository. To make an image, video or document from a Chat message, see [Create images, videos and documents](/docs/media-generation/).
 
@@ -70,7 +70,7 @@ Saving a review records your decision. It does not start another run. Approving 
 ### Start the revision
 
 1. Select **Create revision approval**. This button shows after you save a **Request revision** decision.
-2. Open **Approvals** and read the request. It names the file version and your saved note.
+2. Open **Needs you** and read the request. It names the file version and your saved note.
 3. Approve it to start the work.
 
 If someone changed the review in another tab, Shiba shows the saved review and keeps your draft. Read it before you save again.

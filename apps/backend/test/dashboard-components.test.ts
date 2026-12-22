@@ -96,7 +96,7 @@ describe("dashboard components SSR (T14 sweep)", () => {
     expect(html).toContain("Apps and MCP servers");
     expect(html).not.toContain("Mark as Completed");
     expect(html).toContain("Operator &amp; Self-Hosting Setup");
-    expect(html).toContain("Open Inbox Setup");
+    expect(html).toContain("Open Mailbox setup");
     expect(html).not.toContain("Mark all done");
     expect(html).not.toContain("All systems configured!");
   });
@@ -187,8 +187,8 @@ describe("dashboard components SSR (T14 sweep)", () => {
         onOpenShortcuts: () => {},
       })
     );
-    expect(html).toContain("New thread");
-    expect(html).toContain("Threads");
+    // The same short list as the computer menu: conversations are on their own page.
+    expect(html).not.toContain("New thread");
     // The drawer lists every area that opens for a person, in menu order.
     const areaLabels = ["Needs you", "Chats", "Work", "Apps", "Employees", "Files", "Skills", "Memory", "Automations", "Settings"];
     // Area buttons are named by their visible label (no aria-label), so the pending count joins the name.

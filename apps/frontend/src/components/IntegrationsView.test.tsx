@@ -287,8 +287,8 @@ describe("IntegrationsView native catalog", () => {
     vi.stubGlobal("fetch", vi.fn(async (input) => String(input) === "/api/skills/library" ? Response.json({ ok: true, skills: [{ slug: "review", name: "Review evidence", summary: "Check evidence carefully", installed: false }] }) : Response.json({})));
     const onNavigate = vi.fn();
     render(<IntegrationsView initialPart="marketplace" actorId={META_ACTOR} workspaceId={META_WORKSPACE} workspaceRole="owner" onNavigate={onNavigate} />);
-    expect((await screen.findAllByRole("heading", { name: "Capability marketplace" })).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, connectors and memory/)).toBeTruthy();
+    expect((await screen.findAllByRole("heading", { name: "Full catalog" })).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Workspace discovery for employees, skills, MCP servers, apps and memory/)).toBeTruthy();
     fireEvent.click((await screen.findAllByText("Employees directory"))[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Open capability" }));
     expect(onNavigate).toHaveBeenCalledWith("custom-agents");
@@ -340,11 +340,11 @@ describe("IntegrationsView native catalog", () => {
     expect(screen.getByRole("heading", { name: "Discover and set up" })).toBeTruthy();
   });
 
-  it("focuses discovery rather than account filtering from Search connectors", async () => {
+  it("focuses discovery rather than account filtering from Search apps", async () => {
     stubIntegrationsFetch();
     render(<IntegrationsView initialPart="connectors" />);
     await screen.findByLabelText("Search integrations");
-    fireEvent.click(screen.getByRole("button", { name: "Search connectors" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search apps" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Search integrations"));
   });
   it("opens private Meta reads only on request and clears setup on workspace change", async () => {
@@ -559,7 +559,7 @@ describe("IntegrationsView capability catalog", () => {
   it("switches between Skills, MCP servers, and Connectors tabs", async () => {
     stubIntegrationsFetch();
     render(<IntegrationsView initialPart="connectors" />);
-    expect(await screen.findByRole("tab", { name: "Connectors" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Accounts and access" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Skills" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "MCP servers" })).toBeTruthy();
 
@@ -576,18 +576,18 @@ describe("IntegrationsView capability catalog", () => {
     expect(await screen.findByRole("heading", { name: "Custom MCP servers" })).toBeTruthy();
 
     // Switch back to Connectors tab
-    fireEvent.click(screen.getByRole("tab", { name: "Connectors" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Accounts and access" }));
     expect(await screen.findByRole("heading", { name: "Configured connections" })).toBeTruthy();
   });
 
-  it("renders breadcrumbs and Search connectors header action", async () => {
+  it("renders breadcrumbs and Search apps header action", async () => {
     stubIntegrationsFetch();
     render(<IntegrationsView initialPart="connectors" scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
     expect(nav.textContent).toContain("Apps");
-    expect(nav.textContent).toContain("Connectors");
-    expect(screen.getByRole("button", { name: /Search connectors/i })).toBeTruthy();
+    expect(nav.textContent).toContain("Accounts and access");
+    expect(screen.getByRole("button", { name: /Search apps/i })).toBeTruthy();
   });
 
   it("links template marketplace cards into the working Agents catalog", async () => {

@@ -21,7 +21,7 @@ export function EmployeeMcpAssignments({ employeeId, policy, onOpenToolPolicy }:
   return <section aria-labelledby={`mcp-assignments-${employeeId}`} className="flex flex-col gap-3">
     <div>
       <h3 id={`mcp-assignments-${employeeId}`} className="text-sm font-semibold text-(--fg)">MCP tools</h3>
-      <p className={`mt-1 text-xs ${MUTED}`}>Reviewed external tools granted to this employee, each bound to exact resource values. Revoke a grant in Tool policy. A connected server is not a permission: only a grant listed here can be used.</p>
+      <p className={`mt-1 text-xs ${MUTED}`}>Reviewed external tools granted to this employee, each bound to exact resource values. Revoke a grant under What it may do. A connected server is not a permission: only a grant listed here can be used.</p>
     </div>
     {assignments.length === 0
       ? <p className={`text-xs ${MUTED}`}>No MCP tools are granted to this employee.</p>

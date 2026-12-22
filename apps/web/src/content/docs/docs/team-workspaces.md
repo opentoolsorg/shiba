@@ -7,7 +7,7 @@ A team workspace holds the people, AI employees and shared work of one team. Use
 
 Joining a workspace gives a person membership only. Rooms, app accounts, computers and approvals each have their own access.
 
-Some features work only in your personal workspace today: **Turn into task**, **Approvals**, **Tool policy**, automations, notification settings and personal memory. In a team, use employee chat, [Jobs](/docs/jobs/), group chats and work requests from a room.
+Some features work only in your personal workspace today: **Turn into task**, **What it may do**, automations, notification settings and personal memory. In a team, use employee chat, [Jobs](/docs/jobs/), group chats and work requests from a room.
 
 ## Choose the right workspace
 
@@ -67,7 +67,7 @@ Members can chat with every employee by default, but they cannot edit one. An ow
 2. Under **AI for this workspace**, they save a key from the company's AI provider.
 3. Any member opens an employee and chooses **Chat**.
 
-Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **Start a group chat**. An employee answers there when you [mention it](/docs/collaboration/#ask-an-employee-a-question).
+Only you can see this chat. Other members, owners included, have their own chat with the same employee. To talk with an employee and other people, choose **New chat**. An employee answers there when you [mention it](/docs/collaboration/#ask-an-employee-a-question).
 
 The company's AI key pays for every reply. Shiba never uses its own model or your personal key for a team. Each reply counts toward the workspace's daily limit, also when one employee asks another. A message that the AI provider refuses because of the key or the credit does not count. The count restarts at midnight UTC.
 
@@ -129,7 +129,7 @@ If the rule is turned off, items that are already shared stay shared. Sharing ne
 
 An employee can hand one question to another employee in the same workspace. The other employee answers in its own conversation. It gets only the tools that the first employee already has, never more. This never starts a repository task, a sandbox or a publication.
 
-This is on by default. You can change it for an employee in your personal workspace. Open **Employees → Tool policy**, choose the employee and find **Ask other employees**:
+This is on by default. You can change it for an employee in your personal workspace. Open **Employees → What it may do**, choose the employee and find **Ask other employees**:
 
 | Level | What happens |
 | --- | --- |
@@ -137,7 +137,7 @@ This is on by default. You can change it for an employee in your personal worksp
 | **Ask** | You approve the exact colleague, task and context each time. |
 | **Off** | The employee cannot ask other employees. |
 
-**Tool policy** is not available for team employees, so the app cannot change this level for them. A team employee can only ask employees that you may chat with.
+**What it may do** is not available for team employees, so the app cannot change this level for them. A team employee can only ask employees that you may chat with.
 
 In a team room, an employee cannot ask another employee. A person sends each handoff there.
 

@@ -23,7 +23,7 @@ const PAIRED_STATE_LABEL: Record<BotPairedComputer["state"], string> = {
   ready: "Ready",
   busy: "In use",
   offline: "Offline",
-  incompatible: "Can't run this harness",
+  incompatible: "Can't run this coding tool",
 };
 
 export interface BotRunRow {
@@ -86,7 +86,7 @@ export function BotComputerTab({
         </p>
         <dl className="divide-y divide-(--border-1) rounded-md border border-(--border-1) bg-(--card) px-3">
           <div className="flex items-center justify-between gap-3 py-2">
-            <dt className="text-xs text-(--muted-foreground-2)">Harness</dt>
+            <dt className="text-xs text-(--muted-foreground-2)">Coding tool</dt>
             <dd className="min-w-0 truncate font-mono text-xs">{runtime?.harness || configuredHarness || "Workspace default"}</dd>
           </div>
           <div className="flex items-center justify-between gap-3 py-2">
@@ -130,7 +130,7 @@ export function BotComputerTab({
         {runtime && !runtime.loading && !runtime.error && paired.length > 0 && !runtime.localAvailable ? (
           <p className="text-[12px] leading-relaxed text-(--muted-foreground-2)">
             {paired.every((computer) => computer.state === "incompatible")
-              ? `Local execution cannot run ${runtime.harness || "this harness"} on a paired computer. Change the harness, or start the employee in the cloud sandbox.`
+              ? `Local execution cannot run ${runtime.harness || "this coding tool"} on a paired computer. Change the coding tool, or start the employee in the cloud sandbox.`
               : "No paired computer can start this employee right now. Free one up in Settings → Computers, or start it in the cloud sandbox."}
           </p>
         ) : null}
@@ -188,7 +188,7 @@ export function BotComputerTab({
         {waiting > 0 ? (
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--muted-foreground-2)">
             <span>{waiting} task{waiting === 1 ? "" : "s"} waiting for approval.</span>
-            {onOpenApprovals ? <button type="button" onClick={onOpenApprovals} className="text-(--text-link) underline">Open approvals</button> : null}
+            {onOpenApprovals ? <button type="button" onClick={onOpenApprovals} className="text-(--text-link) underline">Open Needs you</button> : null}
           </div>
         ) : null}
       </section>

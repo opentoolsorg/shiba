@@ -7,23 +7,22 @@ Use Settings to manage your account and your workspace, and to check how Shiba i
 
 In a browser, you can also press `Alt+Shift+7` on Windows and Linux, or `Control+7` on a Mac.
 
-The search box at the top of the list finds a setting by name. In the menu, Members, Providers, Remote Access and Analytics are under **Settings**. A team does not see Analytics.
+The list has seven links: **General**, **Members**, **AI and spending**, **Slack and Teams**, **Account**, **Notifications** and **Appearance**. The other pages are behind **Advanced** at the end of the list. The search box at the top of the list finds a setting by name.
 
 Some pages only show a status. The person who runs Shiba changes those values where Shiba is hosted. A setting never approves an action or gives an employee more access.
 
 ## Which pages work in a team workspace
 
-In a team workspace, only these pages work: **Overview**, the pages under [Workspace](#workspace), and **Team**. For every other page, switch to your personal workspace in the workspace switcher.
+In a team workspace, **Advanced** lists only the pages that work there. If a page asks for your personal workspace, change to it in the workspace switcher.
 
 ## Settings
 
 | Page | What you can do |
 | --- | --- |
-| **Overview** | Open the main settings areas from one page. |
 | **Repositories** | Save repositories that the task composer suggests. This list stays in your browser and does not connect GitHub. |
 | **Environments** | Read-only. See whether the model gateway, sign-in, Slack, automations and mailbox are set up. |
-| **Slack** | Read-only. See whether Slack credentials, approvers and repository routing are set up. |
-| **Slack import** | Copy the history of one Slack channel into a room. Slack must be set up first. |
+| **Slack and Teams** | Read-only. See whether Slack credentials, approvers and repository routing are set up. |
+| **Slack import**, in **Slack and Teams** | Copy the history of one Slack channel into a room. Slack must be set up first. |
 | **Models** | Choose the model for each kind of work. The page also shows the values that the installation sets. |
 | **Sandbox** | Choose the default sandbox provider, which is the service that runs approved work. A choice on the task or the employee comes first, then this page, then the installation. |
 
@@ -33,12 +32,12 @@ These pages use the workspace that you selected in the workspace switcher.
 
 | Page | What you can do |
 | --- | --- |
-| **Workspace** | See your role and your team workspaces. Set the [behaviour and brand](/docs/workspace-behaviour/) as an owner or admin. Turn on the **Company brain** as an owner or admin. This card shows only when the person who runs Shiba has turned the feature on. [Export or wipe your own memory](/docs/context-and-memory/#export-or-wipe-your-memory). |
-| **Members** | Read-only. See the members and roles of a team workspace. Only owners and admins see pending invitations. |
+| **General** | See your role and your team workspaces. Set the [behaviour and brand](/docs/workspace-behaviour/) as an owner or admin. Turn on the **Company brain** as an owner or admin. This card shows only when the person who runs Shiba has turned the feature on. [Export or wipe your own memory](/docs/context-and-memory/#export-or-wipe-your-memory). |
+| **Members** | Manage the team workspace, its members, invitations and roles. Only owners and admins see pending invitations. |
 | **Connections** | Read-only. See your app accounts, or the accounts shared with the team, and their state. |
-| **Billing** | Read-only. See the credit balance, the spend and the top-ups. |
-| **Usage** | Read-only. See the spend by person, employee, thread, automation and model. Your personal workspace also shows your spending limits, and the runs, tokens and cost of recent days. |
-| **Integrations** | Read-only. See whether app connections and GitHub publishing are set up. |
+| **Billing**, in **AI and spending** | Read-only. See the credit balance, the spend and the top-ups. |
+| **Usage**, in **AI and spending** | Read-only. See the spend by person, employee, thread, automation and model. Your personal workspace also shows your spending limits, and the runs, tokens and cost of recent days. |
+| **App service** | Read-only. See whether app connections and GitHub publishing are set up. |
 
 To add credits or change a spending limit, see [Costs](/docs/costs/).
 
@@ -68,7 +67,6 @@ To add credits or change a spending limit, see [Costs](/docs/costs/).
 
 | Page | What you can do |
 | --- | --- |
-| **Team** | Manage the team workspace, its members, invitations and roles. |
 | **Workspace facts** and **Admin** | For the person who runs Shiba. The owner of a workspace cannot open them with that role alone. |
 | **Groups**, **Sharing** and **Archived** | Not ready yet. You cannot use these pages in any workspace. |
 
