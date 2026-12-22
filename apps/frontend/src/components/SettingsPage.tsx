@@ -41,7 +41,14 @@ import {
   type Scope,
 } from "./ui/ContextPanel";
 import { lazyView } from "../lazy-view";
-import { SETTINGS_SECTION_LABELS, type SettingsSectionId } from "./settings-section-labels";
+import {
+  canonicalSection,
+  isSettingsPageSectionId,
+  SCOPED_PAGE_SECTIONS,
+  SETTINGS_SECTION_LABELS,
+  type SettingsPageSectionId,
+  type SettingsSectionId,
+} from "./settings-section-labels";
 import type { TeamWorkspaceViewProps } from "./TeamWorkspaceView";
 import { ViewHeader } from "./ui/ViewChrome";
 
@@ -64,8 +71,6 @@ const IntegrationsSettings = lazyView(() => import("./settings/IntegrationsSetti
 const MembersSettings = lazyView(() => import("./settings/MembersSettings").then((m) => ({ default: m.MembersSettings })));
 const UsageSettings = lazyView(() => import("./settings/UsageSettings").then((m) => ({ default: m.UsageSettings })));
 const WorkspaceSettings = lazyView(() => import("./settings/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })));
-
-export type SettingsPageSectionId = SettingsSectionId | "overview" | "workspace" | "members" | "connections" | "billing" | "usage" | "integrations" | "team" | "remote" | "groups" | "sharing" | "archived" | "admin";
 
 export interface SettingsNavGroup {
   heading: string;
@@ -333,58 +338,6 @@ export interface SettingsPageProps extends Partial<TeamWorkspaceViewProps> {
   providersBlocked?: boolean;
   className?: string;
 }
-
-const SETTINGS_PAGE_SECTION_IDS: readonly SettingsPageSectionId[] = [
-  "overview",
-  "workspace",
-  "members",
-  "connections",
-  "billing",
-  "usage",
-  "integrations",
-  "providers",
-  "account",
-  "api-keys",
-  "webhooks",
-  "appearance",
-  "connected-apps",
-  "team",
-  "remote",
-  "groups",
-  "sharing",
-  "archived",
-  "admin",
-  "workspace-facts",
-  "models",
-  "sandbox",
-  "repositories",
-  "environments",
-  "slack",
-  "slack-import",
-  "automations",
-  "mailbox",
-  "notifications",
-  "deployment",
-];
-
-/** Experimental flags now live in Deployment; the retired id keeps resolving for old deep links. */
-const canonicalSection = (id: string): string => (id === "experimental" ? "deployment" : id);
-
-function isSettingsPageSectionId(id: string): id is SettingsPageSectionId {
-  return (SETTINGS_PAGE_SECTION_IDS as readonly string[]).includes(id);
-}
-
-/** Returns `id` when it names a known settings section, otherwise "account". */
-export function normalizeSettingsSection(id: string | null | undefined): string {
-  const section = id ? canonicalSection(id) : id;
-  return section && isSettingsPageSectionId(section) ? section : "account";
-}
-
-/** Pages that read their own scope (personal or the selected team) and never need the personal-workspace notice. */
-const SCOPED_PAGE_SECTIONS: readonly string[] = ["workspace", "members", "connections", "billing", "usage", "integrations"];
-
-/** Sections that apply inside a selected team workspace; any other section lands on Team there. */
-export const isTeamScopeSection = (section: string): boolean => section === "team" || SCOPED_PAGE_SECTIONS.includes(section);
 
 function getSectionLabel(id: string): string {
   if (id === "overview") return "Overview";

@@ -12,3 +12,7 @@ export const composerIconButtonClass = "inline-flex size-9 shrink-0 items-center
 
 /** Round submit control at the end of a composer. */
 export const composerSendButtonClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition hover:bg-(--button-primary-hover) active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";
+
+/** Borderless control inside employee panels and chat cards. */
+export const QUIET_BUTTON =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-(--muted-foreground-2) hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)";

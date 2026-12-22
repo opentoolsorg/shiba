@@ -47,7 +47,6 @@ import { AgentChatEmptyState } from "./components/AgentChatEmptyState";
 import { AgentChatHeader } from "./components/AgentChatHeader";
 import { AgentComposerShell } from "./components/AgentComposerShell";
 import {
-  AgentDetailsPanel,
   BotThreadlessState,
   createEmployeeAgent,
   EmployeeOnboarding,
@@ -55,7 +54,7 @@ import {
   ONBOARDING_DISMISSED_KEY,
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
-import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { AppNavRail, type AppNavView, RailCustomizeDialog } from "./components/AppNavRail";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AccessRequestsCard } from "./components/AccessRequestsCard";
 import { TeamStartCard } from "./components/TeamStartCard";
@@ -78,24 +77,19 @@ import type { CustomAgentWire } from "./components/CustomAgentsView";
 import { useCustomAgentOptions } from "./custom-agent-options";
 import { EmployeeLinkStatus } from "./components/EmployeeLinkStatus";
 import { EmptyPersonalWorkspaceNotice } from "./components/employees/EmptyPersonalWorkspaceNotice";
-import { ExtensionsPanel } from "./components/ExtensionsPanel";
-import { FilesPanel } from "./components/FilesPanel";
 import type {
   FirstRunProgressSnapshot,
   FirstRunStepId,
 } from "./components/FirstRunWizard";
-import { InsightsPanel } from "./components/InsightsPanel";
-import { type MailboxCounts, MailboxPanel, type MailboxPanelItem } from "./components/MailboxPanel";
-import { type MemoryCounts, MemoryPanel } from "./components/MemoryPanel";
-import { FirstRunSetup, FirstRunThreadGuide, InviteTeamCard } from "./components/FirstRunFlow";
+import type { MailboxCounts, MailboxPanelItem } from "./components/MailboxPanel";
+import type { MemoryCounts } from "./components/MemoryPanel";
 import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
-import { isTeamScopeSection, normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
 import { ShibaFigure } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
-import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
-import { TaskHistory, type TaskHistoryItem } from "./components/TaskHistory";
+import { isTeamScopeSection, normalizeSettingsSection, SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
+import type { TaskHistoryItem } from "./components/TaskHistory";
 import { useTheme } from "./components/ThemeProvider";
 import { ThreadTitleEditor } from "./components/ThreadTitleEditor";
 import { Tooltip } from "./components/Tooltip";
@@ -225,6 +219,7 @@ import { parseWorkSearch, updateWorkSearch, type WorkSearchState } from "./work-
 
 // Heavy views nobody opens first: kept out of the main chunk.
 const BotRuntimeChat = lazyView(() => import("./components/bot/BotRuntimeChat").then((m) => ({ default: m.BotRuntimeChat })));
+const AgentDetailsPanel = lazyView(() => import("./components/AgentDetailsPanel").then((m) => ({ default: m.AgentDetailsPanel })));
 const ConnectModelDialog = lazyView(() => import("./components/ConnectModelDialog").then((m) => ({ default: m.ConnectModelDialog })), { quiet: true });
 const PullRequestCard = lazyView(() => import("./components/PullRequestCard").then((m) => ({ default: m.PullRequestCard })), { quiet: true });
 const ReviewFindings = lazyView(() => import("./components/ReviewFindings").then((m) => ({ default: m.ReviewFindings })), { quiet: true });
@@ -275,6 +270,17 @@ const InboxTab = lazyView(() => import("./components/InboxTab").then((m) => ({ d
 const RepeatRoutineDialog = lazyView(() => import("./components/RoutinesView").then((m) => ({ default: m.RepeatRoutineDialog })));
 const TeamOnboardingDraft = lazyView(() => import("./components/TeamOnboardingDraft").then((m) => ({ default: m.TeamOnboardingDraft })));
 const CollaborationView = lazyView(() => import("./components/CollaborationView").then((m) => ({ default: m.CollaborationView })));
+const SettingsPage = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SettingsPanel = lazyView(() => import("./components/SettingsPage").then((m) => ({ default: m.SettingsPanel })));
+const ExtensionsPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.ExtensionsPanel })));
+const FilesPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.FilesPanel })));
+const InsightsPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.InsightsPanel })));
+const MailboxPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.MailboxPanel })));
+const MemoryPanel = lazyView(() => import("./components/area-panels").then((m) => ({ default: m.MemoryPanel })));
+const FirstRunSetup = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.FirstRunSetup })));
+const FirstRunThreadGuide = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.FirstRunThreadGuide })), { quiet: true });
+const InviteTeamCard = lazyView(() => import("./components/FirstRunFlow").then((m) => ({ default: m.InviteTeamCard })), { quiet: true });
+const TaskHistory = lazyView(() => import("./components/TaskHistory").then((m) => ({ default: m.TaskHistory })), { quiet: true });
 
 type Preloadable = { preload: () => Promise<unknown>; isLoaded: () => boolean };
 
@@ -294,29 +300,46 @@ const THREAD_CODE = [BotRuntimeChat, StepTimeline, TaskComposer];
 
 /** The code behind each view a URL can open, so it loads beside the session check. */
 const VIEW_CODE: Partial<Record<AppNavView, readonly Preloadable[]>> = {
-  threads: THREAD_CODE,
+  // A new account starts with the setup screen.
+  threads: [...THREAD_CODE, FirstRunSetup],
   "custom-agents": [CustomAgentsView],
   work: [WorkView],
   home: [DashboardView],
-  dashboard: [DashboardView],
+  dashboard: [DashboardView, InsightsPanel],
   tasks: [TasksHomeView],
   team: [TeamWorkspaceView],
-  inbox: [InboxTab],
+  inbox: [InboxTab, MailboxPanel],
   operations: [OperationalInboxView],
   collaboration: [CollaborationView],
-  approvals: [ApprovalsView],
+  approvals: [ApprovalsView, InsightsPanel],
+  analytics: [AnalyticsView, InsightsPanel],
+  activity: [ActivityView, InsightsPanel],
+  diff: [DiffView, InsightsPanel],
   automations: [AutomationsView],
   jobs: [JobsView],
-  files: [FilesView],
-  notes: [NotesEditor],
+  files: [FilesView, FilesPanel],
+  notes: [NotesEditor, FilesPanel],
+  pages: [PagesView, FilesPanel],
+  projects: [ProjectsView, FilesPanel],
+  outputs: [OutputsView, FilesPanel],
+  memory: [MemoryTab, MemoryPanel],
+  integrations: [IntegrationsView, ExtensionsPanel],
+  skills: [SkillsView, ExtensionsPanel],
+  agents: [AgentsView, ExtensionsPanel],
+  spaces: [SpacesView, ExtensionsPanel],
+  settings: [SettingsPage, SettingsPanel],
+  providers: [ProvidersView, SettingsPanel],
+  remote: [RemoteAccessView, SettingsPanel],
   library: [LibraryView],
 };
 
 /** Loads the pieces that people reach from any first view. */
 export function preloadAppViews(): Promise<void> {
   return preloadViews([
-    BotRuntimeChat, ConnectModelDialog, CustomAgentsView, PullRequestCard, ReviewFindings, RunProgressCard,
-    StepTimeline, TaskComposer, TaskConversationCard, UiBlockQuestions, WorkView,
+    AgentDetailsPanel, BotRuntimeChat, ConnectModelDialog, CustomAgentsView, ExtensionsPanel, FilesPanel,
+    FirstRunSetup, FirstRunThreadGuide, InsightsPanel, InviteTeamCard, MailboxPanel, MemoryPanel, PullRequestCard,
+    RailCustomizeDialog, ReviewFindings, RunProgressCard, SettingsPage, SettingsPanel, StepTimeline, TaskComposer,
+    TaskConversationCard, TaskHistory, UiBlockQuestions, WorkView,
   ]);
 }
 

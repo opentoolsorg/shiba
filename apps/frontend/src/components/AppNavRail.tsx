@@ -27,9 +27,9 @@ import { ShibaMark } from "./ShibaMark";
 import { WorkspaceMenuList } from "./WorkspaceSwitcher";
 import { Dialog, DialogContent } from "./ui/Dialog";
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from "./ui/Menu";
-import { RailCustomizeDialog, useRailLayout } from "./RailCustomizeDialog";
 import { ListboxOption, ListboxRoot } from "./ui/Listbox";
-import { pinRailArea, railPlacement } from "../rail-layout";
+import { lazyView } from "../lazy-view";
+import { pinRailArea, railPlacement, useRailLayout } from "../rail-layout";
 import {
   APP_AREAS,
   areaForView,
@@ -39,6 +39,9 @@ import {
   type AppNavView,
 } from "../app-navigation";
 export { type AppNavView } from "../app-navigation";
+
+export const RailCustomizeDialog = lazyView(() => import("./RailCustomizeDialog").then((m) => ({ default: m.RailCustomizeDialog })), { quiet: true });
+
 export interface AppNavRailProps {
   activeView: AppNavView;
   onNavigate: (view: AppNavView) => void;
@@ -176,6 +179,8 @@ export function AppNavRail({
   // The viewer's own rail order; areas not on the rail live in More.
   const [railLayout, setRailLayout] = useRailLayout();
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  // Mounts at the first opening and then stays, so it can animate out.
+  const [customizeMounted, setCustomizeMounted] = useState(false);
   const pinnedArea = useRef<string | null>(null);
   const placement = railPlacement(railLayout);
   const byIds = (ids: readonly string[]) => APP_AREAS.filter((area) => ids.includes(area.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
@@ -379,7 +384,7 @@ export function AppNavRail({
                   })}
                 </MenuGroup>
                 <MenuSeparator />
-                <MenuItem value="customize-rail" className="text-[13px]" onSelect={() => setCustomizeOpen(true)}>
+                <MenuItem value="customize-rail" className="text-[13px]" onSelect={() => { setCustomizeMounted(true); setCustomizeOpen(true); }}>
                   <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
                   Customize rail…
                 </MenuItem>
@@ -492,7 +497,7 @@ export function AppNavRail({
           </section>
         ) : null}
       </nav>
-      {sheet ? null : (
+      {customizeMounted ? (
         <RailCustomizeDialog
           open={customizeOpen}
           onOpenChange={setCustomizeOpen}
@@ -500,7 +505,7 @@ export function AppNavRail({
           onLayoutChange={setRailLayout}
           icons={AREA_ICONS}
         />
-      )}
+      ) : null}
       <div
         className={
           sheet

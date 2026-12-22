@@ -132,6 +132,28 @@ describe("six-area desktop shell", () => {
     });
     expect(onNavigate).toHaveBeenLastCalledWith("files");
   });
+  it("opens Customize rail from More and keeps the dialog after it closes", async () => {
+    render(<AppNavRail activeView="work" onNavigate={vi.fn()} />);
+    const openCustomize = async () => {
+      const more = screen.getByRole("button", { name: "More" });
+      more.focus();
+      await act(async () => {
+        fireEvent.keyDown(more, { key: "ArrowDown" });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("menuitem", { name: "Customize rail…" }));
+      });
+    };
+    await openCustomize();
+    const dialog = await screen.findByRole("dialog", { name: "Customize rail" });
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Files" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Customize rail" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Files" })).toBeTruthy();
+    await openCustomize();
+    expect(await screen.findByRole("dialog", { name: "Customize rail" })).toBeTruthy();
+    window.localStorage.clear();
+  });
   it("keeps Settings out of the rail and reachable from the account menu", async () => {
     const onNavigate = vi.fn();
     render(<AppNavRail activeView="work" onNavigate={onNavigate} accountEmail="ada@example.com" />);

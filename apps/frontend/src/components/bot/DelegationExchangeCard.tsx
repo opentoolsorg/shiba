@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { MessagesSquare, Network } from "lucide-react";
 import type { EmployeeRuntimeDelegation, EmployeeRuntimeDelegationExchange } from "@shiba/shared";
-import { QUIET_BUTTON } from "./BotPanel";
+import { QUIET_BUTTON } from "../ui/button-classes";
 
 type ExchangeState =
   | { phase: "closed" }

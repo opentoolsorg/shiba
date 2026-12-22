@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { TeamWorkspaceDetail } from "@shiba/shared";
 import { readChecklist } from "../onboarding-checklist";
-import { SettingsPage, SettingsPanel, normalizeSettingsSection } from "./SettingsPage";
+import { SettingsPage, SettingsPanel } from "./SettingsPage";
+import { normalizeSettingsSection } from "./settings-section-labels";
 
 const linkSocial = vi.fn();
 vi.mock("../auth-client", () => ({ authClient: { linkSocial: (...args: unknown[]) => linkSocial(...args), signOut: vi.fn() } }));
