@@ -110,11 +110,11 @@ For a quick one-off draft, Chat can also create a report or a single web page
 from a message. See [images, videos, and
 documents](/docs/media-generation/).
 
-## Two ready-made jobs
+## Three ready-made jobs
 
 Open **Employees** and select [**Jobs**](/docs/jobs/) for work that needs no task
 setup and no approval card. You start each job yourself, and only you can see
-the result. Two of the jobs are for marketing:
+the result. Three of the jobs are for marketing:
 
 - **Content** turns a brief into a social post, an article, or a newsletter.
   You can paste earlier pieces, so the draft follows your voice. Shiba lists
@@ -123,6 +123,9 @@ the result. Two of the jobs are for marketing:
 - **Ads** reads a CSV export from one ad account. It shows what changed in
   spend and results for each campaign between two periods. It changes nothing
   in the ad account.
+- **SEO** writes a brief for one web page from a search phrase. It can also read
+  a Google Search Console export and list the pages that lost clicks. It changes
+  nothing on your site and promises no rank.
 
 Read both results before you use them, as you would read any other draft.
 

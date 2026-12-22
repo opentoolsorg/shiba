@@ -17,7 +17,7 @@ Hosted access is by invitation. You can also [run Shiba yourself](/docs/self-hos
 | --- | --- |
 | Create AI employees from a role template, or write your own | A model connection |
 | Chat with an employee | A model connection. In a team, the company's AI key |
-| Get a draft from a [job](/docs/jobs/): call follow-up, ask a file, content or ads | In a team, the company's AI key. In a personal workspace, the AI of the installation |
+| Get a draft from a [job](/docs/jobs/): call follow-up, ask a file, content, ads or SEO | In a team, the company's AI key. In a personal workspace, the AI of the installation |
 | Mention an employee in a [group chat](/docs/collaboration/#ask-an-employee-a-question) and get an answer in the thread | A team workspace with an AI key, and the employee in the room |
 | Give an employee its [own Slack app](/docs/slack-employees/), or a channel of the shared app | A Slack admin, or the person who runs Shiba |
 | See the first steps, AI employees and work of a team on **Home** | A team workspace |

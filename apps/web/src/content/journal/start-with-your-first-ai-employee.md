@@ -18,7 +18,7 @@ The plan is simple. Pick work that you already know how to judge. Ask for one fi
 | You run Shiba yourself | Run tasks that make files or change code. The steps below are for you. |
 | You joined by invitation | Chat with employees and use **Jobs** in a team workspace. You [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. |
 
-If you joined by invitation, start with a job. Open **Employees**, then **Jobs**, and choose **Content**. Give it a brief, and you get a draft to edit. An owner or admin must connect the company's AI key first. [Jobs](/docs/jobs/) lists all four.
+If you joined by invitation, start with a job. Open **Employees**, then **Jobs**, and choose **Content**. Give it a brief, and you get a draft to edit. An owner or admin must connect the company's AI key first. [Jobs](/docs/jobs/) lists all five.
 
 The review habits below work for both paths.
 

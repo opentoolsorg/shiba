@@ -1,11 +1,11 @@
 ---
 title: Jobs
-description: Use a ready-made job to turn a call, a CSV file, a brief or an ads export into a draft. See what each job needs and what it does not do.
+description: Use a ready-made job to turn a call, a CSV file, a brief, an ads export or a web page into a draft. See what each job needs and what it does not do.
 ---
 
-A job is ready-made work with a short form. You give it a call, a file or a brief, and you get a draft or an answer to check. Open **Employees**, then **Jobs**.
+A job is ready-made work with a short form. You give it a call, a file, a brief or a web page, and you get a draft or an answer to check. Open **Employees**, then **Jobs**.
 
-There are four jobs:
+There are five jobs:
 
 | Job | You give | You get |
 | --- | --- | --- |
@@ -13,8 +13,9 @@ There are four jobs:
 | [Ask a file](#ask-a-file) | A CSV file and one question | A number or a table, with the rows behind it |
 | [Content](#content) | A brief, and earlier pieces if you have them | A post, an article or a newsletter |
 | [Ads](#ads) | A CSV export from one ad account | What changed in spend and results for each campaign |
+| [SEO](#seo) | A search phrase, and a page address if you have one | A brief for the person who writes the page |
 
-A job starts when you press its button. It needs no approval card, because it only returns text and numbers. No job sends an email, publishes a post or changes your ad account.
+A job starts when you press its button. It needs no approval card, because it only returns text and numbers. No job sends an email, publishes a post, or changes your ad account or your website.
 
 ## Who can use it
 
@@ -80,6 +81,28 @@ Shiba adds up the numbers itself. The AI provider gets the campaign names and th
 
 **Tidy campaign links** on the same page gives tracking tags one form. It works in your browser and uses no AI.
 
+## SEO
+
+1. Enter the **Page address** of one public page of your site. Leave it empty for a new page.
+2. Enter the **Search phrase** that people type to find the page, up to 120 characters.
+3. Select **Write the brief**.
+
+The brief has the question behind the phrase, a title, a description and an outline. It can also list what a reader still misses, and links to other pages of your site.
+
+If you gave an address, Shiba reads that page one time and checks its basics. Examples are the title, the main heading and whether search engines may show it. Shiba does not run the page's scripts, so it can miss text that a script adds.
+
+**Check these lines** lists each sentence with a number, a link or a quote that is not on the page or in the search results. Copy the brief, or select **Save as a note**. The note is private to you.
+
+**What leaves Shiba:** the search service gets the phrase and the name of your site. The AI provider gets the phrase, the text of the page and the search results. To compare your page with others, the host must set up [web search](/docs/configuration/). Without it, the brief uses only your page, and a new page is not possible.
+
+**Not sure which page?** Shiba can list the pages that lost clicks:
+
+1. In Google Search Console, open **Performance**, turn on **Compare** and export the report in English.
+2. Choose the file `Pages.csv`, or select **Upload a CSV**.
+3. Select **Find the pages**. No AI reads this file.
+
+The list shows up to 25 pages, with the largest loss first. Select **Write a brief** beside a page to use its address. Shiba does not connect to Search Console, changes nothing on your site and promises no rank.
+
 ## If a job fails
 
 | Message | What to do |
@@ -88,6 +111,8 @@ Shiba adds up the numbers itself. The AI provider gets the campaign names and th
 | This workspace used all its jobs for today. | Try again tomorrow. |
 | The answer was cut off, so nothing was saved. | Use a shorter text. |
 | This file has more than one currency. | Export one ad account at a time. |
+| This file lists search phrases, not pages. | Use the file `Pages.csv` from the same export. |
+| This is not the address of a public web page. | Use an address that starts with `https://`. |
 
 Keep the page open while a job works. A job that stops before it finishes shows as **Failed** after ten minutes. Then start it again.
 
