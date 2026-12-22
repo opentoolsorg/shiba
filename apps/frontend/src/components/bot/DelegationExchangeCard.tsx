@@ -44,9 +44,10 @@ export function DelegationExchangeCard({ delegation, askerName, targetName, read
   const asker = exchangeDelegation?.asker.name || askerName;
   const target = exchangeDelegation ? `${exchangeDelegation.target.name || targetName}${exchangeDelegation.target.archived ? " (archived)" : ""}` : targetName;
 
-  useEffect(() => {
+  // Close only when the context changes. A reset on mount could run after a quick first click and undo it.
+  useEffect(() => () => {
+    latestRequest.current += 1;
     setState({ phase: "closed" });
-    return () => { latestRequest.current += 1; };
   }, [readExchange]);
 
   useEffect(() => {
