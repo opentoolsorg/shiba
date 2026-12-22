@@ -15,7 +15,7 @@ Current Durable Object bindings in `apps/backend/wrangler.jsonc`:
 | **Work Orchestrator** (`WorkOrchestrator`) | Shared-room conversation, employee/run orchestration, approval queue, retained run lineage, delegation, and event-spine state for room and repository execution. |
 | **Run Execution Agent** (`OpenCodeAgent` in current code and binding) | Sandbox-side execution child session, structured input envelope, progress, and result envelope. |
 | `Sandbox` | Container lifecycle for one sandbox run. |
-| `Automations` | Automation definitions and scheduled trigger coordination. |
+| `Automations` | Automation definitions and scheduled trigger coordination. While `SHIBA_SCOPED_DO` is off, all workspaces share one object. Its routine names then appear in the Library and check-ins of the `self-hosted` workspace only. |
 | `Mailbox` | Serialized user-facing control mailbox and delivery state. |
 | `EmailDirectory` | Global atomic routing index for explicitly enabled per-employee inbound email addresses. It stores only enabled claims; the custom-agent D1 configuration remains the behavior source of truth. It is intentionally separate from the legacy `Mailbox.__directory__` mailbox registry, which still owns registered mailbox rows. |
 | `Memory` | Conversation/user memory coordination and gated recall. |
