@@ -284,6 +284,8 @@ function ScopedCustomAgentsView({
     agent.config.codingModel ?? "", employeeRoleLabel(employeeRole(agent.slug, agent.config.roleTemplateId))]
     .some((value) => value.toLocaleLowerCase().includes(rosterQuery)));
   const [form, setForm] = useState(() => readRoleDraft(draftScope));
+  // Takes the typed value, not the event: React may run the updater after it has put the field's old value back.
+  const editField = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
   const [draftStorageAvailable, setDraftStorageAvailable] = useState(true);
   const [expectedVersion, setExpectedVersion] = useState<number | undefined>(undefined);
   const [startingAgentId, setStartingAgentId] = useState<string | null>(null);
@@ -869,7 +871,7 @@ function ScopedCustomAgentsView({
                       type="text"
                       ref={nameInput}
                       value={form.name}
-                      onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                      onChange={(e) => editField("name", e.target.value)}
                       placeholder="Research partner"
                       className={FIELD}
                     />
@@ -882,7 +884,7 @@ function ScopedCustomAgentsView({
                         value={form.roleTemplateId}
                         disabled={busy}
                         aria-describedby={roleHelpId}
-                        onChange={(e) => setForm((f) => ({ ...f, roleTemplateId: e.target.value }))}
+                        onChange={(e) => editField("roleTemplateId", e.target.value)}
                         className={`${FIELD} min-h-11`}
                       >
                         <option value="">Custom (role may be inferred from slug)</option>
@@ -920,7 +922,7 @@ function ScopedCustomAgentsView({
                     <input
                       type="text"
                       value={form.title}
-                      onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                      onChange={(e) => editField("title", e.target.value)}
                       placeholder="Support lead"
                       className={FIELD}
                     />
@@ -930,7 +932,7 @@ function ScopedCustomAgentsView({
                     Reports to
                     <select
                       value={form.managerSelection}
-                      onChange={(e) => setForm((f) => ({ ...f, managerSelection: e.target.value }))}
+                      onChange={(e) => editField("managerSelection", e.target.value)}
                       className={FIELD}
                     >
                       {!selectedManager && <option value={form.managerSelection} disabled>Selected manager unavailable</option>}
@@ -946,7 +948,7 @@ function ScopedCustomAgentsView({
                       <input
                         type="text"
                         value={form.slackIdentity}
-                        onChange={(e) => setForm((f) => ({ ...f, slackIdentity: e.target.value }))}
+                        onChange={(e) => editField("slackIdentity", e.target.value)}
                         placeholder="@seba-support"
                         className={FIELD}
                       />
@@ -956,7 +958,7 @@ function ScopedCustomAgentsView({
                       <input
                         type="text"
                         value={form.discordIdentity}
-                        onChange={(e) => setForm((f) => ({ ...f, discordIdentity: e.target.value }))}
+                        onChange={(e) => editField("discordIdentity", e.target.value)}
                         placeholder="seba#1234"
                         className={FIELD}
                       />
@@ -966,7 +968,7 @@ function ScopedCustomAgentsView({
                       <input
                         type="email"
                         value={form.emailIdentity}
-                        onChange={(e) => setForm((f) => ({ ...f, emailIdentity: e.target.value }))}
+                        onChange={(e) => editField("emailIdentity", e.target.value)}
                         placeholder="seba@tuempresa.cl"
                         className={FIELD}
                       />
@@ -978,7 +980,7 @@ function ScopedCustomAgentsView({
                     <textarea
                       aria-label="Instructions"
                       value={form.instructions}
-                      onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
+                      onChange={(e) => editField("instructions", e.target.value)}
                       placeholder="Finds evidence and challenges assumptions."
                       rows={4}
                       className={`${FIELD} resize-y min-h-[88px]`}
@@ -990,7 +992,7 @@ function ScopedCustomAgentsView({
                     <select
                       aria-label="Response style"
                       value={form.responseStyle}
-                      onChange={(e) => setForm((f) => ({ ...f, responseStyle: e.target.value }))}
+                      onChange={(e) => editField("responseStyle", e.target.value)}
                       className={FIELD}
                     >
                       <option value="">Workspace default</option>
@@ -1069,21 +1071,21 @@ function ScopedCustomAgentsView({
                       <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                         Conversation model
                         <input aria-label="Conversation model" value={form.model} placeholder="Use the deployment default"
-                          onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))} className={FIELD} />
+                          onChange={(event) => editField("model", event.target.value)} className={FIELD} />
                         <span className="normal-case tracking-normal text-[12px] text-(--muted-foreground-2)">Used for direct employee chat when available. Coding work uses the coding settings below.</span>
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                           Coding model
                           <input value={form.codingModel} list="custom-agent-models" placeholder="Use the harness default"
-                            onChange={(event) => setForm((current) => ({ ...current, codingModel: event.target.value }))} className={FIELD} />
+                            onChange={(event) => editField("codingModel", event.target.value)} className={FIELD} />
                           <datalist id="custom-agent-models">
                             {codingModelOptions(modelSuggestions, connections, form.connectionId).map((model) => <option key={model} value={model} />)}
                           </datalist>
                         </label>
                         <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                           Model connection
-                          <select value={form.connectionId} onChange={(event) => setForm((current) => ({ ...current, connectionId: event.target.value }))} className={FIELD}>
+                          <select value={form.connectionId} onChange={(event) => editField("connectionId", event.target.value)} className={FIELD}>
                             <option value="">Use deployment default</option>
                             {form.connectionId && !connections.some((connection) => connection.id === form.connectionId)
                               ? <option value={form.connectionId}>Saved connection (unavailable)</option> : null}
@@ -1100,7 +1102,7 @@ function ScopedCustomAgentsView({
                           type="text"
                           value={form.slug}
                           disabled={Boolean(editingId)}
-                          onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+                          onChange={(e) => editField("slug", e.target.value)}
                           placeholder="security-reviewer"
                           className={FIELD}
                         />
@@ -1111,14 +1113,14 @@ function ScopedCustomAgentsView({
                         <input
                           type="text"
                           value={form.emoji}
-                          onChange={(e) => setForm((f) => ({ ...f, emoji: e.target.value }))}
+                          onChange={(e) => editField("emoji", e.target.value)}
                           placeholder="Optional short mark"
                           className={FIELD}
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-[12px] font-mono text-(--muted-foreground-2)">
                         Required deliverables
-                        <textarea aria-label="Required deliverables" value={form.expectedDeliverables} onChange={(event) => setForm((current) => ({ ...current, expectedDeliverables: event.target.value }))}
+                        <textarea aria-label="Required deliverables" value={form.expectedDeliverables} onChange={(event) => editField("expectedDeliverables", event.target.value)}
                           placeholder={"reports/summary.md\nreports/sources.json"} rows={3} className={`${FIELD} resize-y`} />
                       </label>
                       <p className="text-xs text-(--muted-foreground-2)">Optional: one repository path per line, up to 8 .md, .txt, .json, or .csv files. Presence and format checks confirm returned files; they do not guarantee accuracy or quality.</p>
@@ -1129,7 +1131,7 @@ function ScopedCustomAgentsView({
                             type="text"
                             aria-label="Harness"
                             value={form.harness}
-                            onChange={(e) => setForm((f) => ({ ...f, harness: e.target.value }))}
+                            onChange={(e) => editField("harness", e.target.value)}
                             placeholder="Workspace default"
                             aria-describedby="employee-harness-hint"
                             className={FIELD}
@@ -1140,7 +1142,7 @@ function ScopedCustomAgentsView({
                           Sandbox
                           <select
                             value={form.sandboxProvider}
-                            onChange={(e) => setForm((f) => ({ ...f, sandboxProvider: e.target.value }))}
+                            onChange={(e) => editField("sandboxProvider", e.target.value)}
                             className={FIELD}
                           >
                             <option value="">Org default</option>
@@ -1155,7 +1157,7 @@ function ScopedCustomAgentsView({
                         <input
                           type="url"
                           value={form.defaultRepoUrl}
-                          onChange={(e) => setForm((f) => ({ ...f, defaultRepoUrl: e.target.value }))}
+                          onChange={(e) => editField("defaultRepoUrl", e.target.value)}
                           placeholder="https://github.com/owner/repo"
                           className={`${FIELD} font-mono`}
                         />
