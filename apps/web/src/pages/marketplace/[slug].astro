@@ -396,6 +396,8 @@ const installHeading = item.status === 'Planned' ? 'Availability' : 'Install';
 	}
 	@media (max-width: 640px) {
 		.mpd { padding-top: 8px; }
+		/* The name is the title just below, so the path stays on one line. */
+		.mpd-crumbs li:last-child { display: none; }
 		.mpd-head { grid-template-columns: minmax(0, 1fr); border-radius: 26px; }
 		/* The picture comes first in a narrow column; the title still comes first for assistive technology. */
 		.mpd-head-art { --mp-size: 72px; order: -1; }

@@ -84,6 +84,10 @@
 		text-decoration: none;
 		transition: background 0.15s ease;
 	}
+	@media (max-width: 640px) {
+		.post-filters ul { flex-wrap: nowrap; justify-content: flex-start; margin-inline: -14px; padding: 4px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+		.post-filters a { white-space: nowrap; }
+	}
 	.post-filters a[aria-current='page'] {
 		background: var(--ink);
 		color: var(--page);
