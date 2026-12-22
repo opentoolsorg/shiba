@@ -79,7 +79,7 @@ Sign in inside the app window. The window can open your Shiba server, Cloudflare
 
 A sign-in that opens a pop-up finishes in your browser, and the app window stays signed out. Use a sign-in method that stays in the same window.
 
-Local runs are for deployment operators, the people who run the Shiba installation. If you are not one, the tray keeps **Sign in to Shiba** even after you sign in. Approval notifications also stay off. The dashboard in the window still works.
+Local runs are for deployment operators, the people who run the Shiba installation. If you are not one, the tray shows **Local runs need an operator account** after you sign in. Approval notifications also stay off. The dashboard and team rooms in the window still work. Room messages and mentions never appear as desktop notifications.
 
 ## Pair this computer
 
@@ -151,6 +151,8 @@ The quick panel is a small window that stays on top of other windows. It sends o
 4. Press **Enter** or select **Send**.
 
 You need a team workspace. A file needs a message with it. Press **Esc** to hide the panel.
+
+The panel checks who is signed in each time it opens, and **Send** waits for that check. Your draft stays while you are signed in. When you sign out, or another person signs in on this computer, the panel clears the draft and its file.
 
 ### Dictate a message
 

@@ -151,7 +151,7 @@ Shiba also accepts Standard Webhooks. Send `webhook-id`, `webhook-timestamp` and
 
 The 4,000 characters cover the whole task: the prompt, the attached skills and your data. Shiba escapes `<`, `>`, `&` and `"`, so your data can take more room than you send. For a retry, keep the same delivery ID and make a new timestamp and signature.
 
-Shiba marks signed data as untrusted in the task. The data cannot give tools, change settings or approve a run. The older `/trigger` address adds the data without that mark, so read those approvals with extra care.
+Shiba marks signed data as untrusted in the task. The data cannot give tools, change settings or approve a run. The older `/trigger` address marks its data in the same way. The mark counts toward the 4,000-character task limit.
 
 ### Replace or stop a hook secret
 

@@ -28,7 +28,7 @@ Teams tasks use your deployment's own runtime, GitHub access and model. The team
 | `TEAMS_APP_TENANT_ID` | Yes | The Directory (tenant) ID |
 | `TEAMS_WORKSPACE_ID` | Yes | The ID of your Shiba team workspace. It starts with `ws_`. |
 | `TEAMS_APPROVERS` | Yes | Entra **user object IDs** that can approve, separated by commas. An email does not work. |
-| `TEAMS_CHANNEL_REPOS` | No | A JSON map from conversation ID to a GitHub address, such as `{"19:example@thread.tacv2":"https://github.com/owner/repo"}` |
+| `TEAMS_CHANNEL_REPOS` | No | A JSON map from a channel or chat ID to a GitHub address, such as `{"19:example@thread.tacv2":"https://github.com/owner/repo"}`. A channel ID covers every thread in the channel. For one thread only, use its full ID, which ends in `;messageid=…`. |
 | `TEAMS_AGENT_HARNESS` | No | The agent for Teams tasks. If it is not set, Shiba uses `AGENT_HARNESS`. |
 
 To find the workspace ID, sign in to Shiba and open `/api/workspaces` on your Shiba address. Find your workspace by name and copy its `workspaceId`.
@@ -93,7 +93,7 @@ If you cannot upload the app, ask your Teams admin. They can allow custom apps o
 4. Press **Reject**. No work should start.
 5. Send a new request, approve it and read the result in the conversation.
 
-In a one-to-one chat, write the request without a mention. In channels and group chats, Shiba ignores messages that do not mention it.
+In a one-to-one chat, write the request without a mention. In channels and group chats, Shiba ignores messages that do not mention it. If you also mention a colleague, the name stays in the task text, and Shiba does not notify them.
 
 If the work changes files, Shiba posts a second card for the publication. Only an approval of that card opens a pull request. If you reject it, the changes stay unpublished.
 
