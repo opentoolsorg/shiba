@@ -206,6 +206,22 @@ nothing marks a stopped run as seen, and the bell owns mentions. The sources are
 on the page and on Home, and every minute elsewhere. An invited account owns no runs, so its Needs you does not read
 questions. Personal decisions and the audit log are under History.
 
+Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeline, Organization, saved as
+`?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
+page, not to the address, and hold in List, Board and Timeline. Work has no side panel. **New task** in a
+team, from any page, opens Work with the cursor in "Describe a task" (`handleNewTask`).
+
+Chats has one title and one **New chat** button. In a team, `CollaborationView` lists the rooms itself, and
+New chat (`RoomRail`) offers a group chat, the AI employees that the viewer may chat with (their own chat on
+the employee page) and the other members (a direct message). In the personal workspace the list is
+`AgentsPanel` under the title Chats: New chat starts a chat with Shiba, and each employee row has its own +.
+
+An AI employee that owns a saved team task does not start it: the owner is only a name on the row.
+`teamWorkWaitsForAsk` (`team-work-items.ts`) is the one rule for "nobody asked yet". The task says so and
+offers **Ask**, which opens the employee's chat with the task in the message box (`askEmployee`,
+`taskRequest`); the person sends it. Such a task never counts as "Working", whatever its planning status.
+The server stores a change of a task with field names and ids; `TaskActivity` shows them as words and names.
+
 Employees are addressable today as `/custom-agents/?employee=cag-<24 hex>`, plus
 `&workspace=ws_<id>` for a team workspace and
 `&section=chat|result|work|goals|profile|tools|slack|access` for one part of the page
@@ -237,7 +253,7 @@ middle and a panel with three tabs at the right. The address says which part is 
 | Tab | Sections | What it holds |
 | --- | --- | --- |
 | Result | `result` | The last finished work that has something in it (`employee-result.ts`). The tab does not exist without one. |
-| Tasks | `work`, `goals` | Team queue, recent work, runs, routines and goals. A list without rows does not show. |
+| Tasks | `work`, `goals` | Assigned tasks, recent work, runs, routines and goals. A list without rows does not show. |
 | Setup | `profile`, `tools`, `slack`, `access` | Rows that open in place: Instructions, Apps, Slack, Who can use it, Department, Advanced. |
 
 Slug, version, harness, coding model, sandbox, repository and deliverables are only in
@@ -262,7 +278,7 @@ the same words, or the draft that the browser kept. The hire button, the `+` of 
 `+` of the list open the same question. In a team only an owner or admin can create an employee
 (the server decides), so a member has no `+`, and **Hire employee** on the page says who to ask.
 
-Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; `running` and `in-progress` are working). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
+Status has one owner, `agent-status.ts` (`employeeStatus`), fed by `employee-status.ts` from data the dashboard already holds: the personal workspace reads the employee's threads (stored status plus the live state of the open one), a team workspace reads shared tasks assigned to it (`needs-approval` is needs-you; a run and an `in-progress` room task are working; a saved task that nobody asked for is not). The list rows and the page header only render the result. A row says "Needs you" or "Working" and nothing for a quiet or unknown state; the page header uses `EmployeeStatusChip` (text plus glyph), and a source that cannot be read gives "Status unavailable" there, never "No active work"; there is no presence dot and no idle, ready or online claim. Status grants and gates nothing. Setup shows the full instructions (`EmployeeInstructions`) with version and updated time; Edit instructions opens the existing editor and is offered only to a manager of an active employee.
 
 A person who joined by invitation cannot start a run, whatever their workspace role
 (`refuseRestrictedEmployeeRun`; the reason is in [security-model.md](security-model.md)).

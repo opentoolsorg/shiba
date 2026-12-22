@@ -2,7 +2,7 @@ import { RoutinesList, useRoutines } from "./RoutinesView";
 import { routineCadence, routineInfo, type RoutineInfo } from "../routines";
 import { ListChecks, Search, X } from "lucide-react";
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isTeamWorkAssignedToViewer, selectTeamWorkItems, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkNeedsYouReason, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete } from "../team-work-items";
+import { selectTeamWorkItems, type TeamWorkFilter, type TeamWorkItem, type TeamWorkReviewerCandidate, teamWorkOwnerConversationEmployeeId, teamWorkViewerMayComplete, teamWorkWaitsForAsk } from "../team-work-items";
 import { TeamWorkspaceRequestError } from "../team-workspaces-client";
 import { decideTaskReviewRequest, type TaskReviewDecision } from "../work-mutations";
 import type { StoredApprovalDecisions } from "../state/approvals";
@@ -12,13 +12,12 @@ import { type PendingApproval as ChatPendingApproval, parseRepoName, pullRequest
 import type { WorkTaskPatch } from "../work-mutations";
 import { parseWorkSearch, updateWorkSearch, type WorkPeekTab, type WorkSearchState, type WorkTaskKind } from "../work-search";
 import type { SessionItem } from "./SessionsSidebar";
-import { type TaskDetailAgent, TaskDetailPanel } from "./TaskDetailPanel";
+import { AskOwner, type TaskDetailAgent, TaskDetailPanel } from "./TaskDetailPanel";
 import { ViewGroup, viewButtonClass } from "./ui/ViewChrome";
 import { WorkBoardView } from "./WorkBoardView";
 import { WorkDetailModal } from "./WorkDetailModal";
-import { WorkHeader, type WorkHeaderViewMode } from "./WorkHeader";
-import { WorkLeftPanel, type WorkLeftPanelProps, type WorkScope } from "./WorkLeftPanel";
-import { WORK_LIST_GROUPS, WorkListFooter, WorkListView, WorkStatusIcon, isFailedStatus, workListGroup, type WorkStatusGroup } from "./WorkListView";
+import { WorkFilters, WorkHeader, type WorkHeaderViewMode, type WorkProblems } from "./WorkHeader";
+import { WORK_LIST_GROUPS, WorkListView, WorkStatusIcon, isFailedStatus, workListGroup, type WorkStatusGroup } from "./WorkListView";
 import { type OrganizationEmployee, type OrganizationUser, WorkOrganizationView } from "./WorkOrganizationView";
 import { WorkPeek, type WorkPeekProps } from "./WorkPeek";
 import { isBudgetHeldRun, runVisibilityLabel } from "./run-visibility";
@@ -103,19 +102,20 @@ export interface WorkViewProps {
   onOpenTeam?: () => void;
   view?: WorkViewMode;
   onViewChange?: (view: WorkViewMode) => void;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
+  /** Puts the cursor in "Describe a task" once, for a New task from another page. */
+  focusNewTask?: boolean;
+  onNewTaskFocused?: () => void;
+  /** Opens the guided setup of a team task. */
+  onSetUpTeamTask?: () => void;
   employees?: OrganizationEmployee[];
   onOpenEmployee?: (id: string) => void;
   onOpenApprovals?: () => void;
-  /** Problems on the Needs you page; they show as one row in Needs you. */
-  problems?: WorkLeftPanelProps["problems"];
+  /** Problems on the Needs you page; the Needs you filter names them. */
+  problems?: WorkProblems;
   onOpenChief?: () => void;
   onOpenChiefPage?: () => void;
   onHireEmployee?: () => void;
   onOpenOutputs?: () => void;
-  /** Renders the Work left panel (scope tabs, nav, task sections) inside this view when given. */
-  onScopeChange?: (scope: WorkScope) => void;
   /** Workspace scope: resolves to the created task, or null on failure (draft is kept). `patch` holds only optional fields the user filled in. */
   onCreateTask?: (title: string, patch?: WorkTaskPatch) => Promise<TeamWorkItem | null>;
   onUpdateTask?: (id: string, patch: WorkTaskPatch, expectedVersion?: number) => unknown;
@@ -123,6 +123,8 @@ export interface WorkViewProps {
   onCommentTask?: (id: string, text: string) => unknown;
   /** Opens an employee owner's page with the task brief; only offered for tasks whose owner the viewer may chat with. */
   onOpenOwnerConversation?: (task: TeamWorkItem, employeeId: string) => void;
+  /** Opens an employee owner's chat with this task as the message; the person sends it. */
+  onAskOwner?: (task: TeamWorkItem, employeeId: string) => void;
   /** Owner/reviewer candidates for the task detail panel. */
   agents?: readonly TaskDetailAgent[];
   /** Signed-in user for the Organization chart heading. */
@@ -159,7 +161,6 @@ function writeWorkUrl(state: WorkSearchState): void {
   }
 }
 
-type PanelLists = Pick<WorkLeftPanelProps, "needsYou" | "assignedToMe" | "everything" | "selectedId" | "onOpenTask" | "onSearch">;
 const personalTaskKey = (task: WorkTask) => `${task.kind}:${task.id}`;
 function recordedDay(timestamp?: number): string | undefined {
   if (!timestamp) return undefined;
@@ -172,18 +173,9 @@ function recordedDay(timestamp?: number): string | undefined {
 // The shell is nested inside the app frame, so it fills its parent instead of the viewport.
 const SHELL_STYLE = { height: "100%", padding: 0, background: "transparent" } as const;
 
-function workShell(props: WorkViewProps, lists: PanelLists, card: JSX.Element, detail?: { panel: JSX.Element; onClose: () => void }): JSX.Element {
-  const showPanel = Boolean(props.onScopeChange) && !props.sidebarCollapsed;
+function workShell(card: JSX.Element, detail?: { panel: JSX.Element; onClose: () => void }): JSX.Element {
   return (
-    <div className="shiba-work-shell min-w-0 flex-1" style={SHELL_STYLE} data-work-surface tabIndex={-1} data-context={showPanel ? undefined : "collapsed"} data-detail={detail ? "open" : undefined}>
-      {showPanel && props.onScopeChange ? (
-        <WorkLeftPanel
-          view={props.view ?? "list"}
-          onViewChange={props.onViewChange ?? (() => {})}
-          problems={props.problems}
-          {...lists}
-        />
-      ) : null}
+    <div className="shiba-work-shell min-w-0 flex-1" style={SHELL_STYLE} data-work-surface tabIndex={-1} data-detail={detail ? "open" : undefined}>
       {card}
       {detail ? (
         <WorkDetailModal label="Task inspector" onClose={detail.onClose} compact>{detail.panel}</WorkDetailModal>
@@ -330,8 +322,6 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     onReviewApproval,
     view: activeView = "list",
     onViewChange: setView = () => {},
-    sidebarCollapsed = false,
-    onToggleSidebar,
     employees = [],
     onOpenEmployee,
     onOpenApprovals,
@@ -346,6 +336,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   const questions = props.pendingQuestions ?? polledQuestions;
   const [showRoutines, setShowRoutines] = useState(false);
   const [filterQuery, setFilterQuery] = useState("");
+  const [filter, setFilter] = useState<TeamWorkFilter>("all");
   const [searchOpen, setSearchOpen] = useState(false);
   const focusSearch = useCallback((input: HTMLInputElement | null) => { input?.focus(); }, []);
 
@@ -393,7 +384,8 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   }, [runs, sessions, storedApprovals, pendingApprovals, routineState.routines, questions]);
 
   const q = filterQuery.trim().toLowerCase();
-  const filteredTasks = tasks.filter((t) => !q || `${t.title} ${t.repo} ${t.stateLabel}`.toLowerCase().includes(q));
+  const needsYou = tasks.filter((task) => task.group === "needs-approval" || task.question);
+  const filteredTasks = (filter === "needs-you" ? needsYou : tasks).filter((t) => !q || `${t.title} ${t.repo} ${t.stateLabel}`.toLowerCase().includes(q));
   const openCount = tasks.filter((task) => personalListGroup(task) !== "done").length;
   const selectedTask = tasks.find((task) => task.id === props.selection.task && (!props.selection.taskKind || task.kind === props.selection.taskKind));
   // A decided approval leaves the pending queue, but its receipt stays
@@ -536,40 +528,22 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     );
   };
 
-  const viewTitle = activeView.charAt(0).toUpperCase() + activeView.slice(1);
-  const crumbs = ["Personal", "Work", viewTitle];
   // A failed runs load with nothing cached is not an empty list: never show "No tasks yet" or "0 open" for it.
   const tasksLoadFailed = Boolean(props.runsError) && tasks.length === 0;
-  const panelTask = (t: WorkTask) => ({ id: personalTaskKey(t), title: t.title, status: workStatus(t, "needs-approval") });
-  const panelLists: PanelLists = {
-    needsYou: tasks.filter((t) => t.group === "needs-approval" || t.question).map(panelTask),
-    // Personal runs and threads carry no human assignee, so this stays a real empty state.
-    assignedToMe: [],
-    everything: tasks.filter((t) => t.group !== "done").map(panelTask),
-    selectedId: selected ? personalTaskKey(selected) : undefined,
-    onOpenTask: handleOpenTask,
-    onSearch: () => setSearchOpen(true),
-  };
-
   const card = (
     <div className="shiba-main-card h-full text-(--fg)">
       <WorkHeader
-        crumbs={crumbs}
         countLabel={tasksLoadFailed ? undefined : `${openCount} open`}
-        sidebarCollapsed={sidebarCollapsed}
-        onToggleSidebar={onToggleSidebar ?? (() => {})}
         searchOpen={searchOpen}
         onSearch={() => {
           setSearchOpen((prev) => !prev);
           if (searchOpen) setFilterQuery("");
         }}
-        onNewTask={onNewTask ?? (() => {})}
-        newTaskDisabled={!onNewTask}
-        newTaskDisabledReason={props.newTaskBlockedReason}
+        newTask={{ onNewTask: onNewTask ?? (() => {}), disabled: !onNewTask, disabledReason: props.newTaskBlockedReason }}
         activeView={activeView}
         onViewChange={setView}
-        className="border-b border-(--border-1)"
       />
+      {activeView !== "organization" && !showRoutines ? <WorkFilters filter={filter} onFilterChange={setFilter} needsYou={needsYou.length} problems={props.problems} /> : null}
       {ambiguousRun && !selected ? <div role="status" className="border-b border-(--border-1) px-4 py-2 text-xs">{ambiguityNotice}</div> : null}
       {unavailable ? <div role="status" className="flex items-center justify-between gap-3 border-b border-(--border-1) px-4 py-2 text-xs">
         <p>That item isn't available in this workspace. It may belong to another workspace or have been removed.</p>
@@ -640,26 +614,21 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
                 </>
               ) : null}
             </div>
+          ) : filteredTasks.length === 0 ? (
+            <WorkEmptyState searching={q.length > 0} filter={filter} />
           ) : (
             <div className="flex flex-col gap-4">
               {PERSONAL_LIST_GROUPS.map((group) => {
                 const grouped = filteredTasks.filter((t) => personalListGroup(t) === group.id);
-                if (group.id === "failed" && !grouped.length) return null;
+                if (!grouped.length) return null;
                 return (
                   <section key={group.id} aria-label={`${group.label} - ${grouped.length}`}>
                     <ViewGroup title={group.label} count={grouped.length} icon={<WorkStatusIcon group={group.id} className="size-3.5" />}>
-                      {grouped.length ? (
-                        grouped.map(taskRow)
-                      ) : (
-                        <p className="px-3 py-3 text-xs text-(--muted-foreground-3)">
-                          {group.id === "in_review" ? "Nothing waiting" : `No tasks in ${group.label}`}
-                        </p>
-                      )}
+                      {grouped.map(taskRow)}
                     </ViewGroup>
                   </section>
                 );
               })}
-              {onNewTask ? <WorkListFooter onNewTask={onNewTask} /> : null}
             </div>
           )}
         </section>
@@ -719,7 +688,7 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
     </div>
   );
   return <>
-    {workShell(props, panelLists, card)}
+    {workShell(card)}
     {selected ? <WorkPeek
       key={`${selected.kind}:${selected.id}`}
       task={selected}
@@ -750,14 +719,20 @@ function PersonalWorkView(props: PersonalWorkViewProps): JSX.Element {
   </>;
 }
 
-function WorkEmptyState({ searching, workspace }: { searching: boolean; workspace: boolean }): JSX.Element {
+const EMPTY_TITLE: Record<TeamWorkFilter, string> = {
+  all: "No tasks yet",
+  assigned: "No tasks are assigned to you",
+  "needs-you": "No tasks need you",
+};
+
+function WorkEmptyState({ searching, filter }: { searching: boolean; filter: TeamWorkFilter }): JSX.Element {
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-16" data-testid="work-empty">
       <div className="max-w-sm text-center select-none">
         <ListChecks className="mx-auto mb-3 size-[22px] text-(--muted-foreground-3)" strokeWidth={1.5} aria-hidden="true" />
-        <h2 className="text-sm font-medium text-(--fg)">{searching ? "Nothing matches" : "No tasks yet"}</h2>
+        <h2 className="text-sm font-medium text-(--fg)">{searching ? "Nothing matches" : EMPTY_TITLE[filter]}</h2>
         <p className="mt-1 text-sm leading-6 text-(--muted-foreground-1)">
-          {searching ? "Try another search." : workspace ? "Tasks added to the workspace are shared with its members." : "Describe a task below. It lands in Todo."}
+          {searching ? "Try another search." : filter === "all" ? "Tasks added to the workspace are shared with its members." : "Choose All to see every task."}
         </p>
       </div>
     </div>
@@ -769,8 +744,6 @@ interface TeamWorkViewProps extends WorkViewProps {
   taskId: string | null;
   onTaskChange: (id: string | null) => void;
 }
-
-const NEEDS_REASON_LABEL = { approval: undefined, proposal: "Proposal", review: "In review", blocked: "Blocked" } as const;
 
 function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   const {
@@ -785,11 +758,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     onRetrySharedTasks,
     view = "list",
     onViewChange = () => {},
-    sidebarCollapsed = false,
-    onToggleSidebar,
-    onNewTask,
     onCreateTask,
-    onUpdateTask,
+    onUpdateTask: saveTask,
     onArchiveTask,
     onCommentTask,
     agents = [],
@@ -806,6 +776,9 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
   } = props;
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filter, setFilter] = useState<TeamWorkFilter>("all");
+  /** The task that was just made for or given to an AI employee: one note says that it does not start. */
+  const [askTaskId, setAskTaskId] = useState<string | null>(null);
   const quickAddRef = useRef<HTMLDivElement>(null);
   const focusSearch = useCallback((input: HTMLInputElement | null) => { input?.focus(); }, []);
   useEffect(() => {
@@ -821,6 +794,19 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     document.addEventListener("keydown", newTaskKey);
     return () => document.removeEventListener("keydown", newTaskKey);
   }, []);
+  const { focusNewTask, onNewTaskFocused } = props;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the box is on screen only outside Organization, so a view change tries again.
+  useEffect(() => {
+    if (!focusNewTask) return;
+    // After the search dialog has given focus back.
+    const timer = window.setTimeout(() => {
+      const input = quickAddRef.current?.querySelector("textarea");
+      if (!input) return;
+      input.focus();
+      onNewTaskFocused?.();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [focusNewTask, onNewTaskFocused, view]);
 
   // An authorization/loading failure must never leave cached room data visible.
   const agentNames = new Map(agents.map((agent) => [agent.id, agent.name]));
@@ -843,17 +829,27 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       throw error;
     }
   };
-  const all = selectTeamWorkItems(sharedTasksError ? [] : withDecisions, workspaceId, "all", currentActorId).map((task) => {
+  const select = (next: TeamWorkFilter) => selectTeamWorkItems(sharedTasksError ? [] : withDecisions, workspaceId, next, currentActorId).map((task) => {
     const actorId = task.assigneeActorId ?? task.ownerId;
     const name = actorId ? agentNames.get(actorId) : undefined;
     return !task.assigneeName && name ? { ...task, assigneeName: name } : task;
   });
+  const isOpen = (task: TeamWorkItem) => !task.archived && workListGroup(task.status) !== "done";
+  const all = select("all");
   const q = query.trim().toLowerCase();
   const active = all.filter((task) => !task.archived);
-  const tasks = active.filter((task) => !q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q));
-  const open = active.filter((task) => workListGroup(task.status) !== "done");
+  const tasks = select(filter).filter((task) => !task.archived && (!q || `${task.title} ${task.assigneeName ?? ""}`.toLowerCase().includes(q)));
   const selected = taskId ? all.find((task) => task.id === taskId) : undefined;
   const assignable = [...workspaceHumanReviewers, ...agents];
+  const onUpdateTask: WorkViewProps["onUpdateTask"] = saveTask && ((id, patch, ...version) => {
+    if (patch.ownerId?.startsWith("agent:")) setAskTaskId(id);
+    return saveTask(id, patch, ...version);
+  });
+  const askOwner = (task: TeamWorkItem) => {
+    const employeeId = teamWorkOwnerConversationEmployeeId(task);
+    return employeeId && props.onAskOwner ? () => props.onAskOwner?.(task, employeeId) : undefined;
+  };
+  const askTask = all.find((task) => task.id === askTaskId && teamWorkWaitsForAsk(task));
   const mutationNotice = sharedTaskMutationError && !sharedTasksError ? (
     <div className="mx-4 my-2 flex min-w-0 items-center justify-between gap-2 rounded-lg border border-(--border-1) px-3 text-sm text-(--destructive-fg)">
       <p role="alert" className="min-w-0 wrap-break-word py-2">{sharedTaskMutationError}</p>
@@ -872,31 +868,27 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
     if (!reopening && !mayComplete(task)) return;
     onUpdateTask?.(id, { status: reopening ? "todo" : "done" });
   };
-  const newTask = () => {
-    const input = quickAddRef.current?.querySelector("textarea");
-    if (onCreateTask && input) input.focus();
-    else onNewTask?.();
-  };
-  const viewTitle = view.charAt(0).toUpperCase() + view.slice(1);
-
   const card = (
     <div className="shiba-main-card h-full text-(--fg)">
       <WorkHeader
-        crumbs={selected ? ["Workspace", "Work", viewTitle, selected.title || "Untitled task"] : ["Workspace", "Work", viewTitle]}
-        countLabel={`${open.length} open`}
-        sidebarCollapsed={sidebarCollapsed}
-        onToggleSidebar={onToggleSidebar ?? (() => {})}
+        countLabel={`${active.filter(isOpen).length} open`}
         searchOpen={searchOpen}
         onSearch={() => {
           setSearchOpen((prev) => !prev);
           if (searchOpen) setQuery("");
         }}
-        onNewTask={newTask}
         activeView={view}
         onViewChange={onViewChange}
-        showNewTask={false}
-        className="border-b border-(--border-1)"
       />
+      {view !== "organization" ? (
+        <WorkFilters filter={filter} onFilterChange={setFilter} assigned={select("assigned").filter(isOpen).length} needsYou={select("needs-you").length} problems={props.problems}>
+          {props.onSetUpTeamTask ? (
+            <button type="button" onClick={props.onSetUpTeamTask} className="min-h-11 rounded-md px-3 text-[13px] text-(--muted-foreground-2) hover:text-(--fg) focus-visible:outline-2 focus-visible:outline-(--ring) lg:min-h-8 touch:min-h-11">
+              Set up a team task
+            </button>
+          ) : null}
+        </WorkFilters>
+      ) : null}
       {searchOpen ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-(--border-1) bg-zinc-50/50 px-4 py-2 dark:bg-zinc-800/40">
           <Search className="size-4 shrink-0 text-(--muted-foreground-3)" aria-hidden="true" />
@@ -929,7 +921,7 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       {sharedTasksLoading && view !== "list" ? <p role="status" className="px-4 pt-3 text-sm text-(--muted-foreground-2)">Loading work…</p> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!sharedTasksLoading && !sharedTasksError && view !== "organization" && tasks.length === 0 ? (
-            <WorkEmptyState searching={q.length > 0} workspace />
+            <WorkEmptyState searching={q.length > 0} filter={filter} />
           ) : view === "list" ? (
             <section aria-label="List view" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <div className="mx-auto w-full max-w-4xl px-3 sm:px-4">
@@ -989,9 +981,17 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
           )}
           {view !== "organization" ? (
             <div ref={quickAddRef} className="shrink-0 px-3 pb-3 sm:px-4 sm:pb-4">
+              {askTask && !selected ? <AskOwner name={agentNames.get(askTask.ownerId ?? "")} onAsk={askOwner(askTask)} onDismiss={() => setAskTaskId(null)} className="mx-auto mb-2 max-w-4xl" /> : null}
               <WorkQuickAdd
                 workspaceId={workspaceId}
-                onSubmit={async (title, patch) => (onCreateTask ? (await (patch ? onCreateTask(title, patch) : onCreateTask(title))) !== null : false)}
+                onSubmit={async (title, patch) => {
+                  const task = onCreateTask ? await (patch ? onCreateTask(title, patch) : onCreateTask(title)) : null;
+                  if (!task) return false;
+                  // A new task is not always in the chosen filter, and a person must see it.
+                  setFilter("all");
+                  setAskTaskId(teamWorkWaitsForAsk(task) ? task.id : null);
+                  return true;
+                }}
                 fields={{ owners: assignable, reviewers: assignable, tasks: active }}
                 disabled={!onCreateTask}
                       failureMessage="Retry with your saved draft and settings."
@@ -1025,6 +1025,8 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
             onClose={closeTask}
             onReviewDecision={reviewDecision ? () => reviewDecision(selected) : undefined}
             canComplete={mayComplete(selected)}
+            currentActorId={currentActorId}
+            onAskOwner={askOwner(selected)}
             onDecideReview={
               selected.status === "in-review" && !!currentActorId && selected.reviewerId === currentActorId
                 ? (decision) => decideReview(selected, decision)
@@ -1039,20 +1041,5 @@ function TeamWorkView(props: TeamWorkViewProps): JSX.Element {
       }
     : undefined;
 
-  return workShell(
-    props,
-    {
-      needsYou: all.flatMap((task) => {
-        const reason = teamWorkNeedsYouReason(task, currentActorId);
-        return reason ? [{ ...task, reason: NEEDS_REASON_LABEL[reason] }] : [];
-      }),
-      assignedToMe: open.filter((task) => isTeamWorkAssignedToViewer(task, currentActorId) || (!!currentActorId && task.ownerId === currentActorId)),
-      everything: open,
-      selectedId: selected?.id,
-      onOpenTask: onTaskChange,
-      onSearch: () => setSearchOpen(true),
-    },
-    card,
-    detail,
-  );
+  return workShell(card, detail);
 }

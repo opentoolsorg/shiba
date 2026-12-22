@@ -496,7 +496,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    await waitFor(() => expect(document.querySelector('aside[aria-label="Employees"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('aside[aria-label="Chats"]')).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(screen.getByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -589,7 +589,7 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
 
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -632,7 +632,7 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/sessions/thread-budget/resume", { method: "POST" }));
@@ -693,7 +693,7 @@ describe("app Work and Threads routing", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
-    const panel = await screen.findByRole("complementary", { name: "Employees" });
+    const panel = (await screen.findByRole("list", { name: "Employees" })).closest<HTMLElement>("aside")!;
     fireEvent.click(await within(panel).findByRole("button", { name: "Show Finance Auditor threads" }));
     fireEvent.click(await within(panel).findByRole("button", { name: /Budget review/ }));
     const message = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Runtime message" });
@@ -1784,7 +1784,6 @@ describe("app Work and Threads routing", () => {
       return originalFetch(url, options);
     }));
     render(<App />);
-    // The task shows in both the sidebar "Everything" section and the list.
     expect((await screen.findAllByText("SHARED-TEAM-ONLY")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
     expect(screen.getByRole("menuitemradio", { name: "Design team" }).getAttribute("aria-checked")).toBe("true");
@@ -2234,7 +2233,39 @@ describe("app Work and Threads routing", () => {
     expect(screen.getByRole("heading", { name: "Room B" })).toBeTruthy();
   });
 
-  it("does not render personal session titles in the Work panel when a team workspace is selected", async () => {
+  it("opens Work with the cursor in the task box for New task in a team", async () => {
+    const id = `ws_${"a".repeat(24)}`;
+    const actor = "owner@example.com";
+    localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/work/?view=organization");
+    const originalFetch = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, options?: RequestInit) => {
+      const path = String(url);
+      if (path === "/api/whoami") return Response.json({ agent: actor, auth: "access" });
+      if (path === "/api/workspaces") return Response.json({ workspaces: [{ workspaceId: id, name: "Design team", version: 1, createdAt: 1, membership: { workspaceId: id, userId: actor, role: "owner", version: 1, joinedAt: 1 } }] });
+      if (path === `/api/workspaces/${id}/work`) return Response.json({ workspaceId: id, currentActorId: `human:${actor}`, tasks: [], truncated: false });
+      if (path === "/api/collaboration/rooms") return Response.json({ rooms: [] });
+      return originalFetch(url, options);
+    }));
+    render(<App />);
+    // Organization has no task box, so New task goes to the list.
+    await screen.findByRole("region", { name: "Organization view" });
+    for (const leave of [false, true]) {
+      if (leave) {
+        await act(async () => { window.history.pushState(null, "", "/threads/"); window.dispatchEvent(new PopStateEvent("popstate")); });
+        await screen.findByText(/Chat with your team/);
+      }
+      fireEvent.keyDown(window, { key: "k", metaKey: true });
+      fireEvent.click((await screen.findByText("New task…")).closest<HTMLElement>("[role='option']")!);
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Describe a task" })));
+      expect(window.location.pathname).toBe("/work/");
+      expect(window.location.search).not.toContain("organization");
+      expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+    }
+  });
+
+  it("does not render personal session titles in Work when a team workspace is selected", async () => {
     const id = `ws_${"a".repeat(24)}`;
     const actor = "owner@example.com";
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
@@ -2250,10 +2281,6 @@ describe("app Work and Threads routing", () => {
     }));
     render(<App />);
     await screen.findByRole("group", { name: "Work views" });
-    const panel = await screen.findByRole("complementary", { name: "Work" });
-    expect(panel).toBeTruthy();
-    expect(within(panel).queryByText("Personal Private Secret Session")).toBeNull();
-    expect(within(panel).queryByText("Default Session")).toBeNull();
     expect(screen.queryByText("Personal Private Secret Session")).toBeNull();
     expect(screen.queryByText("Default Session")).toBeNull();
   });

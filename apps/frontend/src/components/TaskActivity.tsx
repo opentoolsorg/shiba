@@ -5,6 +5,20 @@ import { formatTimeAgo } from "../ui-helpers";
 
 type ActivityTask = Pick<TeamWorkItem, "activity" | "updatedAt"> & { createdAt?: number };
 
+const FIELD_NAMES: Record<string, string> = {
+  ownerId: "owner", reviewerId: "reviewer", parentId: "parent task", startDate: "start date", endDate: "due date",
+  waitingOn: "tasks it depends on", doneWhen: "done-when list",
+};
+
+/** The server stores a change with its field and id, such as "Changed ownerId to agent:cag-1". People read names. */
+function changeText(text: string, nameOf: (id: string) => string): string {
+  const [, verb, field, value] = /^(Changed|Cleared|Updated) (\w+)(?: to ([\s\S]*))?$/.exec(text) ?? [];
+  if (!verb || !field) return text;
+  if (field === "blocked" && value !== undefined) return value === "true" ? "marked it as blocked" : "marked it as not blocked";
+  const shown = value === undefined ? "" : ` to ${field === "status" ? value.replaceAll("-", " ") : /Id$/.test(field) ? nameOf(value) : value}`;
+  return `${verb.toLowerCase()} the ${FIELD_NAMES[field] ?? field}${shown}`;
+}
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return (
@@ -43,11 +57,14 @@ export function TaskActivity({
   task: ActivityTask;
   onComment: (text: string) => void;
   currentActorId?: string;
+  /** Names by actor id, and task titles by task id, for the people, employees and tasks that a change names. */
   actorNames?: Record<string, string>;
 }) {
   const [draft, setDraft] = useState("");
+  const nameOf = (id: string) =>
+    actorNames[id] ?? (id.startsWith("human:") ? id.slice("human:".length) : id.startsWith("agent:") ? "an AI employee" : id.startsWith("task_") ? "another task" : id);
   const actorLabel = (actorId?: string) =>
-    !actorId || actorId === currentActorId ? "You" : (actorNames[actorId] ?? actorId);
+    !actorId || actorId === currentActorId ? "You" : nameOf(actorId);
 
   const activity = [...(task.activity ?? [])].sort((a, b) => a.at - b.at);
   const entries: TeamWorkActivity[] = activity.some((entry) => entry.kind === "created")
@@ -102,7 +119,7 @@ export function TaskActivity({
                 className="absolute left-[-5px] top-1.5 size-2.5 rounded-full border-2 border-white bg-slate-400 dark:border-slate-900 dark:bg-slate-500"
               />
               <span className="font-medium text-slate-900 dark:text-slate-100">{who}</span>{" "}
-              <span className="text-slate-600 dark:text-slate-300">{entry.text}</span>{" "}
+              <span className="text-slate-600 dark:text-slate-300">{entry.kind === "change" ? changeText(entry.text, nameOf) : entry.text}</span>{" "}
               <When at={entry.at} />
             </li>
           );

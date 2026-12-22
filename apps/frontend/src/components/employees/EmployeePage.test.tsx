@@ -506,8 +506,8 @@ describe("EmployeePage", () => {
     const onOpenSharedTask = vi.fn();
     render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[newer, handoff, older, review, done]}
       onCreateSharedTask={onCreateSharedTask} onUpdateSharedTask={onUpdateSharedTask} onOpenSharedTask={onOpenSharedTask} />);
-    const queue = await screen.findByRole("region", { name: "Ledger task queue" });
-    expect(within(queue).getByText("4 active")).toBeTruthy();
+    const queue = await screen.findByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(queue).getByText("4 open")).toBeTruthy();
     expect(within(queue).queryByText("Finished board task")).toBeNull();
     expect(within(queue).getByText("Review board task")).toBeTruthy();
     expect(queue.textContent!.indexOf("First board task")).toBeLessThan(queue.textContent!.indexOf("Second board task"));
@@ -517,8 +517,8 @@ describe("EmployeePage", () => {
     expect(onUpdateSharedTask).toHaveBeenCalledWith(older.id, { ownerId: "agent:eng-2" });
     fireEvent.click(within(queue).getByRole("button", { name: "Approval handoff" }));
     expect(onOpenSharedTask).toHaveBeenCalledWith(handoff);
-    fireEvent.change(within(queue).getByLabelText("Queue work for Ledger"), { target: { value: "Draft launch notes" } });
-    fireEvent.click(within(queue).getByRole("button", { name: "Queue" }));
+    fireEvent.change(within(queue).getByLabelText("Add a task for Ledger"), { target: { value: "Draft launch notes" } });
+    fireEvent.click(within(queue).getByRole("button", { name: "Add task" }));
     await waitFor(() => expect(onCreateSharedTask).toHaveBeenCalledWith("Draft launch notes", { ownerId: "agent:fin-1", status: "todo" }));
   });
 
@@ -530,9 +530,9 @@ describe("EmployeePage", () => {
     render(<Page section="work" employee={archived} employees={[reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} onRestored={vi.fn()} />);
     await screen.findByRole("button", { name: "Restore employee" });
     await waitFor(() => expect((screen.getByRole("button", { name: "Restore employee" }) as HTMLButtonElement).disabled).toBe(false));
-    const queue = screen.getByRole("region", { name: "Ledger task queue" });
+    const queue = screen.getByRole("region", { name: "Tasks assigned to Ledger" });
     expect(within(queue).getByText("Archived queue task")).toBeTruthy();
-    expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
+    expect(within(queue).queryByLabelText("Add a task for Ledger")).toBeNull();
     expect(within(queue).queryByLabelText("Reassign Archived queue task")).toBeNull();
     expect(within(queue).queryByRole("button", { name: "Cancel" })).toBeNull();
   });
@@ -543,12 +543,12 @@ describe("EmployeePage", () => {
     const reviewer: CustomAgentWire = { id: "eng-2", slug: "reviewer", version: 1, config: { name: "Reviewer", instructions: "Review.", harness: "opencode" } };
     const task = { id: `task_${"f".repeat(24)}`, workspaceId: teamWorkspace, roomId: "", roomTitle: "", title: "Gated task", assigneeKind: "agent" as const, assigneeActorId: "agent:fin-1", status: "todo" as const, updatedAt: 100 };
     render(<Page section="work" employee={agent} employees={[agent, reviewer]} workspaceId={teamWorkspace} sharedTasks={[task]} onCreateSharedTask={vi.fn()} onUpdateSharedTask={vi.fn()} />);
-    const queue = screen.getByRole("region", { name: "Ledger task queue" });
-    expect(within(queue).queryByLabelText("Queue work for Ledger")).toBeNull();
+    const queue = screen.getByRole("region", { name: "Tasks assigned to Ledger" });
+    expect(within(queue).queryByLabelText("Add a task for Ledger")).toBeNull();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
     expect(within(queue).getByText("Gated task")).toBeTruthy();
-    expect(Boolean(within(queue).queryByLabelText("Queue work for Ledger"))).toBe(allowed);
+    expect(Boolean(within(queue).queryByLabelText("Add a task for Ledger"))).toBe(allowed);
     expect(Boolean(within(queue).queryByLabelText("Reassign Gated task"))).toBe(allowed);
     expect(Boolean(within(queue).queryByRole("button", { name: "Cancel" }))).toBe(allowed);
   });

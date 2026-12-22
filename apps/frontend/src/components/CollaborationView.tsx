@@ -431,6 +431,10 @@ export interface CollaborationViewProps {
   teamWorkspaceAction?: { label: string; onSelect: () => void };
   /** False for a person who joined by invitation: the server refuses their runs, also for a workspace admin. */
   canStartRuns?: boolean;
+  /** The signed-in person, so that New chat does not offer a chat with yourself. */
+  viewerUserId?: string;
+  /** Opens the viewer's own chat with an AI employee; without it New chat lists no employees. */
+  onChatWithEmployee?: (employeeId: string) => void;
 }
 
 type DetailTab = "members" | "context" | "work" | "coordination" | "slack" | "execution";
@@ -884,6 +888,8 @@ function ScopedCollaborationView({
   renderExecution,
   renderApproval,
   canStartRuns = true,
+  viewerUserId,
+  onChatWithEmployee,
 }: CollaborationViewProps): JSX.Element {
   const api = useCallback(
     <T,>(path: string, init?: RequestInit) =>
@@ -1928,6 +1934,7 @@ function ScopedCollaborationView({
       const result = await api<{ dm: Room }>("/api/collaboration/dms", request("POST", { userId }));
       if (activeRoomRef.current !== sourceRoomId) return;
       setDetailsOpen(false);
+      setShowRooms(false);
       if (result.dm.roomId === sourceRoomId && roomListTab === "dm") {
         await refresh(sourceRoomId);
         return;
@@ -2385,11 +2392,11 @@ function ScopedCollaborationView({
 
   return (
     <section
-      aria-label="Team conversations"
+      aria-label="Chats"
       className="@container/view relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-(--card) text-(--fg)"
     >
       <header className={`relative z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-(--border-1) bg-(--chrome) pl-4 pr-1 ${roomShown ? "@max-3xl/view:hidden" : ""}`}>
-        <h1 className="shrink-0 text-sm font-semibold">Team conversations</h1>
+        <h1 className="shrink-0 text-sm font-semibold">Chats</h1>
         <p className="min-w-0 flex-1 truncate text-[13px] text-(--muted-foreground-2)">
           <span className="@max-3xl/view:hidden">{workspaceId ? "Chat with your team. Mention an AI employee and it answers here." : "Chat with your team. Request employee work separately for human approval."}</span>
         </p>
@@ -2451,6 +2458,12 @@ function ScopedCollaborationView({
             onVisibility={setRoomVisibility}
             onOpenSaved={openRoomMessage}
             onSetRoomArchived={changeRoomArchive}
+            newChat={workspaceId ? {
+              employees: onChatWithEmployee ? profiles.filter((profile) => profile.access !== "none" && profile.access !== "view").map(({ id, config: { name, mascotPreset, look, avatar } }) => ({ id, name, mascotPreset, look, avatar })) : [],
+              people: (workspaceRoster ?? []).filter((member) => member.userId !== (viewerUserId ?? currentUserId)).map((member) => ({ userId: member.userId, label: member.displayName?.trim() || member.userId })),
+              onEmployee: (id) => onChatWithEmployee?.(id),
+              onPerson: (userId) => void startDirectMessage(userId),
+            } : undefined}
             onSelectRoom={(roomId) => {
               setShowRooms(false);
               if (activeRoomRef.current === roomId) return;
@@ -3436,7 +3449,7 @@ function ScopedCollaborationView({
                 </div>
               )
             ) : (
-              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a group chat or create one for your team." />
+              <EmptyState className="m-auto" icon={MessagesSquare} description="Choose a chat, or start one with New chat." />
             )}
         </main>
       </div>

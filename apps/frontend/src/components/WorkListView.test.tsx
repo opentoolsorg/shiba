@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeamWorkItem } from "../team-work-items";
-import { WorkListFooter, WorkListView, workListGroup } from "./WorkListView";
+import { WorkListView, workListGroup } from "./WorkListView";
 
 afterEach(() => {
   cleanup();
@@ -227,13 +227,6 @@ describe("WorkListView", () => {
     expect(screen.queryByText("Task 101")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
     expect(screen.getByText("Task 101")).toBeTruthy();
-  });
-
-  it("keeps the personal new-task footer as an explicit opt-in", () => {
-    const onNewTask = vi.fn();
-    render(<WorkListFooter onNewTask={onNewTask} />);
-    fireEvent.click(screen.getByRole("button", { name: "Describe a new task" }));
-    expect(onNewTask).toHaveBeenCalledOnce();
   });
 
   it("disables the done toggle for a task only its reviewer or an admin may complete, and still allows reopening", () => {

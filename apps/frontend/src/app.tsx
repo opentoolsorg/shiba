@@ -115,7 +115,7 @@ import type { OrganizationEmployee } from "./components/WorkOrganizationView";
 import { WorkspaceSwitcher } from "./components/WorkspaceSwitcher";
 import { TaskConversationCard } from "./components/TaskConversationCard";
 import { WorkView, type WorkViewMode } from "./components/WorkView";
-import { contextForEmployee, taskConversationContext, useTaskConversation } from "./task-conversation-context";
+import { contextForEmployee, taskConversationContext, taskRequest, useTaskConversation } from "./task-conversation-context";
 import {
   type ConversationMode,
   readConversationMode,
@@ -209,7 +209,6 @@ import { buildNeedsYouItems, countOpen, useNeedsYouSources } from "./state/needs
 import { useWorkspaceEvents } from "./state/workspace-events";
 import { connectedTaskDefault } from "./supported-task-routes";
 import {
-  lastTeamWorkspace,
   rememberLastTeamWorkspace,
   teamWorkspaceHeaders,
   teamWorkspaceRequest,
@@ -1100,30 +1099,15 @@ export function App(): React.JSX.Element {
       ? localStorage.getItem("shiba:personal-threads-sidebar-collapsed") === "true"
       : false,
   );
-  const [workPanelCollapsed, setWorkPanelCollapsed] = useState(() =>
-    typeof window !== "undefined"
-      ? localStorage.getItem("shiba:work-panel-collapsed") === "true"
-      : false,
-  );
   const [workViewMode, setWorkViewMode] = useState<WorkViewMode>(workViewFromUrl);
   const [workInspectionRequest, setWorkInspectionRequest] = useState<WorkSearchState>();
+  const [focusNewTask, setFocusNewTask] = useState(false);
+  const newTaskFocused = useCallback(() => setFocusNewTask(false), []);
   useEffect(() => {
-    if (mainView !== "work") setWorkInspectionRequest(undefined);
+    if (mainView === "work") return;
+    setWorkInspectionRequest(undefined);
+    setFocusNewTask(false);
   }, [mainView]);
-
-  const toggleWorkPanelCollapsed = useCallback(() => {
-    setWorkPanelCollapsed((current) => {
-      const next = !current;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("shiba:work-panel-collapsed", String(next));
-        } catch {
-          // Ignore storage quota or access errors in private mode
-        }
-      }
-      return next;
-    });
-  }, []);
 
   // The view itself is read in the useState initializers; only the run pick needs an effect.
   useEffect(() => {
@@ -1314,9 +1298,6 @@ export function App(): React.JSX.Element {
       return next;
     });
   }, [personalThreads]);
-  // The rail toggle and the keyboard shortcut collapse whichever sidebar the current view shows.
-  const toggleActiveSidebar =
-    mainView === "work" ? toggleWorkPanelCollapsed : toggleSessionsCollapsed;
   const urlSynced = useRef(false);
   const syncedView = useRef<MainView | null>(null);
   const historyTraversal = useRef(false);
@@ -1520,36 +1501,6 @@ export function App(): React.JSX.Element {
     !teamWorkspaceId &&
     !restrictedTeamMember;
   const scope: Scope = teamWorkspaceId ? "workspace" : "personal";
-  const handleScopeChange = (next: Scope) => {
-    if (teamDirectory.loading) return;
-    if (next === "personal") {
-      flushDraft();
-      setTeamWorkspaceCreateOpen(false);
-      roomRoute.clearForWorkspaceSelection("");
-      employeeRoute.clearForWorkspaceSelection("");
-      teamDirectory.selectWorkspace("");
-      return;
-    }
-    const rememberedId = orchestratorName
-      ? lastTeamWorkspace(orchestratorName.trim().toLowerCase())
-      : "";
-    const remembered = rememberedId
-      ? teamDirectory.workspaces.find((item) => item.workspaceId === rememberedId)
-      : undefined;
-    const target =
-      remembered ??
-      (teamDirectory.workspaces.length === 1 ? teamDirectory.workspaces[0] : undefined);
-    if (target) {
-      flushDraft();
-      setTeamWorkspaceCreateOpen(false);
-      roomRoute.clearForWorkspaceSelection(target.workspaceId);
-      employeeRoute.clearForWorkspaceSelection(target.workspaceId);
-      teamDirectory.selectWorkspace(target.workspaceId);
-    } else {
-      roomRoute.clear();
-      openView("team");
-    }
-  };
   setSavedLibraryActor(privateDataEnabled ? orchestratorName : null);
   const savedRepos = useSavedRepos(privateDataEnabled ? orchestratorName : null);
   const savedSkills = useSavedSkills(privateDataEnabled ? orchestratorName : null);
@@ -3919,7 +3870,7 @@ export function App(): React.JSX.Element {
         handleNewTaskRef.current();
       } else if ((e.metaKey || e.ctrlKey) && (e.key === "b" || e.key === "B")) {
         e.preventDefault();
-        toggleActiveSidebar();
+        toggleSessionsCollapsed();
       } else if ((e.metaKey || e.ctrlKey) && e.key === ",") {
         e.preventDefault();
         if (currentNavigation.current.view === "settings") closeSettings();
@@ -3944,7 +3895,6 @@ export function App(): React.JSX.Element {
     conversationMode,
     appToolsWork,
     teamWorkspaceId,
-    toggleActiveSidebar,
     toggleSessionsCollapsed,
     toggleTheme,
     closeSettings,
@@ -4404,10 +4354,10 @@ export function App(): React.JSX.Element {
             : null;
   const handleNewTask = useCallback(async () => {
     if (teamWorkspaceId) {
-      setSharedRoomId(undefined);
-      setSharedHandoffId(undefined);
-      setSharedEmployeeId(undefined);
-      setMainView("threads");
+      // Organization has no task box, and an open task would cover it.
+      applyWorkSelection({ view: workViewMode === "organization" ? "list" : workViewMode, task: null, tab: "steps" }, "push");
+      openView("work");
+      setFocusNewTask(true);
       return null;
     }
     if (threadCreationPending.current) return null;
@@ -4457,7 +4407,7 @@ export function App(): React.JSX.Element {
     } finally {
       threadCreationPending.current = false;
     }
-  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft]);
+  }, [taskCreationBlocker, teamWorkspaceId, pushThreadUrl, updateWorkDraft, applyWorkSelection, openView, workViewMode]);
   handleNewTaskRef.current = () => {
     void handleNewTask();
   };
@@ -4567,6 +4517,10 @@ export function App(): React.JSX.Element {
     return handleStartAgentThread(employee).then((sessionId) => {
       if (sessionId) setTask(text);
     }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "The chat did not open. Try again."));
+  };
+  const chatWithEmployee = (employeeId: string) => {
+    const employee = customAgentRecords.find((record) => record.id === employeeId);
+    if (employee) void startSidebarAgentThread(employee);
   };
   const openTeamTab = useCallback((tab: "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
@@ -5344,7 +5298,7 @@ export function App(): React.JSX.Element {
         onSearchAll={mainView === "threads" ? () => setCommandMenuOpen(true) : undefined}
         newThreadDisabledReason={taskCreationBlocker ?? undefined}
         showDefault={!teamWorkspaceId}
-        onNewAgent={canHire ? hireEmployee : undefined}
+        onNewAgent={canHire && mainView !== "threads" ? hireEmployee : undefined}
       />
     );
   } else if (!teamWorkspaceId && (mainView === "collaboration" || mainView === "threads")) {
@@ -5512,8 +5466,8 @@ export function App(): React.JSX.Element {
         selectedWorkspaceId={teamWorkspaceId}
         onSelectWorkspace={selectWorkspaceFromMenu}
         onCreateWorkspace={openTeamWorkspaceCreate}
-        collapsed={mainView === "work" ? workPanelCollapsed : sessionsCollapsed}
-        sidebarPanelId={mainView === "work" ? "work-panel" : "app-context-panel"}
+        collapsed={sessionsCollapsed}
+        sidebarPanelId="app-context-panel"
         activeView={railActiveView}
         onNavigate={openArea}
         onOpenRoster={() => openView("custom-agents")}
@@ -5539,7 +5493,7 @@ export function App(): React.JSX.Element {
         onSelectSession={handleSelectSession}
         onNewTask={handleNewTask}
         onOpenSearch={() => setCommandMenuOpen(true)}
-        onToggleCollapse={mainView === "work" ? toggleWorkPanelCollapsed : mainView === "library" ? undefined : togglePagePanel}
+        onToggleCollapse={mainView === "library" ? undefined : togglePagePanel}
         threadsLoading={threadsLoading}
         customAgentRecords={customAgentRecords}
         agentThreads={visibleWebSessions}
@@ -5999,24 +5953,6 @@ export function App(): React.JSX.Element {
             ) : mainView === "inbox" ? null : mainView === "work" ? (
               <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3 lg:gap-2 lg:p-0">
                 <div id="work-panel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                  {teamWorkspaceId ? (
-                    <aside className="flex flex-wrap items-center justify-between gap-3 border-b border-(--line) bg-(--card) px-4 py-3 text-xs">
-                      <p>
-                        Plan your first team task with optional role and employee choices. Saved
-                        drafts start no work.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={authMode !== "better-auth"}
-                        className="min-h-11 border border-(--line) px-3 disabled:opacity-50"
-                        onClick={() => setShowFirstRun(true)}
-                      >
-                        {authMode === "better-auth"
-                          ? "Set up a team task"
-                          : "Saved setup requires email sign-in"}
-                      </button>
-                    </aside>
-                  ) : null}
                   {showEmployeeOnboarding ? (
                     <EmployeeOnboarding
                       onSelect={setupEmployee}
@@ -6035,9 +5971,10 @@ export function App(): React.JSX.Element {
                     }
                     view={workViewMode}
                     onViewChange={setWorkViewMode}
-                    sidebarCollapsed={workPanelCollapsed}
-                    onToggleSidebar={toggleWorkPanelCollapsed}
-                    onScopeChange={handleScopeChange}
+                    focusNewTask={focusNewTask}
+                    onNewTaskFocused={newTaskFocused}
+                    // The guided setup keeps its draft with an email sign-in.
+                    onSetUpTeamTask={teamWorkspaceId && authMode === "better-auth" ? () => setShowFirstRun(true) : undefined}
                     employees={workEmployees}
                     // Browsing the org chart must not rewrite the composer's bot or model settings.
                     onOpenEmployee={openEmployeePage}
@@ -6081,6 +6018,7 @@ export function App(): React.JSX.Element {
                         : mentionableAgents
                     }
                     onOpenTeam={() => openView("team")}
+                    onAskOwner={(item, employeeId) => askEmployee(employeeId, taskRequest(item))}
                     onOpenOwnerConversation={(item, employeeId) => {
                       taskConversation.open(taskConversationContext(item, employeeId));
                       openView("custom-agents");
@@ -6339,6 +6277,8 @@ export function App(): React.JSX.Element {
                 key={`${orchestratorName}:${teamWorkspaceId}`}
                 workspaceId={teamWorkspaceId}
                 canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
                 initialRoomId={roomRoute.roomId ?? sharedRoomId}
                 initialHandoffId={sharedHandoffId}
                 initialEmployeeId={sharedEmployeeId}
@@ -7365,6 +7305,8 @@ export function App(): React.JSX.Element {
                 key={`legacy:${orchestratorName}:${teamWorkspaceId || "personal"}`}
                 workspaceId={teamWorkspaceId || undefined}
                 canStartRuns={!restrictedTeamMember}
+                viewerUserId={orchestratorName?.trim().toLowerCase()}
+                onChatWithEmployee={chatWithEmployee}
                 teamWorkspaceAction={teamWorkspaceChoice(teamDirectory.workspaces, selectWorkspaceFromMenu, () => openView("team"), openTeamWorkspaceCreate)}
                 initialRoomId={sharedRoomId}
                 initialHandoffId={sharedHandoffId}
@@ -7886,7 +7828,7 @@ export function App(): React.JSX.Element {
                   label: `Go to ${item.label}`,
                   run: () => openView(item.id),
                 })),
-                { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleActiveSidebar },
+                { id: "toggle-sessions", label: "Toggle sessions sidebar", run: toggleSessionsCollapsed },
                 { id: "setup-guide", label: "Open setup guide", run: openFirstRunFlow },
               ]}
               onNewTask={() => {

@@ -1,5 +1,5 @@
 import { agentThreads, type WebThread } from "./agent-threads";
-import type { TeamWorkItem } from "./team-work-items";
+import { teamWorkWaitsForAsk, type TeamWorkItem } from "./team-work-items";
 import { taskBelongsToEmployee } from "./employee-tasks";
 import { threadRunState, type ThreadRunState } from "./components/AgentThreadList";
 
@@ -56,6 +56,9 @@ export type EmployeeStatus =
   | { kind: "working"; count: number }
   | { kind: "quiet"; lastActiveAt: number | null };
 
+/** A saved task that only names the employee is not its work: nobody asked it yet, so it is never "working". */
+const workOf = (task: TeamWorkItem, employeeId: string) => taskBelongsToEmployee(task, employeeId) && !teamWorkWaitsForAsk(task);
+
 const WORKING_TASKS = new Set<TeamWorkItem["status"]>(["running", "in-progress"]);
 
 /**
@@ -71,7 +74,7 @@ export function employeeStatus(
   if (states.includes("unavailable")) return { kind: "unavailable" };
   if (states.includes("loading")) return { kind: "loading" };
   const threads = sources.threads.state === "ready" ? agentThreads([...sources.threads.items], employee.id) : [];
-  const tasks = sources.tasks.state === "ready" ? sources.tasks.items.filter((task) => taskBelongsToEmployee(task, employee.id)) : [];
+  const tasks = sources.tasks.state === "ready" ? sources.tasks.items.filter((task) => workOf(task, employee.id)) : [];
   const threadSummary = summarizeAgentStatus(threads, sources.threadStates);
   const needsYou = threadSummary.needsYou + tasks.filter((task) => task.status === "needs-approval").length;
   const working = threadSummary.working
@@ -90,7 +93,7 @@ export function latestEmployeeWork(
 ): string | null {
   const work = [
     ...agentThreads([...threads], employeeId).map((thread) => ({ title: thread.name, updatedAt: thread.updatedAt })),
-    ...tasks.filter((task) => taskBelongsToEmployee(task, employeeId)),
+    ...tasks.filter((task) => workOf(task, employeeId)),
   ];
   return work.reduce<(typeof work)[number] | null>((newest, item) => (newest && newest.updatedAt >= item.updatedAt ? newest : item), null)?.title ?? null;
 }

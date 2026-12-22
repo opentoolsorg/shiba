@@ -35,6 +35,7 @@ export interface AgentsPanelProps {
   newThreadDisabledReason?: string;
   onSelectThread?: (id: string) => void;
   onSelectRun?: (id: string) => void;
+  /** Given on the personal Chats page, where the same list holds the chats of each employee. */
   onNewChat?: () => void;
   onSearchAll?: () => void;
   onSelectAgent?: (id: string) => void;
@@ -328,8 +329,8 @@ export function AgentsPanel({
   const actions = (
     <>
       {onNewChat ? (
-        <PanelIconButton label="New chat" onClick={onNewChat} quiet>
-          <MessageSquare className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+        <PanelIconButton label="New chat" onClick={onNewChat}>
+          <MessageSquare className="size-4" strokeWidth={1.75} aria-hidden="true" />
         </PanelIconButton>
       ) : null}
       {onSearchAll ? (
@@ -360,7 +361,7 @@ export function AgentsPanel({
 
   return (
     <ContextPanel
-      title="Employees"
+      title={onNewChat ? "Chats" : "Employees"}
       actions={actions}
       className={className}
     >

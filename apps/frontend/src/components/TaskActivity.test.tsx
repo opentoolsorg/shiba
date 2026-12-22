@@ -63,6 +63,30 @@ describe("TaskActivity", () => {
     ]);
   });
 
+  it("shows names, not fields and ids, for a stored change", () => {
+    const change = (id: string, at: number, text: string) => ({ id, kind: "change" as const, actorId: "human:owner@example.test", at, text });
+    render(
+      <TaskActivity
+        actorNames={{ "human:owner@example.test": "Olive", "agent:cag-1": "Shiba", task_1: "Launch" }}
+        onComment={vi.fn()}
+        task={{ updatedAt: 9, activity: [
+          { ...change("0", 0, "Created the task"), kind: "created" },
+          change("1", 1, "Changed ownerId to agent:cag-1"),
+          change("2", 2, "Changed reviewerId to agent:cag-gone"),
+          change("3", 3, "Cleared endDate"),
+          change("4", 4, "Changed status to in-progress"),
+          change("5", 5, "Changed parentId to task_1"),
+          change("6", 6, "Changed blocked to true"),
+          change("7", 7, "Moved the task"),
+        ] }}
+      />,
+    );
+    const lines = within(screen.getByRole("list")).getAllByRole("listitem").map((item) => item.textContent);
+    expect(lines.join("\n")).not.toMatch(/ownerId|agent:|human:|task_1/);
+    for (const [index, text] of ["Created the task", "changed the owner to Shiba", "changed the reviewer to an AI employee", "cleared the due date", "changed the status to in progress",
+      "changed the parent task to Launch", "marked it as blocked", "Moved the task"].entries()) expect(lines[index]).toContain(`Olive ${text}`);
+  });
+
   it("sends a trimmed comment on Enter and clears the composer", () => {
     const onComment = vi.fn();
     render(<TaskActivity task={{ updatedAt: Date.now() }} onComment={onComment} />);

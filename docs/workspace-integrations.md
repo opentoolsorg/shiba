@@ -131,7 +131,7 @@ same workspace header, native-session and same-origin checks.
   name only stays open until a manager answers it.
 - Owners and admins get an `app_request` notification for a new request. People
   who asked get `app_request_update` when it is answered. Both show in the bell
-  on the Team conversations page only; they are not sent by email, Slack or push.
+  on the Chats page only; they are not sent by email, Slack or push.
   Home shows owners and admins one line with the number of open requests.
 - Only current members' votes count. A request that only removed members made is
   not listed.

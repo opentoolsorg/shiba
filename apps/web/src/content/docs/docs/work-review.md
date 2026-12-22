@@ -45,24 +45,25 @@ If a task has no reviewer, any member can mark it as done.
 
 ## Find the work that waits for you
 
-The left panel has three lists: **Needs you**, **Assigned to me** and **Everything**. **Assigned to me** shows open tasks that you own or review.
+Three filters are above the tasks: **All**, **Assigned to me** and **Needs you**. They work in **List**, **Board** and **Timeline**. **Assigned to me** shows tasks that you own or review. Its number counts the open ones.
 
-**Needs you** shows why each task waits:
+**Needs you** shows these tasks:
 
-| Label | Why it is in your list |
+| Group or label | Why it needs you |
 | --- | --- |
-| **In review** | You are the reviewer. |
+| **In review** | You are the reviewer, or a room handoff waits for your approval. |
 | **Blocked** | The task is blocked, and you own or review it. |
-| **Proposal** | An employee suggested the task, and you are its reviewer. Approve it into the to-do list, or dismiss it. |
-| No label | A room handoff waits for your approval. |
+| **Proposed** | An employee suggested the task, and you are its reviewer. Approve it into the to-do list, or dismiss it. |
 
 If a task has no reviewer, **Needs you** treats the person who created it as the reviewer. That person does not get the **Approve** and **Send back** buttons. They change **Status** instead.
 
-Done and cancelled tasks are not in these lists.
+Done and cancelled tasks are not under **Needs you**.
 
 ## Talk to the employee about the task
 
-If the owner is an employee that you can chat with, the task shows **Open employee page**. The employee's page opens with a **Task brief** card.
+An AI employee does not start a saved task by itself. The task says so and, when you can chat with the employee, shows **Ask** with its name. That opens the chat with the title, the objective and the **Done when** list in the message box. Read the message, then send it.
+
+If the owner is an employee that you can chat with, the task also shows **Open employee page**. The employee's page opens with a **Task brief** card.
 
 - **Start conversation** opens a private chat and copies the brief. Paste it to send it. Shiba does not send it for you.
 - **Copy brief** copies the same text.
@@ -70,7 +71,7 @@ If the owner is an employee that you can chat with, the task shows **Open employ
 
 The brief holds the title, the objective, and the **Done when**, **Context** and **Waiting on** details. It is cut at 4,000 characters. It goes away when you leave the employee's page.
 
-To return, open the employee's **Work** section and choose the task in **Task queue**.
+To return, open the employee's **Tasks** tab and choose the task in **Assigned tasks**.
 
 If a task came from a room handoff, **Open linked conversation** opens that room.
 

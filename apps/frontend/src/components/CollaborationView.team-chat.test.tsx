@@ -288,3 +288,34 @@ describe("the chat says what a message does", () => {
     expect(screen.getByText("Chat with your team. Request employee work separately for human approval.")).toBeTruthy();
   });
 });
+
+describe("New chat", () => {
+  it("offers the employees and people of the team, but not the reader, and opens each", async () => {
+    const onChatWithEmployee = vi.fn();
+    const server = new Server();
+    server.install();
+    const answer = globalThis.fetch;
+    const dms: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/custom-agents") return Response.json({ agents: [
+        { id: "cag-1", version: 1, slug: "ava", access: "chat", config: { name: "Ava" } },
+        { id: "cag-2", version: 1, slug: "locked", access: "view", config: { name: "Locked" } },
+      ] });
+      if (path === "/api/collaboration/dms") { dms.push(JSON.parse(String(init?.body))); return Response.json({ dm: { roomId: ROOM, title: "Cleo", visibility: "private", kind: "dm" } }, { status: 201 }); }
+      return answer(input, init);
+    }));
+    render(<CollaborationView workspaceId={WORKSPACE} viewerUserId={ASHA} onChatWithEmployee={onChatWithEmployee} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chats");
+    await screen.findByRole("heading", { name: "Launch" });
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await screen.findByRole("menuitem", { name: "Cleo" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.querySelector("span.truncate")?.textContent ?? item.textContent)).toEqual(["Group chat", "Ava", "Cleo"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ava" }));
+    expect(onChatWithEmployee).toHaveBeenCalledExactlyOnceWith("cag-1");
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cleo" }));
+    await waitFor(() => expect(dms).toEqual([{ userId: "cleo@example.test" }]));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "DMs" }).getAttribute("aria-checked")).toBe("true"));
+  });
+});

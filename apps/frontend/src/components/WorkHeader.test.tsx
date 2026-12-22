@@ -1,86 +1,26 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WorkHeader } from "./WorkHeader";
+import { WorkFilters, WorkHeader } from "./WorkHeader";
 
 afterEach(() => {
   cleanup();
 });
 
+const header = (props: Partial<Parameters<typeof WorkHeader>[0]> = {}) =>
+  render(<WorkHeader activeView="list" onViewChange={vi.fn()} onSearch={vi.fn()} {...props} />);
+
 describe("WorkHeader", () => {
-  it("renders breadcrumb crumbs and count label correctly", () => {
-    const onToggleSidebar = vi.fn();
-    const onSearch = vi.fn();
-    const onNewTask = vi.fn();
-
-    render(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List"]}
-        countLabel="0 open"
-        sidebarCollapsed={false}
-        onToggleSidebar={onToggleSidebar}
-        onSearch={onSearch}
-        onNewTask={onNewTask}
-      />,
-    );
-
-    expect(screen.getByText("Workspace")).toBeTruthy();
-    expect(screen.getByText("Work")).toBeTruthy();
-    const lastCrumb = screen.getByText("List");
-    expect(lastCrumb).toBeTruthy();
-    expect(lastCrumb.getAttribute("aria-current")).toBe("page");
-
+  it("has one title with the number of open tasks", () => {
+    header({ countLabel: "0 open" });
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work"]);
     expect(screen.getByText("0 open")).toBeTruthy();
-  });
-
-  it("handles sidebar toggle click and updates label based on sidebarCollapsed", () => {
-    const onToggleSidebar = vi.fn();
-
-    const { rerender } = render(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List"]}
-        sidebarCollapsed={false}
-        onToggleSidebar={onToggleSidebar}
-        onSearch={vi.fn()}
-        onNewTask={vi.fn()}
-      />,
-    );
-
-    const collapseButton = screen.getByRole("button", { name: "Collapse sidebar" });
-    expect(collapseButton).toBeTruthy();
-    expect(collapseButton.getAttribute("aria-expanded")).toBe("true");
-
-    fireEvent.click(collapseButton);
-    expect(onToggleSidebar).toHaveBeenCalledTimes(1);
-
-    rerender(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List"]}
-        sidebarCollapsed={true}
-        onToggleSidebar={onToggleSidebar}
-        onSearch={vi.fn()}
-        onNewTask={vi.fn()}
-      />,
-    );
-
-    const expandButton = screen.getByRole("button", { name: "Expand sidebar" });
-    expect(expandButton).toBeTruthy();
-    expect(expandButton.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("handles search and new task clicks", () => {
     const onSearch = vi.fn();
     const onNewTask = vi.fn();
-
-    render(
-      <WorkHeader
-        crumbs={["Work"]}
-        sidebarCollapsed={false}
-        onToggleSidebar={vi.fn()}
-        onSearch={onSearch}
-        onNewTask={onNewTask}
-      />,
-    );
+    header({ onSearch, newTask: { onNewTask } });
 
     const searchButton = screen.getByRole("button", { name: "Filter tasks" });
     expect(searchButton.getAttribute("aria-controls")).toBe("work-search");
@@ -95,63 +35,41 @@ describe("WorkHeader", () => {
   });
 
   it("marks the search control expanded when the filter input is open", () => {
-    render(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List"]}
-        sidebarCollapsed={false}
-        searchOpen
-        onToggleSidebar={vi.fn()}
-        onSearch={vi.fn()}
-        onNewTask={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole("button", { name: "Filter tasks" }).getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    header({ searchOpen: true });
+    expect(screen.getByRole("button", { name: "Filter tasks" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("appends an open task title as a truncated current crumb with its full text as title", () => {
-    const title = "A very long task title that should be truncated in the breadcrumb bar";
-    render(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List", title]}
-        countLabel="3 open"
-        sidebarCollapsed={false}
-        onToggleSidebar={vi.fn()}
-        onSearch={vi.fn()}
-        onNewTask={vi.fn()}
-      />,
-    );
-    const crumb = screen.getByText(title);
-    expect(crumb.getAttribute("aria-current")).toBe("page");
-    expect(crumb.getAttribute("title")).toBe(title);
-    expect(crumb.className).toContain("truncate");
-    expect(screen.getByText("List").getAttribute("aria-current")).toBeNull();
-  });
-
-  it("renders segmented view control when activeView and onViewChange are provided", () => {
+  it("switches between List, Board, Timeline and Organization", () => {
     const onViewChange = vi.fn();
-    render(
-      <WorkHeader
-        crumbs={["Workspace", "Work", "List"]}
-        sidebarCollapsed={true}
-        onToggleSidebar={vi.fn()}
-        onSearch={vi.fn()}
-        onNewTask={vi.fn()}
-        activeView="list"
-        onViewChange={onViewChange}
-      />,
-    );
+    header({ onViewChange });
+    const views = within(screen.getByRole("group", { name: "Work views" }));
+    expect(views.getAllByRole("button").map((button) => [button.textContent, button.getAttribute("aria-pressed")]))
+      .toEqual([["List", "true"], ["Board", "false"], ["Timeline", "false"], ["Organization", "false"]]);
+    fireEvent.click(views.getByRole("button", { name: "Organization" }));
+    expect(onViewChange).toHaveBeenCalledWith("organization");
+  });
+});
 
-    const viewsFieldset = screen.getByRole("group", { name: "Work views" });
-    expect(viewsFieldset).toBeTruthy();
+describe("WorkFilters", () => {
+  it("offers All, Assigned to me and Needs you, with a count only when there is one", () => {
+    const onFilterChange = vi.fn();
+    render(<WorkFilters filter="all" onFilterChange={onFilterChange} assigned={0} needsYou={2} />);
+    const filters = within(screen.getByRole("group", { name: "Show tasks" }));
+    expect(filters.getAllByRole("button").map((button) => button.textContent)).toEqual(["All", "Assigned to me", "Needs you2"]);
+    expect(filters.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(filters.getByRole("button", { name: /Needs you/ }));
+    expect(onFilterChange).toHaveBeenCalledWith("needs-you");
+  });
 
-    const listBtn = screen.getByRole("button", { name: "List" });
-    const boardBtn = screen.getByRole("button", { name: "Board" });
-    expect(listBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(boardBtn.getAttribute("aria-pressed")).toBe("false");
-
-    fireEvent.click(boardBtn);
-    expect(onViewChange).toHaveBeenCalledWith("board");
+  it("names the problems of the Needs you page only under Needs you, and opens it", () => {
+    const onOpen = vi.fn();
+    const props = { onFilterChange: vi.fn(), needsYou: 0, problems: { count: 3, onOpen } };
+    const { rerender } = render(<WorkFilters filter="all" {...props} />);
+    expect(screen.queryByText(/problems are/)).toBeNull();
+    rerender(<WorkFilters filter="needs-you" {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "3 problems are on the Needs you page" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    rerender(<WorkFilters filter="needs-you" {...props} problems={{ count: 0, onOpen }} />);
+    expect(screen.queryByText(/on the Needs you page/)).toBeNull();
   });
 });

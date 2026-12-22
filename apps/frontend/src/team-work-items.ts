@@ -101,6 +101,14 @@ export function teamWorkOwnerConversationEmployeeId(task: TeamWorkItem): string 
   return link && task.ownerId === link.ownerId ? link.employeeId : null;
 }
 
+const NOT_STARTED: ReadonlySet<TeamWorkItem["status"]> = new Set(["backlog", "todo", "in-progress"]);
+
+/** A saved task that belongs to an AI employee. The owner is only a name on it: no code starts the employee, whatever its planning status says. */
+export function teamWorkWaitsForAsk(task: TeamWorkItem): boolean {
+  return !task.roomId && !task.runId && !task.archived && NOT_STARTED.has(task.status) &&
+    Boolean((task.ownerId ?? task.assigneeActorId)?.startsWith("agent:"));
+}
+
 export type TeamWorkNeedsReason = "approval" | "proposal" | "review" | "blocked";
 
 /** Treat the human creator as the reviewer when no explicit reviewer was chosen. */

@@ -538,7 +538,8 @@ describe("words and names a person meets", () => {
   it("says what to do when the connection drops, not the browser's error", async () => {
     const { team } = await open();
     team.intercept = () => Promise.reject(new TypeError("Failed to fetch"));
-    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Group chat" }));
     fireEvent.change(screen.getByLabelText("Group chat name"), { target: { value: "Pricing" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Could not reach Shiba. Check your connection and try again.")).toBeTruthy();
@@ -548,7 +549,8 @@ describe("words and names a person meets", () => {
 
   it("names the main controls and keeps them in the tab order", async () => {
     await open((server) => server.commit(BEN, LAUNCH, "Hi"));
-    fireEvent.click(screen.getByRole("button", { name: "New group chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Group chat" }));
     fireEvent.click(screen.getByRole("button", { name: "Show room details" }));
     const controls = [
       screen.getByRole("button", { name: "Notifications" }), screen.getByRole("radio", { name: "Group chats" }),
@@ -568,8 +570,8 @@ describe("words and names a person meets", () => {
     team.rooms.clear();
     team.install();
     render(<CollaborationView workspaceId={WORKSPACE} />);
-    expect(await screen.findByText("Create a group chat, then choose who can join.")).toBeTruthy();
-    expect(await screen.findByText("Choose a group chat or create one for your team.")).toBeTruthy();
+    expect(await screen.findByText("No group chats yet.")).toBeTruthy();
+    expect(await screen.findByText("Choose a chat, or start one with New chat.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

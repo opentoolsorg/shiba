@@ -9,14 +9,14 @@ You need a team workspace. In your personal workspace the page says "Team chat l
 
 ## Open a conversation
 
-Open **Chats**, then choose **Group chats**. The list on the left has four tabs:
+Open **Chats**. The list on the left has four tabs:
 
 - **Channels**, **DMs** and **Group chats** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
 - **Saved** holds the messages that you saved.
 
-To start a group chat, open **Group chats** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+To start a chat, select **New chat**. Choose an AI employee to open your own chat with it, a person to send a direct message, or **Group chat**. For a group chat, type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
 
-To message one person, open **People** in a room that you share, then select **Message** next to their name.
+You can also open **People** in a room and select **Message** next to a name.
 
 You can archive a conversation to clear your own list. Other members still see it.
 
