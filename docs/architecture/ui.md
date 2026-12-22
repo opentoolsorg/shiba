@@ -281,7 +281,7 @@ In a team the middle is the member's own chat, paid by the company's AI key. Its
 waits only when the server says that no key or no reply is left. In the personal workspace
 the middle lists the employee's chats, and **Chat** opens the newest one on the thread page,
 where the conversation and its run tools are. An archived team employee has no chat. Edit
-profile, Edit avatar, Start a group chat (teams), Archive and Delete are in the header menu,
+profile, Edit avatar, New chat (teams: a room with the employee), Archive and Delete are in the header menu,
 and a department saves from its row with the same versioned PATCH.
 
 Hiring starts with one question, "What takes your time every week?", then a name
