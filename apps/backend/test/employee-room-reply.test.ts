@@ -277,19 +277,20 @@ describe("an AI employee in a team's group chat", () => {
 
   it("forgets a message that a person deleted, reads the new words of an edited one, and keeps no copy", async () => {
     const f = await fixture();
-    const root = await f.say(ASHA, `@agent:${f.ids.mia} the code is 1111`);
+    const root = await f.say(ASHA, `@agent:${f.ids.mia} the code is tulip`);
     await f.quiet();
-    const second = await f.say(ASHA, "the price is 2222", root);
+    const second = await f.say(ASHA, "the price is walnut", root);
     await f.quiet();
     expect((await f.send(ASHA, "DELETE", `/${second}`)).status).toBe(200);
-    expect((await f.send(ASHA, "PATCH", `/${root}`, { body: `@agent:${f.ids.mia} the code is 3333` })).status).toBe(200);
+    expect((await f.send(ASHA, "PATCH", `/${root}`, { body: `@agent:${f.ids.mia} the code is copper` })).status).toBe(200);
     await f.say(ASHA, "what do you know?", root);
     await f.quiet();
-    expect(f.prompts[2]!.messages).toEqual(["Asha Rao: the code is 3333", "The refund takes 5 days.\nThe refund takes 5 days.", "Asha Rao: what do you know?"]);
+    expect(f.prompts[2]!.messages).toEqual(["Asha Rao: the code is copper", "The refund takes 5 days.\nThe refund takes 5 days.", "Asha Rao: what do you know?"]);
     const { db } = f.mia();
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'employee_%'").all() as Array<{ name: string }>;
     const kept = JSON.stringify(tables.map(({ name }) => db.prepare(`SELECT * FROM ${name}`).all()));
-    expect(kept).not.toMatch(/1111|2222|3333|refund/);
+    // Words, not digits: the kept random ids are hex and can hold any run of digits.
+    expect(kept).not.toMatch(/tulip|walnut|copper|refund/);
     expect(db.prepare("SELECT status,COUNT(*) AS n FROM employee_runtime_executions GROUP BY status").all()).toEqual([{ status: "completed", n: 3 }]);
   });
 
