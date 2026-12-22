@@ -2,7 +2,8 @@
 import FactTable from '../components/marketing/FactTable.astro';
 import SalesPage from '../components/marketing/SalesPage.astro';
 
-const description = 'Shiba is open source under AGPL-3.0-only. See what the license permits and requires when you self-host, and what a planned commercial license would change.';
+const description = 'Shiba is open source under AGPL-3.0-only. See what it permits and asks, and when a company may want the paid commercial license.';
+const commercialUrl = 'https://github.com/opentoolsorg/shiba/blob/main/COMMERCIAL_LICENSE.md';
 const schema = {
 	'@context': 'https://schema.org',
 	'@type': 'WebPage',
@@ -13,10 +14,12 @@ const schema = {
 const rows = [
 	{ name: 'Code access', cells: ['Open source in the public repository.', 'The same code under separate terms.'] },
 	{ name: 'Copyleft duty', cells: ['Applies when the license requires it.', 'Replaced by the terms of the commercial agreement.'] },
-	{ name: 'Internal use', cells: ['Permitted.', 'Permitted.'] },
-	{ name: 'Modified hosted service', cells: ['Source duties can apply.', 'Handled by the commercial agreement.'] },
-	{ name: 'White-label use', cells: ['Not granted beyond AGPL rights.', 'Available only by agreement.'] },
-	{ name: 'Price', cells: ['No license fee. You pay your own hosting and model providers.', 'Not set. Contact the maintainer.'] },
+	{ name: 'Internal use', cells: ['Free, at any company size.', 'Permitted.'] },
+	{ name: 'Changed version, offered to others over a network', cells: ['Permitted. You offer your source code to its users.', 'You can keep your changes private.'] },
+	{ name: 'Inside a closed product', cells: ['Not permitted.', 'Permitted by agreement.'] },
+	{ name: 'White-label use', cells: ['No right to the Shiba brand.', 'Available only by agreement.'] },
+	{ name: 'Support and service levels', cells: ['Not included.', 'Can be part of the agreement.'] },
+	{ name: 'Price', cells: ['No license fee. You pay your own hosting and model providers.', 'Not set yet. The agreement will state it.'] },
 ];
 ---
 
@@ -61,8 +64,8 @@ const rows = [
 
 	<section class="tight" aria-labelledby="commercial-title">
 		<div class="wrap">
-			<div class="top"><h2 id="commercial-title">What a commercial license would change.</h2><p class="lead">It is planned for organizations that need other terms. You cannot buy it yet.</p></div>
-			<FactTable label="AGPL-3.0-only and the planned commercial license" corner="Question" columns={['AGPL-3.0-only', 'Commercial license (planned)']} rows={rows} />
+			<div class="top"><h2 id="commercial-title">When a company may want the commercial license.</h2><p class="lead">It is a second, paid option for the same code. If the AGPL works for you, you do not need it.</p></div>
+			<FactTable label="AGPL-3.0-only and the commercial license" corner="Question" columns={['AGPL-3.0-only', 'Commercial license']} rows={rows} />
 		</div>
 	</section>
 
@@ -71,8 +74,8 @@ const rows = [
 			<h2 id="same-code-title">The same code, with no hidden edition.</h2>
 			<div class="prose">
 				<p>A commercial license changes legal rights only. Approvals, key handling, separate workspaces and receipts stay in the same public code. See <a href="/security/">how Shiba handles approvals and keys</a>.</p>
-				<p class="note">Prices for the commercial license and for white-label use are not decided. Contact the maintainer before you plan with either one.</p>
-				<p class="after"><a class="btn quiet" href="/docs/costs/">See what it costs to run</a></p>
+				<p class="note">The commercial license starts only with a signed agreement. Its price is not decided yet, so do not plan with a number.</p>
+				<div class="row after"><a class="btn quiet" href={commercialUrl}>Read about the commercial license</a><a class="btn quiet" href="/docs/costs/">See what it costs to run</a></div>
 			</div>
 		</div>
 	</section>
