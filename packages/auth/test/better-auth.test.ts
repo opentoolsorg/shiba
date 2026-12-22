@@ -278,7 +278,43 @@ describe("request session resolution", () => {
     expect(userId).toBe("local@example.test");
     expect(await resolveBetterAuthUserId(f.request, f.env)).toBe(userId);
     expect(f.getSession).toHaveBeenCalledTimes(1);
-    expect(prepare.mock.calls.filter(([sql]) => sql.includes("FROM shiba_auth_account_policy WHERE"))).toHaveLength(1);
+    expect(prepare.mock.calls.filter(([sql]) => sql.includes("JOIN shiba_auth_account_policy"))).toHaveLength(1);
+  });
+
+  /** The cookie without Better Auth's five-minute cache, as a tab sends it after that. */
+  function withoutCookieCache(request: Request, edit = (cookie: string) => cookie) {
+    const cookie = (request.headers.get("cookie") ?? "").split("; ").filter(pair => pair.includes("session_token=")).join("; ");
+    return new Request(request.url, { headers: { cookie: edit(cookie) } });
+  }
+
+  it("reads the session, user and policy in two D1 calls when the cookie cache has expired", async () => {
+    const f = await signedIn();
+    const prepare = vi.spyOn(f.db, "prepare");
+    expect(await resolveBetterAuthUserId(withoutCookieCache(f.request), f.env)).toBe("local@example.test");
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a cookie with a wrong signature without a D1 read", async () => {
+    const f = await signedIn();
+    const prepare = vi.spyOn(f.db, "prepare");
+    const forged = withoutCookieCache(f.request, cookie => cookie.replace(/\.[^.]*$/, `.${encodeURIComponent(`${"A".repeat(43)}=`)}`));
+    expect(await resolveBetterAuthUserId(forged, f.env)).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("rejects an accepted session that is not the session of the signed token", async () => {
+    const f = await signedIn();
+    const accepted = await f.auth.api.getSession({ headers: f.request.headers });
+    f.getSession.mockResolvedValueOnce({ ...accepted, session: { ...accepted?.session, id: "another-session" } } as never);
+    expect(await resolveBetterAuthUserId(f.request, f.env)).toBeNull();
+  });
+
+  it("falls back to the session id when the token cannot be read from a cookie", async () => {
+    const f = await signedIn();
+    const session = await f.auth.api.getSession({ headers: f.request.headers });
+    f.getSession.mockResolvedValueOnce(session as never);
+    const bearer = new Request(f.request.url, { headers: { authorization: "Bearer fixture-session" } });
+    expect(await resolveBetterAuthUserId(bearer, f.env)).toBe("local@example.test");
   });
 
   it("resolves new and cloned requests independently and rechecks revoked sessions", async () => {

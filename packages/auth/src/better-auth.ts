@@ -25,7 +25,7 @@ export { getSsoConfig, isSsoEmailAllowed } from "./sso.js";
 import { handleBootstrapVerification, sendBootstrapVerificationLink, type BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 export type { BootstrapVerificationAdapter } from "./bootstrap-verification.js";
 import {
-  readBetterAuthAccountPolicy, recordBetterAuthAccountPolicy,
+  readBetterAuthAccountPolicy, readCurrentSession, recordBetterAuthAccountPolicy,
   type BetterAuthAccountPolicy,
 } from "./better-auth-account-policy.js";
 export type { BetterAuthAccountPolicy } from "./better-auth-account-policy.js";
@@ -424,6 +424,8 @@ async function createBetterAuth(env: BetterAuthLaneEnv, enrollment?: BetterAuthE
       // signed cookie cache keeps routine reads off D1.
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
+    // Read a session and its user in one D1 call, not two.
+    advanced: { database: { joins: true } },
     trustedOrigins: (request?: Request) => {
       const origins = new Set(DEV_ORIGINS);
       if (request) origins.add(new URL(request.url).origin);
@@ -650,6 +652,21 @@ export function resolveBetterAuthSessionAccount(
   return account;
 }
 
+/**
+ * The session token from the cookie, only when its signature is valid, so a
+ * made-up cookie costs no D1 read. Null for bearer or unreadable credentials.
+ */
+async function readSignedSessionToken(request: Request, secret: string): Promise<string | null> {
+  const [{ getSessionCookie }, { constantTimeEqual, makeSignature }] = await Promise.all([
+    import("better-auth/cookies"), import("better-auth/crypto"),
+  ]);
+  const cookie = getSessionCookie(request);
+  const end = cookie?.lastIndexOf(".") ?? -1;
+  if (!cookie || end < 1) return null;
+  const token = cookie.slice(0, end);
+  return constantTimeEqual(await makeSignature(token, secret), cookie.slice(end + 1)) ? token : null;
+}
+
 async function readSessionAccount(
   request: Request,
   env: BetterAuthLaneEnv,
@@ -660,16 +677,18 @@ async function readSessionAccount(
   }
   try {
     await ensureBetterAuthSchema(env as { AGENT_AUDIT: D1Database });
-    const session = await (await betterAuthFor(env)).api.getSession({
-      headers: request.headers,
-    });
+    const db = env.AGENT_AUDIT;
+    // The current row and Better Auth's own check run at the same time. The
+    // row grants nothing alone: it must match the session Better Auth accepts.
+    const [session, current] = await Promise.all([
+      betterAuthFor(env).then(auth => auth.api.getSession({ headers: request.headers })),
+      readSignedSessionToken(request, env.BETTER_AUTH_SECRET!).then(token => token ? readCurrentSession(db, "token", token) : undefined),
+    ]);
     if (!session?.user?.id || !session.session.id) return null;
-    const policy = await readBetterAuthAccountPolicy(env.AGENT_AUDIT, session.user.id);
-    if (!policy) return null;
-    const row = await env.AGENT_AUDIT.prepare(`SELECT u.email,u.emailVerified,s.expiresAt
-      FROM "user" u JOIN "session" s ON s.userId=u.id WHERE u.id=? AND s.id=?`)
-      .bind(session.user.id, session.session.id).first<{ email: string; emailVerified: number; expiresAt: string | number }>();
-    if (!row || row.email.trim().toLowerCase() !== policy.email ||
+    const row = current === undefined ? await readCurrentSession(db, "id", session.session.id) : current;
+    if (!row || row.sessionId !== session.session.id || row.policy.accountId !== session.user.id) return null;
+    const { policy } = row;
+    if (row.email.trim().toLowerCase() !== policy.email ||
       row.email.trim().toLowerCase() !== session.user.email.trim().toLowerCase()) return null;
     const expiresAt = typeof row.expiresAt === "number" ? row.expiresAt : Date.parse(row.expiresAt);
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
