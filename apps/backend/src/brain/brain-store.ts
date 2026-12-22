@@ -286,21 +286,22 @@ export class BrainStore {
 
   /**
    * First writer wins: an alias never moves to another entity without a human merge.
-   * `addedBy` is the person who gave this name (add_alias, resolve_claim); readers who can see
-   * the record use such a name even when no fact repeats it.
+   * `addedBy` is the person who gave this name (add_alias); readers who can see the record use
+   * such a name even when no fact repeats it. `claimId` is the fact the name comes from
+   * (resolve_claim); only readers of that fact use it.
    */
   async addAlias(
     workspaceId: string,
     alias: { kind: BrainAliasKind; value: string },
     entityId: string,
-    addedBy: string | null = null,
+    from: { addedBy?: string; claimId?: string } = {},
   ): Promise<void> {
     if (!alias.value) return;
     await this.db
       .prepare(
-        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by) VALUES (?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by,claim_id) VALUES (?,?,?,?,?,?,?)",
       )
-      .bind(workspaceId, alias.kind, alias.value, entityId, this.now(), addedBy)
+      .bind(workspaceId, alias.kind, alias.value, entityId, this.now(), from.addedBy ?? null, from.claimId ?? null)
       .run();
   }
 
@@ -930,12 +931,12 @@ export class BrainStore {
     return rows.results;
   }
 
-  async openClaims(workspaceId: string, limit = 50): Promise<BrainClaimRow[]> {
+  async openClaims(workspaceId: string, limit = 50, offset = 0): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND status IN ('pending','unresolved','conflict') ORDER BY created_at DESC LIMIT ?`,
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND status IN ('pending','unresolved','conflict') ORDER BY created_at DESC, id LIMIT ? OFFSET ?`,
       )
-      .bind(workspaceId, limit)
+      .bind(workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
@@ -948,6 +949,7 @@ export class BrainStore {
     workspaceId: string,
     cutoffs: Partial<Record<BrainPredicate, number>>,
     limit: number,
+    offset = 0,
   ): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
@@ -956,9 +958,9 @@ export class BrainStore {
           .join(",")}
        FROM brain_claims c JOIN json_each(?) p ON p.key = c.predicate
        WHERE c.workspace_id=? AND c.status='current' AND COALESCE(c.verified_at, c.confirmed_at) < p.value
-       ORDER BY COALESCE(c.verified_at, c.confirmed_at) ASC LIMIT ?`,
+       ORDER BY COALESCE(c.verified_at, c.confirmed_at) ASC, c.id LIMIT ? OFFSET ?`,
       )
-      .bind(JSON.stringify(cutoffs), workspaceId, limit)
+      .bind(JSON.stringify(cutoffs), workspaceId, limit, offset)
       .all<BrainClaimRow>();
     return rows.results;
   }
@@ -1097,7 +1099,10 @@ export class BrainStore {
     return rows.results;
   }
 
-  /** Trust a source (the first person who trusted it stays its truster) or stop trusting it. */
+  /**
+   * Trust a source or stop trusting it. The last person who trusted it answers for it, so a
+   * source works again when its first truster has lost the role.
+   */
   async setTrustedSource(
     workspaceId: string,
     kind: BrainTrustedSourceKind,
@@ -1108,7 +1113,8 @@ export class BrainStore {
     if (trusted)
       await this.db
         .prepare(
-          "INSERT OR IGNORE INTO brain_trusted_sources (workspace_id,source_kind,source_id,added_by,added_at) VALUES (?,?,?,?,?)",
+          `INSERT INTO brain_trusted_sources (workspace_id,source_kind,source_id,added_by,added_at) VALUES (?,?,?,?,?)
+           ON CONFLICT (workspace_id,source_kind,source_id) DO UPDATE SET added_by=excluded.added_by, added_at=excluded.added_at`,
         )
         .bind(workspaceId, kind, sourceId, userId, this.now())
         .run();

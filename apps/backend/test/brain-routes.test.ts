@@ -1259,6 +1259,77 @@ describe("company brain routes", () => {
     ).toEqual({ n: 1 });
   });
 
+  /** Inserts stated facts straight into the table: `author` can read them, others only with workspace scope. */
+  function statedFacts(f: Fixture) {
+    const insert = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,?,?,'person',?,1,?,?,?,?,?,?,?,?,?)`,
+    );
+    return (
+      id: string,
+      fact: { entity: string | null; subject: string; author: string; scope: string; status: string; at: number },
+    ) => {
+      const confirmed = ["current", "history", "conflict"].includes(fact.status);
+      insert.run(
+        id, f.workspaceId, fact.entity, fact.subject, "status", `${id} value`, fact.author, fact.scope, fact.author,
+        fact.at, fact.status, `fp-${id}`, `th-${id}`, confirmed ? fact.author : null, confirmed ? fact.at : null, fact.at,
+      );
+    };
+  }
+
+  it("shows a reader their open items behind more than a page of facts they cannot see", async () => {
+    const f = await fixture();
+    const add = statedFacts(f);
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const shared = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const hidden = await store.createEntity(f.workspaceId, "project", "Hawk");
+    const old = Date.now() - 200 * 24 * 60 * 60 * 1000;
+    add("c_due", { entity: shared, subject: "Falcon", author: BEN, scope: "workspace", status: "current", at: old });
+    add("c_open", { entity: shared, subject: "Falcon", author: BEN, scope: "workspace", status: "pending", at: old });
+    for (let index = 0; index < 520; index += 1) {
+      add(`h_due${index}`, { entity: hidden, subject: "Hawk", author: ADA, scope: "personal", status: "current", at: old - 1000 - index });
+      add(`h_open${index}`, { entity: hidden, subject: "Hawk", author: ADA, scope: "personal", status: "pending", at: old + 1000 + index });
+    }
+    const { body } = await f.call("/api/brain/open-items", "GET", undefined, BEN);
+    expect(body.pending.map((claim: { id: string }) => claim.id)).toEqual(["c_open"]);
+    expect(body.dueForCheck.map((claim: { id: string }) => claim.id)).toEqual(["c_due"]);
+  });
+
+  it("shows a live fact behind more than a page of newer old values", async () => {
+    const f = await fixture();
+    const add = statedFacts(f);
+    const falcon = await new BrainStore(f.env.AGENT_AUDIT).createEntity(f.workspaceId, "project", "Falcon");
+    const hawk = await new BrainStore(f.env.AGENT_AUDIT).createEntity(f.workspaceId, "project", "Hawk");
+    const at = Date.now() - 1_000_000;
+    add("c_live", { entity: falcon, subject: "Falcon", author: BEN, scope: "workspace", status: "current", at });
+    // Old values of another record's status that point at this one, so they share no group with the live fact.
+    for (let index = 0; index < 520; index += 1)
+      add(`c_old${index}`, { entity: hawk, subject: "Hawk", author: BEN, scope: "workspace", status: "history", at: at + 1000 + index });
+    f.sqlite.prepare("UPDATE brain_claims SET object_entity_id=?, predicate='note' WHERE entity_id=?").run(falcon, hawk);
+    const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(falcon);
+    expect(detail?.claims.map((claim) => claim.id)).toEqual(["c_live"]);
+  });
+
+  it("keeps a name from a private fact private after its reader links it to a shared record", async () => {
+    const f = await fixture();
+    const add = statedFacts(f);
+    const priya = await new BrainStore(f.env.AGENT_AUDIT).createEntity(f.workspaceId, "person", "Priya");
+    const at = Date.now() - 1000;
+    add("c_shared", { entity: priya, subject: "Priya", author: BEN, scope: "workspace", status: "current", at });
+    add("c_name", { entity: null, subject: "Priya Raman", author: ADA, scope: "personal", status: "unresolved", at });
+    add("c_mail", { entity: null, subject: "priya@private.test", author: ADA, scope: "personal", status: "unresolved", at });
+    for (const claimId of ["c_name", "c_mail"])
+      expect((await f.call("/api/brain/corrections", "POST", { action: "resolve_claim", claimId, entityId: priya })).status).toBe(200);
+    const found = async (user: string, name: string) =>
+      (await new BrainReader(f.env, user, f.workspaceId).resolveName(name)).map((row) => row.id);
+    for (const name of ["Priya Raman", "priya@private.test"]) {
+      expect(await found(ADA, name)).toEqual([priya]);
+      expect(await found(BEN, name)).toEqual([]);
+    }
+    const seen = await new BrainReader(f.env, BEN, f.workspaceId).detail(priya);
+    expect(seen?.aliases.map((alias) => alias.value)).toEqual(["priya"]);
+  });
+
   it("refuses Still true when an edit made the fact history between the read and the write", async () => {
     const f = await fixture();
     const g = await twoPendingStatuses(f);
@@ -1596,6 +1667,33 @@ describe("one brain writer per workspace", () => {
     expect((await first).status).toBe(200);
     // The group lock still settles the two writes into the state either order gives.
     expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
+  it("gives each waiting write its own full slot", async () => {
+    vi.useFakeTimers();
+    try {
+      let running = 0;
+      let most = 0;
+      class SlowWriter extends BrainWriter {
+        protected override slotMs = 60;
+        protected override async write() {
+          running += 1;
+          most = Math.max(most, running);
+          await new Promise((resolve) => setTimeout(resolve, 45));
+          running -= 1;
+          return Response.json({ ok: true });
+        }
+      }
+      const writer = new SlowWriter({} as DurableObjectState, {} as Env);
+      const writes = [1, 2, 3].map(() =>
+        writer.fetch(new Request("https://brain/write", { method: "POST", body: JSON.stringify({ workspaceId: "ws_1", op: {} }) })),
+      );
+      await vi.advanceTimersByTimeAsync(200);
+      expect((await Promise.all(writes)).map((response) => response.status)).toEqual([200, 200, 200]);
+      expect(most).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("answers what the inline path answers, and runs inline without the binding", async () => {

@@ -180,13 +180,19 @@ export class BrainWriter extends DurableObject<Env> {
    * Each request starts only after the one before it has finished, failed or not, or has run for
    * BRAIN_WRITE_SLOT_MS. A write that hangs (a stuck embedding call) then no longer holds every
    * other write of the workspace; it keeps running, and the group locks still guard the overlap.
+   * The slot starts when the write starts, so time spent waiting in the queue does not count.
    */
   private serial<T>(execute: () => Promise<T>): Promise<T> {
-    const result = this.pending.then(execute);
-    this.pending = Promise.race([
-      result.catch(() => undefined),
-      new Promise((resolve) => setTimeout(resolve, this.slotMs)),
-    ]);
+    const before = this.pending;
+    const result = before.then(execute);
+    this.pending = before.then(async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        result.catch(() => undefined),
+        new Promise((resolve) => { timer = setTimeout(resolve, this.slotMs); }),
+      ]);
+      clearTimeout(timer);
+    });
     return result;
   }
 

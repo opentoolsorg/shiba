@@ -766,6 +766,9 @@ describe("company brain extraction and reads", () => {
     expect(rows(other.id)).toEqual([
       { predicate: "team", value: "Platform", status: "current", confirmed_by: ADA },
     ]);
+    // The last person who trusts the source answers for it.
+    await store.setTrustedSource(f.workspaceId, "file", trusted.id, true, BEN);
+    expect((await store.trustedSource(f.workspaceId, "file", trusted.id))?.added_by).toBe(BEN);
     // Once the file is no longer trusted, its new facts wait for review again.
     await store.setTrustedSource(f.workspaceId, "file", trusted.id, false, ADA);
     f.replies.push([{ ...role("Board member"), predicate: "note" }]);

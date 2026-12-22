@@ -34,6 +34,7 @@ const RESOLVE_LIMIT = 10;
 
 /** A record's page shows about this many readable facts, counted after the access check. */
 const CLAIMS_SHOWN = 200;
+const OPEN_ITEMS_SHOWN = 100;
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5" as const;
 const VECTOR_TOP_K = 30;
@@ -222,16 +223,17 @@ export class BrainReader {
   /**
    * Claims about a record, newest first, read page by page until `want` readable claims are
    * found or the claims run out. Claims this reader cannot see never push readable ones out.
-   * `read` holds every claim read, for `readerView`.
+   * `read` holds every claim read, for `readerView`. `counts` says which claims fill `want`.
    */
   private async claimPages(
     entityId: string,
     includeHistory: boolean,
     want: number,
+    counts: (readable: BrainClaimRow[], read: BrainClaimRow[]) => number = (rows) => rows.length,
   ): Promise<{ read: BrainClaimRow[]; readable: BrainClaimRow[] }> {
     const read: BrainClaimRow[] = [];
     const readable: BrainClaimRow[] = [];
-    for (let offset = 0; readable.length < want; offset += BRAIN_PAGE_ROWS) {
+    for (let offset = 0; counts(readable, read) < want; offset += BRAIN_PAGE_ROWS) {
       const page = await this.store.entityClaims(this.workspaceId, entityId, includeHistory, offset);
       read.push(...page);
       readable.push(...(await this.access.filter(page)));
@@ -335,10 +337,14 @@ export class BrainReader {
   async detail(entityId: string, includeHistory = false): Promise<BrainEntityDetail | null> {
     const entity = await this.store.resolve(this.workspaceId, entityId);
     if (!entity) return null;
-    const { read: all, readable } = await this.claimPages(entity.id, true, CLAIMS_SHOWN);
-    const claims = this.readerView(readable, all).filter(
-      (claim) => includeHistory || claim.status !== "history",
+    // Old values are read too, because this reader's view can bring one back. They do not fill
+    // the page when it shows live facts only, so many old values never hide a live one.
+    const shown = (rows: BrainClaimRow[], read: BrainClaimRow[]) =>
+      this.readerView(rows, read).filter((claim) => includeHistory || claim.status !== "history");
+    const { read: all, readable } = await this.claimPages(
+      entity.id, true, CLAIMS_SHOWN, (rows, read) => shown(rows, read).length,
     );
+    const claims = shown(readable, all);
     if (!claims.length && !(await this.entityVisible(entity.id))) return null;
     const names = await this.names(
       claims.flatMap((claim) => [claim.object_entity_id, claim.entity_id]),
@@ -551,7 +557,14 @@ export class BrainReader {
   }
 
   async openItems(): Promise<BrainOpenItems> {
-    const rows = await this.access.filter(await this.store.openClaims(this.workspaceId, 100));
+    // Facts this reader cannot see never take a place in the list.
+    const rows: BrainClaimRow[] = [];
+    for (let offset = 0; rows.length < OPEN_ITEMS_SHOWN; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.openClaims(this.workspaceId, BRAIN_PAGE_ROWS, offset);
+      rows.push(...(await this.access.filter(page)));
+      if (page.length < BRAIN_PAGE_ROWS) break;
+    }
+    rows.splice(OPEN_ITEMS_SHOWN);
     // The review page may name a record by a fact still waiting for review.
     const names = await this.names(
       rows.flatMap((row) => [row.entity_id, row.object_entity_id]),
@@ -604,24 +617,24 @@ export class BrainReader {
     const cutoffs = Object.fromEntries(
       Object.entries(BRAIN_CHECK_AGE_MS).map(([predicate, age]) => [predicate, now - age]),
     );
-    const rows = await this.access.filter(
-      await this.store.dueClaims(this.workspaceId, cutoffs, BRAIN_DUE_LIST_LIMIT * 5),
-    );
     const views = new Map<string, Map<string, BrainClaimRow>>();
     const due: BrainClaimRow[] = [];
-    for (const row of rows) {
-      if (due.length >= BRAIN_DUE_LIST_LIMIT) break;
-      if (!row.entity_id) continue;
-      let view = views.get(row.entity_id);
-      if (!view) {
-        const all = await this.store.entityClaims(this.workspaceId, row.entity_id, true);
-        view = new Map(
-          this.readerView(await this.access.filter(all), all).map((claim) => [claim.id, claim]),
-        );
-        views.set(row.entity_id, view);
+    // Page on past facts this reader cannot see or check, so they never fill the list.
+    for (let offset = 0; due.length < BRAIN_DUE_LIST_LIMIT; offset += BRAIN_PAGE_ROWS) {
+      const page = await this.store.dueClaims(this.workspaceId, cutoffs, BRAIN_PAGE_ROWS, offset);
+      for (const row of await this.access.filter(page)) {
+        if (due.length >= BRAIN_DUE_LIST_LIMIT) break;
+        if (!row.entity_id) continue;
+        let view = views.get(row.entity_id);
+        if (!view) {
+          const { read, readable } = await this.claimPages(row.entity_id, true, Number.POSITIVE_INFINITY);
+          view = new Map(this.readerView(readable, read).map((claim) => [claim.id, claim]));
+          views.set(row.entity_id, view);
+        }
+        const seen = view.get(row.id);
+        if (seen && seen.status === "current") due.push(seen);
       }
-      const seen = view.get(row.id);
-      if (seen && seen.status === "current") due.push(seen);
+      if (page.length < BRAIN_PAGE_ROWS) break;
     }
     const names = await this.names(due.flatMap((row) => [row.entity_id, row.object_entity_id]));
     return Promise.all(
