@@ -4,7 +4,7 @@ import { z } from "zod";
  * Ready-made jobs a person starts from the dashboard's Jobs page. A job reads what the
  * person supplies and returns a draft. It never sends, posts or changes anything.
  */
-export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft"] as const;
+export const AGENT_JOB_KINDS = ["call_followup", "data_question", "content_draft", "ad_report"] as const;
 export type AgentJobKind = (typeof AGENT_JOB_KINDS)[number];
 
 export const AGENT_JOB_TITLE_MAX_CHARS = 200;
@@ -85,10 +85,44 @@ export const contentDraftResultSchema = z.object({
 });
 export type ContentDraftResult = z.infer<typeof contentDraftResultSchema>;
 
+export const AD_REPORT_DAYS = [7, 14, 30] as const;
+export const adReportInputSchema = z.object({
+  fileId: z.string().min(1).max(100),
+  days: z.union([z.literal(7), z.literal(14), z.literal(30)]),
+}).strict();
+export type AdReportInput = z.infer<typeof adReportInputSchema>;
+
+/** A metric is null when the export has no column for it. */
+const adMetricsSchema = z.object({
+  spend: z.number(),
+  impressions: z.number().nullable(),
+  clicks: z.number().nullable(),
+  results: z.number().nullable(),
+  revenue: z.number().nullable(),
+});
+export type AdMetrics = z.infer<typeof adMetricsSchema>;
+const adChangeSchema = z.object({ now: adMetricsSchema, before: adMetricsSchema.nullable() });
+const dayRange = z.object({ from: z.string(), to: z.string() });
+export const adReportResultSchema = z.object({
+  kind: z.literal("ad_report"),
+  file: z.object({ id: z.string(), name: z.string(), rowCount: z.number(), uploadedAt: z.number() }),
+  currency: z.string().nullable(),
+  period: dayRange,
+  /** The same number of days before the period, or null when the file does not go back that far. */
+  previous: dayRange.nullable(),
+  total: adChangeSchema,
+  campaigns: z.array(adChangeSchema.extend({ name: z.string() })),
+  /** Null when a number in the words was not in the report. */
+  summary: z.string().nullable(),
+  notes: z.array(z.string()),
+});
+export type AdReportResult = z.infer<typeof adReportResultSchema>;
+
 export const agentJobResultSchema = z.discriminatedUnion("kind", [
   callFollowupResultSchema,
   dataQuestionResultSchema,
   contentDraftResultSchema,
+  adReportResultSchema,
 ]);
 export type AgentJobResult = z.infer<typeof agentJobResultSchema>;
 

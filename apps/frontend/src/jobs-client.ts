@@ -1,4 +1,4 @@
-import type { AgentJob, AgentJobSummary, CallFollowupInput, ContentDraftInput, DataQuestionInput, KnowledgeFile } from "@shiba/shared";
+import type { AdReportInput, AgentJob, AgentJobSummary, CallFollowupInput, ContentDraftInput, DataQuestionInput, KnowledgeFile } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
 
 /** A failed job still has a row, so the list can show it with its reason. */
@@ -46,6 +46,9 @@ export const startDataQuestion = (workspaceId: string | null, input: DataQuestio
 
 export const startContentDraft = (workspaceId: string | null, input: ContentDraftInput): Promise<AgentJob> =>
   startJob("/api/jobs/content-draft", workspaceId, input);
+
+export const startAdReport = (workspaceId: string | null, input: AdReportInput): Promise<AgentJob> =>
+  startJob("/api/jobs/ad-report", workspaceId, input);
 
 /** Saves a draft as a private note. The person finds it in Notes. */
 export async function saveAsNote(workspaceId: string | null, note: { title: string; markdown: string }): Promise<void> {

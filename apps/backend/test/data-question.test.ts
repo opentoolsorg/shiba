@@ -313,4 +313,10 @@ it("accepts rounded decimals only", () => {
   expect(numbersMatch("The average is 675.13.", result, "")).toBe(true);
   expect(numbersMatch("The average is 675.2.", result, "")).toBe(false);
   expect(numbersMatch("About 1,240.", result, "")).toBe(false);
+  // The question and the parts of a date can explain a count of days, but not an amount.
+  const dated = { ...result, rows: [["2026-12-30", 5]] };
+  expect(numbersMatch("It is 5, on December 30, 2026.", dated, "")).toBe(true);
+  expect(numbersMatch("Late by 14 days.", dated, "Who is 14 days late?")).toBe(true);
+  expect(numbersMatch("They owe $30.", dated, "")).toBe(false);
+  expect(numbersMatch("Up 14%.", dated, "What of 14 days?")).toBe(false);
 });

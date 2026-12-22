@@ -123,4 +123,38 @@ describe("JobsView", () => {
       ["/api/notes?scope=personal", { title: "A calm move", markdown: "Orders rose 9%." }],
     ]);
   });
+
+  it("compares two periods of an ad export and tidies campaign links", async () => {
+    const now = { spend: 176.4, impressions: null, clicks: 420, results: 7, revenue: null };
+    const before = { spend: 105.7, impressions: null, clicks: 420, results: 0, revenue: null };
+    const job: AgentJob = {
+      id: "job_dddddddddddddddddddddddd", kind: "ad_report", title: "ads.csv, last 14 days", status: "ready", error: null, createdAt: 1, updatedAt: 1,
+      result: {
+        kind: "ad_report", file: { id: "file_a", name: "ads.csv", rowCount: 28, uploadedAt: 1 }, currency: "USD",
+        period: { from: "2026-12-08", to: "2026-12-14" }, previous: { from: "2026-12-01", to: "2026-12-07" },
+        total: { now, before }, campaigns: [{ name: "Brand", now, before }], summary: "Spend rose.", notes: [],
+      },
+    };
+    const posts: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+      if (init?.method === "POST") return Response.json({ job }, { status: 201 });
+      return Response.json(url.startsWith("/api/files") ? { files: url.includes("personal") ? [{ id: "file_a", name: "ads.csv", mime: "text/csv", scope: "personal", updatedAt: 1 }] : [] } : { jobs: [] });
+    }));
+    render(<JobsView workspaceId={null} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Ads" }));
+    fireEvent.change(screen.getByLabelText("Links, one on each line"), { target: { value: "https://shop.test/?utm_source=Google" } });
+    expect(screen.getByText("Add utm_medium, utm_campaign.")).toBeTruthy();
+    await screen.findByRole("option", { name: /ads.csv/ });
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "file_a" } });
+    fireEvent.change(screen.getByLabelText("Compare"), { target: { value: "14" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the report" }));
+
+    const table = within(await screen.findByRole("table", { name: "All campaigns" }));
+    expect(table.getByRole("row", { name: "Spend (USD) 176.4 105.7 +66.89%" })).toBeTruthy();
+    expect(table.getByRole("row", { name: "Clicks 420 420 No change" })).toBeTruthy();
+    expect(table.getByRole("row", { name: "Results 7 0 New" })).toBeTruthy();
+    expect(table.queryByText("Impressions")).toBeNull();
+    expect(posts).toEqual([{ fileId: "file_a", days: 14 }]);
+  });
 });
