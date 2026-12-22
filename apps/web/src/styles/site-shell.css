@@ -77,7 +77,7 @@ html.lock{overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.walker{animation:shiba-cross 26s linear infinite}}
 @media(prefers-reduced-motion:reduce){.walker{left:calc(50% - 41px)}.sitefoot [data-pause]{display:none}.pane,.burger i,.sitehead nav,.sitehead::after{transition:none!important}}
 @keyframes shiba-cross{from{transform:translateX(-120px)}to{transform:translateX(calc(100vw + 20px))}}
-.still :is(.sitehead,.sitefoot) *{animation:none!important}.still .walker{left:calc(50% - 41px)}
+.still :is(.sitehead,.sitefoot) *{animation:none!important}.still .sitehead::after,.still .sitehead nav,.still .pane,.still .burger i{transition:none!important}.still .walker{left:calc(50% - 41px)}
 /* With scripts off, the menu is one open list. */
 @media(scripting:none){.burger,.sitefoot [data-pause]{display:none}.sitehead{position:static}.sitehead>.shell2{flex-wrap:wrap}.sitehead nav{display:block;position:static;flex-basis:100%;width:auto;visibility:visible;transform:none}.navtitle{display:none}.sitehead ul{display:block}.pane{display:block!important;position:static;visibility:visible;opacity:1;transform:none;width:100%;box-shadow:none}}
 /* On a phone held sideways the whole panel scrolls, so the buttons do not cover the list. */
