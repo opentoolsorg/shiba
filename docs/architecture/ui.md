@@ -132,6 +132,14 @@ no second menu beside the page: a side panel exists only where a page has a list
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
 
+Below `lg` (1024px) `PhoneTabBar` takes the place of the menu: Home (teams only), Needs you with its
+count, Chats, Work and More. A person has no Home, so Chats is first. It is the last row of the page
+column, so it never covers content, and it keeps the safe area of the phone. A page that ends with a
+message box therefore uses `--shiba-page-bottom`, not `env(safe-area-inset-bottom)`. The bar goes away
+while the on-screen keyboard is open. It is not drawn at all beside the computer menu. More opens the
+same `AppNavRail` list as a drawer, with Files, Skills and the rest directly in it. On a person's Chats
+page, the top bar opens the list of chats (`SessionsSidebar`).
+
 Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
 apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
 cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is

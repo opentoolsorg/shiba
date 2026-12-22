@@ -1,59 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AgentConversationEmpty, AgentDetailsPanel, AgentPageHeader, AgentSidebar, BotThreadlessState, EmployeeOnboarding, createEmployeeAgent, employeeExamples } from "./AgentExperience";
+import { AgentConversationEmpty, AgentDetailsPanel, AgentPageHeader, BotThreadlessState, EmployeeOnboarding, createEmployeeAgent, employeeExamples } from "./AgentExperience";
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { EMPLOYEE_TEMPLATES } from "../employee-templates";
 
 const research = EMPLOYEE_TEMPLATES.find((template) => template.id === "research")!;
 const agent: CustomAgentWire = { id: "research-1", slug: research.slug, version: 1, config: { ...research.config, harness: "opencode" } };
-const threads = [
-  { id: "bound", name: "Competitor brief", agentName: "chat-1", updatedAt: 1, metadata: { customAgentId: agent.id } },
-  { id: "legacy", name: "Existing conversation", agentName: "chat-2", updatedAt: 2 },
-];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-describe("agent sidebar", () => {
-  it("expands and collapses agent threads and starts a fresh thread with the plus action", () => {
-    const onNewThread = vi.fn();
-    const onOpenThread = vi.fn();
-    render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onNewThread={onNewThread} onOpenThread={onOpenThread} onManage={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Competitor brief" })).toBeNull();
-    const expand = screen.getByRole("button", { name: "Expand Research bot threads" });
-    expect(expand.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(expand);
-    expect(expand.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Competitor brief" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "Competitor brief" }));
-    expect(onOpenThread).toHaveBeenCalledWith("bound");
-    fireEvent.click(screen.getByRole("button", { name: "New thread with Research bot" }));
-    expect(onNewThread).toHaveBeenCalledWith(agent);
-    fireEvent.click(expand);
-    expect(screen.queryByRole("button", { name: "Competitor brief" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Existing conversation" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "New thread with Shiba" }));
-    expect(onNewThread).toHaveBeenCalledWith(undefined);
-  });
-});
-
-describe("agent sidebar entry point", () => {
-  it("expands the bot row without opening its page even when a host supplies a bot entry point", () => {
-    const onOpenAgent = vi.fn();
-    render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={vi.fn()} onNewThread={vi.fn()} onManage={vi.fn()} onOpenAgent={onOpenAgent} />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenAgent).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
-  });
-
-  it("expands the bot row without opening its newest thread", () => {
-    const onOpenThread = vi.fn();
-    render(<AgentSidebar agents={[agent]} threads={threads} selectedId="bound" onOpenThread={onOpenThread} onNewThread={vi.fn()} onManage={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Research bot/ })[0]!);
-    expect(onOpenThread).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Competitor brief" })).toBeTruthy();
-  });
-});
-
 
 describe("agent conversation", () => {
   it("starts a shared conversation only after a click, without transferring private participants or history", () => {
@@ -95,16 +49,14 @@ describe("agent conversation", () => {
     expect(screen.queryByText(research.description)).toBeNull();
   });
 
-  it("keeps renamed role identities consistent across sidebar, header, details and empty state", () => {
+  it("keeps renamed role identities consistent across header, details and empty state", () => {
     const renamed = { ...agent, slug: "evidence-partner", config: { ...agent.config, name: "Evidence partner", harness: "codex" } };
     const { container } = render(<>
-      <AgentSidebar agents={[renamed]} threads={threads} onOpenThread={vi.fn()} onNewThread={vi.fn()} onManage={vi.fn()} />
       <AgentPageHeader name={renamed.config.name} slug={renamed.slug} role={renamed.config.roleTemplateId} detailsOpen onToggleDetails={vi.fn()} />
       <AgentDetailsPanel agent={renamed} onClose={vi.fn()} onEdit={vi.fn()} />
       <AgentConversationEmpty name={renamed.config.name} slug={renamed.slug} role={renamed.config.roleTemplateId} onPrefill={vi.fn()} />
     </>);
-    expect(container.querySelectorAll('[data-employee-role="research"]')).toHaveLength(4);
-    expect(screen.getByRole("button", { name: "Evidence partner" })).toBeTruthy();
+    expect(container.querySelectorAll('[data-employee-role="research"]')).toHaveLength(3);
     expect(screen.getByText("Research · Runs on codex")).toBeTruthy();
     expect(renamed.config.name).toBe("Evidence partner");
     expect(employeeExamples(renamed)).toEqual(employeeExamples(agent));

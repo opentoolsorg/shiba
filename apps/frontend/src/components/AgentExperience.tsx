@@ -1,11 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, MessageSquare, PanelLeft, PanelRight, Plus, Users, X } from "lucide-react";
+import { PanelLeft, PanelRight, Users, X } from "lucide-react";
 import { botLibraryFileIds, type BotConfigEdit } from "../bot-library";
 import { defaultAgentToolRows, botToolRows, type BotToolPolicy } from "../bot-tools";
 import type { AgentAvatarChoice, AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { CustomAgentWire } from "./CustomAgentsView";
-import type { WebThread } from "../agent-threads";
-import { threadAgentId } from "../agent-threads";
 import { EMPLOYEE_TEMPLATES, employeeRole, employeeRoleLabel, starterTasks, type EmployeeTemplate, type EmployeeRole } from "../employee-templates";
 import { AgentAvatar as BaseAvatar } from "./AgentAvatar";
 import { ShibaMark } from "./ShibaMark";
@@ -67,39 +65,6 @@ export function BotThreadlessState({ name, slug, role, agentId, mascotPreset, lo
       )}
     </div>
   );
-}
-
-export function AgentSidebar({ agents, threads, selectedId, onOpenThread, onNewThread, onManage, onOpenAgent }: {
-  agents: CustomAgentWire[]; threads: WebThread[]; selectedId?: string | null;
-  onOpenThread: (id: string) => void; onNewThread: (agent?: CustomAgentWire) => void; onManage: () => void;
-  /** Opens this bot's page with its panel; falls back to its newest thread. */
-  onOpenAgent?: (agent?: CustomAgentWire) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ shiba: true });
-  const id = useId();
-  const rows = [{ id: "shiba", name: "Shiba", agent: undefined as CustomAgentWire | undefined }, ...agents.map((agent) => ({ id: agent.id, name: agent.config.name, agent }))];
-  return <section aria-label="Employees" className="min-h-0 overflow-y-auto border-t border-(--border-1) py-2">
-    <div className="flex items-center justify-between">
-      <button type="button" className={`${quietButton} gap-2 text-xs`} aria-expanded={open} aria-controls={`${id}-agents`} onClick={() => setOpen(!open)}><ChevronDown aria-hidden="true" className={`size-3.5 ${open ? "" : "-rotate-90"}`} />Employees</button>
-      <button type="button" className={quietButton} aria-label="New employee" onClick={onManage}><Plus aria-hidden="true" className="size-4" /></button>
-    </div>
-    <div id={`${id}-agents`} hidden={!open}>{rows.map((row) => {
-      const isExpanded = expanded[row.id] ?? false;
-      const children = threads.filter((thread) => row.agent ? threadAgentId(thread) === row.id : !threadAgentId(thread) || !agents.some((agent) => agent.id === threadAgentId(thread)));
-      return <div key={row.id}>
-        <div className="flex items-center">
-          <button type="button" aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} className={`${quietButton} min-w-0 flex-1 justify-start gap-2 text-left text-[13px]`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}><AgentAvatar agentId={row.agent?.id} name={row.name} mascotPreset={row.agent?.config.mascotPreset} avatar={row.agent?.config.avatar} look={row.agent?.config.look} slug={row.agent?.slug} role={employeeRole(row.agent?.slug, row.agent?.config.roleTemplateId)} size={28} /><span className="truncate">{row.name}</span></button>
-          <button type="button" className={quietButton} aria-label={`New thread with ${row.name}`} onClick={() => onNewThread(row.agent)}><Plus aria-hidden="true" className="size-4" /></button>
-          <button type="button" className={quietButton} aria-label={`${isExpanded ? "Collapse" : "Expand"} ${row.name} threads`} aria-expanded={isExpanded} aria-controls={`${id}-${row.id}`} onClick={() => setExpanded((current) => ({ ...current, [row.id]: !isExpanded }))}>{isExpanded ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}</button>
-        </div>
-        <div id={`${id}-${row.id}`} hidden={!isExpanded} className="pl-5">
-          <button type="button" className={`${quietButton} w-full justify-start gap-2 text-xs`} onClick={() => onNewThread(row.agent)}><MessageSquare aria-hidden="true" className="size-3.5" />New thread</button>
-          {children.map((thread) => <button key={thread.id} type="button" aria-current={thread.id === selectedId ? "page" : undefined} className={`${quietButton} w-full justify-start gap-2 text-left text-xs ${thread.id === selectedId ? "bg-(--secondary) text-(--fg)" : ""}`} onClick={() => onOpenThread(thread.id)}><MessageSquare aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{thread.name || "Untitled thread"}</span></button>)}
-        </div>
-      </div>;
-    })}</div>
-  </section>;
 }
 
 export function EmployeeOnboarding({ onSelect, onSkip }: { onSelect: (template: EmployeeTemplate) => Promise<void>; onSkip: () => void }) {

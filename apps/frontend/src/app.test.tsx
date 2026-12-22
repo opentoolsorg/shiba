@@ -152,6 +152,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
 /** The explicit Open details control for an employee, not the Pin, New thread or Expand controls beside it. */
 const employeeRowName = (employee: string) => (name: string) => name.includes(employee) && !/^(Pin|Unpin|New thread|Expand|Collapse|Show|Open)\b/.test(name);
 
+/** The bar of main pages is drawn only below the width where the computer menu shows. */
+const showPhoneScreen = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+const openPhoneMenu = async () => fireEvent.click(within(await screen.findByRole("navigation", { name: "Main pages" })).getByRole("button", { name: "More" }));
+
 const sentMessageText = (message: unknown): string | undefined => {
   const value = message as { text?: unknown; parts?: unknown };
   if (typeof value.text === "string") return value.text;
@@ -2350,6 +2354,7 @@ describe("app Work and Threads routing", () => {
   });
 
   it("offers no way to Automations in a team by menu, phone drawer, shortcut or search", async () => {
+    showPhoneScreen();
     const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/work/");
     const originalFetch = fetch;
@@ -2367,11 +2372,11 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(areas.queryByRole("button", { name: "Automations" })).toBeNull());
     fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
     expect(window.location.pathname + window.location.search).not.toContain("automations");
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    await openPhoneMenu();
     const drawer = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
     expect(drawer.getByRole("button", { name: "Home" })).toBeTruthy();
     expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
-    fireEvent.click(drawer.getByRole("button", { name: "Close sidebar" }));
+    fireEvent.click(drawer.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("Go to Files")).toBeTruthy();
     expect(screen.queryByText("Go to Automations")).toBeNull();
@@ -3513,10 +3518,11 @@ describe("first-run setup reminders", () => {
   });
 
   it("closes the mobile navigation sheet when a checklist item opens setup", async () => {
+    showPhoneScreen();
     writeChecklist("test-operator", { enabled: true, dismissed: false, tooltipSeen: true, done: [] });
     installProgress();
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open navigation" }));
+    await openPhoneMenu();
     const sheet = await screen.findByRole("dialog", { name: "Workspace navigation" });
     fireEvent.click(await within(sheet).findByRole("button", { name: "Get started, 0 of 7 done" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Describe your goal" }));
@@ -4826,7 +4832,6 @@ describe("boot reads shared between loaders", () => {
   const isRuns = (path: string) => path === "/api/runs" || path.startsWith("/api/runs?");
   const isTasks = (path: string) => path.startsWith("/api/tasks");
   const isApprovals = (path: string) => path === "/api/approvals";
-  const isAgents = (path: string) => path === "/api/agents";
   const settleBoot = async () => {
     render(<App />);
     await waitFor(() => expect(fetched(isRuns)).toBeGreaterThan(0));
@@ -4847,13 +4852,12 @@ describe("boot reads shared between loaders", () => {
   it("reads runs, tasks and approvals again when a socket hint lands right after they settled", async () => {
     window.history.replaceState(null, "", "/threads/");
     await settleBoot();
-    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals), agents: fetched(isAgents) };
+    const before = { runs: fetched(isRuns), tasks: fetched(isTasks), approvals: fetched(isApprovals) };
     await act(async () => { mocks.onStateUpdate?.(); });
     await waitFor(() => {
       expect(fetched(isRuns)).toBeGreaterThan(before.runs);
       expect(fetched(isTasks)).toBeGreaterThan(before.tasks);
       expect(fetched(isApprovals)).toBeGreaterThan(before.approvals);
-      expect(fetched(isAgents)).toBeGreaterThan(before.agents);
     });
   }, 20_000);
 

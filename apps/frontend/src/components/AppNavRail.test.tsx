@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import type { EmployeeStatus } from "../agent-status";
 import type { CustomAgentWire } from "./CustomAgentsView";
-import { AppNavRail, workspaceLabel, navStatusDotClass } from "./AppNavRail";
+import { AppNavRail, workspaceLabel } from "./AppNavRail";
 import { APP_AREAS, APP_NAV_ITEMS, areaForView, areaViewsForScope, navigationLabel } from "../app-navigation";
 import { AppShell } from "../layouts/AppShell";
 
@@ -20,11 +20,6 @@ it("does not invent an operator identity", () => {
   expect(workspaceLabel(null)).toEqual({ name: "Signed in", detail: "This workspace" });
   expect(workspaceLabel("ada@example.com")).toEqual({ name: "ada", detail: "ada@example.com" });
   expect(workspaceLabel("operator-7")).toEqual({ name: "operator-7", detail: "This workspace" });
-});
-it("keeps stored unknown and cancelled thread statuses distinct", () => {
-  expect(navStatusDotClass("unknown")).toContain("attention");
-  expect(navStatusDotClass("cancelled")).toContain("destructive");
-  expect(navStatusDotClass("completed")).toContain("success");
 });
 
 const employee = (id: string, name: string, archivedAt?: number) =>
@@ -240,81 +235,16 @@ describe("mobile navigation", () => {
     for (const name of ["Automations", "Approvals", "Tasks", "Outputs", "Mailbox", "Analytics"])
       expect(within(drawer).queryByRole("button", { name })).toBeNull();
   });
-  it("filters real sessions and opens a selected thread", () => {
-    const onSelectSession = vi.fn(),
-      onClose = vi.fn();
+  it("shows the same short list as the computer menu, with each employee once", () => {
+    const onOpenEmployee = vi.fn(), onClose = vi.fn();
     render(
-      <AppNavRail
-        activeView="threads"
-        onNavigate={vi.fn()}
-        variant="sheet"
-        onClose={onClose}
-        onSelectSession={onSelectSession}
-        sessions={[
-          {
-            id: "run-1",
-            title: "Fix checkout",
-            repoName: "acme/shop",
-            status: "completed",
-            updatedAt: 1,
-          },
-          {
-            id: "run-2",
-            title: "Add audit",
-            repoName: "acme/api",
-            status: "running",
-            updatedAt: 2,
-          },
-        ]}
-      />,
+      <AppNavRail activeView="work" onNavigate={vi.fn()} variant="sheet" onClose={onClose} selectedWorkspaceId="workspace-1" companyBrainAvailable={false}
+        showEmployees customAgentRecords={[employee("a", "Ada"), employee("s", "Shiba")]} onOpenEmployee={onOpenEmployee} onOpenSearch={vi.fn()} />,
     );
-    const first = screen.getByRole("option", { name: /Fix checkout/ });
-    const second = screen.getByRole("option", { name: /Add audit/ });
-    first.focus();
-    fireEvent.keyDown(first, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(second);
-    expect(onSelectSession).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(second, { key: "Home" });
-    expect(document.activeElement).toBe(first);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search threads" }), {
-      target: { value: "acme/api" },
-    });
-    expect(screen.queryByRole("option", { name: /Fix checkout/ })).toBeNull();
-    fireEvent.click(screen.getByRole("option", { name: /Add audit/ }));
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-  it("reactivates the already selected thread and closes the sheet", () => {
-    const onSelectSession = vi.fn(),
-      onClose = vi.fn();
-    render(
-      <AppNavRail
-        activeView="settings"
-        onNavigate={vi.fn()}
-        variant="sheet"
-        onClose={onClose}
-        onSelectSession={onSelectSession}
-        selectedSessionId="run-2"
-        sessions={[
-          {
-            id: "run-2",
-            title: "Add audit",
-            repoName: "acme/api",
-            status: "running",
-            updatedAt: 2,
-          },
-        ]}
-      />,
-    );
-    const selected = screen.getByRole("option", { name: /Add audit/ });
-    fireEvent.click(selected);
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
-    expect(onClose).toHaveBeenCalledOnce();
-    onSelectSession.mockClear();
-    onClose.mockClear();
-    fireEvent.keyDown(selected, { key: "Enter" });
-    expect(onSelectSession).toHaveBeenCalledWith("run-2");
+    expect(rows()).toEqual(["Home", "Needs you", "Chats", "Work", "Apps", "Employees", "Ada", "Shiba", "Files", "Skills", "Settings"]);
+    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+    fireEvent.click(within(menu()).getByRole("button", { name: "Shiba" }));
+    expect(onOpenEmployee).toHaveBeenCalledWith("s");
     expect(onClose).toHaveBeenCalledOnce();
   });
   it("traps drawer focus and lets the account menu consume Escape first", async () => {

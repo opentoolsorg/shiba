@@ -100,7 +100,7 @@ function SessionRow({
         type="button"
         onClick={() => onSelect(session.id)}
         aria-current={selected ? "true" : undefined}
-        className={`group w-full text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
+        className={`group w-full touch:min-h-11 text-left rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 transition-colors ${
           selected
             ? "bg-(--surface-elevated) text-(--fg) font-medium"
             : "hover:bg-(--surface-subtle) text-(--muted-foreground-1) hover:text-(--fg)"
@@ -163,7 +163,7 @@ export function SessionsSidebar({
   onSearchClick,
   className = "",
 }: SessionsSidebarProps): JSX.Element {
-  const title = customTitle ?? (variant === "sessions" ? "Sessions" : "Work");
+  const title = customTitle ?? (variant === "sessions" ? "Chats" : "Work");
   const [internalNav, setInternalNav] = useState<WorkHeaderViewMode>("list");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -220,7 +220,7 @@ export function SessionsSidebar({
   const groups = [
     { key: "waiting", label: "Waiting on you", empty: "Nothing waiting on you", items: groupable.filter(isWaiting) },
     { key: "running", label: "Running", empty: "Nothing running", items: groupable.filter(isRunning) },
-    { key: "recent", label: "Recent", empty: query ? "No sessions match your search" : "No recent tasks", items: groupable.filter((s) => !isWaiting(s) && !isRunning(s)) },
+    { key: "recent", label: "Recent", empty: query ? "No chats match your search" : "No recent tasks", items: groupable.filter((s) => !isWaiting(s) && !isRunning(s)) },
   ] as const;
 
   const agentsSection = agents.length > 0 ? (
@@ -261,13 +261,13 @@ export function SessionsSidebar({
           {title}
         </h2>
         <div className="flex items-center gap-1">
-          <Tooltip content="Search sessions" side="bottom">
+          <Tooltip content="Search chats" side="bottom">
             <button
               type="button"
               onClick={handleSearchToggle}
-              aria-label="Search sessions"
+              aria-label="Search chats"
               aria-expanded={isSearchOpen}
-              className="size-7 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+              className="size-7 touch:size-11 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
             >
               <Search className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -279,7 +279,7 @@ export function SessionsSidebar({
                 type="button"
                 onClick={onToggleCollapse}
                 aria-label="Close drawer"
-                className="size-7 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+                className="size-7 touch:size-11 rounded-md flex items-center justify-center text-(--muted-foreground-1) hover:text-(--fg) hover:bg-(--surface-subtle) transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
               >
                 <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -294,11 +294,11 @@ export function SessionsSidebar({
           <button
             type="button"
             onClick={onNewTask}
-            aria-label="New thread"
-            className="w-full h-8 px-3 rounded-lg bg-(--surface-subtle) hover:bg-(--surface-elevated) text-(--fg) text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
+            aria-label="New chat"
+            className="w-full h-8 touch:min-h-11 px-3 rounded-lg bg-(--surface-subtle) hover:bg-(--surface-elevated) text-(--fg) text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-(--ring)"
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>New thread</span>
+            <span>New chat</span>
           </button>
         </div>
       ) : null}
@@ -317,9 +317,9 @@ export function SessionsSidebar({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search sessions…"
-              aria-label="Search sessions"
-              className="w-full h-7 bg-(--surface-subtle) rounded-md pl-7 pr-6 text-[12px] text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)"
+              placeholder="Search chats…"
+              aria-label="Search chats"
+              className="w-full h-7 touch:min-h-11 bg-(--surface-subtle) rounded-md pl-7 pr-6 text-[12px] text-(--fg) placeholder:text-(--muted-foreground-3) focus:outline-hidden focus:ring-1 focus:ring-(--ring)"
             />
             {query ? (
               <button
@@ -366,11 +366,11 @@ export function SessionsSidebar({
           {filtered.length === 0 ? (
             <p className="text-[12px] text-(--muted-foreground-2) px-3 py-8 text-center text-pretty">
               {sessions.length === 0
-                ? "No sessions yet — start a thread."
-                : "No sessions match your search."}
+                ? "No chats yet."
+                : "No chats match your search."}
             </p>
           ) : (
-            <ul className="flex flex-col gap-0.5" aria-label="Sessions list">
+            <ul className="flex flex-col gap-0.5" aria-label="Chats list">
               {filtered.map((session) => (
                 <li key={session.id}>
                   <SessionRow

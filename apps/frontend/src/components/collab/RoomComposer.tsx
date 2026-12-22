@@ -49,7 +49,7 @@ export function RoomComposer({ value, onChange, onSubmit, members, selfUserId, i
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @3xl:px-4">
+    <div className="mx-auto w-full max-w-3xl shrink-0 px-2 pb-[max(0.5rem,var(--shiba-page-bottom))] @3xl:px-4">
       <form ref={form} onSubmit={onSubmit} className={`${composerBoxClass} relative flex flex-col gap-1 px-2.5 py-2`}>
         <MentionMenu options={mentions.options} active={mentions.active} onPick={mentions.insert} />
         {replying ? (

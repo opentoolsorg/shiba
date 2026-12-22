@@ -58,7 +58,7 @@ describe("SessionsSidebar", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Work" })).toBeTruthy();
-    const searchBtn = screen.getByRole("button", { name: "Search sessions" });
+    const searchBtn = screen.getByRole("button", { name: "Search chats" });
     expect(searchBtn).toBeTruthy();
 
     fireEvent.click(searchBtn);
@@ -78,10 +78,10 @@ describe("SessionsSidebar", () => {
       />,
     );
 
-    const searchBtn = screen.getByRole("button", { name: "Search sessions" });
+    const searchBtn = screen.getByRole("button", { name: "Search chats" });
     fireEvent.click(searchBtn);
 
-    const searchInput = screen.getByRole("searchbox", { name: "Search sessions" });
+    const searchInput = screen.getByRole("searchbox", { name: "Search chats" });
     expect(searchInput).toBeTruthy();
 
     fireEvent.change(searchInput, { target: { value: "Refactor" } });
@@ -240,7 +240,7 @@ describe("SessionsSidebar", () => {
     expect(screen.getByText("claude-code-subagent")).toBeTruthy();
   });
 
-  it("renders sessions drawer variant with Sessions title, working New thread button, and full list without Work nav/scope", () => {
+  it("renders sessions drawer variant with Chats title, working New chat button, and full list without Work nav/scope", () => {
     const onNewTask = vi.fn();
     const onSelect = vi.fn();
     render(
@@ -256,14 +256,14 @@ describe("SessionsSidebar", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Sessions" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Chats" })).toBeTruthy();
 
-    const newThreadBtn = screen.getByRole("button", { name: "New thread" });
-    expect(newThreadBtn).toBeTruthy();
-    fireEvent.click(newThreadBtn);
+    const newChatBtn = screen.getByRole("button", { name: "New chat" });
+    expect(newChatBtn).toBeTruthy();
+    fireEvent.click(newChatBtn);
     expect(onNewTask).toHaveBeenCalledTimes(1);
 
-    const drawerSearch = screen.getByRole("searchbox", { name: "Search sessions" });
+    const drawerSearch = screen.getByRole("searchbox", { name: "Search chats" });
     expect(document.activeElement).not.toBe(drawerSearch);
 
     expect(screen.queryByRole("button", { name: "Personal" })).toBeNull();
