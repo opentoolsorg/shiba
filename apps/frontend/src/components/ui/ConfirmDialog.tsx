@@ -1,22 +1,31 @@
 import { confirm } from "@ui-sdk/react/alert-dialog";
 import type { ConfirmOptions } from "@ui-sdk/core/dialog";
-import type { JSX } from "react";
+import { type JSX, useEffect } from "react";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "./Dialog";
 
 /**
  * Asks a destructive question in the app's styled alert dialog and resolves
  * true only when the person picks the confirm action. Escape, Cancel and the
  * backdrop all resolve false. Requires `<ConfirmHost />` to be mounted once.
+ * The host mounts after the dashboard, so an early question waits for it.
  */
 export function confirmAction(options: ConfirmOptions): Promise<boolean> {
-  return confirm(options);
+  return hostMounted ? confirm(options) : hostMount.then(() => confirm(options));
 }
+
+let hostMounted = false;
+let announceHost: () => void;
+const hostMount = new Promise<void>((resolve) => { announceHost = resolve; });
 
 const buttonBase =
   "inline-flex min-h-11 items-center justify-center rounded-button px-3.5 text-sm font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:min-h-9";
 
 /** The single alert dialog that renders every `confirmAction()` question. */
 export function ConfirmHost(): JSX.Element {
+  useEffect(() => {
+    hostMounted = true;
+    announceHost();
+  }, []);
   return (
     <AlertDialog controller={confirm.controller}>
       <AlertDialogBackdrop />

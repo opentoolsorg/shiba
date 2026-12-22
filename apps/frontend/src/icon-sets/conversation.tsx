@@ -2,13 +2,17 @@
 import {
   Activity01Icon,
   Alert02Icon,
+  ArrowUp01Icon,
+  AtSignIcon,
   BanIcon,
   BarChartIcon,
   BubbleChatIcon,
   CheckmarkCircle02Icon,
+  CheckmarkSquare01Icon,
   CircleIcon,
   Clock01Icon,
   CloudIcon,
+  CommandIcon,
   ContainerIcon,
   Copy01Icon,
   CpuIcon,
@@ -17,20 +21,43 @@ import {
   Download01Icon,
   EraserIcon,
   FileSpreadsheetIcon,
+  Folder01Icon,
   FolderGit2Icon,
   GitBranchIcon,
   GitPullRequestIcon,
+  Globe02Icon,
+  HashIcon,
+  KanbanIcon,
   LaptopIcon,
+  LayoutGridIcon,
+  LeftToRightListDashIcon,
+  LicensePinIcon,
   Link02Icon,
+  ListEndIcon,
+  LoaderCircleIcon,
   LockIcon,
   Maximize02Icon,
+  Mic01Icon,
+  MonitorIcon,
+  NetworkIcon,
+  PanelRightIcon,
   PanelsTopLeftIcon,
+  PaperclipIcon,
+  PencilIcon,
+  PlugIcon,
   Presentation01Icon,
   ReplyIcon,
   RotateCcwIcon,
   SentIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  Square01Icon,
+  SquareChartGanttIcon,
   StarIcon,
   StickyNote01Icon,
+  UserCheck01Icon,
+  UserMultiple02Icon,
   Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 import { defineIcon } from "./define-icon";
@@ -69,3 +96,30 @@ export const MessagesSquare = defineIcon("MessagesSquare", BubbleChatIcon);
 export const RotateCcw = defineIcon("RotateCcw", RotateCcwIcon);
 export const Send = defineIcon("Send", SentIcon);
 export const Trash2 = defineIcon("Trash2", Delete02Icon);
+export const ArrowUp = defineIcon("ArrowUp", ArrowUp01Icon);
+export const AtSign = defineIcon("AtSign", AtSignIcon);
+export const CheckSquare = defineIcon("CheckSquare", CheckmarkSquare01Icon);
+export const Folder = defineIcon("Folder", Folder01Icon);
+export const Globe2 = defineIcon("Globe2", Globe02Icon);
+export const Hash = defineIcon("Hash", HashIcon);
+export const LayoutGrid = defineIcon("LayoutGrid", LayoutGridIcon);
+export const List = defineIcon("List", LeftToRightListDashIcon);
+export const ListEnd = defineIcon("ListEnd", ListEndIcon);
+export const LoaderCircle = defineIcon("LoaderCircle", LoaderCircleIcon);
+export const Mic = defineIcon("Mic", Mic01Icon);
+export const Monitor = defineIcon("Monitor", MonitorIcon);
+export const Network = defineIcon("Network", NetworkIcon);
+export const PanelRight = defineIcon("PanelRight", PanelRightIcon);
+export const Paperclip = defineIcon("Paperclip", PaperclipIcon);
+export const Pin = defineIcon("Pin", LicensePinIcon);
+export const Plug = defineIcon("Plug", PlugIcon);
+export const Server = defineIcon("Server", ServerIcon);
+export const ShieldCheck = defineIcon("ShieldCheck", ShieldCheckIcon);
+export const Square = defineIcon("Square", Square01Icon);
+export const Users = defineIcon("Users", UserMultiple02Icon);
+export const Command = defineIcon("Command", CommandIcon);
+export const GanttChart = defineIcon("GanttChart", SquareChartGanttIcon);
+export const Kanban = defineIcon("Kanban", KanbanIcon);
+export const Pencil = defineIcon("Pencil", PencilIcon);
+export const SlidersHorizontal = defineIcon("SlidersHorizontal", SlidersHorizontalIcon);
+export const UserCheck = defineIcon("UserCheck", UserCheck01Icon);

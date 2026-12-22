@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./ShortcutsDialog";
+import { singleKeyShortcutsEnabled } from "../single-key-shortcuts";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 afterEach(() => cleanup());
 

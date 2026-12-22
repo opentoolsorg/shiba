@@ -11,26 +11,11 @@ import {
   type WorkspaceIntegrationConnection,
 } from "@shiba/shared";
 import { teamWorkspaceHeaders } from "./team-workspaces-client";
+import { WorkspaceIntegrationRequestError } from "./workspace-integration-error";
+
+export { WorkspaceIntegrationRequestError };
 
 const BASE = "/api/workspace-integrations";
-/** Error codes that get their own sentence. */
-const EXPLAINED_CODES = new Map([
-  ["workspace_native_session_required", "Workspace app sharing requires a verified email sign-in. This identity is not supported for shared app setup."],
-  ["workspace_consent_unconfirmed", "The sign-in did not start. Try again."],
-  ["workspace_disconnect_check_failed", "We could not check the old account. Try again in a moment."],
-  ["workspace_disconnect_requires_inspection", "This account was connected in another way. Ask the person who runs your Shiba to remove it."],
-  ["workspace_disconnect_revocation_pending", "The account was removed. The app may take a little longer to end its sign-in. Check again in a few minutes."],
-]);
-export class WorkspaceIntegrationRequestError extends Error {
-  constructor(public readonly status: number, public readonly code?: string) {
-    super(EXPLAINED_CODES.get(code ?? "")
-      ?? ([401, 403, 404].includes(status) ? "Workspace access or permission changed. Refresh before continuing."
-      : status === 409 ? "This account or grant changed. Refresh and review its current version."
-      : status === 429 ? "This account was checked moments ago. Wait a minute and try again."
-      : status === 503 ? "Workspace apps are unavailable. Ask the operator to check the integration service."
-      : "The workspace app request could not be verified."));
-  }
-}
 /** The error for a failed answer. It keeps the server's code, but never shows the server's own text. */
 export async function workspaceIntegrationFailure(response: Response): Promise<WorkspaceIntegrationRequestError> {
   const failure: unknown = await response.json().catch(() => null);

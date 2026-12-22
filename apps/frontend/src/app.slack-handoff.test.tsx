@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
-import { ONBOARDING_DISMISSED_KEY } from './components/AgentExperience';
+import { ONBOARDING_DISMISSED_KEY } from './employee-setup';
 
 const mocks=vi.hoisted(()=>({tools:{runsById:{},resetLocalState:vi.fn()},agent:{identified:true,readyState:1,connectionError:null,addEventListener:vi.fn(),removeEventListener:vi.fn(),reconnect:vi.fn()},chat:{messages:[],status:'ready',isStreaming:false,setMessages:vi.fn(),sendMessage:vi.fn(),clearHistory:vi.fn()},router:{history:{replace:(path:string)=>window.history.replaceState(null,'',path),push:(path:string)=>window.history.pushState(null,'',path)}}}));
 vi.mock('agents/react',()=>({useAgent:()=>mocks.agent,useAgentToolEvents:()=>mocks.tools}));

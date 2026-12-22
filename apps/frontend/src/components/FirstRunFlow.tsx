@@ -9,7 +9,8 @@
  * the composer, and approval stays on the task card's own button.
  */
 import { type FormEvent, type JSX, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { EMPLOYEE_TEMPLATES, type EmployeeRole } from "../employee-templates";
+import { type EmployeeRole } from "../employee-roles";
+import { EMPLOYEE_TEMPLATES } from "../employee-templates";
 import { FIRST_RUN_STEPS, type FirstRunStep, firstRunStepNumber } from "../first-run-flow";
 import { AgentAvatar } from "./AgentAvatar";
 import { ShibaFigure } from "./ShibaMark";

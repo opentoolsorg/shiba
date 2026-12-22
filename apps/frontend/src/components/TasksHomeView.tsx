@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { ArrowUp, Check, ChevronDown, CircleDot, LoaderCircle, Mic, PanelLeft, SquareArrowOutUpRight } from "lucide-react";
 import type { AgentMascotLook, CustomAgentMascotPreset } from "@shiba/shared";
 import type { RetainedRun, StoredApproval } from "../types";
-import type { EmployeeRole } from "../employee-templates";
+import type { EmployeeRole } from "../employee-roles";
 import { formatTimeAgo, type PendingApproval as ChatPendingApproval } from "../ui-helpers";
 import { AgentAvatar } from "./AgentAvatar";
 import { useSetupStatus } from "../live-status";

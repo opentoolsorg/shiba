@@ -8,7 +8,7 @@ import { deriveOnboardingStatus, storedApprovalInputHash } from "@shiba/shared";
 import type { FirstRunProgressSnapshot } from "./components/FirstRunWizard";
 import { EMPTY_ONBOARDING_DRAFT } from "./onboarding-draft";
 import { readChecklist, writeChecklist } from "./onboarding-checklist";
-import { ONBOARDING_DISMISSED_KEY } from "./components/AgentExperience";
+import { ONBOARDING_DISMISSED_KEY } from "./employee-setup";
 import { EMPLOYEE_TEMPLATES } from "./employee-templates";
 import { writeConversationMode } from "./conversation-mode";
 import { composerDraftScope, readDraft, readSubmittedDraft, writeDraft, writeSubmittedDraft, setSavedLibraryActor } from "./saved";

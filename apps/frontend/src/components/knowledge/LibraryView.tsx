@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useState, type JSX } from "react";
 import { AlertCircle } from "lucide-react";
 import type { LibraryResponse } from "@shiba/shared";
 import { readPinned, writePinned } from "../../agent-pins";
-import { employeeRole } from "../../employee-templates";
+import { employeeRole } from "../../employee-roles";
 import type { CustomAgentWire } from "../CustomAgentsView";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";

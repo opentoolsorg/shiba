@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { employeeRole, employeeRoleLabel, type EmployeeRole } from "../employee-templates";
+import { employeeRole, employeeRoleLabel, type EmployeeRole } from "../employee-roles";
 
 const accessories: Record<EmployeeRole, ReactNode> = {
   engineering: <><path d="M13 23h34M17 22a13 13 0 0 1 26 0M28 10v10M34 10v10" /><path d="m42 48 8-8a5 5 0 0 0 6-6l-4 3-3-3 3-4a5 5 0 0 0-6 6l-8 8" /></>,
