@@ -92,7 +92,10 @@ const head: HeadElement[] = [{
 	.dall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.6rem 2rem; margin-top: 3.4rem; }
 	h2 { margin-bottom: .5rem; font-size: 1.1rem; font-weight: 560; letter-spacing: -.02em; }
 	.dall a { display: block; padding-block: .34rem; color: var(--muted); font-size: .98rem; line-height: 1.5; text-decoration: none; }
-	summary { width: fit-content; padding-block: .34rem; color: var(--link); font-size: .98rem; cursor: pointer; }
+	summary { width: fit-content; padding-block: .34rem; color: var(--link); font-size: .98rem; list-style: none; cursor: pointer; }
+	summary::-webkit-details-marker { display: none; }
+	summary::after { content: '+'; margin-left: .4rem; }
+	details[open] summary::after { content: '−'; }
 	:is(a, button, summary):focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 12px; }
 	.dstart a:focus-visible { border-radius: 24px; }
 	.bigsearch:focus-visible { border-radius: 99px; }
@@ -107,8 +110,20 @@ const head: HeadElement[] = [{
 		.dstart, .dall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 	@media (max-width: 640px) {
-		.dstart, .dall { grid-template-columns: minmax(0, 1fr); }
-		.dall { gap: 1.8rem; }
-		.dstart span { margin-bottom: .3rem; }
+		.dhome { padding-top: 12px; }
+		.dhero { border-radius: 28px; }
+		.dhero > div:first-child { padding: 28px 22px 8px; }
+		.dlead { margin-top: .8rem; font-size: 1.1rem; line-height: 1.5; }
+		.bigsearch { width: 100%; min-height: 52px; margin-top: 1.2rem; }
+		.dcrew { width: 150px; }
+		.dstart { gap: 8px; margin-top: 8px; }
+		.dstart a { padding: .9rem 1rem 1.1rem; border-radius: 22px; }
+		.dstart span { width: 52px; margin-bottom: .5rem; }
+		.dstart b { font-size: 1.04rem; line-height: 1.2; }
+		.dstart small { margin-top: .2rem; font-size: .9rem; }
+		.dall { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 1.6rem; }
+		.dall section { padding-block: 1.2rem; border-top: 1px solid var(--line); }
+		.dall section:first-child { border-top: 0; }
+		.dall a, summary { display: flex; align-items: center; min-height: 44px; font-size: 1.02rem; }
 	}
 </style>

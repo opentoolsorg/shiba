@@ -478,10 +478,19 @@ const description = `Browse ${total} Shiba employee templates, skills, integrati
 	}
 	@media (max-width: 600px) {
 		.mp-grid { grid-template-columns: minmax(0, 1fr); }
-		.mp-filters { border-radius: 24px; }
-		.mp-filter-row { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-		.mp-filter-label { padding-top: 0; }
-		.mp-sort { flex: 1; }
-		.mp-sort select { flex: 1; }
+		.mp-grid { gap: 8px; }
+		.mp-filters { gap: .9rem; border-radius: 24px; }
+		.mp-search { flex-basis: 100%; }
+		.mp-search input, .mp-sort select { min-height: 50px; }
+		.mp-search input { font-size: 1rem; }
+		.mp-sort { flex: 1; min-width: 0; }
+		.mp-sort select { flex: 1; min-width: 0; }
+		/* One line each, moved with a finger, so the listings start on the first screens. */
+		.mp-tabs, .mp-chips { flex-wrap: nowrap; margin-inline: -14px; padding: 3px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+		:is(.mp-tabs, .mp-chips)::-webkit-scrollbar { display: none; }
+		.mp-tab { min-height: 44px; padding-inline: 1rem; }
+		.mp-filter-row { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+		.mp-filter-label { padding-top: 0; font-size: .9rem; }
+		.mp-honesty dl { gap: 1.1rem; }
 	}
 </style>
