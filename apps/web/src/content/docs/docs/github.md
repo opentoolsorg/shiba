@@ -27,7 +27,7 @@ Start with a small change that is easy to check. Leave **Create pull request** o
 4. Approve or reject the separate publication approval. Approval lets Shiba push the changes and open the pull request.
 5. Open the pull request link and check it on GitHub.
 
-Shiba never merges the pull request. You decide that on GitHub. To have Shiba review a pull request, see [Review changes](/docs/review/).
+Publishing does not merge the pull request. A merge has its own approval, or you can merge on GitHub. To have Shiba review a pull request, see [Review changes](/docs/review/).
 
 <span id="fidelity-limits"></span>
 

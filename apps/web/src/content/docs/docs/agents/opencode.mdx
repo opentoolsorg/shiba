@@ -45,7 +45,7 @@ OpenCode also runs models from a custom endpoint that you add to Shiba.
 The sandbox gets only a placeholder key. [Which key a run uses](/docs/claude-code/#add-a-model-key) has the full rules.
 
 <Aside type="note" title="What a run can reach">
-Each run can reach only the provider of its model and the approved GitHub repository. Shiba blocks all other addresses unless the operator allows them.
+Each run can reach only the provider of its model and the approved GitHub repository. Shiba refuses all other addresses. A host that the operator adds to the allow list also needs a handler in Shiba's code. See [Sandbox providers](/docs/sandbox-providers/#settings).
 </Aside>
 
 ## Use it for one task

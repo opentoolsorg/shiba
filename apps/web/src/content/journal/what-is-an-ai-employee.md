@@ -2,6 +2,7 @@
 title: What an AI employee is, and how it differs from a chatbot
 description: A working definition of an AI employee, and how it compares with a chatbot, a general agent, and a scripted automation.
 pubDate: 2026-11-07
+updatedDate: 2026-12-22
 category: guide
 summary: An AI employee is a reusable role with instructions, scoped tools, and a human who approves its work. Here is how that differs from the alternatives.
 ---
@@ -77,9 +78,8 @@ and decides what to do next. That loop is the engine inside an AI employee.
 
 The difference is scope. A general agent is often handed a goal and whatever
 credentials are lying around. An AI employee is the same loop wrapped in a role,
-a tool policy, and approval points. [The agent loop and the human
-checkpoint](/blog/the-agent-loop-and-the-human-checkpoint/) covers where those
-checkpoints sit.
+a tool policy, and approval points. [Human-in-the-loop
+patterns](/blog/human-in-the-loop-patterns/) covers where those checkpoints sit.
 
 ### Scripted automation
 
@@ -114,6 +114,12 @@ documented flow.
 6. If the result should leave the workspace, such as a pull request, that is a
    separate approval.
 
+A question in chat is simpler. The employee answers with no approval card, and
+the answer starts no workspace run. This is also true in a group chat when
+someone mentions the employee, and in Slack after you [place it
+there](/docs/slack-employees/). Its instructions and its employee-wide memory go
+into Slack answers, so remove private facts from both first.
+
 The work target matters. An **artifact workspace** produces files without a
 repository. A **repository task** works in one GitHub repository and branch. A
 third path uses supplied context and app tools the employee has been granted.
@@ -131,8 +137,8 @@ The roles listed in the [employee guide](/docs/employees/) fit that shape:
 a focused bug fix with a test, a launch brief from product notes, a research
 answer with citations, a process turned into a checklist. Shiba's core
 templates cover engineering, marketing, research, and operations. Sales,
-product, design, and QA roles exist too, but their end-to-end journeys are
-still being verified, so treat them as starting points.
+product, design, and QA roles exist too. Treat every template as a starting
+point, and test it with work that you can check.
 
 ## When it is the wrong tool
 
@@ -145,23 +151,30 @@ check. Skip it when that overhead is larger than the work.
 - **Work that needs unattended external action.** Shiba is built so a person
   approves runs and publication. If the job only has value when it acts
   without review, this design will feel slow, on purpose.
-- **Teams of agents coordinating on their own.** Several employee profiles do
-  not collaborate unattended or share private context automatically. The
-  [product status page](/docs/product-status/) describes the coordination
-  foundation as review-only.
+- **Teams of agents that finish a project on their own.** An employee can [ask
+  another one a question](/docs/team-workspaces/#let-employees-ask-each-other).
+  This is on by default. It gives no extra access, starts no run, and does not
+  share your private conversations. You still send the work from one employee to
+  the next.
 
 ## The status, plainly
 
-Shiba is under active development, and your installation may differ from the
-current source. Employee profiles, templates, threads, approvals, and captured
-deliverables are in the product. Specific role journeys are at different
-levels of verification, and source tests do not prove that a particular model
-provider or deployment works end to end. Start with a small task you can check.
+Shiba is in early access, and your installation may differ from the current
+source. Employee profiles, templates, threads, approvals, and captured files are
+in the product. No complete live run is on record yet, so test your own model
+and setup. [Product status](/docs/product-status/) shows what needs setup. Start
+with a small task you can check.
 
 ## Try it
 
-Open the app at [app.tryshiba.dev](https://app.tryshiba.dev/tasks/), pick a
-role, and give it one small task you already know the answer to. If you would
-rather run everything in your own account, follow the [self-hosting
-guide](/docs/self-hosting/). For why the approval comes first, read [why the
+Pick a role, and give it one small task you already know the answer to. [How to
+start with your first AI employee](/blog/start-with-your-first-ai-employee/) has
+a plan for the first week.
+
+Hosted access is by invitation. An invited account can chat with
+employees and use [Jobs](/docs/jobs/), but it [cannot run
+tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run
+tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).
+
+For why the approval comes first, read [why the
 approval gate comes before the container](/blog/approval-gate/).

@@ -2,6 +2,7 @@
 title: What AI agents cost to run, and how to estimate it
 description: Where the money goes when an AI agent runs, which costs start before approval, and a method for estimating your own spend.
 pubDate: 2026-11-09
+updatedDate: 2026-12-22
 category: guide
 summary: The software is free; hosting and model usage are not. A practical way to estimate both before you scale up.
 ---
@@ -28,15 +29,17 @@ When you run your own installation, you pay two kinds of providers directly:
 - **Your hosting provider.** For the default deployment that is Cloudflare:
   Workers, Durable Objects, Containers, storage such as R2 and D1, and optional
   services such as Workers AI and Browser Rendering.
-- **Your model providers.** OpenAI or Anthropic API keys stored in AI Gateway,
-  or a ChatGPT plan sign-in on a self-hosted instance. See [model
+- **Your model providers.** API keys for Google, Anthropic, OpenAI, or another
+  supported provider, or a ChatGPT plan sign-in on a self-hosted instance. The
+  default model for the OpenCode harness is a Google Gemini model. See [model
   authentication](/docs/model-auth/) for the supported modes.
 
 If you use a workspace someone else runs, ask them which services are
 configured and how usage is paid for. Some installations charge prepaid
 workspace credits through Stripe, which pay for computer time and models the
-installation pays for. Runs on your own provider key, a plan sign-in, or a
-paired computer do not use model credits.
+installation pays for. You can also add your own provider key in **Settings →
+Providers**. Runs on your own key or plan do not use credits for the model, but
+they still use credits for cloud computer time.
 
 ## Where the cost comes from
 
@@ -121,16 +124,23 @@ account charge, and the docs say so.
   with elevated concurrency enabled.
 - **Run timeout.** A sandbox harness execution stops after 15 minutes. A runaway
   task cannot run for hours.
-- **Daily container budget.** `SHIBA_DAILY_CONTAINER_BUDGET_USD` blocks new
-  starts when recorded, harness-reported usage reaches the threshold. It cannot
-  stop costs already incurred or account for runs with no reported cost.
+- **Spending limits.** In your personal workspace, open **Analytics** and find
+  **Spending limits**. Set the most to spend for each day, month, or run. Then
+  choose whether Shiba stops the run or pauses it and asks you.
+- **Daily container budget.** An operator can set
+  `SHIBA_DAILY_CONTAINER_BUDGET_USD`. It blocks new starts when harness-reported
+  usage reaches the threshold. It cannot stop costs already incurred or account
+  for runs with no reported cost. With an Alchemy deploy, this value in `.env`
+  does not reach the Worker. See [configuration](/docs/configuration/).
 - **Automation request limit.** Each automation defaults to 20 requests per UTC
   day.
 - **Emergency stop.** `SHIBA_HOSTED_PROVIDER_KILL_SWITCH=1` stops AI Gateway
   provider traffic and gateway-backed runs. It does not stop Workers AI
   features, so stop the deployment if those must halt too.
-- **Prepaid credits.** When the workspace credit balance reaches zero, approved
-  runs do not start and running ones stop until someone adds credits.
+- **Prepaid credits.** When the workspace credit balance reaches zero, new runs
+  do not start and running ones stop until someone adds credits. By default this
+  includes runs on your own key, a plan, or a paired computer. An operator can
+  [change this for plans and paired computers](/docs/costs/#turn-on-credits).
 
 Set budgets and alerts at your model provider and in Cloudflare as well. Those
 are the only limits that see the full bill.
@@ -148,9 +158,9 @@ Most overspend comes from task shape rather than configuration.
   evaluations.
 - **Reject early.** If a request is wrong, rejecting it costs only the planning
   already done. Approving and discarding costs the whole run.
-- **Pick the model per task.** Not every task needs the largest model. [Harness
-  and model choices](/blog/harness-and-model-choices/) covers how runs pick
-  them.
+- **Pick the model per task.** Not every task needs the largest model. [What an
+  agent harness is](/blog/what-is-an-agent-harness/) covers how a harness and a
+  model work together.
 
 ## When self-hosting is not the cheaper option
 
@@ -161,14 +171,14 @@ handful of tasks a month, that fixed overhead may outweigh any saving.
 Self-hosting is usually chosen for control over data, credentials, and model
 choice, and cost should be measured rather than assumed.
 
-The dated verification records do not include measured end-to-end cloud usage
-or a validated price per task. Your pilot is the first real measurement for
-your setup.
+Shiba has no measured price for one task in the cloud, and no complete live run
+is on record yet. The [product status page](/docs/product-status/) says what is
+tested. Your pilot is the first real measurement for your setup.
 
 ## Try it
 
 Pick three tasks from your backlog and run them on
 [app.tryshiba.dev](https://app.tryshiba.dev/tasks/) or on your own installation
 from the [self-hosting guide](/docs/self-hosting/), then read the provider
-usage for each. For the ways to pay for models, see [paying for
-models](/blog/api-keys-vs-subscriptions/).
+usage for each. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. For the ways to pay for models,
+see [paying for models](/blog/api-keys-vs-subscriptions/).

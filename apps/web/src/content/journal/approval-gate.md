@@ -1,150 +1,107 @@
 ---
 title: Why the approval gate comes before the container
-description: Shiba stops a planned coding run at a human decision point, and that gate is the safety invariant the rest of the system is built around.
+description: Shiba asks for your yes before a task starts. See what the approval card shows, what one yes allows, and how to decide in a minute.
 pubDate: 2026-09-14
+updatedDate: 2026-12-22
 category: guide
 pattern: protagonist-arc
-summary: A planned run reaches an irreversible step, a human holds it, and the gate decides what happens next.
+summary: What to check on an approval card, what one approval allows, and what still needs a second yes.
 ---
 
 ![Isometric glass terminal console blocked by a holographic approval gate](/blog/approval-gate.webp)
 
-Shiba holds every planned coding run at an approval gate: no sandbox container
-starts until a person approves the exact repository, task, and branch the agent
-proposed. The gate sits before the container because a check placed after
-execution can only document damage, and one placed before it can prevent it.
-This guide covers what the gate protects and what happens when a run is
-approved or rejected.
+This guide shows you how to read an approval card in Shiba and decide with confidence. You will learn what the card shows, what one yes allows, and which steps need their own yes.
 
-Everything here traces to files in this repository: `spec/GOAL.md`,
-`apps/web/src/content/docs/docs/approval-gates.mdx`, and `CLAUDE.md`. Shiba is a
-local prototype. Nothing in this post describes a verified live cloud run.
+The screens in this guide are in your personal workspace. **Approvals** and **Tool policy** work only there today. The [team guide](/docs/team-workspaces/) explains the controls for team workspaces.
 
-<div class="callout">
-  <span class="callout-label">Prototype status</span>
-  <p>The gate is covered by unit tests. <code>docs/verification/verification.md</code> lists a live
-  cloud run as not attempted, so treat the behaviour below as locally verified
-  code, not as a deployment claim.</p>
-</div>
+The idea is simple. An AI employee can run commands and change files in a container. If you check only after the work, the time and money are already spent. So Shiba asks first. The container starts after a person approves the exact request.
 
-## The agent that never edits
+## An example: fix a broken link
 
-`CodingOrchestrator` is described in `spec/GOAL.md` as a planning and
-delegation agent. It never edits repositories itself. It takes structured input
-through a `delegate_coding_task` tool: `repoUrl`, `task`, `baseBranch` with a
-default of `main`, and `publishPullRequest` defaulting to `false`.
+You ask an engineering employee for a small change:
 
-The goal file then names the mechanism. The delegation tool must use AI SDK
-`needsApproval: true`. And it states the rule in one line: no sandbox starts
-before the human approves the exact tool input.
+> Fix the broken pricing link in the footer of our website repository. Change only the footer. Run the tests. Open a pull request.
 
-That is the shape of the whole system. The orchestrator produces intent. It does
-not act on it. A human moves intent into action, or does not.
+Shiba turns this into a request and shows an approval card. The card says "Nothing runs until you approve." At this point no container exists and nobody has touched your repository.
 
-## What the gate is protecting
+You read the card and see the base branch is `develop`. Your team works from `main`. You choose **Reject**, correct the brief and send it again. The mistake costs you one minute.
 
-`approval-gates.mdx` calls approval gates the central safety invariant and says
-autonomous agents are never permitted to clone private code, execute terminal
-commands, or push git branches without explicit human verification.
+Now picture the same mistake without the card. You get a finished change on the wrong branch, and you pay for the work twice.
 
-The document lists four risks the gate is aimed at.
+## What to check on the card
 
-- **Destructive commands.** Preventing an inadvertent `rm -rf`, a branch
-  force-push, or a schema drop.
-- **Malicious dependency ingestion.** Verifying that new packages come from
-  trusted registries.
-- **Scope creep.** Keeping edits to the requested feature or bugfix.
-- **Cost controls.** Reviewing projected compute and token usage before a heavy
-  task launches.
+The card shows the exact request that will run. Use these five questions:
 
-Read those together and the gate is not a single feature. It is a review point
-for four different failure modes: the destructive one, the supply-chain one, the
-drift one, and the expensive one.
+| Check | Ask yourself |
+| --- | --- |
+| Task | Is it clear, and does it stay inside your brief? |
+| Place | Is it the right repository and branch, or the right artifact workspace? |
+| Model and runtime | Are they the model, account and runtime that you expect? |
+| Output | Are the required files and checks correct? |
+| Publishing | Does it ask for a pull request, or for a review after publishing? |
 
-## The moment the run stops
+The card also shows a test command, if the request has one. If the run gets environment variables, the card shows their names and never their values.
 
-Someone submits a task. The orchestrator drafts a delegation plan. Then the run
-halts in a pending state, waiting.
+The card does not show a price. Shiba has no fixed price for a task. To limit the spend, set a [spending limit](/docs/costs/#set-a-spending-limit) before you start.
 
-`docs/verification/verification.md` describes what the local path does at that point. A local
-approval creates an `approvalId` and persists a pending approval in the
-`default` orchestrator Durable Object. A signed Slack approval resolves exactly
-once. Only then is the child and container dispatched.
+## What one yes allows
 
-Three synchronous channels can carry the decision, per `approval-gates.mdx`.
+**Approve** allows the request on the card and nothing else. A later task in the same conversation needs a new approval.
 
-Slack sends a Block Kit card to the originating thread, showing the delegation
-plan, the target branch, the planned commands, and an `Approve Run` button. The
-dashboard at `/app` shows the target repository and branch, the planned shell
-commands, an estimated compute duration, and `Approve` or `Reject with Reason`.
-For pipelines, `POST /api/runs/{run_id}/approve` takes a bearer
-`${ADMIN_API_KEY}` and a JSON body with `approved` and `reviewer`.
+**Reject** stops the request, and no container starts. You cannot undo a rejection. Send a corrected brief to get a new card.
 
-Whichever channel is used, the person approving sees the plan rather than a
-summary of it afterwards.
+A request does not wait forever. After 4 hours the card says that a reminder is due. After 24 hours the request expires, and you must ask again. This protects you from an old request that no longer fits.
 
-## The resolution
+## Publishing needs a second yes
 
-Approve, and the Durable Object workflow unblocks and provisions the container.
-Reject, and the orchestrator records the reason, aborts provisioning, and
-notifies the team. No container launches. No git changes are made.
+Your first approval lets the employee do the work. It does not let Shiba push the change.
 
-That asymmetry is the point. The reject path is not a soft failure. It is a
-complete stop, and it is a supported, normal outcome rather than an error.
+When the change is ready, Shiba asks again. You find this request in **Approvals**, under **Publication review**. Now you can read the finished change before you decide. If you say yes, Shiba opens a pull request. A merge has its own approval.
 
-`spec/GOAL.md` also constrains who may approve. Only `SLACK_APPROVERS` can
-approve from Slack, and an empty approver list means nobody can. `README.md`
-explains the reasoning: a valid signature authenticates Slack, not the human
-who clicked, and a button in a public channel is clickable by everyone in it.
+So the footer example has two decisions. First you decide whether the work should happen. Then you decide whether the result should leave Shiba. The second decision is better, because you make it with the real diff in front of you.
 
-There is an unattended mode, and it is narrow by design. Automated runs require
-approval by default. Unattended execution is limited to pull-request-only
-mutations on an explicit repository allowlist. `README.md` lists three
-conditions that must hold together: approval by default, unattended mode
-refused unless opening a PR is the only mutation and the repo is allowlisted,
-and a daily run budget per automation. It also notes this path is not verified
-live.
+One case works differently. If you asked for a review after publishing, new commits on that pull request can start a follow-up review. That review is read-only, and it can run under your first approval.
 
-## The parts that cannot skip it
+## Scheduled work waits too
 
-Automations do not get a private door. `docs/verification/verification.md` states that
-quality-gate cards queue through the same `POST /api/runs` approval path, with no
-bypass, because a human still approves before a container starts.
+An automation can ask for work every Monday morning. It cannot approve that work. Each request waits for a person, in the same way as a task that you start yourself.
 
-Configuration problems surface at the same point. `docs/verification/verification.md` records
-that harness and model mismatches fail on the approval card, never inside a
-container the human already approved. Approval preflights the concurrency cap,
-the token, and the URL before it consumes the run pointer, so a rejected
-preflight stays retryable with a `409`.
+If nobody approves, nothing runs. Plan for this when you schedule a task: choose a time when the approver is at work.
 
-## Limits of this account
+## What does not need a card
 
-These are code-level and unit-tested behaviours, not deployment proof.
-`docs/verification/verification.md` lists a live cloud run as not attempted, and `claude-code.mdx`
-is explicit that its harness tests do not prove the CLIs can complete a task end
-to end. Security requirements in `spec/GOAL.md` are written as things the system
-must do, including no claim of full multi-tenant isolation.
+Not every action starts a container. These work without an approval card:
 
-What is verified locally is the gate itself: approval required by default,
-refusal of unattended non-allowlisted or non-PR mutations, kill switches, and
-approver allowlisting.
+- **Chat answers.** An employee answers in the app, or in a group chat when someone mentions it.
+- **Answers in Slack.** An employee that you placed in Slack answers questions there.
+- **Questions between employees.** By default, one employee can ask another a question. This starts no container and gives no extra access.
+- **Tools on Auto.** Most reads run on **Auto** by default. Opening a web page in the employee's browser starts on **Ask**, and so do actions that change something.
 
-## Why it is the centre
+You control the last two for each employee in **Tool policy**. Three tools can never be on Auto: coding run requests, actions in connected apps, and sending email.
 
-An agent that can run shell commands and push branches can do real damage before
-anyone notices. A gate placed after execution documents a failure. A gate placed
-before it prevents one.
+## Who can say yes
 
-The rest of Shiba is built around that ordering: [credentials stay outside the
-container](/blog/credentials-that-never-enter-the-container/), [failures report
-real exit codes](/blog/what-a-failed-run-looks-like/), and the dashboard shows
-no invented activity. The approval gate is the piece that makes those boundaries mean
-something, because it is the last point where a person is still in control.
+You can approve a task that you started in your own session. For other channels, the person who runs Shiba keeps a list of approvers. Slack has its own list, and an empty list means that nobody can approve from Slack.
 
-## Why this is the spine
+This matters because a button in a channel is visible to everyone there. [Approvals in Slack](/blog/approvals-in-slack-not-another-dashboard/) explains how the list works.
 
-The completion plan lists what to keep, what to cut, and what comes last. The approval gate is in the first list, above the fixes, above the features, above the differentiator.
+## What the gate cannot do
 
-That ordering is the argument. The gate is what makes it reasonable to hand an agent a repository at all. Everything else — four harnesses, Slack, automations, pull requests — is a way of reaching the gate more often. Remove the gate and none of it is a product; it is an unattended shell with a nice dashboard.
+An approval gives permission. It does not prove that the work is correct. The employee can still misunderstand the task or write a poor test. Read the result before you use it.
 
-Read next: [credentials that never enter the container](/blog/credentials-that-never-enter-the-container/), on what crosses the boundary when the gate opens and what deliberately does not. To use the gate day to day, see the [approvals and control docs](/docs/approval-gates/) or [approving runs from Slack](/blog/approvals-in-slack-not-another-dashboard/).
+The gate also does not make the start free. Planning can use a model before you see the card, and that can cost a small amount.
+
+Last, a gate works only if people read it. Large, vague requests make people click without thinking. A short brief gives you a short card, and a short card gets a real decision.
+
+Shiba is in early access. Tests cover the approval rules, but no complete live run on a cloud installation is on record yet. The [product status page](/docs/product-status/) shows what works today.
+
+## Try it with a request you will reject
+
+The best first test is a rejection:
+
+1. Ask an employee for a small, harmless change. Leave **Create pull request** off.
+2. Read the card and answer the five questions above.
+3. Choose **Reject**, and check that no run starts.
+4. Send the request again and approve it.
+
+The [approvals guide](/docs/approval-gates/) describes every decision, and [your first task](/docs/getting-started/) takes you through the steps. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) yet. You can also [run Shiba yourself](/docs/self-hosting/).

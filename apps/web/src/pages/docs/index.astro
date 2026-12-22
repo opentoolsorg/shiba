@@ -10,7 +10,7 @@ const groups = tabs.flatMap((tab) => tab.groups).map((group) => ({ label: group.
 const SHOWN = 7;
 
 const starts: { href: string; title: string; text: string; coat: Coat }[] = [
-	{ href: '/docs/getting-started/', title: 'Give your first task', text: 'Ask for one draft, approve it, and check it.', coat: 'marketing' },
+	{ href: '/docs/getting-started/', title: 'Give your first task', text: 'Ask for one draft, or start in a team chat.', coat: 'marketing' },
 	{ href: '/docs/employees/', title: 'Make an employee', text: 'Give it a role, a voice and a model.', coat: 'operations' },
 	{ href: '/docs/approval-gates/', title: 'Approve work', text: 'See what a card shows, and what a yes allows.', coat: 'main' },
 	{ href: '/docs/connections/', title: 'Connect an app', text: 'One account, one employee, one resource.', coat: 'support' },
@@ -37,7 +37,7 @@ const head: HeadElement[] = [{
 		<div class="dhero">
 			<div>
 				<h1>How can we help?</h1>
-				<p class="dlead">Set up Shiba, give a first job, and learn what it can do.</p>
+				<p class="dlead">Set up Shiba, give a first job, and learn what it can do. Hosted access is by invitation, or you can <a href="/docs/self-hosting/">run it yourself</a>.</p>
 				<button type="button" class="bigsearch" data-search-trigger>Search the docs</button>
 			</div>
 			<div class="dcrew" data-walk-in set:html={crew({ coat: 'research', state: 'thinking' })} />

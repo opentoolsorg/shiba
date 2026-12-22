@@ -153,6 +153,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- The website's articles and docs match the app again. They say who can run tasks today, which answers need no approval, and what differs in a team workspace. **Jobs** has its own docs page. Three articles and five docs pages moved into others, and their old addresses redirect.
 - **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.
 - A name in code, or in a package such as `@shiba/shared`, is not a mention.
 - `/custom-agents/<id>/` opens the employee. Before, it was an empty page. In a team, the Employees panel no longer shows the personal Shiba session or a second Jobs and Employees link, and the page no longer asks for a primary employee, which changes nothing in a team.
@@ -177,6 +178,7 @@ How to use this file:
 - Slack approval and command callbacks, Slack file upload, Slack coworker private status, video polling and optional telemetry delivery no longer fail on workerd's unsupported `redirect: "error"` fetch mode. They use the same never-follow-redirects wrapper as external MCP, and a redirect is still refused without a second request.
 
 ### Changed
+- The website has new words. The home page now opens with "AI employees that ask before they act." Each feature and industry page opens with what you get. The home, pricing, use case, employee and waitlist pages speak to any company, and no longer name small teams.
 - In a team workspace, the menus, side panels, search and shortcuts list only pages that open for a team. Automations, Approvals, Tasks, Swarm, Activity, Tool policy, Chief of staff, Outputs, Spaces, Mailbox and Analytics stay in the personal workspace. Their links still work. **Memory** opens the team's Company brain directly.
 - The dashboard shows the Shiba crew, the same character as the website. An AI employee has the coat and headwear of its job, and a saved avatar keeps its coat and eyes. The avatar editors name what you see, such as **Red beret** or **Blue scarf**. The app icons, the desktop icons and the sign-in page show the orange Shiba.
 - Messages and the message box in group chats show mentions as names, such as `@Ava`. Two equal names also show an email address or a part of the employee's ID. A person appears with the name from their account in place of the email address. An AI employee's answer shows its formatting.

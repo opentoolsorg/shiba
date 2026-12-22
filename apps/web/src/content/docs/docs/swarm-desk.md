@@ -3,7 +3,9 @@ title: Swarm desk
 description: See every run on one board with four lanes, start a task from a Linear or Sentry link, and manage the same runs through the REST API.
 ---
 
-The Swarm desk shows your existing runs as cards in four lanes. Use it to see what waits, what runs and what needs your review. It shows the same runs as the rest of the app, not a separate set.
+The Swarm desk shows your existing runs as cards in four lanes. Use it to see what waits, what runs and what needs your review. It shows the same runs as the rest of the app.
+
+The Swarm desk works only in your personal workspace. Runs from a team room show in that room.
 
 To open it, go to **Work**, open the **Work directory** and choose **Swarm**. You can also open `/swarm/` on your Shiba address.
 

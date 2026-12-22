@@ -5,6 +5,8 @@ description: Start a thread, send an AI employee a clear brief, follow its steps
 
 A thread holds one piece of work: your brief, the employee's progress, the approvals and the results. Use this page to start a thread, follow the work and check what comes back.
 
+This page describes your personal workspace. **Turn into task**, the work targets and the **Approvals** page are not available while a team workspace is selected. In a team, [chat with an employee](/docs/team-workspaces/#chat-with-an-employee) or [ask for work from a room](/docs/collaboration/#ask-an-employee-for-work).
+
 To start, open **Employees** and select **Chat** on an employee. The employee uses its saved instructions. To create one first, see [Employees](/docs/employees/).
 
 ## Choose the kind of work

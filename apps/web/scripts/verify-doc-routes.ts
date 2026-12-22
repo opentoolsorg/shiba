@@ -18,7 +18,7 @@ async function verifyPages(dir: any) {
 await verifyPages(content);
 for (const file of ['index.html', 'docs/overview/index.html', 'reference/api/index.html', 'reference/api/approvals/listApprovals/index.md', 'llms.txt', 'pagefind/pagefind.js']) await access(join(dist, file));
 const landing = await readFile(join(dist, 'index.html'), 'utf8');
-if (!landing.includes('Good help that asks first.</h1>')) throw new Error('Landing page is missing its title');
+if (!landing.includes('AI employees that ask before they act.</h1>')) throw new Error('Landing page is missing its title');
 await access(join(dist, 'employees/index.html'));
 await access(join(dist, 'features/index.html'));
 await access(join(dist, 'features/approval-gates/index.html'));
@@ -33,7 +33,7 @@ const blog = await readFile(join(dist, 'blog/index.html'), 'utf8');
 if (!blog.includes('<title>Approvals, self-hosting and AI employee guides | Shiba Blog</title>')) {
   throw new Error('Blog index is missing its distinct SEO title');
 }
-if (!blog.includes('<h1>Blog</h1>')) {
+if (!blog.includes('<h1>Notes from building Shiba.</h1>')) {
   throw new Error('Blog index is missing its reader-facing heading');
 }
 if (!blog.includes('>Blog</a>') || blog.includes('>Journal</a>')) {

@@ -32,7 +32,7 @@ const words = isResearch
 	? { points: 'What to take from it.', job: 'Try it on one task.', jobLead: 'A small way to use the idea in your team.', stays: 'What it does not claim.', staysLead: 'Read this before you use the note.', faq: 'About this note.', end: 'Put the idea to work.' }
 	: isFeature
 		? { points: 'What it does for you.', job: 'What you see.', jobLead: 'One example of a result, and what Shiba may use for it.', stays: 'What stays with you.', staysLead: 'Shiba prepares. A person decides.', faq: 'Before you use it.', end: 'See it on one small job.' }
-		: { points: 'Start with one clear job.', job: 'A good first job.', jobLead: 'Ask for one result. Say what Shiba may use, and what you will check.', stays: 'What stays with you.', staysLead: 'Shiba prepares. A person decides.', faq: 'Before you start.', end: 'Try it on one real job.' };
+		: { points: 'Start with one clear job.', job: 'A good first job.', jobLead: 'Ask for one result. Say what Shiba may use, and what you will check.', stays: 'What stays with you.', staysLead: 'Shiba prepares. A person decides.', faq: 'Before you start.', end: 'Give Shiba one job this week.' };
 // The limit of the page first, then the rules that hold for every job.
 const stays = [
 	...item.boundary.split(/(?<=\.)\s+/),

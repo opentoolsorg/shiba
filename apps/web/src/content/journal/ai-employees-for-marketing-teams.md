@@ -2,6 +2,7 @@
 title: "AI employees for marketing teams: drafts tied to your sources"
 description: How a marketing team can use AI employees for briefs and campaign drafts from supplied facts, with every claim traceable and nothing sent without review.
 pubDate: 2026-11-19
+updatedDate: 2026-12-22
 category: guide
 summary: Use cases for a marketing AI employee, how to keep its claims tied to your sources, and where drafts stop and a person takes over.
 ---
@@ -72,8 +73,8 @@ context, and they behave differently.
 line, or the legal wording, goes in the task itself. This is the only place you
 can be sure it is used in full.
 
-**From memory.** You can save reference material as sources under
-[context and memory](/docs/context-and-memory/), and group up to eight sources
+**From memory.** In your personal workspace, you can save reference material as
+sources under [context and memory](/docs/context-and-memory/), and group up to eight sources
 into a project, for example a "November launch" project with the fact sheet,
 audience notes, and checklist. When the task approval is created, the project
 is frozen into a snapshot of bounded excerpts, currently up to 360 characters
@@ -106,8 +107,27 @@ A few things to know about the files:
   can compare drafts.
 
 For a quick one-off draft, Chat can also create a report or a single web page
-from a message. See [images, videos, reports, and
-pages](/docs/media-generation/).
+from a message. See [images, videos, and
+documents](/docs/media-generation/).
+
+## Three ready-made jobs
+
+Open **Employees** and select [**Jobs**](/docs/jobs/) for work that needs no task
+setup and no approval card. You start each job yourself, and only you can see
+the result. Three of the jobs are for marketing:
+
+- **Content** turns a brief into a social post, an article, or a newsletter.
+  You can paste earlier pieces, so the draft follows your voice. Shiba lists
+  the lines with a number, a link, or a quote that is not in your brief. It
+  does not post the draft.
+- **Ads** reads a CSV export from one ad account. It shows what changed in
+  spend and results for each campaign between two periods. It changes nothing
+  in the ad account.
+- **SEO** writes a brief for one web page from a search phrase. It can also read
+  a Google Search Console export and list the pages that lost clicks. It changes
+  nothing on your site and promises no rank.
+
+Read both results before you use them, as you would read any other draft.
 
 ## Where drafts stop
 
@@ -117,6 +137,10 @@ sent anywhere when you approve it. Any external action, such as sending an
 email, needs a connected account, a tool grant for that employee, and an
 approval of that specific action.
 
+An answer in chat is different. If you place the employee in Slack, it answers
+people there with no approval card. Its instructions and its employee-wide
+memory go into those answers, so remove private campaign facts first.
+
 In practice, that means the hand-off from employee to channel is manual today.
 A person takes the approved draft and publishes it through the tools the team
 already uses. For most teams that is the right place for the line anyway: the
@@ -124,12 +148,10 @@ final read before publishing is where brand and legal problems get caught.
 
 ## The current status
 
-Marketing is the role with the most tested journey in Shiba, and it is still
-partial. The product contract records that the marketing template and
-required-file flow passed browser and desktop acceptance runs with real
-approval, storage, and download steps, but with a deterministic model fixture
-in place of live inference. That verifies the capture and review flow. It does
-not verify the quality of the writing, its accuracy, analytics, or publication.
+Shiba is in early access. You can create a marketing employee, ask for files,
+and approve each run. No complete live run is on record yet, and automated
+tests do not measure the quality of the writing. The [product status
+page](/docs/product-status/) shows what needs setup.
 
 Treat that as a reason to start small and read everything, which you would do
 with any new writer.
@@ -142,8 +164,8 @@ with any new writer.
   will produce plausible text with nothing behind it.
 - **The work is mostly visual design.** Shiba can generate images and video
   through Chat, but a design-led campaign still needs a designer's judgment.
-- **Performance analysis.** The employee can work from figures you supply. It
-  does not connect to your analytics on its own.
+- **Live performance data.** The employee and the **Ads** job work from figures
+  you supply. They do not connect to your analytics on their own.
 
 ## A first week plan
 
@@ -162,7 +184,13 @@ employee](/blog/write-a-brief-for-an-ai-employee/) covers the input side.
 ## Try it
 
 Give a marketing employee the notes for a launch you have already shipped and
-compare its brief with your own, in [the app](https://app.tryshiba.dev/tasks/)
-or on an instance you run from the [self-hosting guide](/docs/self-hosting/).
+compare its brief with your own. [Give your first task](/docs/getting-started/)
+has the steps.
+
+Hosted access is by invitation. An invited account can chat with
+employees and use [Jobs](/docs/jobs/), but it [cannot run
+tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run
+tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).
+
 The [AI employees for marketing teams](/industries/marketing-teams/) page lists
 example marketing workflows.

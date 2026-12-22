@@ -79,6 +79,19 @@ A run starts with no access to GitHub. Before the clone, Shiba opens one path: t
 
 From inside the container, access to that repository is read-only. Shiba pushes changes from the Worker, after a person approves the publication.
 
+## Employees in Slack
+
+An employee can answer in Slack through its own Slack app, or in one channel of the shared app. There is no approval card for each answer.
+
+- **Who can ask.** Full members of the connected Slack workspace. Guests, people from other companies and channels that are shared with another company get no answer.
+- **What it uses.** The employee answers from its instructions, its memory and the conversation. It cannot read your Shiba files, notes or company brain facts there. It cannot start coding tasks from these conversations or ask another employee.
+- **Connected apps.** They are off until a person selects **Let it use my connected apps**. Then every full member of that Slack workspace can ask for actions with that person's accounts. The employee's tool rules still apply. An action that needs approval waits in Shiba.
+- **Where the Slack keys stay.** Shiba encrypts the bot token and the signing secret of an employee's own app, and saves them in its database. This needs `MODEL_CREDENTIAL_KEY`. The shared app uses the `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` secrets on the Worker. **Remove** erases the saved keys of an employee's app.
+
+> **Remove private facts first.** An employee can use its instructions and its employee-wide memory in a Slack answer. Everyone in the channel can read that answer.
+
+See [Put an employee in Slack](/docs/slack-employees/).
+
 ## Automations cannot approve work
 
 An automation only asks for work. These limits apply:
@@ -89,6 +102,8 @@ An automation only asks for work. These limits apply:
 4. **You can turn them off.** Choose **Disable** next to one automation, or set `AUTOMATIONS_ENABLED=false` for all of them.
 
 **Disable** stops new requests only. Reject the requests that already wait, and cancel the tasks that run.
+
+**One exception is a follow-up review.** When new commits reach a pull request that Shiba opened, its read-only review can start again under the first approval.
 
 A trigger can have a `runWhen` condition. Shiba sends the condition and event details to an AI service before anyone approves. It uses TypeSafe if `TYPESAFE_API_KEY` is set, and Workers AI if not. This check can cost money even when no run starts. An error or an unclear answer means no run. See the [automation reference](/docs/automation-reference/).
 

@@ -2,13 +2,14 @@
 title: How to write a brief for an AI employee (with a template)
 description: A practical template for briefing an AI employee so the approval card is easy to check and the result is easy to review.
 pubDate: 2026-11-25
+updatedDate: 2026-12-22
 category: guide
 summary: A seven-part brief template, worked examples, and the mistakes that make AI employee output hard to review.
 ---
 
 ![Glass tablet console projecting a seven-panel holographic brief with one panel lit](/blog/write-a-brief-for-an-ai-employee.webp)
 
-This guide gives you a brief template you can paste into any Shiba task, plus the reasoning behind each part. A good brief does two jobs: it tells the employee what to produce, and it gives you something concrete to check when the approval card appears and again when the result comes back.
+This guide gives you a brief template you can paste into a Shiba task, plus the reasoning behind each part. A good brief does two jobs: it tells the employee what to produce, and it gives you something concrete to check when the approval card appears and again when the result comes back.
 
 Most disappointing AI output traces back to a brief that left the important decisions to the model. The model fills those gaps with plausible guesses, and you find out during review. The fix is cheap: decide the important things before you press send.
 
@@ -64,9 +65,9 @@ The same facts read differently for an engineer, a customer, and an executive. N
 
 ### Inputs
 
-Give the employee the material instead of asking it to find the material. Paste the notes, attach the files, or point to [project context](/docs/context-and-memory/) you have already set up. When the inputs are in the brief, the reviewer can check claims against them.
+Give the employee the material instead of asking it to find the material. Paste the notes, attach the files, or, in your personal workspace, choose [project context](/docs/context-and-memory/) that you have already set up. When the inputs are in the brief, the reviewer can check claims against them.
 
-Two rules from the docs are worth repeating. First, never put passwords, API keys, or tokens in a brief; the [getting started guide](/docs/getting-started/) is explicit about this. Second, ask the employee to flag missing information rather than invent it. A short "open questions" section at the end of the output is more useful than a confident paragraph built on a guess.
+Two rules are worth repeating. First, never put passwords, API keys, or tokens in a brief. Second, ask the employee to flag missing information rather than invent it. A short "open questions" section at the end of the output is more useful than a confident paragraph built on a guess.
 
 ### Constraints
 
@@ -78,7 +79,7 @@ For repository tasks, scope is the most important constraint. Name the directory
 
 Name the files. For an artifact workspace, you can list named deliverables such as `out/launch-brief.md`, and Shiba checks that each one was captured. For a cloud artifact workspace you can also leave the list empty and ask for final files under `out/`, which Shiba collects as a ZIP. The [files and revisions guide](/docs/artifacts/) has the current formats and size limits.
 
-Naming the output turns "did it work?" into a yes-or-no check. A filename mentioned in a chat response is not the same as a captured file, and the docs are clear that only the captured file counts.
+Naming the output turns "did it work?" into a yes-or-no check. A filename in a chat answer does not mean that the file exists. Only the captured file counts.
 
 ### Done when
 
@@ -88,7 +89,7 @@ For code, "done" usually includes which checks to run. Ask the employee to repor
 
 ### Leave for me
 
-State the actions that stay with a person. In Shiba many of these are already enforced: publishing a pull request needs a separate approval, and a draft does not become a sent message on its own. Writing them into the brief still helps. It keeps the employee from spending effort on steps it cannot complete, and it tells anyone reading the approval card what you expect to happen next.
+State the actions that stay with a person. In Shiba many of these are already enforced: publishing a pull request needs a separate approval, a merge needs its own approval, and a draft does not become a sent message on its own. Writing them into the brief still helps. It keeps the employee from spending effort on steps it cannot complete, and it tells anyone reading the approval card what you expect to happen next.
 
 ## Adapting the template by task type
 
@@ -119,4 +120,4 @@ For how the review step fits after the brief, see [checking AI agent output befo
 
 ## Try it
 
-Open [the app](https://app.tryshiba.dev/tasks/), start an artifact workspace task, and paste the template with a small, real outcome. If you run your own installation, follow the [self-hosting guide](/docs/self-hosting/) first, then try the same brief there.
+In your personal workspace, start an artifact workspace task and paste the template with a small, real outcome. [Give your first task](/docs/getting-started/) shows each step. Hosted access is by invitation. An invited account can chat with employees and use [Jobs](/docs/jobs/), but it [cannot run tasks](/docs/permissions/#what-an-invited-account-cannot-do) today. To run tasks, host Shiba yourself with the [self-hosting guide](/docs/self-hosting/).

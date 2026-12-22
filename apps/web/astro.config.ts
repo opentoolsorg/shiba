@@ -20,6 +20,7 @@ const nimbusConfig = defineNimbusConfig({
 			] },
 			{ label: 'Employees and work', items: [
 				{ label: 'AI employees', link: '/docs/employees/' },
+				{ label: 'Jobs', link: '/docs/jobs/' },
 				{ label: 'Employee goals', link: '/docs/employee-goals/' },
 				{ label: 'Employee templates', link: '/docs/templates/' },
 				{ label: 'Threads & results', link: '/docs/dashboard/' },
@@ -69,7 +70,6 @@ const nimbusConfig = defineNimbusConfig({
 			{ label: 'Set up a workspace', items: [
 				{ label: 'Self-host Shiba', link: '/docs/self-hosting/' },
 				{ label: 'Setup walkthrough', link: '/docs/onboarding/' },
-				{ label: 'Launch', link: '/docs/launch/' },
 				{ label: 'Deployment', link: '/docs/deployment/' },
 				{ label: 'Configuration', link: '/docs/configuration/' },
 				{ label: 'Single sign-on', link: '/docs/single-sign-on/' },
@@ -104,7 +104,6 @@ const nimbusConfig = defineNimbusConfig({
 				{ label: 'HTTP triggers', link: '/docs/triggers/' },
 				{ label: 'Swarm desk', link: '/docs/swarm-desk/' },
 				{ label: 'Sandbox providers', link: '/docs/sandbox-providers/' },
-				{ label: 'Sandbox costs', link: '/docs/sandbox-cheapest-provider/' },
 				{ label: 'Custom sandbox provider', link: '/docs/sandbox-custom-provider/' },
 				{ label: 'Contributing', link: '/docs/contributing/' },
 				{ label: 'Model authentication', link: '/docs/model-auth/' },
@@ -130,6 +129,14 @@ export default defineConfig({
 	redirects: {
 		'/welcome': '/docs/overview/',
 		'/integrations': '/marketplace/?type=integration',
+		'/blog/ai-employees-for-small-teams': '/blog/start-with-your-first-ai-employee/',
+		'/blog/harness-and-model-choices': '/blog/what-is-an-agent-harness/',
+		'/blog/the-agent-loop-and-the-human-checkpoint': '/blog/human-in-the-loop-patterns/',
+		'/docs/launch': '/docs/self-hosting/',
+		'/docs/workspace-ready': '/docs/onboarding/',
+		'/docs/implementation-status': '/docs/architecture/',
+		'/docs/sandbox-cheapest-provider': '/docs/sandbox-providers/',
+		'/docs/waitlist': '/docs/',
 	},
 	integrations: [
         nimbus(nimbusConfig, {

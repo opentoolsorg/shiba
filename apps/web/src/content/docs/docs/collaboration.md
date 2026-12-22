@@ -63,7 +63,10 @@ An employee answers only a person who may chat with it. See [Permissions and rol
 
 ## Ask an employee for work
 
-A message never starts a run by itself. For work such as code, use the form and approve the request:
+A message never starts a run by itself. For work such as files or code, use the form and approve the request.
+
+If you joined by invitation, Shiba refuses this request. Ask the person who runs your installation to make it, and to share the result in the room. That person can also turn on [personal execution](/docs/product-status/#features-that-are-off-by-default), which uses your own computer and account.
+
 
 1. Select **Request employee work** at the top of the conversation.
 2. Give the task a name, then describe what you want.
@@ -71,7 +74,7 @@ A message never starts a run by itself. For work such as code, use the form and 
 4. Select **Request / create handoff**.
 5. Read the approval that appears below the form. Work starts only after you approve it.
 
-To share earlier messages, tick **Include in next handoff** on up to 12 of them. You can also add up to eight shared notes from the **Context** tab. The task, messages, notes and employee profile must fit in 4,000 characters together. Shiba refuses a longer request and does not shorten it.
+To share earlier messages, choose **Use in the next task request** on up to 12 of them. It is next to the message, or in **More message actions**. You can also add up to eight shared notes from the **Context** tab. The task, messages, notes and employee profile must fit in 4,000 characters together. Shiba refuses a longer request and does not shorten it.
 
 A task that you gave to an employee shows as one card with its status and who asked. **Review request** opens the approval.
 

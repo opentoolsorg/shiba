@@ -1,17 +1,20 @@
 ---
 title: AI employees for your work
-description: See what AI employees can do for a small team, how work moves from a brief to a result you check, and which page to open next.
+description: See what AI employees can do for your team, how work moves from a brief to a result you check, and which page to open next.
 tableOfContents: false
 ---
 
 import { CardGrid } from "../../../components/ui/card-grid";
 import { LinkCard } from "../../../components/ui/link-card";
 
-Shiba is a workspace for AI employees. You give each one a role, instructions and only the tools it needs. An employee plans the work, asks for your approval, and then does it.
+Shiba is a workspace for AI employees. You give each one a role, instructions and only the tools it needs. Tasks wait for your yes. Answers in chat do not.
+
+Shiba is in early access, and hosted access is by invitation. You can also [run it yourself](/docs/self-hosting/).
 
 <CardGrid>
   <LinkCard title="Meet your AI employees" description="Choose a role and make it your own." href="/docs/employees/" />
   <LinkCard title="Give your first task" description="Get a useful draft without a GitHub repository." href="/docs/getting-started/" />
+  <LinkCard title="Try a job" description="Turn a call, a CSV file or a brief into a draft." href="/docs/jobs/" />
   <LinkCard title="Set an employee goal" description="Record an outcome, a plan and the files you expect." href="/docs/employee-goals/" />
 </CardGrid>
 
@@ -31,14 +34,14 @@ A role is a set of instructions. It does not promise expertise, and it gives no 
 
 1. **Choose an employee.** Set its job, its working style and the output you expect.
 2. **Give it context.** Share the facts, files and limits that matter for the task.
-3. **Approve the work.** Read the request before a task runs. Actions in connected apps have their own permissions and approvals.
+3. **Approve the task.** Read the request before a task runs. A chat answer needs no approval. Actions in connected apps have their own permissions and approvals.
 4. **Review the result.** Read the draft, check the changes, and check the evidence. Ask for another pass in the same thread.
 
 A draft stays a draft until you decide what to do with it. To publish a pull request, you approve the finished changes separately.
 
 ## Choose where work happens
 
-You do not need GitHub for every task.
+You do not need GitHub for every task. These choices are in your personal workspace, under **Turn into task**. A team asks for work from a [room](/docs/collaboration/#ask-an-employee-for-work).
 
 | Work target | Use it for |
 | --- | --- |
@@ -61,7 +64,9 @@ A skill or a schedule gives no new app access. It does not approve future work.
 
 ## Before you start
 
-Shiba is open source, and you host it yourself. Your installation needs a working model connection and a place to run tasks. Hosting and model use can cost money. See [Costs](/docs/costs/).
+Shiba is open source. To join the hosted app, open [app.tryshiba.dev](https://app.tryshiba.dev/) and select **Ask for access**.
+
+To run Shiba yourself, you need a working model connection and a place to run tasks. Hosting and model use can cost money. See [Costs](/docs/costs/).
 
 <CardGrid>
   <LinkCard title="Set up a workspace" description="Guides for the person who runs Shiba." href="/docs/self-hosting/" />
