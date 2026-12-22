@@ -109,7 +109,7 @@ acceptance, integration send or cloud resource is created by a test run.
 A member who cannot connect an app can ask for it. A request is workspace text:
 it never starts a sign-in, connects an account or grants an employee anything.
 Rows live in `workspace_app_requests` and `workspace_app_request_votes`
-(migration 0108). All routes are under `/api/workspace-integrations` and use the
+(migration 0110). All routes are under `/api/workspace-integrations` and use the
 same workspace header, native-session and same-origin checks.
 
 | Route | Who | Result |
