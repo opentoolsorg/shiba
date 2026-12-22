@@ -53,7 +53,7 @@ export function DashboardStart(): JSX.Element {
   if (phase.name === "failed") throw phase.error;
   if (phase.name === "dashboard") {
     const { App, ConfirmHost } = phase.dashboard;
-    return <><App invitationToken={invitationToken} /><ConfirmHost /></>;
+    return <><App invitationToken={invitationToken} signedInHere={signIns > 0} /><ConfirmHost /></>;
   }
   if (phase.name === "signed-out") {
     return <AuthScreen invitationToken={invitationToken} onSignedIn={() => {

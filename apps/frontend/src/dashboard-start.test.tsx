@@ -30,8 +30,8 @@ async function start(load: Promise<unknown>) {
   vi.doMock("./app", async () => {
     await load;
     return {
-      App: ({ invitationToken }: { invitationToken?: string }) => {
-        seenByDashboard({ invitationToken, early: takeWhoamiBootstrap() });
+      App: ({ invitationToken, signedInHere }: { invitationToken?: string; signedInHere?: boolean }) => {
+        seenByDashboard({ invitationToken, signedInHere, early: takeWhoamiBootstrap() });
         return <main>Dashboard</main>;
       },
     };
@@ -73,7 +73,8 @@ describe("DashboardStart", () => {
     arrive();
     expect(await screen.findByText("Dashboard")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-    const { early } = seenByDashboard.mock.calls[0]?.[0] as { early: Promise<Response> };
+    const { early, signedInHere } = seenByDashboard.mock.calls[0]?.[0] as { early: Promise<Response>; signedInHere: boolean };
+    expect(signedInHere).toBe(false);
     await early.then((response) => expect(response.bodyUsed).toBe(false), () => {});
   });
 
@@ -91,7 +92,7 @@ describe("DashboardStart", () => {
     expect(seenByDashboard).not.toHaveBeenCalled();
     fireEvent.click(signIn);
     expect(await screen.findByText("Dashboard")).toBeTruthy();
-    expect(seenByDashboard.mock.calls[0]?.[0]).toEqual({ invitationToken: invitation, early: null });
+    expect(seenByDashboard.mock.calls[0]?.[0]).toEqual({ invitationToken: invitation, signedInHere: true, early: null });
   });
 
   it("shows the questions that a dashboard view asks before a destructive action", async () => {
