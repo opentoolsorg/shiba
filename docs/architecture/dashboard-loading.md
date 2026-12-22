@@ -1,10 +1,10 @@
 # Dashboard loading
 
-This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
+This page owns what the browser loads before a person can use the dashboard, and the server reads that the first screen waits for. Read it before you change `session-bootstrap.ts`, `early-reads.ts`, `dashboard-start.tsx`, `lazy-view.tsx`, the chunk groups in `apps/frontend/vite.config.ts`, the session check or `/api/setup/status`.
 
 ## Before the dashboard opens
 
-1. The page loads `/assets/session-bootstrap.js`. It calls `GET /api/whoami` before the app code loads.
+1. The page loads `/assets/session-bootstrap.js`. It calls `GET /api/whoami` before the app code loads. For a browser that was signed in, it also sends the early reads (see below).
 2. The router opens `src/dashboard-start.tsx`. This file shows "Checking your session…" and starts to load `src/app.tsx`, the dashboard.
 3. The first answer decides. If `/api/whoami` answers 401 with `code: "better_auth"`, the sign-in form shows at once and does not wait for the dashboard code.
 4. Any other answer is left to the dashboard. It owns retries and every other session problem.
@@ -12,6 +12,28 @@ This page owns what the browser loads before a person can use the dashboard, and
 `src/whoami-bootstrap.ts` holds that early answer. `peekWhoamiBootstrap` reads it. `takeWhoamiBootstrap` reads it once and removes it, so a later check asks the server again. After a sign-in, the early answer is dropped.
 
 `dashboard-start.tsx` also keeps an invitation token from the address, because the sign-in form clears the address.
+
+## Early reads
+
+A request that waits for another one costs a full round trip. So `browser/session-bootstrap.ts` sends the first reads of the dashboard beside the session check:
+
+| Last choice in this browser | Early reads |
+| --- | --- |
+| A team | `/api/workspaces`, and the employees and the work list of that team |
+| The personal workspace | `/api/workspaces`, `/api/custom-agents` and `/api/sessions`. On `/`, `/app/` and `/threads/` also the summary of the runs |
+| Neither, or a link that names a workspace, a project or an employee | `/api/workspaces` |
+
+`src/early-reads.ts` hands the answers out. These rules keep them safe:
+
+- **Same account.** The script sends the reads for the account in `shiba:signed-in-account`. The dashboard uses an answer only after the session check of the same page load names that account. A repeated check or a sign-in drops all answers.
+- **Same workspace.** An answer for a team is used only for a request that names the same team. The server checks the membership for each read, and the dashboard still waits for the directory before it shows team data.
+- **One use.** `fetchEarly` gives each answer once, and only within 15 seconds. A later read asks the server. A read that failed is sent again.
+- **No reads for a signed-out browser.** The dashboard writes the account name after it verified the access. The sign-in form removes it. When a session ends without a sign-out, the next page load sends the early reads once, and the server refuses them.
+- **No reads for a fragment.** An invitation link and a connect link carry one.
+
+The first-run seed runs beside the reads. The dashboard waits for it only when the directory lists no workspace, because the seed creates a workspace only then. When the seed adds something, the early answers are dropped.
+
+On 22 December 2026 the longest chain of requests in turn went from 4 to 2 for a personal workspace, and from 3 to 2 for a team. The number of requests stayed the same.
 
 ## View code
 
@@ -72,6 +94,8 @@ Migration `0119_request_path_indexes.sql` adds five indexes for reads that peopl
 
 ## Notes for AI
 
+- To add an early read, add its address to `browser/session-bootstrap.ts` and let its first reader call `fetchEarly`. Add only a read that every page of that workspace makes at start. Otherwise the request is wasted.
+- The runs summary is early because it decides whether the setup guide opens by itself. When it comes after the setup progress, the guide opens and closes again, and the thread behind it loads twice.
 - Do not import `src/app.tsx`, or a file that imports it, from `dashboard-start.tsx` or from the router. A static import puts the dashboard back in the sign-in screen.
 - Do not import `zod` in a file that the sign-in screen needs. It is a large library, and that screen has no other use for it.
 - A shared hook that lives in a lazy view pulls the view into the start files. Move the hook to its own file, as `src/custom-agent-options.ts` does.
