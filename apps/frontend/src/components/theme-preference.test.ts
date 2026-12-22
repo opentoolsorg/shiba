@@ -88,7 +88,7 @@ describe("shared theme preference", () => {
     expect(light.classes.has("dark")).toBe(false);
     expect(light.classes.has("light")).toBe(true);
     expect(light.document.documentElement.style.colorScheme).toBe("light");
-    expect(light.themeMeta.content).toBe("#f3f4f8");
+    expect(light.themeMeta.content).toBe("#ffffff");
     expect(light.values.get("shiba-theme")).toBe("light");
 
     const missingDarkSystem = boot("", null, true);
@@ -98,7 +98,7 @@ describe("shared theme preference", () => {
     expect(missingLightSystem.classes.has("dark")).toBe(true);
     expect(missingLightSystem.classes.has("light")).toBe(false);
     expect(missingLightSystem.document.documentElement.style.colorScheme).toBe("dark");
-    expect(missingLightSystem.themeMeta.content).toBe("#09090b");
+    expect(missingLightSystem.themeMeta.content).toBe("#14100e");
 
     const savedLight = boot("", "light", true);
     expect(savedLight.classes.has("dark")).toBe(false);

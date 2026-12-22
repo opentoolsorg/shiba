@@ -39,7 +39,7 @@ const SOURCE_LABEL: Record<OperationalInboxSource, string> = {
 function tone(item: OperationalInboxItem): string {
   if (item.severity === "critical") return "text-(--destructive)";
   if (item.severity === "warning") return "text-(--warning-fg)";
-  return "text-(--primary)";
+  return "text-(--text-link)";
 }
 
 export interface OperationalInboxViewProps {

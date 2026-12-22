@@ -59,7 +59,7 @@ export function ConversationRoomPresence({
         </ul>
       ) : null}
       {otherTyping > 0 ? (
-        <span className="text-(--primary) dark:text-blue-400 font-medium animate-pulse">
+        <span className="text-(--text-link) font-medium animate-pulse">
           {otherTyping === 1
             ? "Another viewer is typing"
             : `${otherTyping} viewers are typing`}
@@ -82,7 +82,7 @@ export function RemoteAgentStream({
       role="status"
       className="mb-4 rounded-xl border border-[color-mix(in_oklch,var(--primary)_35%,transparent)] bg-(--card) px-4 py-3 shadow-card"
     >
-      <p className="mb-1 text-[12px] font-semibold text-(--primary) dark:text-blue-400">
+      <p className="mb-1 text-[12px] font-semibold text-(--text-link)">
         Shiba is replying · live
       </p>
       <p className="whitespace-pre-wrap wrap-break-word text-sm text-(--fg)">

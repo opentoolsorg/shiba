@@ -12,19 +12,21 @@ const design = readFileSync(designPath, "utf8");
 
 test("canonical theme tokens match the design contract", () => {
   for (const value of [
-    "#3b32e8",
-    "#2a1aa8",
-    "#b1a6ff",
-    "#cfc6ff",
+    "#2f6fed",
+    "#1f5cd6",
+    "#1d52bf",
+    "#78a6ff",
+    "#9dbfff",
+    "#e3ecff",
     "#f0127f",
     "#10b981",
     "#059669",
     "#f59e0b",
     "#d97757",
-    "#09090b",
-    "#060607",
-    "#111113",
-    "#f3f4f8",
+    "#14100e",
+    "#1a1512",
+    "#211b18",
+    "#f6f4f1",
   ]) {
     assert.ok(tokens.includes(value), `tokens.css contains ${value}`);
     assert.ok(design.includes(value), `design.md contains ${value}`);
@@ -68,7 +70,7 @@ test("pending approval states do not use continuous progress shimmer", () => {
 test("dashboard shell compatibility tokens consume the canonical system", () => {
   const frontend = readFileSync(join(repoRoot, "apps", "frontend", "src", "styles.css"), "utf8");
   assert.ok(frontend.includes("--shiba-shell-bg: var(--background)"));
-  assert.ok(frontend.includes("--shiba-status-review: var(--accent)"));
+  assert.ok(frontend.includes("--shiba-status-review: var(--link)"));
   assert.ok(frontend.includes("--shiba-elev-1: var(--shadow-card)"));
   assert.ok(!frontend.includes("--muted-light: #71717a"), "canonical dark muted token is not overwritten");
   assert.ok(!frontend.includes("--sidebar-surface: #18181b"), "canonical dark sidebar token is not overwritten");
@@ -102,7 +104,7 @@ test("legacy paper, navy, and teal brand literals do not re-enter web source", (
   }
 });
 
-test("every muted text level stays readable on every surface in both themes", () => {
+test("every text and control pair in use meets WCAG AA in both themes", () => {
   const luminance = (hex: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -124,6 +126,36 @@ test("every muted text level stays readable on every surface in both themes", ()
     for (const level of ["muted", "muted-light", "muted-faint"]) {
       for (const surface of surfaces) {
         assert.ok(contrast(color(level), surface) >= 4.5, `${theme} ${level} on ${surface} is at least 4.5:1`);
+      }
+    }
+    const surfaceNames = ["background", "canvas-deep", "surface-elevated", "surface-muted", "surface-subtle", "sidebar-surface", "input-background"];
+    // [text, fills behind it]. `accent` is absent on purpose: `link` is the text color of the accent.
+    const text: Array<[string, string[]]> = [
+      ["foreground", [...surfaceNames, "border", "accent-soft", "success-soft", "warning-soft"]],
+      ["muted", ["border", "accent-soft"]],
+      ["muted-light", ["accent-soft"]],
+      ["link", [...surfaceNames, "border", "accent-soft"]],
+      ["success-fg", [...surfaceNames, "success-soft"]],
+      ["warning-fg", [...surfaceNames, "warning-soft"]],
+      ["danger-fg", surfaceNames],
+      ["button-primary-text", ["button-primary-bg", "button-primary-hover"]],
+      ["accent-contrast", ["accent", "accent-hover"]],
+      ["surface-elevated", ["danger-fg"]],
+      ["background", ["foreground"]],
+    ];
+    // Focus rings, control edges, status dots and filled controls against what they sit on.
+    const control: Array<[string, string[]]> = [
+      ["link", surfaceNames],
+      ["accent", surfaceNames],
+      ["button-primary-bg", [...surfaceNames, "accent-soft"]],
+      ["input-border", surfaceNames],
+      ["success", surfaceNames],
+      ["danger", surfaceNames],
+    ];
+    for (const [pairs, minimum] of [[text, 4.5], [control, 3]] as const) {
+      for (const [front, fills] of pairs) for (const fill of fills) {
+        const ratio = contrast(color(front), color(fill));
+        assert.ok(ratio >= minimum, `${theme} ${front} on ${fill} is ${ratio.toFixed(2)}:1, below ${minimum}:1`);
       }
     }
   }

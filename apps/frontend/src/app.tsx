@@ -5065,7 +5065,7 @@ export function App(): React.JSX.Element {
           {accessUnconfigured ? (
             <a
               href="/docs/deployment/"
-              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card"
+              className="mt-1 w-full min-h-11 flex items-center justify-center rounded-(--radius-button) bg-(--primary) hover:bg-(--button-primary-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card"
             >
               Deployment documentation
             </a>
@@ -5073,7 +5073,7 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-1 w-full min-h-11 rounded-(--radius-button) bg-(--primary) hover:bg-(--primary-soft-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card active:scale-[0.98]"
+              className="mt-1 w-full min-h-11 rounded-(--radius-button) bg-(--primary) hover:bg-(--button-primary-hover) text-(--primary-text) text-sm font-semibold transition-colors shadow-card active:scale-[0.98]"
             >
               Sign in
             </button>

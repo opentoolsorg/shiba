@@ -5,7 +5,7 @@ export const STATUS_TONE: Record<PlanningStatus, string> = {
   backlog: "text-zinc-400 dark:text-zinc-500",
   todo: "text-zinc-500 dark:text-zinc-400",
   "in-progress": "text-amber-600 dark:text-amber-400",
-  "in-review": "text-violet-600 dark:text-violet-400",
+  "in-review": "text-(--text-link)",
   done: "text-green-600 dark:text-green-400",
 };
 

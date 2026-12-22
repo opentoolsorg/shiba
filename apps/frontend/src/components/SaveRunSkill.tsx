@@ -187,7 +187,7 @@ export function SaveRunSkill({ runId, status, sessionId }: {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="min-h-11 border border-(--border-1) bg-(--primary) px-4 text-xs font-medium text-(--primary-foreground) disabled:opacity-60"
+                className="min-h-11 border border-(--border-1) bg-(--primary) px-4 text-xs font-medium text-(--primary-text) disabled:opacity-60"
                 disabled={!draft || saving || savedSkillId !== null || !name.trim() || !instructions.trim()}
                 onClick={() => void save()}
               >

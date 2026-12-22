@@ -1,5 +1,5 @@
 /* The website's look: warm white, near-black text and one sky blue, with colour in the crew.
-   It overrides the shared tokens for apps/web only. The dashboard keeps packages/theme/tokens.css. */
+   It sets the website's own names and dark theme over packages/theme/tokens.css, which the dashboard uses. */
 :root:root {
   color-scheme: light;
   --page: #fff; --panel: #f6f4f1; --card: #fff; --ink: #1d1513; --muted: #6a5f59; --line: #e8e3dd; --line2: #d5cdc4;

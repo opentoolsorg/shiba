@@ -64,7 +64,7 @@ export function SessionProblem({
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-11 w-full rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) transition-colors hover:bg-(--primary-soft-hover)"
+          className="min-h-11 w-full rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) transition-colors hover:bg-(--button-primary-hover)"
         >
           Retry
         </button>
@@ -441,7 +441,7 @@ export function AuthScreen({ onSignedIn, invitationToken: suppliedInvitation }: 
           <button
             type="submit"
             disabled={pending || (mode === "signup" && policy?.locked === true) || (mode === "invite" && !invitationPolicy?.enabled) || (mode === "forgot" && resetSent)}
-            className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--primary-soft-hover) active:scale-[0.99] disabled:opacity-60"
+            className="w-full min-h-11 rounded-full bg-(--primary) px-5 text-sm font-semibold text-(--primary-text) shadow-card transition-colors hover:bg-(--button-primary-hover) active:scale-[0.99] disabled:opacity-60"
           >
             {pending
               ? "Working…"

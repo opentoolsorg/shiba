@@ -1060,7 +1060,7 @@ function TeamWorkspaceSurface({
               <div className="mt-4 space-y-3">
                 <div className="rounded-lg border border-(--border-1) p-3.5 bg-(--card)">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-(--inverse) text-(--inverse-text)">
                       Owner
                     </span>
                     <span className="text-xs font-medium text-(--fg)">Full workspace control</span>
