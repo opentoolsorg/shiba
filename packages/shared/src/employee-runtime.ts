@@ -158,7 +158,7 @@ export interface EmployeeRuntimeMemoryUndoResult {
 }
 
 /** Why a turn stopped early. The plain sentence travels next to it, so a client may ignore the code. */
-export const EMPLOYEE_RUNTIME_ERROR_CODES = ["bad_key", "no_credit", "busy", "too_long", "cut_off", "failed"] as const;
+export const EMPLOYEE_RUNTIME_ERROR_CODES = ["bad_key", "no_credit", "busy", "too_long", "cut_off", "failed", "no_key", "daily_limit"] as const;
 export type EmployeeRuntimeErrorCode = (typeof EMPLOYEE_RUNTIME_ERROR_CODES)[number];
 
 export interface EmployeeRuntimeExecution {

@@ -136,14 +136,12 @@ async function readState(runtime: EmployeeRuntime) {
 describe("EmployeeRuntime turns end once and say why", () => {
   const refusedKey = () => { throw new APICallError({ message: "Incorrect API key provided: sk-secret-tail", url: "https://provider.test", requestBodyValues: {}, statusCode: 401, responseBody: "sk-secret-tail" }); };
 
-  it.each([
-    ["self-hosted", "The AI key was refused. Replace it and try again."],
-    ["team:ws_test", "Your company's AI key was refused. An owner or admin can replace it."],
-  ])("ends a refused key as failed with a plain sentence for %s", async (orgId, sentence) => {
+  it("ends a refused key as failed with a plain sentence", async () => {
+    const sentence = "The AI key was refused. Replace it and try again.";
     vi.mocked(generateText).mockRejectedValueOnce(new Error("backup refused"));
     const logs = [vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
     const { runtime, db } = aiFixture(refusedKey);
-    const events = await readEvents(await runtime.onRequest(streamChat("hello", { profile: { ...profile, orgId } })));
+    const events = await readEvents(await runtime.onRequest(streamChat("hello")));
     expect(events.at(-1)).toMatchObject({ type: "error", error: sentence, code: "bad_key", execution: { status: "failed", code: "bad_key", error: sentence } });
     const stored = JSON.stringify([events, db.prepare("SELECT * FROM employee_runtime_executions").all(), db.prepare("SELECT * FROM employee_runtime_stream_events").all(), db.prepare("SELECT * FROM employee_runtime_messages").all(), logs.map((spy) => spy.mock.calls.map(String))]);
     logs.forEach((spy) => { spy.mockRestore(); });
@@ -463,20 +461,6 @@ describe("EmployeeRuntime Durable Object", () => {
     expect(await response.json()).toMatchObject({ interrupted: 1, recovered: 0, completed: 1, failed: 0 });
     expect(db.prepare("SELECT COUNT(*) AS count FROM employee_runtime_messages WHERE conversation_id='default'").get()).toMatchObject({ count: 2 });
     expect(db.prepare("SELECT status,checkpoint FROM employee_runtime_executions WHERE id='run_persisted'").get()).toMatchObject({ status: "completed", checkpoint: "terminal" });
-  });
-
-  it("fails closed instead of replaying direct inference for a team employee", async () => {
-    const { runtime, db } = fixture({ SHIBA_VERIFY_STANDIN: undefined });
-    const teamProfile = { ...profile, orgId: "team:ws_test" };
-    db.prepare(`INSERT INTO employee_runtime_profiles(conversation_id,profile_json,updated_at) VALUES('default',?,1)`).run(JSON.stringify(teamProfile));
-    db.prepare(`INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES('msg_user','default','user','recover this',1)`).run();
-    const inputJson = JSON.stringify({ conversationId: "default", mode: "chat", employeeVersion: 2, userMessageId: "msg_user" });
-    db.prepare(`INSERT INTO employee_runtime_executions(id,conversation_id,mode,status,checkpoint,input_json,created_at,updated_at)
-      VALUES('run_team','default','chat','running','inference',?,1,1)`).run(inputJson);
-    const response = await runtime.onRequest(new Request("https://do/internal/employee-runtime/recover", { method: "POST", body: "{}" }));
-    expect(await response.json()).toMatchObject({ interrupted: 1, recovered: 0, failed: 1 });
-    expect(db.prepare("SELECT status,checkpoint,error FROM employee_runtime_executions WHERE id='run_team'").get()).toMatchObject({ status: "failed", checkpoint: "funding_required" });
-    expect(db.prepare("SELECT COUNT(*) AS count FROM employee_runtime_messages WHERE conversation_id='default'").get()).toMatchObject({ count: 1 });
   });
 
   it("scopes manager recovery to the requested conversation", async () => {

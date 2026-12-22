@@ -1,4 +1,5 @@
 import type { EmployeeRuntimeErrorCode } from "@shiba/shared";
+import { CompanyChatModelError } from "./company-chat-model.js";
 
 /**
  * Turns a provider error into a code and a sentence that Shiba wrote.
@@ -12,6 +13,8 @@ const TEAM_SENTENCES: Record<EmployeeRuntimeErrorCode, string> = {
   too_long: "This chat is full. Start a new one.",
   cut_off: "The answer was cut off. The text so far is saved.",
   failed: "Employee inference failed.",
+  no_key: "An owner or admin needs to connect an AI key first.",
+  daily_limit: "Your company reached its daily limit of AI replies. An owner or admin can change it.",
 };
 
 const PERSONAL_SENTENCES: Record<EmployeeRuntimeErrorCode, string> = {
@@ -80,6 +83,7 @@ function codeFromText(text: string): EmployeeRuntimeErrorCode | undefined {
 }
 
 export function classifyEmployeeRuntimeError(error: unknown, depth = 0): EmployeeRuntimeErrorCode {
+  if (error instanceof CompanyChatModelError) return error.code;
   if (typeof error === "string") return codeFromText(error) ?? "failed";
   const record = fields(error);
   if (!record || depth > 4) return "failed";

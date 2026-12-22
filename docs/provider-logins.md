@@ -179,7 +179,8 @@ AI employees go to that provider.
 | Daily count | `workspace_ai_daily_usage`, one row for each UTC day |
 | Owner or admin | Saves, tests and removes the key, and changes the choices |
 | Member | Reads the provider, model, limit and count. Never the last four characters |
-| No key | Team chat has no model. It never uses Shiba's model or a member's key |
+| No key | Team chat is refused in plain words. It never uses Shiba's model or a member's key |
+| What counts | Each reply, delegated reply and recovered reply. Summaries and memory do not count |
 
 `GET` and `PUT /api/org/model-keys/settings` read and save the choices.
 `POST /api/org/model-keys/test` checks a key and the chosen models. Its answers

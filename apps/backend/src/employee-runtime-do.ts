@@ -37,7 +37,10 @@ import {
   type EmployeeRuntimeDelegation,
   type EmployeeRuntimeDelegationCancellationFailure,
 } from "@shiba/shared";
+import { teamWorkspaceFromOrgId } from "./billing-subject.js";
+import { CompanyChatModelError, resolveCompanyChatModel } from "./company-chat-model.js";
 import type { Env } from "./env.js";
+import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
 import { DEFAULT_ORCHESTRATOR_MODEL } from "./session-distill.js";
 import { InputError, redactSecrets } from "./security.js";
 import { canonicalMemoryScope, EmployeeRuntimeStore, MAX_ANSWER_LENGTH, MAX_STREAM_EVENT_LENGTH, type SqlRow } from "./employee-runtime-store.js";
@@ -64,6 +67,9 @@ import {
 } from "./employee-delegation.js";
 import { consumeEmployeeDelegationApproval, resolveEmployeeDelegationApproval } from "./employee-delegation-approval.js";
 import { getEmployeeDelegationLevel, type EmployeeToolLevel } from "./employee-tool-levels.js";
+import { capabilityId } from "./employee-tool-policy.js";
+import { isTeamWorkspaceMember } from "./team-workspaces-store.js";
+import { getWorkspaceAiSettings, reserveWorkspaceAiReply } from "./workspace-ai-settings-store.js";
 
 type RuntimeState = { startedAt: number };
 
@@ -119,6 +125,9 @@ const MEMORY_REVIEW_TURN_INTERVAL = 5;
 /** JSON escapes can make a delta several times longer, so this stays well under the stream event limit. */
 const MAX_DELTA_LENGTH = 2000;
 const CANCELLED_SENTENCE = "Employee execution was cancelled.";
+const TEAM_CHAT_PAUSED_SENTENCE = "AI replies are paused on this Shiba server. Try again later.";
+/** How often a reconnected team reader proves again that they are a member. */
+const RESUME_MEMBER_CHECK_MS = 10_000;
 const CHAT_BUSY_SENTENCE = "This employee is still answering. Wait for the reply, then send your message again.";
 const automaticMemoryReviewSchema = z.object({
   actions: z.array(z.object({
@@ -150,6 +159,8 @@ type InferencePrompt = { system: string; history: ModelMessage[] };
 /** `cut` means that the model stopped before the answer was finished. */
 type TurnAnswer = { text: string; cut: boolean };
 type ClaimedTurn = { execution: EmployeeRuntimeExecution; controller: AbortController };
+/** Why a team turn may not start, as an HTTP answer. */
+type TurnRefusal = { status: number; body: { error: string; code: EmployeeRuntimeErrorCode } };
 type TurnOutcome =
   | { status: "completed"; answer: TurnAnswer }
   | { status: "failed"; error: unknown }
@@ -204,6 +215,11 @@ function recentMessages(messages: EmployeeRuntimeMessage[]): EmployeeRuntimeMess
     start -= 1;
   }
   return messages.slice(Math.max(0, start));
+}
+
+/** Decides who pays. A malformed team id counts as a team too, so it never falls through to Shiba's own model. */
+function isTeamOrg(orgId: string): boolean {
+  return orgId.startsWith("team:");
 }
 
 function boundedJson(value: unknown, maxLength = 4000): unknown {
@@ -283,6 +299,8 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
 
   private readonly store: EmployeeRuntimeStore;
   private readonly active = new Map<string, AbortController>();
+  /** Conversations with a turn that is still being checked and has no execution yet. */
+  private readonly admitting = new Set<string>();
   private readonly memoryReviews = new Set<string>();
   private readonly delegationsInFlight = new Set<string>();
 
@@ -362,10 +380,18 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     if (!executionId || !actorId || actorId.length > 200) throw new InputError("executionId and actorId are required.");
     const execution = this.store.getExecution(executionId);
     if (!execution) return json({ ok: false }, { status: 404 });
-    let input: { toolActorId?: unknown } = {};
-    try { input = JSON.parse(this.store.executionInputJson(execution.id) ?? "{}") as { toolActorId?: unknown }; } catch { input = {}; }
-    if (input.toolActorId !== actorId) return json({ ok: false }, { status: 404 });
+    if (this.executionActorId(execution.id) !== actorId) return json({ ok: false }, { status: 404 });
     return json({ ok: true, executionId: execution.id, conversationId: execution.conversationId, status: execution.status });
+  }
+
+  /** The person whose authority one execution uses. */
+  private executionActorId(executionId: string): string | undefined {
+    try {
+      const { toolActorId } = JSON.parse(this.store.executionInputJson(executionId) ?? "{}") as { toolActorId?: unknown };
+      return typeof toolActorId === "string" ? toolActorId : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private async clearConversation(request: Request): Promise<Response> {
@@ -441,13 +467,51 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     return json({ ok: true, deleted });
   }
 
-  private hasLiveExecution(conversationId: string): boolean {
-    return this.store.listExecutions(conversationId, 500).some((execution) => execution.status === "running" && this.active.has(execution.id));
+  private conversationBusy(conversationId: string): boolean {
+    return this.admitting.has(conversationId) || this.store.listExecutions(conversationId, 500).some((execution) => execution.status === "running" && this.active.has(execution.id));
+  }
+
+  /**
+   * The checks of a team turn, before anything is saved: the kill switch, the company's key, then one reply of the
+   * daily limit. Every team turn passes here exactly once, so none runs uncounted. Personal chat always passes.
+   */
+  private async admitTeamTurn(profile: EmployeeRuntimeProfile): Promise<TurnRefusal | null> {
+    const { orgId } = profile;
+    if (!isTeamOrg(orgId) || verifyStandinEnabled(this.env)) return null;
+    const refusal = (status: number, code: EmployeeRuntimeErrorCode, error = employeeRuntimeErrorSentence(code, orgId)): TurnRefusal => ({ status, body: { error, code } });
+    if (isHostedProviderAccessStopped(this.env)) return refusal(503, "failed", TEAM_CHAT_PAUSED_SENTENCE);
+    try {
+      await this.replyModel(profile);
+    } catch (error) {
+      if (error instanceof CompanyChatModelError) return refusal(409, error.code);
+      throw error;
+    }
+    const { dailyReplyLimit } = await getWorkspaceAiSettings(this.env, orgId);
+    return await reserveWorkspaceAiReply(this.env, orgId, dailyReplyLimit, Date.now()) ? null : refusal(429, "daily_limit");
+  }
+
+  /** Starts a turn, or answers why it cannot start. A refused message is not saved, so the browser keeps the text. */
+  private async startTurn(body: ChatBody, metadata: Record<string, unknown> = {}): Promise<ClaimedTurn | Response> {
+    const { conversationId, profile } = body;
+    const busy = () => json({ error: CHAT_BUSY_SENTENCE }, { status: 409 });
+    const fence = this.preDispatchCancellationFence(body);
+    if (fence) return fence;
+    if (this.conversationBusy(conversationId)) return busy();
+    this.admitting.add(conversationId);
+    let refused: TurnRefusal | null;
+    try {
+      refused = await this.admitTeamTurn(profile);
+    } finally {
+      this.admitting.delete(conversationId);
+    }
+    if (refused) return json(refused.body, { status: refused.status });
+    // The delegation can be cancelled while the checks run.
+    return this.preDispatchCancellationFence(body) ?? this.claimTurn(body, metadata) ?? busy();
   }
 
   /** Takes the conversation for one turn, or returns null while another turn runs. It has no `await`, so two sends cannot both pass. */
   private claimTurn(body: ChatBody, metadata: Record<string, unknown> = {}, origin?: "routine"): ClaimedTurn | null {
-    if (this.hasLiveExecution(body.conversationId)) return null;
+    if (this.conversationBusy(body.conversationId)) return null;
     this.store.pinProfile(body.conversationId, body.profile);
     const user = this.store.appendMessage({ conversationId: body.conversationId, role: "user", content: body.message, ...(origin ? { origin } : {}) });
     const execution = this.store.createExecution({
@@ -564,7 +628,7 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     const parsed = routinePayloadSchema.safeParse(payload);
     if (!parsed.success) return;
     const input = parsed.data;
-    if (!this.env.AGENT_AUDIT || this.hasLiveExecution(input.conversationId)) return;
+    if (!this.env.AGENT_AUDIT || this.conversationBusy(input.conversationId)) return;
     const pinned = this.store.profile(input.conversationId);
     if (!pinned) return;
     const employee = await getCustomAgentById(this.env, pinned.orgId, pinned.employeeId);
@@ -599,10 +663,8 @@ ${input.prompt}`, mode: "chat" };
     const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.inferenceOnly ? { inferenceOnly: true } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
     if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     if (body.inferenceOnly && (body.toolActorId || body.delegation)) throw new InputError("Inference-only turns cannot carry tool or delegation authority.");
-    const fence = this.preDispatchCancellationFence(body);
-    if (fence) return fence;
-    const turn = this.claimTurn(body);
-    if (!turn) return json({ error: CHAT_BUSY_SENTENCE }, { status: 409 });
+    const turn = await this.startTurn(body);
+    if (turn instanceof Response) return turn;
     const settled = await this.runTurn(turn, () => this.answer(body, turn.controller.signal, turn.execution.id));
     await this.consolidateAfterTurn(body, settled, turn.controller.signal);
     const { execution, message, code, error } = settled;
@@ -620,10 +682,8 @@ ${input.prompt}`, mode: "chat" };
     const body: ChatBody = { profile, conversationId: input.conversationId, message: input.message, mode: input.mode, ...(input.toolActorId ? { toolActorId: input.toolActorId } : {}), ...(input.inferenceOnly ? { inferenceOnly: true } : {}), ...(input.delegation ? { delegation: input.delegation } : {}) };
     if (body.delegation && !delegationEnvelopeIsCurrent(body.delegation, body.profile.employeeId)) throw new InputError("Invalid employee delegation lineage.");
     if (body.inferenceOnly && (body.toolActorId || body.delegation)) throw new InputError("Inference-only turns cannot carry tool or delegation authority.");
-    const fence = this.preDispatchCancellationFence(body);
-    if (fence) return fence;
-    const turn = this.claimTurn(body, { stream: true });
-    if (!turn) return json({ error: CHAT_BUSY_SENTENCE }, { status: 409 });
+    const turn = await this.startTurn(body, { stream: true });
+    if (turn instanceof Response) return turn;
     const { execution, controller } = turn;
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
@@ -674,7 +734,7 @@ ${input.prompt}`, mode: "chat" };
       messages: prompt.history,
       tools,
       stopWhen: [stepCountIs(6), ({ steps }) => identicalLoopInSteps(steps)],
-      prepareStep: turnBudgetStep(Date.now()),
+      prepareStep: this.prepareStep(body, execution.id, signal),
       maxOutputTokens,
       maxRetries: 0,
       abortSignal: signal,
@@ -718,6 +778,9 @@ ${input.prompt}`, mode: "chat" };
     const input = internalRuntimeStreamResumeSchema.parse(raw);
     const execution = this.store.getExecution(input.executionId);
     if (!execution || execution.conversationId !== input.conversationId) return json({ error: "Execution not found." }, { status: 404 });
+    const orgId = this.store.profile(input.conversationId)?.orgId ?? "";
+    const reader = isTeamOrg(orgId) ? this.executionActorId(input.executionId) : undefined;
+    let memberCheckedAt = Date.now();
     const encoder = new TextEncoder();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
@@ -731,6 +794,10 @@ ${input.prompt}`, mode: "chat" };
         };
         const pump = () => {
           if (cancelled) return;
+          if (reader && Date.now() - memberCheckedAt >= RESUME_MEMBER_CHECK_MS) {
+            memberCheckedAt = Date.now();
+            void this.isActiveMember(orgId, reader).then((active) => { if (!active) close(); }, close);
+          }
           try {
             const events = this.store.listStreamEvents(input.executionId, cursor, 100);
             let terminal = false;
@@ -779,7 +846,10 @@ ${input.prompt}`, mode: "chat" };
       undefined,
       async () => {
         const context = await resolveEmployeeRunToolContext(this.env, body.profile.employeeId, body.profile.orgId, body.toolActorId, executionId, true);
-        return context ? clampEmployeeRunToolContext(context, body.delegation) : null;
+        if (!context) return null;
+        // A team's sandbox run needs an approved room task, so its private chat never offers one.
+        const allowed = isTeamOrg(body.profile.orgId) ? context.allowed.filter((id) => id !== capabilityId("queue_run")) : context.allowed;
+        return clampEmployeeRunToolContext({ ...context, allowed }, body.delegation);
       },
     );
     return { ...appTools, ...delegationTools };
@@ -1107,7 +1177,8 @@ ${input.prompt}`, mode: "chat" };
       if (!response.ok || typeof payload.answer !== "string") {
         const evidence = `child ${target.id} returned HTTP ${response.status}; execution ${childExecutionId ?? "none"}`;
         const reply = blockedDelegationReply({
-          result: "The delegated employee did not complete its turn.",
+          // A code means that Shiba wrote the sentence, so the asker learns the reason, such as the daily limit.
+          result: typeof payload.code === "string" && typeof payload.error === "string" ? payload.error : "The delegated employee did not complete its turn.",
           evidence,
           unblock: "Inspect the child runtime status, then retry once the employee is available or choose another specialist.",
         });
@@ -1167,7 +1238,7 @@ ${input.prompt}`, mode: "chat" };
   }
 
   private queueConversationMemoryReview(body: ChatBody, signal: AbortSignal): void {
-    if (verifyStandinEnabled(this.env) || !this.env.AI) return;
+    if (verifyStandinEnabled(this.env) || !this.hasModels(body.profile)) return;
     const pending = this.keepAliveWhile(() => this.maybeReviewConversationMemories(body, signal)).catch(() => undefined);
     const waitUntil = (this.ctx as DurableObjectState & { waitUntil?: (promise: Promise<unknown>) => void }).waitUntil;
     if (typeof waitUntil === "function") waitUntil.call(this.ctx, pending);
@@ -1298,7 +1369,7 @@ ${input.prompt}`, mode: "chat" };
       if (verifyStandinEnabled(this.env)) {
         summary = `Synthetic summary of ${source.length} earlier runtime messages for ${body.profile.name}. Recent working context is retained separately.`;
       } else {
-        if (!this.env.AI) return;
+        if (!this.hasModels(body.profile)) return;
         const { model, maxOutputTokens } = await this.backgroundModel(body.profile, "summary");
         const result = await generateText({
           model,
@@ -1363,7 +1434,7 @@ ${transcript}` }],
         body.inferenceOnly
           ? "Inference-only API turn: answer directly. No employee app tools, delegation, repository, sandbox, coding harness, credential, or external effect is available. Do not claim tool use or external actions."
           : body.mode === "chat"
-            ? "Chat mode: do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed for the answer. Answer simple questions directly. For current research, specialist knowledge, or multi-step work, act as a coordinator: inspect the available tools, use list_agents when a specialist may help, delegate one bounded subtask with delegate_agent when an eligible employee exists, and synthesize the result with evidence. Never claim a capability is unavailable before checking those options; if none fit, state the concrete missing capability and suggest Turn into task."
+            ? `Chat mode: do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed for the answer. Answer simple questions directly. For current research, specialist knowledge, or multi-step work, act as a coordinator: inspect the available tools, use list_agents when a specialist may help, delegate one bounded subtask with delegate_agent when an eligible employee exists, and synthesize the result with evidence. Never claim a capability is unavailable before checking those options; if none fit, state the concrete missing capability${isTeamOrg(body.profile.orgId) ? "" : " and suggest Turn into task"}.`
             : "Work mode foundation: reason and plan only in this slice. Do not create a repository, sandbox, or coding harness. Use employee app tools only when they are needed.",
         body.delegation
           ? `Delegated turn ${body.delegation.hop}/${EMPLOYEE_DELEGATION_MAX_HOPS}: use only the explicitly supplied task/context plus your own employee memory. If blocked, answer exactly with four lines: Status: blocked, Result: ..., Evidence: ..., Unblock: .... Never self-approve or claim broader authority.`
@@ -1387,18 +1458,26 @@ ${transcript}` }],
     return profile.model ?? this.env.ORCHESTRATOR_MODEL ?? DEFAULT_ORCHESTRATOR_MODEL;
   }
 
-  /** The model that writes replies. This object gets every model from this method or the two below. */
+  /** Personal chat needs the Workers AI binding. A team brings its own key, checked when its model is resolved. */
+  private hasModels(profile: EmployeeRuntimeProfile): boolean {
+    return isTeamOrg(profile.orgId) || Boolean(this.env.AI);
+  }
+
+  /** The model that writes replies. This object gets every model from this method or the two below, and a team's only from the company's key. */
   private async replyModel(profile: EmployeeRuntimeProfile): Promise<RuntimeModel> {
+    if (isTeamOrg(profile.orgId)) return resolveCompanyChatModel(this.env, profile.orgId, "reply", profile.model);
     return this.workersAiModel(this.replyModelName(profile), 2048);
   }
 
   /** The model for work that no person waits for. */
   private async backgroundModel(profile: EmployeeRuntimeProfile, job: "summary" | "memory_review"): Promise<RuntimeModel> {
+    if (isTeamOrg(profile.orgId)) return resolveCompanyChatModel(this.env, profile.orgId, "background");
     return this.workersAiModel(job === "summary" ? this.replyModelName(profile) : this.env.REVIEW_MODEL ?? this.env.ORCHESTRATOR_MODEL ?? DEFAULT_ORCHESTRATOR_MODEL, 900);
   }
 
-  /** The model for one more try when the reply model returned no text, or null when there is no other model. */
+  /** The model for one more try when the reply model returned no text, or null when there is no other model, as in a team. */
   private async backupReplyModel(profile: EmployeeRuntimeProfile): Promise<RuntimeModel | null> {
+    if (isTeamOrg(profile.orgId)) return null;
     const modelName = this.env.REVIEW_MODEL || "@cf/meta/llama-3.1-8b-instruct";
     return modelName === this.replyModelName(profile) ? null : this.workersAiModel(modelName, 2048);
   }
@@ -1419,6 +1498,26 @@ ${transcript}` }],
     return text ? answerFrom(text, result.finishReason) : null;
   }
 
+  private async isActiveMember(orgId: string, actorId: string): Promise<boolean> {
+    return isTeamWorkspaceMember(this.env, teamWorkspaceFromOrgId(orgId) ?? "", actorId);
+  }
+
+  /** One turn's `prepareStep`. In a team it stops the turn before the next model call when the person left the workspace. */
+  private prepareStep(body: ChatBody, executionId: string, signal: AbortSignal) {
+    const budget = turnBudgetStep(Date.now());
+    const { toolActorId, profile: { orgId } } = body;
+    // Only an inference-only turn has no actor, and it has no tools, so it has one step.
+    if (!isTeamOrg(orgId) || !toolActorId) return budget;
+    return async (step: Parameters<typeof budget>[0]) => {
+      if (!await this.isActiveMember(orgId, toolActorId)) {
+        const execution = this.store.getExecution(executionId);
+        if (execution) this.cancelExecution(execution, "This person is no longer a member of the workspace.");
+      }
+      signal.throwIfAborted();
+      return budget(step);
+    };
+  }
+
   private async answer(body: ChatBody, signal: AbortSignal, executionId: string, replayMessages?: EmployeeRuntimeMessage[]): Promise<TurnAnswer> {
     if (verifyStandinEnabled(this.env)) {
       return answerFrom(`Synthetic employee runtime response for ${body.profile.name}. No sandbox, repository, harness, or model provider was used.`, "stop");
@@ -1432,7 +1531,7 @@ ${transcript}` }],
       messages: prompt.history,
       tools,
       stopWhen: [stepCountIs(6), ({ steps }) => identicalLoopInSteps(steps)],
-      prepareStep: turnBudgetStep(Date.now()),
+      prepareStep: this.prepareStep(body, executionId, signal),
       maxOutputTokens,
       maxRetries: 0,
       abortSignal: signal,
@@ -1670,12 +1769,14 @@ ${transcript}` }],
   private async recover(request: Request): Promise<Response> {
     const body = await bodyObject(request);
     const conversationId = internalConversationIdSchema.parse(body.conversationId);
-    return json(await this.recoverInterrupted(conversationId));
+    const { refused, ...result } = await this.recoverInterrupted(conversationId);
+    return refused && !result.recovered ? json({ ...result, ...refused.body }, { status: refused.status }) : json(result);
   }
 
-  private async recoverInterrupted(conversationId?: string): Promise<{ interrupted: number; recovered: number; completed: number; failed: number; skipped: number }> {
+  private async recoverInterrupted(conversationId?: string): Promise<{ interrupted: number; recovered: number; completed: number; failed: number; skipped: number; refused: TurnRefusal | null }> {
     const interrupted = this.settleDeadTurns(conversationId);
     let recovered = 0, completed = 0, failed = 0, skipped = 0;
+    let refused: TurnRefusal | null = null;
     const seen = new Set<string>();
     for (const execution of this.store.listExecutionsByStatus("interrupted", 100, conversationId)) {
       if (seen.has(execution.conversationId)) {
@@ -1725,11 +1826,6 @@ ${transcript}` }],
         completed += 1;
         continue;
       }
-      if (profile.orgId.startsWith("team:") && !verifyStandinEnabled(this.env)) {
-        this.store.updateExecution(execution.id, { status: "failed", checkpoint: "funding_required", error: "Team runtime inference requires the funded team-model lane." });
-        failed += 1;
-        continue;
-      }
       if (delegation) {
         const fence = this.store.delegationCancellationFence(execution.conversationId, delegation.rootDelegationId);
         if (fence) {
@@ -1739,7 +1835,18 @@ ${transcript}` }],
         }
       }
       // A routine may hold the conversation, and it runs one live turn at a time.
-      if (this.hasLiveExecution(execution.conversationId)) {
+      if (this.conversationBusy(execution.conversationId)) {
+        skipped += 1;
+        continue;
+      }
+      // A replay is a new reply. A refused one stays interrupted, so it can be recovered later.
+      this.admitting.add(execution.conversationId);
+      try {
+        refused ??= await this.admitTeamTurn(profile);
+      } finally {
+        this.admitting.delete(execution.conversationId);
+      }
+      if (refused) {
         skipped += 1;
         continue;
       }
@@ -1760,7 +1867,7 @@ ${transcript}` }],
       else if (settled.execution.status === "failed") failed += 1;
       else skipped += 1;
     }
-    return { interrupted, recovered, completed, failed, skipped };
+    return { interrupted, recovered, completed, failed, skipped, refused };
   }
 }
 

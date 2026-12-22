@@ -1,5 +1,6 @@
 import { APICallError, StreamProviderError } from "ai";
 import { describe, expect, it } from "vitest";
+import { CompanyChatModelError } from "../src/company-chat-model.js";
 import { classifyEmployeeRuntimeError, employeeRuntimeErrorLog, employeeRuntimeErrorSentence } from "../src/employee-runtime-errors.js";
 
 function apiError(statusCode: number | undefined, message: string, data?: unknown) {
@@ -22,6 +23,7 @@ describe("employee runtime error classes", () => {
     ["a spend limit that Anthropic reports as a bad request", apiError(400, "You have reached your specified API usage limits. You will regain access on 2027-01-01.", { error: { type: "invalid_request_error" } }), "no_credit"],
     ["a spent OpenRouter key", apiError(403, "Key limit exceeded (total limit).", { error: { code: 403 } }), "no_credit"],
     ["the xAI length text", apiError(400, "This model's maximum prompt length is 131072 but the request contains 140000 tokens."), "too_long"],
+    ["a company key that is gone", new CompanyChatModelError(), "no_key"],
     ["an unknown refusal", apiError(403, "Country not supported"), "failed"],
     ["nothing", undefined, "failed"],
   ])("reads %s", (_name, error, code) => {

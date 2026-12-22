@@ -20,7 +20,7 @@ boundaries, not rebuild every subsystem.
 | Memory | `Memory` Durable Objects store facts and owner memory. Vectorize stores embeddings. Memory routes and MCP tools exist. | Memory is split across agent-named facts, owner memory, conversation state, knowledge modules, and files. There is no single employee-private/thread/shared model with uniform tenant checks. |
 | Workspace knowledge | D1, R2, files, notes, knowledge ingestion, projects, and semantic search already exist. | These capabilities are workspace features, not yet a repository-independent employee workspace with private files, generated artifacts, and shared knowledge under one permission model. |
 | Tools and integrations | The lazy tool catalog, MCP registry, connected app actions, browser tools, media tools, and employee tool policy exist. `employee-run-tools.ts` resolves authority server-side. `EmployeeRuntime` now supplies this registry to direct multi-step model turns using the server-resolved employee actor, and streams inspectable tool activity. Governed workspace knowledge search and exact-source knowledge reads are exposed as read-only native actions. Search uses the exact `workspace` grant sentinel; reads require grants for the exact file/note IDs returned by search. Retrieval still filters each file/note chunk or source through owner/workspace permissions. Approval-required actions still execute through the existing exact-payload approval boundary. | Tooling remains distributed across legacy orchestrator, runtime, browser, terminal, external APIs, and employee delegation. Owner-reviewed external MCP actions are available to the runtime through execution-bound authority, but browser/terminal execution and durable Work orchestration are not fully unified yet. |
-| Scheduling and automation | `Automations`, queues, workflows, alarms, Slack/email ingress, routines, and run recovery exist. `EmployeeRuntime` now has a first guarded routine-scheduling slice using Agents SDK persistent interval schedules. | Runtime routines are actor-conversation scoped, inference-only, deduplicated, capped per employee, minimum-interval bounded, manager-controlled in workspaces, cancelled with their owning conversation or archived employee, and fail closed for team inference until the funded-turn contract exists. D1-backed routine inspection, event triggers, delegation-depth limits, spend budgets, and notification policy remain. The employee details panel now exposes conversation-scoped routine inspection, creation, and cancellation controls. |
+| Scheduling and automation | `Automations`, queues, workflows, alarms, Slack/email ingress, routines, and run recovery exist. `EmployeeRuntime` now has a first guarded routine-scheduling slice using Agents SDK persistent interval schedules. | Runtime routines are actor-conversation scoped, inference-only, deduplicated, capped per employee, minimum-interval bounded, manager-controlled in workspaces, cancelled with their owning conversation or archived employee, and fail closed for teams, on the route and in the object. D1-backed routine inspection, event triggers, delegation-depth limits, spend budgets, and notification policy remain. The employee details panel now exposes conversation-scoped routine inspection, creation, and cancellation controls. |
 | Frontend | Custom employee profiles, roster/workspace surfaces, approvals, work views, files, memories, skills, and integrations exist in the dashboard. | Creation no longer forces a harness, but operation still exposes coding/repository concepts to non-technical users. There is no single employee-centric runtime surface for chat, work, memory, files, tools, schedules, and history. |
 | Deployment state | Durable Objects coordinate live state. D1 owns shared records. R2 owns bytes. Vectorize owns embeddings. Queues and Workflows carry asynchronous control. | This ownership model is sound. The migration must not mirror all of D1 into the employee object. It needs a stricter split between durable domain state and live execution coordination. |
 
@@ -32,7 +32,7 @@ changing Shiba's architecture or trust boundary:
 - Onboarding should hand the user to the employee thread instead of making Work the home surface.
 - The dashboard should explain the runtime as an employee workspace, not as a repository-run console.
 - Workspace employees should use workspace-owned provider authority; member keys must not be spent accidentally.
-- Runtime scheduling and Work execution need per-member/workspace budget accounting before shared team inference opens.
+- Team chat has a daily reply limit for each workspace. Scheduling and Work execution still need budget accounting before they open for teams.
 - Missing app connections should become actionable employee-thread surfaces, not hidden settings errors.
 - Governed file, terminal, browser, and paid data/API tools should share the approval, credential, audit, and spend boundary.
 - Employee runtime streams need one durable conversation writer, resumable cursors, bounded evidence, and idempotent delegation receipts.
@@ -134,14 +134,26 @@ Implemented in this branch:
   loads the employee profile from D1 and forwards a server-owned frozen
   envelope. The caller cannot invent identity, instructions, version, harness,
   repository, or model authority.
-- Add direct chat inference through Workers AI and the AI SDK for controlled
-  deployment owners. Team-workspace inference fails closed until the exact
-  funded team-model turn contract is integrated; verification standin remains
-  inference-free.
+- Add direct chat inference through the AI SDK. Personal chat uses Workers AI.
+  Team chat uses only the company's own key (`company-chat-model.ts`).
+  Verification standin calls no model. Rules for a team:
+  - `admitTeamTurn` runs before the message is saved. It checks the kill switch
+    and the key, then counts one reply toward the daily limit. Chat, stream, a
+    delegated employee and a recovery replay each count once. A refused message
+    is not saved. Summaries and memory reviews do not count.
+  - Without a key the turn ends with `no_key`, and at the limit with
+    `daily_limit`. It never uses Workers AI or a member's own key.
+  - Only a signed-in member with chat access can start a reply. API keys are
+    refused on every address.
+  - Before each model step the runtime reads the membership again. A turn of a
+    removed member stops and keeps its text. A resumed stream checks every ten
+    seconds.
+  - The `queue_run` tool is never offered, because a team's sandbox run needs an
+    approved room task.
 - Namespace conversations by the authenticated actor at the Worker boundary so
   shared employees do not expose private threads. Cancellation is bound to the
   scoped conversation and recovery requires manage authority.
-- Add cancellation plus checkpointed interrupted-execution recovery. Manager-initiated, optionally thread-scoped recovery replays the exact pinned user message when no full assistant response was persisted, replaces a partial one, completes already-persisted executions without duplicating them, and fails closed for unfunded team inference.
+- Add cancellation plus checkpointed interrupted-execution recovery. Manager-initiated, optionally thread-scoped recovery replays the exact pinned user message when no full assistant response was persisted, replaces a partial one, completes already-persisted executions without duplicating them, and leaves a refused team replay interrupted for a later try.
 - Add an explicit `inferenceOnly` chat lane for request/response API facades. The lane carries no tool actor or delegation authority, exposes an empty model tool set at the EmployeeRuntime boundary, is persisted for interruption recovery, and still permits only runtime-owned transcript/checkpoint state. Implemented first consumer: the versioned OpenAI-compatible chat facade.
 - Add SSE streaming for runtime chat and a details-panel runtime chat surface
   that streams answers, stops generation, and lets authorized managers recover
@@ -150,7 +162,7 @@ Implemented in this branch:
   recoverable so restarts do not hide the recovery action.
 
 This slice proves the boundary only. It does not complete resumable streaming,
-tools, scheduling, workspace files, provider switching, funded team inference,
+tools, scheduling, workspace files, provider switching,
 or the full employee memory migration.
 
 ### Phase 1. Decouple employee identity from coding providers
@@ -175,8 +187,10 @@ Remaining:
   the runtime. Implemented first lane: thread-backed personal conversations
   for employees render the runtime SSE surface in the main chat panel when the
   thread has no legacy orchestrator messages. Existing legacy threads stay on
-  the compatibility lane so profile edits do not hide their history; Work mode,
-  teams, and default threads remain on the compatibility orchestrator until
+  the compatibility lane so profile edits do not hide their history. A team
+  member chats in the **Chat** section of the employee page
+  (`EmployeeChatSection.tsx`), with one private conversation for each employee.
+  Work mode, team rooms, and default threads remain on the compatibility orchestrator until
   their migration lanes are verified.
 - **Turn into task** in a personal runtime thread opens the approval-gated
   Work composer with the current draft. **Back to chat** returns to the same
@@ -282,8 +296,8 @@ persistent Agents SDK interval schedules owned by the employee runtime. They
 are scoped to the actor-private conversation, execute inference-only turns
 without tool actor authority, deduplicate equivalent schedules, cap active
 routines per employee, enforce a five-minute minimum interval, cancel with
-conversation clearing or employee archival, and refuse team-runtime creation
-until funded team inference exists. Workspace creation requires manage
+conversation clearing or employee archival, and refuse creation and execution
+in a team workspace. Workspace creation requires manage
 authority, while deletion remains scoped to the owning actor conversation. The
 employee details panel exposes conversation-scoped routine inspection, creation,
 and cancellation controls; workspace managers remain the only workspace actors

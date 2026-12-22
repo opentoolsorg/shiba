@@ -3,8 +3,8 @@ import type { Env } from "./env.js";
 /**
  * Emergency stop for hosted inference: model traffic the deployment pays
  * for through Cloudflare AI Gateway (AI_GATEWAY_TOKEN, gateway BYOK and org
- * keys) and Workers AI team-model turns. Personal provider keys, plan
- * subscriptions and paired local daemons are user-funded and keep working.
+ * keys), Workers AI team-model turns and AI employee chat of team workspaces.
+ * Personal provider keys, plan subscriptions and paired local daemons are user-funded and keep working.
  */
 export const HOSTED_PROVIDER_KILL_SWITCH_MESSAGE = "Hosted provider access is disabled by the emergency kill switch.";
 

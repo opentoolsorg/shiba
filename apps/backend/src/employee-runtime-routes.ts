@@ -227,6 +227,10 @@ export async function handleEmployeeRuntimeRequest(
   const access = await employeeRuntimeAccess(env, auth, agent.id);
   const denied = employeeAccessDenial(access, runtimeAccessRequired(action, request.method));
   if (denied) return denied;
+  // The company pays for a team reply, so only a signed-in member may cause one.
+  if (["chat", "chat-stream", "recover"].includes(action) && orgId.startsWith("team:") && auth.principal) {
+    return json({ ok: false, error: "API keys cannot chat with a team workspace's employees yet. Sign in to Shiba to chat." }, { status: 403 });
+  }
   const manager = access === "manage";
   const toolActorId = await runtimeToolActorId(request, env, auth);
   const runtimeModel = agent.config.model;
@@ -292,12 +296,6 @@ export async function handleEmployeeRuntimeRequest(
   }
 
   if (action === "chat" || action === "chat-stream") {
-    // Team inference must go through the exact funded team-model turn lane until
-    // EmployeeRuntime implements the same grant/budget contract. Verification
-    // standin remains available because it performs no deployment inference.
-    if (orgId.startsWith("team:") && !verifyStandinEnabled(env)) {
-      return json({ ok: false, error: "employee_runtime_funding_required" }, { status: 403 });
-    }
     const parsed = employeeRuntimeChatRequestSchema.safeParse(body);
     if (!parsed.success) return json({ ok: false, error: "invalid_body" }, { status: 400 });
     const storageId = await scopedConversationId(actorIdentity, parsed.data.conversationId);
@@ -310,7 +308,7 @@ export async function handleEmployeeRuntimeRequest(
 
   if (action === "routines" || action === "routine-delete") {
     if (action === "routines" && orgId.startsWith("team:") && !verifyStandinEnabled(env)) {
-      return json({ ok: false, error: "employee_runtime_funding_required" }, { status: 403 });
+      return json({ ok: false, error: "Routines for AI employees are not available in team workspaces yet." }, { status: 403 });
     }
     if (action === "routines" && !manager) return json({ ok: false, error: "employee_routine_manage_required" }, { status: 403 });
     const schema = action === "routines" ? employeeRuntimeRoutineWriteSchema : employeeRuntimeRoutineDeleteSchema;
