@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
 import { createConnectorProvider } from "../src/ports/connector/registry.js";
 
@@ -224,5 +224,18 @@ describe("Composio first connect", () => {
     const fake = fakeComposio({ toolkits: [managedApp("app")], createResponse });
     expect(await fake.provider.beginConnect({ ...CONNECT, providerKey: "app" })).toEqual({ ok: false, provider: "composio", error: "Shiba could not set up this app in Composio. Try again in a moment." });
     expect(fake.linkedConfig()).toBeUndefined();
+  });
+});
+
+describe("Composio requests in the Worker runtime", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("calls the global fetch without another object as its receiver", async () => {
+    // Workers throw "Illegal invocation" in this case. Node does not, so the stub copies that rule.
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(Response.json({ items: [], next_cursor: null }));
+    });
+    await expect(createConnectorProvider(env).listConnections({ userId: "alice" })).resolves.toEqual([]);
   });
 });
