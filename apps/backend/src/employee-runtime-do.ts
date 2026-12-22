@@ -47,7 +47,7 @@ import { log } from "./obs/log.js";
 import { loadWorkspaceBehaviourPrompt } from "./workspace-behaviour-store.js";
 import { getCustomAgentById, listCustomAgents } from "./custom-agents-store.js";
 import { renderInspectableMemoryFiles } from "./employee-memory-files.js";
-import { findIdenticalCallLoop, turnBudgetStep, type GuardedToolCall } from "./runtime-guards.js";
+import { findIdenticalCallLoop, turnBudgetStep, TURN_DEADLINE_MS, type GuardedToolCall } from "./runtime-guards.js";
 import {
   EMPLOYEE_DELEGATION_LIST_LIMIT,
   EMPLOYEE_DELEGATION_MAX_HOPS,
@@ -109,6 +109,8 @@ const routinePayloadSchema = z.object({
 const PREFIX = "/internal/employee-runtime";
 const MAX_ESSENTIAL_MEMORIES = 12;
 const MAX_CONTEXT_MESSAGES = 40;
+/** Holds the longest answer and the message after it, so a few long answers cannot fill every later prompt. */
+const MAX_CONTEXT_LENGTH = 120_000;
 const SUMMARY_TRIGGER_MESSAGES = EMPLOYEE_RUNTIME_SUMMARY_TRIGGER_MESSAGES;
 const SUMMARY_RETAINED_MESSAGES = 12;
 const SUMMARY_BATCH_MESSAGES = 12;
@@ -182,6 +184,26 @@ function turnClosing(outcome: TurnOutcome, partial: boolean, recovery: boolean):
     case "interrupted":
       return { status: "interrupted", checkpoint: "recovery_required", ...(partial ? { code: "cut_off" } : { error: "Execution was interrupted before completion." }) };
   }
+}
+
+/** Rejects when the turn is stopped, also when the provider or a tool ignores the signal. */
+function stopped(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    else signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
+/** The newest messages that fit in one prompt. The last one always stays. */
+function recentMessages(messages: EmployeeRuntimeMessage[]): EmployeeRuntimeMessage[] {
+  let start = messages.length - 1;
+  let length = messages[start]?.content.length ?? 0;
+  while (start > 0 && messages.length - start < MAX_CONTEXT_MESSAGES) {
+    length += messages[start - 1]!.content.length;
+    if (length > MAX_CONTEXT_LENGTH) break;
+    start -= 1;
+  }
+  return messages.slice(Math.max(0, start));
 }
 
 function boundedJson(value: unknown, maxLength = 4000): unknown {
@@ -439,13 +461,17 @@ export class EmployeeRuntime extends Agent<Env, RuntimeState> {
     return { execution, controller };
   }
 
-  /** Runs a claimed turn and settles it, whatever `infer` does. */
+  /** Runs a claimed turn and settles it, whatever `infer` does, also when it never ends. */
   private async runTurn({ execution, controller }: ClaimedTurn, infer: () => Promise<TurnAnswer>, options: SettleOptions = {}): Promise<SettledTurn> {
+    let expired = false;
+    const deadline = setTimeout(() => { expired = true; controller.abort(new Error("The turn reached its deadline.")); }, TURN_DEADLINE_MS);
     try {
-      const answer = await this.keepAliveWhile(infer);
+      const answer = await this.keepAliveWhile(() => Promise.race([infer(), stopped(controller.signal)]));
       return this.settleTurn(execution, { status: "completed", answer }, options);
     } catch (error) {
-      return this.settleTurn(execution, controller.signal.aborted ? { status: "cancelled" } : { status: "failed", error }, options);
+      return this.settleTurn(execution, controller.signal.aborted && !expired ? { status: "cancelled" } : { status: "failed", error }, options);
+    } finally {
+      clearTimeout(deadline);
     }
   }
 
@@ -677,6 +703,7 @@ ${input.prompt}`, mode: "chat" };
     signal.throwIfAborted();
     if (!text.trim()) {
       const backup = await this.backupAnswer(body.profile, prompt, signal).catch((error: unknown) => { failure ??= { error }; return null; });
+      signal.throwIfAborted();
       if (backup) {
         sendText(backup.text);
         return backup;
@@ -1320,8 +1347,7 @@ ${transcript}` }],
     // The current prompt is already persisted before inference. If a summary
     // boundary lands exactly on it, the summary may carry prior context but the
     // model still must receive that prompt as the active user turn.
-    const history: ModelMessage[] = (unsummarized.length > 0 ? unsummarized : allMessages.slice(-1))
-      .slice(-MAX_CONTEXT_MESSAGES)
+    const history: ModelMessage[] = recentMessages(unsummarized.length > 0 ? unsummarized : allMessages.slice(-1))
       .map((message) => ({ role: message.role, content: message.content }));
     return {
       history,

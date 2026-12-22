@@ -190,10 +190,12 @@ Remaining:
   writer arbitration remains.
 - Keep every turn safe. Implemented rules in `employee-runtime-do.ts`:
   - One conversation runs one live turn. A second send gets 409, and nothing is saved for it.
+  - A turn that still runs after 14 minutes is stopped as failed, so a stuck provider cannot hold a chat.
   - Every turn ends in `settleTurn`: save the text, close the execution, send the final event, free the chat.
   - A turn that fails, is cancelled or reaches the token limit keeps its text. `cut_off` is a failed execution. The buffered route still answers 200 with that text and the code.
   - `employee-runtime-errors.ts` maps provider errors to a code and a sentence. Raw provider text is never stored, sent or logged.
   - On start, executions that a restart killed become `interrupted` with their partial text. Recovery replaces that text.
+  - A prompt holds at most 40 messages and 120,000 characters of history. The oldest messages leave first.
   - The final event repeats the answer only while it fits. The deltas always carry the whole text.
   - The turn guard never changes the system prompt or the tool list. It adds a message, and at five minutes it sets `toolChoice: "none"`.
 - Share employee identity, memory, and conversation context across Chat and

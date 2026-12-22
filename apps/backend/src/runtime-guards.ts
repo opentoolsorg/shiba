@@ -5,6 +5,8 @@ export const IDENTICAL_CALL_LOOP_THRESHOLD = 5;
 export const TURN_NUDGE_MS = 60_000;
 export const TURN_WRAP_UP_MS = 3 * 60_000;
 export const TURN_TOOLS_OFF_MS = 5 * 60_000;
+/** A turn that still runs now is stuck. It stays under the 15-minute limit of the alarm that runs a routine. */
+export const TURN_DEADLINE_MS = 14 * 60_000;
 
 export interface GuardedToolCall {
   toolName: string;

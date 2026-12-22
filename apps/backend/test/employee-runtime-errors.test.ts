@@ -19,6 +19,9 @@ describe("employee runtime error classes", () => {
     ["key text behind a 400", apiError(400, "API key not valid. Please pass a valid API key."), "bad_key"],
     ["a wrapped cause", new Error("Failed after 1 attempt", { cause: apiError(503, "Unavailable") }), "busy"],
     ["a plain string", "Rate limit reached", "busy"],
+    ["a spend limit that Anthropic reports as a bad request", apiError(400, "You have reached your specified API usage limits. You will regain access on 2027-01-01.", { error: { type: "invalid_request_error" } }), "no_credit"],
+    ["a spent OpenRouter key", apiError(403, "Key limit exceeded (total limit).", { error: { code: 403 } }), "no_credit"],
+    ["the xAI length text", apiError(400, "This model's maximum prompt length is 131072 but the request contains 140000 tokens."), "too_long"],
     ["an unknown refusal", apiError(403, "Country not supported"), "failed"],
     ["nothing", undefined, "failed"],
   ])("reads %s", (_name, error, code) => {

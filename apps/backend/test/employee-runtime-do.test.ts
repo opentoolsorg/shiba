@@ -57,6 +57,7 @@ import { EmployeeRuntime } from "../src/employee-runtime-do.js";
 import { createEmployeeRunTools } from "../src/employee-run-tools.js";
 import { APICallError, generateText } from "ai";
 import type { Env } from "../src/env.js";
+import { TURN_DEADLINE_MS } from "../src/runtime-guards.js";
 import { saveWorkspaceBehaviour } from "../src/workspace-behaviour-store.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
@@ -222,6 +223,50 @@ describe("EmployeeRuntime turns end once and say why", () => {
     expect(events.filter((event) => event.type === "delta").map((event) => event.text).join("")).toBe(long);
     expect(events.at(-1)).toMatchObject({ type: "done", answer: "", message: { content: "" }, execution: { status: "completed" } });
     expect((await readState(runtime)).messages.at(-1)?.content).toBe(long);
+  });
+
+  it("ends a turn at its deadline when the provider never answers, and frees the chat", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { runtime } = aiFixture(refusedKey);
+      vi.mocked(generateText).mockReturnValueOnce(new Promise(() => undefined) as never);
+      const stuck = runtime.onRequest(chat("hello"));
+      await vi.waitFor(async () => expect((await readState(runtime)).executions[0]?.status).toBe("running"));
+      await vi.advanceTimersByTimeAsync(TURN_DEADLINE_MS - 60_000);
+      expect((await runtime.onRequest(chat("too early"))).status).toBe(409);
+      await vi.advanceTimersByTimeAsync(60_000);
+      const response = await stuck;
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({ code: "failed", execution: { status: "failed" } });
+      expect((await runtime.onRequest(chat("next"))).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes a cancelled turn at once when the provider ignores the cancel", async () => {
+    const { runtime } = aiFixture(refusedKey);
+    vi.mocked(generateText).mockReturnValueOnce(new Promise(() => undefined) as never);
+    const stuck = runtime.onRequest(chat("hello"));
+    await vi.waitFor(async () => expect((await readState(runtime)).executions[0]?.status).toBe("running"));
+    const executionId = (await readState(runtime)).executions[0]!.id;
+    await runtime.onRequest(new Request("https://do/internal/employee-runtime/cancel", { method: "POST", body: JSON.stringify({ executionId, conversationId: "default" }) }));
+    const response = await stuck;
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ execution: { status: "cancelled" } });
+  });
+
+  it("drops the oldest messages from the prompt when long answers fill it", async () => {
+    const { runtime, db } = aiFixture(refusedKey);
+    const add = db.prepare("INSERT INTO employee_runtime_messages(id,conversation_id,role,content,created_at) VALUES(?,'default',?,?,?)");
+    add.run("m1", "user", "first question", 1);
+    add.run("m2", "assistant", "a".repeat(100_000), 2);
+    add.run("m3", "user", "second question", 3);
+    add.run("m4", "assistant", "b".repeat(100_000), 4);
+    vi.mocked(generateText).mockClear();
+    expect((await runtime.onRequest(chat("third question"))).status).toBe(200);
+    const { messages } = vi.mocked(generateText).mock.calls[0]![0] as { messages: Array<{ content: string }> };
+    expect(messages.map((message) => message.content.slice(0, 15))).toEqual(["second question", "b".repeat(15), "third question"]);
   });
 
   it("holds the object awake for the whole turn", async () => {

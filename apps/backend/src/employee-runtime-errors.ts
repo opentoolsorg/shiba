@@ -49,9 +49,9 @@ const CODE_BY_STATUS: Record<number, EmployeeRuntimeErrorCode> = {
 };
 
 const CODE_BY_TEXT: Array<[RegExp, EmployeeRuntimeErrorCode]> = [
-  [/credit balance is too low|insufficient (credits|funds|balance)|out of credits?|used all (available )?credits|credits? (is|are|have been) (depleted|exhausted)|have any credits|requires more credits|spending limit|used up your .*allocation/, "no_credit"],
+  [/credit balance is too low|insufficient (credits|funds|balance)|out of credits?|used all (available )?credits|credits? (is|are|have been) (depleted|exhausted)|have any credits|requires more credits|spending limit|api usage limits|key limit exceeded|used up your .*allocation/, "no_credit"],
   [/(invalid|incorrect|expired|revoked) (x-)?api[- ]?key|api[- ]?key (is |was |has been )?(not valid|invalid|expired|revoked|disabled)/, "bad_key"],
-  [/prompt is too long|context (length|window)|maximum context|token count .*exceed/, "too_long"],
+  [/prompt is too long|context (length|window)|maximum (context|prompt length)|token count .*exceed/, "too_long"],
   [/rate.?limit|overloaded|too many requests|resource.?exhausted|capacity/, "busy"],
 ];
 
