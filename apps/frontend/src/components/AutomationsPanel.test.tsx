@@ -13,8 +13,6 @@ describe("AutomationsPanel", () => {
 
     render(
       <AutomationsPanel
-        scope="personal"
-        onScopeChange={onScopeChange}
         active="automations"
         onSelect={onSelect}
         automations={[

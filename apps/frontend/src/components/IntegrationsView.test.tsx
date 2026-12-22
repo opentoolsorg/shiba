@@ -491,7 +491,7 @@ describe("IntegrationsView capability catalog", () => {
     render(<IntegrationsView scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
-    expect(nav.textContent).toContain("Extensions");
+    expect(nav.textContent).toContain("Apps");
     expect(nav.textContent).toContain("Connectors");
     expect(screen.getByRole("button", { name: /Search connectors/i })).toBeTruthy();
   });

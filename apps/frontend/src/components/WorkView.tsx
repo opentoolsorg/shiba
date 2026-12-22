@@ -181,9 +181,6 @@ function workShell(props: WorkViewProps, lists: PanelLists, card: JSX.Element, d
     <div className="shiba-work-shell min-w-0 flex-1" style={SHELL_STYLE} data-work-surface tabIndex={-1} data-context={showPanel ? undefined : "collapsed"} data-detail={detail ? "open" : undefined}>
       {showPanel && props.onScopeChange ? (
         <WorkLeftPanel
-          scope={props.workspaceId ? "workspace" : "personal"}
-          workspaceName={props.workspaceName}
-          onScopeChange={props.onScopeChange}
           view={props.view ?? "list"}
           onViewChange={props.onViewChange ?? (() => {})}
           inbox={props.inbox}

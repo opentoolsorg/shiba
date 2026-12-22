@@ -72,7 +72,7 @@ export function AgentsView({ workspace, workspaceId, sidebarCollapsed, onToggleS
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-(--bg) text-(--fg)">
-      <ViewHeader workspace={workspace} section="Extensions" view="MCP" sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar} count={loading ? "Loading clients" : clientsError ? "Clients unavailable" : `${principals.length} clients`}>
+      <ViewHeader workspace={workspace} section="Apps" view="MCP" sidebarCollapsed={sidebarCollapsed} onToggleSidebar={onToggleSidebar} count={loading ? "Loading clients" : clientsError ? "Clients unavailable" : `${principals.length} clients`}>
         <button type="button" aria-label="Search clients" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className={viewButtonClass}><Search aria-hidden="true" className="size-4" /></button>
         <fieldset aria-label="MCP configuration" className="flex min-w-0 flex-wrap gap-1 rounded-lg bg-(--secondary) p-1">
           {([{ id: "claude", label: "Claude Desktop", icon: Monitor }, { id: "cursor", label: "Cursor", icon: Code }, { id: "cli", label: "Mint token CLI", icon: Terminal }] as const).map(({ id, label, icon: Icon }) => (

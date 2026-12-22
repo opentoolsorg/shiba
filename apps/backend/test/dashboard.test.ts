@@ -86,10 +86,10 @@ function renderApp(view?: "threads" | "work" | "tasks", mode: "chat" | "work" = 
   return renderToStaticMarkup(React.createElement(App));
 }
 
-/** A rail area button named by its visible label; `current` requires aria-current="page". */
+/** A menu area button named by its visible label; `current` requires aria-current="page". */
 function railArea(label: string, current = false): RegExp {
   const ariaCurrent = current ? '(?=[^>]*aria-current="page")' : "";
-  return new RegExp(`<button type="button"${ariaCurrent}[^>]*class="[^"]*shiba-area-(?:button|heading)"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
+  return new RegExp(`<button type="button"${ariaCurrent}[^>]*class="[^"]*shiba-area-heading"[^>]*>(?:<svg(?:(?!</svg>)[\\s\\S])*</svg>)?<span class="[^"]*">${label}</span>`);
 }
 
 describe("dashboard rendering", () => {
@@ -126,7 +126,8 @@ describe("dashboard rendering", () => {
   it("lands bare / on Employees, not the retired Home overview", () => {
     const markup = renderApp();
 
-    expect(markup).toMatch(railArea("Employees", true));
+    // The roster is its own page under Employees, which opens the default employee's chat.
+    expect(markup).toMatch(/<button type="button" class="shiba-area-link" aria-current="page">All employees<\/button>/);
     expect(markup).not.toContain("Nothing waiting on you.");
     // The roster shows a loading skeleton, not a false empty state, until employees arrive.
     expect(markup).toContain('aria-label="Loading employees"');
@@ -249,14 +250,11 @@ describe("dashboard rendering", () => {
     expect(diffMarkup).toContain("<code");
   });
 
-  it("renders the desktop navigation rail without the retired Architecture view", () => {
+  it("renders the desktop menu without the retired Architecture view", () => {
     const markup = renderApp();
-    // Employees, Chats and Work are rail icons; Files, Extensions and Automations sit behind More,
-    // and Settings moved to the account menu.
-    // Rail areas are named by their visible label; More keeps its aria-label on the menu trigger.
-    for (const area of ["Employees", "Chats", "Work"]) expect(markup).toMatch(railArea(area));
-    expect(markup).toContain('aria-label="More"');
-    for (const area of ["Files", "Extensions", "Automations", "Settings", "Home", "Team", "Knowledge"]) {
+    // One list of words. Files, Skills, Memory and Automations sit behind More, and Home is for teams.
+    for (const area of ["Needs you", "Chats", "Work", "Apps", "Employees", "More", "Settings"]) expect(markup).toMatch(railArea(area));
+    for (const area of ["Files", "Extensions", "Automations", "Home", "Team", "Knowledge"]) {
       expect(markup).not.toContain(`aria-label="${area}"`);
       expect(markup).not.toMatch(railArea(area));
     }

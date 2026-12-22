@@ -128,7 +128,7 @@ enum, so the reviewer and the model both see the allowed values.
 Once the server is running, the owner of the Shiba installation takes it
 through these steps. Each one is a separate decision.
 
-1. **Create a draft.** Open **Extensions → Connectors** and choose the **MCP
+1. **Create a draft.** Open **Apps → Connectors** and choose the **MCP
    servers** tab. Under **External MCP servers**, add the HTTPS endpoint. Choose
    the authentication: a Worker credential reference, or a custom OAuth public
    client. Then choose **Save draft**.
@@ -161,7 +161,7 @@ frozen payload. A model retry never dispatches a write.
 ## When MCP is not the right route
 
 - **You only need a read from a supported vendor.** Check the curated presets
-  in **Extensions → Connectors**, on the **MCP servers** tab, first. There are
+  in **Apps → Connectors**, on the **MCP servers** tab, first. There are
   presets for eight vendors, including read-only GitHub and Linear endpoints.
 - **The tool must run locally.** Shiba does not expose or connect to stdio
   servers from the Worker. A local bridge would be a separate component.
@@ -182,7 +182,7 @@ calls](/blog/governing-tool-calls/) cover how to size those grants.
 
 ## Try it
 
-Stand up a server with one read tool. Then add it as a draft under **Extensions
+Stand up a server with one read tool. Then add it as a draft under **Apps
 → Connectors** in [the app](https://app.tryshiba.dev/tasks/), or in an instance
 you run from the [self-hosting guide](/docs/self-hosting/). Hosted access is by
 invitation. The [connections

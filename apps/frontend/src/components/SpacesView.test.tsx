@@ -113,7 +113,7 @@ describe("SpacesView", () => {
     render(<SpacesView scope="workspace" />);
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.textContent).toContain("Workspace");
-    expect(nav.textContent).toContain("Extensions");
+    expect(nav.textContent).toContain("Apps");
     expect(nav.textContent).toContain("Apps");
     expect(screen.getByRole("button", { name: /New Space/i })).toBeDefined();
   });

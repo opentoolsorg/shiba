@@ -57,7 +57,7 @@ Shiba asks for approval before it submits a form, and before most clicks and typ
 
 ### Sign in without sharing a password
 
-For a site that needs an account, save a login first. In your personal workspace, open **Extensions** and then **Saved logins**. Enter the exact address of the site, the username and the password.
+For a site that needs an account, save a login first. In your personal workspace, open **Apps** and then **Saved logins**. Enter the exact address of the site, the username and the password.
 
 You approve each use in Chat. The password goes only to the sign-in form of that site. Shiba does not show it to the model, and it cannot take screenshots of the page afterwards.
 

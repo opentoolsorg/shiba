@@ -79,7 +79,6 @@ import {
   HighlighterIcon,
   HistoryIcon,
   Home01Icon,
-  Image02Icon,
   InboxIcon,
   KanbanIcon,
   Layers01Icon,
@@ -224,7 +223,6 @@ export const Heading1 = defineIcon("Heading1", Heading01Icon);
 export const Heading2 = defineIcon("Heading2", Heading02Icon);
 export const Highlighter = defineIcon("Highlighter", HighlighterIcon);
 export const History = defineIcon("History", HistoryIcon);
-export const Images = defineIcon("Images", Image02Icon);
 export const Italic = defineIcon("Italic", TextItalicIcon);
 export const KeyRound = defineIcon("KeyRound", KeyRoundIcon);
 export const Laptop = defineIcon("Laptop", LaptopIcon);
@@ -261,7 +259,6 @@ export const Server = defineIcon("Server", ServerIcon);
 export const Shield = defineIcon("Shield", Shield01Icon);
 export const ShieldCheck = defineIcon("ShieldCheck", ShieldCheckIcon);
 export const Shuffle = defineIcon("Shuffle", ShuffleIcon);
-export const Sliders = defineIcon("Sliders", SlidersHorizontalIcon);
 export const Sparkles = defineIcon("Sparkles", AiSparklesIcon);
 export const Square = defineIcon("Square", Square01Icon);
 export const Star = defineIcon("Star", StarIcon);

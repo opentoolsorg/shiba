@@ -32,6 +32,16 @@ async function readBrainSettings(workspaceId: string | undefined, signal: AbortS
   }
 }
 
+/** Whether a team's menu offers Company brain. False while unknown and where the deployment has the brain off. */
+export function useCompanyBrainAvailable(workspaceId: string): boolean {
+  const { state } = useSettingsRead(
+    async (signal) => (workspaceId ? readBrainSettings(workspaceId, signal) : null),
+    `brain-menu:${workspaceId}`,
+  );
+  // A failed read is not proof that the brain is off, so the link stays and the page says what is wrong.
+  return state.kind === "error" || (state.kind === "data" && state.data !== null);
+}
+
 async function errorText(response: Response): Promise<string> {
   const body = (await response.json().catch(() => ({}))) as { error?: unknown };
   if (typeof body.error === "string") return body.error;

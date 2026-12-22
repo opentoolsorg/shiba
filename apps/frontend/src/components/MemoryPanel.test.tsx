@@ -25,8 +25,6 @@ describe("MemoryPanel", () => {
 
     render(
       <MemoryPanel
-        scope="personal"
-        onScopeChange={onScopeChange}
         active="facts"
         onSelect={onSelect}
         counts={{ facts: 42, sources: 5, sessions: 18 }}
@@ -59,8 +57,6 @@ describe("MemoryPanel", () => {
 
     render(
       <MemoryPanel
-        scope="workspace"
-        onScopeChange={vi.fn()}
         active="facts"
         onSelect={onSelect}
         projects={[{ id: "proj_1", name: "Alpha Project" }]}
@@ -85,8 +81,6 @@ describe("MemoryPanel", () => {
 
     render(
       <MemoryPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="facts"
         onSelect={vi.fn()}
         onSearch={onSearch}
@@ -107,8 +101,6 @@ describe("MemoryPanel", () => {
 
     render(
       <MemoryPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="facts"
         onSelect={vi.fn()}
       />,

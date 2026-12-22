@@ -480,7 +480,7 @@ function integrationInstall(entry: IntegrationCatalogEntry, presetSlug: string |
 				primary: { label: 'See the MCP preset', href: `/marketplace/${presetSlug}/` },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/' },
 				steps: [
-					`Shiba ships a curated MCP preset for ${entry.name}. Open **Extensions → Connectors → MCP servers** and choose it.`,
+					`Shiba ships a curated MCP preset for ${entry.name}. Open **Apps → Connectors → MCP servers** and choose it.`,
 					'Connect with one of the authentication methods the preset supports.',
 					'Choose **Discover / retry**, review each tool’s effect, then enable only what you need.',
 					'Grant each enabled tool to an employee under **Employee tools**.',
@@ -608,7 +608,7 @@ function mcpItems(root: string): MarketplaceItem[] {
 				primary: { label: 'Open Integrations', href: `${APP_URL}/settings/?tab=integrations`, external: true },
 				secondary: { label: 'MCP reference', href: '/docs/mcp/#add-an-owner-reviewed-external-mcp-server' },
 				steps: [
-					`In your Shiba dashboard, open **Extensions → Connectors → MCP servers** and choose **${vendor.name}**.`,
+					`In your Shiba dashboard, open **Apps → Connectors → MCP servers** and choose **${vendor.name}**.`,
 					oauth
 						? 'Connect with OAuth, or use the encrypted bearer form when the preset offers it. Never paste a credential into chat.'
 						: 'Submit a restricted, read-only token through the encrypted bearer form. Never paste a credential into chat.',

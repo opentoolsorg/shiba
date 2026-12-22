@@ -34,7 +34,7 @@ Only the signed-in owner of the thread can see or control this browser. The audi
 
 Save a login once, then approve each use of it. Shiba never shows the password again after you save it.
 
-1. Open the vault. In your personal workspace, go to **Extensions** and open the **Saved logins** tab. In a team workspace that you own or administer, go to **Extensions** and select **Browser logins**.
+1. Open the vault. In your personal workspace, go to **Apps** and open the **Saved logins** tab. In a team workspace that you own or administer, go to **Apps** and select **Browser logins**.
 2. Select **Add login**. Enter a label, the exact site origin, such as `https://accounts.example.com`, a username and a password.
 3. If the site asks for a code on the same page, add its **TOTP setup key**. This is the Base32 key, not the six-digit code.
 4. Copy the login ID.

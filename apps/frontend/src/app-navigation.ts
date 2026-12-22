@@ -49,11 +49,11 @@ export interface AppNavItem {
 export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "custom-agents", label: "Employees", description: "AI employees, their tools, and chief of staff" },
   { id: "threads", label: "Chats", description: "Conversations, rooms, and live sessions" },
-  { id: "work", label: "Work", description: "Needs you, tasks, approvals, and runs" },
+  { id: "work", label: "Work", description: "Tasks, board, timeline, and runs" },
   { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
-  { id: "integrations", label: "Extensions", description: "Integrations, skills, MCP, spaces, and mailbox" },
+  { id: "integrations", label: "Apps", description: "Connected apps, marketplace, MCP, spaces, and mailbox" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
-  { id: "settings", label: "Settings", description: "Members, memory, providers, and operator settings" },
+  { id: "settings", label: "Settings", description: "Members, providers, and operator settings" },
 ];
 
 /** Canonical flat destinations: one per area. */
@@ -96,11 +96,15 @@ const APP_NAV_TARGET_IDS = new Set<string>([
 ]);
 
 export type AppArea =
-  | "agents"
+  | "home"
+  | "needs-you"
   | "chat"
   | "work"
-  | "files"
   | "extensions"
+  | "agents"
+  | "files"
+  | "skills"
+  | "memory"
   | "automations"
   | "settings";
 interface AppAreaDefinition {
@@ -112,16 +116,20 @@ interface AppAreaDefinition {
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
 const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff"]);
-// Rail order: Employees, Chats and Work are rail icons; Files, Extensions and Automations live in
-// the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
+// Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
+// The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
-  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
+  { id: "home", label: "Home", defaultView: "home", views: ["home"] },
+  { id: "needs-you", label: "Needs you", defaultView: "approvals", views: ["approvals", "operations"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
-  { id: "work", label: "Work", defaultView: "work", views: ["home", "work", "operations", "approvals", "tasks", "swarm", "diff"] },
+  { id: "work", label: "Work", defaultView: "work", views: ["work", "tasks", "swarm", "diff"] },
+  { id: "extensions", label: "Apps", defaultView: "integrations", views: ["integrations", "marketplace", "agents", "spaces", "inbox"] },
+  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
   { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "pages", "projects", "outputs"] },
-  { id: "extensions", label: "Extensions", defaultView: "integrations", views: ["integrations", "marketplace", "skills", "agents", "spaces", "inbox"] },
+  { id: "skills", label: "Skills", defaultView: "skills", views: ["skills"] },
+  { id: "memory", label: "Memory", defaultView: "memory", views: ["memory"] },
   { id: "automations", label: "Automations", defaultView: "automations", views: ["automations"] },
-  { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "memory", "providers", "remote", "analytics"] },
+  { id: "settings", label: "Settings", defaultView: "settings", views: ["settings", "team", "providers", "remote", "analytics"] },
 ];
 /** Areas as navigation shows them: hidden views are left out of every destination list. */
 export const APP_AREAS: readonly AppAreaDefinition[] = AREA_DEFINITIONS.map((area) => ({
@@ -171,9 +179,16 @@ export function areaViewsForScope(
 ): readonly AppNavView[] {
   return area.views.filter((view) => isViewListedForScope(view, teamWorkspaceSelected));
 }
-/** Areas that get their own rail icon; the other areas the rail offers live in its More menu. */
-export const PRIMARY_RAIL_AREAS: readonly AppArea[] = ["agents", "chat", "work"];
-export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "extensions", "automations"];
+/** The page an area's menu heading opens: its default, or the first page that opens in this workspace. */
+export function areaEntryView(
+  area: Pick<AppAreaDefinition, "defaultView" | "views">,
+  teamWorkspaceSelected: boolean,
+): AppNavView {
+  const listed = areaViewsForScope(area, teamWorkspaceSelected);
+  return listed.includes(area.defaultView) ? area.defaultView : (listed[0] ?? area.defaultView);
+}
+/** Areas the desktop menu keeps behind More. */
+export const MORE_MENU_AREAS: readonly AppArea[] = ["files", "skills", "memory", "automations"];
 
 /** Alt+1..7 jump targets. Explicit so the shortcut order never drifts with APP_AREAS. */
 export const AREA_SHORTCUT_ORDER: readonly AppArea[] = [
