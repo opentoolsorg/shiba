@@ -25,6 +25,7 @@ import {
   type BrainEntityRow,
   BrainStore,
   brainVectorId,
+  isAutoAcceptedClaim,
 } from "./brain-store.js";
 import { type BrainAliasKind, brainAliasOf, brainNameKey, brainPromptSafe } from "./brain-text.js";
 
@@ -80,6 +81,7 @@ export class BrainReader {
         { predicate: row.predicate, status: row.status, checkedAt },
         this.now(),
       ),
+      autoAccepted: isAutoAcceptedClaim(row),
       createdAt: row.created_at,
     };
   }

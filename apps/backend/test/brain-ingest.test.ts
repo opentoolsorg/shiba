@@ -714,6 +714,70 @@ describe("company brain extraction and reads", () => {
     expect(parseBrainExtractMessage({ ...message, sourceKind: "email" })).toBeNull();
   });
 
+  it("accepts a trusted file's facts at once, and leaves other sources, conflicts and untrusted files for review", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const team = (value: string): Claim => ({
+      subject: "Ada Lovelace",
+      subjectKind: "person",
+      predicate: "team",
+      value,
+    });
+    const rows = (sourceId: string) =>
+      f.sqlite
+        .prepare(
+          "SELECT predicate, value, status, confirmed_by FROM brain_claims WHERE source_id=? AND status<>'rejected' ORDER BY predicate",
+        )
+        .all(sourceId);
+    const rerun = (sourceId: string) =>
+      runBrainExtraction(f.env, {
+        type: "brain-extract",
+        workspaceId: f.workspaceId,
+        sourceKind: "file",
+        sourceId,
+        version: 1,
+      });
+    // Off by default: nothing is accepted without a person.
+    const trusted = await f.ingest("workspace", [role("Head of engineering", "2026-01-01")]);
+    const other = await f.ingest("workspace", [team("Platform")]);
+    expect(rows(trusted.id)).toEqual([
+      { predicate: "role", value: "Head of engineering", status: "pending", confirmed_by: null },
+    ]);
+    await store.setTrustedSource(f.workspaceId, "file", trusted.id, true, ADA);
+    f.replies.push([role("Head of engineering", "2026-01-01")]);
+    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0, autoAccepted: 1 });
+    expect(rows(trusted.id)).toEqual([
+      { predicate: "role", value: "Head of engineering", status: "current", confirmed_by: `auto:${ADA}` },
+    ]);
+    // Another file's fact still waits for a person.
+    expect(rows(other.id)).toEqual([
+      { predicate: "team", value: "Platform", status: "pending", confirmed_by: null },
+    ]);
+    // A trusted fact whose accept would disagree with an accepted one waits for a person too.
+    await f.acceptAll();
+    f.replies.push([role("Head of engineering", "2026-01-01"), team("Data")]);
+    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 1 });
+    expect(rows(trusted.id)).toContainEqual({
+      predicate: "team",
+      value: "Data",
+      status: "pending",
+      confirmed_by: null,
+    });
+    expect(rows(other.id)).toEqual([
+      { predicate: "team", value: "Platform", status: "current", confirmed_by: ADA },
+    ]);
+    // Once the file is no longer trusted, its new facts wait for review again.
+    await store.setTrustedSource(f.workspaceId, "file", trusted.id, false, ADA);
+    f.replies.push([{ ...role("Board member"), predicate: "note" }]);
+    expect(await rerun(trusted.id)).toEqual({ pending: 1, unresolved: 0, known: 0 });
+    expect(rows(trusted.id)).toContainEqual({
+      predicate: "note",
+      value: "Board member",
+      status: "pending",
+      confirmed_by: null,
+    });
+  });
+
   it("room work and room context stay empty without synced rooms or when off", async () => {
     const f = await fixture();
     expect(await tickBrainRooms(f.env)).toBe(0);

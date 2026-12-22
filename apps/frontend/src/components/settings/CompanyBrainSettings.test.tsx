@@ -40,4 +40,29 @@ describe("CompanyBrainSettings", () => {
     expect(JSON.parse(String(init.body))).toEqual({ enabled: true });
     expect((screen.getByRole("checkbox", { name: SWITCH }) as HTMLInputElement).checked).toBe(true);
   });
+
+  it("lets an owner add and remove a trusted source", async () => {
+    const room = { kind: "room", id: "room_1", name: "#ops" };
+    const listed = (sources: unknown[], candidates: unknown[]) => Response.json({ sources, candidates, canEdit: true });
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+      calls.push({ path, init });
+      if (path === "/api/brain/settings") return Response.json({ enabled: true, canEdit: true });
+      if (init?.method !== "PUT") return listed([], [room]);
+      const { trusted } = JSON.parse(String(init.body)) as { trusted: boolean };
+      return trusted ? listed([{ ...room, addedBy: "ada", addedAt: 1 }], []) : listed([], [room]);
+    }));
+    render(<CompanyBrainSettings workspaceId={WS} />);
+    expect(await screen.findByText("Facts from these sources are accepted without review. You can undo any of them.")).toBeTruthy();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Source to trust" }), { target: { value: "room:room_1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Trust" }));
+    expect(await screen.findByText("Chat: #ops")).toBeTruthy();
+    const added = calls.find((call) => call.init?.method === "PUT");
+    expect(added?.path).toBe("/api/brain/settings/trusted");
+    expect(added?.init?.headers).toMatchObject({ "X-Shiba-Workspace": WS });
+    expect(JSON.parse(String(added?.init?.body))).toEqual({ kind: "room", id: "room_1", trusted: true });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("No trusted sources. Every fact waits for review.")).toBeTruthy();
+    expect(JSON.parse(String(calls.at(-1)?.init?.body))).toEqual({ kind: "room", id: "room_1", trusted: false });
+  });
 });

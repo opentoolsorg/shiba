@@ -3,15 +3,18 @@
  * (accept, dismiss, pick the right record), the list of people, projects and customers,
  * and a readable page per record built from its facts. Every fact names its source.
  * Old current facts are marked "Due for a check" and listed with a "Still true" button.
+ * Facts accepted automatically from a trusted source say so, with an "Undo" button that puts
+ * them back in the review queue.
  */
 import type {
   BrainClaim,
   BrainEntity,
+  BrainEntityDetail,
   BrainEntityKind,
   BrainOpenItems,
   BrainPredicate,
 } from "@shiba/shared";
-import { Check, Clock, Network, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { Check, Clock, Network, Pencil, Plus, RefreshCw, RotateCcw, X } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { teamWorkspaceHeaders } from "../team-workspaces-client";
 import { EmptyState } from "./ui/ContextPanel";
@@ -93,6 +96,32 @@ export function claimSourceLabel(
   claim: Pick<BrainClaim, "sourceName" | "sourceKind" | "statedAt">,
 ): string {
   return `${claim.sourceName ?? claim.sourceKind} · ${day(claim.statedAt)}`;
+}
+
+/** "Accepted automatically from <source>" and an Undo button that sends the fact back to review. */
+function AutoAccepted({
+  claim,
+  busy,
+  onAction,
+}: {
+  claim: BrainClaim;
+  busy: boolean;
+  onAction: (body: Record<string, unknown>) => void;
+}): JSX.Element {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-xs text-(--muted-foreground-2)">
+      <span>Accepted automatically from {claim.sourceName ?? claim.sourceKind}</span>
+      <button
+        type="button"
+        className={BUTTON}
+        disabled={busy}
+        onClick={() => onAction({ action: "undo_auto_accept", claimId: claim.id })}
+      >
+        <RotateCcw className="size-3.5" aria-hidden="true" />
+        Undo
+      </button>
+    </span>
+  );
 }
 
 /** Minimal renderer for the server's entity page markdown: headings, bullets with bold labels, text. */
@@ -199,6 +228,11 @@ function ReviewItem({
         <p className="mt-1 text-xs text-(--muted-foreground-2)">
           Dismiss the value that is wrong. The other value then becomes current.
         </p>
+      ) : null}
+      {claim.autoAccepted ? (
+        <div className="mt-1">
+          <AutoAccepted claim={claim} busy={busy} onAction={onAction} />
+        </div>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         {due ? (
@@ -404,6 +438,8 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
+  /** Live facts of the selected record that a trusted source accepted without review. */
+  const [autoFacts, setAutoFacts] = useState<BrainClaim[]>([]);
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageAttempt, setPageAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -435,10 +471,27 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
   useEffect(() => {
     if (!selected) {
       setPage(null);
+      setAutoFacts([]);
       return;
     }
     let cancelled = false;
     setPageError(null);
+    // Best effort: without the record's facts the page still shows, only without Undo buttons.
+    brainJson<BrainEntityDetail>(`/api/brain/entities/${encodeURIComponent(selected)}`, workspaceId)
+      .then((detail) => {
+        if (!cancelled)
+          setAutoFacts(
+            detail.claims.filter(
+              (claim) =>
+                claim.autoAccepted &&
+                claim.entityId === selected &&
+                (claim.status === "current" || claim.status === "conflict"),
+            ),
+          );
+      })
+      .catch(() => {
+        if (!cancelled) setAutoFacts([]);
+      });
     brainJson<{ markdown: string }>(
       `/api/brain/entities/${encodeURIComponent(selected)}/page`,
       workspaceId,
@@ -600,6 +653,25 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
           </section>
         ) : null}
         {page ? <BrainPage markdown={page} /> : null}
+        {page && autoFacts.length ? (
+          <section className="flex flex-col gap-2" aria-label="Accepted automatically">
+            <p className="text-xs font-semibold text-(--fg)">Accepted automatically</p>
+            <ul className="flex flex-col gap-2">
+              {autoFacts.map((claim) => (
+                <li
+                  key={claim.id}
+                  className="flex flex-col gap-1 rounded-lg border border-(--border-1) bg-(--card) px-3 py-2 text-sm text-(--fg)"
+                >
+                  <span>
+                    <span className="font-semibold">{PREDICATE_LABELS[claim.predicate]}:</span>{" "}
+                    {claim.value}
+                  </span>
+                  <AutoAccepted claim={claim} busy={busy} onAction={act} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {pageError ? (
           <div role="alert" className="flex items-center gap-2 text-xs text-rose-600">
             <span>{pageError}</span>

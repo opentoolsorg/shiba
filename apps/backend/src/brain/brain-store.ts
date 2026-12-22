@@ -4,10 +4,12 @@
  * before anything leaves the Worker.
  */
 import {
+  BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
   type BrainClaimStatus,
   type BrainEntityKind,
   type BrainPredicate,
   type BrainSourceKind,
+  type BrainTrustedSourceKind,
   brainPredicateSchema,
 } from "@shiba/shared";
 import type { MatchEntity } from "./brain-match.js";
@@ -136,6 +138,11 @@ export function claimFingerprint(
   return sha256Hex(
     JSON.stringify([workspaceId, brainNameKey(subject), predicate, brainNameKey(value)]),
   );
+}
+
+/** True when the fact was accepted automatically and no person has edited it since. */
+export function isAutoAcceptedClaim(claim: Pick<BrainClaimRow, "confirmed_by">): boolean {
+  return Boolean(claim.confirmed_by?.startsWith(BRAIN_AUTO_ACCEPT_ACTOR_PREFIX));
 }
 
 export function claimTextHash(text: string): Promise<string> {
@@ -969,6 +976,149 @@ export class BrainStore {
       .bind(this.now(), workspaceId, claimId)
       .run();
     return (result.meta?.changes ?? 0) > 0;
+  }
+
+  /** Confirmed facts of one group that a newer value moved to history at `invalidAt`. */
+  async historyClaimsRetiredAt(
+    workspaceId: string,
+    entityId: string,
+    predicate: BrainPredicate,
+    invalidAt: number,
+  ): Promise<BrainClaimRow[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND entity_id=? AND predicate=?
+         AND status='history' AND invalid_at=? AND confirmed_at IS NOT NULL`,
+      )
+      .bind(workspaceId, entityId, predicate, invalidAt)
+      .all<BrainClaimRow>();
+    return rows.results;
+  }
+
+  /**
+   * Put an auto-accepted fact back to `pending` and write its group's new statuses, in one batch
+   * under the group lock (see `commitGroup`). Every statement runs only while the fact is still
+   * an auto-accepted live fact on this record, so a race with an edit, a dismissal or another
+   * undo writes nothing. The aliases the fact's acceptance added go too, unless another accepted
+   * fact proposed the same one; the proposals stay with the fact for the person who reviews it.
+   */
+  async undoAutoAccept(
+    workspaceId: string,
+    entityId: string,
+    predicate: BrainPredicate,
+    expected: string | null,
+    claimId: string,
+    changes: Array<{ id: string; status: "current" | "history" | "conflict"; invalidAt: number | null }>,
+  ): Promise<"locked" | "changed" | "applied"> {
+    const token = brainId("blck");
+    const now = this.now();
+    const guard = `EXISTS (SELECT 1 FROM brain_group_locks k WHERE k.workspace_id=? AND k.entity_id=? AND k.predicate=? AND k.token=?)
+      AND EXISTS (SELECT 1 FROM brain_claims i WHERE i.workspace_id=? AND i.id=? AND i.entity_id=?
+        AND i.status IN ('current','conflict') AND substr(i.confirmed_by, 1, length(?))=?)`;
+    const guardArgs = [
+      workspaceId,
+      entityId,
+      predicate,
+      token,
+      workspaceId,
+      claimId,
+      entityId,
+      BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
+      BRAIN_AUTO_ACCEPT_ACTOR_PREFIX,
+    ];
+    const statements = [
+      this.db
+        .prepare(
+          `INSERT INTO brain_group_locks (workspace_id,entity_id,predicate,token,updated_at) VALUES (?,?,?,?,?)
+           ON CONFLICT(workspace_id,entity_id,predicate) DO UPDATE SET token=excluded.token, updated_at=excluded.updated_at
+           WHERE brain_group_locks.token IS ?`,
+        )
+        .bind(workspaceId, entityId, predicate, token, now, expected),
+      this.db
+        .prepare(`DELETE FROM brain_aliases WHERE workspace_id=? AND claim_id=? AND ${guard}`)
+        .bind(workspaceId, claimId, ...guardArgs),
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,claim_id)
+           SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?, MIN(a.claim_id)
+           FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+           WHERE a.workspace_id=? AND c.workspace_id=? AND c.id<>? AND c.entity_id IS NOT NULL
+             AND c.confirmed_at IS NOT NULL AND c.status IN ('current','history','conflict')
+             AND EXISTS (SELECT 1 FROM brain_claim_aliases d WHERE d.claim_id=? AND d.alias_kind=a.alias_kind AND d.value=a.value)
+             AND ${guard}
+           GROUP BY a.alias_kind, a.value`,
+        )
+        .bind(now, workspaceId, workspaceId, claimId, claimId, ...guardArgs),
+      ...changes.map((change) =>
+        this.db
+          .prepare(
+            `UPDATE brain_claims SET status=?, invalid_at=? WHERE workspace_id=? AND id=? AND id<>? AND ${guard}`,
+          )
+          .bind(change.status, change.invalidAt, workspaceId, change.id, claimId, ...guardArgs),
+      ),
+      // Last, so every statement above still saw the fact live.
+      this.db
+        .prepare(
+          `UPDATE brain_claims SET status='pending', invalid_at=NULL, supersedes=NULL, confirmed_by=NULL,
+             confirmed_at=NULL, verified_at=NULL
+           WHERE workspace_id=? AND id=? AND ${guard}`,
+        )
+        .bind(workspaceId, claimId, ...guardArgs),
+    ];
+    const results = await this.db.batch(statements);
+    if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
+    if (!((results.at(-1)?.meta?.changes ?? 0) > 0)) return "changed";
+    return "applied";
+  }
+
+  /** Who trusted this source, or null when the workspace does not trust it. */
+  async trustedSource(
+    workspaceId: string,
+    kind: BrainSourceKind,
+    sourceId: string,
+  ): Promise<{ added_by: string; added_at: number } | null> {
+    return this.db
+      .prepare(
+        "SELECT added_by, added_at FROM brain_trusted_sources WHERE workspace_id=? AND source_kind=? AND source_id=?",
+      )
+      .bind(workspaceId, kind, sourceId)
+      .first<{ added_by: string; added_at: number }>();
+  }
+
+  async trustedSources(workspaceId: string): Promise<
+    Array<{ source_kind: BrainTrustedSourceKind; source_id: string; added_by: string; added_at: number }>
+  > {
+    const rows = await this.db
+      .prepare(
+        "SELECT source_kind, source_id, added_by, added_at FROM brain_trusted_sources WHERE workspace_id=? ORDER BY added_at DESC LIMIT 200",
+      )
+      .bind(workspaceId)
+      .all<{ source_kind: BrainTrustedSourceKind; source_id: string; added_by: string; added_at: number }>();
+    return rows.results;
+  }
+
+  /** Trust a source (the first person who trusted it stays its truster) or stop trusting it. */
+  async setTrustedSource(
+    workspaceId: string,
+    kind: BrainTrustedSourceKind,
+    sourceId: string,
+    trusted: boolean,
+    userId: string,
+  ): Promise<void> {
+    if (trusted)
+      await this.db
+        .prepare(
+          "INSERT OR IGNORE INTO brain_trusted_sources (workspace_id,source_kind,source_id,added_by,added_at) VALUES (?,?,?,?,?)",
+        )
+        .bind(workspaceId, kind, sourceId, userId, this.now())
+        .run();
+    else
+      await this.db
+        .prepare(
+          "DELETE FROM brain_trusted_sources WHERE workspace_id=? AND source_kind=? AND source_id=?",
+        )
+        .bind(workspaceId, kind, sourceId)
+        .run();
   }
 
   async listEntities(

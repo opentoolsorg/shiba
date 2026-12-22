@@ -28,6 +28,7 @@ import { pruneBrainVectors } from "./brain-confirm.js";
 import { resolveEntity } from "./brain-entities.js";
 import { BRAIN_EXTRACT_MAX_INPUT_CHARS, extractBrainClaims } from "./brain-extract.js";
 import { BrainStore, claimFingerprint, claimSearchText, claimTextHash } from "./brain-store.js";
+import { autoAcceptTrustedClaims } from "./brain-trusted.js";
 export const BRAIN_ROOM_BATCH_MESSAGES = 200;
 /** Part size for room text. Below the extraction budget, so redaction never pushes a part over. */
 const BRAIN_ROOM_PART_CHARS = BRAIN_EXTRACT_MAX_INPUT_CHARS - 1_000;
@@ -244,6 +245,8 @@ export interface BrainExtractionResult {
   pending: number;
   unresolved: number;
   known: number;
+  /** Of `pending`, how many a trusted source accepted at once. */
+  autoAccepted?: number;
   skipped?: "disabled" | "stale" | "empty";
 }
 
@@ -272,7 +275,9 @@ export async function runBrainExtraction(
     return { ...empty, skipped: "stale" };
   if (message.sourceKind !== "room")
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
-  const result = { ...empty };
+  const result: BrainExtractionResult = { ...empty };
+  /** New claims with a record; a trusted source accepts them after the fence below. */
+  const matched: string[] = [];
   for (const claim of claims) {
     const value = (
       claim.object && !claim.value.toLowerCase().includes(claim.object.toLowerCase())
@@ -313,7 +318,7 @@ export async function runBrainExtraction(
         await resolveEntity(env, store, message.workspaceId, claim.object, claim.objectKind, [])
       ).entityId;
     }
-    await store.insertClaim({
+    const claimId = await store.insertClaim({
       workspaceId: message.workspaceId,
       entityId: subject.entityId,
       subject: claim.subject,
@@ -335,8 +340,10 @@ export async function runBrainExtraction(
       confirmedAt: null,
       pendingAliases: subject.aliases,
     });
-    if (subject.entityId) result.pending += 1;
-    else result.unresolved += 1;
+    if (subject.entityId) {
+      result.pending += 1;
+      matched.push(claimId);
+    } else result.unresolved += 1;
   }
   // A newer version can land while this job inserts. Its claims win: drop this version's
   // unconfirmed rows, so nothing stale waits for review.
@@ -344,5 +351,13 @@ export async function runBrainExtraction(
     await store.retireSource(message.sourceKind, message.sourceId, message.version);
     return { ...empty, skipped: "stale" };
   }
+  const autoAccepted = await autoAcceptTrustedClaims(
+    env,
+    store,
+    message.workspaceId,
+    { kind: message.sourceKind, id: message.sourceId },
+    matched,
+  );
+  if (autoAccepted) result.autoAccepted = autoAccepted;
   return result;
 }

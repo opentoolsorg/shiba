@@ -1,6 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptBrainClaim, reconcileBrainGroup } from "../src/brain/brain-confirm.js";
+import {
+  acceptBrainClaim,
+  autoAcceptBrainClaim,
+  reconcileBrainGroup,
+} from "../src/brain/brain-confirm.js";
 import { brainCompanyCardBlock, brainThreadContextBlock } from "../src/brain/brain-context.js";
 import { resolveEntity } from "../src/brain/brain-entities.js";
 import { BrainReader } from "../src/brain/brain-read.js";
@@ -18,6 +22,7 @@ import {
   humanActorId,
 } from "../src/collaboration-store.js";
 import type { Env } from "../src/env.js";
+import { insertFileRecord } from "../src/files/files-store.js";
 import { meetingKey } from "../src/meeting-capture.js";
 import {
   acceptTeamWorkspaceInvitation,
@@ -1371,6 +1376,139 @@ describe("company brain routes", () => {
       kind: "name",
       value: "project hawk",
     });
+  });
+
+  it("lets only owners and admins trust a shared source they can open, and accepts its facts at once", async () => {
+    const f = await fixture();
+    const room = await syncedRoom(f);
+    const trust = (kind: string, id: string, trusted: boolean, user = ADA) =>
+      f.call("/api/brain/settings/trusted", "PUT", { kind, id, trusted }, user);
+    // Members read the list, but cannot change it and get no picker.
+    expect(await f.call("/api/brain/settings/trusted", "GET", undefined, BEN)).toEqual({
+      status: 200,
+      body: { sources: [], candidates: [], canEdit: false },
+    });
+    expect((await trust("room", room.roomId, true, BEN)).status).toBe(403);
+    expect((await f.call("/api/brain/settings/trusted")).body.candidates).toContainEqual({
+      kind: "room",
+      id: room.roomId,
+      name: "#ops",
+    });
+    // A private channel, a personal file and a room the admin cannot open are never trusted.
+    f.sqlite.prepare("UPDATE collaboration_rooms SET is_private=1 WHERE room_id=?").run(room.roomId);
+    expect((await trust("room", room.roomId, true)).status).toBe(404);
+    f.sqlite.prepare("UPDATE collaboration_rooms SET is_private=0 WHERE room_id=?").run(room.roomId);
+    const personal = await insertFileRecord(f.env, {
+      workspaceId: f.workspaceId,
+      scope: "personal",
+      name: "mine.md",
+      mime: "text/markdown",
+      size: 1,
+      r2Key: "mine.md",
+      sha256: "a".repeat(64),
+      createdBy: ADA,
+    });
+    expect((await trust("file", personal.id, true)).status).toBe(404);
+    const bensRoom = `room_${"d".repeat(24)}`;
+    await createCollaborationRoom(
+      f.env,
+      { tenantId: "self-hosted", workspaceId: f.workspaceId, userId: BEN },
+      { roomId: bensRoom, title: "#ben", visibility: "private", createdAt: 1 },
+    );
+    expect((await trust("room", bensRoom, true)).status).toBe(404);
+    const trusted = await trust("room", room.roomId, true);
+    expect(trusted.status).toBe(200);
+    expect(trusted.body.sources).toEqual([
+      expect.objectContaining({ kind: "room", id: room.roomId, name: "#ops", addedBy: ADA }),
+    ]);
+    expect(trusted.body.candidates).not.toContainEqual(expect.objectContaining({ id: room.roomId }));
+    // An API key never reaches the list.
+    state.principal = { principal: ADA, orgId: `team:${f.workspaceId}`, scopes: ["api:read"] };
+    const keyed = await handleBrain(
+      new Request("https://shiba.test/api/brain/settings/trusted", {
+        headers: { Authorization: "Bearer shb_test" },
+      }),
+      f.env,
+    );
+    expect(keyed?.status).toBe(403);
+    state.principal = null;
+    // A new fact from the trusted room is accepted at once and marked; access stays the room's.
+    const now = Date.now();
+    room.say("m1", "Falcon is blocked.", now - 5 * 60_000);
+    f.replies.push([{ subject: "Falcon", subjectKind: "project", predicate: "status", value: "Blocked" }]);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    const claim = f.sqlite
+      .prepare("SELECT id, entity_id, status, confirmed_by FROM brain_claims")
+      .get() as { id: string; entity_id: string; status: string; confirmed_by: string };
+    expect(claim).toMatchObject({ status: "current", confirmed_by: `auto:${ADA}` });
+    const detail = await new BrainReader(f.env, ADA, f.workspaceId).detail(claim.entity_id);
+    expect(detail?.claims).toEqual([
+      expect.objectContaining({ id: claim.id, autoAccepted: true, sourceName: "#ops" }),
+    ]);
+    expect(await new BrainReader(f.env, BEN, f.workspaceId).detail(claim.entity_id)).toBeNull();
+    // Removing the room stops future auto-accepts; the accepted fact stays.
+    expect((await trust("room", room.roomId, false)).body.sources).toEqual([]);
+    room.say("m2", "Falcon is on track again.", now - 4 * 60_000);
+    f.replies.push([{ subject: "Falcon", subjectKind: "project", predicate: "status", value: "On track" }]);
+    expect(await tickBrainRooms(f.env, now)).toBe(1);
+    expect(
+      f.sqlite.prepare("SELECT value, status FROM brain_claims ORDER BY created_at, value").all(),
+    ).toEqual([
+      { value: "Blocked", status: "current" },
+      { value: "On track", status: "pending" },
+    ]);
+  });
+
+  it("undoes an automatic accept: the fact waits for review and the older value is current again", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const insert = (value: string, sourceId: string, statedAt: number) =>
+      store.insertClaim({
+        workspaceId: f.workspaceId,
+        entityId: entity,
+        subject: "Falcon",
+        predicate: "status",
+        value,
+        objectEntityId: null,
+        sourceKind: "person",
+        sourceId,
+        sourceVersion: 1,
+        sourceScope: "workspace",
+        sourceCreatedBy: sourceId,
+        statedAt,
+        invalidAt: null,
+        status: "pending",
+        supersedes: null,
+        fingerprint: `fp-${value}`,
+        textHash: `th-${value}`,
+        confirmedBy: null,
+        confirmedAt: null,
+      });
+    const row = (id: string) =>
+      f.sqlite
+        .prepare("SELECT status, invalid_at, confirmed_by FROM brain_claims WHERE id=?")
+        .get(id);
+    const older = await insert("On track", ADA, 10 * DAY_MS);
+    await acceptBrainClaim(f.env, store, f.workspaceId, older, ADA);
+    const newer = await insert("Blocked", BEN, 12 * DAY_MS);
+    expect(await autoAcceptBrainClaim(f.env, store, f.workspaceId, newer, ADA)).toMatchObject({
+      status: "current",
+      confirmed_by: `auto:${ADA}`,
+    });
+    expect(row(older)).toEqual({ status: "history", invalid_at: 12 * DAY_MS, confirmed_by: ADA });
+    const undo = (claimId: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "undo_auto_accept", claimId }, BEN);
+    // A fact a person accepted is not undone this way.
+    expect((await undo(older)).status).toBe(409);
+    expect(await undo(newer)).toEqual({ status: 200, body: { ok: true } });
+    expect(row(newer)).toEqual({ status: "pending", invalid_at: null, confirmed_by: null });
+    expect(row(older)).toEqual({ status: "current", invalid_at: null, confirmed_by: ADA });
+    expect((await undo(newer)).status).toBe(409);
+    expect(
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_corrections WHERE action='undo_auto_accept'").get(),
+    ).toEqual({ n: 1 });
   });
 });
 

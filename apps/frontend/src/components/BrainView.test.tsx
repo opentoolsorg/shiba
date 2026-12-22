@@ -27,7 +27,7 @@ const claim = {
 
 function mockFetch(
   calls: Array<{ url: string; body?: unknown; workspace?: string | null }>,
-  options: { pageFails?: boolean; conflict?: boolean; due?: boolean } = {},
+  options: { pageFails?: boolean; conflict?: boolean; due?: boolean; auto?: boolean } = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -94,6 +94,22 @@ function mockFetch(
             ? "# Ada Lovelace\n\nPerson.\n\n## Current facts\n\n- **Role:** Head of engineering (team.md, 2026-06-01) · due for a check, last checked 2026-06-01\n"
             : "# Ada Lovelace\n\nPerson.\n\n## Current facts\n\n- **Team:** Platform (team.md, 2026-06-01)\n",
         });
+      if (url === "/api/brain/entities/bent_1" && options.auto)
+        return Response.json({
+          entity: { id: "bent_1" },
+          aliases: [],
+          links: [],
+          claims: [
+            {
+              ...claim,
+              predicate: "team",
+              value: "Platform",
+              status: "current",
+              confirmedAt: statedAt,
+              autoAccepted: true,
+            },
+          ],
+        });
       if (url === "/api/brain/corrections") return Response.json({ ok: true });
       return Response.json({ error: "not found" }, { status: 404 });
     }),
@@ -154,6 +170,20 @@ describe("BrainView", () => {
     await waitFor(() =>
       expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
         action: "verify_claim",
+        claimId: "bclm_1",
+      }),
+    );
+  });
+
+  it("says which facts were accepted automatically and sends Undo for one", async () => {
+    const calls: Array<{ url: string; body?: unknown }> = [];
+    mockFetch(calls, { auto: true });
+    render(<BrainView />);
+    expect(await screen.findByText("Accepted automatically from team.md")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === "/api/brain/corrections")?.body).toEqual({
+        action: "undo_auto_accept",
         claimId: "bclm_1",
       }),
     );

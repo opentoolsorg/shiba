@@ -6,6 +6,7 @@
  *
  * `/api/brain/settings` reads and sets the workspace switch. Every other route answers 404 until
  * the workspace's owner or admin turns the brain on, the same as when the deployment flag is off.
+ * `/api/brain/settings/trusted` lists and sets the sources whose facts skip review (`brain-trusted.ts`).
  */
 
 import type { MeetingCaptureStatus } from "@shiba/shared";
@@ -33,6 +34,7 @@ import {
   confirmEditedBrainClaim,
   reconcileBrainGroup,
   stateBrainFact,
+  undoAutoAcceptedBrainClaim,
 } from "./brain-confirm.js";
 import {
   companyBrainEnabled,
@@ -42,6 +44,7 @@ import {
 } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
 import { brainAliasOf } from "./brain-text.js";
+import { canEditBrainSettings, handleBrainTrustedSources } from "./brain-trusted.js";
 import { runBrainWrite } from "./brain-writer.js";
 
 /** Facts a merge checks the actor can read; a record with more cannot be merged from the dashboard. */
@@ -191,6 +194,12 @@ export async function applyCorrection(
           return json({ error: "This fact changed. Reload and try again." }, 409);
         break;
       }
+      case "undo_auto_accept": {
+        if (!(await visibleClaim(correction.claimId)))
+          return json({ error: "Fact not found." }, 404);
+        await undoAutoAcceptedBrainClaim(store, workspaceId, correction.claimId);
+        break;
+      }
       case "state_fact": {
         const claim = await stateBrainFact(env, store, workspaceId, actor, correction.fact);
         await store.recordCorrection(workspaceId, actor, correction.action, correction);
@@ -304,6 +313,13 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
   if (!(await companyBrainOnFor(env, workspaceId)))
     return json({ error: "The company brain is off on this deployment." }, 404);
   const reader = new BrainReader(env, userId, workspaceId);
+
+  if (path === "/api/brain/settings/trusted")
+    return handleBrainTrustedSources(request, env, {
+      userId,
+      workspaceId,
+      canEdit: canEditBrainSettings(org),
+    });
 
   if (path === "/api/brain/corrections") {
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
