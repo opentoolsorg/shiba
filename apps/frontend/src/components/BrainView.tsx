@@ -68,24 +68,109 @@ export const PREDICATE_LABELS: Record<BrainPredicate, string> = {
   note: "Note",
 };
 
+/** A failed brain request. `status` is null when the request did not reach the server. */
+export class BrainRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+  }
+}
+
+export const BRAIN_OFFLINE_TEXT = "Could not reach Shiba. Check your connection, then try again.";
+
+/**
+ * Text a person sees for a failed request. The server's own text names only what this viewer
+ * can read, so it is kept where it says what to do. A server fault never shows its raw text.
+ */
+export function brainErrorText(status: number, serverText?: string): string {
+  if (status === 401) return "Your session has ended. Sign in again.";
+  if (status === 429) return "Too many requests. Wait a moment, then try again.";
+  if (status >= 500 && !(status === 503 && serverText))
+    return "Company brain is not responding right now. Try again in a minute.";
+  if (serverText) return serverText;
+  if (status === 403) return "You do not have access to this.";
+  if (status === 404) return "This is no longer here. Refresh to see the latest.";
+  if (status === 409) return "This changed meanwhile. Refresh and try again.";
+  return `Request failed (${status}).`;
+}
+
 async function brainJson<T>(path: string, workspaceId?: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   // A team workspace is selected explicitly; every route rechecks membership.
   for (const [name, value] of Object.entries(teamWorkspaceHeaders(workspaceId)))
     headers.set(name, value);
   if (init?.body) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...init,
+      headers,
+    });
+  } catch {
+    throw new BrainRequestError(BRAIN_OFFLINE_TEXT, null);
+  }
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok)
-    throw new Error(
-      typeof body.error === "string" ? body.error : `Request failed: ${response.status}`,
+    throw new BrainRequestError(
+      brainErrorText(response.status, typeof body.error === "string" ? body.error : undefined),
+      response.status,
     );
   return body;
+}
+
+function messageOf(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback;
+}
+
+/** Older servers send no due list; a missing list is empty. */
+function openItemsOf(body: Partial<BrainOpenItems>): BrainOpenItems {
+  return {
+    pending: body.pending ?? [],
+    unresolved: body.unresolved ?? [],
+    conflicts: body.conflicts ?? [],
+    dueForCheck: body.dueForCheck ?? [],
+  };
+}
+
+const NO_OPEN_ITEMS: BrainOpenItems = { pending: [], unresolved: [], conflicts: [], dueForCheck: [] };
+
+/**
+ * Where the brain stands for this viewer. The settings route tells the cases apart: 404 means
+ * the deployment has no brain; `enabled: false` means the workspace has not turned it on.
+ */
+type BrainGate =
+  | { kind: "loading" }
+  | { kind: "deployment-off" }
+  | { kind: "workspace-off"; canEdit: boolean }
+  | { kind: "on" }
+  | { kind: "error" };
+
+/** First-run guide: shown while the viewer has no records, nothing to review and nothing to check. */
+function BrainFirstRun(): JSX.Element {
+  return (
+    <section
+      className="flex flex-col gap-2 rounded-xl border border-dashed border-(--border-1) bg-(--card) p-4"
+      aria-label="Get started"
+    >
+      <p className="text-sm font-semibold text-(--fg)">No facts yet</p>
+      <ol className="flex list-decimal flex-col gap-1 pl-4 text-xs text-(--muted-foreground-1)">
+        <li>Add a file or a note to this workspace, or sync a Slack channel.</li>
+        <li>
+          Shiba reads it and lists the facts it finds here. This can take a few minutes. Press
+          Refresh to check.
+        </li>
+        <li>Accept the facts that are right. Shiba uses only accepted facts.</li>
+      </ol>
+      <p className="text-xs text-(--muted-foreground-2)">
+        Files and notes saved before Company brain was on are not read. Edit or upload one again
+        to have it read. You can also add a fact you know below.
+      </p>
+    </section>
+  );
 }
 
 function day(ms: number): string {
@@ -429,13 +514,9 @@ function AddFactForm({ onSaved, workspaceId }: { onSaved: () => void; workspaceI
 }
 
 export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.Element {
+  const [gate, setGate] = useState<BrainGate>({ kind: "loading" });
   const [entities, setEntities] = useState<BrainEntity[]>([]);
-  const [open, setOpen] = useState<BrainOpenItems>({
-    pending: [],
-    unresolved: [],
-    conflicts: [],
-    dueForCheck: [],
-  });
+  const [open, setOpen] = useState<BrainOpenItems>(NO_OPEN_ITEMS);
   const [selected, setSelected] = useState<string | null>(null);
   const [page, setPage] = useState<string | null>(null);
   /** Live facts of the selected record that a trusted source accepted without review. */
@@ -449,20 +530,61 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // A failed read keeps what is already shown; only a first read becomes a full-page error.
+    const fail = (cause: unknown) => {
+      setError(messageOf(cause, "Company brain did not load."));
+      setGate((current) => (current.kind === "on" ? current : { kind: "error" }));
+    };
     try {
-      const [list, items] = await Promise.all([
-        brainJson<{ entities: BrainEntity[] }>("/api/brain/entities", workspaceId),
-        brainJson<BrainOpenItems>("/api/brain/open-items", workspaceId),
+      // The data reads answer 404 while the brain is off; the settings read says why.
+      const [settings, list, items] = await Promise.allSettled([
+        brainJson<{ enabled?: unknown; canEdit?: unknown }>("/api/brain/settings", workspaceId),
+        brainJson<{ entities?: BrainEntity[] }>("/api/brain/entities", workspaceId),
+        brainJson<Partial<BrainOpenItems>>("/api/brain/open-items", workspaceId),
       ]);
-      setEntities(list.entities);
-      setOpen(items);
-      setSelected((current) => current ?? list.entities[0]?.id ?? null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The company brain is unavailable.");
+      if (settings.status === "rejected") {
+        if (settings.reason instanceof BrainRequestError && settings.reason.status === 404)
+          setGate({ kind: "deployment-off" });
+        else fail(settings.reason);
+        return;
+      }
+      if (typeof settings.value.enabled !== "boolean") {
+        fail(new Error("Company brain settings could not be read. Try again."));
+        return;
+      }
+      if (!settings.value.enabled) {
+        // Nothing from an earlier read stays on screen once the brain is off.
+        setEntities([]);
+        setOpen(NO_OPEN_ITEMS);
+        setSelected(null);
+        setGate({ kind: "workspace-off", canEdit: settings.value.canEdit === true });
+        return;
+      }
+      if (list.status === "rejected" || items.status === "rejected") {
+        fail(list.status === "rejected" ? list.reason : (items as PromiseRejectedResult).reason);
+        return;
+      }
+      const loaded = list.value.entities ?? [];
+      setEntities(loaded);
+      setOpen(openItemsOf(items.value));
+      setSelected((current) => current ?? loaded[0]?.id ?? null);
+      setGate({ kind: "on" });
     } finally {
       setLoading(false);
     }
   }, [workspaceId]);
+
+  const turnOn = useCallback(() => {
+    setBusy(true);
+    setError(null);
+    brainJson("/api/brain/settings", workspaceId, {
+      method: "PUT",
+      body: JSON.stringify({ enabled: true }),
+    })
+      .then(load)
+      .catch((cause: unknown) => setError(messageOf(cause, "Company brain did not turn on.")))
+      .finally(() => setBusy(false));
+  }, [load, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -502,7 +624,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
       .catch((cause: unknown) => {
         if (cancelled) return;
         setPage(null);
-        setPageError(cause instanceof Error ? cause.message : "This record did not load.");
+        setPageError(messageOf(cause, "This record did not load."));
       });
     return () => {
       cancelled = true;
@@ -518,9 +640,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
         body: JSON.stringify(body),
       })
         .then(load)
-        .catch((cause: unknown) =>
-          setError(cause instanceof Error ? cause.message : "That change did not save."),
-        )
+        .catch((cause: unknown) => setError(messageOf(cause, "That change did not save.")))
         .finally(() => setBusy(false));
     },
     [load, workspaceId],
@@ -536,10 +656,62 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
   }, [entities]);
 
   const reviewCount = open.pending.length + open.unresolved.length + open.conflicts.length;
+  const firstRun = !entities.length && !reviewCount && !open.dueForCheck.length;
 
-  if (error && !entities.length && !reviewCount && !open.dueForCheck.length) {
-    return <EmptyState icon={Network} title="Company brain is not available" description={error} />;
-  }
+  if (gate.kind === "loading")
+    return (
+      <div role="status" aria-busy="true" className="flex">
+        <EmptyState icon={Network} title="Loading Company brain…" />
+      </div>
+    );
+  if (gate.kind === "deployment-off")
+    return (
+      <EmptyState
+        icon={Network}
+        title="Company brain is not available"
+        description="This Shiba install does not have Company brain. Ask the person who runs it to turn it on."
+      />
+    );
+  if (gate.kind === "error")
+    return (
+      <EmptyState
+        icon={Network}
+        title="Company brain did not load"
+        description={error ?? undefined}
+        action={
+          <button type="button" className={BUTTON} onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Try again
+          </button>
+        }
+      />
+    );
+  if (gate.kind === "workspace-off")
+    return (
+      <div className="flex flex-col items-center" data-testid="brain-off">
+        <EmptyState
+          icon={Network}
+          title="Company brain is off for this workspace"
+          description={
+            gate.canEdit
+              ? "Turn it on to let Shiba learn facts from this workspace's files, notes and synced chats. People review every fact before it is used. You can turn it off in Settings → Workspace."
+              : "Ask a workspace owner or admin to turn it on in Settings → Workspace."
+          }
+          action={
+            gate.canEdit ? (
+              <button type="button" className={PRIMARY} onClick={turnOn} disabled={busy}>
+                {busy ? "Turning on…" : "Turn on Company brain"}
+              </button>
+            ) : undefined
+          }
+        />
+        {error ? (
+          <p role="alert" className="text-xs text-rose-600">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
 
   return (
     <div
@@ -577,7 +749,7 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
           ))
         ) : (
           <p className="text-xs text-(--muted-foreground-2)">
-            {loading ? "Loading…" : "No accepted facts yet."}
+            {loading ? "Loading…" : "No records yet. Accepting a fact adds its record here."}
           </p>
         )}
       </aside>
@@ -588,47 +760,51 @@ export function BrainView({ workspaceId }: { workspaceId?: string } = {}): JSX.E
             {error}
           </p>
         ) : null}
-        <section className="flex flex-col gap-2" aria-label="Review queue">
-          <p className="text-xs font-semibold text-(--fg)">Needs your review ({reviewCount})</p>
-          {reviewCount ? (
-            <ul className="flex flex-col gap-2">
-              {open.unresolved.map((claim) => (
-                <ReviewItem
-                  key={claim.id}
-                  claim={claim}
-                  subject={`${claim.subject} (which one?)`}
-                  candidates={claim.candidates}
-                  busy={busy}
-                  onAction={act}
-                />
-              ))}
-              {open.conflicts.map((claim) => (
-                <ReviewItem
-                  key={claim.id}
-                  claim={claim}
-                  subject={`${claim.entityName} (sources disagree)`}
-                  conflict
-                  busy={busy}
-                  onAction={act}
-                />
-              ))}
-              {open.pending.map((claim) => (
-                <ReviewItem
-                  key={claim.id}
-                  claim={claim}
-                  subject={claim.subject}
-                  busy={busy}
-                  onAction={act}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-(--muted-foreground-2)">
-              Nothing waiting. New facts from files, notes, meetings and synced channels show here
-              first.
-            </p>
-          )}
-        </section>
+        {firstRun ? (
+          <BrainFirstRun />
+        ) : (
+          <section className="flex flex-col gap-2" aria-label="Review queue">
+            <p className="text-xs font-semibold text-(--fg)">Needs your review ({reviewCount})</p>
+            {reviewCount ? (
+              <ul className="flex flex-col gap-2">
+                {open.unresolved.map((claim) => (
+                  <ReviewItem
+                    key={claim.id}
+                    claim={claim}
+                    subject={`${claim.subject} (which one?)`}
+                    candidates={claim.candidates}
+                    busy={busy}
+                    onAction={act}
+                  />
+                ))}
+                {open.conflicts.map((claim) => (
+                  <ReviewItem
+                    key={claim.id}
+                    claim={claim}
+                    subject={`${claim.entityName} (sources disagree)`}
+                    conflict
+                    busy={busy}
+                    onAction={act}
+                  />
+                ))}
+                {open.pending.map((claim) => (
+                  <ReviewItem
+                    key={claim.id}
+                    claim={claim}
+                    subject={claim.subject}
+                    busy={busy}
+                    onAction={act}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-(--muted-foreground-2)">
+                Nothing waiting. New facts from files, notes, meetings and synced channels show here
+                first.
+              </p>
+            )}
+          </section>
+        )}
         {open.dueForCheck.length ? (
           <section className="flex flex-col gap-2" aria-label="Due for a check">
             <p className="text-xs font-semibold text-(--fg)">

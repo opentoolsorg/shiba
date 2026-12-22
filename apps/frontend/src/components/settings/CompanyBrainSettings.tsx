@@ -9,6 +9,7 @@ const TRUSTED_ENDPOINT = "/api/brain/settings/trusted";
 const KIND_LABELS = { room: "Chat", file: "File", note: "Note" } as const;
 const sourceKey = (source: { kind: string; id: string }) => `${source.kind}:${source.id}`;
 const hintClass = "text-[12px] text-(--muted-foreground-2)";
+const OFFLINE_TEXT = "Could not reach Shiba. Check your connection, then try again.";
 
 export interface CompanyBrainSettingsResponse {
   enabled: boolean;
@@ -23,13 +24,21 @@ async function readBrainSettings(workspaceId: string | undefined, signal: AbortS
     return { enabled: body.enabled, canEdit: body.canEdit };
   } catch (error) {
     if (error instanceof SettingsReadError && error.status === 404) return null;
+    // 503 here is a passing read failure, and a thrown fetch means no connection: both get a
+    // Retry button (status 0), not the "unavailable" state that has none.
+    if (error instanceof SettingsReadError && error.status === 503) throw new SettingsReadError("The setting could not be read right now.", 0);
+    if (error instanceof TypeError) throw new SettingsReadError(OFFLINE_TEXT, 0);
     throw error;
   }
 }
 
 async function errorText(response: Response): Promise<string> {
   const body = (await response.json().catch(() => ({}))) as { error?: unknown };
-  return typeof body.error === "string" ? body.error : `Request failed (${response.status}).`;
+  if (typeof body.error === "string") return body.error;
+  if (response.status === 401) return "Your session has ended. Sign in again.";
+  if (response.status === 403) return "Only workspace owners and admins can change this.";
+  if (response.status >= 500) return "Saving failed. Try again in a minute.";
+  return `Request failed (${response.status}).`;
 }
 
 /** Sources whose facts skip review. Owners and admins add and remove them; members only read. */
@@ -131,9 +140,15 @@ function CompanyBrainForm({ workspaceId, initial }: { workspaceId?: string; init
       if (!response.ok) throw new Error(await errorText(response));
       const saved = (await response.json()) as CompanyBrainSettingsResponse;
       setEnabled(saved.enabled);
-      setNotice({ tone: "ok", text: saved.enabled ? "Company brain is on for this workspace." : "Company brain is off for this workspace." });
+      setNotice({
+        tone: "ok",
+        text: saved.enabled
+          ? "Company brain is on for this workspace. Review the facts it finds in Memory → Company brain."
+          : "Company brain is off for this workspace.",
+      });
     } catch (error) {
-      setNotice({ tone: "err", text: error instanceof Error ? error.message : "Saving failed." });
+      // fetch throws a TypeError when the request never reaches the server.
+      setNotice({ tone: "err", text: error instanceof TypeError ? OFFLINE_TEXT : error instanceof Error ? error.message : "Saving failed." });
     } finally { setBusy(false); }
   }
 
@@ -147,6 +162,7 @@ function CompanyBrainForm({ workspaceId, initial }: { workspaceId?: string; init
         </label>
         <p id={hintId} className={hintClass}>
           People review every fact before it is used, unless it comes from a trusted source. It is off until a workspace owner or admin turns it on.
+          It reads files and notes saved after it is on, and synced chats from their start.
           {initial.canEdit ? "" : " Only workspace owners and admins can change this."}
         </p>
         {enabled ? <TrustedSources workspaceId={workspaceId} /> : null}

@@ -33,7 +33,7 @@ describe("CompanyBrainSettings", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<CompanyBrainSettings workspaceId={WS} />);
     fireEvent.click(await screen.findByRole("checkbox", { name: SWITCH }));
-    await screen.findByText("Company brain is on for this workspace.");
+    await screen.findByText(/Company brain is on for this workspace. Review the facts it finds in Memory/);
     const [path, init] = fetcher.mock.calls[1] as [string, RequestInit];
     expect(path).toBe("/api/brain/settings");
     expect(init).toMatchObject({ method: "PUT", headers: { "Content-Type": "application/json", "X-Shiba-Workspace": WS } });
@@ -64,5 +64,27 @@ describe("CompanyBrainSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("No trusted sources. Every fact waits for review.")).toBeTruthy();
     expect(JSON.parse(String(calls.at(-1)?.init?.body))).toEqual({ kind: "room", id: "room_1", trusted: false });
+  });
+
+  it("offers Retry when the setting cannot be read right now", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: "The setting could not be read. Try again." }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ enabled: false, canEdit: true }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<CompanyBrainSettings workspaceId={WS} />);
+    expect(await screen.findByText(/The setting could not be read right now/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("checkbox", { name: SWITCH })).toBeTruthy();
+  });
+
+  it("says plainly when a save cannot reach Shiba", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ enabled: false, canEdit: true }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetcher);
+    render(<CompanyBrainSettings workspaceId={WS} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: SWITCH }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not reach Shiba. Check your connection, then try again.");
+    expect((screen.getByRole("checkbox", { name: SWITCH }) as HTMLInputElement).checked).toBe(false);
   });
 });
