@@ -37,7 +37,7 @@ Shiba marks a step as done when the work exists. A member sees a shorter list: c
 
 Owners and admins can invite people. An owner can invite any role. An admin can invite members only.
 
-1. Open **Settings → Team**, then select **Invitations**.
+1. Open **Settings → Members**, then select **Invitations**.
 2. Enter the person's email address and choose a role.
 3. Select **Invite**.
 4. Read the message. If Shiba sent the email, you are done. If not, copy the link and send it yourself.
@@ -63,7 +63,7 @@ Members can chat with every employee by default, but they cannot edit one. An ow
 
 ## Chat with an employee
 
-1. An owner or admin opens **Settings → Team → General**.
+1. An owner or admin opens **Settings → AI and spending**.
 2. Under **AI for this workspace**, they save a key from the company's AI provider.
 3. Any member opens an employee and chooses **Chat**.
 

@@ -53,7 +53,7 @@ export const APP_NAV_ITEMS: AppNavItem[] = [
   { id: "files", label: "Files", description: "Files, notes, projects, and outputs" },
   { id: "integrations", label: "Apps", description: "Connected apps and apps to add" },
   { id: "automations", label: "Automations", description: "Automations & Triggers" },
-  { id: "settings", label: "Settings", description: "Members, providers, and operator settings" },
+  { id: "settings", label: "Settings", description: "Members, AI and spending, your account and more" },
 ];
 
 /** Canonical flat destinations: one per area. */
@@ -116,7 +116,8 @@ interface AppAreaDefinition {
 // Still routable (old links, a task's diff tab), but Shiba is AI employees, not a coding-agent
 // console, so coding-run pull requests are not a navigation destination.
 // Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "marketplace", "agents", "spaces", "inbox"]);
+// Settings lists its own pages beside itself, so the menu shows only the heading.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
 // Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
 // The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [

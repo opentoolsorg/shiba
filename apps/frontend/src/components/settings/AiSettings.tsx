@@ -1,0 +1,55 @@
+import type { JSX, ReactNode } from "react";
+import { SettingsSectionBody } from "../settings-sections";
+import { UsageBreakdownCard } from "../UsageBreakdownCard";
+import { WorkspaceAiPanel } from "../WorkspaceAiPanel";
+import { WorkspaceBillingCard } from "../WorkspaceBillingCard";
+import { ReadBoundary, SettingsPageFrame, settingsActionClass } from "./SettingsPageChrome";
+import { useSettingsRead } from "./settings-read";
+import { readWorkspaceDetail } from "./WorkspaceSettings";
+
+function More({ children }: { children: ReactNode }): JSX.Element {
+  return <div className="flex flex-wrap gap-2">{children}</div>;
+}
+
+function TeamAi({ workspaceId, onSelectSection, onChatWithEmployee }: { workspaceId: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void }): JSX.Element {
+  const { state, reload } = useSettingsRead((signal) => readWorkspaceDetail(workspaceId, signal), workspaceId);
+  return (
+    <ReadBoundary state={state} onRetry={reload} what="AI and spending">
+      {(workspace) => {
+        const canManage = workspace.membership.role !== "member";
+        return (
+          <>
+            <WorkspaceAiPanel
+              workspaceId={workspaceId}
+              canManage={canManage}
+              managers={workspace.members.filter((member) => member.role !== "member").map((member) => member.userId).slice(0, 3)}
+              onChatWithEmployee={onChatWithEmployee}
+            />
+            <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={canManage} />
+            <UsageBreakdownCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} />
+            <More><button type="button" className={settingsActionClass} onClick={() => onSelectSection("billing")}>Balance and top-up history<span aria-hidden="true">→</span></button></More>
+          </>
+        );
+      }}
+    </ReadBoundary>
+  );
+}
+
+/** Which AI pays for the work, and what it costs. A team has its own key; a person has their own providers. */
+export function AiSettings({ workspaceId, onSelectSection, onChatWithEmployee }: { workspaceId?: string; onSelectSection: (section: string) => void; onChatWithEmployee?: () => void }): JSX.Element {
+  return (
+    <SettingsPageFrame title="AI and spending" description={workspaceId ? "The AI key of this team, its credits, and where the money goes." : "Your AI accounts, your credits, and where the money goes."}>
+      {workspaceId ? <TeamAi key={workspaceId} workspaceId={workspaceId} onSelectSection={onSelectSection} onChatWithEmployee={onChatWithEmployee} /> : (
+        <>
+          <SettingsSectionBody section="providers" />
+          <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} />
+          <UsageBreakdownCard sessionId="" sessionApiAvailable={false} />
+          <More>
+            <button type="button" className={settingsActionClass} onClick={() => onSelectSection("usage")}>Usage by day<span aria-hidden="true">→</span></button>
+            <button type="button" className={settingsActionClass} onClick={() => onSelectSection("billing")}>Balance and top-up history<span aria-hidden="true">→</span></button>
+          </More>
+        </>
+      )}
+    </SettingsPageFrame>
+  );
+}

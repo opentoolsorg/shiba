@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import type { WorkspaceNotificationPrefs } from "@shiba/shared";
+import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import type { AppNavView } from "../AppNavRail";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
@@ -12,18 +13,24 @@ const PREFS: Array<{ key: keyof WorkspaceNotificationPrefs; label: string; blurb
 ];
 
 /** Preference toggles plus the reminder that muting an alert never approves work. */
-export function NotificationPrefsSection({ onNavigate }: { onNavigate?: (view: AppNavView) => void }): JSX.Element {
+export function NotificationPrefsSection({ workspaceId, pushAvailable = true, onNavigate }: {
+  /** Choices are kept per workspace, so a team has its own. */
+  workspaceId?: string;
+  /** False for an invited account: the server refuses its browser push calls. */
+  pushAvailable?: boolean;
+  onNavigate?: (view: AppNavView) => void;
+}): JSX.Element {
   return (
     <>
-      <WebPushCard />
-      <NotificationPrefsCard />
+      {pushAvailable ? <WebPushCard /> : null}
+      <NotificationPrefsCard key={workspaceId ?? "personal"} workspaceId={workspaceId} />
       <section role="note" aria-label="Preferences do not grant approval" className="border border-[color-mix(in_oklch,var(--warning)_30%,transparent)] bg-(--warning-subtle) px-4 py-3 text-xs leading-relaxed text-(--fg)">
         <p className="font-medium">Preferences do not grant approval</p>
         <p className="mt-1">Muting a notification does not approve a run or publish a pull request. Decisions remain in the approval queue.</p>
         {onNavigate ? (
           <div className="mt-1 flex flex-wrap gap-x-4">
             <button type="button" onClick={() => onNavigate("collaboration")} className="min-h-11 font-semibold text-(--text-link)">Open notification inbox →</button>
-            <button type="button" onClick={() => onNavigate("approvals")} className="min-h-11 font-semibold text-(--text-link)">Review approvals →</button>
+            <button type="button" onClick={() => onNavigate(workspaceId ? "operations" : "approvals")} className="min-h-11 font-semibold text-(--text-link)">Open Needs you →</button>
           </div>
         ) : null}
       </section>
@@ -31,7 +38,7 @@ export function NotificationPrefsSection({ onNavigate }: { onNavigate?: (view: A
   );
 }
 
-function NotificationPrefsCard(): JSX.Element {
+function NotificationPrefsCard({ workspaceId }: { workspaceId?: string }): JSX.Element {
   const [prefs, setPrefs] = useState<WorkspaceNotificationPrefs | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -39,14 +46,14 @@ function NotificationPrefsCard(): JSX.Element {
 
   const reload = useCallback(() => {
     setError(null);
-    void fetch("/api/workspace-notifications/prefs", { credentials: "same-origin", cache: "no-store" })
+    void fetch("/api/workspace-notifications/prefs", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId) })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Prefs unavailable (${response.status}).`);
         const body = (await response.json()) as { prefs?: WorkspaceNotificationPrefs };
         setPrefs(body.prefs ?? { mentions: true, threadReplies: true, agentApprovals: true });
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     reload();
@@ -61,7 +68,7 @@ function NotificationPrefsCard(): JSX.Element {
       const response = await fetch("/api/workspace-notifications/prefs", {
         method: "PUT",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) },
         body: JSON.stringify({ [key]: next[key] }),
       });
       if (!response.ok) {

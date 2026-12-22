@@ -54,9 +54,9 @@ function TeamMembers({ workspaceId, actorId, onOpenTeam }: { workspaceId: string
                 )}
               </SettingsCard>
             )}
-            <SettingsNote>Membership is a human grant. It does not give any employee, app or machine access. Invitations and role changes are made in Team.</SettingsNote>
+            <SettingsNote>Membership is a human grant. It does not give any employee, app or machine access. Invitations and role changes are made in Members.</SettingsNote>
             <div>
-              <button type="button" className={settingsActionClass} onClick={onOpenTeam}>Manage in Team<span aria-hidden="true">→</span></button>
+              <button type="button" className={settingsActionClass} onClick={onOpenTeam}>Manage members<span aria-hidden="true">→</span></button>
             </div>
           </>
         );

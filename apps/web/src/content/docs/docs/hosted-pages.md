@@ -71,7 +71,7 @@ In your personal scope, you approve your own request. Your account must be in `D
 
 To stop sharing, select **Unpublish**. The link stops at once. If you publish again, the page gets a new link.
 
-A team workspace also has a rule that allows or stops all public page links. The rule allows them by default. The app cannot show it yet, because **Settings → Sharing** does not open in a team workspace. To stop one page now, use **Unpublish**.
+A team workspace also has a rule that allows or stops all public page links. The rule allows them by default. An owner or admin can change it: open **Settings**, turn on **Advanced** and choose **Sharing**. To stop one page, use **Unpublish**.
 
 ## Set up hosted pages
 

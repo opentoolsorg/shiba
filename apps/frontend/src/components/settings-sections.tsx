@@ -28,6 +28,7 @@ import { SlackImportSection } from "./settings/SlackImportSection";
 import { SlackSyncSection } from "./settings/SlackSyncSection";
 import { TeamsSyncSection } from "./settings/TeamsSyncSection";
 import { SlackInstallationsPanel } from "./SlackInstallationsPanel";
+import { TeamsConnectionPanel } from "./TeamsConnectionPanel";
 import { ProvidersView } from "./ProvidersView";
 import { ConnectedApps } from "./settings/ConnectedApps";
 import { WorkspaceFactsSettings } from "./settings/WorkspaceFacts";
@@ -539,8 +540,10 @@ function SlackSection({
   status,
   onNavigate,
   onSelectSection,
+  onOpenChannels,
 }: {
   status: SetupStatus;
+  onOpenChannels?: () => void;
   onNavigate?: (view: AppNavView) => void;
   onSelectSection?: (section: string) => void;
 }): JSX.Element {
@@ -564,7 +567,7 @@ function SlackSection({
         <ViewLink view="collaboration" label="Open rooms" onNavigate={onNavigate} />
         <ViewLink view="approvals" label="Review approvals" onNavigate={onNavigate} />
         <ViewLink view="inbox" label="Open Mailbox" onNavigate={onNavigate} />
-        <ViewLink view="integrations" label="Review Slack installations in Integrations" onNavigate={onNavigate} />
+        {onOpenChannels ? <SectionLink label="Set up Teams, Discord and other channels" onClick={onOpenChannels} /> : null}
         {onSelectSection ? <SectionLink label="Import a Slack channel" onClick={() => onSelectSection("slack-import")} /> : null}
       </LinkRow>
     </>
@@ -899,14 +902,23 @@ function SandboxOrgSettingsSection({
   );
 }
 
+/** What Slack answered when a member linked their own account. */
+function SlackMemberReturn(): JSX.Element | null {
+  const [result] = useState(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("slackSyncMember"));
+  if (result !== "connected" && result !== "cancelled") return null;
+  return <p role="status" className="text-xs text-(--fg)">{result === "connected" ? "Your Slack account is linked. Your room replies now go out as you." : "Slack sign-in was cancelled. Nothing changed."}</p>;
+}
+
 type LiveSettingsSection = "automations" | "mailbox" | "environments" | "slack";
 
 function LiveSettingsSectionBody({
   section,
   onNavigate,
   onSelectSection,
+  onOpenChannels,
 }: {
   section: LiveSettingsSection;
+  onOpenChannels?: () => void;
   onNavigate?: (view: AppNavView) => void;
   onSelectSection?: (section: string) => void;
 }): JSX.Element {
@@ -917,7 +929,7 @@ function LiveSettingsSectionBody({
       <LoadErrorState message={setup.state.message} onRetry={setup.reload} />
     ) : status ? (
       section === "slack" ? (
-        <SlackSection status={status} onNavigate={onNavigate} onSelectSection={onSelectSection} />
+        <SlackSection status={status} onNavigate={onNavigate} onSelectSection={onSelectSection} onOpenChannels={onOpenChannels} />
       ) : section === "automations" ? (
         <Card>
           <AutomationsRows status={status} />
@@ -962,7 +974,7 @@ function LiveSettingsSectionBody({
   }
   return (
     <SectionShell
-      title={section === "slack" ? "Slack" : "Environments"}
+      title={section === "slack" ? "Slack and Teams" : "Environments"}
       description={section === "slack" ? "Configure the Slack app on your deployment, then install it in your workspace." : "Configuration the deployment itself proves — every row is a boolean from GET /api/setup/status."}
     >
       {content}
@@ -1021,6 +1033,9 @@ export function SettingsSectionBody({
   slackWorkspaceId,
   slackActorId,
   slackSyncWorkspaceId,
+  nativeSession = false,
+  invited = false,
+  onOpenChannels,
 }: {
   section: SettingsSectionId;
   onSelectSection?: (section: string) => void;
@@ -1029,6 +1044,10 @@ export function SettingsSectionBody({
   slackWorkspaceId?: string;
   slackActorId?: string;
   slackSyncWorkspaceId?: string;
+  nativeSession?: boolean;
+  /** An invited account: the server refuses its deployment calls, so nothing here offers them. */
+  invited?: boolean;
+  onOpenChannels?: () => void;
 }): JSX.Element {
   const hostname = typeof window !== "undefined" ? window.location.hostname : "";
 
@@ -1085,13 +1104,18 @@ export function SettingsSectionBody({
     );
   }
 
-  if (section === "slack-import") {
+  // A team has one page for its chat channels. The personal Slack page below shows the deployment's own app.
+  if (section === "slack-import" || (section === "slack" && slackSyncWorkspaceId)) {
     return (
-      <SectionShell title="Chat sync & import" description="Link Slack or Teams channels bidirectionally, or import selected Slack channel history into a room. Thread replies stay on the same thread root.">
+      <SectionShell title="Slack and Teams" description="Link Slack or Teams channels to a room, or copy the history of a Slack channel into one. Thread replies stay in the same thread.">
+        <SlackMemberReturn />
+        {slackSyncWorkspaceId && !slackWorkspaceId ? <p className="text-xs text-(--muted-foreground-1)">A team owner connects Slack and Microsoft Teams.</p> : null}
         {slackWorkspaceId && slackActorId ? <SlackInstallationsPanel workspaceId={slackWorkspaceId} actorId={slackActorId} /> : null}
         {slackSyncWorkspaceId ? <SlackSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
+        {slackWorkspaceId && nativeSession ? <TeamsConnectionPanel workspaceId={slackWorkspaceId} /> : null}
         {slackSyncWorkspaceId ? <TeamsSyncSection workspaceId={slackSyncWorkspaceId} /> : null}
-        <SlackImportSection />
+        {invited ? null : <SlackImportSection workspaceId={slackSyncWorkspaceId} />}
+        {onOpenChannels ? <SectionLink label="Other chat channels" onClick={onOpenChannels} /> : null}
       </SectionShell>
     );
   }
@@ -1099,14 +1123,14 @@ export function SettingsSectionBody({
   if (section === "notifications") {
     return (
       <SectionShell title="Notifications" description="In-app alerts for mentions, thread replies, and approvals, plus scheduled check-ins.">
-        <NotificationPrefsSection onNavigate={onNavigate} />
+        <NotificationPrefsSection workspaceId={slackSyncWorkspaceId} pushAvailable={!invited} onNavigate={onNavigate} />
         <CheckinsSection workspaceId={slackSyncWorkspaceId} />
       </SectionShell>
     );
   }
 
   if (section === "automations" || section === "mailbox" || section === "environments" || section === "slack") {
-    return <LiveSettingsSectionBody section={section} onNavigate={onNavigate} onSelectSection={onSelectSection} />;
+    return <LiveSettingsSectionBody section={section} onNavigate={onNavigate} onSelectSection={onSelectSection} onOpenChannels={onOpenChannels} />;
   }
 
   if (section === "providers") return (

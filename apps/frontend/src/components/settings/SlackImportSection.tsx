@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type JSX } from "react";
 import type { SlackImportJob } from "@shiba/shared";
+import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { LoadErrorState } from "../LoadErrorState";
 import { Card } from "../settings-ui";
 
@@ -8,7 +9,7 @@ interface RoomOption {
   title: string;
 }
 
-export function SlackImportSection(): JSX.Element {
+export function SlackImportSection({ workspaceId }: { workspaceId?: string }): JSX.Element {
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [roomId, setRoomId] = useState("");
   const [slackTeamId, setSlackTeamId] = useState("");
@@ -18,7 +19,7 @@ export function SlackImportSection(): JSX.Element {
   const [busy, setBusy] = useState(false);
 
   const reloadRooms = useCallback(() => {
-    void fetch("/api/collaboration/rooms", { credentials: "same-origin", cache: "no-store" })
+    void fetch("/api/collaboration/rooms", { credentials: "same-origin", cache: "no-store", headers: teamWorkspaceHeaders(workspaceId) })
       .then(async (response) => {
         if (!response.ok) return;
         const body = (await response.json()) as { rooms?: RoomOption[] };
@@ -26,7 +27,7 @@ export function SlackImportSection(): JSX.Element {
         if (!roomId && body.rooms?.[0]?.roomId) setRoomId(body.rooms[0].roomId);
       })
       .catch(() => {});
-  }, [roomId]);
+  }, [roomId, workspaceId]);
 
   useEffect(() => {
     reloadRooms();
@@ -37,6 +38,7 @@ export function SlackImportSection(): JSX.Element {
       void fetch(`/api/slack-import/${encodeURIComponent(jobId)}`, {
         credentials: "same-origin",
         cache: "no-store",
+        headers: teamWorkspaceHeaders(workspaceId),
       })
         .then(async (response) => {
           if (!response.ok) return;
@@ -45,7 +47,7 @@ export function SlackImportSection(): JSX.Element {
         })
         .catch(() => {});
     },
-    [],
+    [workspaceId],
   );
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function SlackImportSection(): JSX.Element {
       const response = await fetch("/api/slack-import", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) },
         body: JSON.stringify({
           roomId: roomId.trim(),
           slackTeamId: slackTeamId.trim(),
@@ -90,6 +92,7 @@ export function SlackImportSection(): JSX.Element {
       const response = await fetch(`/api/slack-import/${encodeURIComponent(job.jobId)}/cancel`, {
         method: "POST",
         credentials: "same-origin",
+        headers: teamWorkspaceHeaders(workspaceId),
       });
       const body = (await response.json().catch(() => ({}))) as { job?: SlackImportJob; error?: string };
       if (!response.ok) throw new Error(body.error ?? `Cancel failed (${response.status}).`);

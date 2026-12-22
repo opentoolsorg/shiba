@@ -167,7 +167,7 @@ button for this card yet.
 
 ## Company AI key (team workspaces)
 
-A team workspace connects its own provider key in **Settings → Team → General →
+A team workspace connects its own provider key in **Settings → AI and spending →
 AI for this workspace**. The company pays its provider directly. Messages to
 AI employees go to that provider.
 

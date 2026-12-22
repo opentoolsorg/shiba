@@ -43,6 +43,8 @@ export interface TeamWorkspaceViewProps {
   onOpenToolPolicy?: () => void;
   /** Opens a private chat with an employee. Absent while the workspace has none. */
   onChatWithEmployee?: () => void;
+  /** Settings has its own pages for the name, the AI key and billing, so there this shows only the people. */
+  membersOnly?: boolean;
 }
 
 export type TeamWorkspaceTab = "people" | "invitations" | "roles" | "settings";
@@ -126,6 +128,7 @@ function TeamWorkspaceSurface({
   onOpenAgents,
   onOpenToolPolicy,
   onChatWithEmployee,
+  membersOnly = false,
   isCurrent,
 }: TeamWorkspaceViewProps & { isCurrent: () => boolean }): JSX.Element {
   const [workspace, setWorkspace] = useState<TeamWorkspaceDetail | null>(null);
@@ -139,6 +142,7 @@ function TeamWorkspaceSurface({
   const [activeTab, setActiveTab] = useState<TeamWorkspaceTab>(() => {
     if (typeof window === "undefined") return "people";
     const requested = new URLSearchParams(window.location.search).get("teamTab");
+    if (membersOnly && requested === "settings") return "people";
     return requested === "people" || requested === "invitations" || requested === "roles" || requested === "settings" ? requested : "people";
   });
   const [createdLink, setCreatedLink] = useState<{
@@ -571,7 +575,7 @@ function TeamWorkspaceSurface({
                 { id: "people", label: "People", count: workspace.members.length },
                 ...(manager ? [{ id: "invitations", label: "Invitations", count: pendingInvitations }] : []),
                 { id: "roles", label: "Roles & permissions" },
-                { id: "settings", label: "General" },
+                ...(membersOnly ? [] : [{ id: "settings", label: "General" }]),
               ] as const
             ).map((tab) => (
               <button
@@ -719,7 +723,7 @@ function TeamWorkspaceSurface({
           </div>
         ) : (
           <>
-            <section aria-label="Team coworker launchpad" className="rounded-xl border border-(--border-1) bg-(--card) p-4 text-(--fg) shadow-plate">
+            {membersOnly ? null : <section aria-label="Team coworker launchpad" className="rounded-xl border border-(--border-1) bg-(--card) p-4 text-(--fg) shadow-plate">
               <h3 className="text-sm font-semibold">Workspace quick actions</h3>
               <p className="mt-1 text-xs text-(--ink-2)">
                 Bring people, shared context, and Slack together. Your personal chats and credentials stay separate.
@@ -743,9 +747,9 @@ function TeamWorkspaceSurface({
                 </li>
               </ol>
               {onOpenAgents && <button type="button" className="mt-4 min-h-11 border border-(--line) px-3 text-xs focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--navy)" onClick={onOpenAgents}>Set up the team’s employees</button>}
-            </section>
+            </section>}
             {/* General Settings Tab (Workspace name & info) */}
-            <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>
+            {membersOnly ? null : <div className={`${PANEL} ${activeTab === "settings" ? "block" : "hidden"}`}>
               <div className="flex flex-wrap justify-between gap-2 border-b border-(--border-1) pb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-(--fg)">Workspace details</h3>
@@ -788,7 +792,7 @@ function TeamWorkspaceSurface({
                   remain separate.
                 </p>
               )}
-            </div>
+            </div>}
             {activeTab === "settings" && workspaceId ? (
               <>
                 <WorkspaceAiPanel
