@@ -147,6 +147,12 @@ describe("needs-you suggestion routes", () => {
 });
 
 describe("needs-you employee questions", () => {
+  /** The run of `user-a` that asks the questions. */
+  const asking = (status: string) => runsByOwner.set("user-a@example.test", [
+    { runId: "run-a", orgId: "self-hosted", createdAt: Date.now() - 1000, status, task: "Fix the build" },
+    { runId: "run-a-team", orgId: `team:${TEAM}`, createdAt: 2 },
+  ]);
+  beforeEach(() => { asking("running"); });
   const seeded = () => environment((db) => {
     const ask = db.prepare(`INSERT INTO ui_block_questions (tenant_id, owner_id, run_id, block_id, block_json, fallback_text, status, created_at)
       VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`);
@@ -170,5 +176,16 @@ describe("needs-you employee questions", () => {
     const other = await needsYou("user-b@example.test", undefined, env);
     expect(other.questions.map((question) => question.askId)).toEqual(["b-ask"]);
     expect(JSON.stringify(other)).not.toContain("headline");
+  });
+
+  it.each(["completed", "error", "aborted", "cancelled"])("drops the questions of a run that is %s, but keeps its app connection card", async (status) => {
+    asking(status);
+    const env = environment((db) => {
+      const ask = db.prepare(`INSERT INTO ui_block_questions (tenant_id, owner_id, run_id, block_id, block_json, fallback_text, status, created_at)
+        VALUES (?, 'user-a@example.test', ?, ?, ?, ?, 'pending', ?)`);
+      ask.run(COLLAB_TENANT_ID, "run-a", "pick-region", '{"type":"quick_replies"}', "Which region?", 20);
+      ask.run(COLLAB_TENANT_ID, "run-a:ui-task:1", "connect-github", '{"type":"connect_app"}', "Connect GitHub", 21);
+    });
+    expect((await needsYou("user-a@example.test", undefined, env)).questions.map((question) => question.askId)).toEqual(["connect-github"]);
   });
 });

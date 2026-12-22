@@ -219,7 +219,8 @@ automations. A source that fails is named above the list with Try again, and the
 counted. Stopped runs (`blocked` of `GET /api/needs-you`), mentions and suggestions are not listed:
 nothing marks a stopped run as seen, and the bell owns mentions. The sources are read every 15 seconds
 on the page and on Home, and every minute elsewhere. An invited account owns no runs, so its Needs you does not read
-questions. Personal decisions and the audit log are under History.
+questions. The server leaves out the question of a run that ended, because nothing reads the answer; an
+app connection card stays, because it resumes its own paused call. Personal decisions and the audit log are under History.
 
 Work is one page (`WorkView`) with one title, a view switch (List, Board, Timeline, Organization, saved as
 `?view=`) and three filters: All, Assigned to me (teams only) and Needs you. The filters belong to the
