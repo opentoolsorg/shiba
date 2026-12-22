@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TEAM_WORKSPACE_INVITATION_TTL_MS } from "@shiba/shared";
 import type { Env } from "../src/env.js";
-import { createCollaborationRoom, addCollaborationMember, getCollaborationRoom, humanActorId } from "../src/collaboration-store.js";
+import { createCollaborationRoom, addCollaborationMember, getCollaborationRoom, removeCollaborationMember, humanActorId } from "../src/collaboration-store.js";
 import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
 import {
   acceptTeamWorkspaceInvitation, changeTeamWorkspaceMember, createTeamWorkspace,
@@ -245,6 +245,25 @@ describe("workspace human-session routes", () => {
     expect((await handleTeamWorkspaces(request("", "POST", { name: "x".repeat(5000) }), f.env))?.status).toBe(413);
     auth.userId = "automation:agent";
     expect((await handleTeamWorkspaces(request(), f.env))?.status).toBe(403);
+  });
+  it("ends the live connections of a removed person in every room and the workspace stream", async () => {
+    const f = await fixture();
+    await join(f.env, f.workspaceId);
+    const scope = { tenantId: "self-hosted", workspaceId: f.workspaceId, userId: alice };
+    const [shared, left, foreign] = ["a", "b", "c"].map((letter) => `room_${letter.repeat(24)}`) as [string, string, string];
+    for (const roomId of [shared, left, foreign]) {
+      await createCollaborationRoom(f.env, scope, { roomId, title: "Room", visibility: "private", createdAt: 400 });
+      if (roomId !== foreign) await addCollaborationMember(f.env, scope, roomId, { userId: bob, actorId: humanActorId(bob), displayName: "Bob", kind: "human", createdAt: 401 });
+    }
+    await removeCollaborationMember(f.env, scope, left, humanActorId(bob), 402);
+    const rechecked: string[] = [];
+    f.env.ConversationRoom = { getByName: () => ({ notifyCollaborationChange: async (identity: { roomId: string }) => { rechecked.push(identity.roomId); throw new Error("Room unavailable"); } }) } as unknown as Env["ConversationRoom"];
+    f.env.WorkspaceEvents = { getByName: (name: string) => ({ fetch: async (input: Request) => { rechecked.push(`${name}${new URL(input.url).pathname}`); return new Response(); } }) } as unknown as Env["WorkspaceEvents"];
+    const remove = (expectedVersion: number) => handleTeamWorkspaces(request(`/${f.workspaceId}/members/${encodeURIComponent(bob)}`, "DELETE", { expectedVersion }), f.env);
+    expect((await remove(9))?.status).toBe(409);
+    expect(rechecked).toEqual([]);
+    expect((await remove(1))?.status).toBe(200);
+    expect(rechecked.sort()).toEqual([shared, `${f.workspaceId}/internal/recheck`].sort());
   });
   it("creates and accepts with exact authenticated email and never sends an email automatically", async () => {
     const f = await fixture();

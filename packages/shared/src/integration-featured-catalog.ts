@@ -45,7 +45,7 @@ export function integrationSetupGuide(provider: IntegrationsProviderId = "compos
     steps: provider === "composio"
       ? [
           "Add COMPOSIO_API_KEY as a Worker secret.",
-          "Configure the app auth in Composio, then connect the account from Shiba.",
+          "Open Apps and connect an account. Shiba creates the Composio setup for most apps on the first connect.",
           "Reload this page.",
         ]
       : provider === "none"

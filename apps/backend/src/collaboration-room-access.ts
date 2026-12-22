@@ -11,6 +11,7 @@ import {
 import type { Env } from "./env.js";
 import { bestGrantAccess, listActiveGroupIdsForUser } from "./governance/governance-store.js";
 import { canAccess, collaborationAccessForLevel } from "./governance/resource-access.js";
+import { recheckWorkspaceSubscribers } from "./platform/workspace-events-do.js";
 import { isTeamWorkspaceMember } from "./team-workspaces-store.js";
 import { log } from "./obs/log.js";
 
@@ -128,5 +129,38 @@ export async function notifyCollaborationHandoffChange(env: Env, handoffId: stri
     // The committed handoff/run remains authoritative. Browser reconnect and
     // polling recover a missed notification without replaying the execution.
     log.warn("Collaboration handoff notification unavailable.");
+  }
+}
+
+/**
+ * Ends the live connections of a person who just left a workspace. Each room
+ * and the workspace stream recheck their own viewers; nothing here grants access.
+ */
+export async function endWorkspaceMemberConnections(
+  env: Env,
+  workspaceId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    const rooms = await env.AGENT_AUDIT.prepare(
+      `SELECT DISTINCT room.room_id AS roomId FROM collaboration_memberships room
+       JOIN team_workspace_memberships person ON person.tenant_id=room.tenant_id AND person.workspace_id=room.workspace_id
+         AND person.user_id=room.user_id AND person.status='removed' AND person.removed_at=room.removed_at
+       WHERE room.tenant_id=? AND room.workspace_id=? AND room.user_id=? AND room.status='removed'`,
+    )
+      .bind(COLLAB_TENANT_ID, workspaceId, userId.trim().toLowerCase())
+      .all<{ roomId: string }>();
+    await Promise.allSettled([
+      recheckWorkspaceSubscribers(env, workspaceId),
+      ...rooms.results.map(async ({ roomId }) => {
+        const identity = { tenantId: COLLAB_TENANT_ID, workspaceId, roomId };
+        await env.ConversationRoom?.getByName(
+          collaborationRoomName(identity),
+        ).notifyCollaborationChange(identity);
+      }),
+    ]);
+  } catch {
+    // The removal is committed. Every delivery and the room alarm still recheck access.
+    log.warn("Live connections of a removed member could not be ended early.");
   }
 }

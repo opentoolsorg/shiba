@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -13,6 +13,18 @@ export function useVoiceInput({ onTranscript, disabled = false }: UseVoiceInputO
   const [error, setError] = useState<string | null>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const goneRef = useRef(false);
+
+  // The screen that shows the recording can go away, for example when the account changes. Then
+  // nothing can stop the microphone, so stop it here and send the sound nowhere.
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
+      mediaRef.current?.stop();
+      mediaRef.current = null;
+    };
+  }, []);
 
   const stop = useCallback(() => {
     mediaRef.current?.stop();
@@ -25,6 +37,10 @@ export function useVoiceInput({ onTranscript, disabled = false }: UseVoiceInputO
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (goneRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
       recorder.ondataavailable = (event) => {
@@ -32,6 +48,7 @@ export function useVoiceInput({ onTranscript, disabled = false }: UseVoiceInputO
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
+        if (goneRef.current) return;
         void (async () => {
           const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
           if (blob.size === 0) {

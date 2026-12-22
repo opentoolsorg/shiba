@@ -378,6 +378,9 @@ importers:
       micromark-extension-gfm:
         specifier: 3.0.0
         version: 3.0.0
+      papaparse:
+        specifier: 5.7.2
+        version: 5.7.2
       postal-mime:
         specifier: 4.2.1
         version: 4.2.1
@@ -397,6 +400,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261207.1
         version: 5.20261208.1
+      '@types/papaparse':
+        specifier: ^5.5.3
+        version: 5.5.3
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -4787,6 +4793,9 @@ packages:
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
 
+  '@types/papaparse@5.5.3':
+    resolution: {integrity: sha512-sIPjMQNgLRk4ZaZHRDv89N9h3017DEVqSLqwjbkvh5Jdv+hgotdaT2U/wRSDbNCqWKOFm8pPWYPBJe3UaxV2mQ==}
+
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
@@ -7886,8 +7895,8 @@ packages:
   pako@1.0.11:
     resolution: {integrity: sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==}
 
-  papaparse@5.7.1:
-    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
+  papaparse@5.7.2:
+    resolution: {integrity: sha512-yRPSoKeuvndaxIyK7YYBQ0ZA9OvF7DkDIH4PYB5Ro7lUi3nB8hQhqELHlJ1DwyrTa25jORyhyiG0OsN1RbBdhA==}
 
   parse-entities@4.0.2:
     resolution: {integrity: sha512-GG2AQYWoLgL877gQIKeRPGO1xF9+eG1ujIb5soS5gPvLQ1y2o8FL90w2QWNdf9I361Mpp7726c+lj3U0qK1uGw==}
@@ -13745,6 +13754,10 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
+  '@types/papaparse@5.5.3':
+    dependencies:
+      '@types/node': 26.6.11
+
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:
       '@types/react': 19.3.3
@@ -16252,7 +16265,7 @@ snapshots:
       guarded-fetch: 0.2.0
       ini: 6.0.0
       modern-tar: 0.7.7
-      papaparse: 5.7.1
+      papaparse: 5.7.2
       re2js: 2.10.0
       run: 2.1.3(typescript@5.9.3)
       seek-bzip: 2.0.0
@@ -17557,7 +17570,7 @@ snapshots:
 
   pako@1.0.11: {}
 
-  papaparse@5.7.1: {}
+  papaparse@5.7.2: {}
 
   parse-entities@4.0.2:
     dependencies:

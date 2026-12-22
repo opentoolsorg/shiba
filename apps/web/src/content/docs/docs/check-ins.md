@@ -26,7 +26,7 @@ If Settings says that check-ins are not turned on, Shiba saves your choices but 
 - **Finished runs since your last check-in,** with how many completed, failed or were cancelled.
 - **Runs that need a look.** Runs that failed, and runs that stopped making progress.
 - **Tasks waiting on you.** Team tasks that you must review, or that are blocked on you.
-- **Automations scheduled later today** in your time zone.
+- **Automations scheduled later today** in your time zone. Check-ins in a team workspace leave these out, unless your installation stores automations for each workspace.
 - **Workspace credits,** for owners and admins when billing is on. A balance of $5 or less is enough to send a check-in on its own.
 
 Each list shows up to three items and the total count. Your first check-in covers the last day. Later ones go back seven days at most.

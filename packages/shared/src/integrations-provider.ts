@@ -41,6 +41,10 @@ export const integrationProviderCatalogItemSchema = z.object({
   setupState: integrationProviderSetupStateSchema.optional(),
   /** Upstream-declared auth modes; declaration alone does not prove a configured client. */
   authTypes: z.array(z.string()).optional(),
+  /** How a person connects this app now. `api_key` is entered on the connector's hosted page, never in Shiba. */
+  connectMethod: z.enum(["oauth", "api_key"]).optional(),
+  /** Provider-declared catalog categories, for browsing only. */
+  categories: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
 });
 export type IntegrationProviderCatalogItem = z.infer<typeof integrationProviderCatalogItemSchema>;
 
@@ -114,6 +118,9 @@ export const integrationProviderExecuteRequestSchema = z.object({
   connectedAccountId: z.string().min(1).optional(),
 });
 export type IntegrationProviderExecuteRequest = z.infer<typeof integrationProviderExecuteRequestSchema>;
+
+/** `code` of an action that was sent but has no proof of success or refusal. Never send it again automatically. */
+export const INTEGRATION_OUTCOME_UNKNOWN_CODE = "outcome_unknown";
 
 export const integrationProviderExecuteResponseSchema = z.object({
   ok: z.boolean(),

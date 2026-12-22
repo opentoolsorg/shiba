@@ -77,9 +77,22 @@ so consent reconciliation, execution ownership, and disconnect see every owned
 account. `approvedConnectionId`, `approvedUntil`, and `beforeDispatch` remain
 Worker-owned permission checks after provider preflight. Cancellation before
 dispatch is marked `cancelledBeforeDispatch` because no external effect was
-possible; cancellation after dispatch remains outcome-unknown. Composio account
-deletion with a revocation job reports that job as `revocation_pending`, and a
-successful delete without a job is also unconfirmed rather than complete.
+possible; cancellation after dispatch remains outcome-unknown.
+
+Both adapters decide the outcome of `executeTool` from facts, not from error text.
+A failure before dispatch is definite. After dispatch, a 4xx answer is `failed`,
+except 408 and 409. An answer that says the action did not succeed is also
+`failed`. Everything else is unknown: 408, 409, redirects, 5xx, a timeout, a lost
+connection, an invalid body, or a cancellation. An unknown result carries
+`code: "outcome_unknown"` (`INTEGRATION_OUTCOME_UNKNOWN_CODE` in
+`@shiba/shared`). Adapters do not know that an action is read-only, so reads
+follow the same rule. Callers never send an unknown action again on their own.
+The employee tool also reads the grant and the action before it sends. A failure
+there records a `failed` receipt with the code `not_sent`.
+
+Composio account deletion with a revocation job reports that job as
+`revocation_pending`, and a successful delete without a job is also unconfirmed
+rather than complete.
 
 The OpenConnector adapter remains for migration. Its API-key and
 custom-credential accounts remain operator-managed and cannot acquire execution

@@ -264,6 +264,7 @@ export function AgentsPanel({
             No matching employees
           </p>
         ) : null}
+        <PanelNavItem icon={CheckSquare} label="Jobs" active={active === "jobs"} onClick={() => onSelect("jobs")} />
         {onOpenRoster ? <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} /> : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
           {rows.map((row) => {

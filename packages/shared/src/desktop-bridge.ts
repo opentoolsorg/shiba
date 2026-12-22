@@ -12,7 +12,7 @@ export type DesktopDaemonState =
   | "crashed";
 
 /** Why the daemon is in the state it reports; the page owns the copy. */
-export type DesktopStatusReason = "daemon-stopped" | "retrying" | "exit";
+export type DesktopStatusReason = "daemon-stopped" | "retrying" | "exit" | "operator-only";
 
 export interface DesktopStatus {
   state: DesktopDaemonState;

@@ -27,18 +27,25 @@ Composio is the default for new installations. You need a Composio account and i
 
    If you deploy with Alchemy, set `COMPOSIO_API_KEY` in its environment source instead. See [Configuration](/docs/configuration/).
 
-2. In Composio, create an OAuth auth config for each app your team needs.
-3. Reload **Extensions → Connectors** in Shiba.
-4. Choose **Connect** on one app and sign in. The app shows its own consent screen.
-5. Grant one employee access to that account, then run a small read. See [Connections and tools](/docs/connections/).
+2. In Shiba, open **Marketplace → Apps** and choose **Connect** on one app.
+3. Sign in. The app shows its own consent screen. For an app that uses an API key, type the key on Composio's page, never in Shiba.
+4. Grant one employee access to that account, then run a small read. See [Connections and tools](/docs/connections/).
 
-Shiba connects apps by OAuth only. An app without an enabled OAuth auth config in Composio cannot connect. If a service offers only an API key, use a [custom API](/docs/custom-apis/).
+On the first connect, Shiba uses your own OAuth app when Composio has one for that app. If not, it makes an auth config in Composio for the shared OAuth app or for an API key.
+
+- **An app with no shared OAuth app:** create an auth config with your own OAuth app in Composio first.
+- **An app that you want to keep off:** disable its auth config in Composio. Shiba does not make a new one around it.
+- **A service that Composio does not have:** use a [custom API](/docs/custom-apis/).
+
+### Let the team ask for an app
+
+In a team workspace, owners and admins connect apps. Any member can look through the list, ask for an app and vote for a request. Owners and admins see open requests on the Apps page and on Home. They connect the app, mark it as added, or answer **Not now** with a short note. A request never connects an account and never gives an employee access.
 
 ### Settings
 
 | Name | Kind | What it does |
 | --- | --- | --- |
-| `COMPOSIO_API_KEY` | Secret | Lets Shiba list apps, start sign-ins and run approved actions through Composio. |
+| `COMPOSIO_API_KEY` | Secret | Lets Shiba list apps, make an app's auth config on its first connect, start sign-ins and run approved actions through Composio. |
 | `CONNECTOR_PROVIDER` | Variable | Chooses the service. The repository sets it to `composio`. |
 | `COMPOSIO_API_BASE_URL` | Variable | Optional. Replaces the Composio API address, for tests. It must be an HTTPS address, or HTTP on your own machine. |
 

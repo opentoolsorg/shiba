@@ -1,0 +1,172 @@
+import type { AgentJob } from "@shiba/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Env } from "../src/env.js";
+import { handleAgentJobs } from "../src/jobs/jobs-routes.js";
+import { setOrgModelKey } from "../src/org-model-keys-store.js";
+import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
+
+const TEAM = "ws_abcdefabcdefabcdefabcdef";
+const state = vi.hoisted(() => ({ userId: "alice@agency.test", orgId: "self-hosted" }));
+vi.mock("../src/request-auth.js", async (original) => ({
+  ...(await original<typeof import("../src/request-auth.js")>()),
+  resolveRequestIdentity: async () => ({ authorized: true, userId: state.userId }),
+}));
+vi.mock("../src/org-request-auth.js", () => ({
+  resolveOrgForApiRequest: async () => ({ orgId: state.orgId, principal: null }),
+}));
+
+const transcript = `Maya: Thanks for joining. We agreed to launch the new site on March 3.
+Lee: I will send the final logo files by Friday.
+Maya: And we'll draft the launch email this week.
+Lee: Who approves the ad budget? I'm not sure yet.`;
+
+const answer = {
+  recap: "The new site launches on March 3.",
+  decisions: [{ text: "Launch the site on March 3", quote: "We agreed to launch the new site on March 3." }],
+  promises: [
+    { text: "Send the final logo files", owner: "Lee", due: "Friday", quote: "I will send the final logo files by Friday." },
+    { text: "Draft the launch email", owner: "Maya", due: null, quote: "We will write the email by Monday morning." },
+  ],
+  openQuestions: ["Who approves the ad budget?"],
+  email: { subject: "Next steps for the launch", body: "Hi Lee,\n\nThanks for the call." },
+};
+
+function setup() {
+  const { database, sqlite } = customAgentD1();
+  const run = vi.fn(async (_model: string, _input: unknown): Promise<unknown> => ({ response: JSON.stringify(answer) }));
+  const env = {
+    AGENT_AUDIT: database,
+    AI: { run },
+    MODEL_CREDENTIAL_KEY: "ab".repeat(32),
+  } as unknown as Env;
+  return { env, sqlite, run };
+}
+
+const call = async (env: Env, path: string, method = "GET", body?: unknown, origin = "https://shiba.test") => {
+  const response = await handleAgentJobs(
+    new Request(`https://shiba.test${path}`, {
+      method,
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    env,
+  );
+  const wire = (await response!.json()) as { job?: AgentJob; jobs?: AgentJob[]; error?: string };
+  return { status: response!.status, ...wire };
+};
+const start = (env: Env, input: unknown = { title: "Launch call", transcript }) =>
+  call(env, "/api/jobs/call-followup", "POST", input);
+
+describe("call follow-up job", () => {
+  beforeEach(() => {
+    state.userId = "alice@agency.test";
+    state.orgId = "self-hosted";
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("returns a draft and shows a quote only when the transcript holds it", async () => {
+    const { env, sqlite } = setup();
+    const { status, job } = await start(env);
+    expect(status).toBe(201);
+    expect(job).toMatchObject({ kind: "call_followup", title: "Launch call", status: "ready", error: null });
+    expect(job?.result).toMatchObject({
+      decisions: [{ quote: "We agreed to launch the new site on March 3." }],
+      promises: [
+        { owner: "Lee", due: "Friday", quote: "I will send the final logo files by Friday." },
+        { owner: "Maya", due: null, quote: null },
+      ],
+      email: answer.email,
+    });
+    // The pasted call itself is not kept.
+    expect(JSON.stringify(sqlite.prepare("SELECT * FROM agent_jobs").all())).not.toContain("not sure yet");
+  });
+
+  it("keeps a job private to its creator and its workspace", async () => {
+    const { env } = setup();
+    const id = (await start(env)).job!.id;
+    state.userId = "bob@agency.test";
+    expect((await call(env, `/api/jobs/${id}`)).status).toBe(404);
+    expect((await call(env, `/api/jobs/${id}`, "DELETE")).status).toBe(404);
+    expect((await call(env, "/api/jobs")).jobs).toEqual([]);
+    state.userId = "alice@agency.test";
+    state.orgId = `team:${TEAM}`;
+    expect((await call(env, `/api/jobs/${id}`)).status).toBe(404);
+    state.orgId = "self-hosted";
+    expect((await call(env, `/api/jobs/${id}`)).job?.id).toBe(id);
+  });
+
+  it("stops at the daily limit, and deleting a job does not lift it", async () => {
+    const { env, sqlite, run } = setup();
+    const id = (await start(env)).job!.id;
+    expect((await call(env, `/api/jobs/${id}`, "DELETE")).status).toBe(200);
+    expect(sqlite.prepare("SELECT * FROM agent_jobs").all()).toEqual([]);
+    const use = sqlite.prepare("INSERT INTO agent_job_calls (id,org_id,used_at) VALUES (?,'self-hosted',?)");
+    for (let index = 0; index < 99; index++) use.run(`use_${index}`, Date.now());
+    run.mockClear();
+    expect((await start(env)).status).toBe(429);
+    expect(run).not.toHaveBeenCalled();
+    // A day later the same workspace can work again.
+    sqlite.prepare("UPDATE agent_job_calls SET used_at=1").run();
+    expect((await start(env)).status).toBe(201);
+  });
+
+  it("saves a failed job with plain words when the answer cannot be read", async () => {
+    const { env, run } = setup();
+    run.mockResolvedValueOnce({ response: "Sorry, no JSON here." });
+    const failed = await start(env);
+    expect(failed.status).toBe(502);
+    expect(failed.job).toMatchObject({ status: "failed", error: failed.error, result: null });
+  });
+
+  it("reads a job that stopped mid-call as failed", async () => {
+    const { env, sqlite } = setup();
+    const id = (await start(env)).job!.id;
+    sqlite.prepare("UPDATE agent_jobs SET status='running', result_json=NULL, created_at=1").run();
+    expect((await call(env, `/api/jobs/${id}`)).job?.status).toBe("failed");
+  });
+
+  it("refuses cross-site, empty and oversized requests before a model call", async () => {
+    const { env, run } = setup();
+    expect((await call(env, "/api/jobs/call-followup", "POST", { title: "x", transcript }, "https://evil.test")).status).toBe(403);
+    expect((await start(env, { title: "x", transcript: "WEBVTT\n\n1\n" })).status).toBe(400);
+    expect((await start(env, { title: "x", transcript: "a".repeat(129 * 1024) })).status).toBe(413);
+    expect((await call(env, "/api/jobs")).jobs).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("uses only the team's own key in a team workspace", async () => {
+    const { env, run } = setup();
+    state.orgId = `team:${TEAM}`;
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(answer) }] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const missing = await start(env);
+    expect(missing.status).toBe(409);
+    expect(missing.error).toContain("no AI key yet");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await setOrgModelKey(env, state.orgId, "anthropic", "sk-ant-team-key");
+    expect((await start(env)).job?.status).toBe("ready");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("sk-ant-team-key");
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [401, {}, 409, "refused"],
+    [429, {}, 503, "busy"],
+    [200, { stop_reason: "max_tokens", content: [{ type: "text", text: "{" }] }, 422, "cut off"],
+    [200, { stop_reason: "refusal", content: [] }, 422, "declined"],
+  ])("explains provider status %i", async (providerStatus, body, status, words) => {
+    const { env } = setup();
+    state.orgId = `team:${TEAM}`;
+    await setOrgModelKey(env, state.orgId, "anthropic", "sk-ant-team-key");
+    vi.stubGlobal("fetch", async () => Response.json(body, { status: providerStatus }));
+    const failed = await start(env);
+    expect(failed.status).toBe(status);
+    expect(failed.error).toContain(words);
+    expect(JSON.stringify(failed)).not.toContain("sk-ant-team-key");
+  });
+});

@@ -23,7 +23,6 @@ In your personal workspace, open **Analytics** and find **Spending limits**. Cho
 - **Stop it** stops the run.
 - **Pause it and ask me first** waits for your approval.
 
-An installation can charge each workspace up front through Stripe. Set the Worker secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, then point a Stripe webhook for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted` at `https://<host>/api/billing/stripe/webhook`. The last three carry plan subscriptions; without `invoice.paid`, a paid plan gets no monthly credits. `STRIPE_PORTAL_CONFIGURATION_ID` optionally picks a Billing Portal configuration. Use `sk_test_` keys to try it in Stripe test mode.
 A new day or month starts at midnight UTC.
 
 > **Warning.** A spending limit uses the model cost that each run reports, plus an estimate for computer time. A run can fail to report its cost. The limit is not a full bill and does not cap your provider account.
@@ -32,7 +31,7 @@ A new day or month starts at midnight UTC.
 
 A team workspace can start a 14-day trial with $5 of credits, once, with no card. Its owners and admins can then buy the Starter, Business or Scale plan. Each plan sets a people limit and adds that plan's credits for every paid month.
 
-To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. A plan without a price id shows as not for sale. Subscribe the webhook to the events in the section above.
+To sell plans, create one recurring monthly Stripe price for each plan. Set their ids as the Worker secrets `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS` and `STRIPE_PRICE_SCALE`. A plan without a price id shows as not for sale. Then select the plan events for the webhook, as in [Turn on credits](#turn-on-credits).
 
 A workspace holds one open plan Checkout at a time. A second click reuses it, and a click for another plan ends the open one first. People change or cancel a paid plan in the Billing Portal.
 
@@ -83,8 +82,9 @@ This part is for hosts.
    - `checkout.session.async_payment_failed`
    - `checkout.session.expired`
    - `charge.refunded`
+   - `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`, if you sell plans
 
-> **Warning.** Do not leave out `charge.refunded`. Without it, a refunded customer keeps the credits.
+> **Warning.** Do not leave out `charge.refunded`. Without it, a refunded customer keeps the credits. If you sell plans, do not leave out `invoice.paid`. Without it, a paid plan gets no monthly credits.
 
 | Optional setting | What it does |
 | --- | --- |
@@ -93,7 +93,7 @@ This part is for hosts.
 
 Stripe keys and customer IDs stay in the Worker. The dashboard and the computers that run tasks never receive them.
 
-> **Team workspaces can start a trial.** When credits are on, an owner or admin of a team workspace can start a 14-day trial. It adds $5 of credits, once for each workspace, and your installation pays for that usage. It also limits the workspace to three people, and the limit stays after the trial ends. Paid plans are not on sale yet.
+> **Team workspaces can start a trial.** When credits are on, an owner or admin of a team workspace can start a 14-day trial. It adds $5 of credits, once for each workspace, and your installation pays for that usage. It also limits the workspace to three people, and the limit stays after the trial ends. To sell paid plans, see [Plans for team workspaces](#plans-for-team-workspaces).
 
 ## Spend alerts
 

@@ -104,8 +104,10 @@ export function useCollaborationRoomRealtime(options: Options) {
       const retry = () => {
         if (stopped) return;
         failures++;
-        if (failures > 8) { setStatus("offline"); return; }
         setStatus("reconnecting");
+        // A refused socket looks like a dropped one here. The room read tells them apart, and
+        // closes the room for a person who was removed while this connection was down.
+        if (failures % 4 === 0) callbacks.current.onRefresh(roomId);
         reconnect = setTimeout(connect, Math.min(15_000, 500 * 2 ** Math.min(failures - 1, 5)));
       };
       try { socket = new WebSocket(url); } catch { retry(); return; }
@@ -185,7 +187,7 @@ export function useCollaborationRoomRealtime(options: Options) {
       if (socket?.readyState === WebSocket.OPEN) { try { socket.send(JSON.stringify({ type: "client_presence", status: presenceStatus() })); } catch { /* Reconnect restores presence. */ } }
     };
     window.addEventListener("blur", clear); document.addEventListener("visibilitychange", hidden);
-    return () => { window.removeEventListener("blur-sm", clear); document.removeEventListener("visibilitychange", hidden); };
+    return () => { window.removeEventListener("blur", clear); document.removeEventListener("visibilitychange", hidden); };
   }, [publishCursor]);
 
   return state.scopeKey === scopeKey && enabled

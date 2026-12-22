@@ -10,6 +10,7 @@ export const curatedMcpVendorSchema = z.object({
   /** Methods implemented by Shiba for this preset, not every vendor auth option. */
   connectionMethods: z.array(z.enum(["oauth", "bearer"])).min(1),
   setupNotice: z.string().min(1),
+  /** `approval_required` applies to every tool. `read` still needs a clear read name. */
   defaultToolEffect: z.enum(["read", "approval_required"]).default("read"),
   /** When set, RFC 9728 discovery starts at this origin (defaults to endpoint origin). */
   resourceOrigin: z.string().url().optional(),
@@ -120,15 +121,49 @@ function patternsForVendor(catalogId: string): RegExp[] {
   return compiled;
 }
 
-/** Suggested owner review effect for a discovered remote tool name. */
+const READ_VERBS = new Set(["describe", "fetch", "find", "get", "list", "lookup", "read", "retrieve", "search"]);
+
+/** A second step can hide a write behind the read verb, as in `get_and_wipe`. */
+const JOINING_WORDS = new Set(["and", "or", "then"]);
+
+const WRITE_VERBS = new Set([
+  "add", "append", "apply", "approve", "archive", "assign", "cancel", "charge", "clear", "close", "convert", "copy",
+  "create", "delete", "deploy", "destroy", "disable", "drop", "duplicate", "edit", "enable", "execute", "grant",
+  "import", "insert", "install", "invite", "invoke", "mark", "merge", "modify", "move", "mutate", "overwrite", "patch",
+  "pay", "post", "publish", "purge", "push", "put", "refund", "register", "remove", "rename", "replace", "reset",
+  "resolve", "restore", "revoke", "rotate", "run", "save", "send", "set", "share", "start", "stop", "submit", "sync",
+  "transfer", "transition", "trigger", "truncate", "uninstall", "unpublish", "update", "upload", "upsert", "write",
+]);
+
+function toolNameWords(remoteName: string): string[] {
+  return remoteName
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+
+function nameClearlyReads(catalogId: string | null | undefined, remoteName: string): boolean {
+  const words = toolNameWords(remoteName);
+  // Some vendors put their own name first, as in `notion-search`.
+  if (catalogId?.split("-").includes(words[0] ?? "")) words.shift();
+  return READ_VERBS.has(words[0] ?? "") && !words.some((word) => WRITE_VERBS.has(word) || JOINING_WORDS.has(word));
+}
+
+/**
+ * Suggested owner review effect for a discovered remote tool name. Unclear names need approval.
+ * Server annotations such as `readOnlyHint` are untrusted claims, so they are not an input.
+ */
 export function recommendedExternalMcpToolEffect(
   catalogId: string | null | undefined,
   remoteName: string,
 ): "read" | "approval_required" {
-  if (!catalogId) return "read";
-  return patternsForVendor(catalogId).some((pattern) => pattern.test(remoteName))
-    ? "approval_required"
-    : curatedMcpVendorByCatalogId(catalogId)?.defaultToolEffect ?? "read";
+  if (catalogId) {
+    if (curatedMcpVendorByCatalogId(catalogId)?.defaultToolEffect === "approval_required") return "approval_required";
+    if (patternsForVendor(catalogId).some((pattern) => pattern.test(remoteName))) return "approval_required";
+  }
+  return nameClearlyReads(catalogId, remoteName) ? "read" : "approval_required";
 }
 
 export type ExternalMcpVisibility = "private" | "workspace";

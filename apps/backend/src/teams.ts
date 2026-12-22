@@ -29,13 +29,14 @@ import {
   type ResolveOrchestrator,
 } from "./chat-lane.js";
 import { chatEmployeeQueueExtras, chatEmployeeRosterText, isChatEmployeeRosterCommand, resolveChatEmployeeFromText } from "./chat-employee.js";
-import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
+import { isTeamsServiceUrl, parseTeamsActivity, stripTeamsMentions, teamsAdapterFromEnv, teamsRequestText, teamsTransport, type TeamsActivity } from "./channels/teams/index.js";
 import { completeTeamsFileConsent, TEAMS_FILE_CONSENT_INVOKE } from "./channels/teams/files.js";
 import { flag } from "./config/flags.js";
 import { recordTeamsInstallation, reserveTeamsReply, saveTeamsApproval, saveTeamsCard, teamsActivityTenant, teamsApprovalCard, teamsApprovalThread, teamsConversationThreads, teamsGeneration, teamsReplyAddress, teamsSettings } from "./channels/teams/connection.js";
 import type { ChannelAdapter, ChannelTransport, InboundAction, InboundMessage } from "./ports/channel/index.js";
 import type { Env } from "./env.js";
 import { redactSecrets } from "./security.js";
+import { parseChannelRepoMap } from "./slack-context.js";
 import { isApprover, parseApproverAllowlist, type ExecutionContextLike } from "./slack-approval.js";
 
 export const TEAMS_MESSAGES_PATH = "/api/teams/messages";
@@ -80,18 +81,31 @@ export function teamsControlKey(conversationId: string): string {
   return `teams:conversation:${conversationId}`;
 }
 
+/**
+ * The TEAMS_CHANNEL_REPOS key for one conversation. A channel conversation id
+ * carries its thread (`<channel>;messageid=<root>`), so a mapped channel covers
+ * every thread in it; an exact thread entry still wins.
+ */
+function repoMapKey(repoMap: string | undefined, conversationId: string): string {
+  return Object.hasOwn(parseChannelRepoMap(repoMap), conversationId)
+    ? conversationId
+    : conversationId.replace(/;messageid=\d+$/, "");
+}
+
 async function handleMessage(message: InboundMessage, context: ActivityContext): Promise<void> {
   const { env, adapter, deps, settings, generation, deliveryKey, activity, botId, recipientId } = context;
   const addressed = message.isDirect || message.mentionedUserIds.includes(botId);
   if (!addressed) return;
-  let text = stripTeamsMentions(message.text);
+  let text = teamsRequestText(activity, botId);
   const commandWord = COMMAND.test(text);
   if (commandWord) text = text.replace(COMMAND, "").trim();
   const address = teamsReplyAddress(message.placeId, settings.tenantId, botId, recipientId);
   const reply = (body: string, native?: Record<string, unknown>) =>
     adapter.post({ placeId: message.placeId, replyToMessageId: message.messageId, text: body, native: { ...address, ...native } });
   const controlKey = teamsControlKey(message.placeId);
-  const command = chatCommandsEnabled(env) ? parseChatCommand(text, { slashArgument: commandWord }) : null;
+  // A command stands alone, so a colleague mentioned beside it does not turn it into a task.
+  const words = stripTeamsMentions(message.text);
+  const command = chatCommandsEnabled(env) ? parseChatCommand(words.replace(COMMAND, ""), { slashArgument: COMMAND.test(words) }) : null;
   if (command) {
     const aadObjectId = typeof activity.from?.aadObjectId === "string" ? activity.from.aadObjectId : "";
     const resolve = deps.resolveOrchestrator ?? chatOrchestratorResolver(env);
@@ -122,7 +136,7 @@ async function handleMessage(message: InboundMessage, context: ActivityContext):
   }
   const parsed = parseChatTaskRequest({
     text: employeeResolution.taskText,
-    conversationId: message.placeId,
+    conversationId: repoMapKey(env.TEAMS_CHANNEL_REPOS, message.placeId),
     repoMap: env.TEAMS_CHANNEL_REPOS,
     mapName: "TEAMS_CHANNEL_REPOS",
     usage: TEAMS_USAGE,

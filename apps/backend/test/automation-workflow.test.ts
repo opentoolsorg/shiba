@@ -96,6 +96,38 @@ describe("automation workflow runs", () => {
     expect(result.approvalId).toBe("same-approval");
     expect(result.deduped).toBe(true);
   });
+  it.each([
+    ["definite", false, "rejected", "not-queued", true],
+    ["unmarked", undefined, "queue-unknown", "queue-outcome-unknown", false],
+  ])("keeps the redacted reason and mark of a %s queue failure", async (_name, retryable, status, outcome, nextFires) => {
+    const db = customAgentD1();
+    db.sqlite.exec(readFileSync(new URL("../migrations/0055_automation_workflow_runs.sql", import.meta.url), "utf8"));
+    const env = { AGENT_AUDIT: db.database } as unknown as Env;
+    const automation = createAutomation({ id: "hourly", prompt: "Task", repoUrl: "https://github.com/o/r", triggers: [{ kind: "schedule", cron: "0 * * * *" }] }).automation;
+    const queueRun = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error("Queue failed (400). ghp_abcdefgh12345678"), retryable === undefined ? {} : { retryable }))
+      .mockResolvedValue({ approvalId: "next-approval" });
+    const fire = (item: typeof automation, nowMs: number) => fireAutomation(item, { kind: "schedule", nowMs },
+      { env, ai: {} as import("../src/automations.js").RunWhenAi, model: "test", globalEnabled: true, queueRun, nowMs });
+    const now = Date.UTC(2026, 0, 1, 2);
+    const failed = await fire(automation, now);
+    expect(failed.reason).toBe("Queue failed: Queue failed (400). [redacted]");
+    expect(failed.automation.occurrences?.[0]).toMatchObject({ status, outcome });
+    expect((await listAutomationWorkflowRuns(env, "hourly"))[0]).toMatchObject({ status: "failed", error: "Queue failed (400). [redacted]" });
+    expect((await fire(failed.automation, now + 3_600_000)).fired).toBe(nextFires);
+  });
+  it("reports disabled automations as a definite failure", async () => {
+    const db = customAgentD1();
+    db.sqlite.exec(readFileSync(new URL("../migrations/0055_automation_workflow_runs.sql", import.meta.url), "utf8"));
+    const automation = createAutomation({ id: "off", prompt: "Task", repoUrl: "https://github.com/o/r", triggers: [{ kind: "manual" }] }).automation;
+    const queueRun = vi.fn();
+    const result = await startAutomationRunWorkflow({ AGENT_AUDIT: db.database, AUTOMATIONS_ENABLED: "false" } as unknown as Env, {
+      automation, commandId: "off-command", threadKey: "automation:off", repoUrl: automation.repoUrl,
+      task: automation.prompt, publishPullRequest: false, unattendedApproved: false, queueRun,
+    });
+    expect(result).toMatchObject({ status: "failed", error: "automations_disabled", retryable: false });
+    expect(queueRun).not.toHaveBeenCalled();
+  });
   it("records a dispatched workflow row when D1 is available", async () => {
     const db = customAgentD1();
     db.sqlite.exec(readFileSync(new URL("../migrations/0055_automation_workflow_runs.sql", import.meta.url), "utf8"));

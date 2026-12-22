@@ -117,6 +117,25 @@ describe("probe state machine", () => {
     expect(t.children[0]?.killed).toBe(true);
   });
 
+  it("403 -> signed in without local runs, and checks again after the next sign-in", async () => {
+    const t = setup({ code: 403, local: null });
+    expect(await t.ctl.probe()).toEqual({ state: "disabled", reason: "operator-only" });
+    expect(t.ctl.dependsOnAccount()).toBe(true);
+    expect(t.timers).toHaveLength(1);
+    t.state.code = 200;
+    t.timers[0]!();
+    await vi.waitFor(() => expect(t.ctl.status()).toEqual({ state: "unpaired" }));
+    expect(t.ctl.dependsOnAccount()).toBe(false);
+  });
+
+  it("403 leaves the paired daemon running for the operator who paired it", async () => {
+    const t = setup();
+    await t.ctl.probe();
+    t.state.code = 403;
+    await t.ctl.probe();
+    expect(t.children[0]?.killed).toBe(false);
+  });
+
   it("200 with no local config -> unpaired", async () => {
     expect((await setup({ local: null }).ctl.probe()).state).toBe("unpaired");
   });

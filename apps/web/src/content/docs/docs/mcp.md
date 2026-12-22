@@ -293,7 +293,7 @@ Trust in a host does not connect an account, turn on a tool or grant access.
 
 1. Choose **Discover / retry**. Shiba reads the server's tool list.
 2. Read each description as text from a stranger. It can be wrong or try to mislead you.
-3. For each tool, choose **Known read-only** or **May mutate**, then choose **Review effect**. "May mutate" means that a person approves every call.
+3. For each tool, choose **Known read-only** or **May mutate**, then choose **Review effect**. "May mutate" means that a person approves every call. A preset suggests **Known read-only** only when the tool name starts with a clear read verb, such as in `notion-search`. The GitHub and Linear presets always suggest **May mutate**, and your own server gets no suggestion. Shiba ignores hints from the server.
 4. Choose **Enable** for the tools you want. Do this within five minutes of the last check, or discover again.
 5. Grant each tool:
    - **To an outside client:** tick its token name. The token needs the `mcp:external` scope.

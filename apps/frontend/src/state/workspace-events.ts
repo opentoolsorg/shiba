@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { workspaceEventsPath, type WorkspaceEvent } from "@shiba/shared";
 
 export interface UseWorkspaceEventsOptions {
@@ -87,6 +87,26 @@ function connectWorkspace(workspaceId: string) {
       socket?.close();
     },
   };
+}
+
+const LIVE_READ_INTERVAL_MS = 1_000;
+
+/**
+ * Wraps a read that live events ask for. The first event reads at once. A burst then
+ * shares one read each second, so a busy workspace does not cost a read per message.
+ */
+export function useLiveRead(read: () => void): () => void {
+  const latest = useRef(read);
+  latest.current = read;
+  const lastAt = useRef(-Infinity);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(timer.current); timer.current = undefined; }, []);
+  return useCallback(() => {
+    if (timer.current !== undefined) return;
+    const run = () => { timer.current = undefined; lastAt.current = Date.now(); latest.current(); };
+    const wait = lastAt.current + LIVE_READ_INTERVAL_MS - Date.now();
+    if (wait > 0) timer.current = setTimeout(run, wait); else run();
+  }, []);
 }
 
 /** Disconnected callers keep their existing HTTP polling; reconnect repairs missed events. */

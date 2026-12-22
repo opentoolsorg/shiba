@@ -34,6 +34,7 @@ export type AppNavView =
   | "spaces"
   | "custom-agents"
   | "employee-tools"
+  | "jobs"
   | "chief-of-staff"
   | "remote"
   | "settings"
@@ -75,6 +76,7 @@ export const APP_SURFACE_ITEMS: AppNavItem[] = [
   { id: "providers", label: "Providers", description: "Connect AI Coding Agents" },
   { id: "skills", label: "Skills", description: "Your Saved Skills" },
   { id: "spaces", label: "Spaces", description: "Hosted coworker mini-apps" },
+  { id: "jobs", label: "Jobs", description: "Ready-made work: give Shiba a call, get a draft" },
   { id: "employee-tools", label: "Tool policy", description: "Employee tool grants & approvals" },
   { id: "agents", label: "MCP", description: "Client configuration, gateway & agent tokens" },
   { id: "inbox", label: "Mailbox", description: "Cloudflare Email Routing & Send" },
@@ -113,7 +115,7 @@ const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "
 // Rail order: Employees, Chats and Work are rail icons; Files, Extensions and Automations live in
 // the rail's More menu; Settings is reached from the account menu. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
-  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "employee-tools", "chief-of-staff"] },
+  { id: "agents", label: "Employees", defaultView: "custom-agents", views: ["custom-agents", "jobs", "employee-tools", "chief-of-staff"] },
   { id: "chat", label: "Chats", defaultView: "threads", views: ["threads", "collaboration", "activity"] },
   { id: "work", label: "Work", defaultView: "work", views: ["work", "home", "operations", "approvals", "tasks", "swarm", "diff"] },
   { id: "files", label: "Files", defaultView: "files", views: ["files", "library", "notes", "pages", "projects", "outputs"] },

@@ -56,8 +56,11 @@ const workspaceApi = [
   /^\/api\/share(?:\/|$)/,
   /^\/api\/(?:files|notes|pages|projects)(?:\/|$)/,
   /^\/api\/brain(?:\/|$)/,
+  /^\/api\/jobs(?:\/|$)/,
   /^\/api\/library$/,
   /^\/api\/workspace-behaviour(?:\/|$)/,
+  // Each person reads and changes only their own notices; the check-in routes keep their own role checks.
+  /^\/api\/workspace-notifications(?:\/|$)/,
 ];
 
 /**
@@ -89,7 +92,7 @@ export async function enforceTeamMemberApiPolicy(request: Request, env: Env): Pr
   if (workspaceApi.some((rule) => rule.test(path))) {
     const url = new URL(request.url), selectors = url.searchParams.getAll("workspaceId");
     const queryAllowed = /^\/api\/browser-logins(?:\/|$)/.test(path) || (request.method === "GET" && (
-      (/^\/api\/collaboration\/rooms\/room_[a-f0-9]{24}\/realtime$/.test(path) && request.headers.get("Upgrade")?.toLowerCase() === "websocket") ||
+      (/^\/api\/collaboration\/rooms\/(?:room_[a-f0-9]{24}|(?:dm|chn)_[a-f0-9]{20})\/realtime$/.test(path) && request.headers.get("Upgrade")?.toLowerCase() === "websocket") ||
       /^\/api\/collaboration\/rooms\/room_[a-f0-9]{24}\/handoffs\/[A-Za-z0-9_-]{1,100}\/artifacts\/[0-7]$/.test(path)));
     const header = request.headers.get("X-Shiba-Workspace"), query = selectors[0];
     if (selectors.length > 1 || (query !== undefined && !queryAllowed) ||

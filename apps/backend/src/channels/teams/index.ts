@@ -58,6 +58,18 @@ const CHANNEL_CONVERSATION_ID = /^(19:[A-Za-z0-9_.-]+@thread\.(?:tacv2|skype))(?
 const CLOCK_SKEW_S = 300;
 const KEYS_TTL_MS = 24 * 60 * 60 * 1000;
 const KEYS_REFRESH_COOLDOWN_MS = 60_000;
+/** A 429 was not processed, so repeating it cannot post twice. */
+const RATE_LIMIT_RETRIES = 2;
+const RATE_LIMIT_MAX_WAIT_MS = 8_000;
+/** All waits of one adapter, which serves one delivery. Kept inside the 30s waitUntil budget. */
+const RATE_LIMIT_TOTAL_WAIT_MS = 16_000;
+
+/** How long to wait before the next try, or null when Microsoft asks for longer than this delivery can wait. */
+function rateLimitWait(response: Response, attempt: number): number | null {
+  const header = response.headers.get("Retry-After")?.trim();
+  const wait = header && /^\d+$/.test(header) ? Number(header) * 1000 : 1000 * 2 ** attempt + Math.random() * 250;
+  return wait <= RATE_LIMIT_MAX_WAIT_MS ? wait : null;
+}
 
 const BASE_CAPABILITIES: readonly ChannelCapability[] = ["post", "edit", "download"];
 
@@ -92,6 +104,19 @@ function serviceBase(serviceUrl: string): string {
 /** Teams marks mentions inline as <at>Name</at>; ids live only in entities. */
 export function stripTeamsMentions(text: string): string {
   return text.replace(/<at>[^<]*<\/at>/gi, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Task text of a message to the bot: the bot's own mention goes, and a mention
+ * of another person stays as that person's name, so "ask <at>Priya</at>" keeps its subject.
+ */
+export function teamsRequestText(activity: TeamsActivity, botId: string): string {
+  const label = (value: unknown) => typeof value === "string" ? value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim() : "";
+  const people = new Set((Array.isArray(activity.entities) ? activity.entities : [])
+    .filter((entity) => entity?.type === "mention" && typeof entity.mentioned?.id === "string" && entity.mentioned.id !== botId)
+    .flatMap((entity) => [label(entity.text), label(entity.mentioned?.name)]).filter(Boolean));
+  return stripTeamsMentions((activity.text ?? "").replace(/<at>([^<]*)<\/at>/gi, (mention, name: string) =>
+    people.has(label(name)) ? ` ${label(name)} ` : mention));
 }
 
 /** Names inside <at>…</at>; the activity's entities carry the ids. */
@@ -197,6 +222,7 @@ export function createTeamsAdapter(input: TeamsCredentials & {
   ]);
   const base = serviceBase(input.serviceUrl ?? TEAMS_DEFAULT_SERVICE_URL);
   const serviceOrigin = new URL(base).origin;
+  let waitLeft = RATE_LIMIT_TOTAL_WAIT_MS;
   let cached: { token: string; expiresAt: number } | null = null;
   const token = async (): Promise<string> => {
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
@@ -204,14 +230,20 @@ export function createTeamsAdapter(input: TeamsCredentials & {
     return cached.token;
   };
   const request = async (label: string, method: string, path: string, body: unknown): Promise<Record<string, unknown>> => {
-    const response = await channelFetch(fetchImpl, `Teams ${label}`, `${base}${path}`, {
-      method,
-      redirect: "manual",
-      headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`Teams ${label} failed (${response.status}).`);
-    return readJsonObject(response).catch(() => ({}));
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await channelFetch(fetchImpl, `Teams ${label}`, `${base}${path}`, {
+        method,
+        redirect: "manual",
+        headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) return readJsonObject(response).catch(() => ({}));
+      const wait = response.status === 429 && attempt < RATE_LIMIT_RETRIES ? rateLimitWait(response, attempt) : null;
+      if (wait === null || wait > waitLeft) throw new Error(`Teams ${label} failed (${response.status}).`);
+      waitLeft -= wait;
+      await response.body?.cancel().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
   };
   const conversationPath = (placeId: string) => `v3/conversations/${encodeURIComponent(placeId)}/activities`;
   const post: ChannelAdapter["post"] = async (message) => {

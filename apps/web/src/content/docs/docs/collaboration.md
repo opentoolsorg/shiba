@@ -11,22 +11,34 @@ You need a team workspace. In your personal workspace the page says "Team chat l
 
 Open **Chats**, then choose **Collaboration**. The list on the left has four tabs:
 
-- **Channels**, **DMs** and **Rooms** hold conversations. Each shows a count of unread messages.
+- **Channels**, **DMs** and **Rooms** hold conversations. Each shows a count of unread messages. A conversation counts as read when it is open on your screen.
 - **Saved** holds the messages that you saved.
 
-To start a room, open **Rooms**, type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
+To start a room, open **Rooms** and select **New group chat**. Type a name, choose **Private** or **Shared**, and select **Create**. Both kinds need membership: a shared room is not open to the whole workspace. The room owner adds people and employees under **People** in the details panel.
 
 To message one person, open **People** in a room that you share, then select **Message** next to their name.
 
 You can archive a conversation to clear your own list. Other members still see it.
 
+The room header shows who is here now. A green dot means online or working. A hollow dot means away or idle. AI employees carry an **AI employee** mark. On a phone, the arrow in the header goes back to the list.
+
 ## Post a message
 
-Select a conversation, type your message and select **Send**. A message holds up to 5,000 characters and one file of up to 20 MiB. A file needs some text with it.
+Select a conversation, type your message, and press **Enter** or select **Send**. **Shift+Enter** makes a new line. A message holds up to 5,000 characters and one file of up to 20 MiB. A file needs some text with it.
 
 Everyone in the room can read what you post, so check the member list first. To reply in a thread, select **Open thread** on a message, then use the same message box.
 
 Type `@` to mention a person or an employee. A person you mention gets a notification.
+
+Point at a message to see its actions, such as **React**, **Open thread** and **Edit**. **More message actions** adds **Pin**, **Save** and **Follow thread**. On a touch screen, that menu holds all of them.
+
+## See new messages
+
+A **New** line marks the first message that you have not read. When you scroll up, new messages do not move the list. **Jump to latest** shows how many wait and takes you to the end.
+
+## Find the room's details
+
+Select **Show room details** for the members, shared notes, work requests and linked apps. **Room options** holds the same places, **Copy room link** and **Show live cursors**. Live cursors are off until you turn them on.
 
 ## Ask an employee for work
 
@@ -48,6 +60,8 @@ A mention records the request. To get an approval that you can read and decide, 
 
 To share earlier messages, tick **Include in next handoff** on up to 12 of them. You can also add up to eight shared notes from the **Context** tab. The task, messages, notes and employee profile must fit in 4,000 characters together. Shiba refuses a longer request and does not shorten it.
 
+A task that you gave to an employee shows as one card with its status and who asked. **Review request** opens the approval.
+
 The employee must be in the room first. It does not bring its private conversations or memory.
 
 ## Edit or delete your message
@@ -56,7 +70,7 @@ Only the author can change a message. There is no time limit. A workspace owner 
 
 | Action | Where | What happens |
 | --- | --- | --- |
-| **Edit** | Below your message, or **More actions for your message** on a narrow screen | Opens the text with **Save edit** and **Cancel edit**. Esc also cancels. |
+| **Edit** | The actions that show when you point at your message, or **More actions for your message** | Opens the text with **Save edit** and **Cancel edit**. Esc also cancels. |
 | **Delete** | The same places | Asks "Delete this message?", then removes the text and its file for everyone. |
 
 On a touch screen, you can also hold your finger on the message for half a second.

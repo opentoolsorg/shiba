@@ -49,6 +49,13 @@ session it gets `origin` only. `redactBrowserLoginOutput` strips credential
 material from any tool result. Screenshots are delivered as bounded image
 bytes through the same serial queue.
 
+For employees, `browser_open` defaults to Ask, because a page address can carry
+data out. A person approves the exact address, or sets the tool to Auto. The Slack,
+Discord and Telegram cards say when a long address is cut, and they turn off
+link previews. Teams gets a notice without the address. Reads of the open page
+stay on Auto. This level covers employee tool dispatch only.
+The browser tools in dashboard Chat and on `/mcp` do not use it.
+
 `browser_open` returns a redacted semantic snapshot after a bounded network
 settle. The snapshot contains text plus interactive elements keyed by
 ephemeral refs (`r<revision>.e<n>`). `browser_snapshot` refreshes those refs;

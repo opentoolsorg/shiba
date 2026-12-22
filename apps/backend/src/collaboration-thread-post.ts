@@ -9,7 +9,7 @@ import {
   humanActorId,
   type CollaborationScope,
 } from "./collaboration-store.js";
-import { finalizeMessageV2, nextMessageSeq } from "./collaboration-v2-store.js";
+import { finalizeMessageV2 } from "./collaboration-v2-store.js";
 import { publishWorkspaceEvent } from "./platform/workspace-events-do.js";
 import type { Env } from "./env.js";
 import { randomHex } from "./mailbox-store.js";
@@ -88,10 +88,8 @@ export async function postRoomEvent(
     createdAt: now,
   });
   if (!saved) throw new Error("Room membership required.");
-  const seq = await nextMessageSeq(env, scope, input.roomId);
-  await finalizeMessageV2(env, scope, messageId, {
+  const seq = await finalizeMessageV2(env, scope, messageId, {
     roomId: input.roomId,
-    messageSeq: seq,
     threadRootMessageId: input.kind === "result" ? null : input.threadRootId,
     messageKind: input.kind,
     alsoInChannel: input.kind === "result" || input.alsoInChannel === true,

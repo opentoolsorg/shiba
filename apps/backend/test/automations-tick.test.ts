@@ -4,6 +4,7 @@ vi.mock("agents/routing", () => ({ getAgentByName: vi.fn() }));
 vi.mock("../src/slack-routes.js", () => ({ ORCHESTRATOR_NAME: "default" }));
 
 import { Automations, type AutomationsState, type OrchestratorStub } from "../src/automations-do.js";
+import { UNKNOWN_QUEUE_BLOCK_MS } from "../src/automation-runner.js";
 import { APPROVAL_TTL_MS } from "../src/pending-approvals.js";
 import { createAutomation, reviewedSkillPinSha256, type Automation } from "../src/automations.js";
 import type { Env } from "../src/env.js";
@@ -322,6 +323,48 @@ describe("automation tick webhook and schedule state", () => {
     expect(queuedCalls).toHaveLength(2);
     const commands = await Promise.all(queuedCalls.map(async ([request]) => (await request.clone().json() as { commandId: string }).commandId));
     expect(commands[0]).toBe(commands[1]);
+  });
+
+  it("blocks later occurrences after an unknown queue result only until an unseen approval has expired", async () => {
+    const scheduled = createAutomation({
+      id: "release-unknown", prompt: "Prepare a draft", repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "*/5 * * * *" }],
+    }).automation;
+    const { automation, storage, orchestrator, fetch } = makeDo([scheduled]);
+    fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect(await automation.tick(orchestrator, NOW)).toEqual({ fired: 0 });
+    // An approval created shortly after the tick time can still be live here.
+    for (const later of [5 * 60_000, APPROVAL_TTL_MS + 5 * 60_000, UNKNOWN_QUEUE_BLOCK_MS]) {
+      expect(await automation.tick(orchestrator, NOW + later)).toEqual({ fired: 0 });
+    }
+    expect(await automation.tick(orchestrator, NOW + UNKNOWN_QUEUE_BLOCK_MS + 5 * 60_000)).toEqual({ fired: 1 });
+    const commands = await Promise.all(fetch.mock.calls.filter(([request]) => request.method === "POST")
+      .map(async ([request]) => (await request.clone().json() as { commandId: string }).commandId));
+    expect(commands).toEqual([
+      "automation:release-unknown:sched:2026-10-28T10:00",
+      "automation:release-unknown:sched:2026-10-29T11:05",
+    ]);
+    expect((await storage.get<AutomationsState>("state"))?.items[0]?.occurrences?.map((item) => item.outcome))
+      .toEqual(["queue-outcome-unknown", "approval-pending"]);
+  });
+
+  it("lets the next occurrence run after a full queue but keeps a refused webhook batch", async () => {
+    const scheduled = createAutomation({
+      id: "full-queue", prompt: "Prepare a draft", repoUrl: REPO,
+      triggers: [{ kind: "schedule", cron: "*/5 * * * *" }],
+    }).automation;
+    const hooked: Automation = {
+      ...createAutomation({ id: "hooked", prompt: "Fix it", repoUrl: REPO, triggers: [{ kind: "webhook" }] }).automation,
+      webhookSecret: "secret",
+    };
+    const { automation, storage, orchestrator, fetch } = makeDo([scheduled, hooked]);
+    addDueBatch(storage, "hooked");
+    const full = () => new Response(null, { status: 429 });
+    fetch.mockResolvedValueOnce(full()).mockResolvedValueOnce(full());
+    expect(await automation.tick(orchestrator, NOW)).toEqual({ fired: 0 });
+    expect((await storage.get<AutomationsState>("state"))?.items[0]?.occurrences?.[0]).toMatchObject({ outcome: "not-queued" });
+    expect(await storage.get("webhook-batch:hooked")).toMatchObject({ attempts: 1 });
+    expect(await automation.tick(orchestrator, NOW + 5 * 60_000)).toEqual({ fired: 2 });
   });
 
   it("charges a flushed webhook against the daily budget before evaluating schedules", async () => {

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { channelOutputAdapter } from "../src/channel-output-delivery.js";
 import type { Env } from "../src/env.js";
-import { handleSlackInteract } from "../src/slack-approval.js";
+import { buildApprovalBlocks, buildEmployeeToolApprovalBlocks, handleSlackInteract } from "../src/slack-approval.js";
 import { clearSeenSlackEvents, handleSlackEvents } from "../src/slack-events.js";
 import { handleSlackEvent } from "../src/slack-mention.js";
 import { deliverSlackThreadReply, SEND_SLACK_REPLY_ACTION } from "../src/slack-reply-review.js";
@@ -140,6 +140,40 @@ it("delivers approval cards privately and never reissues or retries a draft", as
   expect(f.dispatchApprove).not.toHaveBeenCalled();
 });
 
+it("records a shared-channel approval clicked in the reviewer's DM, and only for that workspace and an approver", async () => {
+  const f = fixture();
+  const threadKey = `slack:${destination.teamId}:${destination.channelId}:${destination.threadTs}`;
+  const cards = [
+    { source: "run", approve: "approve", blocks: buildApprovalBlocks({ threadKey, approvalId: "approval-1", repoUrl: "https://github.com/owner/repo", task: "Fix it" }) },
+    { source: "employee", approve: "employee_approve", blocks: buildEmployeeToolApprovalBlocks({
+      threadKey, approvalId: "eap-unknown", employeeId: "agent-1", orgId: "self-hosted", tool: "browser_open", employeeLabel: "Scout", payloadPreview: "url" }) },
+  ];
+  const press = (value: string, actionId: string, user: string, channel: string, team = "TLOCAL") =>
+    handleSlackInteract(signed("interact", new URLSearchParams({ payload: JSON.stringify({
+      type: "block_actions", user: { id: user }, team: { id: team }, channel: { id: channel },
+      response_url: "https://hooks.slack.com/actions/TLOCAL/TEST", actions: [{ action_id: actionId, value }],
+      message: { ts: "1758217393.000200", blocks: [] },
+    }) }).toString()), f.env, { respond: f.respond, dispatchApprove: f.dispatchApprove, replaceCard: async () => {} });
+
+  for (const card of cards) {
+    f.post.mockClear();
+    await deliverSlackThreadReply(f.env, destination, card.source, { text: "Approval required", native: { blocks: card.blocks } });
+    const posted = f.post.mock.calls[0]?.[0] as { channel: string; blocks: Array<{ elements?: Array<{ action_id?: string; value?: string }> }> };
+    expect(posted.channel).toBe("DREVIEW");
+    const value = posted.blocks.flatMap((block) => block.elements ?? []).find((element) => element.action_id === card.approve)!.value!;
+    // Another channel or another workspace never reaches the decision.
+    expect((await press(value, card.approve, "UREVIEW", "COTHER"))?.status).toBe(400);
+    expect((await press(value, card.approve, "UREVIEW", "DREVIEW", "TFOREIGN"))?.status).toBe(400);
+    f.respond.mockClear();
+    await press(value, card.approve, "USTRANGER", "DREVIEW");
+    expect(f.respond.mock.calls[0]?.[1]).toMatch(/Unauthorized/);
+    expect((await press(value, card.approve, "UREVIEW", "DREVIEW"))?.status).toBe(200);
+  }
+  expect(f.dispatchApprove).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ threadKey, approvalId: "approval-1" }), "UREVIEW");
+  // The employee decision was looked up under its own thread, not refused as a foreign one.
+  expect(f.respond.mock.calls.at(-1)?.[1]).toMatch(/unknown or expired/);
+});
+
 it("records an unconfirmed send and never retries it", async () => {
   const f = fixture();
   await deliverSlackThreadReply(f.env, destination, "result", { text: "Approved text must be exact." });
@@ -158,4 +192,44 @@ it("keeps attachments out of channels shared outside the workspace", async () =>
   f.state.external = false;
   const adapter = await channelOutputAdapter(f.env, output);
   expect(adapter?.channel).toBe("slack");
+});
+
+it("posts a rate-limited approval card once Slack's Retry-After has passed", async () => {
+  const f = fixture();
+  f.state.external = false;
+  const limited = (retryAfter: string) => Response.json({ ok: false, error: "ratelimited" }, { status: 429, headers: { "Retry-After": retryAfter } });
+  const blocks = [{ type: "section", text: { type: "plain_text", text: "Approve this task" } }];
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    f.post.mockResolvedValueOnce(limited("2"));
+    let settled = false;
+    const delivery = deliverSlackThreadReply(f.env, destination, "card", { text: "Approval required", native: { blocks } }).then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(1_900);
+    expect(f.post).toHaveBeenCalledOnce();
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await delivery;
+    expect(f.post).toHaveBeenCalledTimes(2);
+    expect(f.post.mock.calls[1]?.[0]).toMatchObject({ channel: destination.channelId, blocks });
+
+    // One repeat only, and a long limit is reported at once instead of held open.
+    f.post.mockResolvedValueOnce(limited("0")).mockResolvedValueOnce(limited("0"));
+    const twice = expect(deliverSlackThreadReply(f.env, destination, "again", { text: "Again" })).rejects.toThrow("ratelimited");
+    await vi.advanceTimersByTimeAsync(10);
+    await twice;
+    f.post.mockResolvedValueOnce(limited("60"));
+    await expect(deliverSlackThreadReply(f.env, destination, "long", { text: "Long" })).rejects.toThrow("ratelimited");
+    expect(f.post).toHaveBeenCalledTimes(5);
+
+    // The limit covers the whole delivery, so the audience check and the post cannot each wait ten seconds.
+    const slackFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementationOnce(async () => limited("8")).mockImplementation(slackFetch);
+    f.post.mockResolvedValueOnce(limited("8"));
+    const both = expect(deliverSlackThreadReply(f.env, destination, "both", { text: "Both" })).rejects.toThrow("ratelimited");
+    await vi.advanceTimersByTimeAsync(8_000);
+    await both;
+    expect(f.post).toHaveBeenCalledTimes(6);
+  } finally {
+    vi.useRealTimers();
+  }
 });

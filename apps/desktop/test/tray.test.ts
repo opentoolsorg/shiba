@@ -10,6 +10,12 @@ it("unpaired offers Connect, not Disconnect", () => {
   expect(ids(m)).not.toContain("disconnect");
 });
 
+it("does not ask a signed-in team member to sign in again", () => {
+  const m = buildTrayMenu({ state: "disabled", reason: "operator-only" }, t);
+  expect(m[0]).toMatchObject({ id: "status", label: "Local runs need an operator account" });
+  expect(m.find((i) => i.type === "item" && i.id === "connect")).toMatchObject({ enabled: false });
+});
+
 it("idle offers Disconnect and shows agy as listed only", () => {
   const m = buildTrayMenu({ state: "idle", harnesses: ["claude", "agy"] }, t);
   expect(ids(m)).toContain("disconnect");

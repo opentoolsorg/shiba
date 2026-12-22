@@ -31,7 +31,7 @@ function contractFactory(configured: boolean): ConnectorContractFactory {
         if (path === "/api/oauth/authorizations") return Response.json({ authorizationUrl: "https://github.example.test/authorize", state: "fixture-state" });
         if (path === "/api/connections/github" && method === "DELETE") return Response.json({ disconnected: true });
         if (path === "/v1/actions/search") return Response.json({ success: true, data: [{ id: "github.get_current_user", service: "github", name: "Current user", inputSchema: { type: "object", properties: {} }, operationType: "read" }] });
-        if (path === "/v1/actions/github.get_current_user" && method === "POST") return Response.json({ success: true, data: { login: "alice" } });
+        if (path === "/v1/actions/github.get_current_user" && method === "POST") return options.execute?.() ?? Response.json({ success: true, data: { login: "alice" } });
         throw new Error(`Unexpected fake gateway request: ${method} ${path}`);
       };
       return { provider: createConnectorProvider(configured ? configuredEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls,
@@ -74,7 +74,7 @@ function composioContractFactory(configured: boolean): ConnectorContractFactory 
         if (path === "/connected_accounts/link" && method === "POST") { linked = true; return Response.json({ redirect_url: "https://github.example.test/authorize", link_token: "link-token", expires_at: "2026-12-31T23:59:59Z", connected_account_id: "ca_alice" }); }
         if (path.startsWith("/connected_accounts/ca_alice") && method === "DELETE") return Response.json({ success: true, revoke_job_id: "revoke_job" });
         if (path === "/tools") return Response.json({ items: [{ slug: "GITHUB_GET_CURRENT_USER", name: "Current user", toolkit: { slug: "github" }, input_parameters: { type: "object", properties: {} } }], next_cursor: null });
-        if (path === "/tools/execute/GITHUB_GET_CURRENT_USER" && method === "POST") return Response.json({ successful: true, data: { login: "alice" }, error: null });
+        if (path === "/tools/execute/GITHUB_GET_CURRENT_USER" && method === "POST") return options.execute?.() ?? Response.json({ successful: true, data: { login: "alice" }, error: null });
         throw new Error(`Unexpected fake Composio request: ${method} ${path}${url.search}`);
       };
       return { provider: createConnectorProvider(configured ? composioEnv : { CONNECTOR_PROVIDER: "none" } as Env, { fetchImpl }), calls,
@@ -192,7 +192,7 @@ describe("Composio pagination and revocation edge contracts", () => {
     const rows = await provider.listConnections({ userId: "alice" });
     const account = rows.find((row) => row.providerKey === "github" && row.identityLabel === "Alice");
     const result = await provider.executeTool({ userId: "alice", toolkitSlug: "github", toolSlug: "github.get_current_user", arguments: {}, approvedConnectionId: account?.id ?? "", signal: controller.signal });
-    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "cancelled", error: "Composio action cancelled after dispatch; outcome is unknown.", cancelledBeforeDispatch: false });
+    expect(result).toMatchObject({ ok: false, status: "cancelled", code: "outcome_unknown", error: "Composio action cancelled after dispatch; outcome is unknown.", cancelledBeforeDispatch: false });
   });
 });
 

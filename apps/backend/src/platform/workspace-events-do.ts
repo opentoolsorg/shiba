@@ -208,11 +208,23 @@ export async function publishWorkspaceEvent(
   }
 }
 
+/** Closes the sockets of people who are no longer workspace members. */
+export async function recheckWorkspaceSubscribers(env: Pick<Env, "WorkspaceEvents">, workspaceId: string): Promise<void> {
+  const name = workspaceEventsName(workspaceId);
+  if (!env.WorkspaceEvents || !name) return;
+  await env.WorkspaceEvents.getByName(name).fetch(new Request("https://workspace-events.internal/internal/recheck", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspaceId: name }),
+  }));
+}
+
 export class WorkspaceEvents extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/internal/publish" && request.method === "POST") {
       return this.publish(request);
+    }
+    if (url.pathname === "/internal/recheck" && request.method === "POST") {
+      return this.recheck(request);
     }
     if (url.pathname === "/subscribe" && request.headers.get("Upgrade") === "websocket") {
       return this.subscribe(request);
@@ -251,6 +263,20 @@ export class WorkspaceEvents extends DurableObject<Env> {
       }
     }
     return Response.json({ ok: true, delivered });
+  }
+
+  private async recheck(request: Request): Promise<Response> {
+    const body = await request.json().catch(() => null) as { workspaceId?: unknown } | null;
+    const workspaceId = requiredText(body?.workspaceId, TEXT_MAX);
+    if (!workspaceId || workspaceId === "default") return Response.json({ error: "Invalid workspace." }, { status: 400 });
+    const members = new Map<string, Promise<boolean>>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const userId = socketUserId(ws);
+      const current = userId ? members.get(userId) ?? isTeamWorkspaceMember(this.env, workspaceId, userId).catch(() => false) : false;
+      if (userId && current) members.set(userId, current);
+      if (!await current) ws.close(1008, "Workspace access ended.");
+    }
+    return Response.json({ ok: true });
   }
 
   private subscribe(request: Request): Response {

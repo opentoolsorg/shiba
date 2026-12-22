@@ -24,9 +24,11 @@ import { buildApprovalBlocks, slackCanvasUrl } from "./slack-approval.js";
 import {
   applyThreadControls,
   gatherSlackContext,
+  isSlackPersonSubtype,
   MAX_CONTEXT_MESSAGES,
   parseChannelRepoMap,
   resolveSlackRepo,
+  slackFileNote,
   type SlackThreadMessage,
 } from "./slack-context.js";
 import type { SlackEventCallbackBody } from "./slack-events.js";
@@ -105,6 +107,7 @@ interface AppMentionEvent {
   thread_ts?: string;
   channel?: string;
   channel_type?: string;
+  files?: unknown;
 }
 
 function sameThreadMessage(left: SlackThreadMessage, right: SlackThreadMessage): boolean {
@@ -147,15 +150,15 @@ function asAppMention(event: unknown): AppMentionEvent | null {
 
 /**
  * A top-level DM to the intern is a task request, same as a channel
- * @mention. Only `message` events in an IM channel with no bot_id and no
- * subtype qualify — bot echoes and edits/joins/leaves are not tasks.
+ * @mention. Only a person's own `message` events in an IM channel qualify —
+ * bot echoes and edits/joins/leaves are not tasks.
  * Thread replies use the conversation continuation path instead.
  */
 function asDirectMessage(event: unknown): AppMentionEvent | null {
   if (typeof event !== "object" || event === null) return null;
   const candidate = event as Record<string, unknown>;
   if (candidate.type !== "message" || candidate.channel_type !== "im") return null;
-  if (typeof candidate.bot_id === "string" || typeof candidate.subtype === "string") return null;
+  if (typeof candidate.bot_id === "string" || !isSlackPersonSubtype(candidate.subtype)) return null;
   if (typeof candidate.thread_ts === "string") return null;
   return event as AppMentionEvent;
 }
@@ -164,7 +167,7 @@ function asThreadReply(event: unknown): AppMentionEvent | null {
   if (typeof event !== "object" || event === null) return null;
   const candidate = event as Record<string, unknown>;
   if (candidate.type !== "message" || typeof candidate.thread_ts !== "string") return null;
-  if (typeof candidate.bot_id === "string" || typeof candidate.subtype === "string") return null;
+  if (typeof candidate.bot_id === "string" || !isSlackPersonSubtype(candidate.subtype)) return null;
   return event as AppMentionEvent;
 }
 
@@ -370,13 +373,17 @@ export async function handleSlackEvent(
   if (Array.isArray(body.authorizations) && body.authorizations.some((auth: unknown) =>
     auth !== null && typeof auth === "object" && (auth as Record<string, unknown>).is_bot === true &&
     (auth as Record<string, unknown>).user_id === userId)) return;
+  // Commands, repositories and workspaces are read only from the person's words.
   const mentionText = event.text ?? "";
+  // The note reaches the approval card, so the approver sees that a file is missing.
+  const fileNote = stripMentionMarkers(mentionText) ? slackFileNote(event.files) : "";
+  const taskText = `${mentionText}${fileNote ? `\n${fileNote}` : ""}`;
   let workspaceTarget = slackWorkspaceTarget(stripMentionMarkers(mentionText));
   const threadTs = resolveThreadTs({ thread_ts: event.thread_ts, ts: event.ts });
   if (!channelId || !threadTs || !isSlackMessageTimestamp(event.ts)) return;
   const incoming: SlackThreadMessage = {
     user: userId || "unknown",
-    text: mentionText,
+    text: taskText,
     ts: Number(event.ts),
     messageTs: event.ts,
     eventId: body.event_id,
@@ -459,7 +466,7 @@ export async function handleSlackEvent(
     } : undefined);
     if (buffer) {
       try {
-        const result = await buffer({ threadKey, eventId: body.event_id, userId, text: mentionText, createdAt: Date.now(), messageTs: event.ts, ...(ackOnly ? { lookupOnly: true } : {}) });
+        const result = await buffer({ threadKey, eventId: body.event_id, userId, text: taskText, createdAt: Date.now(), messageTs: event.ts, ...(ackOnly ? { lookupOnly: true } : {}) });
         continuation = result.continuation ?? null;
         if (result.buffered || result.status === "duplicate") return;
         if (result.status === "full" || result.status === "invalid") {
@@ -511,15 +518,16 @@ export async function handleSlackEvent(
 
   const resolution = resolveSlackRepo({
     mentionText,
-    threadTexts: threadMessages.map((m) => m.text),
+    threadTexts: threadMessages.map((m) => m === incoming ? mentionText : m.text),
     channelId,
     channelRepos: parseChannelRepoMap(env.SLACK_CHANNEL_REPOS),
   });
 
   const task = gatherSlackContext({ threadMessages,
     ...(event.type === "app_mention" ? { verifiedMentionEventId: body.event_id } : {}),
-  }) || stripMentionMarkers(mentionText);
-  if (!task) {
+  }) || stripMentionMarkers(taskText);
+  // In a thread, a bare mention points at the messages above it.
+  if (!task || (!event.thread_ts && !stripMentionMarkers(mentionText))) {
     await postMessage({
       channel: channelId,
       threadTs,

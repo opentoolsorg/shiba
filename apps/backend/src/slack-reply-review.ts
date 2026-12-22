@@ -14,7 +14,7 @@ import { log } from "./obs/log.js";
 import { redactSecrets } from "./security.js";
 import { parseApproverAllowlist } from "./slack-approvers.js";
 import type { SlackPersonaRole } from "./slack-persona.js";
-import { SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
+import { SLACK_POST_TIMEOUT_MS, SlackPostRejectedError, verifySlackBotInstallation } from "./slack.js";
 import type { SlackThreadIds } from "./slack-thread.js";
 
 export const SEND_SLACK_REPLY_ACTION = "shiba_send_external_reply";
@@ -26,11 +26,31 @@ const UNAVAILABLE = "This draft is unavailable or was already handled. No new me
 type ReplyEnv = Pick<Env, "AGENT_AUDIT" | "SLACK_BOT_TOKEN" | "SLACK_APPROVERS">;
 type ReplyInput = { text: string; native?: Record<string, unknown>; persona?: SlackPersonaRole };
 
+/**
+ * Longest total Retry-After worth holding one delivery open for. A delivery makes
+ * several calls inside the 30s waitUntil budget; a longer limit fails as before.
+ */
+const MAX_RATE_LIMIT_WAIT_SECONDS = 10;
+
+/** Slack did nothing with a 429, so one repeat after its own Retry-After cannot post twice. */
+function fetchOnceMoreWhenRateLimited(): typeof fetch {
+  let secondsLeft = MAX_RATE_LIMIT_WAIT_SECONDS;
+  return async (input, init) => {
+    const response = await fetch(input, init);
+    const seconds = Number(response.headers.get("retry-after") || Number.NaN);
+    if (response.status !== 429 || !(seconds >= 0 && seconds <= secondsLeft)) return response;
+    secondsLeft -= seconds;
+    await response.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    return fetch(input, { ...init, ...(init?.signal ? { signal: AbortSignal.timeout(SLACK_POST_TIMEOUT_MS) } : {}) });
+  };
+}
+
 const plain = (text: string) => ({ type: "plain_text", text });
 
 function slack(env: ReplyEnv) {
   const token = env.SLACK_BOT_TOKEN?.trim();
-  return token ? { token, adapter: createSlackAdapter({ token }) } : null;
+  return token ? { token, adapter: createSlackAdapter({ token, fetch: fetchOnceMoreWhenRateLimited() }) } : null;
 }
 
 /** `unknown` covers a missing scope or an inconsistent payload: both fail closed. */
@@ -39,10 +59,9 @@ export async function slackChannelAudience(token: string, channelId: string) {
 }
 
 /** The first allowlisted approver who is a live member of this workspace. */
-async function approvedReviewer(env: ReplyEnv, token: string, teamId: string) {
-  const adapter = createSlackAdapter({ token });
+async function approvedReviewer(env: ReplyEnv, adapter: ReturnType<typeof createSlackAdapter>, teamId: string) {
   for (const userId of parseApproverAllowlist(env.SLACK_APPROVERS)) {
-    if (await adapter.isInternalUser(teamId, userId).catch(() => false)) return { userId, adapter };
+    if (await adapter.isInternalUser(teamId, userId).catch(() => false)) return userId;
   }
   return null;
 }
@@ -74,13 +93,13 @@ export async function deliverSlackThreadReply(
   }
   if ((await verifySlackBotInstallation(client.token)).teamId !== teamId)
     throw new Error("The Slack bot token belongs to another workspace.");
-  const reviewer = await approvedReviewer(env, client.token, teamId);
+  const reviewer = await approvedReviewer(env, client.adapter, teamId);
   if (!reviewer) throw new Error("No internal reviewer can be verified for this Slack workspace.");
-  const dm = await reviewer.adapter.openDirect(reviewer.userId);
+  const dm = await client.adapter.openDirect(reviewer);
   if (dm === channelId) throw new Error("A Slack review must be a separate direct conversation.");
 
   if (audience === "unknown") {
-    await reviewer.adapter.post({
+    await client.adapter.post({
       placeId: dm,
       text: `Shiba is holding a reply to channel ${channelId} (thread ${threadTs}) because it cannot verify whether that channel is shared outside this workspace. Add the channels:read and groups:read bot scopes, reinstall the app, then run the request again.`,
     }).catch((error: unknown) => log.error("Slack audience notice failed", redactSecrets(String(error))));
@@ -93,7 +112,7 @@ export async function deliverSlackThreadReply(
   if (input.native) {
     if (!Array.isArray(input.native.blocks) || input.native.blocks.length === 0)
       throw new Error("An external Slack card has no blocks to deliver privately.");
-    await reviewer.adapter.post({
+    await client.adapter.post({
       placeId: dm,
       text: input.text,
       native: input.native,
@@ -109,11 +128,11 @@ export async function deliverSlackThreadReply(
     `INSERT INTO slack_reply_drafts(id,team_id,channel_id,thread_ts,source_id,reviewer_id,review_dm,body,expires_at)
      VALUES (?,?,?,?,?,?,?,?,?)
      ON CONFLICT(team_id,channel_id,thread_ts,source_id) DO NOTHING RETURNING id`,
-  ).bind(draftId, teamId, channelId, threadTs, sourceId, reviewer.userId, dm, body, Date.now() + DRAFT_TTL_MS).first();
+  ).bind(draftId, teamId, channelId, threadTs, sourceId, reviewer, dm, body, Date.now() + DRAFT_TTL_MS).first();
   // One source event owns one draft: a replayed delivery or outbox retry must
   // not mint a second reviewer prompt for the same reply.
   if (!created) return;
-  await reviewer.adapter.post({
+  await client.adapter.post({
     placeId: dm,
     text: `Review a reply to external Slack channel ${channelId}`,
     native: {

@@ -131,7 +131,7 @@ A channel shared through Slack Connect shows every reply to another organization
 2. That person presses **Send to external channel**. Only their press sends it.
 3. After one hour the draft expires.
 
-The reviewer is the first person in `SLACK_APPROVERS` who is a current member of your workspace. Approval cards for the shared channel go to the same direct message. Shiba never attaches files to a shared channel.
+The reviewer is the first person in `SLACK_APPROVERS` who is a current member of your workspace. Approval cards for the shared channel go to the same direct message, and the reviewer decides with the buttons there. Shiba never attaches files to a shared channel.
 
 These scopes are in the manifest:
 
@@ -142,6 +142,8 @@ These scopes are in the manifest:
 | `im:write` | To open the direct message |
 
 If Shiba cannot tell whether a channel is shared, it posts nothing there. It tells the reviewer which scopes to add.
+
+When Slack limits the message rate, Shiba waits for the time that Slack gives and sends the reply or card once more. It waits at most ten seconds.
 
 ## Let workspace owners install the app
 

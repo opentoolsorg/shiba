@@ -4,8 +4,9 @@
  * otherwise runs inline for tests and pre-WS01 deploys.
  */
 import type { Env } from "../env.js";
-import { automationsEnabled, type Automation } from "../automations.js";
+import { automationsEnabled, queueOutcomeUnknown, type Automation } from "../automations.js";
 import { insertAutomationWorkflowRun, patchAutomationWorkflowRun } from "./automation-workflow-store.js";
+import { redactSecrets } from "../security.js";
 import { emitWebhookEvent } from "../webhooks/producer.js";
 
 export interface AutomationRunWorkflowInput {
@@ -31,6 +32,10 @@ export interface AutomationRunWorkflowResult {
   deduped?: boolean;
   runId?: string;
   status: "awaiting_approval" | "dispatched" | "failed";
+  /** Redacted failure text, when `status` is `"failed"`. */
+  error?: string;
+  /** False only when the failure proves that nothing was queued. */
+  retryable?: boolean;
 }
 
 export async function startAutomationRunWorkflow(
@@ -46,7 +51,7 @@ export async function startAutomationRunWorkflow(
   });
   if (!automationsEnabled(env.AUTOMATIONS_ENABLED)) {
     await patchAutomationWorkflowRun(env, workflowRun.id, { status: "failed", error: "automations_disabled" });
-    return { workflowRunId: workflowRun.id, status: "failed" };
+    return { workflowRunId: workflowRun.id, status: "failed", error: "automations_disabled", retryable: false };
   }
   if (!input.unattendedApproved) {
     await patchAutomationWorkflowRun(env, workflowRun.id, { status: "awaiting_approval" });
@@ -73,9 +78,10 @@ export async function startAutomationRunWorkflow(
     }
     return { workflowRunId: workflowRun.id, approvalId: queued.approvalId, runId: queued.runId, deduped: queued.deduped, status: "dispatched" };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactSecrets(error instanceof Error ? error.message : String(error)).slice(0, 500);
+    const retryable = queueOutcomeUnknown(error);
     await patchAutomationWorkflowRun(env, workflowRun.id, { status: "failed", error: message });
-    return { workflowRunId: workflowRun.id, status: "failed" };
+    return { workflowRunId: workflowRun.id, status: "failed", error: message, retryable };
   }
 }
 

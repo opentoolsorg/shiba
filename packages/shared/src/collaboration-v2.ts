@@ -43,6 +43,14 @@ export interface CollabReactionToggle {
   added: boolean;
 }
 
+/** One emoji on a room message. A message without reactions has no `reactions` field. */
+export interface CollabMessageReaction {
+  emoji: string;
+  count: number;
+  /** True when the reader is one of the people counted. */
+  mine: boolean;
+}
+
 export interface WorkspaceNotification {
   notificationId: string;
   kind: string;

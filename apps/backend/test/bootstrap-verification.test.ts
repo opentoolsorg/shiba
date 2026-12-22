@@ -134,6 +134,15 @@ describe("explicit bootstrap verification with real signed Better Auth proof", (
       expect(f.send).not.toHaveBeenCalled();
     }
   });
+  it.each([["accepts", 200], ["refuses", 503]] as const)("%s a first sign-up whose verification mail is queued or cannot be queued", async (outcome, status) => {
+    const f = fixture();
+    f.env.EMAIL_QUEUE = { send: vi.fn(async () => { if (outcome === "refuses") throw new Error("Queue unavailable"); }) } as unknown as Queue;
+    const response = (await handleBetterAuth(new Request(`${BASE}/api/auth/sign-up/email`, { method: "POST",
+      headers: { origin: BASE, "content-type": "application/json", "x-shiba-bootstrap-token": "fixture-bootstrap" },
+      body: JSON.stringify({ name: "Owner", email: EMAIL, password: "password-123" }) }), f.env, { teamMemberPolicyEnabled: true }))!;
+    expect(response.status).toBe(status);
+    expect(f.sqlite.prepare("SELECT to_address, status FROM email_outbox").all()).toEqual([{ to_address: EMAIL, status: outcome === "accepts" ? "pending" : "failed" }]);
+  });
   it("binds resend to the exact current session and rate limits explicit requests", async () => {
     const f = fixture(), cookie = await bootstrap(f), proof = await issue(f, cookie);
     expect((await f.call("/api/auth/bootstrap-verification", "POST", { expectedSnapshot: proof.status.statusSnapshot }, cookie)).status).toBe(429);
