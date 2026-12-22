@@ -16,6 +16,7 @@ How to use this file:
 
 ### Added
 - A team workspace opens on **Home**, and Home is in the Work menu. While the workspace is new, Home asks an owner one question and lists five first steps, from the AI key to inviting the team. Members see where to begin. A step is done only when its record exists.
+- `COMMERCIAL_LICENSE.md` describes a paid license as a second option beside AGPL-3.0-only. Shiba stays open source, and use under the AGPL stays free at any company size. `NOTICE.md` lists the notices for code from other projects, and `CONTRIBUTING.md` has new terms for contributions.
 - The website has a Connectors page at `/connectors/` with search, filters and a page for each app. Each app shows its real state: built in, short setup, or ask for it. A form opens an app request on GitHub.
 - The website has a page for each of 13 jobs at `/use-cases/`. Each page shows what you give, what you get, what Shiba asks before, and what it cannot do yet. All of them are early access.
 - The website has a Company brain page at `/company-brain/`, under Product. It shows how a fact goes from a source to a record, and lists what the feature cannot do yet. It is marked early access.
