@@ -12,6 +12,7 @@ import {
   TeamWorkspaceRequestError,
 } from "../team-workspaces-client";
 import { markChecklistDone } from "../onboarding-checklist";
+import { WorkspaceAiPanel } from "./WorkspaceAiPanel";
 import { WorkspaceBillingCard } from "./WorkspaceBillingCard";
 import { confirmAction } from "./ui/ConfirmDialog";
 
@@ -784,7 +785,15 @@ function TeamWorkspaceSurface({
               )}
             </div>
             {activeTab === "settings" && workspaceId ? (
-              <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={manager} />
+              <>
+                <WorkspaceAiPanel
+                  key={`${workspaceId}:${manager}`}
+                  workspaceId={workspaceId}
+                  canManage={manager}
+                  managers={workspace.members.filter((item) => item.role !== "member").map((item) => item.userId).slice(0, 3)}
+                />
+                <WorkspaceBillingCard sessionId="" sessionApiAvailable={false} workspaceId={workspaceId} canManage={manager} />
+              </>
             ) : null}
 
             {/* People Tab (Members list) */}

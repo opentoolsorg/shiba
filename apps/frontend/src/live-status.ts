@@ -432,7 +432,7 @@ export function useWorkspaceBilling(
   sessionApiAvailable: boolean,
   workspaceId?: string | null,
 ): { state: LoadState<{ billing?: WorkspaceBilling }>; reload: () => void } {
-  return useApiJson<{ billing?: WorkspaceBilling }>(billingPath("/api/billing", sessionId, sessionApiAvailable, workspaceId));
+  return useApiJson<{ billing?: WorkspaceBilling }>(billingPath("/api/billing", sessionId, sessionApiAvailable, workspaceId), true, workspaceId ?? undefined);
 }
 
 /** GET /api/usage/breakdown — spend by person, employee, thread, automation and model. */
@@ -447,11 +447,11 @@ export function useUsageBreakdown(
 }
 
 /** POST a billing action and return the Stripe-hosted URL to open. Throws with the Worker's message. */
-async function billingRedirect(path: string, body: unknown): Promise<string> {
+async function billingRedirect(path: string, body: unknown, workspaceId?: string | null): Promise<string> {
   const response = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...teamWorkspaceHeaders(workspaceId ?? undefined) },
     body: JSON.stringify(body),
   });
   const result = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
@@ -462,16 +462,16 @@ async function billingRedirect(path: string, body: unknown): Promise<string> {
 }
 
 export function startWorkspaceTopUp(amountUsd: number, sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<string> {
-  return billingRedirect(billingPath("/api/billing/checkout", sessionId, sessionApiAvailable, workspaceId), { amountUsd });
+  return billingRedirect(billingPath("/api/billing/checkout", sessionId, sessionApiAvailable, workspaceId), { amountUsd }, workspaceId);
 }
 
 export function openWorkspaceBillingPortal(sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<string> {
-  return billingRedirect(billingPath("/api/billing/portal", sessionId, sessionApiAvailable, workspaceId), {});
+  return billingRedirect(billingPath("/api/billing/portal", sessionId, sessionApiAvailable, workspaceId), {}, workspaceId);
 }
 
 /** Subscription Checkout for a Shiba Cloud plan; resolves to the Stripe-hosted URL. */
 export function startWorkspacePlanCheckout(plan: PaidWorkspacePlanId, sessionId: string, sessionApiAvailable: boolean, workspaceId?: string | null): Promise<string> {
-  return billingRedirect(billingPath("/api/billing/plan/checkout", sessionId, sessionApiAvailable, workspaceId), { plan });
+  return billingRedirect(billingPath("/api/billing/plan/checkout", sessionId, sessionApiAvailable, workspaceId), { plan }, workspaceId);
 }
 
 /** Starts the one free trial for a team workspace. Throws with the Worker's message. */
@@ -480,7 +480,7 @@ export async function startWorkspacePlanTrial(sessionId: string, sessionApiAvail
   const response = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...teamWorkspaceHeaders(workspaceId ?? undefined) },
     body: "{}",
   });
   if (!response.ok) {
