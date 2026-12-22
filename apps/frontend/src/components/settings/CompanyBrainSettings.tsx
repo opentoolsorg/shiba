@@ -1,46 +1,14 @@
 import type { BrainTrustedSources } from "@shiba/shared";
 import { type JSX, useCallback, useEffect, useId, useState } from "react";
+import { COMPANY_BRAIN_SETTINGS_ENDPOINT, type CompanyBrainSettingsResponse, OFFLINE_TEXT, readBrainSettings } from "../../company-brain-available";
 import { teamWorkspaceHeaders } from "../../team-workspaces-client";
 import { ReadBoundary, SettingsCard } from "./SettingsPageChrome";
 import { readSettingsJson, SettingsReadError, useSettingsRead } from "./settings-read";
 
-const ENDPOINT = "/api/brain/settings";
 const TRUSTED_ENDPOINT = "/api/brain/settings/trusted";
 const KIND_LABELS = { room: "Chat", file: "File", note: "Note" } as const;
 const sourceKey = (source: { kind: string; id: string }) => `${source.kind}:${source.id}`;
 const hintClass = "text-[12px] text-(--muted-foreground-2)";
-const OFFLINE_TEXT = "Could not reach Shiba. Check your connection, then try again.";
-
-export interface CompanyBrainSettingsResponse {
-  enabled: boolean;
-  canEdit: boolean;
-}
-
-/** Null when the deployment has the brain off: the route answers 404 and the card stays hidden. */
-async function readBrainSettings(workspaceId: string | undefined, signal: AbortSignal): Promise<CompanyBrainSettingsResponse | null> {
-  try {
-    const body = (await readSettingsJson(ENDPOINT, workspaceId, signal)) as Partial<CompanyBrainSettingsResponse>;
-    if (typeof body.enabled !== "boolean" || typeof body.canEdit !== "boolean") throw new SettingsReadError("Company brain settings are unavailable.", 502);
-    return { enabled: body.enabled, canEdit: body.canEdit };
-  } catch (error) {
-    if (error instanceof SettingsReadError && error.status === 404) return null;
-    // 503 here is a passing read failure, and a thrown fetch means no connection: both get a
-    // Retry button (status 0), not the "unavailable" state that has none.
-    if (error instanceof SettingsReadError && error.status === 503) throw new SettingsReadError("The setting could not be read right now.", 0);
-    if (error instanceof TypeError) throw new SettingsReadError(OFFLINE_TEXT, 0);
-    throw error;
-  }
-}
-
-/** Whether a team's menu offers Company brain. False while unknown and where the deployment has the brain off. */
-export function useCompanyBrainAvailable(workspaceId: string): boolean {
-  const { state } = useSettingsRead(
-    async (signal) => (workspaceId ? readBrainSettings(workspaceId, signal) : null),
-    `brain-menu:${workspaceId}`,
-  );
-  // A failed read is not proof that the brain is off, so the link stays and the page says what is wrong.
-  return state.kind === "error" || (state.kind === "data" && state.data !== null);
-}
 
 async function errorText(response: Response): Promise<string> {
   const body = (await response.json().catch(() => ({}))) as { error?: unknown };
@@ -142,7 +110,7 @@ function CompanyBrainForm({ workspaceId, initial }: { workspaceId?: string; init
   async function save(next: boolean): Promise<void> {
     setBusy(true); setNotice(null);
     try {
-      const response = await fetch(ENDPOINT, {
+      const response = await fetch(COMPANY_BRAIN_SETTINGS_ENDPOINT, {
         method: "PUT", credentials: "same-origin",
         headers: { "Content-Type": "application/json", ...teamWorkspaceHeaders(workspaceId) },
         body: JSON.stringify({ enabled: next }),

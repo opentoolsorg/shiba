@@ -149,7 +149,7 @@ import { useProjectContexts } from "./project-contexts";
 import { resolveEmployeeLink, useEmployeeLinkRoute } from "./employee-links";
 import { latestEmployeeWork } from "./agent-status";
 import { useEmployeeStatusReader } from "./employee-status";
-import { useCompanyBrainAvailable } from "./components/settings/CompanyBrainSettings";
+import { useCompanyBrainAvailable } from "./company-brain-available";
 import type { ThreadRunState } from "./components/AgentThreadList";
 import { useProjectWorkspaceRoute } from "./project-links";
 import { normalizeRepositoryInput, REPOSITORY_INPUT_ERROR } from "./repository-input";
