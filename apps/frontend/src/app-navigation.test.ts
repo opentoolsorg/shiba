@@ -97,7 +97,7 @@ describe("deployed navigation contracts", () => {
     expect(Object.fromEntries(listed(true))).toEqual({
       home: ["home"],
       "needs-you": ["operations"],
-      chat: ["threads", "collaboration"],
+      chat: ["threads"],
       work: ["work"],
       agents: ["custom-agents", "jobs"],
       files: ["files", "library", "notes", "pages", "projects"],
@@ -122,6 +122,11 @@ describe("deployed navigation contracts", () => {
     }
     // Old links still resolve, so a direct address reaches the personal-workspace notice.
     expect(readNavigationView("/work/", "?tab=automations")).toBe("automations");
+  });
+  it("keeps the group chats address in Chats, and lists it nowhere because Chats is the same page", () => {
+    expect(areaForView("collaboration").id).toBe("chat");
+    expect(areaViewsForScope(areaForView("collaboration"), true)).toEqual(["threads"]);
+    expect(TEAM_WORKSPACE_VIEWS.has("collaboration")).toBe(true);
   });
   it("has one Needs you page, and its older approvals address opens in both workspaces", () => {
     for (const team of [false, true]) {

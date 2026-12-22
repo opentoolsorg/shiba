@@ -2136,8 +2136,13 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    fireEvent.click(screen.getByRole("button", { name: "Group chats" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
+    // No menu lists the older address, because Chats opens the same page. The address itself still works.
+    expect(screen.queryByRole("button", { name: "Group chats" })).toBeNull();
+    act(() => {
+      window.history.pushState(null, "", "/threads/?tab=collaboration");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await screen.findByRole("button", { name: /Room B Private/ });
     expect(window.location.search).toBe("?tab=collaboration");
     fireEvent.click(screen.getByRole("button", { name: /Room B Private/ }));
     await screen.findByRole("heading", { name: "Room B" });

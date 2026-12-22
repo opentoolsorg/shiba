@@ -118,7 +118,8 @@ interface AppAreaDefinition {
 // `approvals` is the older address of the Needs you page, which the menu opens as `operations`.
 // Apps is one page: the old Marketplace address opens it, and its Advanced list opens MCP, Spaces and Mailbox.
 // Settings lists its own pages beside itself, so the menu shows only the heading.
-const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
+// Group chats are a tab of a team's Chats page, so their own address opens the same page.
+const NAV_HIDDEN_VIEWS: ReadonlySet<AppNavView> = new Set<AppNavView>(["diff", "approvals", "collaboration", "marketplace", "agents", "spaces", "inbox", "team", "providers", "remote", "analytics"]);
 // Menu order. Home to Apps are always visible, then the employees, then More, then Settings.
 // The heading opens `defaultView`; the menu lists the other views under it. Each view is in exactly one area.
 const AREA_DEFINITIONS: readonly AppAreaDefinition[] = [
