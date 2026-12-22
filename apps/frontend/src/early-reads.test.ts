@@ -55,6 +55,12 @@ it("never answers a write", async () => {
 
 it.each([
   ["was refused", () => answer("no", 403)],
+  ["ran out of time before its body was read", () => answer("late").then((response) => {
+    // The page script's time limit also ends a body that nobody has read yet.
+    vi.spyOn(response, "arrayBuffer").mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    vi.spyOn(response, "text").mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+    return response;
+  })],
   ["did not arrive", () => { const lost = Promise.reject(new TypeError("offline")); lost.catch(() => {}); return lost; }],
 ])("asks again when the early read %s", async (_name, read) => {
   early({ "/api/sessions": read() });

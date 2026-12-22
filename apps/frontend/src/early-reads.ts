@@ -48,5 +48,9 @@ export function fetchEarly(path: string, init: RequestInit = {}): Promise<Respon
   if (!confirmed || !early) return fetch(path, init);
   delete confirmed.reads[key];
   if (Date.now() - confirmed.createdAt > MAX_AGE_MS) return fetch(path, init);
-  return early.then((response) => (response.ok ? response : fetch(path, init)), () => fetch(path, init));
+  // The body is read here, because the page script's time limit also ends a body that waits.
+  return early
+    .then(async (response) => (response.ok ? new Response(await response.text(), response) : null))
+    .catch(() => null)
+    .then((response) => response ?? fetch(path, init));
 }
