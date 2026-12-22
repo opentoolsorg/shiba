@@ -6,11 +6,29 @@ import { describe, expect, it, vi } from "vitest";
 const emailOutboxMigration = readFileSync(new URL("../migrations/0040_email_outbox.sql", import.meta.url), "utf8");
 import { handleBetterAuth, resolveBetterAuthUserId } from "../src/better-auth.js";
 import type { Env } from "../src/env.js";
+import { handleOperationalInbox } from "../src/operational-inbox-routes.js";
+import { handleSearch } from "../src/search-routes.js";
 import { handleOrgModelKeys } from "../src/org-model-keys-routes.js";
 import { sendNativeEnrollmentVerification } from "../src/native-enrollment-email.js";
 import { enforceTeamMemberApiPolicy, isRestrictedTeamMember, isTeamDeploymentOperator } from "../src/team-member-auth.js";
 import { handleTeamWorkspaces } from "../src/team-workspaces-routes.js";
 import { acceptTeamWorkspaceInvitation, createTeamWorkspace, createTeamWorkspaceInvitation, revokeTeamWorkspaceInvitation, validatePendingTeamInvitation } from "../src/team-workspaces-store.js";
+
+/** Every orchestrator answers with the deployment owner's own work, as the one shared object does without SHIBA_SCOPED_DO. */
+vi.mock("agents/routing", () => ({
+  getAgentByName: async () => ({
+    fetch: async (input: Request | string) => {
+      const path = new URL(typeof input === "string" ? input : input.url).pathname;
+      if (path === "/api/approvals") return Response.json({ approvals: [{ approvalId: "appr_owner", task: "Owner approval", createdAt: 1 }], decided: [] });
+      if (path === "/internal/operational-state") return Response.json({
+        runs: [{ runId: "run_owner", task: "Owner run", status: "unknown", createdAt: 1, updatedAt: 2, sandboxId: "sb_owner" }],
+        processes: [{ sandboxId: "sb_owner", leakedAt: 3 }],
+      });
+      return Response.json({ sessions: [] });
+    },
+  }),
+  routeAgentRequest: async () => null,
+}));
 
 const BASE = "https://team.example.test";
 const owner = "owner@example.test", member = "member@example.test";
@@ -239,5 +257,64 @@ describe("invitation-only verified native enrollment", () => {
     expect((await save({}))?.status).toBe(403);
     expect((await save({ "X-Shiba-Workspace": workspaceId }))?.status).toBe(200);
     expect(f.sqlite.prepare("SELECT org_id FROM org_secrets").all()).toEqual([{ org_id: `team:${workspaceId}` }]);
+  });
+
+  it("opens Needs you problems, search and usage to an invited person only inside their own workspace", async () => {
+    const f = fixture(), setup = await invited(f);
+    await verify(f, setup.verificationUrl);
+    await acceptTeamWorkspaceInvitation(f.env, member, setup.invitation.token);
+    const signIn = (email: string, password: string) => request("/api/auth/sign-in/email", "POST", { email, password });
+    const cookie = cookies((await native(signIn(member, "password-456"), f.env))!);
+    const ownerCookie = cookies((await ownerAuth(signIn(owner, "password-123"), f.env))!);
+    const { workspaceId } = setup.workspace, other = await createTeamWorkspace(f.env, owner, { name: "Other" });
+    const policy = async (path: string, workspace: string | null = workspaceId) => (await enforceTeamMemberApiPolicy(
+      request(path, "GET", undefined, { cookie, ...(workspace ? { "X-Shiba-Workspace": workspace } : {}) }), f.env))?.status ?? "allowed";
+    for (const path of ["/api/operational-inbox", "/api/search?q=badge", "/api/palette/bots", "/api/palette/pins/1", `/api/usage/breakdown?days=30`]) {
+      expect(await policy(path), path).toBe("allowed");
+      expect(await policy(path, null), path).toBe(403);
+      expect(await policy(path, other.workspaceId), path).toBe(404);
+    }
+    // The person's own runs and the deployment's approvals and automations stay closed, and so does any longer path.
+    for (const path of ["/api/needs-you", "/api/needs-you/dismiss", "/api/approvals", "/api/automations", "/api/operational-inbox/x", "/api/search/x",
+      "/api/palette/pins/10", "/api/palette/x", "/api/usage", "/api/usage/breakdown/x", "/api/chrome-browser/pending", "/api/v1/mcp/servers"])
+      expect(await policy(path), path).toBe(403);
+    expect(await policy(`/api/usage/breakdown?workspace=${workspaceId}`)).toBe("allowed");
+    for (const named of ["default", other.workspaceId]) expect(await policy(`/api/usage/breakdown?workspace=${named}`), named).toBe(403);
+
+    const room = (id: string, workspace: string, people: string[]) => {
+      f.sqlite.prepare("INSERT INTO collaboration_rooms (room_id,tenant_id,workspace_id,title,visibility,created_by_user_id,created_at) VALUES (?,'self-hosted',?,?,'private',?,1)").run(id, workspace, id, owner);
+      for (const person of people) f.sqlite.prepare(`INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,created_at)
+        VALUES ('self-hosted',?,?,?,?,?,'human','member','active','["room.read"]',1)`).run(workspace, id, person, person, `human:${person}`);
+      f.sqlite.prepare(`INSERT INTO collaboration_messages (message_id,tenant_id,workspace_id,room_id,sender_user_id,sender_actor_id,sender_kind,body,created_at)
+        VALUES (?,'self-hosted',?,?,?,?,'human',?,1)`).run(`msg_${id}`, workspace, id, owner, `human:${owner}`, `badge in ${id}`);
+      f.sqlite.prepare(`INSERT INTO collaboration_handoffs (handoff_id,tenant_id,workspace_id,room_id,task_id,sender_user_id,sender_actor_id,recipient_user_id,recipient_actor_id,root_handoff_id,depth,ancestor_handoff_ids_json,remaining_budget,granted_capabilities_json,status,created_at)
+        VALUES (?,'self-hosted',?,?,'task',?,?,?,?,?,0,'[]',1,'[]','active',1)`).run(`handoff_${id}`, workspace, id, owner, `human:${owner}`, people.at(-1)!, `human:${people.at(-1)}`, `handoff_${id}`);
+    };
+    room("shared", workspaceId, [owner, member]);
+    room("owner_only", workspaceId, [owner]);
+    room("elsewhere", other.workspaceId, [owner]);
+    room("slack", workspaceId, [owner, member]);
+    // The linked Slack channel does not allow this audience, so the room is hidden in the room list too.
+    f.sqlite.prepare(`INSERT INTO collaboration_slack_room_links (link_id,tenant_id,workspace_id,room_id,owner_user_id,team_id,channel_id,thread_ts,status,created_at)
+      VALUES ('link','self-hosted',?,'slack',?,'T1','C1','1.1','active',1)`).run(workspaceId, owner);
+
+    const env = { ...f.env, WorkOrchestrator: {}, Automations: { idFromName: (name: string) => name, get: () => ({ fetch: async () => Response.json({ automations: [
+      { id: "auto_owner", name: "Owner automation", occurrences: [{ id: "one", scheduledAt: 1, outcome: "error" }] }] }) }) } } as unknown as Env;
+    const inbox = async (session: string, workspace: string) => {
+      const response = (await handleOperationalInbox(request("/api/operational-inbox", "GET", undefined, { cookie: session, "X-Shiba-Workspace": workspace }), env))!;
+      return { status: response.status, ids: response.ok ? (await response.json() as { items: { id: string }[]; incomplete: boolean }).items.map((item) => item.id).sort() : [] };
+    };
+    expect(await inbox(cookie, workspaceId)).toEqual({ status: 200, ids: ["delegation:handoff_shared"] });
+    expect((await inbox(cookie, other.workspaceId)).status).toBe(404);
+    // The same sources do hold the owner's items: the rule, not an empty source, keeps them out above.
+    expect((await inbox(ownerCookie, workspaceId)).ids).toEqual(expect.arrayContaining(["approval:appr_owner", "automation:auto_owner:one", "orphaned-run:run_owner", "delegation:handoff_owner_only"]));
+
+    const search = async (session: string, workspace: string) => {
+      const response = (await handleSearch(request("/api/search?q=badge", "GET", undefined, { cookie: session, "X-Shiba-Workspace": workspace }), env))!;
+      return { status: response.status, rooms: response.ok ? (await response.json() as { chats: { roomId: string }[] }).chats.map((hit) => hit.roomId).sort() : [] };
+    };
+    expect(await search(cookie, workspaceId)).toEqual({ status: 200, rooms: ["shared"] });
+    expect((await search(cookie, other.workspaceId)).status).toBe(403);
+    expect((await search(ownerCookie, workspaceId)).rooms).toEqual(["owner_only", "shared"]);
   });
 });

@@ -114,6 +114,25 @@ handoff and no room. The one exception is a
 computer and account. Opening this to a team needs a GitHub connection, a model key and a sandbox
 budget for each workspace, and an owner decision.
 
+### What an invited account can read
+
+`enforceTeamMemberApiPolicy` (`team-member-auth.ts`) refuses every API to an invited account unless
+its exact path is listed. A listed route needs `X-Shiba-Workspace`, and the gate checks the membership
+again on each request: another team answers 404, and a request without the header answers 403. Where a
+route also reads `?workspace=` (billing and `/api/usage/breakdown`), both must name the same team.
+
+`/api/operational-inbox` joins several sources, and an invited account gets one of them: work given in
+the rooms that it belongs to. Approvals, automations, runs and leaked processes stay out, because
+without `SHIBA_SCOPED_DO=1` one shared object holds them for the whole deployment, next to the owner's
+personal ones. `/api/search` and `/api/palette/*` read the team's own records with a membership check
+in the query. These three also leave out a room whose linked Slack channel does not allow the audience
+(`slackAudienceRoomIds`), as the room list does.
+
+`/api/needs-you` stays closed. It reads the runs of the person and the approvals and notices of the
+deployment, and its questions are answered through `/api/runs`, which is closed too. MCP, API keys,
+custom APIs, providers, automations and the Chrome helper also stay closed; the dashboard does not offer
+them to an invited account.
+
 ## Recorded workflow skills
 
 A completed run's retained terminal events may be compiled into a draft skill for

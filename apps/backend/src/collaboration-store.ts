@@ -65,6 +65,21 @@ export async function isCollaborationSlackRoomAudienceAuthorized(
   return !invalid;
 }
 
+/** Of these rooms, the ones whose linked Slack channel still allows this audience. A room without a link always passes. */
+export async function slackAudienceRoomIds(env: SlackCollaborationEnv, scope: CollaborationScope, roomIds: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(roomIds)];
+  if (ids.length === 0) return new Set();
+  const linked = await env.AGENT_AUDIT.prepare(
+    `SELECT DISTINCT room_id FROM collaboration_slack_room_links
+     WHERE tenant_id=? AND workspace_id=? AND room_id IN (SELECT value FROM json_each(?))`,
+  ).bind(scope.tenantId, scope.workspaceId, JSON.stringify(ids)).all<{ room_id: string }>();
+  const refused = new Set<string>();
+  await Promise.all(linked.results.map(async ({ room_id: roomId }) => {
+    if (!await isCollaborationSlackRoomAudienceAuthorized(env, scope, roomId)) refused.add(roomId);
+  }));
+  return new Set(ids.filter((id) => !refused.has(id)));
+}
+
 export const COLLAB_TENANT_ID = "self-hosted";
 export const COLLAB_WORKSPACE_ID = "default";
 export const COLLAB_MESSAGE_LIMIT = 200;
