@@ -48,7 +48,7 @@ html.lock{overflow:hidden}
  .sitehead nav{position:fixed;inset:0 0 0 auto;z-index:2;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;width:min(100vw - 40px,400px);background:var(--card);visibility:hidden;transform:translateX(100%);transition:transform .26s var(--out),visibility 0s .26s}
  .sitehead.open nav{visibility:visible;transform:none;transition-delay:0s}
  .navtitle{display:flex;flex:none;align-items:center;height:76px;margin:0;padding-inline:22px;color:var(--muted);font-size:1rem}
- .sitehead ul{display:block;flex:1;padding:0 22px 12px;overflow-y:auto;overscroll-behavior:contain}
+ .sitehead ul{display:block;flex:1;padding:0 22px 12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
  .sitehead li{border-bottom:1px solid var(--line)}.sitehead li:last-child{border-bottom:0}
  .sitehead li>button,.sitehead li>a{width:100%;min-height:58px;padding:0;font-size:1.25rem;letter-spacing:-.025em;font-weight:540;justify-content:space-between;background:none!important}
  .sitehead li>button::after{width:9px;height:9px;margin-right:6px}
