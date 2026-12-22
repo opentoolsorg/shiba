@@ -35,7 +35,7 @@ You need a clone of the repository and access to the Cloudflare account that own
 | `--ttl-days N` | Optional. The token stops working after N days. Without it, the token does not expire. |
 | `--host <host>` | Your Worker host. The script puts it in the `claude mcp add` line that it prints. |
 | `--namespace-id <id>` | The Cloudflare KV namespace that holds the tokens. |
-| `--org <org-id>` | Optional. `self-hosted` (the default), or `team:ws_<24 lowercase hex>` for a team workspace. **Apps → MCP** shows the correct value for the open workspace. |
+| `--org <org-id>` | Optional. `self-hosted` (the default), or `team:ws_<24 lowercase hex>` for a team workspace. **Apps → Advanced → MCP clients and tokens** shows the correct value for the open workspace. |
 | `--write` | Stores the token. Without it, the script prints the command and stores nothing, so the token does not work. |
 
 The script also prints the KV key (`tok_<sha256(token)>`). Keep that key. You need it to [revoke the token](#revoke-a-token).
@@ -209,7 +209,7 @@ Shiba marks room messages as untrusted. Your client must treat them as text to r
 
 An agent sees only the mailboxes that you assign to it. A mailbox with no agent stays in the dashboard only.
 
-1. Open **Apps → Mailbox** and register an address.
+1. Open **Apps → Advanced → Mailbox** and register an address.
 2. Set **Cloud agent token principal** to the agent's exact name, for example `scout`. To change it later, enter the same address again. Leave the field blank to remove the agent.
 3. Mint a token with that name:
 
@@ -250,7 +250,7 @@ Private sources and projects that you save in the dashboard are separate from to
 
 An outside server gives your employees more tools. Every tool starts off. You review each one before anyone can use it.
 
-Open **Apps → Connectors** and choose the **MCP servers** tab. Use a preset, or add your own server under **External MCP servers**.
+Open **Apps → Advanced → MCP servers**. Use a preset, or add your own server under **External MCP servers**.
 
 ### Use a preset
 

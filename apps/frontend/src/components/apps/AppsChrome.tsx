@@ -1,18 +1,15 @@
 import type { JSX, ReactNode, RefObject } from "react";
-import { ExternalLink, Plus, Search } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 import { appButtonClass, appFieldClass, appQuietButtonClass } from "./app-state";
 
-export function AppsHeader({ search, titleRef, searchRef, onSearch, onAddCustom }: {
-  search: string; titleRef: RefObject<HTMLHeadingElement | null>; searchRef: RefObject<HTMLInputElement | null>; onSearch: (value: string) => void; onAddCustom?: () => void;
+export function AppsHeader({ search, titleRef, searchRef, onSearch }: {
+  search: string; titleRef: RefObject<HTMLHeadingElement | null>; searchRef: RefObject<HTMLInputElement | null>; onSearch: (value: string) => void;
 }): JSX.Element {
   return (
     <header className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-semibold text-(--fg) outline-hidden">Apps</h1>
-          <p className="mt-1 text-sm text-(--muted-foreground-1)">Connect the tools you already use.</p>
-        </div>
-        <button type="button" onClick={onAddCustom} className={appButtonClass}><Plus className="size-4" aria-hidden="true" />Add custom</button>
+      <div className="min-w-0">
+        <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-semibold text-(--fg) outline-hidden">Apps</h1>
+        <p className="mt-1 text-sm text-(--muted-foreground-1)">Connect the tools you already use.</p>
       </div>
       <label className="relative block">
         <span className="sr-only">Search apps</span>

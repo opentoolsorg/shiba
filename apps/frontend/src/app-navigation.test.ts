@@ -100,15 +100,20 @@ describe("deployed navigation contracts", () => {
       work: ["work"],
       agents: ["custom-agents", "jobs"],
       files: ["files", "library", "notes", "pages", "projects"],
-      extensions: ["integrations", "marketplace", "agents"],
+      extensions: ["integrations"],
       skills: ["skills"],
       // Memory stays because it opens the team's shared Company brain.
       memory: ["memory"],
       automations: [],
       settings: ["settings", "team", "providers", "remote"],
     });
-    const personalOnly = ["approvals", "tasks", "swarm", "activity", "employee-tools", "chief-of-staff", "automations", "outputs", "spaces", "inbox", "analytics"];
+    const personalOnly = ["approvals", "tasks", "swarm", "activity", "employee-tools", "chief-of-staff", "automations", "outputs", "analytics"];
     expect(listed(false).flatMap(([, views]) => views)).toEqual(expect.arrayContaining(personalOnly));
+    // Apps is one page: its Advanced list opens these, so no menu names them.
+    for (const view of ["marketplace", "agents", "spaces", "inbox"] as const) {
+      expect(areaForView(view).id).toBe("extensions");
+      expect(listed(false).flatMap(([, views]) => views)).not.toContain(view);
+    }
     // Old links still resolve, so a direct address reaches the personal-workspace notice.
     expect(readNavigationView("/work/", "?tab=automations")).toBe("automations");
   });

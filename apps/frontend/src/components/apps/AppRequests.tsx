@@ -64,7 +64,7 @@ export function TeamAppRequests({ requests, known, lookup, connections, actions,
       <div className="flex flex-wrap items-center gap-2 @xl:justify-end">
         <button type="button" aria-label={`Not now: ${name}`} className={appQuietButtonClass} aria-disabled={busyId === request.id} onClick={() => { if (busyId !== request.id) onNotNow(request); }}>Not now</button>
         {isInterrupted(connection) && !canSignInAgain(connection) ? (connection.state === "revoking" ? null : <ManageAppLink name={name} />)
-          : item?.connectable && state !== "connected" ? <ConnectButton item={item} connection={connection} actions={actions} />
+          : item?.connectable && actions.canConnect && state !== "connected" ? <ConnectButton item={item} connection={connection} actions={actions} />
           : search === "looking" ? <span aria-hidden="true" className="skeleton h-11 w-22 rounded-button" />
           : search === "unread" ? <button type="button" aria-label={`Find it: ${name}`} className={appButtonClass} onClick={() => onFind(name)}>Find it</button>
           : <button type="button" aria-label={`Mark as added: ${name}`} className={appButtonClass} aria-disabled={busyId === request.id} onClick={() => { if (busyId !== request.id) onMarkAdded(request); }}>Mark as added</button>}

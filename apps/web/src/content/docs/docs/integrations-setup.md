@@ -11,7 +11,7 @@ The featured apps are:
 - **Files and messages:** Notion, Google Drive, Gmail, Outlook, Google Calendar and Slack.
 - **Code:** GitHub.
 
-Until you set up the service, **Apps → Connectors** shows a **Set up integrations** card. The apps then show **Needs setup**, and nobody can connect them. The rest of Shiba works.
+Until you set up the service, **Apps → Advanced → Accounts and access** shows a **Set up integrations** card. The apps then show **Needs setup**, and nobody can connect them. The rest of Shiba works.
 
 This service gives employees access to app data. It does not connect the Shiba bot to a chat app. For that, see [Slack setup](/docs/slack-setup/).
 
@@ -27,7 +27,7 @@ Composio is the default for new installations. You need a Composio account and i
 
    If you deploy with Alchemy, set `COMPOSIO_API_KEY` in its environment source instead. See [Configuration](/docs/configuration/).
 
-2. In Shiba, open **Marketplace → Apps** and choose **Connect** on one app.
+2. In Shiba, open **Apps** and choose **Connect** on one app.
 3. Sign in. The app shows its own consent screen. For an app that uses an API key, type the key on Composio's page, never in Shiba.
 4. Grant one employee access to that account, then run a small read. See [Connections and tools](/docs/connections/).
 

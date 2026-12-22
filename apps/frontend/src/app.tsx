@@ -58,6 +58,7 @@ import {
 } from "./components/AgentExperience";
 import { AgentsPanel } from "./components/AgentsPanel";
 import { AppNavRail, type AppNavView } from "./components/AppNavRail";
+import { appsPartPath, currentAppsPart, type AppsPart } from "./components/apps/apps-parts";
 import { OnboardingChecklist } from "./components/OnboardingChecklist";
 import { AccessRequestsCard } from "./components/AccessRequestsCard";
 import { TeamStartCard } from "./components/TeamStartCard";
@@ -255,7 +256,6 @@ const ApprovalsView = lazyView(() => import("./components/ApprovalsView").then((
 const DashboardView = lazyView(() => import("./components/DashboardView").then((m) => ({ default: m.DashboardView })));
 const ChiefOfStaffView = lazyView(() => import("./components/ChiefOfStaffView").then((m) => ({ default: m.ChiefOfStaffView })));
 const AgentsView = lazyView(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
-const MarketplaceView = lazyView(() => import("./components/MarketplaceView").then((m) => ({ default: m.MarketplaceView })));
 const RemoteAccessView = lazyView(() => import("./components/RemoteAccessView").then((m) => ({ default: m.RemoteAccessView })));
 const SkillsView = lazyView(() => import("./components/SkillsView").then((m) => ({ default: m.SkillsView })));
 const ProvidersView = lazyView(() => import("./components/ProvidersView").then((m) => ({ default: m.ProvidersView })));
@@ -571,7 +571,9 @@ function viewFromUrl(): AppNavView | null {
   const toRoom = link === "invalid" || Boolean(link?.roomId);
   if (toRoom || params.has("run") || readPromptParam(search).prompt !== null)
     return "threads";
-  return readNavigationView(window.location.pathname, search);
+  const view = readNavigationView(window.location.pathname, search);
+  // Marketplace is part of Apps now. Its links keep their query, which picks the part to open.
+  return view === "marketplace" ? "integrations" : view;
 }
 
 // WorkView writes ?view=/?task= itself; app state only seeds from them and follows back/forward.
@@ -867,7 +869,14 @@ export function App(): React.JSX.Element {
   // to the area of the view on screen, so Chats is current when Chats was chosen.
   const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
   const teamWorkspaceSelectedRef = useRef(false);
-  const openView = useCallback((view: AppNavView) => {
+  // Apps reads its part from the address when it mounts, so a visit that keeps the view needs a new mount.
+  const [appsVisit, setAppsVisit] = useState(0);
+  const openView = useCallback((target: AppNavView) => {
+    const view = target === "marketplace" ? "integrations" : target;
+    if (view === "integrations" && currentNavigation.current.view === view && currentAppsPart() !== null) {
+      window.history.pushState(null, "", appsPartPath(null));
+      setAppsVisit((visit) => visit + 1);
+    }
     // A team shares only the Company brain; the other memory views are personal.
     if (view === "memory" && teamWorkspaceSelectedRef.current) setMemoryView("brain");
     if (view !== "threads") nonThreadNavigationSeq.current += 1;
@@ -4131,7 +4140,6 @@ export function App(): React.JSX.Element {
       mainView === "threads" ||
       mainView === "work" ||
       mainView === "custom-agents" ||
-      mainView === "marketplace" ||
       mainView === "chief-of-staff"
     )
       revalidateCustomAgents();
@@ -4521,6 +4529,11 @@ export function App(): React.JSX.Element {
   const openTeamTab = useCallback((tab: "settings" | "invitations") => {
     router.history.push(`${pathForView("team")}&teamTab=${tab}`);
     openView("team");
+  }, [openView, router]);
+  const openAppsPart = useCallback((part: AppsPart) => {
+    openView("integrations");
+    router.history.push(appsPartPath(part));
+    setAppsVisit((visit) => visit + 1);
   }, [openView, router]);
   /** "AI for this workspace" is on the General tab of the team's settings. */
   const openTeamAiSettings = useCallback(() => openTeamTab("settings"), [openTeamTab]);
@@ -5151,7 +5164,7 @@ export function App(): React.JSX.Element {
   // The page's own list, beside the menu. Pages that have none use the full width.
   let destinationPanel: React.ReactNode = null;
   let employeesPanelShown = false;
-  if (personalOnlyNotice || mainView === "marketplace") {
+  if (personalOnlyNotice) {
     destinationPanel = null;
   } else if (
     mainView === "custom-agents" ||
@@ -5307,7 +5320,7 @@ export function App(): React.JSX.Element {
     else if (id === "invite") openView("team");
     else if (id === "provider") openView("providers");
     else if (id === "employee") openView("custom-agents");
-    else if (id === "slack") openView("integrations");
+    else if (id === "slack") openAppsPart("channels");
     else if (id === "automations") openView("automations");
     else openView("remote");
   };
@@ -7396,7 +7409,7 @@ export function App(): React.JSX.Element {
                 }}
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
               />
             ) : mainView === "providers" ? (
               restrictedTeamMember ? (
@@ -7666,6 +7679,7 @@ export function App(): React.JSX.Element {
               />
             ) : mainView === "integrations" ? (
               <IntegrationsView
+                key={appsVisit}
                 onNavigate={openView}
                 onAdoptSlackTask={adoptSlackTask}
                 onOpenSlackHandoff={openSlackHandoff}
@@ -7680,18 +7694,6 @@ export function App(): React.JSX.Element {
                   teamDirectory.selectWorkspace("");
                 }}
                 onChooseWorkspace={() => openView("team")}
-                sidebarCollapsed={sessionsCollapsed}
-                onToggleSidebar={togglePagePanel}
-              />
-            ) : mainView === "marketplace" ? (
-              <MarketplaceView
-                actorId={orchestratorName?.trim().toLowerCase() ?? null}
-                workspaceId={teamWorkspaceId || undefined}
-                workspaceName={teamWorkspace?.name}
-                workspaceRole={teamWorkspace?.membership.role}
-                onNavigate={(view) => openView(view as never)}
-                onOpenAgents={() => openView("custom-agents")}
-                onOpenSkills={() => openView("skills")}
               />
             ) : mainView === "remote" ? (
               <RemoteAccessView
@@ -7747,7 +7749,7 @@ export function App(): React.JSX.Element {
                 }}
                 onOpenChat={() => openView("threads")}
                 onOpenWork={() => openView("work")}
-                onOpenApps={() => openView("integrations")}
+                onOpenApps={() => openAppsPart("channels")}
                 onChatWithEmployee={chatWithFirstEmployee}
               />
             ) : null}

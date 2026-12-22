@@ -2,6 +2,7 @@ import { useId, type JSX, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { IntegrationProviderCatalogItem, WorkspaceAppRequest } from "@shiba/shared";
 import { IntegrationLogo } from "../IntegrationLogo";
+import { AppsPartLink } from "./AppsPartLink";
 import {
   apiKeyHint,
   appButtonClass,
@@ -11,7 +12,6 @@ import {
   canSignInAgain,
   connectionStatusLabel,
   isInterrupted,
-  MANAGE_APPS_URL,
   nameFromKey,
   setupReason,
   type AppsViewer,
@@ -24,7 +24,8 @@ const cardClass = "flex min-h-42 min-w-0 flex-col rounded-(--radius-card-sm) bor
 export interface AppCardActions {
   /** Provider key of the app whose sign-in is open now. */
   busyKey: string | null;
-  signedOut: boolean;
+  /** False while signed out, or while app connections are not set up: then no sign-in can start. */
+  canConnect: boolean;
   /** True when members can send requests from a card. */
   canAsk: boolean;
   onConnect: (item: IntegrationProviderCatalogItem) => void;
@@ -33,14 +34,14 @@ export interface AppCardActions {
 }
 
 export function ManageAppLink({ name }: { name: string }): JSX.Element {
-  return <a href={MANAGE_APPS_URL} className={appQuietButtonClass}>Manage<span className="sr-only"> {name}</span></a>;
+  return <AppsPartLink part="connectors" className={appQuietButtonClass}>Manage<span className="sr-only"> {name}</span></AppsPartLink>;
 }
 
 /** The one button that starts or finishes a sign-in. It stays focusable while busy so focus is not lost. */
 export function ConnectButton({ item, connection, actions }: {
   item: IntegrationProviderCatalogItem; connection?: MarketplaceConnectedApp; actions: AppCardActions;
 }): JSX.Element {
-  const blocked = Boolean(actions.busyKey) || actions.signedOut;
+  const blocked = Boolean(actions.busyKey);
   return (
     <button type="button" className={appButtonClass} aria-disabled={blocked} onClick={() => { if (!blocked) actions.onConnect(item); }}>
       {actions.busyKey === item.providerKey ? "Connecting…"
@@ -73,10 +74,10 @@ export function AppCard({ providerKey, item, connection, viewer, configured, req
     // An account that is disconnecting needs nothing from the person.
     if (connection.state !== "revoking") {
       if (!canManage) note = "Your team owner can finish this.";
-      else action = item?.connectable && canSignInAgain(connection) ? <ConnectButton item={item} connection={connection} actions={actions} /> : manage;
+      else action = item?.connectable && actions.canConnect && canSignInAgain(connection) ? <ConnectButton item={item} connection={connection} actions={actions} /> : manage;
     }
   } else if (item) {
-    if (state === "connect" && canManage) {
+    if (state === "connect" && canManage && actions.canConnect) {
       note = apiKeyHint(item);
       action = <ConnectButton item={item} actions={actions} />;
     } else if (!configured) {

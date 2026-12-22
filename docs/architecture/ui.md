@@ -123,6 +123,17 @@ no second menu beside the page: a side panel exists only where a page has a list
 (employees and their threads, personal chats, the mailbox, memory, automations and the settings
 sections). A page without one passes no `onToggleSidebar`, so it shows no collapse button.
 
+Apps is one page, `IntegrationsView`. It opens on one list (`MarketplaceApps`): connected apps, then
+apps to add, with search and categories. A tile shows Connected, or one Connect button. A tile that
+cannot connect has no button and says why: `canConnect` in `AppCardActions` is false while the person is
+signed out or the connector service is not set up. A team member asks for an app from the tile, and an
+owner or admin sees the open requests above the list. Everything for a developer or for setup is behind
+Advanced at the end (`AdvancedApps`). The switch is off at first and stays as the person left it in that
+browser (`advanced-switch.ts`). Each part has its own address, `/settings/?tab=integrations&integration=<part>`,
+and `apps-parts.ts` is the one owner of those names and of the older ones (`?marketplace=`, `mcps`, the
+Slack and Discord install returns). The old `marketplace` view opens the same page. MCP, Spaces and Mailbox
+keep their own views and addresses, but only the Advanced list links to them.
+
 An employee row shows the face, the name, "Needs you" or "Working" when that is known, and the title
 of the newest thread or task. It says nothing for a quiet or unknown state. The rows are left out
 while the Employees side panel shows the same people. A team's rows read the shared task list, so a

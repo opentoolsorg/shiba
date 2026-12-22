@@ -15,16 +15,8 @@ export interface MarketplaceConnectedApp {
   generation?: number;
 }
 
-export type MarketplaceConnectionsState =
-  | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; apps: MarketplaceConnectedApp[] };
-
 /** Who is looking. `unknown` is a workspace whose role has not loaded yet: it gets no actions. */
 export type AppsViewer = "personal" | "manager" | "member" | "unknown";
-
-/** This page exists for both the personal and the workspace scope. */
-export const MANAGE_APPS_URL = "/settings/?tab=integrations&integration=connectors";
 
 const buttonBase = "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-button px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 export const appButtonClass = `${buttonBase} border border-(--border-1) bg-(--button) text-(--fg) hover:bg-(--button-hover)`;

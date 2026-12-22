@@ -9,7 +9,7 @@ A bundle holds instructions only. When you install one, Shiba does not connect a
 
 ## Find a bundle
 
-Open **Marketplace** and choose **Skills**. Search by name, skill, author or tag. You can filter by source, by tag, or by **Installed only**.
+Open **Apps → Advanced → Skill library**. Search by name, skill, author or tag. You can filter by source, by tag, or by **Installed only**.
 
 | Source | What it is |
 | --- | --- |
