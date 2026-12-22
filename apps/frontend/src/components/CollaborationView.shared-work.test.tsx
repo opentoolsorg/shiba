@@ -116,12 +116,15 @@ class Team {
   }
   sentBodies() { return this.calls.filter((call) => call.method === "POST" && call.path.endsWith("/messages")).map((call) => call.body?.body); }
 
+  detailExtra: Record<string, unknown> = {};
   private detail(roomId: string) {
     const { members, ...room } = this.rooms.get(roomId)!;
     return {
       room, currentUserId: ASHA, handoffs: this.handoffs, memory: [], olderCursor: null,
       members: [...members].map(([userId, role]) => ({ roomId, userId, actorId: `human:${userId}`, actorKind: "human", role, status: "active", displayName: userId === ASHA ? "Asha" : "Ben" })),
       messages: this.messages.filter((row) => row.roomId === roomId).map(({ seq: _seq, ...row }) => row),
+      lastMessageSeq: this.messages.filter((row) => row.roomId === roomId).length,
+      ...this.detailExtra,
     };
   }
   private async handle(path: string, init?: RequestInit): Promise<Response> {
@@ -790,6 +793,60 @@ describe("unread", () => {
     fireEvent.click(rail("Launch"));
     await waitFor(() => expect(badge("Launch")).toBe(""));
     expect(within(log()).getByRole("separator", { name: "New messages" })).toBeTruthy();
+  });
+
+  it("marks only the messages on screen as read when the open room does not reload", async () => {
+    const { team } = await open((server) => server.commit(BEN, LAUNCH, "One"));
+    await waitFor(() => expect(team.readCursor.get(LAUNCH)).toBe(1));
+    team.intercept = (method, path) => method === "GET" && path.endsWith(LAUNCH) ? Response.json({ error: "Busy" }, { status: 503 }) : undefined;
+    // An employee's reply comes with no text in the event, so only a reload can show it.
+    team.commit(BEN, LAUNCH, "Not on screen yet");
+    act(() => { team.event("room.message", LAUNCH); });
+    await waitFor(() => expect(badge("Launch")).toBe("1"));
+    expect(team.readCursor.get(LAUNCH)).toBe(1);
+    team.intercept = undefined;
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await within(log()).findByText("Not on screen yet")).toBeTruthy();
+    await waitFor(() => expect(team.readCursor.get(LAUNCH)).toBe(2));
+    await waitFor(() => expect(badge("Launch")).toBe(""));
+  });
+
+  it("goes back to the list on a phone while a conversation cannot load", async () => {
+    const { team } = await open();
+    team.intercept = (method, path) => method === "GET" && path.endsWith(SUPPORT) ? Response.json({ error: "Busy" }, { status: 503 }) : undefined;
+    fireEvent.click(rail("Support"));
+    await screen.findByText("Conversation could not load.");
+    const list = screen.getByRole("list", { name: "Group chats" });
+    const hidden = () => Boolean(list.closest("[class*='@max-3xl/view:hidden']"));
+    expect(hidden()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "All conversations" }));
+    expect(hidden()).toBe(false);
+  });
+
+  it("shows the open room again when a notification points at it from the list on a phone", async () => {
+    const { team } = await open((server) => {
+      const row = server.commit(BEN, LAUNCH, "Look here");
+      server.intercept = (method, path) => method === "GET" && path === "/api/workspace-notifications"
+        ? Response.json({ notifications: [{ notificationId: "n1", kind: "mention", title: "Ben wrote to you", roomId: LAUNCH, messageId: row.messageId, createdAt: 1, readAt: null }] }) : undefined;
+    });
+    fireEvent.click(screen.getByRole("button", { name: "All conversations" }));
+    team.post(BEN, LAUNCH, "Still covered");
+    await waitFor(() => expect(badge("Launch")).toBe("1"));
+    fireEvent.click(screen.getByRole("button", { name: "Notifications, 1 unread" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open source" }));
+    await waitFor(() => expect(badge("Launch")).toBe(""));
+  });
+
+  it("lets a workspace admin manage people, but not owner settings, in a room without an owner", async () => {
+    await open((server) => {
+      server.rooms.get(LAUNCH)!.members.set(ASHA, "member").set(BEN, "member");
+      server.detailExtra = { canManageMembers: true, slackLinks: [{ linkId: "l1", roomId: LAUNCH, status: "active", channelId: "C1", threadTs: "1.1", createdAt: 1 }] };
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Show 2 members" }));
+    expect(await screen.findByLabelText("Workspace member")).toBeTruthy();
+    expect(screen.getByLabelText("Employee profile")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Remove" }).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Verified Slack thread")).toBeNull();
   });
 
   it("does not mark messages read while the page is hidden", async () => {

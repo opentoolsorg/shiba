@@ -144,6 +144,11 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- On a phone, **All conversations** works while a conversation loads or cannot load. A notification opens its message when the list covers the chat.
+- A conversation counts as read only up to the messages on the screen. Before, a failed reload could hide a new message as read.
+- When a group chat has no owner left, a workspace owner or admin in that chat sees the controls to invite and remove people.
+- A screenshot taken while the desktop quick panel checks the account is kept. Before, a change of account lost it.
+- In Slack, a file name such as `employee:finance.pdf` no longer chooses an AI employee.
 - An invited person joins the workspace when they confirm their email address and sign in. Before, they had to find the invitation link and open it again.
 - Shiba waits for the invitation email and says if it went out. Before, the page always said that no email was sent. The link in the email now also works for a person who is already signed in.
 - A connected-app action that was sent but not confirmed, for example after a timeout, is now recorded as unknown instead of failed. The employee is told not to send it again and to check the app. A refused shared-account action, such as a rate limit, no longer blocks the account.
