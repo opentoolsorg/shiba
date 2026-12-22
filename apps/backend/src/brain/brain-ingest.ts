@@ -281,6 +281,7 @@ export async function runBrainExtraction(
       textHash: await claimTextHash(claimSearchText(claim.subject, claim.predicate, value)),
       confirmedBy: null,
       confirmedAt: null,
+      pendingAliases: subject.aliases,
     });
     if (subject.entityId) result.pending += 1;
     else result.unresolved += 1;

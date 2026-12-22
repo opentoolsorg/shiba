@@ -85,6 +85,8 @@ export interface NewBrainClaim {
   textHash: string;
   confirmedBy: string | null;
   confirmedAt: number | null;
+  /** Aliases the model proposed for the subject; they apply only when a person accepts the claim. */
+  pendingAliases?: Array<{ kind: string; value: string }>;
 }
 
 const ENTITY_COLUMNS = "id,workspace_id,kind,name,status,merged_into,created_at,updated_at";
@@ -296,7 +298,7 @@ export class BrainStore {
   }
 
   /**
-   * True when this fact was dismissed anywhere in the workspace, or the same source already
+   * True when a person dismissed this fact from this same source, or the same source already
    * holds it: in this version, as a fact a person confirmed that is still live, or (for a room,
    * which has no versions) still waiting for review. Each source keeps its own copy, so archiving
    * one file never hides a fact that another readable source also states. A history copy does
@@ -309,8 +311,10 @@ export class BrainStore {
     source: { kind: BrainSourceKind; id: string; version: number },
   ): Promise<boolean> {
     const dismissed = await this.db
-      .prepare("SELECT 1 AS hit FROM brain_dismissed WHERE workspace_id=? AND fingerprint=?")
-      .bind(workspaceId, fingerprint)
+      .prepare(
+        "SELECT 1 AS hit FROM brain_dismissals WHERE workspace_id=? AND fingerprint=? AND source_kind=? AND source_id=?",
+      )
+      .bind(workspaceId, fingerprint, source.kind, source.id)
       .first<{ hit: number }>();
     if (dismissed) return true;
     const existing = await this.db
@@ -345,9 +349,11 @@ export class BrainStore {
       this.db.prepare("DELETE FROM brain_claims_fts WHERE claim_id=?").bind(claimId),
       this.db
         .prepare(
-          "INSERT OR IGNORE INTO brain_dismissed (workspace_id,fingerprint,dismissed_by,created_at) VALUES (?,?,?,?)",
+          // Only this source is blocked: another source that states the same fact still gets
+          // its own review item, which its own readers can accept.
+          "INSERT OR IGNORE INTO brain_dismissals (workspace_id,fingerprint,source_kind,source_id,dismissed_by,created_at) VALUES (?,?,?,?,?,?)",
         )
-        .bind(workspaceId, claim.fingerprint, actorUserId, now),
+        .bind(workspaceId, claim.fingerprint, claim.source_kind, claim.source_id, actorUserId, now),
       // A recompute that read the group before this dismissal must read it again. The group is
       // taken from the row inside this transaction, so a merge that moved the claim after the
       // read above still bumps the group the claim is in now.
@@ -510,9 +516,23 @@ export class BrainStore {
             ...heldArgs,
           ),
       );
+    const confirmIndex = statements.length - 1;
+    // The aliases the model proposed with this claim join the index only now that a person
+    // accepted it, and only if the confirmation above landed in this batch.
+    if (confirm)
+      statements.push(
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at)
+             SELECT a.workspace_id, a.alias_kind, a.value, c.entity_id, ?
+             FROM brain_claim_aliases a JOIN brain_claims c ON c.id = a.claim_id
+             WHERE a.claim_id=? AND c.entity_id=? AND c.confirmed_at=? AND c.confirmed_by=? AND ${held}`,
+          )
+          .bind(now, confirm.claimId, entityId, now, confirm.actorUserId, ...heldArgs),
+      );
     const results = await this.db.batch(statements);
     if (!((results[0]?.meta?.changes ?? 0) > 0)) return "locked";
-    if (confirm && !((results.at(-1)?.meta?.changes ?? 0) > 0)) return "changed";
+    if (confirm && !((results[confirmIndex]?.meta?.changes ?? 0) > 0)) return "changed";
     return "applied";
   }
 
@@ -633,6 +653,13 @@ export class BrainStore {
               .bind(claim.objectEntityId, id),
           ]
         : []),
+      ...(claim.pendingAliases ?? []).map((alias) =>
+        this.db
+          .prepare(
+            "INSERT OR IGNORE INTO brain_claim_aliases (workspace_id,claim_id,alias_kind,value,created_at) VALUES (?,?,?,?,?)",
+          )
+          .bind(claim.workspaceId, id, alias.kind, alias.value, now),
+      ),
     ]);
     return id;
   }
@@ -662,12 +689,12 @@ export class BrainStore {
     return rows.results;
   }
 
-  async anyEntityClaims(workspaceId: string, entityId: string): Promise<BrainClaimRow[]> {
+  async anyEntityClaims(workspaceId: string, entityId: string, limit = 200): Promise<BrainClaimRow[]> {
     const rows = await this.db
       .prepare(
-        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected' LIMIT 200`,
+        `SELECT ${CLAIM_COLUMNS} FROM brain_claims WHERE workspace_id=? AND (entity_id=? OR object_entity_id=?) AND status<>'rejected' LIMIT ?`,
       )
-      .bind(workspaceId, entityId, entityId)
+      .bind(workspaceId, entityId, entityId, limit)
       .all<BrainClaimRow>();
     return rows.results;
   }

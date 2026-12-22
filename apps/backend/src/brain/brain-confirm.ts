@@ -10,7 +10,7 @@
 import { BRAIN_LINK_PREDICATES, type BrainPredicate, type BrainStatedFact } from "@shiba/shared";
 import type { Env } from "../env.js";
 import { resolveEntity } from "./brain-entities.js";
-import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
+import { brainAudience, isSingleValuePredicate, reconcileByAudience } from "./brain-freshness.js";
 import {
   type BrainClaimEdit,
   type BrainClaimRow,
@@ -108,7 +108,7 @@ export async function brainClaimEdit(
   };
 }
 
-type GroupClaim = Parameters<typeof reconcileSingleValue>[0][number];
+type GroupClaim = Parameters<typeof reconcileByAudience>[0][number];
 
 function groupClaim(row: BrainClaimRow): GroupClaim {
   return {
@@ -120,6 +120,12 @@ function groupClaim(row: BrainClaimRow): GroupClaim {
     sourceId: row.source_id,
     status: row.status,
     invalidAt: row.invalid_at,
+    audience: brainAudience({
+      sourceKind: row.source_kind,
+      sourceId: row.source_id,
+      sourceScope: row.source_scope,
+      sourceCreatedBy: row.source_created_by,
+    }),
   };
 }
 
@@ -167,7 +173,7 @@ async function settleBrainGroup(
         claims.push(incoming);
       }
     }
-    const changes = reconcileSingleValue(claims);
+    const changes = reconcileByAudience(claims);
     const own = incoming ? changes.find((change) => change.id === incoming.id) : undefined;
     const others = changes.filter((change) => change.id !== incoming?.id);
     let confirmStep: Parameters<BrainStore["commitGroup"]>[5] = null;

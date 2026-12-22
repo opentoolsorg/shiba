@@ -233,6 +233,76 @@ describe("company brain routes", () => {
     expect(f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims").get()).toEqual({ n: 0 });
   });
 
+  it("never lets one person's private fact retire a fact the whole workspace reads", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const entity = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const fact = (value: string, author: string, scope: "personal" | "workspace", statedAt: number) =>
+      store.insertClaim({
+        workspaceId: f.workspaceId,
+        entityId: entity,
+        subject: "Falcon",
+        predicate: "status",
+        value,
+        objectEntityId: null,
+        sourceKind: "person",
+        sourceId: author,
+        sourceVersion: 1,
+        sourceScope: scope,
+        sourceCreatedBy: author,
+        statedAt,
+        invalidAt: null,
+        status: "pending",
+        supersedes: null,
+        fingerprint: `fp-${value}`,
+        textHash: `th-${value}`,
+        confirmedBy: null,
+        confirmedAt: null,
+      });
+    const shared = await fact("On track", BEN, "workspace", 10 * DAY_MS);
+    const mine = await fact("Blocked", ADA, "personal", 12 * DAY_MS);
+    await acceptBrainClaim(f.env, store, f.workspaceId, shared, BEN);
+    await acceptBrainClaim(f.env, store, f.workspaceId, mine, ADA);
+    const status = (id: string) =>
+      (f.sqlite.prepare("SELECT status FROM brain_claims WHERE id=?").get(id) as { status: string })
+        .status;
+    // Ben cannot read Ada's note, so his answer stays as it was.
+    expect([status(shared), status(mine)]).toEqual(["current", "current"]);
+    const view = async (user: string) =>
+      Object.fromEntries(
+        ((await new BrainReader(f.env, user, f.workspaceId).detail(entity, true))?.claims ?? []).map(
+          (claim) => [claim.value, claim.status],
+        ),
+      );
+    expect(await view(BEN)).toEqual({ "On track": "current" });
+    // Ada sees both, so her view puts the newer value first and the older one in history.
+    expect(await view(ADA)).toEqual({ Blocked: "current", "On track": "history" });
+  });
+
+  it("refuses a merge that would move facts the person merging cannot read", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const from = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const into = await store.createEntity(f.workspaceId, "project", "Project Falcon");
+    const now = Date.now();
+    const claim = f.sqlite.prepare(
+      `INSERT INTO brain_claims (id,workspace_id,entity_id,subject,predicate,value,source_kind,source_id,source_version,source_scope,source_created_by,stated_at,status,fingerprint,text_hash,confirmed_by,confirmed_at,created_at)
+       VALUES (?,?,?,?,'note',?,'person',?,1,?,?,?,'current',?,?,?,?,?)`,
+    );
+    claim.run("c_shared", f.workspaceId, from, "Falcon", "Kickoff done", BEN, "workspace", BEN, now, "fp-a", "th-a", BEN, now, now);
+    claim.run("c_private", f.workspaceId, from, "Falcon", "Budget at risk", ADA, "personal", ADA, now, "fp-b", "th-b", ADA, now, now);
+    claim.run("c_into", f.workspaceId, into, "Project Falcon", "Owner is Ben", BEN, "workspace", BEN, now, "fp-c", "th-c", BEN, now, now);
+    const merge = (user: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "merge", entityId: from, intoEntityId: into }, user);
+    expect((await merge(BEN)).status).toBe(403);
+    expect(f.sqlite.prepare("SELECT entity_id FROM brain_claims WHERE id='c_private'").get()).toEqual({
+      entity_id: from,
+    });
+    // Ada can read every fact on the record, so she may merge it.
+    expect((await merge(ADA)).status).toBe(200);
+  });
+
   it("shows a teammate only the names a readable fact uses for a record", async () => {
     const f = await fixture();
     const now = Date.now();

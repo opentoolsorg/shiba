@@ -16,6 +16,8 @@ export interface ResolvedEntity {
   entityId: string | null;
   created: boolean;
   candidates: MatchEntity[];
+  /** The non-name aliases passed in, normalized; the caller stores them with its claim. */
+  aliases: Array<{ kind: string; value: string }>;
 }
 
 export async function resolveEntity(
@@ -50,15 +52,16 @@ export async function resolveEntity(
     prefixHits: await store.entitiesByPrefix(workspaceId, name, kind),
   });
   if (decision.type === "unresolved")
-    return { entityId: null, created: false, candidates: decision.candidates };
+    return { entityId: null, created: false, candidates: decision.candidates, aliases };
   const created = decision.type === "create";
   const entityId =
     decision.type === "match"
       ? decision.entityId
       : await store.createEntity(workspaceId, kind, name);
-  for (const alias of aliases) await store.addAlias(workspaceId, alias, entityId);
+  // Proposed aliases are only used to match here. They join the index when a person accepts
+  // the claim that brought them (`pendingAliases`), so a model guess binds no name on its own.
   if (created && kind === "person") await seedChatIdentity(env, store, workspaceId, entityId, name);
-  return { entityId, created, candidates: [] };
+  return { entityId, created, candidates: [], aliases };
 }
 
 /** Link a new person to the one chat identity with the same display name, if exactly one exists. */

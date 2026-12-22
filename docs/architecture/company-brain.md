@@ -25,6 +25,10 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 ## Notes for AI
 
 - `stated_at` is when the source said it; `created_at` is when Shiba stored it. Freshness compares `stated_at`.
+- Freshness is decided per audience (`reconcileByAudience`). A claim's audience is `workspace` (every member can read its source), `room:<id>` or `person:<user>`. A claim is only compared with claims whose audience covers its own, so a private fact never moves a workspace fact into history or conflict. Readers who see several audiences get one view from `BrainReader.readerView`, which writes nothing. That view also hides the short window between a merge and its recompute.
+- A merge needs the actor to read every fact on the record being merged away; otherwise it is 403.
+- Aliases the model proposes wait in `brain_claim_aliases` and join `brain_aliases` in the batch that accepts their claim. A dismissed claim's aliases never apply. Names and aliases a person gives (resolve_claim, stated facts) apply at once.
+- A dismissal is stored per source in `brain_dismissals` and blocks only that source. `brain_dismissed` (workspace-wide) is no longer used.
 - `/api/brain/*` is a dashboard surface: a request with an API credential gets 403. The credential picks its own workspace while the actor comes from the dashboard session, so the two could disagree. Do not add bearer access without one decision for actor, workspace and write scope.
 - A record's stored name and aliases can come from a source the viewer cannot read. `BrainReader` shows a name only when a readable claim uses it (`nameEvidence`): the subject of a claim about the record, or a link value that contains it. Otherwise it shows the newest readable subject. A name lookup matches only such names. The company card and the room block take each name from the claim that qualified the record.
 - The brain consumer shares `shiba-ingest` with knowledge ingestion and provider sync. Each ignores messages it cannot parse.

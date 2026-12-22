@@ -31,6 +31,9 @@ import { companyBrainEnabled } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
 import { brainAliasOf } from "./brain-text.js";
 
+/** Facts a merge checks the actor can read; a record with more cannot be merged from the dashboard. */
+const MERGE_CHECK_LIMIT = 5000;
+
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
     status,
@@ -85,6 +88,20 @@ async function applyCorrection(
         if (from.id === into.id) return json({ error: "Pick two different records." }, 400);
         if (from.kind !== into.kind)
           return json({ error: "Only records of the same kind can be merged." }, 400);
+        // A merge moves every fact on the record, so the person merging must be able to read
+        // all of them; otherwise they would change facts they cannot see.
+        const moving = await store.anyEntityClaims(workspaceId, from.id, MERGE_CHECK_LIMIT + 1);
+        if (
+          moving.length > MERGE_CHECK_LIMIT ||
+          (await reader.access.filter(moving)).length !== moving.length
+        )
+          return json(
+            {
+              error:
+                "This record has facts from sources you cannot open, so you cannot merge it. Ask someone who can see all of them.",
+            },
+            403,
+          );
         if (!(await store.mergeEntities(workspaceId, from.id, into.id)))
           return json({ error: "One of these records changed. Reload and try again." }, 409);
         // The merged record's single values now compete with the surviving record's.

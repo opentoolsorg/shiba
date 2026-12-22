@@ -14,6 +14,7 @@ import type {
 import type { Env } from "../env.js";
 import { ftsMatchExpression, reciprocalRankFusion } from "../knowledge/knowledge-search.js";
 import { BrainAccess } from "./brain-access.js";
+import { isSingleValuePredicate, reconcileSingleValue } from "./brain-freshness.js";
 import { decideSameEntity, type SameEntityAnswer } from "./brain-match.js";
 import {
   type BrainClaimRow,
@@ -93,6 +94,42 @@ export class BrainReader {
     };
   }
 
+  /**
+   * Stored statuses are decided per audience (`reconcileByAudience`), so a reader who can see
+   * facts from several audiences, or who reads between a merge and its recompute, can see two
+   * current values for one single-value fact. Decide them again over what this reader sees, for
+   * the response only; nothing is written.
+   */
+  private readerView(claims: BrainClaimRow[]): BrainClaimRow[] {
+    const groups = new Map<string, BrainClaimRow[]>();
+    for (const claim of claims) {
+      if (!claim.entity_id || !isSingleValuePredicate(claim.predicate)) continue;
+      const key = `${claim.entity_id}\u0000${claim.predicate}`;
+      groups.set(key, [...(groups.get(key) ?? []), claim]);
+    }
+    const overrides = new Map<string, { status: BrainClaimRow["status"]; invalidAt: number | null }>();
+    for (const group of groups.values()) {
+      const changes = reconcileSingleValue(
+        group.map((claim) => ({
+          id: claim.id,
+          predicate: claim.predicate,
+          value: claim.value,
+          statedAt: claim.stated_at,
+          sourceKind: claim.source_kind,
+          sourceId: claim.source_id,
+          status: claim.status,
+          invalidAt: claim.invalid_at,
+        })),
+      );
+      for (const change of changes)
+        overrides.set(change.id, { status: change.status, invalidAt: change.invalidAt });
+    }
+    return claims.map((claim) => {
+      const view = overrides.get(claim.id);
+      return view ? { ...claim, status: view.status, invalid_at: view.invalidAt } : claim;
+    });
+  }
+
   /** The record's name for this viewer: its own name when a readable claim states it, else the newest readable name for it. */
   private async displayName(row: BrainEntityRow): Promise<string> {
     const evidence = await this.nameEvidence(row.id);
@@ -167,7 +204,9 @@ export class BrainReader {
   async detail(entityId: string, includeHistory = false): Promise<BrainEntityDetail | null> {
     const entity = await this.store.resolve(this.workspaceId, entityId);
     if (!entity) return null;
-    const claims = await this.visibleClaims(entity.id, includeHistory);
+    const claims = this.readerView(await this.visibleClaims(entity.id, true)).filter(
+      (claim) => includeHistory || claim.status !== "history",
+    );
     if (!claims.length && !(await this.entityVisible(entity.id))) return null;
     const names = await this.names(
       claims.flatMap((claim) => [claim.object_entity_id, claim.entity_id]),

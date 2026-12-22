@@ -157,7 +157,12 @@ describe("company brain extraction and reads", () => {
       "role",
       "works_on",
     ]);
+    // The email the model proposed binds to the record only once a person accepts the fact.
+    const emailAliases = () =>
+      f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_aliases WHERE alias_kind='email'").get();
+    expect(emailAliases()).toEqual({ n: 0 });
     await f.acceptAll();
+    expect(emailAliases()).toEqual({ n: 1 });
     const found = await reader.lookup("ada@example.test");
     expect(found.found).toBe(true);
     if (!found.found) return;
@@ -326,16 +331,39 @@ describe("company brain extraction and reads", () => {
   it("never brings back a dismissed fact and never lets extraction change a confirmed one", async () => {
     const f = await fixture();
     const store = new BrainStore(f.env.AGENT_AUDIT);
-    await f.ingest("workspace", [role("Engineer")]);
+    const first = await f.ingest("workspace", [role("Engineer")]);
     const pending = f.sqlite
       .prepare("SELECT id FROM brain_claims WHERE status='pending'")
       .get() as { id: string };
     await store.dismissClaim(f.workspaceId, pending.id, ADA);
-    const again = await f.ingest("workspace", [role("Engineer")]);
-    expect(again).toBeTruthy();
+    // The same file read again does not bring the dismissed fact back.
+    f.replies.push([role("Engineer")]);
+    await runBrainExtraction(f.env, {
+      type: "brain-extract",
+      workspaceId: f.workspaceId,
+      sourceKind: "file",
+      sourceId: first.id,
+      version: 1,
+    });
     expect(
       f.sqlite.prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE status='pending'").get(),
     ).toEqual({ n: 0 });
+    // Another file that states it gets its own review item: the dismissal covered one source.
+    const other = await f.ingest("workspace", [role("Engineer")]);
+    expect(
+      f.sqlite
+        .prepare("SELECT COUNT(*) AS n FROM brain_claims WHERE status='pending' AND source_id=?")
+        .get(other.id),
+    ).toEqual({ n: 1 });
+    await store.dismissClaim(
+      f.workspaceId,
+      (
+        f.sqlite
+          .prepare("SELECT id FROM brain_claims WHERE status='pending' AND source_id=?")
+          .get(other.id) as { id: string }
+      ).id,
+      ADA,
+    );
     // Accepted facts survive a new version of their file.
     const file = await f.ingest("workspace", [role("Designer")]);
     await f.acceptAll();
