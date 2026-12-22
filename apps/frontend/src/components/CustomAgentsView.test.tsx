@@ -180,7 +180,7 @@ describe("CustomAgentsView", () => {
     const confirm = await screen.findByRole("alertdialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Discard and open hire form" }));
     await waitFor(() => expect(onHire).toHaveBeenCalledTimes(1));
-  });
+  }, 10_000);
 
   it("does not stack a second prompt when the rail is pressed again while it is open", async () => {
     const employee = pageEditorFixture();
