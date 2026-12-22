@@ -53,6 +53,16 @@ describe("coworker voice contract", () => {
   });
 });
 
+it("keeps the start of a long answer and its links, and says where the rest is", () => {
+  const text = slackRunCompleted({ repoUrl: REPO, summary: `The login fails on Safari. ${"detail ".repeat(1_000)}`, pullUrl: "https://github.com/o/r/pull/1" });
+  expect(text).toContain("The login fails on Safari.");
+  expect(text).toContain("the rest is in Shiba");
+  expect(text).toContain("PR: https://github.com/o/r/pull/1");
+  expect(text).not.toContain("truncated");
+  // Discord accepts 2,000 characters, and the links come last.
+  expect(text.length).toBeLessThanOrEqual(2_000);
+});
+
 describe("shortRepoName", () => {
   it("shortens a github URL to owner/repo", () => {
     expect(shortRepoName(REPO)).toBe("princepal9120/shiba");

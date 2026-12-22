@@ -138,6 +138,71 @@ describe("slack sync channel ingest", () => {
     await processSlackInboundEvent(env, "slack", "T123", "EvMoveReaction");
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM collaboration_reactions").get()!.count).toBe(0);
   });
+  it("keeps a Slack deletion when it names only deleted_ts or arrives before its message", async () => {
+    const { env, sqlite } = envWithD1();
+    await seedLink(env);
+    const deliver = async (eventId: string, event: Record<string, unknown>) => {
+      const payloadJson = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: eventId, event: { type: "message", channel: "C123", ...event } });
+      await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId, connectionId: null, tenantId, workspaceId, payloadJson, now });
+      await processSlackInboundEvent(env, "slack", "T123", eventId);
+    };
+    const bodies = () => sqlite.prepare("SELECT body FROM collaboration_messages WHERE room_id='room1' ORDER BY created_at").all().map((row) => row.body);
+
+    await deliver("EvDelA", { user: "U1", text: "wrong number", ts: "1700000000.0200" });
+    await deliver("EvDelB", { subtype: "message_deleted", hidden: true, ts: "1700000001.0200", deleted_ts: "1700000000.0200" });
+    expect(bodies()).toEqual([""]);
+
+    await deliver("EvLateA", { subtype: "message_deleted", ts: "1700000003.0300", deleted_ts: "1700000002.0300" });
+    await deliver("EvLateB", { user: "U1", text: "posted by mistake", ts: "1700000002.0300" });
+    await deliver("EvLateC", { user: "U1", text: "still here", ts: "1700000004.0400" });
+    expect(bodies()).toEqual(["", "still here"]);
+
+    // The room never had this root, so a reply must not hang from it unseen.
+    await deliver("EvLateD", { user: "U1", text: "a late reply", ts: "1700000005.0500", thread_ts: "1700000002.0300" });
+    expect(sqlite.prepare("SELECT thread_root_id FROM collaboration_messages WHERE body='a late reply'").get()!.thread_root_id).toBeNull();
+  });
+  it("keeps a linked channel message that carries a file, live and from history", async () => {
+    const { env, sqlite } = envWithD1();
+    const link = await seedLink(env);
+    const files = [{ id: "F1", name: "plan.pdf" }];
+    const payloadJson = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvFile", event: { type: "message", subtype: "file_share", channel: "C123", user: "U1", text: "the new plan", files, ts: "1700000005.0100" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvFile", connectionId: null, tenantId, workspaceId, payloadJson, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvFile");
+    await insertHistoricalSlackMessage(env, tenantId, workspaceId, link.linkId, { ts: "1700000001.0100", user: "U1", text: "the old plan", subtype: "file_share", files });
+    const edited = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: "EvFileEdit", event: { type: "message", subtype: "message_changed", channel: "C123", message: { user: "U1", text: "the final plan", files, ts: "1700000005.0100" }, ts: "1700000006.0100" } });
+    await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId: "EvFileEdit", connectionId: null, tenantId, workspaceId, payloadJson: edited, now });
+    await processSlackInboundEvent(env, "slack", "T123", "EvFileEdit");
+    expect(sqlite.prepare("SELECT body FROM collaboration_messages WHERE room_id='room1' ORDER BY created_at").all().map((row) => row.body)).toEqual([
+      "the old plan\n[Slack files not available to Shiba: plan.pdf]",
+      "the final plan\n[Slack files not available to Shiba: plan.pdf]",
+    ]);
+  });
+  it("does not add a second message for a file that Shiba itself sent to Slack", async () => {
+    const { env, sqlite } = envWithD1();
+    const link = await seedLink(env);
+    sqlite.prepare(`INSERT INTO sync_attachments (attachment_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,direction,external_file_id,file_name,mime,size_bytes,status,created_at,updated_at)
+      VALUES ('att1',?,?,'slack',?,?,'room1','msg1','outbound','FSENT','plan.pdf','application/pdf',1,'mirrored',?,?)`).run(tenantId, workspaceId, link.connectionId, link.linkId, now, now);
+    sqlite.prepare(`INSERT INTO sync_member_accounts (member_account_id,tenant_id,workspace_id,user_id,provider,connection_id,external_workspace_id,native_account_id,external_user_id,scopes_json,status,created_at,updated_at)
+      VALUES ('sma1',?,?,'ana@example.com','slack',?,'T123','acct_ana','U1','[]','active',?,?)`).run(tenantId, workspaceId, link.connectionId, now, now);
+    sqlite.prepare(`INSERT INTO sync_outbound_operations (operation_id,tenant_id,workspace_id,provider,connection_id,link_id,room_id,message_id,member_account_id,external_channel_id,kind,operation_key,payload_json,status,created_at,updated_at)
+      VALUES ('sop1',?,?,'slack',?,?,'room1','msg2','sma1','C123','attachment','k1','{"fileName":"sending.pdf"}','sending',?,?)`).run(tenantId, workspaceId, link.connectionId, link.linkId, now, now);
+    const uploads = [
+      { user: "U1", files: [{ id: "FSENT", name: "plan.pdf" }] },
+      { user: "U1", files: [{ id: "FNEW", name: "sending.pdf" }] },
+      { user: "UBOT", bot_id: "B123", files: [{ id: "FBOT", name: "report.pdf" }] },
+      { user: "U2", files: [{ id: "FOTHER", name: "sending.pdf" }] },
+    ];
+    for (const [index, upload] of uploads.entries()) {
+      const eventId = `EvUpload${index}`, ts = `170000001${index}.0100`;
+      const payloadJson = JSON.stringify({ type: "event_callback", team_id: "T123", event_id: eventId, event: { type: "message", subtype: "file_share", channel: "C123", text: "", ts, ...upload } });
+      await recordInboundEvent(env, { provider: "slack", externalWorkspaceId: "T123", eventId, connectionId: null, tenantId, workspaceId, payloadJson, now });
+      await processSlackInboundEvent(env, "slack", "T123", eventId);
+      if (!upload.bot_id) await insertHistoricalSlackMessage(env, tenantId, workspaceId, link.linkId, { subtype: "file_share", text: "", ts, ...upload });
+    }
+    expect(sqlite.prepare("SELECT sender_user_id,body FROM collaboration_messages").all()).toEqual([
+      { sender_user_id: "slack:T123:U2", body: "[Slack files not available to Shiba: sending.pdf]" },
+    ]);
+  });
   it("applies updates after relinking the same channel into the same room", async () => {
     const { env, sqlite } = envWithD1();
     await seedLink(env);
