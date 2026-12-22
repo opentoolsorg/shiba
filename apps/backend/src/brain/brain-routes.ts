@@ -42,6 +42,7 @@ import {
 } from "./brain-ingest.js";
 import { BrainReader } from "./brain-read.js";
 import { brainAliasOf } from "./brain-text.js";
+import { runBrainWrite } from "./brain-writer.js";
 
 /** Facts a merge checks the actor can read; a record with more cannot be merged from the dashboard. */
 const MERGE_CHECK_LIMIT = 5000;
@@ -55,7 +56,8 @@ const json = (body: unknown, status = 200) =>
     },
   });
 
-async function applyCorrection(
+/** One review action. Runs inside the workspace's writer (`brain-writer.ts`), or inline without it. */
+export async function applyCorrection(
   env: Env,
   reader: BrainReader,
   actor: string,
@@ -313,7 +315,12 @@ export async function handleBrain(request: Request, env: Env): Promise<Response 
     const parsed = brainCorrectionSchema.safeParse(body);
     if (!parsed.success)
       return json({ error: parsed.error.issues[0]?.message ?? "Invalid correction." }, 400);
-    return applyCorrection(env, reader, userId, parsed.data);
+    // Writes to one workspace run one at a time, as this actor in this workspace.
+    return runBrainWrite(env, workspaceId, {
+      kind: "correction",
+      actor: userId,
+      correction: parsed.data,
+    });
   }
 
   const keep = /^\/api\/brain\/meetings\/(mtg_[a-f0-9]{32})\/keep$/.exec(path);

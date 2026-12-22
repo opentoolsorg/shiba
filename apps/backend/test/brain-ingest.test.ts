@@ -16,6 +16,11 @@ import {
   registerBrainMcpTools,
   rememberBrainFact,
 } from "../src/brain/brain-tool.js";
+import {
+  BrainWriter,
+  type BrainWriteOp,
+  runBrainExtractionWrite,
+} from "../src/brain/brain-writer.js";
 import type { Env } from "../src/env.js";
 import { insertFileRecord } from "../src/files/files-store.js";
 import { runIngestionJob } from "../src/knowledge/knowledge-ingestion.js";
@@ -25,6 +30,7 @@ import {
   createTeamWorkspace,
   createTeamWorkspaceInvitation,
 } from "../src/team-workspaces-store.js";
+import { brainWriterBinding } from "./fixtures/brain-writer-binding.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 vi.mock("agents/mcp", () => ({
@@ -304,6 +310,44 @@ describe("company brain extraction and reads", () => {
         version: 2,
       }),
     ).toMatchObject({ skipped: "stale" });
+  });
+
+  it("writes an extraction job through the workspace's writer, with the model read before the write", async () => {
+    const run = async (withWriter: boolean) => {
+      const f = await fixture();
+      const file = await f.ingest("workspace", [role("Engineer")]);
+      const modelCalls = () =>
+        vi.mocked(f.env.AI.run).mock.calls.filter(([, input]) => "messages" in (input as object))
+          .length;
+      const callsInWrites: number[] = [];
+      class WatchedWriter extends BrainWriter {
+        protected override async write(workspaceId: string, op: BrainWriteOp) {
+          const before = modelCalls();
+          const response = await super.write(workspaceId, op);
+          callsInWrites.push(modelCalls() - before);
+          return response;
+        }
+      }
+      if (withWriter) brainWriterBinding(f.env, (ctx, env) => new WatchedWriter(ctx, env));
+      f.replies.push([role("Engineer"), { ...role("Platform"), predicate: "team" }]);
+      const result = await runBrainExtractionWrite(f.env, {
+        type: "brain-extract",
+        workspaceId: f.workspaceId,
+        sourceKind: "file",
+        sourceId: file.id,
+        version: 1,
+      });
+      const rows = f.sqlite
+        .prepare("SELECT predicate, value, status FROM brain_claims ORDER BY predicate")
+        .all();
+      return { result, rows, callsInWrites, modelCalls: modelCalls() };
+    };
+    const inline = await run(false);
+    expect(inline.rows).toHaveLength(2);
+    const written = await run(true);
+    // One model call per run either way, and none inside the writer's queue.
+    expect(written.callsInWrites).toEqual([0]);
+    expect({ ...written, callsInWrites: [] }).toEqual(inline);
   });
 
   it("registers the MCP tools when enabled and answers brain_lookup for the caller's workspace", async () => {

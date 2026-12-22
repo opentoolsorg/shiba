@@ -159,7 +159,7 @@ export async function scheduleBrainExtraction(
   }
 }
 
-async function knowledgeSourceText(
+export async function knowledgeSourceText(
   env: Env,
   message: BrainExtractMessage,
 ): Promise<SourceText | null> {
@@ -193,7 +193,7 @@ async function knowledgeSourceText(
   };
 }
 
-async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
+export async function roomSourceText(env: Env, message: BrainExtractMessage): Promise<SourceText | null> {
   const workspaceId = collaborationWorkspaceFor(message.workspaceId);
   const room = await env.AGENT_AUDIT.prepare(
     "SELECT title, created_by_user_id FROM collaboration_rooms WHERE tenant_id=? AND workspace_id=? AND room_id=?",

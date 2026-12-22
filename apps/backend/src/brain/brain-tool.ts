@@ -30,6 +30,7 @@ import { InputError } from "../security.js";
 import { BrainConfirmError, stateBrainFact } from "./brain-confirm.js";
 import { brainWorkspaceForOrg, companyBrainEnabled, companyBrainOnFor } from "./brain-ingest.js";
 import { BRAIN_DATA_NOTE, BrainReader, renderBrainEntityPage } from "./brain-read.js";
+import { runBrainRemember } from "./brain-writer.js";
 
 /** Every reading tool repeats this, so the agent never states an old fact as certain. */
 const BRAIN_DUE_HINT =
@@ -219,7 +220,7 @@ export function createBrainChatTools(
       description: BRAIN_REMEMBER_DESCRIPTION,
       inputSchema: brainRememberToolArgsSchema,
       needsApproval: async () => true,
-      execute: async (input) => run((workspaceId) => rememberBrainFact(env, userId, workspaceId, input)),
+      execute: async (input) => run((workspaceId) => runBrainRemember(env, userId, workspaceId, input)),
     }),
   };
 }

@@ -352,6 +352,10 @@ export const Worker = Cloudflare.Worker("Worker", {
     BrowserSession: Cloudflare.DurableObject("BrowserSession", {
       className: "BrowserSession",
     }),
+    // One company-brain writer per workspace; it serializes writes and stores nothing.
+    BRAIN_WRITER: Cloudflare.DurableObject("BrainWriter", {
+      className: "BrainWriter",
+    }),
 
     // Megaplan stores — wrangler keeps `__PENDING__` ids until the resources
     // are created; alchemy provisions them on first deploy.

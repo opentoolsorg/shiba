@@ -15,6 +15,16 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 7. **Checks.** Facts go stale, so each current fact keeps a last-checked time (`brain_claims.verified_at`; NULL means `confirmed_at`). Accepting, editing or stating a fact sets it. When the time is older than the predicate's age in `BRAIN_CHECK_AGE_MS` (`packages/shared/src/brain.ts`), the fact is "due for a check". Readers still see it, with `checkedAt` and `dueForCheck: true`, and the page line says so. The tools tell the agent to say it may be out of date. The review output (`/api/brain/open-items`) lists up to 20 due facts the reader can see, oldest check first. "Still true" (`verify_claim`) sets only `verified_at`.
 8. **Reads.** `brain_lookup`, `brain_search`, `brain_related` and `brain_same_entity` for chat employees and `/mcp` (scope `knowledge:read`). Each employee prompt starts with a company card and record index (`brainCompanyCardBlock`), and a Slack-thread turn adds the room's records (`brainThreadContextBlock`). Each record has a readable page (`GET /api/brain/entities/:id/page`).
 
+## One writer per workspace
+
+Writes to one workspace's brain run one at a time. Each workspace has one Durable Object, `BrainWriter` (`brain-writer.ts`, binding `BRAIN_WRITER`, id `idFromName(workspaceId)`). Callers use `runBrainWrite` with a plain JSON op:
+
+- `correction`: every action of `POST /api/brain/corrections`, `verify_claim` included.
+- `remember`: the chat tool `brain_remember`.
+- `extraction`: the write part of a `brain-extract` queue job (`runBrainExtractionWrite`).
+
+The object holds no data. Claims stay in D1, so nothing moves. It runs the same functions as before (`applyCorrection`, `rememberBrainFact`, `runBrainExtraction`) in an in-object promise queue, and returns the same answer. Different workspaces do not wait for each other. An extraction job calls the model first, outside the queue, and sends the answers with the op, so a slow model call never holds up a review action. Without the binding (tests, a self-hosted install without it), `runBrainWrite` runs the op inline, the same as before. Reads never go through the object. Access checks stay in the route or the tool; the op carries the actor the route resolved, and the object reads access again as that actor.
+
 ## Rules
 
 - A claim is data. It never enters a system prompt as text, never grants approval, and never names a tool. The prompt blocks carry only record names and ids.
@@ -43,6 +53,7 @@ Code lives in `apps/backend/src/brain/`. Wire contracts live in `packages/shared
 - A record's stored name and aliases can come from a source the viewer cannot read. `BrainReader` shows a name only when a readable claim uses it (`nameEvidence`): the subject of a claim about the record, or a link value that contains it. Otherwise it shows the newest readable subject. A name lookup matches only such names. The company card and the room block take each name from the claim that qualified the record.
 - The brain consumer shares `shiba-ingest` with knowledge ingestion and provider sync. Each ignores messages it cannot parse.
 - D1 sets the EU jurisdiction only at creation, and Vectorize has none. An EU deployment needs new databases and a decision on the vector store.
+- One writer per workspace: a new brain write goes through `runBrainWrite` (`brain-writer.ts`), never straight to the store from a route, tool or queue consumer. The group locks and `merge_token` stay as a second guard. They cost little, and some writes still skip the object: requests and queue batches that the older Worker version still serves during a rollout, the inline extraction when there is no ingest queue (`scheduleBrainExtraction`, `brain-rooms.ts`), and installs without `BRAIN_WRITER`. Never call `runBrainWrite` from inside an op: the object would wait for itself. The object is declared in `exports` of both wrangler files and in `alchemy.run.ts`; the Worker uses the exports flow, so there is no migration tag.
 - Group writes: never update a claim's status outside `commitGroup`. A status write that skips the lock token can leave two current values. Dismiss and merge bump the tokens of the groups they touch, and an edit lands only in the batch that confirms it. A dismissal reads the claim's record inside its batch, so a merge that moved the claim still bumps the new group, and the route recomputes both records.
 - A claim inserted for a record that a merge has retired moves to the survivor in the same batch (`insertClaim`).
 - A source that later states a different value retires its own older value before any conflict is computed.

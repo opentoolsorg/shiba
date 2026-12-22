@@ -9,6 +9,7 @@ import { setCompanyBrainEnabled } from "../src/brain/brain-ingest.js";
 import { handleBrain } from "../src/brain/brain-routes.js";
 import { BrainStore } from "../src/brain/brain-store.js";
 import { BRAIN_LOOKUP_DESCRIPTION, runBrainTool } from "../src/brain/brain-tool.js";
+import { BrainWriter, type BrainWriteOp, runBrainRemember } from "../src/brain/brain-writer.js";
 import {
   addCollaborationMember,
   type CollaborationScope,
@@ -23,6 +24,7 @@ import {
   createTeamWorkspace,
   createTeamWorkspaceInvitation,
 } from "../src/team-workspaces-store.js";
+import { brainWriterBinding } from "./fixtures/brain-writer-binding.js";
 import { customAgentD1 } from "./fixtures/custom-agent-d1.js";
 
 const state = vi.hoisted(() => ({
@@ -1369,5 +1371,75 @@ describe("company brain routes", () => {
       kind: "name",
       value: "project hawk",
     });
+  });
+});
+
+describe("one brain writer per workspace", () => {
+  it("runs two writes to one workspace one after the other, and never holds up another workspace", async () => {
+    const f = await fixture();
+    const g = await twoPendingStatuses(f);
+    const other = (await createTeamWorkspace(f.env, ADA, { name: "Other" }, 4)).workspaceId;
+    await setCompanyBrainEnabled(f.env, other, true, ADA);
+    const events: string[] = [];
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    class GatedWriter extends BrainWriter {
+      protected override async write(workspaceId: string, op: BrainWriteOp) {
+        const name =
+          op.kind === "correction" && "claimId" in op.correction ? op.correction.claimId : op.kind;
+        events.push(`start ${name}`);
+        if (name === g.a) await gate;
+        const response = await super.write(workspaceId, op);
+        events.push(`end ${name}`);
+        return response;
+      }
+    }
+    const { calls } = brainWriterBinding(f.env, (ctx, env) => new GatedWriter(ctx, env));
+    const first = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.a });
+    await vi.waitFor(() => expect(events).toEqual([`start ${g.a}`]));
+    const second = f.call("/api/brain/corrections", "POST", { action: "accept_claim", claimId: g.b });
+    // The second write has reached the object; it waits there for the first.
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    const remembered = await runBrainRemember(f.env, ADA, other, {
+      subject: "Kite",
+      subjectKind: "project",
+      predicate: "status",
+      value: "Paused",
+    });
+    expect(remembered).toMatchObject({ ok: true, saved: { value: "Paused", status: "current" } });
+    // Another workspace's write ran to the end while the first write still waited.
+    expect(events).toEqual([`start ${g.a}`, "start remember", "end remember"]);
+    open();
+    expect((await first).status).toBe(200);
+    expect((await second).status).toBe(200);
+    expect(events.slice(3)).toEqual([`end ${g.a}`, `start ${g.b}`, `end ${g.b}`]);
+    expect([g.status(g.a), g.status(g.b)]).toEqual(["conflict", "conflict"]);
+  });
+
+  it("answers what the inline path answers, and runs inline without the binding", async () => {
+    const answers = async (withWriter: boolean) => {
+      const f = await fixture();
+      const writer = withWriter ? brainWriterBinding(f.env) : null;
+      const g = await twoPendingStatuses(f);
+      const send = (body: unknown) => f.call("/api/brain/corrections", "POST", body);
+      const stated = await send({
+        action: "state_fact",
+        fact: { subject: "Kite", subjectKind: "project", predicate: "status", value: "Paused" },
+      });
+      const replies = [
+        { ...stated, body: { ...stated.body, claimId: typeof stated.body.claimId } },
+        await send({ action: "accept_claim", claimId: g.a }),
+        await send({ action: "accept_claim", claimId: g.a }),
+        await send({ action: "dismiss_claim", claimId: g.a }),
+        await send({ action: "verify_claim", claimId: "missing" }),
+      ];
+      expect(writer?.objects.size ?? 0).toBe(withWriter ? 1 : 0);
+      return { replies, statuses: [g.status(g.a), g.status(g.b)] };
+    };
+    const inline = await answers(false);
+    expect(inline.replies.map((reply) => reply.status)).toEqual([200, 200, 409, 409, 404]);
+    expect(await answers(true)).toEqual(inline);
   });
 });
