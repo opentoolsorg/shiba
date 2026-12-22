@@ -1,5 +1,6 @@
 import type { DelegatedRun } from "@shiba/shared";
 import { describe, expect, it, vi } from "vitest";
+import { classifyRoute } from "../src/collaboration-router-rank.js";
 import { type EgressEnv, forwardOpenAI } from "../src/egress.js";
 import { dispatchOutboundRequest } from "../src/sandbox/outbound-dispatch.js";
 import { defaultOutboundConfig } from "../src/sandbox/outbound-config.js";
@@ -11,6 +12,7 @@ import {
 } from "../src/model-funding.js";
 import { setOrgModelKey } from "../src/org-model-keys-store.js";
 import { assertModelRunPreflight } from "../src/run-preflight.js";
+import { requireTeamModelPolicy } from "../src/team-model-store.js";
 import { putUserProviderSecret } from "../src/user-provider-keys.js";
 import { runCreditCostUsd } from "../src/workspace-billing.js";
 
@@ -211,7 +213,15 @@ describe("client-owned model keys", () => {
       // running shared sandbox cannot keep using it in strict mode.
       const saved = env(CLIENT_ONLY);
       await putUserProviderSecret(saved, "self-hosted", "openai-api", "sk-operator-saved");
-      const refused = await forwardOpenAI(request(), { ...egress, AGENT_TOKENS: saved.AGENT_TOKENS, AGENT_AUDIT: saved.AGENT_AUDIT } as EgressEnv, { orgId: "self-hosted" });
+      const refused = await forwardOpenAI(
+        request(),
+        {
+          ...egress,
+          AGENT_TOKENS: saved.AGENT_TOKENS,
+          AGENT_AUDIT: saved.AGENT_AUDIT,
+        } as EgressEnv,
+        { orgId: "self-hosted" },
+      );
       expect(refused.headers.get("x-shiba-error")).toBe("client_model_keys_only");
       expect(fetchMock).toHaveBeenCalledTimes(1);
     } finally {
@@ -220,7 +230,10 @@ describe("client-owned model keys", () => {
   });
 
   it("records who paid each model call as it leaves the Worker", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("ok")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("ok")),
+    );
     try {
       const base = env();
       const keyEnv = { AGENT_AUDIT: base.AGENT_AUDIT, MODEL_CREDENTIAL_KEY: HEX_KEY };
@@ -238,13 +251,20 @@ describe("client-owned model keys", () => {
         const recordModelFunding = async (funding: string) => {
           seen.push(funding);
         };
-        const request = new Request("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
-        expect((await forwardOpenAI(request, egress, { ...ctx, recordModelFunding })).status).toBe(200);
+        const request = new Request("https://api.openai.com/v1/responses", {
+          method: "POST",
+          body: "{}",
+        });
+        expect((await forwardOpenAI(request, egress, { ...ctx, recordModelFunding })).status).toBe(
+          200,
+        );
         return seen;
       };
       expect(await call({ orgId: TEAM_ORG })).toEqual(["client"]);
       expect(await call({ orgId: "self-hosted" })).toEqual(["deployment"]);
-      expect(await call({ orgId: TEAM_ORG, gatewayByokAlias: "shared-openai" })).toEqual(["deployment"]);
+      expect(await call({ orgId: TEAM_ORG, gatewayByokAlias: "shared-openai" })).toEqual([
+        "deployment",
+      ]);
       expect(await call({ initiatorUserId: "member-1" })).toEqual(["client"]);
     } finally {
       vi.unstubAllGlobals();
@@ -314,6 +334,42 @@ describe("client-owned model keys", () => {
       },
     );
     expect(refused.status).toBe(503);
+  });
+
+  it("stops Worker-side model calls that use the deployment's access", async () => {
+    expect(() =>
+      requireTeamModelPolicy(env({ ...CLIENT_ONLY, SHIBA_TEAM_MODEL_SESSIONS: "1" })),
+    ).toThrow("client_model_keys_only");
+    expect(() => requireTeamModelPolicy(env({ SHIBA_TEAM_MODEL_SESSIONS: "1" }))).not.toThrow();
+
+    const fetchMock = vi.fn(async () =>
+      Response.json({ choices: [{ message: { content: "{}" } }] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const classifyEnv = env({
+        ...CLIENT_ONLY,
+        SHIBA_ROUTER_CLASSIFY: "1",
+        AI: {
+          gateway: () => ({ getUrl: async () => "https://gateway.example.com/grok" }),
+        } as unknown as Env["AI"],
+      });
+      const bot = {
+        actorId: "bot-a",
+        userId: "u",
+        name: "A",
+        profileVersion: null,
+        text: "",
+        skills: [],
+        recentSuccess: 0,
+        score: 1,
+        reason: "",
+      };
+      await expect(classifyRoute(classifyEnv, "who takes this?", [bot])).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("charges compute only when the client paid the model", () => {

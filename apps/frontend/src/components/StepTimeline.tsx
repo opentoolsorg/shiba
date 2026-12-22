@@ -153,7 +153,7 @@ function MessageCopyButton({ text, label }: { text: string; label: string }) {
           window.setTimeout(() => setCopied(false), 1200);
         }).catch(() => undefined);
       }}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 touch:size-11 touch:opacity-100"
     >
       {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
     </button>
@@ -167,7 +167,7 @@ function MessageReplyButton({ text, onReply }: { text: string; onReply: (text: s
       aria-label="Reply to this message"
       title="Reply to this message"
       onClick={() => onReply(text)}
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-2) opacity-100 transition-opacity hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) sm:size-8 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 touch:size-11 touch:opacity-100"
     >
       <Reply className="size-3.5" aria-hidden="true" />
     </button>
