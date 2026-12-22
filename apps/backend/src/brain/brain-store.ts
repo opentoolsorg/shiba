@@ -288,7 +288,8 @@ export class BrainStore {
    * First writer wins: an alias never moves to another entity without a human merge.
    * `addedBy` is the person who gave this name (add_alias); readers who can see the record use
    * such a name even when no fact repeats it. `claimId` is the fact the name comes from
-   * (resolve_claim); only readers of that fact use it.
+   * (resolve_claim); only readers of that fact use it. A person who gives a name that this same
+   * record already has from a fact or the system makes it a person's name.
    */
   async addAlias(
     workspaceId: string,
@@ -299,7 +300,9 @@ export class BrainStore {
     if (!alias.value) return;
     await this.db
       .prepare(
-        "INSERT OR IGNORE INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by,claim_id) VALUES (?,?,?,?,?,?,?)",
+        `INSERT INTO brain_aliases (workspace_id,alias_kind,value,entity_id,created_at,added_by,claim_id) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT (workspace_id,alias_kind,value) DO UPDATE SET added_by=excluded.added_by, claim_id=NULL
+         WHERE excluded.added_by IS NOT NULL AND brain_aliases.added_by IS NULL AND brain_aliases.entity_id=excluded.entity_id`,
       )
       .bind(workspaceId, alias.kind, alias.value, entityId, this.now(), from.addedBy ?? null, from.claimId ?? null)
       .run();

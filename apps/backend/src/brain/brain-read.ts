@@ -184,6 +184,21 @@ export class BrainReader {
     });
   }
 
+  /** A claim as `readerView` shows it among every readable claim of its record. `views` keeps each record's view for one request. */
+  private async inReaderView(
+    row: BrainClaimRow,
+    entityId: string,
+    views: Map<string, Map<string, BrainClaimRow>>,
+  ): Promise<BrainClaimRow | undefined> {
+    let view = views.get(entityId);
+    if (!view) {
+      const { read, readable } = await this.claimPages(entityId, true, Number.POSITIVE_INFINITY);
+      view = new Map(this.readerView(readable, read).map((claim) => [claim.id, claim]));
+      views.set(entityId, view);
+    }
+    return view.get(row.id);
+  }
+
   /** The record's name for this viewer: its own name when a readable claim states it, else the newest readable name for it. */
   private async displayName(row: BrainEntityRow, options: { pending?: boolean } = {}): Promise<string> {
     const evidence = await this.nameEvidence(row.id, options);
@@ -431,11 +446,19 @@ export class BrainReader {
     for (const row of [...semantic, ...keyword]) byId.set(row.id, row);
     const keywordIds = new Set(keyword.map((row) => row.id));
     const vectorIds = new Set(semantic.map((row) => row.id));
+    const views = new Map<string, Map<string, BrainClaimRow>>();
     const results = [];
     for (const [id, score] of [...fused.entries()].sort((a, b) => b[1] - a[1])) {
       if (results.length >= limit) break;
-      const row = byId.get(id);
-      if (!row || !(await this.access.canSee(row))) continue;
+      const stored = byId.get(id);
+      if (!stored || !(await this.access.canSee(stored))) continue;
+      // The record page decides single values over all facts this reader sees. A search result
+      // follows the same view, so a value that a newer readable fact replaced is not returned.
+      const row =
+        stored.entity_id && isSingleValuePredicate(stored.predicate)
+          ? ((await this.inReaderView(stored, stored.entity_id, views)) ?? stored)
+          : stored;
+      if (row.status === "history") continue;
       const entity = row.entity_id
         ? await this.store.resolve(this.workspaceId, row.entity_id)
         : null;
@@ -625,14 +648,8 @@ export class BrainReader {
       for (const row of await this.access.filter(page)) {
         if (due.length >= BRAIN_DUE_LIST_LIMIT) break;
         if (!row.entity_id) continue;
-        let view = views.get(row.entity_id);
-        if (!view) {
-          const { read, readable } = await this.claimPages(row.entity_id, true, Number.POSITIVE_INFINITY);
-          view = new Map(this.readerView(readable, read).map((claim) => [claim.id, claim]));
-          views.set(row.entity_id, view);
-        }
-        const seen = view.get(row.id);
-        if (seen && seen.status === "current") due.push(seen);
+        const seen = await this.inReaderView(row, row.entity_id, views);
+        if (seen?.status === "current") due.push(seen);
       }
       if (page.length < BRAIN_PAGE_ROWS) break;
     }

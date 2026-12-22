@@ -290,6 +290,32 @@ describe("company brain routes", () => {
     expect(await view(BEN)).toEqual({ "On track": "current" });
     // Ada sees both, so her view puts the newer value first and the older one in history.
     expect(await view(ADA)).toEqual({ Blocked: "current", "On track": "history" });
+    // Search follows the same view: only Ben still finds the older value.
+    const found = async (user: string) =>
+      (await new BrainReader(f.env, user, f.workspaceId).search("track", undefined, 8)).map((hit) => hit.claim.value);
+    expect(await found(BEN)).toEqual(["On track"]);
+    expect(await found(ADA)).toEqual([]);
+  });
+
+  it("makes a name a person's name when they teach one that a private fact already gave", async () => {
+    const f = await fixture();
+    const store = new BrainStore(f.env.AGENT_AUDIT);
+    const add = statedFacts(f);
+    const falcon = await store.createEntity(f.workspaceId, "project", "Falcon");
+    const other = await store.createEntity(f.workspaceId, "project", "Kite");
+    const at = Date.now() - 1000;
+    for (const [id, entity, subject] of [["c_f", falcon, "Falcon"], ["c_k", other, "Kite"]] as const)
+      add(id, { entity, subject, author: BEN, scope: "workspace", status: "current", at });
+    await store.addAlias(f.workspaceId, { kind: "name", value: "project hawk" }, falcon, { claimId: "c_private" });
+    const found = async () =>
+      (await new BrainReader(f.env, BEN, f.workspaceId).resolveName("Project Hawk")).map((row) => row.id);
+    const teach = (entityId: string) =>
+      f.call("/api/brain/corrections", "POST", { action: "add_alias", entityId, alias: "Project Hawk" });
+    // The name stays with its first record, so teaching it for another one changes nothing.
+    await teach(other);
+    expect(await found()).toEqual([]);
+    await teach(falcon);
+    expect(await found()).toEqual([falcon]);
   });
 
   it("refuses a merge that would move facts the person merging cannot read", async () => {
