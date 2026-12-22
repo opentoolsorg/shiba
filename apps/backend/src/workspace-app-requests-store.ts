@@ -2,7 +2,7 @@ import { WORKSPACE_APP_REQUEST_OPEN_LIMIT, type WorkspaceAppRequest, type Worksp
 import type { Env } from "./env.js";
 import { COLLAB_TENANT_ID } from "./collaboration-store.js";
 import { createWorkspaceNotification } from "./notifications/notifications-store.js";
-import type { WorkspaceNativeMember } from "./workspace-native-authority.js";
+import { nativeWorkspaceAccountSql, type WorkspaceNativeMember } from "./workspace-native-authority.js";
 import { WorkspaceIntegrationError, assertWorkspaceMemberCurrent, connectorAppKeys, ensureWorkspaceIntegrationSchema, insertGuarded, membershipSql, updateGuarded } from "./workspace-integrations-store.js";
 
 /** Requests one member can create in 24 hours, withdrawn ones included. */
@@ -16,7 +16,7 @@ interface RequestRow {
 const CURRENT_VOTES = `workspace_app_request_votes v JOIN team_workspace_memberships m ON m.tenant_id='${COLLAB_TENANT_ID}' AND m.workspace_id=v.workspace_id AND m.user_id=v.user_id AND m.status='active'`;
 const FIELDS = `r.*, (SELECT COUNT(*) FROM ${CURRENT_VOTES} WHERE v.request_id=r.id) AS votes,
   EXISTS(SELECT 1 FROM workspace_app_request_votes v WHERE v.request_id=r.id AND v.user_id=?) AS mine`;
-const isManager = (member: WorkspaceNativeMember) => member.role === "owner" || member.role === "admin";
+const isManager = (member: Pick<WorkspaceNativeMember, "role">) => member.role === "owner" || member.role === "admin";
 /** Workspace text is plain text: no control characters and no text-direction characters. */
 const plain = (value: string) => value.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n]/gu, " ").replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "").trim();
 const isBlank = (value: string) => value.replace(/[\p{Cf}\p{Z}\u115F\u1160\u3164\uFFA0]/gu, "") === "";
@@ -26,12 +26,15 @@ function dto(row: RequestRow, requesters: string[] | null): WorkspaceAppRequest 
   return { id: row.id, version: row.version, providerKey: row.provider_key, name: row.name, reason: row.reason, status: row.status, voteCount: row.votes,
     requestedByMe: row.mine === 1, requesters, note: row.note, createdAt: row.created_at, updatedAt: row.updated_at };
 }
+interface Voter { request_id: string; user_id: string }
 /** Only managers see who asked. */
+const withVoters = (member: Pick<WorkspaceNativeMember, "role">, rows: RequestRow[], voters: Voter[]) =>
+  rows.map((row) => dto(row, isManager(member) ? voters.filter((vote) => vote.request_id === row.id).map((vote) => vote.user_id) : null));
 async function toDtos(env: Env, member: WorkspaceNativeMember, rows: RequestRow[]): Promise<WorkspaceAppRequest[]> {
-  if (!isManager(member)) return rows.map((row) => dto(row, null));
+  if (!isManager(member)) return withVoters(member, rows, []);
   const votes = await env.AGENT_AUDIT.prepare(`SELECT v.request_id,v.user_id FROM ${CURRENT_VOTES} WHERE v.workspace_id=? AND v.request_id IN (SELECT value FROM json_each(?)) ORDER BY v.created_at,v.user_id`)
-    .bind(member.workspaceId, JSON.stringify(rows.map((row) => row.id))).all<{ request_id: string; user_id: string }>();
-  return rows.map((row) => dto(row, votes.results.filter((vote) => vote.request_id === row.id).map((vote) => vote.user_id)));
+    .bind(member.workspaceId, JSON.stringify(rows.map((row) => row.id))).all<Voter>();
+  return withVoters(member, rows, votes.results);
 }
 async function readRequest(env: Env, member: WorkspaceNativeMember, id: string): Promise<RequestRow> {
   const row = await env.AGENT_AUDIT.prepare(`SELECT ${FIELDS} FROM workspace_app_requests r WHERE r.workspace_id=? AND r.id=?`)
@@ -43,13 +46,41 @@ const response = async (env: Env, member: WorkspaceNativeMember, id: string) =>
   ({ ok: true as const, workspaceId: member.workspaceId, request: (await toDtos(env, member, [await readRequest(env, member, id)]))[0]! });
 
 /** Every current member sees open requests and those closed in the last 30 days. */
+const LISTED = `SELECT ${FIELDS} FROM workspace_app_requests r WHERE r.workspace_id=? AND ((r.status='open' AND votes>0) OR (r.status<>'open' AND r.updated_at>=?))
+    ORDER BY r.status='open' DESC, votes DESC, r.created_at DESC, r.id LIMIT ${LIST_LIMIT}`;
+/** The list, then who asked. The second statement checks the reader itself: only an owner or admin gets rows. */
+function listStatements(env: Env, { workspaceId, userId }: Pick<WorkspaceNativeMember, "workspaceId" | "userId">): [D1PreparedStatement, D1PreparedStatement] {
+  const values = [userId, workspaceId, Date.now() - CLOSED_VISIBLE_MS];
+  return [env.AGENT_AUDIT.prepare(LISTED).bind(...values),
+    env.AGENT_AUDIT.prepare(`SELECT v.request_id,v.user_id FROM ${CURRENT_VOTES} WHERE v.workspace_id=? AND v.request_id IN (SELECT id FROM (${LISTED}))
+      AND EXISTS(SELECT 1 FROM team_workspace_memberships reader WHERE reader.tenant_id=? AND reader.workspace_id=? AND reader.user_id=? AND reader.status='active' AND reader.role IN ('owner','admin'))
+      ORDER BY v.created_at,v.user_id`).bind(workspaceId, ...values, COLLAB_TENANT_ID, workspaceId, userId)];
+}
+const listAnswer = (member: Pick<WorkspaceNativeMember, "workspaceId" | "role">, rows: D1Result | undefined, voters: D1Result | undefined) =>
+  ({ ok: true as const, workspaceId: member.workspaceId, canManage: isManager(member), requests: withVoters(member, (rows?.results ?? []) as RequestRow[], (voters?.results ?? []) as Voter[]) });
+
 export async function listWorkspaceAppRequests(env: Env, member: WorkspaceNativeMember) {
   await ensureWorkspaceIntegrationSchema(env);
   await assertWorkspaceMemberCurrent(env, member);
-  const rows = await env.AGENT_AUDIT.prepare(`SELECT ${FIELDS} FROM workspace_app_requests r WHERE r.workspace_id=? AND ((r.status='open' AND votes>0) OR (r.status<>'open' AND r.updated_at>=?))
-    ORDER BY r.status='open' DESC, votes DESC, r.created_at DESC, r.id LIMIT ${LIST_LIMIT}`)
-    .bind(member.userId, member.workspaceId, Date.now() - CLOSED_VISIBLE_MS).all<RequestRow>();
-  return { ok: true as const, workspaceId: member.workspaceId, canManage: isManager(member), requests: await toDtos(env, member, rows.results) };
+  const [rows, voters] = await env.AGENT_AUDIT.batch(listStatements(env, member));
+  return listAnswer(member, rows, voters);
+}
+/**
+ * The list and the reader's authority from one D1 transaction, so nobody can lose access between the two.
+ * Null when the reader is not a current member with a current verified account.
+ */
+export async function readWorkspaceAppRequests(env: Env, reader: Pick<WorkspaceNativeMember, "workspaceId" | "userId" | "accountId">) {
+  await ensureWorkspaceIntegrationSchema(env);
+  const native = nativeWorkspaceAccountSql(reader);
+  const [current, rows, voters] = await env.AGENT_AUDIT.batch([
+    env.AGENT_AUDIT.prepare(`SELECT role,version FROM team_workspace_memberships WHERE tenant_id=? AND workspace_id=? AND user_id=? AND status='active' AND ${native.sql}`)
+      .bind(COLLAB_TENANT_ID, reader.workspaceId, reader.userId, ...native.values),
+    ...listStatements(env, reader),
+  ]);
+  const membership = current?.results[0] as Pick<WorkspaceNativeMember, "role" | "version"> | undefined;
+  if (!membership) return null;
+  const member = { workspaceId: reader.workspaceId, userId: reader.userId, ...membership };
+  return { member, answer: listAnswer(member, rows, voters) };
 }
 
 /** Conditions every vote must meet, checked inside the write. */

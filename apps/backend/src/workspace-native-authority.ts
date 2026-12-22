@@ -17,12 +17,17 @@ export async function isWorkspaceNativeAccountCurrent(env: Env, member: Workspac
     return Boolean(await env.AGENT_AUDIT.prepare(`SELECT 1 AS current WHERE ${guard.sql}`).bind(...guard.values).first());
   } catch { return false; }
 }
-/** The native account ID is an auth-store identity, never a hash or a client assertion. */
-export async function resolveWorkspaceNativeMember(request: Request, env: Env, member: TeamWorkspaceMembership): Promise<WorkspaceNativeMember | null> {
+/** The signed-in, verified native account. Whether the auth store still holds it is a separate check. */
+export async function resolveWorkspaceNativeAccount(request: Request, env: Env): Promise<Pick<WorkspaceNativeMember, "accountId" | "userId"> | null> {
   if (request.headers.has("authorization")) return null;
   const account = await resolveBetterAuthSessionAccount(request, env, redactSecrets);
-  if (!account?.emailVerified || account.policy.email !== member.userId) return null;
-  const native = { ...member, accountId: account.policy.accountId };
+  return account?.emailVerified ? { accountId: account.policy.accountId, userId: account.policy.email } : null;
+}
+/** The native account ID is an auth-store identity, never a hash or a client assertion. */
+export async function resolveWorkspaceNativeMember(request: Request, env: Env, member: TeamWorkspaceMembership): Promise<WorkspaceNativeMember | null> {
+  const account = await resolveWorkspaceNativeAccount(request, env);
+  if (account?.userId !== member.userId) return null;
+  const native = { ...member, accountId: account.accountId };
   return await isWorkspaceNativeAccountCurrent(env, native) ? native : null;
 }
 /** Grant selection resolves the target's current verified account from the server store. */

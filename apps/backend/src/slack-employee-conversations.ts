@@ -49,6 +49,9 @@ async function readRuntime(
 
 const checkIsNew = (last: PublicSlackChannel, now = Date.now()) => now - last.checkedAt < CHANNEL_CHECK_MS;
 
+/** Whether Slack is asked, or another read asks it now, before this name is shown. */
+export const channelCheckIsDue = (last: PublicSlackChannel) => !checkIsNew(last) || last.checkRuns;
+
 /** The result of a check that another read started a moment ago. */
 async function nameFromOtherCheck(env: Env, channel: SlackChannelRef): Promise<string | null> {
   const until = Date.now() + SLACK_TIMEOUT_MS;
@@ -104,7 +107,7 @@ export async function publicChannelNames(
   for (const [key, { row, channelId }] of places) {
     const last = known.get(key);
     names.set(key, last && checkIsNew(last) ? last.name : null);
-    if (!last || !row.team_id || (checkIsNew(last) && !last.checkRuns)) continue;
+    if (!last || !row.team_id || !channelCheckIsDue(last)) continue;
     const channel = { orgId, teamId: row.team_id, channelId };
     waiting.push(async () => { names.set(key, await checkChannel(env, row, channel, last)); });
   }
