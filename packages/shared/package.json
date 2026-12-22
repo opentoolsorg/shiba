@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./api/v1": "./src/api/v1/index.ts",
+    "./crew-art": "./src/crew-art.ts",
     "./curated-mcp-vendors": "./src/curated-mcp-vendors.ts",
     "./integration-catalog": "./src/integration-catalog.ts",
     "./integration-featured-catalog": "./src/integration-featured-catalog.ts",

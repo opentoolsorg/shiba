@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type TeamWorkspaceDetail, ROOM_EMPLOYEE_WORKING_TEXT } from "@shiba/shared";
+import { DESKTOP_CAPTURE_FAILURE_MESSAGES, MAX_HANDOFF_DEPTH, type AgentAvatarChoice, type AgentMascotLook, type CollabRoomKind, type CollaborationHandoffBudgetState, type CustomAgentMascotPreset, type CustomAgentRoleTemplateId, type TeamWorkspaceDetail, ROOM_EMPLOYEE_WORKING_TEXT } from "@shiba/shared";
 import { useCollaborationRoomRealtime, type CollaborationRoomViewer } from "../collaboration-room-realtime";
 import { NotificationsPanel } from "./notifications/NotificationsPanel";
 import { chainSummary, describeHandoffChain, handoffsLeftLabel, hopParticipantLabel } from "./collab/handoff-chain";
@@ -57,6 +57,7 @@ import { BootstrapVerificationPanel } from "./BootstrapVerificationPanel";
 import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
 import { memberIdentityLabel } from "../team-workspaces-client";
+import { employeeRole } from "../employee-templates";
 
 interface Room {
   roomId: string;
@@ -138,7 +139,7 @@ function MessageSenderAvatar({ message, label, profile }: { message: Message; la
 
 function EmployeeAvatar({ actorId, label, profile, size }: { actorId: string; label: string; profile?: EmployeeProfile; size: number }): JSX.Element {
   const employeeId = actorId.startsWith("agent:") ? actorId.slice("agent:".length) : actorId;
-  return <AgentAvatar id={employeeId} name={label} size={size} live={false} decorative mascotPreset={profile?.config.mascotPreset} look={profile?.config.look} avatar={profile?.config.avatar} />;
+  return <AgentAvatar id={employeeId} name={label} size={size} live={false} decorative role={profile ? employeeRole(profile.slug, profile.config.roleTemplateId) : undefined} mascotPreset={profile?.config.mascotPreset} look={profile?.config.look} avatar={profile?.config.avatar} />;
 }
 
 /** When an employee started on an answer that is not here yet. Its answer later replaces this text. */
@@ -274,7 +275,7 @@ interface EmployeeProfile {
   version: number;
   slug: string;
   access?: "none" | "view" | "chat" | "manage";
-  config: { name: string; emoji?: string; defaultRepoUrl?: string; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null };
+  config: { name: string; emoji?: string; defaultRepoUrl?: string; roleTemplateId?: CustomAgentRoleTemplateId; mascotPreset?: CustomAgentMascotPreset; look?: AgentMascotLook; avatar?: AgentAvatarChoice | null };
 }
 
 interface CollaborationMemoryNote {

@@ -12,21 +12,21 @@ const save = () => vi.fn<(choice: AgentAvatarChoice) => void>();
 const cancel = vi.fn();
 
 describe("bot avatar editor", () => {
-  it("opens on the saved choice and lists the gallery behind the Shapes tab", () => {
+  it("opens on the saved choice and lists the gallery behind the Looks tab", () => {
     render(<BotAvatarEditor name="Scout" current={{ kind: "variant", variant: AGENT_AVATAR_VARIANTS[2]!.id, color: AGENT_AVATAR_COATS[3]! }} onSave={save()} onCancel={cancel} />);
     expect(screen.getByRole("dialog", { name: "Edit avatar" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Shapes" }).getAttribute("aria-selected")).toBe("true");
-    const gallery = screen.getByRole("tabpanel", { name: "Shapes" });
+    expect(screen.getByRole("tab", { name: "Looks" }).getAttribute("aria-selected")).toBe("true");
+    const gallery = screen.getByRole("tabpanel", { name: "Looks" });
     expect(gallery.querySelectorAll("button").length).toBe(AGENT_AVATAR_VARIANTS.length);
     expect(gallery.querySelector(`button[title="${AGENT_AVATAR_VARIANTS[2]!.label}"]`)?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("saves the variant and shell the person picked", async () => {
+  it("saves the variant and coat the person picked", async () => {
     const onSave = save();
     render(<BotAvatarEditor name="Scout" onSave={onSave} onCancel={cancel} />);
-    fireEvent.click(screen.getByRole("button", { name: "Shell 5" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Icons" }));
-    const icon = screen.getByRole("tabpanel", { name: "Icons" }).querySelector("button")!;
+    fireEvent.click(screen.getByRole("button", { name: "Cocoa" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Hats and extras" }));
+    const icon = screen.getByRole("tabpanel", { name: "Hats and extras" }).querySelector("button")!;
     fireEvent.click(icon);
     fireEvent.click(screen.getByRole("button", { name: "Save avatar" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

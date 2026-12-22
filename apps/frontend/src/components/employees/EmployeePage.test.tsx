@@ -376,7 +376,7 @@ describe("EmployeePage", () => {
     render(<Page employee={agent} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit avatar" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Shell 3" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sand" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save avatar" }));
     const alert = await within(await screen.findByRole("dialog")).findByRole("alert");
     expect(alert.textContent).toContain("This employee changed since you opened it");

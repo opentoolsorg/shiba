@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultLookFor } from "@shiba/shared";
+import { defaultLookFor, SHIBA_MASCOT_LOOK } from "@shiba/shared";
 import type { WebThread } from "./agent-threads";
 import { AgentsPanel } from "./components/AgentsPanel";
 import type { CustomAgentWire } from "./components/CustomAgentsView";
@@ -328,7 +328,7 @@ describe("Organization", () => {
     const chief = screen.getByTestId("organization-chief-card");
     expect(within(chief).getByRole("heading", { name: "Shiba" })).toBeTruthy();
     expect(within(chief).getByText("Workspace chief of staff")).toBeTruthy();
-    expect(within(chief).getByRole("img", { name: "Shiba" }).getAttribute("data-shape")).toBe("squircle");
+    expect(within(chief).getByRole("img", { name: "Shiba" }).getAttribute("data-color")).toBe(SHIBA_MASCOT_LOOK.color);
     const members = screen.getByRole("list", { name: "Member chiefs of staff" });
     expect(within(members).getByText("Personal chief of staff")).toBeTruthy();
     expect(within(members).getAllByRole("img")[0]?.classList.contains("shiba-agent-mascot")).toBe(true);

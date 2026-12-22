@@ -112,6 +112,7 @@ export {
   normalizeMascotColor,
   randomMascotLook,
   resolveAgentMascotLook,
+  SHIBA_MASCOT_LOOK,
 } from "./agent-mascot.js";
 export type {
   AgentMascotAcc,

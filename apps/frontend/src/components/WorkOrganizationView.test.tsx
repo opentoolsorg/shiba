@@ -2,6 +2,7 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SHIBA_MASCOT_LOOK } from "@shiba/shared";
 import { type OrganizationEmployee, WorkOrganizationView } from "./WorkOrganizationView";
 
 vi.mock("./AgentAvatar", () => ({
@@ -21,9 +22,9 @@ describe("WorkOrganizationView", () => {
     expect(chief.textContent).toContain("Shiba");
     expect(chief.textContent).toContain("Workspace chief of staff");
     expect(screen.getByTestId("avatar-workspace-chief")).toBeDefined();
-    // Both chiefs of staff use the dark robot brand mascot, never a generated one.
-    expect(screen.getByTestId("avatar-workspace-chief").getAttribute("data-look-color")).toBe("#27272a");
-    expect(screen.getByTestId("organization-user-card").querySelector("[data-look-color]")?.getAttribute("data-look-color")).toBe("#27272a");
+    // Both chiefs of staff are Shiba itself, never a generated one.
+    expect(screen.getByTestId("avatar-workspace-chief").getAttribute("data-look-color")).toBe(SHIBA_MASCOT_LOOK.color);
+    expect(screen.getByTestId("organization-user-card").querySelector("[data-look-color]")?.getAttribute("data-look-color")).toBe(SHIBA_MASCOT_LOOK.color);
   });
 
   it("renders the member chief card with the private note and falls back without a user", () => {

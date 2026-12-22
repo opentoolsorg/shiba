@@ -2,21 +2,27 @@ import { useId, useState, type JSX } from "react";
 import {
   AGENT_AVATAR_COATS,
   AGENT_AVATAR_VARIANTS,
+  AGENT_MASCOT_FURS,
   avatarLook,
-  avatarVariant,
   normalizeAgentAvatar,
   shuffledAvatar,
   type AgentAvatarChoice,
   type AgentAvatarCoat,
+  type AgentMascotLook,
 } from "@shiba/shared";
+import { MASCOT_MARKS, MASCOT_WEAR } from "../agent-mascot-parts";
 import { AgentMascot } from "./AgentMascot";
 import { Dialog, DialogBackdrop, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/Dialog";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/Tabs";
 
-const ACC_LABEL: Record<string, string> = {
-  none: "No glyph", pen: "Pen", wrench: "Wrench", coffee: "Cup", loupe: "Loupe", megaphone: "Megaphone",
-  clipboard: "Clipboard", compass: "Compass", headset: "Headset", chart: "Chart", list: "List", bag: "Bag", check: "Check",
-};
+/** What the look wears, for example "Gold lens, pink bow". */
+function lookWords(look: AgentMascotLook): string {
+  const words = [look.acc === "none" ? "" : MASCOT_WEAR[look.acc].label, look.shape === "pointed" ? "" : MASCOT_MARKS[look.shape].label].filter(Boolean);
+  const text = words.join(", ").toLowerCase();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "No extras";
+}
+
+const coatLabel = (color: string): string => AGENT_MASCOT_FURS.find((coat) => coat.hex === color)?.label ?? "Olive";
 
 function luminance(color: string): number {
   const value = Number.parseInt(color.slice(1), 16);
@@ -32,7 +38,7 @@ const contrast = (a: string, b: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
-/** Readable text on a shell: whichever of the ink and paper colours contrasts more. */
+/** Readable text on a coat: whichever of the ink and paper colours contrasts more. */
 export function textOnCoat(color: string): string {
   return contrast(color, "#222320") >= contrast(color, "#fafafa") ? "#222320" : "#fafafa";
 }
@@ -44,8 +50,8 @@ function deepen(color: string, amount: number): string {
 }
 
 /**
- * The name pill's tone: the shell itself when its text clears 4.5:1, otherwise
- * the same hue deepened just enough. A mid-tone shell such as dusk cannot carry
+ * The name pill's tone: the coat itself when its text clears 4.5:1, otherwise
+ * the same hue deepened just enough. A mid-tone coat such as dusk cannot carry
  * 12px text at any text colour, and a washed-out pill would hide the name.
  */
 export function pillTone(color: string): { background: string; color: string } {
@@ -58,8 +64,8 @@ export function pillTone(color: string): { background: string; color: string } {
 }
 
 const TABS = [
-  { id: "shapes", label: "Shapes" },
-  { id: "icons", label: "Icons" },
+  { id: "looks", label: "Looks" },
+  { id: "wear", label: "Hats and extras" },
   { id: "upload", label: "Upload" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -79,21 +85,21 @@ export interface BotAvatarEditorProps {
 }
 
 /**
- * Bot avatar editor: gallery, glyphs, shells, shuffle and a live preview. The
- * avatar itself is parameterised SVG, so every choice is a variant id and a
- * shell — no image files, no uploaded markup.
+ * Bot avatar editor: gallery, things to wear, coats, shuffle and a live preview.
+ * The avatar itself is parameterised SVG, so every choice is a variant id and a
+ * coat — no image files, no uploaded markup.
  */
 export function BotAvatarEditor({ name, current, busy = false, error = null, onSave, onCancel }: BotAvatarEditorProps): JSX.Element {
   const base = useId();
   const [draft, setDraft] = useState<AgentAvatarChoice>(() => normalizeAgentAvatar(current) ?? { kind: "variant", variant: "classic", color: "#c4a574" });
-  const [tab, setTab] = useState<TabId>("shapes");
+  const [tab, setTab] = useState<TabId>("looks");
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const variantChoice = draft.kind === "variant" ? draft : undefined;
   const look = avatarLook(variantChoice);
   const preview = look ?? avatarLook({ kind: "variant", variant: "classic", color: "#c4a574" })!;
   const coat = variantChoice?.color ?? "#c4a574";
   const pill = pillTone(coat);
-  const iconVariants = AGENT_AVATAR_VARIANTS.filter((variant) => variant.acc !== "none");
+  const wearVariants = AGENT_AVATAR_VARIANTS.filter((variant) => variant.acc !== "none");
 
   const pickVariant = (id: string) => setDraft({ kind: "variant", variant: id as AgentAvatarCoat extends never ? never : (typeof AGENT_AVATAR_VARIANTS)[number]["id"], color: coat });
   const pickCoat = (color: AgentAvatarCoat) => setDraft({ kind: "variant", variant: variantChoice?.variant ?? "classic", color });
@@ -120,9 +126,9 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
                 <span className="truncate">{name || "Untitled employee"}</span>
               </span>
               <p className="mt-2 text-[12px] leading-relaxed text-(--muted-foreground-2)">
-                {variantChoice ? ACC_LABEL[avatarVariant(variantChoice.variant)?.acc ?? "none"] ?? "Mark" : "Uploaded portrait"}
+                {variantChoice ? lookWords(preview) : "Uploaded portrait"}
                 {" · "}
-                {AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) >= 0 ? `Shell ${AGENT_AVATAR_COATS.indexOf(coat as AgentAvatarCoat) + 1} of ${AGENT_AVATAR_COATS.length}` : "Custom colour"}
+                {coatLabel(coat)} coat
               </p>
             </div>
           </div>
@@ -136,7 +142,7 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
             ))}
           </TabsList>
 
-          <TabsPanel value="shapes" id={`${base}-shapes`} aria-label="Shapes" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          <TabsPanel value="looks" id={`${base}-looks`} aria-label="Looks" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {AGENT_AVATAR_VARIANTS.map((variant) => {
                 const selected = variantChoice?.variant === variant.id;
                 return (
@@ -157,22 +163,22 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
               })}
           </TabsPanel>
 
-          <TabsPanel value="icons" id={`${base}-icons`} aria-label="Icons" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {iconVariants.map((variant) => {
+          <TabsPanel value="wear" id={`${base}-wear`} aria-label="Hats and extras" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+              {wearVariants.map((variant) => {
                 const selected = variantChoice?.variant === variant.id;
                 return (
                   <button
                     key={variant.id}
                     type="button"
                     aria-pressed={selected}
-                    title={`${ACC_LABEL[variant.acc] ?? variant.label} glyph`}
+                    title={MASCOT_WEAR[variant.acc].label}
                     onClick={() => pickVariant(variant.id)}
                     className={`flex min-h-11 flex-col items-center justify-center gap-1 border p-1 ${selected ? "border-(--accent-border) bg-(--secondary)" : "border-(--border-1) bg-(--card) hover:bg-(--secondary)"} ${FOCUS_RING}`}
                   >
-                    <span className="flex size-7 items-center justify-center" style={{ background: coat }}>
+                    <span className="flex size-9 items-center justify-center">
                       <AgentMascot look={{ shape: variant.shape, color: coat, eyes: variant.eyes, acc: variant.acc }} live={false} />
                     </span>
-                    <span className="text-[12px] text-(--muted-foreground-2)">{ACC_LABEL[variant.acc]}</span>
+                    <span className="text-[12px] text-(--muted-foreground-2)">{MASCOT_WEAR[variant.acc].label}</span>
                   </button>
                 );
               })}
@@ -180,21 +186,22 @@ export function BotAvatarEditor({ name, current, busy = false, error = null, onS
 
           <TabsPanel value="upload" id={`${base}-upload`} aria-label="Upload" className="border border-dashed border-(--border-1) px-3 py-4 text-[12px] leading-relaxed text-(--muted-foreground-2)">
               <p className="font-medium text-(--fg)">Uploaded portraits are not available yet.</p>
-              <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a shape and shell instead — they render everywhere without a network request.</p>
+              <p className="mt-1">A portrait has to be re-encoded and checked before an employee can wear it, and that service is not switched on in this workspace. Use a look and a coat instead — they render everywhere without a network request.</p>
           </TabsPanel>
           </Tabs>
 
           <div>
-            <p className="mb-1.5 text-[12px] font-medium text-(--muted-foreground-2)">Shell</p>
-            <div role="group" aria-label="Shell" className="flex flex-wrap gap-1.5">
-              {AGENT_AVATAR_COATS.map((color, index) => {
+            <p className="mb-1.5 text-[12px] font-medium text-(--muted-foreground-2)">Coat</p>
+            <div role="group" aria-label="Coat" className="flex flex-wrap gap-1.5">
+              {AGENT_AVATAR_COATS.map((color) => {
                 const selected = coat === color;
                 return (
                   <button
                     key={color}
                     type="button"
                     aria-pressed={selected}
-                    aria-label={`Shell ${index + 1}`}
+                    aria-label={coatLabel(color)}
+                    title={coatLabel(color)}
                     onClick={() => pickCoat(color)}
                     className={`flex size-11 items-center justify-center border ${selected ? "border-(--accent-border) bg-(--secondary)" : "border-transparent hover:border-(--border-1)"} ${FOCUS_RING}`}
                   >

@@ -1187,13 +1187,38 @@ select:focus-visible,
 }
 @keyframes shiba-mascot-gaze {
   0%, 100% { transform: translate(0, 0); }
-  35% { transform: translate(0.8px, 0.15px); }
-  70% { transform: translate(-0.7px, 0.2px); }
+  35% { transform: translate(4px, 0.5px); }
+  70% { transform: translate(-4px, 0.5px); }
 }
 @keyframes shiba-mascot-blink {
   0%, 46%, 52%, 100% { transform: scaleY(1); }
   49% { transform: scaleY(0.08); }
 }
+
+/* The full-body Shiba (ShibaFigure). These are the rules that it needs from apps/web/src/styles/crew.css. */
+.shiba-figure .crew { display: block; width: 100%; height: 100%; overflow: visible; }
+.shiba-figure .crew :is(g, circle, path) { transform-box: view-box; }
+.shiba-figure .crew :is(.eyes, .hold, .think, .love, .card, .hearts, .m-small, .m-open) { display: none; }
+.shiba-figure .crew[data-state="idle"] .e-idle,
+.shiba-figure .crew[data-state="thinking"] :is(.e-thinking, .think, .m-small),
+.shiba-figure .crew[data-state="asking"] :is(.e-asking, .hold, .ask),
+.shiba-figure .crew[data-state="done"] :is(.e-done, .hold, .ok, .m-open) { display: block; }
+.shiba-figure .crew:not([data-state="idle"]) .rest,
+.shiba-figure .crew:is([data-state="thinking"], [data-state="done"]) .m-soft { display: none; }
+.shiba-figure .crew .halo { fill: #fffaf0; opacity: 0.28; }
+.shiba-figure .crew .lamp { fill: #fffaf0; }
+.shiba-figure .crew[data-state="thinking"] :is(.lamp, .halo) { fill: #6cbcff; }
+.shiba-figure .crew[data-state="asking"] :is(.lamp, .halo) { fill: #ffb224; }
+.shiba-figure .crew[data-state="done"] :is(.lamp, .halo) { fill: #35d08f; }
+.shiba-figure .crew .go { fill: #2f6fed; }
+.shiba-figure .crew[data-state="thinking"] .head { transform-origin: 100px 130px; transform: rotate(6deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .shiba-figure .crew .body { transform-origin: 100px 210px; animation: shiba-figure-breathe 3.6s ease-in-out infinite; }
+  .shiba-figure .crew .tail { transform-origin: 138px 188px; animation: shiba-figure-sway 2.8s ease-in-out infinite; }
+  .shiba-figure .crew :is(.e-idle, .e-asking) { transform-origin: 100px 75px; animation: shiba-mascot-blink 5.6s linear infinite; }
+}
+@keyframes shiba-figure-breathe { 50% { transform: scale(1.018, 0.976); } }
+@keyframes shiba-figure-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
 
 /* One off-switch for every shiba-* animation and transition. */
 @media (prefers-reduced-motion: reduce) {

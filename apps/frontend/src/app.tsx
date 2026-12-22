@@ -100,7 +100,7 @@ import { RunProgressSummary } from "./components/RunProgressSummary";
 import { RunUsageCard } from "./components/RunUsageSummary";
 import { type SessionItem, SessionsSidebar } from "./components/SessionsSidebar";
 import { isTeamScopeSection, normalizeSettingsSection, SettingsPage, SettingsPanel } from "./components/SettingsPage";
-import { ShibaMark } from "./components/ShibaMark";
+import { ShibaFigure } from "./components/ShibaMark";
 import { ShortcutsDialog, singleKeyShortcutsEnabled } from "./components/ShortcutsDialog";
 import { StepTimeline } from "./components/StepTimeline";
 import { SETTINGS_SECTION_LABELS } from "./components/settings-section-labels";
@@ -5077,7 +5077,7 @@ export function App(): React.JSX.Element {
     return (
       <div className="h-dvh bg-(--bg) text-(--fg) font-sans flex items-center justify-center p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="bg-(--card) border border-(--border-1) rounded-(--radius-button) max-w-sm w-full p-6 shadow-overlay flex flex-col items-center text-center gap-3">
-          <ShibaMark />
+          <ShibaFigure className="size-28" />
           <h1 className="text-xl text-(--fg)">
             {accessUnconfigured ? "Dashboard access isn't configured" : "Sign in to continue"}
           </h1>

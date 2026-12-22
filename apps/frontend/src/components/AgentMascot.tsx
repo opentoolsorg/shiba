@@ -1,154 +1,158 @@
-import type { JSX } from "react";
-import type { AgentMascotAcc, AgentMascotEyes, AgentMascotLook, AgentMascotShape } from "@shiba/shared";
+import { createElement, useId, type JSX } from "react";
+import type { AgentMascotEyes, AgentMascotLook } from "@shiba/shared";
+import { CREW_COLORS, CREW_PATHS, type CrewPart } from "@shiba/shared/crew-art";
+import { MASCOT_MARKS, MASCOT_WEAR } from "../agent-mascot-parts";
 
-const LED = "#f4fffc";
-const SCREEN = "#111318";
-const SCREEN_HIGHLIGHT = "#2a303b";
-const GLYPH_INK = "#d4d4d8";
-const DARK_SHELL_RIM = "rgba(244,255,252,0.38)";
+const { ink: INK, cream: CREAM, led: LED, visor: VISOR, gold: GOLD, blush: BLUSH, heart: HEART } = CREW_COLORS;
+const MIRROR = "matrix(-1 0 0 1 200 0)";
 
-function shade(hex: string, amount: number): string {
+function mix(hex: string, target: number, amount: number): string {
   const value = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number) => Math.max(0, Math.min(255, ((value >> shift) & 255) + amount)).toString(16).padStart(2, "0");
+  const channel = (shift: number) => {
+    const from = (value >> shift) & 255;
+    return Math.round(from + (target - from) * amount).toString(16).padStart(2, "0");
+  };
   return `#${channel(16)}${channel(8)}${channel(0)}`;
 }
 
-function isDark(hex: string): boolean {
+function brightness(hex: string): number {
   const value = Number.parseInt(hex.slice(1), 16);
-  const r = (value >> 16) & 255;
-  const g = (value >> 8) & 255;
-  const b = value & 255;
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.42;
+  return (0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255)) / 255;
 }
 
-function Shell({ shape, color, rim }: { shape: AgentMascotShape; color: string; rim?: string }) {
-  const edge = rim ? { stroke: rim, strokeWidth: 0.9 } : {};
-  switch (shape) {
-    case "round":
-      return <circle cx="32" cy="38" r="18" fill={color} {...edge} />;
-    case "bean":
-      return <rect x="15" y="23" width="34" height="31" rx="15" fill={color} transform="rotate(-7 32 38)" {...edge} />;
-    case "pointed":
-      return <polygon fill={color} {...edge} points="32,19 50,29 50,46 32,57 14,46 14,29" />;
-    case "cloud":
-      return <rect x="13" y="25" width="38" height="27" rx="13" fill={color} {...edge} />;
-    case "hex":
-      return <polygon fill={color} {...edge} points="32,20 49,29 49,47 32,56 15,47 15,29" />;
-    case "squircle":
-      return <rect x="14" y="21" width="36" height="34" rx="12" fill={color} {...edge} />;
-    case "pebble":
-      return <rect x="14" y="23" width="36" height="31" rx="12" fill={color} transform="rotate(5 32 38)" {...edge} />;
-    case "egg":
-      return <ellipse cx="32" cy="38" rx="16" ry="19" fill={color} {...edge} />;
-    case "capsule":
-      return <rect x="14" y="22" width="36" height="33" rx="16" fill={color} {...edge} />;
+/** The shared art has the attribute names of SVG text. React wants `strokeWidth` for `stroke-width`. */
+function Parts({ parts }: { parts: readonly CrewPart[] }): JSX.Element {
+  return <>{parts.map(([tag, attributes], index) => createElement(tag, {
+    // biome-ignore lint/suspicious/noArrayIndexKey: The parts are constants and never change their order.
+    key: index,
+    ...Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()), value])),
+  }))}</>;
+}
+
+/** One eye with its center at 0,0. `side` is -1 for the left eye and 1 for the right eye. */
+function Eye({ kind, side, small }: { kind: AgentMascotEyes; side: 1 | -1; small: boolean }): JSX.Element {
+  const line = { fill: "none", stroke: LED, strokeWidth: 6.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (kind) {
+    case "big":
+      return <><circle r="13.500" fill={LED} /><circle cx={-2 * side} cy="-1" r="7.500" fill={VISOR} /><circle cx={3 - 2 * side} cy="-4.500" r="3" fill={LED} /></>;
+    case "happy":
+      return <path {...line} d="M-11 7Q0-12 11 7" />;
+    case "wink":
+      return side === 1 ? <path {...line} d="M-10 3Q0-7 10 3" /> : <Eye kind="pill" side={side} small={small} />;
+    case "surprised":
+      return <><circle {...line} r="10.500" strokeWidth="5" /><circle r="3.500" fill={LED} /></>;
+    case "squint":
+      return <rect x="-12" y="-4" width="24" height="8" rx="4" fill={LED} />;
+    case "sleepy":
+      return <path {...line} d="M-11-3Q0 12 11-3" />;
+    case "heart":
+      return <path d={CREW_PATHS.heart} fill={HEART} transform="translate(0 2) scale(1.2)" />;
+    case "star":
+      return <path d="M0-14L4.100-4.900L14-4L6.500 2.500L8.700 12.200L0 7L-8.700 12.200L-6.500 2.500L-14-4L-4.100-4.900Z" fill={GOLD} />;
+    case "code":
+      return <path {...line} d={`M${-6 * side}-10L${6 * side} 0L${-6 * side} 10`} />;
     default:
-      return null;
+      return small
+        ? <rect x="-8.500" y="-12" width="17" height="24" rx="8.500" fill={LED} />
+        : <><rect x="-7" y="-12" width="14" height="24" rx="7" fill={LED} /><circle cx="3" cy="-6" r="2.600" fill={VISOR} /></>;
   }
-}
-
-function EyeGlyph({ kind, x, side = -1 }: { kind: AgentMascotEyes; x: number; side?: 1 | -1 }) {
-  const stroke = { fill: "none", stroke: LED, strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (kind === "pill") return <rect x={x - 2} y="38" width="4" height="2" rx="1" fill={LED} />;
-  if (kind === "big") return <circle cx={x} cy="39" r="2" fill={LED} />;
-  if (kind === "happy") return <path {...stroke} d={`M${x - 2.4} 39.4Q${x} 36.2 ${x + 2.4} 39.4`} />;
-  if (kind === "surprised") return <g><circle {...stroke} cx={x} cy="39" r="2" /><circle cx={x} cy="39" r="0.55" fill={LED} /></g>;
-  if (kind === "squint") return <path {...stroke} d={`M${x - 3} 39h6`} />;
-  if (kind === "sleepy") return <path {...stroke} d={`M${x - 3} 38.2Q${x} 42 ${x + 3} 38.2`} />;
-  if (kind === "heart") return <path fill={LED} d={`M${x} 40.6c-2.4-1.5-3.3-3.6-1.8-4.7 0.9-0.7 1.8-0.2 1.8 0.7 0-0.9 0.9-1.4 1.8-0.7 1.5 1.1 0.6 3.2-1.8 4.7z`} />;
-  if (kind === "star") return <polygon fill={LED} points={`${x},35.4 ${x + 0.9},37.6 ${x + 3.1},37.8 ${x + 1.4},39.4 ${x + 1.9},41.6 ${x},40.4 ${x - 1.9},41.6 ${x - 1.4},39.4 ${x - 3.1},37.8 ${x - 0.9},37.6`} />;
-  if (kind === "code") return <path {...stroke} d={`M${x + side} 37 L${x - side} 39 L${x + side} 41`} />;
-  return null;
-}
-
-function Eyes({ kind }: { kind: AgentMascotEyes }) {
-  if (kind === "wink") {
-    return (
-      <g className="shiba-mascot-blink">
-        <EyeGlyph kind="pill" x={25} />
-        <path d="M36.6 39.4H41.4" fill="none" stroke={LED} strokeWidth="1.5" strokeLinecap="round" />
-      </g>
-    );
-  }
-  return (
-    <g className="shiba-mascot-blink">
-      <EyeGlyph kind={kind} x={25} side={1} />
-      <EyeGlyph kind={kind} x={39} side={-1} />
-    </g>
-  );
-}
-
-function Accessory({ acc }: { acc: AgentMascotAcc }) {
-  if (acc === "none") return null;
-  const glyphs: Partial<Record<AgentMascotAcc, string>> = {
-    pen: "m29 54 6-5m-4 6 5-5",
-    wrench: "m29 55 5-5m0 0 2-1m-2 1 1 2",
-    megaphone: "M27 50h3l5-3v8l-5-3h-3z",
-    coffee: "M28 50h6v4h-6zm6 0h2v2h-2",
-    loupe: "M33 52a2 2 0 1 0-4 0 2 2 0 0 0 4 0zm0 1 2 2",
-    bag: "M28 50h8v5h-8z",
-    check: "m28 52 3 3 5-6",
-    list: "M28 50h8m-6 2h6m-8 2h8",
-    clipboard: "M28 50h8v6h-8zM30 49h4v2h-4z",
-    compass: "M33 53a1.8 1.8 0 1 0-3.6 0 1.8 1.8 0 0 0 3.6 0zm-3 -1.2 2.4 0.9-2.4 0.9z",
-    headset: "M28 52a4 3.2 0 0 1 8 0M28 52v3M36 52v3M28 55h1.6M34.4 55H36",
-    chart: "M27 56v-5M27 56h10M29 56v-3M32 56v-5M35 56v-2",
-  };
-  return (
-    <g data-part="accessory">
-      <path d={glyphs[acc]} fill="none" stroke={GLYPH_INK} strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-    </g>
-  );
 }
 
 /**
- * Parameterised robot employee avatar. The persisted look contract is unchanged
- * (shape, shell color, eyes, accessory); the renderer intentionally has no
- * animal ears, fur, or mascot body parts.
+ * An AI employee: the head of the Shiba crew, the same character as on the
+ * website. The shapes come from `packages/shared/src/crew-art.ts`. A saved look
+ * keeps its four parts: `color` is the coat, `eyes` are on the visor, `acc` is
+ * a thing to wear and `shape` is a small mark (`agent-mascot-parts.ts`).
  */
-export function AgentMascot({ look, expression, live = false, label }: {
+export function AgentMascot({ look, expression, live = false, label, small = false }: {
   look: AgentMascotLook;
   expression?: AgentMascotEyes;
   live?: boolean;
   label?: string;
+  /** For 24 px and less: a thicker line, larger eyes and fewer details. */
+  small?: boolean;
 }): JSX.Element {
+  const clip = `mascot${useId().replace(/\W/g, "")}`;
   const eyes = expression ?? look.eyes;
-  const trim = shade(look.color, 34);
-  const rim = isDark(look.color) ? DARK_SHELL_RIM : undefined;
+  const coat = look.color;
+  const light = brightness(coat);
+  const dark = light < 0.42;
+  const line = small ? 6 : 4;
+  const mark = MASCOT_MARKS[look.shape];
+  const wear = MASCOT_WEAR[look.acc];
+  const ears = [undefined, MIRROR] as const;
+  const worn = { stroke: INK, strokeWidth: 4, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <svg
-      viewBox="0 0 64 64"
+      viewBox="16 -18 168 168"
       className="shiba-agent-mascot size-full overflow-visible"
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-shape={look.shape}
-      data-color={look.color}
+      data-color={coat}
       data-eyes={look.eyes}
       data-expression={eyes}
       data-acc={look.acc}
       data-live={live ? "true" : "false"}
-      data-renderer="robot"
+      data-renderer="crew"
     >
-      <g data-part="antenna">
-        <path d="M32 20V11" fill="none" stroke={trim} strokeWidth="2" strokeLinecap="round" />
-        <circle cx="32" cy="8.5" r="3" fill={trim} stroke={rim} strokeWidth={rim ? 0.8 : undefined} />
-        <circle cx="32" cy="8.5" r="1" fill={LED} opacity="0.72" />
+      <defs><clipPath id={clip}><path d={CREW_PATHS.head} /></clipPath></defs>
+      {dark ? (
+        // A dark coat with an ink line is not visible on a dark card. This light rim goes around it.
+        <g data-part="rim" fill="none" stroke={CREAM} strokeOpacity="0.6" strokeWidth={line + 6} strokeLinejoin="round">
+          {ears.map((transform) => <path key={transform ?? "left"} transform={transform} d={CREW_PATHS.ear} />)}
+          <path d={CREW_PATHS.head} />
+        </g>
+      ) : null}
+      {mark.behind ? <g data-part="neck" {...worn}><Parts parts={mark.behind} /></g> : null}
+      <g data-part="ears">
+        {ears.map((transform) => (
+          <g key={transform ?? "left"} transform={transform}>
+            <path d={CREW_PATHS.ear} fill={look.shape === "capsule" ? mix(coat, dark ? 255 : 0, 0.5) : coat} stroke={INK} strokeWidth={line} strokeLinejoin="round" />
+            <path d={CREW_PATHS.earInner} fill={CREAM} />
+            {small ? null : <path d={CREW_PATHS.earBlush} fill="#e8a58f" opacity="0.75" />}
+          </g>
+        ))}
       </g>
-      <g data-part="ports" fill={trim} stroke={rim} strokeWidth={rim ? 0.8 : undefined}>
-        <rect x="9" y="34" width="6" height="10" rx="2" />
-        <rect x="49" y="34" width="6" height="10" rx="2" />
+      <g data-part="head">
+        <path d={CREW_PATHS.head} fill={coat} />
+        <g clipPath={`url(#${clip})`}>
+          {/* A cream coat needs an edge around the cream cheeks. */}
+          <path d={CREW_PATHS.cheeks} fill={light > 0.82 ? "#fffdf8" : CREAM} stroke={light > 0.82 ? mix(coat, 0, 0.18) : undefined} strokeWidth="3" />
+          {small ? null : <ellipse cx="86" cy="58" rx="84" ry="82" fill="none" stroke={INK} strokeWidth="24" opacity="0.13" />}
+          {small ? null : <ellipse cx="74" cy="33" rx="27" ry="8" fill="#fff" opacity="0.22" transform="rotate(-16 74 33)" />}
+        </g>
+        <path d={CREW_PATHS.head} fill="none" stroke={INK} strokeWidth={line} strokeLinejoin="round" />
+        {small ? null : (
+          <g fill={light > 0.82 ? mix(coat, 0, 0.18) : CREAM}>
+            <ellipse cx="74" cy="43" rx="9" ry="5" transform="rotate(-10 74 43)" />
+            <ellipse cx="126" cy="43" rx="9" ry="5" transform="rotate(10 126 43)" />
+          </g>
+        )}
       </g>
-      <Shell shape={look.shape} color={look.color} rim={rim} />
-      <path d="M22 25h20" fill="none" stroke={trim} strokeWidth="1" opacity="0.42" strokeLinecap="round" />
       <g data-part="visor">
-        <rect x="18" y="31" width="28" height="15" rx="6" fill={SCREEN} />
-        <rect x="20" y="32.4" width="24" height="3.2" rx="1.6" fill={SCREEN_HIGHLIGHT} />
+        <path d={CREW_PATHS.visor} fill={VISOR} stroke={dark ? mix(coat, 255, 0.38) : INK} strokeWidth="3.600" />
+        {small ? null : <path d={CREW_PATHS.visorShine} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.28" />}
       </g>
       <g className="shiba-mascot-gaze" data-part="eyes">
-        <Eyes kind={eyes} />
+        <g className="shiba-mascot-blink">
+          {([-1, 1] as const).map((side) => (
+            <g key={side} data-eye={side === 1 ? "right" : "left"} transform={`translate(${100 + 29 * side} 74)${small ? " scale(1.300)" : ""}`}>
+              <Eye kind={eyes} side={side} small={small} />
+            </g>
+          ))}
+        </g>
       </g>
-      <Accessory acc={look.acc} />
+      <g data-part="muzzle">
+        {small ? null : <g fill={BLUSH} opacity="0.7"><ellipse cx="50" cy="105" rx="8.500" ry="5" /><ellipse cx="150" cy="105" rx="8.500" ry="5" /></g>}
+        {small ? null : <ellipse cx="100" cy="107" rx="27" ry="17.500" fill="#fffaf2" />}
+        {small ? null : <path d={CREW_PATHS.mouth} fill="none" stroke={INK} strokeWidth="3.200" strokeLinecap="round" />}
+        <path d={CREW_PATHS.nose} fill={INK} transform={small ? "translate(-40 -33) scale(1.400)" : undefined} />
+        {small ? null : <ellipse cx="96.500" cy="95.500" rx="3.200" ry="1.600" fill="#fff" opacity="0.55" />}
+      </g>
+      {wear.parts.length > 0 ? <g data-part="accessory" {...worn}><Parts parts={wear.parts} /></g> : null}
+      {mark.parts.length > 0 ? <g data-part="mark" {...worn}><Parts parts={mark.parts} /></g> : null}
     </svg>
   );
 }

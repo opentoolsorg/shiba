@@ -22,7 +22,7 @@ import { RetainedDraftCard } from "./RetainedDraftCard";
 import { GENERATED_FILE_TOOLS, GeneratedDocumentCard, GeneratedFileCard, GeneratedImageCard } from "./GeneratedDocumentCard";
 import { SearchSourcesCard, searchSources } from "./SearchSourcesCard";
 import { generatedVideoSource, VideoArtifactPlayer } from "./VideoArtifactPlayer";
-import { ShibaMark } from "./ShibaMark";
+import { ShibaFigure, ShibaMark } from "./ShibaMark";
 import { Tooltip } from "./Tooltip";
 import {
   formatDuration,
@@ -131,7 +131,7 @@ function StructuredPayload({ payload, compact = false }: { payload: Record<strin
 
 function RailIcon({ kind }: { kind: "tool" | "text" | "approval" }) {
   if (kind === "text") {
-    return <ShibaMark className="size-4" decorative />;
+    return <ShibaMark className="size-4" small decorative />;
   }
   if (kind === "approval") {
     return <ShieldCheck className="w-3 h-3" strokeWidth={2} aria-hidden="true" />;
@@ -405,7 +405,7 @@ export function StepTimeline({
   if (messages.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 border border-dashed border-(--border-1) rounded-button bg-[color-mix(in_oklch,var(--panel)_40%,transparent)] px-6 text-center animate-enter">
-        <ShibaMark className="mb-3 size-28" decorative />
+        <ShibaFigure className="mb-3 size-28" />
         <h2 className="font-sans text-3xl text-(--fg) mb-1">
           Delegate the next task.
         </h2>
@@ -463,7 +463,7 @@ export function StepTimeline({
         <li className="flex flex-col items-start">
           <div className="relative pl-9">
             <span className="absolute left-0 top-0.5 w-6 h-6 rounded-button bg-(--panel) border border-[color-mix(in_oklch,var(--accent-border)_40%,transparent)] flex items-center justify-center">
-              <ShibaMark className="size-4" decorative />
+              <ShibaMark className="size-4" small decorative />
             </span>
             <div className="bg-(--panel) border border-(--border-1) rounded-button p-4 text-xs text-(--muted-foreground-2) flex items-center gap-2 w-fit">
               <LoaderCircle className="w-3.5 h-3.5 animate-spin text-(--text-link)" aria-hidden="true" />

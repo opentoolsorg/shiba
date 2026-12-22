@@ -251,11 +251,11 @@ describe("CustomAgentsView", () => {
     expect(screen.getByRole("button", { name: "Sleepy" }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByLabelText("Coding model") as HTMLInputElement).value).toBe("google/gemini-2.5-pro");
     expect((screen.getByLabelText("Conversation model") as HTMLInputElement).value).toBe("@cf/test/chat-model");
-    fireEvent.click(screen.getByRole("button", { name: "Wrench" }));
+    fireEvent.click(screen.getByRole("button", { name: "Blue beanie" }));
     failSave = true;
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText("Try again");
-    expect(screen.getByRole("button", { name: "Wrench" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Blue beanie" }).getAttribute("aria-pressed")).toBe("true");
     failSave = false;
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved?.config.look).toMatchObject({ eyes: "sleepy", acc: "wrench" }));
