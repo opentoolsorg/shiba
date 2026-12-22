@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type FocusEvent, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type FocusEvent, type RefObject } from "react";
 
 /**
  * Keeps keyboard focus on the page when the focused card or request row goes away. Focus moves to the
@@ -13,8 +13,9 @@ export function useKeepFocus(title: RefObject<HTMLElement | null>) {
     const action = spot.box.isConnected ? [...spot.box.querySelectorAll<HTMLElement>("a, button")].at(-1) : null;
     return action ?? (spot.heading?.isConnected ? spot.heading : title.current);
   }, [title]);
-  // Runs after every render, because any of them can remove the focused element.
-  useEffect(() => {
+  // Runs after every render, because any of them can remove the focused element. A layout effect moves
+  // focus in the same step as the removal, so no key press can land on an unfocused page.
+  useLayoutEffect(() => {
     if (last.current && !last.current.element.isConnected && document.activeElement === document.body) place()?.focus({ preventScroll: true });
   });
   return {
