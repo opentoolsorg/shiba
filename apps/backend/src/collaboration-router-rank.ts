@@ -4,6 +4,7 @@ import { getCustomAgentById, getCustomAgentBySlug, listCustomAgents } from "./cu
 import { ensureCoordinationSchema } from "./coordination-schema.js";
 import type { Env } from "./env.js";
 import { isHostedProviderAccessStopped } from "./hosted-provider-kill-switch.js";
+import { clientModelKeysOnly } from "./model-funding.js";
 import { filterEmployeesByAccess } from "./governance/employee-access.js";
 import { flag } from "./config/flags.js";
 
@@ -101,13 +102,17 @@ export async function loadRankedBots(
   }).sort((a, b) => b.score - a.score || a.actorId.localeCompare(b.actorId));
 }
 
-/** One grok-4.7 call at temperature 0. Off unless SHIBA_ROUTER_CLASSIFY=1. */
+/**
+ * One grok-4.7 call at temperature 0. Off unless SHIBA_ROUTER_CLASSIFY=1, and
+ * off when the deployment refuses to pay for model calls (kill switch or
+ * client-owned model keys only), because it uses the deployment gateway token.
+ */
 export async function classifyRoute(
   env: Env,
   message: string,
   ranked: RankedBot[],
 ): Promise<{ actorId: string; confidence: number; reason: string } | null> {
-  if (flag(env, "SHIBA_ROUTER_CLASSIFY") !== "1" || typeof env.AI?.gateway !== "function" || isHostedProviderAccessStopped(env)) return null;
+  if (flag(env, "SHIBA_ROUTER_CLASSIFY") !== "1" || typeof env.AI?.gateway !== "function" || isHostedProviderAccessStopped(env) || clientModelKeysOnly(env)) return null;
   const allowed = new Set(ranked.map((bot) => bot.actorId));
   try {
     const base = await env.AI.gateway(env.GATEWAY_ID || "default").getUrl("grok");
