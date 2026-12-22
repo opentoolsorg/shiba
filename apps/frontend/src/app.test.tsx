@@ -381,6 +381,14 @@ describe("app Work and Threads routing", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
   });
 
+  it("opens the roster at a clean address after a sign-in at the bare address", async () => {
+    localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
+    window.history.replaceState(null, "", "/app/?access=request");
+    render(<App signedInHere />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/custom-agents/");
+  });
+
   it("keeps the roster open when a landing thread resume finishes after navigation", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/");
@@ -4908,4 +4916,67 @@ describe("boot reads shared between loaders", () => {
       expect(probeReads()).toBe(2);
     }, 20_000);
   });
+});
+
+describe("view code that arrives late or never", () => {
+  /** An app whose `file` loads only when the returned `arrive` runs. */
+  const appWithLate = async (file: string) => {
+    let arrive!: () => void;
+    const code = new Promise<void>((resolve) => { arrive = resolve; });
+    vi.resetModules();
+    vi.doMock(file, async (importOriginal) => { await code; return importOriginal(); });
+    const { App: ColdApp } = await import("./app");
+    return { ColdApp, arrive };
+  };
+  beforeEach(() => localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true"));
+
+  it("opens the hire form when New employee is pressed before the roster code arrives", async () => {
+    window.history.replaceState(null, "", "/custom-agents/");
+    const { ColdApp, arrive } = await appWithLate("./components/CustomAgentsView");
+    try {
+      render(<ColdApp />);
+      fireEvent.click(await screen.findByRole("button", { name: "New employee" }));
+      arrive();
+      expect(await screen.findByLabelText("Name")).toBeTruthy();
+    } finally {
+      vi.doUnmock("./components/CustomAgentsView");
+    }
+  }, 20_000);
+
+  it("does not pull a person back to the conversation from the view they opened meanwhile", async () => {
+    window.history.replaceState(null, "", "/work/?tab=swarm");
+    const { ColdApp, arrive } = await appWithLate("./components/StepTimeline");
+    try {
+      render(<ColdApp />);
+      fireEvent.change(await screen.findByLabelText(/Linear link, Sentry link/), { target: { value: "Fix the login bug" } });
+      fireEvent.click(screen.getByRole("button", { name: "Use as task" }));
+      await act(async () => {
+        window.history.pushState(null, "", "/files/");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      const address = window.location.pathname;
+      await act(async () => {
+        arrive();
+        await import("./components/StepTimeline");
+      });
+      expect(window.location.pathname).toBe(address);
+      expect(address).not.toBe("/threads/");
+    } finally {
+      vi.doUnmock("./components/StepTimeline");
+    }
+  }, 20_000);
+
+  it("keeps the page when the code of the closed model dialog cannot load", async () => {
+    vi.resetModules();
+    vi.doMock("./components/ConnectModelDialog", () => { throw new Error("chunk failed"); });
+    try {
+      const { App: ColdApp } = await import("./app");
+      render(<ColdApp />);
+      expect(await screen.findByRole("group", { name: "Work views" })).toBeTruthy();
+      await act(async () => { await import("./components/ConnectModelDialog").catch(() => {}); });
+      expect(screen.getByRole("group", { name: "Work views" })).toBeTruthy();
+    } finally {
+      vi.doUnmock("./components/ConnectModelDialog");
+    }
+  }, 20_000);
 });

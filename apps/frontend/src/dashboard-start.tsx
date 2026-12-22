@@ -4,7 +4,7 @@ import { AuthScreen } from "./components/AuthScreen";
 import { SessionPending } from "./components/SessionPending";
 import { peekWhoamiBootstrap, takeWhoamiBootstrap } from "./whoami-bootstrap";
 
-type Phase = { name: "checking" } | { name: "signed-out" } | { name: "dashboard"; App: ComponentType<{ invitationToken?: string }> } | { name: "failed"; error: unknown };
+type Phase = { name: "checking" } | { name: "signed-out" } | { name: "dashboard"; App: ComponentType<{ invitationToken?: string; signedInHere?: boolean }> } | { name: "failed"; error: unknown };
 
 /** True when the early session check says that this browser must sign in here. */
 async function needsSignIn(): Promise<boolean> {
@@ -46,7 +46,7 @@ export function DashboardStart(): JSX.Element {
 
   // The error boundary shows its "Try again" page.
   if (phase.name === "failed") throw phase.error;
-  if (phase.name === "dashboard") return <phase.App invitationToken={invitationToken} />;
+  if (phase.name === "dashboard") return <phase.App invitationToken={invitationToken} signedInHere={signIns > 0} />;
   if (phase.name === "signed-out") {
     return <AuthScreen invitationToken={invitationToken} onSignedIn={() => {
       void takeWhoamiBootstrap();

@@ -691,7 +691,10 @@ const STARTER_TEMPLATES = [
   },
 ];
 
-export function App({ invitationToken: suppliedInvitation = "" }: { invitationToken?: string } = {}): React.JSX.Element {
+export function App({ invitationToken: suppliedInvitation = "", signedInHere = false }: { invitationToken?: string; signedInHere?: boolean } = {}): React.JSX.Element {
+  // A visitor who signs in at the bare address gets the roster, whether this
+  // component or DashboardStart showed the form.
+  const [landing] = useState(() => (isBareLanding() ? (signedInHere ? "roster" : "conversation") : null));
   const [invitationToken, setInvitationToken] = useState(() => suppliedInvitation || invitationFromHash());
   useEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has("invite")) {
@@ -703,7 +706,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
     }
   }, []);
   const [mainView, setMainView] = useState<MainView>(() => {
-    if (isBareLanding()) return "threads";
+    if (landing === "conversation") return "threads";
     const view = viewFromUrl();
     return view ?? DEFAULT_VIEW;
   });
@@ -796,7 +799,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // the bot and one Start action, and the previous bot's thread chrome, composer
   // and draft stay off screen.
   const [botPage, setBotPage] = useState<"chat" | "pending" | "empty" | "unavailable">(() =>
-    isBareLanding() ? "pending" : "chat",
+    landing === "conversation" ? "pending" : "chat",
   );
   /** Why this bot page has no conversation, when the reason is more specific than "no thread". */
   const [botPageMessage, setBotPageMessage] = useState<string | null>(null);
@@ -925,7 +928,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // True while the Chats surface is showing an employee's own page (bare `/`, the Employees rail,
   // opening one employee). The rail then stays on Employees; any other navigation hands it back
   // to the area of the view on screen, so Chats is current when Chats was chosen.
-  const [employeePageOpen, setEmployeePageOpen] = useState(isBareLanding);
+  const [employeePageOpen, setEmployeePageOpen] = useState(landing === "conversation");
   const openView = useCallback((view: AppNavView) => {
     if (view !== "threads") nonThreadNavigationSeq.current += 1;
     setEmployeePageOpen(false);
@@ -953,7 +956,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // The Employees area opens the default employee's conversation; the roster stays at its own view.
   const employeesLandingRef = useRef<() => void>(() => {});
   const employeesLandingPending = useRef<boolean | null>(null);
-  if (employeesLandingPending.current === null) employeesLandingPending.current = isBareLanding();
+  if (employeesLandingPending.current === null) employeesLandingPending.current = landing === "conversation";
   // The newest thread is only adopted if the thread list arrives within this window; after it the
   // empty conversation stays, so the page never jumps late.
   const [employeesLandingWaitOver, setEmployeesLandingWaitOver] = useState(false);
@@ -1362,7 +1365,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // The rail toggle and the keyboard shortcut collapse whichever sidebar the current view shows.
   const toggleActiveSidebar =
     mainView === "work" ? toggleWorkPanelCollapsed : toggleSessionsCollapsed;
-  const urlSynced = useRef(false);
+  const urlSynced = useRef(landing === "roster");
   const syncedView = useRef<MainView | null>(null);
   const historyTraversal = useRef(false);
   // Only a navigation the person asked for adds a history step. Restoring a
@@ -2144,6 +2147,9 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
   // "Connect a model" opens the provider list in a dialog, so the person stays
   // in the thread they were writing in.
   const [connectModelOpen, setConnectModelOpen] = useState(false);
+  // Mounted from the first opening, so a failed load of its code cannot break a page that never shows it.
+  const [connectModelMounted, setConnectModelMounted] = useState(false);
+  if (connectModelOpen && !connectModelMounted) setConnectModelMounted(true);
   const composerModelGate = useMemo(
     () => ({
       blocked: modelRouteMissing && !teamWorkspaceId,
@@ -4889,6 +4895,12 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
 
   const pickSuggestion = (prompt: string) => focusComposerDraft(setTask, prompt);
 
+  /** `withViews` for a step that leaves this view: dropped when the person went elsewhere while the code loaded. */
+  const withViewsFromHere = (views: readonly Preloadable[], step: () => void) =>
+    withViews(views, () => {
+      if (currentNavigation.current.view === mainView) step();
+    });
+
   // First-run flow (personal workspace, native sign-in). Each step comes from
   // the saved draft plus live readiness, so a reload resumes in place.
   const firstRunDraft = firstRunProgress?.draftTask ?? null;
@@ -5275,6 +5287,12 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
         onNewAgent={() => {
           // The page editor owns the address while it is open: it has to settle any
           // unsaved draft before the roster can show the hire form.
+          if (mainView === "custom-agents" && !CustomAgentsView.isLoaded()) {
+            // The roster cannot hear the request yet, so the form opens with its first render.
+            if (pageEditorId) employeeRoute.close("replace");
+            setHireAfterEdit(true);
+            return;
+          }
           if (!pageEditorId) openView("custom-agents");
           setNewAgentRequest((request) => request + 1);
         }}
@@ -7393,7 +7411,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
                 }}
                 onApplyIntake={(prompt) => {
                   setTask(prompt);
-                  withViews(THREAD_CODE, () => {
+                  withViewsFromHere(THREAD_CODE, () => {
                     setMainView("threads");
                     focusVisibleComposerSoon();
                   });
@@ -7882,7 +7900,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
             </div>
           ) : null}
 
-          {privateDataEnabled && !teamWorkspaceId ? (
+          {connectModelMounted && privateDataEnabled && !teamWorkspaceId ? (
             <ConnectModelDialog
               open={connectModelOpen}
               ready={!composerModelGate.blocked}
@@ -7972,7 +7990,7 @@ export function App({ invitationToken: suppliedInvitation = "" }: { invitationTo
               newTaskBlockedReason={taskCreationBlocker ?? undefined}
               onNewChannel={() => openView("threads")}
               onOpenBot={(bot, focusComposer) => {
-                withViews(focusComposer ? THREAD_CODE : [], () => {
+                withViewsFromHere(focusComposer ? THREAD_CODE : [], () => {
                   if (bot.roomId) setSharedRoomId(bot.roomId);
                   openView("threads");
                   if (focusComposer) focusVisibleComposerSoon();
