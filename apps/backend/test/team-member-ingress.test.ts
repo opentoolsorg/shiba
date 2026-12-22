@@ -1,3 +1,4 @@
+import { createWorkspaceNotification } from "../src/notifications/notifications-store.js";
 import { applyAllMigrations } from "./fixtures/all-migrations.js";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -309,6 +310,43 @@ describe("full Worker ingress for restricted native team members", () => {
     );
     expect(malformedJwt.status).toBe(403);
     expect(routing.getAgentByName).not.toHaveBeenCalled();
+  });
+
+  it.each([["room", `room_${"a".repeat(24)}`], ["channel", `chn_${"a".repeat(20)}`], ["direct message", `dm_${"a".repeat(20)}`]])(
+    "lets an invited member open the live connection of a %s with the query selector", async (_kind, roomId) => {
+      const f = fixture(),
+        m = await member(f);
+      const open = (workspaceId: string) => worker.fetch(
+        new Request(`${BASE}/api/collaboration/rooms/${roomId}/realtime?viewer=22222222-2222-4222-8222-222222222222&workspaceId=${workspaceId}`, {
+          headers: { origin: BASE, cookie: m.cookie, Upgrade: "websocket" },
+        }),
+        f.env,
+      );
+      // The member policy lets the socket through. The room's own membership check answers next.
+      const reached = await open(m.workspace.workspaceId);
+      expect(reached.status).toBe(404);
+      expect(await reached.json()).toEqual({ error: "Room not found." });
+      const foreign = await open(`ws_${"f".repeat(24)}`);
+      expect(await foreign.json()).toMatchObject({ code: "team_workspace_unavailable" });
+    });
+
+  it("lets an invited member read and close only their own notices", async () => {
+    const f = fixture(),
+      m = await member(f);
+    const { workspaceId } = m.workspace;
+    for (const userId of [MEMBER, OWNER]) await createWorkspaceNotification(f.env, {
+      tenantId: "self-hosted", workspaceId, userId, kind: "mention", title: `For ${userId}`, createdAt: 1, notificationId: `ntf_${userId}`,
+    });
+    const headers = { cookie: m.cookie, "X-Shiba-Workspace": workspaceId };
+    const call = (path: string, method = "GET", body?: unknown, extra = headers) =>
+      worker.fetch(request(`/api/workspace-notifications${path}`, method, body, extra), f.env);
+    const list = await call("");
+    expect(list.status).toBe(200);
+    expect((await list.json() as { notifications: Array<{ title: string }> }).notifications.map((item) => item.title)).toEqual([`For ${MEMBER}`]);
+    expect((await call(`/ntf_${MEMBER}/read`, "POST", {})).status).toBe(200);
+    expect((await call(`/ntf_${OWNER}/read`, "POST", {})).status).toBe(404);
+    expect((await call("/checkins/workspace", "PUT", { minutesSavedPerRun: 5 })).status).toBe(403);
+    expect((await call("", "GET", undefined, { cookie: m.cookie, "X-Shiba-Workspace": `ws_${"f".repeat(24)}` })).status).toBe(404);
   });
 
   it("lets an invited member load the read-only Library list", async () => {

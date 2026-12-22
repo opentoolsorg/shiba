@@ -590,6 +590,12 @@ it.each(["slack:T:C:123.456", "slack:T:other:123.456"])("binds signed Slack empl
   const matching = executionContextId === "slack:T:C:123.456";
   expect(sqlite.prepare("SELECT status FROM employee_tool_approvals WHERE approval_id = ?").get(pending.approvalId)).toMatchObject({ status: matching ? "approved" : "pending" });
   expect(deps.replaceCard).toHaveBeenCalledTimes(matching ? 1 : 0);
+  if (matching) {
+    // The click starts no run, so the receipt says what happens next instead.
+    const receipt = JSON.stringify(vi.mocked(deps.replaceCard!).mock.calls[0]?.[1]);
+    expect(receipt).toContain("nothing runs until the employee asks for it again");
+    expect(receipt).not.toContain("run starting");
+  }
   expect(deps.respond).toHaveBeenCalledTimes(matching ? 0 : 1);
 }, 15_000);
 

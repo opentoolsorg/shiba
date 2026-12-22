@@ -50,6 +50,10 @@ Slack channel sync is intentionally distinct from coworker/agent execution. Beca
   reply addresses; the matrix covers the shared postback caps for the
   adapter-based lanes and leaves Teams reply-address lifecycle to
   `test/teams.test.ts` and `test/teams-worker.integration.test.ts`.
+  The Teams adapter repeats a post or edit that Microsoft refuses with 429, up
+  to two times, and only when the wait is 8 seconds or less. One delivery
+  waits 16 seconds at most in total. It repeats no
+  other status, because those may already have posted.
 - Orchestrator-internal approval resolution is locked by
   `test/phase1-core-loop.integration.test.ts` and `test/pr-publish-approval.test.ts`;
   the matrix proves the lanes and shared plumbing never bypass it.
@@ -62,6 +66,18 @@ Advanced sync adds opt-in Slack/Teams direct-message mirroring and mutation mirr
 
 Locked by `apps/backend/test/collab-channels-dms.test.ts`, `apps/frontend/src/components/CollaborationView.channels.test.tsx` and `apps/frontend/src/components/collab/RoomRail.test.tsx`.
 
+## Unread counts
+
+`unreadCount` in `GET /api/collaboration/rooms?kind=...` counts messages after the member's read mark that the member did not write. An employee's message counts for everyone, the person who runs that employee included. Writing a message does not move a read mark.
+
+Locked by `apps/backend/test/read-cursors.test.ts`.
+
+## Managing room members
+
+A room owner adds and removes people and employees. When a room has no active owner left, a workspace owner or admin who is already in that room manages it. The rule applies to rooms and channels, private ones included, because that person can already read them. It never applies to a direct message. It gives no access to a room that the admin is not in, and it stops when an active owner exists. The writes repeat the rule, and `GET /api/collaboration/rooms/:roomId` returns the answer for the reader as `canManageMembers`. Slack thread links stay with the room owner.
+
+Locked by `apps/backend/test/collaboration-team-scope.test.ts`.
+
 ## Editing and deleting room messages
 
 An author can edit or delete their own plain-text room message with `PATCH` / `DELETE /api/collaboration/rooms/:roomId/messages/:messageId`. The route checks room membership, and the write itself repeats the author, active room membership, active workspace membership, message kind and mirrored-origin conditions, so a member removed mid-request cannot write. Another member gets 403 (`not-author`). An edit sets `edited_at` and bumps `version`; resending the same text changes nothing. A delete clears the body and attachment links, sets `deleted_at`, and keeps the row as a visible tombstone; repeating it succeeds and editing a tombstone returns 409.
@@ -69,6 +85,14 @@ An author can edit or delete their own plain-text room message with `PATCH` / `D
 A message mirrored in from Slack or Teams (a `sync_message_map` row with direction `inbound`, a legacy Slack source, or a synced id prefix) is refused with 403 `mirrored` and the dashboard says to change it in the source app. Messages authored here and mirrored out stay editable and queue the existing provider edit/delete operations. Provider-side deletes also set `deleted_at`, and provider edits never rewrite a tombstone. Edit stays on plain text. Delete stays with the author for anything they posted, including a message carrying attachments, so a person can always withdraw their own words and files; run results, handoffs and shared deliverables are refused for both, since removing them would change what a handoff or reviewer already relied on. An edit updates the search document, a bot's latest-activity preview and any mention notification snippet; a delete removes the first two and clears the third. Delivery records for mirrored-out messages, frozen handoff context and uploaded bytes are not rewritten by a delete. Migration 0092 also marks messages that earlier provider or author deletes had cleared in place as tombstones. Editing or deleting a message that a handoff froze as context stops that handoff from being dispatchable rather than carrying the old text forward. These routes add no execution, approval or sharing authority. Discord and Telegram do not mirror into rooms at this head; the guard is keyed to the provider-agnostic mapping so a future mirror is covered once it records an inbound mapping.
 
 Locked by `apps/backend/test/collaboration-message-edit-delete.test.ts` and `apps/frontend/src/components/CollaborationView.message-edit.test.tsx`.
+
+## Reactions and pins on room messages
+
+`POST` / `DELETE /api/collaboration/reactions` and `/api/collaboration/pins` name a `roomId` and a `messageId`. The caller must be an active member of that room. Adding a reaction or a pin needs a message that is in that room and is not deleted; any other id returns 404. An emoji is at most 100 characters.
+
+Both room reads return optional fields on each message: `reactions: [{ emoji, count, mine }]` and `pinned: true`. `mine` is about the reader, and no reader sees who else reacted. A message without them has neither field, and a tombstone shows none. One query reads them for the whole page, after the `room.read` check and before its recheck. A change sends the room the same content-free notice as an edit.
+
+Locked by `apps/backend/test/collab-reactions-pins-saved.test.ts` and `apps/backend/test/collaboration-room-realtime.test.ts`.
 
 ## Reading earlier room messages
 

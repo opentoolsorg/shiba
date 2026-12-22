@@ -13,6 +13,8 @@ export interface SlackOAuthRow {
 }
 export interface SlackOAuthDeps { fetch?: typeof fetch; verifyInstallation?: typeof verifySlackBotInstallation }
 interface BotCredential { accessToken: string; refreshToken?: string; expiresAt: number | null }
+/** Counted per Shiba workspace, so one company's Slack workspaces never stop another company from connecting. */
+const installationRoomSql = "(SELECT COUNT(*) FROM slack_installations WHERE workspace_id=?)<16";
 const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 /** Installation metadata stays on the fixed Slack origin, with no redirect or raw error propagation. */
 export async function verifySlackInstallationBot(token: string): Promise<{ teamId: string; userId: string; botId: string; scopes?: string[] }> {
@@ -63,8 +65,8 @@ export async function startSlackInstallation(env: SlackInstallationEnv, member: 
   await verifySession(); const native = membershipSql(member, true);
   const inserted = await env.AGENT_AUDIT.prepare(`INSERT INTO slack_installation_oauth(id,state_hash,workspace_id,owner_account_id,owner_member_json,request_id,input_hash,scopes_json,config_json,verifier_key_id,verifier_cipher,state,created_at,expires_at)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE ${native.sql} AND (SELECT COUNT(*) FROM slack_installation_oauth WHERE owner_account_id=? AND created_at>?)<3
-      AND (SELECT COUNT(*) FROM slack_installation_oauth WHERE state IN ('pending','exchanging'))<128 AND (SELECT COUNT(*) FROM slack_installations)<16`)
-    .bind(id, stateHash, member.workspaceId, member.accountId, JSON.stringify(member), input.requestId, inputHash, JSON.stringify([...input.scopes].sort()), JSON.stringify(config), sealed.keyId, sealed.cipher, now, now + 600_000, ...native.values, member.accountId, now - 600_000).run();
+      AND (SELECT COUNT(*) FROM slack_installation_oauth WHERE state IN ('pending','exchanging'))<128 AND ${installationRoomSql}`)
+    .bind(id, stateHash, member.workspaceId, member.accountId, JSON.stringify(member), input.requestId, inputHash, JSON.stringify([...input.scopes].sort()), JSON.stringify(config), sealed.keyId, sealed.cipher, now, now + 600_000, ...native.values, member.accountId, now - 600_000, member.workspaceId).run();
   if (inserted.meta.changes !== 1) throw new SlackInstallationError("slack_oauth_start_unavailable", 403);
   const url = new URL("https://slack.com/oauth/v2/authorize");
   url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: config.redirectUri, scope: [...input.scopes].sort().join(","), state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
@@ -117,7 +119,7 @@ export async function completeSlackInstallation(env: SlackInstallationEnv, membe
       AND NOT EXISTS(SELECT 1 FROM slack_installation_revocations WHERE app_id=? AND team_id=? AND received_at>=?)`;
     const statement = prior
       ? env.AGENT_AUDIT.prepare(`UPDATE slack_installations SET ${keys.map((key) => `${key}=?`).join(",")} WHERE id=? AND version=? AND ${guard}`).bind(...values, prior.id, prior.version, ...native.values, pending.id, config.appId, team.id, pending.created_at)
-      : env.AGENT_AUDIT.prepare(`INSERT INTO slack_installations(${keys.join(",")}) SELECT ${keys.map(() => "?").join(",")} WHERE ${guard} AND (SELECT COUNT(*) FROM slack_installations)<16`).bind(...values, ...native.values, pending.id, config.appId, team.id, pending.created_at);
+      : env.AGENT_AUDIT.prepare(`INSERT INTO slack_installations(${keys.join(",")}) SELECT ${keys.map(() => "?").join(",")} WHERE ${guard} AND ${installationRoomSql}`).bind(...values, ...native.values, pending.id, config.appId, team.id, pending.created_at, member.workspaceId);
     const changed = await env.AGENT_AUDIT.batch([statement, env.AGENT_AUDIT.prepare("UPDATE slack_installation_oauth SET state='completed',verifier_cipher='' WHERE id=? AND state='exchanging' AND changes()=1").bind(pending.id)]);
     if (changed[0]?.meta.changes !== 1) throw new SlackInstallationError("slack_oauth_sources_changed", 403);
     return row.id;

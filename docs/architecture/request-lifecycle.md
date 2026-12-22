@@ -64,7 +64,8 @@ mints the isolated team executor, queues the approval, and atomically
 retries/adopts the same handoff after an interrupted request. The room approval
 route remains the only decision lane and additionally requires the exact
 handoff/approval/run linkage on a goal still awaiting approval, so an orphaned
-or obsolete queued approval cannot dispatch work. Goal reads validate the
+or obsolete queued approval cannot dispatch work. An accepted decision tells the
+room to refresh, so every reader sees it at once. Goal reads validate the
 handoff, executor, approval, run, employee id, and pinned version before
 projecting state; detailed evidence is exposed only to current room readers.
 This is still a narrow vertical slice. Team repository execution and

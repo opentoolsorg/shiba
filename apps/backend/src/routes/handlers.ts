@@ -41,6 +41,7 @@ import { handleLinearWebhook } from "../linear/routes.js";
 import { handleLocalAdapter, isLocalRuntimePath } from "../local-routes.js";
 import { handleMeetingRequest } from "../meeting-routes.js";
 import { handleMemory } from "../memory-routes.js";
+import { handleAgentJobs } from "../jobs/jobs-routes.js";
 import { handleNotes } from "../notes/notes-routes.js";
 import { handleOAuth } from "../oauth-mcp.js";
 import { handleOnboardingProgress } from "../onboarding-progress.js";
@@ -665,6 +666,10 @@ export const handlers = {
   async hostedPageOpenResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;
     return (await import("../pages/hosted-pages-serve.js")).openHostedPage(request, env);
+  },
+  async jobsResponse(context: RequestContext): Promise<Response | null> {
+    const { request, env } = context;
+    return handleAgentJobs(request, env);
   },
   async notesResponse(context: RequestContext): Promise<Response | null> {
     const { request, env } = context;

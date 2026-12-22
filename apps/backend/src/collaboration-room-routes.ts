@@ -18,7 +18,10 @@ const VIEWER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 /** Wrap durable HTTP mutations with content-free, membership-checked invalidations. */
 export async function handleCollaborationWithRealtime(request: Request, env: Env): Promise<Response | null> {
   const approval = await handleCollaborationApproval(request, env);
-  if (approval) return approval;
+  if (approval) {
+    await announceRoomChange(request, env, approval);
+    return approval;
+  }
   const url = new URL(request.url);
   const live = url.pathname.match(/^\/api\/collaboration\/rooms\/([^/]+)\/realtime$/);
   if (live) {
@@ -63,7 +66,19 @@ export async function handleCollaborationWithRealtime(request: Request, env: Env
     ? await request.clone().json().catch(() => null) as { threadRootMessageId?: string } | null : null;
   const shared = await handleCollaborationShare(request, env);
   const response = shared ?? await handleCollaboration(request, env);
-  if (response?.ok && request.method !== "GET" && request.method !== "HEAD") {
+  if (response) await announceRoomChange(request, env, response, messageInput);
+  return response;
+}
+
+/** Tells a room's readers that an accepted write changed it. A read or a refused write says nothing. */
+async function announceRoomChange(
+  request: Request,
+  env: Env,
+  response: Response,
+  messageInput: { threadRootMessageId?: string } | null = null,
+): Promise<void> {
+  const url = new URL(request.url);
+  if (response.ok && request.method !== "GET" && request.method !== "HEAD") {
     const body = await response.clone().json().catch(() => null) as {
       room?: { roomId: string; title: string; visibility: string; kind?: string };
       channel?: { roomId: string; title: string; visibility: string; kind?: string };
@@ -73,7 +88,7 @@ export async function handleCollaborationWithRealtime(request: Request, env: Env
     } | null;
     const changedRoom = body?.room ?? body?.channel ?? body?.dm;
     let roomId = changedRoom?.roomId ?? url.pathname.match(/^\/api\/collaboration\/rooms\/([^/]+)(?:\/|$)/)?.[1];
-    if (!roomId && /^\/api\/collaboration\/handoffs\//.test(url.pathname)) {
+    if (!roomId && /^\/api\/collaboration\/(?:handoffs\/|(?:reactions|pins)$)/.test(url.pathname)) {
       roomId = body?.roomId ?? body?.handoff?.roomId;
     }
     if (roomId) {
@@ -107,5 +122,4 @@ export async function handleCollaborationWithRealtime(request: Request, env: Env
       }
     }
   }
-  return response;
 }

@@ -191,6 +191,14 @@ describe("native bot-workspace Slack installation",()=>{
     const f=await fixture(),row=await f.activate();identity.email=OTHER;const authorize=await f.begin(f.otherWorkspaceId);expect((await f.callback(authorize))?.status).toBe(409);
     expect(f.sqlite.prepare("SELECT id,owner_id,state FROM slack_installations").get()).toMatchObject({id:row.id,owner_id:OWNER,state:"active"});
   });
+  it("limits stored installations for each workspace, never across companies",async()=>{
+    const f=await fixture(),fill=(workspaceId:string,prefix:string)=>{for(let index=0;index<16;index++)f.sqlite.prepare(`INSERT INTO slack_installations(id,workspace_id,owner_id,owner_account_id,owner_member_json,app_id,team_id,bot_user_id,bot_id,installer_slack_user_id,scopes_json,generation,version,token_revision,state,digest,activation_expires_at,created_at)
+      VALUES(?,?,'x','x','{}','A123',?,'UB','B','UI','["chat:write"]',1,1,1,'revoked','x',1,1)`).run(`${prefix}${index}`,workspaceId,`${prefix.toUpperCase()}${index}`);};
+    fill(f.otherWorkspaceId,"other");
+    expect((await f.activate()).state).toBe("active");
+    fill(f.workspaceId,"own");
+    expect((await f.call("/begin",{requestId:crypto.randomUUID(),scopes:["chat:write"],consent:"install-bot-in-selected-slack-workspace"})).value.error).toBe("slack_oauth_start_unavailable");
+  });
   it("pins native account UUID and version, with no removal/readd revival",async()=>{
     const f=await fixture(),snapshot=await f.activate();f.sqlite.prepare("UPDATE team_workspace_memberships SET status='removed',version=version+1 WHERE user_id=?").run(OWNER);f.sqlite.prepare("UPDATE team_workspace_memberships SET status='active',version=version+1 WHERE user_id=?").run(OWNER);
     expect(await activeSlackInstallationForTeam(f.env,"A123","T123")).toBeNull();await expect(readSlackInstallationCredential(f.env,snapshot)).rejects.toThrow();

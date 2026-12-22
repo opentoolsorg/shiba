@@ -134,6 +134,7 @@ Phase boundaries preserve precedence: `capability` runs before identity verifica
 | memoryResponse | model | `*` | `^/api/memory/` | session |  |
 | filesResponse | model | `*` | `^/api/files` | session |  |
 | libraryResponse | model | `*` | `^/api/library(?:/.*)?$` | session |  |
+| jobsResponse | model | `*` | `^/api/jobs(?:/\|$)` | session | Private drafts from text the person supplies; a job never sends or posts. |
 | notesResponse | model | `*` | `^/api/notes` | session |  |
 | hostedPagesResponse | model | `*` | `^/api/pages(?:/.*)?$` | session |  |
 | knowledgeResponse | model | `*` | `^/api/knowledge/search$` | session |  |

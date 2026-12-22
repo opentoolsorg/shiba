@@ -72,9 +72,9 @@ export function slackAskForRepo(): string {
   return "which repo should i work in? drop the github link and i'll take it from there.";
 }
 
-/** Repo resolved but nothing to do: ask what the task is. */
+/** No words to work from: ask what the task is. */
 export function slackAskForTask(): string {
-  return "got the repo. what do you need done? a line or two is plenty.";
+  return "what do you need done? a line or two is plenty.";
 }
 
 /**
@@ -111,13 +111,18 @@ export interface SlackRunDone {
   workspaceLabel?: string;
 }
 
+/** Every chat lane posts this text, and Discord accepts only 2,000 characters with the links. */
+const SUMMARY_CHARS = 1500;
+
 /** Terminal success post: what changed and where to look. */
 export function slackRunCompleted(input: SlackRunDone): string {
   const target = input.workspaceLabel || (input.repoUrl ? shortRepoName(input.repoUrl) : "this workspace");
   const lines = [`done. here's what changed in ${target}:`];
   const summary = input.summary.trim();
   if (summary) {
-    lines.push(boundTail(summary, 1500));
+    // An answer starts with its result, so a long one keeps its start, not its end.
+    lines.push(summary.length <= SUMMARY_CHARS ? summary
+      : `${summary.slice(0, SUMMARY_CHARS).trimEnd()}…\nthis answer is longer than i can post here. the rest is in Shiba.`);
   }
   if (typeof input.changedFiles === "number") {
     lines.push(`${input.changedFiles} file${input.changedFiles === 1 ? "" : "s"} changed.`);

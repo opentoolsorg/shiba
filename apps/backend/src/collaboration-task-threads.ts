@@ -4,7 +4,7 @@ import {
   humanActorId,
   type CollaborationScope,
 } from "./collaboration-store.js";
-import { ensureCollabV2Migrated, finalizeMessageV2, nextMessageSeq } from "./collaboration-v2-store.js";
+import { ensureCollabV2Migrated, finalizeMessageV2 } from "./collaboration-v2-store.js";
 import type { Env } from "./env.js";
 import { randomHex } from "./mailbox-store.js";
 
@@ -45,10 +45,8 @@ async function stamp(
   kind: string,
   threadRoot: string | null,
 ): Promise<void> {
-  const seq = await nextMessageSeq(env, scope, roomId);
   await finalizeMessageV2(env, scope, messageId, {
     roomId,
-    messageSeq: seq,
     threadRootMessageId: threadRoot,
     messageKind: kind,
     alsoInChannel: kind === "result",

@@ -151,6 +151,45 @@ describe("handleTeamsMessages", () => {
     expect(native.attachments[0]?.content.body[0]?.text).toContain("Approval requested");
   });
 
+  it("applies a mapped channel to its threads and lets an exact thread entry win", async () => {
+    const thread = `${CONVERSATION};messageid=1700000000001`;
+    env.TEAMS_CHANNEL_REPOS = JSON.stringify({ [CONVERSATION]: REPO, [thread]: "https://github.com/acme/docs" });
+    const { deps, runBodies } = makeDeps();
+    const ask = (id: string, conversationId: string) => handleTeamsMessages(post(activity({
+      id, conversation: { id: conversationId, conversationType: "channel", tenantId: TENANT }, ...mention("tidy the readme"),
+    })), env, undefined, deps);
+    await ask("map-1", `${CONVERSATION};messageid=1700000000002`);
+    await ask("map-2", thread);
+    await ask("map-3", "19:other@thread.tacv2;messageid=1700000000002");
+    expect(runBodies.map((body) => body.repoUrl)).toEqual([REPO, "https://github.com/acme/docs"]);
+  });
+
+  it("keeps a mentioned colleague's name in the task and drops only the bot's", async () => {
+    const { deps, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity({
+      text: `<at>Shiba</at> ${REPO} ask <at>Priya Rao</at> to review the plan`,
+      entities: [
+        { type: "mention", text: "<at>Shiba</at>", mentioned: { id: "28:bot", name: "Shiba" } },
+        { type: "mention", text: "<at>Priya Rao</at>", mentioned: { id: "29:priya", name: "Priya Rao" } },
+      ],
+    })), env, undefined, deps);
+    expect(runBodies[0]?.task).toBe("ask Priya Rao to review the plan");
+  });
+
+  it("still runs a command that also mentions a colleague", async () => {
+    env.SHIBA_CHAT_COMMANDS = "1";
+    const { deps, posts, runBodies } = makeDeps();
+    await handleTeamsMessages(post(activity({
+      text: "<at>Shiba</at> !help <at>Priya Rao</at>",
+      entities: [
+        { type: "mention", text: "<at>Shiba</at>", mentioned: { id: "28:bot", name: "Shiba" } },
+        { type: "mention", text: "<at>Priya Rao</at>", mentioned: { id: "29:priya", name: "Priya Rao" } },
+      ],
+    })), env, undefined, deps);
+    expect(posts[0]?.text).toContain("Chat commands.");
+    expect(runBodies).toHaveLength(0);
+  });
+
   it("ignores channel chatter that does not address the bot", async () => {
     const { deps, posts, runBodies } = makeDeps();
     await handleTeamsMessages(post(activity({ text: `${REPO} fix it` })), env, undefined, deps);
@@ -454,6 +493,60 @@ describe("Teams file delivery", () => {
       spy.mockRestore();
     }
   });
+});
+
+describe("Teams rate limits", () => {
+  /** Answers the Connector with these responses in order, then accepts. */
+  function limitedFetch(responses: Response[]) {
+    const posts: string[] = [];
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://login.microsoftonline.com/")) return Response.json({ access_token: "token-fixture", expires_in: 3600 });
+      posts.push(String(init?.body));
+      return responses.shift() ?? Response.json({ id: "act-posted" });
+    }) as unknown as typeof globalThis.fetch;
+    return { posts, adapter: createTeamsAdapter({ ...credentials, fetch }) };
+  }
+  const limited = (retryAfter: string) => new Response("{}", { status: 429, headers: { "Retry-After": retryAfter } });
+
+  it("repeats a rate-limited post until Microsoft accepts it", async () => {
+    const { adapter, posts } = limitedFetch([limited("0"), limited("0")]);
+    expect((await adapter.post({ placeId: CONVERSATION, text: "hello" })).messageId).toBe("act-posted");
+    expect(posts).toHaveLength(3);
+    expect(new Set(posts).size).toBe(1);
+  });
+
+  it("gives up after two repeats, on a long wait, and on any other failure", async () => {
+    for (const [responses, status, tries] of [
+      [[limited("0"), limited("0"), limited("0")], 429, 3],
+      [[limited("60")], 429, 1],
+      [[new Response("{}", { status: 502 })], 502, 1],
+    ] as const) {
+      const { adapter, posts } = limitedFetch([...responses]);
+      await expect(adapter.post({ placeId: CONVERSATION, text: "hello" })).rejects.toThrow(`Teams post failed (${status}).`);
+      expect(posts).toHaveLength(tries);
+    }
+  });
+});
+
+it("shares one rate-limit wait between the calls of a delivery", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    let tries = 0;
+    const adapter = createTeamsAdapter({ ...credentials, fetch: vi.fn(async (url: string | URL | Request) => {
+      if (String(url).startsWith("https://login.microsoftonline.com/")) return Response.json({ access_token: "token-fixture", expires_in: 3600 });
+      tries += 1;
+      return new Response("{}", { status: 429, headers: { "Retry-After": "8" } });
+    }) as unknown as typeof globalThis.fetch });
+    const first = expect(adapter.post({ placeId: CONVERSATION, text: "card" })).rejects.toThrow("(429)");
+    await vi.advanceTimersByTimeAsync(16_000);
+    await first;
+    expect(tries).toBe(3);
+    // No wait is left, so the fallback message fails at once and the error can be recorded.
+    await expect(adapter.post({ placeId: CONVERSATION, text: "fallback" })).rejects.toThrow("(429)");
+    expect(tries).toBe(4);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe("Teams Graph history", () => {

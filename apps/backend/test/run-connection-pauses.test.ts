@@ -257,4 +257,32 @@ describe("connect links from chat", () => {
       expect((await handleConnectLinks(linkRequest(`/${linkId}/complete`), env))?.status).toBe(409);
     } finally { fetch.mockRestore(); }
   });
+
+  it.each([
+    ["unknown", "outcome_unknown", "unknown_outcome", "GitHub is connected. The paused request may have gone through. Check the app before you ask for it again."],
+    ["failed", undefined, "failed", "GitHub is connected. The paused request could not continue. Ask again here to start over."],
+  ])("does not report a resumed call as completed when its outcome is %s", async (resume, code, status, text) => {
+    const { env, employee } = await chatFixture();
+    integrations.ready = true;
+    const fetch = telegramFetch();
+    try {
+      const call = () => dispatchEmployeeToolForPrincipal(env, employee.id, principal(), "integrations.execute", ARGS, CHAT);
+      const { approvalId } = await (await call()).json() as { approvalId: string };
+      authState.dashboard = true;
+      expect((await handleEmployeeTools(new Request(`https://x/api/employee-tools/approvals/${approvalId}`, {
+        method: "POST", headers: { "content-type": "application/json", "CF-Access-Authenticated-User-Email": OWNER }, body: JSON.stringify({ employeeId: employee.id, approved: true }),
+      }), env))?.status).toBe(200);
+      // The account drops out after the approval, so the approved call pauses and then runs on resume.
+      integrations.ready = false;
+      fetch.mockClear();
+      const { token } = await pauseInChat(env, employee.id, fetch);
+      const { linkId } = await (await handleConnectLinks(linkRequest("/redeem", { token }), env))!.json() as { linkId: string };
+      integrations.ready = true;
+      integrations.executeTool.mockResolvedValueOnce({ ok: false, status: "failed", ...(code ? { code } : {}), error: "Provider error." } as never);
+      expect(await (await handleConnectLinks(linkRequest(`/${linkId}/complete`), env))?.json()).toMatchObject({ resume });
+      expect(sentMessages(fetch).at(-1)?.text).toBe(text);
+      expect((await (await call()).json() as { result: { _meta: unknown } }).result._meta).toMatchObject({ "com.shiba/invocation": { status, replayed: true } });
+      expect(integrations.executeTool).toHaveBeenCalledTimes(1);
+    } finally { fetch.mockRestore(); }
+  });
 });

@@ -9,7 +9,7 @@ vi.mock('agents/react',()=>({useAgent:()=>mocks.agent,useAgentToolEvents:()=>moc
 vi.mock('@cloudflare/ai-chat/react',()=>({useAgentChat:()=>mocks.chat}));
 vi.mock('./conversation-room-realtime',()=>({useConversationRoomRealtime:()=>({viewerId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',status:'offline',viewers:[],remoteStream:null,startStream:()=>'',finishStream:vi.fn()})}));
 vi.mock('@tanstack/react-router',()=>({useRouter:()=>mocks.router}));
-vi.mock('./state/workspace-events',()=>({useWorkspaceEvents:()=>false}));
+vi.mock('./state/workspace-events',async(importOriginal)=>({...await importOriginal<typeof import('./state/workspace-events')>(),useWorkspaceEvents:()=>false}));
 vi.mock('./socket-liveness',()=>({useSocketLiveness:vi.fn()}));
 vi.mock('./auth-client',()=>({authClient:{signOut:vi.fn()}}));
 vi.mock('./components/FirstRunWizard',()=>({FirstRunWizard:()=>null,ONBOARDING_STORAGE_KEY:'onboarding'}));

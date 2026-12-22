@@ -6,7 +6,9 @@ export function formatDesktopConnectionLabel(status: DesktopStatus): string {
     case "signed-out":
       return "Sign in to Shiba";
     case "disabled":
-      return "Local runs disabled on this Shiba";
+      return status.reason === "operator-only"
+        ? "Local runs need an operator account"
+        : "Local runs disabled on this Shiba";
     case "unpaired":
       return "Not connected";
     case "paired-elsewhere":

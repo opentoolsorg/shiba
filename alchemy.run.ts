@@ -352,6 +352,9 @@ export const Worker = Cloudflare.Worker("Worker", {
     BrowserSession: Cloudflare.DurableObject("BrowserSession", {
       className: "BrowserSession",
     }),
+    DataTable: Cloudflare.DurableObject("DataTable", {
+      className: "DataTable",
+    }),
 
     // Megaplan stores — wrangler keeps `__PENDING__` ids until the resources
     // are created; alchemy provisions them on first deploy.

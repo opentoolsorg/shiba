@@ -52,8 +52,10 @@ the original workspace, native UUID, pending intent ID and purpose. The intent
 also pins native membership revision, scopes, callback/client/app configuration,
 stable request UUID and a ten-minute deadline. A duplicate begin request cannot
 recover its state or mint a renewed OAuth launch. At most three starts per
-owner per ten minutes, 128 live pending exchanges and 16 stored installations
-are admitted. Expired pending verifiers are cleared without renewing consent.
+owner per ten minutes and 128 live pending exchanges are admitted. Each Shiba
+workspace can store 16 installations, revoked ones included. There is no limit
+on how many workspaces connect. Expired pending verifiers are cleared without
+renewing consent.
 
 Callback requires the original native owner session and exact current
 provenance before claiming state. A fixed Slack token endpoint exchanges the
@@ -156,3 +158,10 @@ managed report tokens and post-authentication generation changes. Migration
 `0018` includes canonical native-workspace prerequisites and is idempotent on a
 fresh database. Live acceptance still requires approved operator configuration,
 verified logging privacy and an authorized non-production Slack installation.
+
+## Channel sync: deletions
+
+A Slack `message_deleted` event names its message in `deleted_ts`. Shiba clears
+the room copy. Slack does not promise event order, and a failed event is tried
+again later. A deletion that arrives first is kept, so the late message is not
+added to the room.

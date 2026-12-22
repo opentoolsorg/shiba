@@ -9,6 +9,8 @@ export interface RoomApprovalReviewProps {
   handoffId: string;
   actorId: string | null;
   onDecided?: (result: "approved" | "rejected") => void;
+  /** The approval was decided here or is no longer open, so the room's own status is out of date. */
+  onSettled?: () => void;
 }
 interface RoomApprovalCard {
   approval: Omit<PendingApproval, "envSealed">;
@@ -37,6 +39,7 @@ function ScopedRoomApproval({
   handoffId,
   actorId,
   onDecided,
+  onSettled,
   isCurrent,
 }: RoomApprovalReviewProps & { isCurrent: () => boolean }): JSX.Element {
   const [card, setCard] = useState<RoomApprovalCard | null>(null);
@@ -49,9 +52,16 @@ function ScopedRoomApproval({
   const controller = useRef(new AbortController());
   const epoch = useRef(0);
   const pending = useRef(false);
+  const settled = useRef(false);
   const cardRef = useRef<RoomApprovalCard | null>(null);
   const active = () => alive.current && isCurrent() && !controller.current.signal.aborted;
   const path = `/api/collaboration/rooms/${encodeURIComponent(roomId)}/handoffs/${encodeURIComponent(handoffId)}/approval`;
+  const settle = () => {
+    if (settled.current) return;
+    settled.current = true;
+    onSettled?.();
+  };
+  const closed = (cause: unknown) => cause instanceof TeamWorkspaceRequestError && cause.status === 409;
   const clear = () => {
     cardRef.current = null;
     setCard(null);
@@ -122,12 +132,14 @@ function ScopedRoomApproval({
       )
         setReviewed(false);
       cardRef.current = next;
+      settled.current = false;
       setCard(next);
       setError(null);
     } catch (cause) {
       if (active() && generation === epoch.current) {
         clear();
         setError(cause instanceof Error ? cause.message : "Approval unavailable.");
+        if (closed(cause)) settle();
       }
     } finally {
       if (active() && generation === epoch.current) setLoading(false);
@@ -203,6 +215,7 @@ function ScopedRoomApproval({
         clear();
         setOutcome(next.result);
         onDecided?.(next.result);
+        settle();
       } catch (cause) {
         if (active()) {
           clear();
@@ -211,6 +224,7 @@ function ScopedRoomApproval({
               ? cause.message
               : "The decision outcome is unconfirmed. Refresh room status before retrying; no decision will be sent automatically.",
           );
+          if (closed(cause)) settle();
         }
       } finally {
         if (active()) {

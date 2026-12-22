@@ -6,6 +6,7 @@
 export * from "./acp-providers.js";
 export * from "./agent-definition-import.js";
 export * from "./agent-host.js";
+export * from "./agent-jobs.js";
 export * from "./agent-package-import.js";
 export * from "./agent-templates.js";
 export * from "./antigravity.js";
@@ -103,6 +104,7 @@ export * from "./marketing-claims.js";
 export * from "./thread-messages.js";
 export * from "./team-workspaces.js";
 export * from "./workspace-behaviour.js";
+export * from "./workspace-app-requests.js";
 export * from "./workspace-integrations.js";
 export * from "./note-chat.js";
 export * from "./notification-channels.js";

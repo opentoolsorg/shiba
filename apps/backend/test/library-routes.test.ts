@@ -217,7 +217,7 @@ describe("library deleted rows, agent roster, and workflows", () => {
     expect(body.incompleteSources).toContain("agents");
   });
 
-  it("lists every routine as a workflow, including ones with no items", async () => {
+  const workflowFixture = (orgId: string) => {
     const { env } = fixture();
     const routine = (id: string, name: string) => ({ id, name, prompt: name, triggers: [{ kind: "schedule", cron: "0 9 * * *" }], enabled: true });
     env.WorkOrchestrator = {} as never;
@@ -226,18 +226,44 @@ describe("library deleted rows, agent roster, and workflows", () => {
       get: () => ({ fetch: async () => Response.json({ automations: [routine("auto-b", "Weekly digest"), routine("auto-a", "Daily sweep")] }) }),
     } as never;
     internal.fetch.mockImplementation(async (_name: string, req: Request) => {
-      if (new URL(req.url).pathname !== "/internal/operational-state") return Response.json({}, { status: 404 });
+      const path = new URL(req.url).pathname;
+      if (path === "/internal/web-sessions") return Response.json({ sessions: [] });
+      if (path !== "/internal/operational-state") return Response.json({}, { status: 404 });
       return Response.json({ runs: [
-        { ...artifactRun(), orgId: "team:ws", routineRun: { automationId: "auto-b", test: false } },
-        { ...artifactRun(), orgId: "team:ws", runId: "run-unknown", routineRun: { automationId: "auto-gone", test: false } },
+        { ...artifactRun(), orgId, routineRun: { automationId: "auto-b", test: false } },
+        { ...artifactRun(), orgId, runId: "run-unknown", routineRun: { automationId: "auto-gone", test: false } },
       ], processes: [] });
     });
+    return env;
+  };
+  const everyRoutine = [
+    { id: "auto-a", name: "Daily sweep", count: 0 },
+    { id: "auto-b", name: "Weekly digest", count: 2 },
+    { id: "auto-gone", name: "Workflow auto-gone", count: 2 },
+  ];
+
+  it("lists every routine as a workflow, including ones with no items", async () => {
+    const env = workflowFixture("self-hosted");
+    const body = await (await handleLibrary(request("alice", "personal"), env))!.json() as Body;
+    expect(body.workflows).toEqual(everyRoutine);
+  });
+
+  it("groups a team's own artifacts without names from the shared routine list", async () => {
+    const env = workflowFixture("team:ws");
     const body = await (await handleLibrary(request(), env))!.json() as Body;
     expect(body.workflows).toEqual([
-      { id: "auto-a", name: "Daily sweep", count: 0 },
-      { id: "auto-b", name: "Weekly digest", count: 2 },
+      { id: "auto-b", name: "Workflow auto-b", count: 2 },
       { id: "auto-gone", name: "Workflow auto-gone", count: 2 },
     ]);
+    expect(body.items).toHaveLength(4);
+    expect(JSON.stringify(body)).not.toMatch(/Weekly digest|Daily sweep/);
+  });
+
+  it("names a team's routines when each workspace has its own automations object", async () => {
+    const env = workflowFixture("team:ws");
+    env.SHIBA_SCOPED_DO = "1";
+    const body = await (await handleLibrary(request(), env))!.json() as Body;
+    expect(body.workflows).toEqual(everyRoutine);
   });
 });
 

@@ -516,7 +516,7 @@ async function reconcileReactions(env: Db, context: SlackDmIngestionContext, mes
 function normalizedMessage(message: SlackDmMessage) {
   const subtype = message.subtype ?? "";
   if (subtype === "message_deleted" || typeof message.deleted_ts === "string") {
-    return { deleted: true, ts: str(message.previous_message?.ts) ?? str(message.ts), user: str(message.user), text: "", threadTs: null as string | null, editedBy: null as string | null, files: [] as SlackFileMetadata[], reactions: [] as unknown, displayName: null as string | null, bot: false };
+    return { deleted: true, ts: str(message.deleted_ts) ?? str(message.previous_message?.ts) ?? str(message.ts), user: str(message.user), text: "", threadTs: null as string | null, editedBy: null as string | null, files: [] as SlackFileMetadata[], reactions: [] as unknown, displayName: null as string | null, bot: false };
   }
   const source = subtype === "message_changed" && message.message ? message.message : message;
   const edited = typeof source.edited === "object" && source.edited !== null ? source.edited as { user?: unknown } : null;

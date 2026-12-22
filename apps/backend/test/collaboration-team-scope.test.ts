@@ -307,6 +307,41 @@ describe("explicit team collaboration scope", () => {
     ).toBe("cancelled");
   });
 
+  it("lets a workspace admin in the room manage it once no active room owner is left, but never a direct message", async () => {
+    const f = await fixture();
+    const [admin, roomOwner, plain, newcomer] = ["owner@example.test", "member@example.test", "plain@example.test", "new@example.test"];
+    for (const [email, role] of [[plain, "member"], [newcomer, "member"], ["elsewhere@example.test", "admin"]] as const) {
+      const invitation = await createTeamWorkspaceInvitation(f.env, f.workspace.workspaceId, admin, { email, role });
+      await acceptTeamWorkspaceInvitation(f.env, email, invitation.token);
+    }
+    const as = (userId: string, path: string, method = "GET", input?: unknown) => {
+      state.userId = userId;
+      return f.send(path, method, input);
+    };
+    state.userId = roomOwner;
+    const roomId = await f.createRoom("Handed over");
+    for (const userId of [admin, plain]) expect((await as(roomOwner, `/rooms/${roomId}/members`, "POST", { userId }))?.status).toBe(201);
+    const { dm } = await body(await as(roomOwner, "/dms", "POST", { userId: admin }));
+    const canManage = async (userId: string) => (await body(await as(userId, `/rooms/${roomId}`))).canManageMembers;
+
+    expect(await canManage(roomOwner)).toBe(true);
+    expect(await canManage(admin)).toBe(false);
+    expect((await as(admin, `/rooms/${roomId}/members`, "POST", { userId: newcomer }))?.status).toBe(403);
+    await changeTeamWorkspaceMember(f.env, f.workspace.workspaceId, admin, roomOwner, { remove: true, expectedVersion: 1 });
+
+    expect(await canManage(plain)).toBe(false);
+    expect((await as(plain, `/rooms/${roomId}/members`, "POST", { userId: newcomer }))?.status).toBe(403);
+    expect((await as("elsewhere@example.test", `/rooms/${roomId}/members`, "POST", { userId: newcomer }))?.status).toBe(404);
+    expect((await as(admin, `/rooms/${dm.roomId}/members`, "POST", { userId: newcomer }))?.status).toBe(403);
+    expect(await canManage(admin)).toBe(true);
+    expect((await as(admin, `/rooms/${roomId}/members`, "POST", { userId: newcomer }))?.status).toBe(201);
+    expect((await as(newcomer, `/rooms/${roomId}`))?.status).toBe(200);
+    state.userId = admin;
+    await addEmployee(f, roomId);
+    expect((await as(admin, `/rooms/${roomId}/members/${encodeURIComponent(`human:${plain}`)}`, "DELETE"))?.status).toBe(200);
+    expect((await as(plain, `/rooms/${roomId}`))?.status).toBe(404);
+  });
+
   it("fails closed inside store statements even if a stale room grant survives an interrupted revocation", async () => {
     const f = await fixture();
     const roomId = await f.createRoom();

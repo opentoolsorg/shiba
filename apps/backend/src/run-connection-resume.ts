@@ -18,6 +18,7 @@ export type RunConnectionResumeOutcome =
   | { status: "pending_connection"; pauseId: string; resourceId: string }
   | { status: "awaiting_approval"; pauseId: string; approvalId?: string }
   | { status: "completed"; pauseId: string; replayed: boolean }
+  | { status: "unknown"; pauseId: string }
   | { status: "not_pending"; pauseId: string; pauseStatus: "answered" | "cancelled" }
   | { status: "failed"; pauseId: string; code: string };
 
@@ -68,6 +69,10 @@ export async function resumeRunConnectionPause(env: Env, input: {
     const approvalId = typeof body.approvalId === "string" ? body.approvalId : undefined;
     return { status: "awaiting_approval", pauseId: block.id, ...(approvalId ? { approvalId } : {}) };
   }
+  // A refused or unconfirmed action must not read as completed.
+  const result = body.result as { isError?: boolean; _meta?: Record<string, { status?: string } | undefined> } | undefined;
+  if (result?._meta?.["com.shiba/invocation"]?.status === "unknown_outcome") return { status: "unknown", pauseId: block.id };
+  if (result?.isError) return { status: "failed", pauseId: block.id, code: "app_action_failed" };
   return { status: "completed", pauseId: block.id, replayed: Boolean(body.replayed) };
 }
 

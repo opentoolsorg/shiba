@@ -10,13 +10,14 @@ const ACTOR = "ana@example.com";
 
 type Call = { url: string; method: string; headers: Headers; body: unknown };
 
-function mockServer(options: { whoami?: number; workspaces?: unknown[] } = {}) {
+function mockServer(options: { whoami?: number; actor?: string; workspaces?: unknown[] } = {}) {
   const calls: Call[] = [];
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     calls.push({ url, method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body });
-    if (url === "/api/whoami") return options.whoami === 401 ? json({ code: "better_auth" }, 401) : json({ agent: ACTOR });
+    if (url === "/api/whoami") return options.whoami === 401 ? json({ code: "better_auth" }, 401)
+      : options.whoami ? json({ error: "unavailable" }, options.whoami) : json({ agent: options.actor ?? ACTOR });
     if (url === "/api/workspaces") {
       return json({
         workspaces: options.workspaces ?? [
@@ -189,6 +190,71 @@ describe("QuickPanel", () => {
     mockBridge();
     render(<QuickPanel />);
     expect(await screen.findByText("Sign in to Shiba")).toBeTruthy();
+  });
+
+  it("lets a person who signed in from the main window use the panel when it opens again", async () => {
+    const server = { whoami: 401 as number | undefined };
+    mockServer(server);
+    mockBridge();
+    render(<QuickPanel />);
+    expect(await screen.findByText("Sign in to Shiba")).toBeTruthy();
+    server.whoami = undefined;
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await ready();
+  });
+
+  it("drops the draft and attachment when another person signs in on the same computer", async () => {
+    const server: { actor: string; workspaces?: unknown[] } = { actor: ACTOR };
+    mockServer(server);
+    const { emit } = mockBridge();
+    render(<QuickPanel />);
+    await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Ana's private draft" } });
+    emit({ kind: "attach", screenshot });
+    server.actor = "eve@example.com";
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await screen.findByRole("option", { name: "Not mine" });
+    await ready();
+    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByText(screenshot.name)).toBeNull();
+    expect(screen.queryByRole("option", { name: "Alpha team" })).toBeNull();
+  });
+
+  it("sends nothing while it still checks who is signed in", async () => {
+    const calls = mockServer();
+    mockBridge();
+    render(<QuickPanel />);
+    await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Ana's private draft" } });
+    let answer: (response: Response) => void = () => {};
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+    const form = send().form;
+    if (!form) throw new Error("no form");
+    fireEvent.submit(form);
+    await act(async () => {});
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+    await act(async () => { answer(new Response(JSON.stringify({ agent: ACTOR }), { status: 200 })); });
+    await waitFor(() => expect(send().disabled).toBe(false));
+  });
+
+  it("keeps the same person's draft when the panel opens again, even if the account check fails", async () => {
+    const server: { whoami?: number } = {};
+    const calls = mockServer(server);
+    mockBridge();
+    render(<QuickPanel />);
+    await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Half a thought" } });
+    for (const status of [undefined, 503]) {
+      server.whoami = status;
+      const checks = () => calls.filter((call) => call.url === "/api/whoami").length;
+      const before = checks();
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      await waitFor(() => expect(checks()).toBe(before + 1));
+      await act(async () => {});
+      expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Half a thought");
+    }
   });
 
   it("hides on Escape", async () => {

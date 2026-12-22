@@ -28,6 +28,7 @@ import {
   slackEventToAutomation,
   type FireAutomationDeps,
   type QueueAutomationRunInput,
+  webhookPayloads,
 } from "./automation-runner.js";
 import { isGitHubPublishConfigured } from "./github-auth.js";
 import {
@@ -119,7 +120,8 @@ interface WebhookQueueIntent extends Omit<QueueAutomationRunInput, "task"> {
 }
 
 class QueueFailure extends Error {
-  constructor(message: string, readonly retryable: boolean) { super(message); }
+  /** `notQueued` marks a failure that a caller may retry but that saved no approval. */
+  constructor(message: string, readonly retryable: boolean, readonly notQueued = false) { super(message); }
 }
 
 /** Read the authenticated webhook without allocating an unbounded request body. */
@@ -185,6 +187,8 @@ async function queueOnOrchestrator(
   if (!queued.ok) throw new QueueFailure(
     `Queue failed (${queued.status}).`,
     queued.status === 408 || queued.status === 429 || queued.status >= 500,
+    // The orchestrator checks its queue limit before it saves an approval.
+    queued.status === 429,
   );
   const body = (await queued.json().catch(() => ({}))) as { approvalId?: string; deduped?: boolean };
   if (typeof body.approvalId !== "string" || !body.approvalId) {
@@ -286,8 +290,10 @@ export class Automations {
               else if (approvalStatus === "approved") outcome = "approved";
               else if (occurrence.outcome === "approval-pending" && nowMs - occurrence.updatedAt > APPROVAL_TTL_MS) {
                 // A successful authoritative read no longer lists this known
-                // approval, and its queue-time TTL has elapsed. Unknown queue
-                // outcomes remain blocked until their receipt is recovered.
+                // approval, and its queue-time TTL has elapsed. An unknown queue
+                // outcome has no approval id to check here. It blocks later
+                // occurrences for UNKNOWN_QUEUE_BLOCK_MS. After that time, an
+                // approval that we did not see has expired.
                 outcome = "expired";
               }
             }
@@ -579,7 +585,7 @@ export class Automations {
               const { prompt, ...fields } = intent;
               const queued = await deps.queueRun({
                 ...fields,
-                task: `${prompt}\n\n---\nWebhook payloads (${batch.bodies.length}):\n${batch.bodies.join("\n---\n")}`,
+                task: `${prompt}${webhookPayloads(automationId, batch.bodies)}`,
               });
               const committedBatch = await this.ctx.storage.transaction(async (transaction) => {
                 const current = await transaction.get<WebhookBatch>(key);

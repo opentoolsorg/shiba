@@ -108,6 +108,29 @@ export function teamMemberSql(scope: Pick<CollaborationScope, "workspaceId">, al
       AND team_member.user_id=${alias}.user_id AND team_member.status='active')`;
 }
 
+/**
+ * A room owner manages the room. When no active owner is left, a workspace owner or admin who is
+ * already in the room does. Never in a direct message: a third person would see a private exchange.
+ */
+function roomManagerSql(scope: Pick<CollaborationScope, "workspaceId">, alias: string): string {
+  if (!isTeamWorkspaceId(scope.workspaceId)) return `${alias}.role='owner'`;
+  return `(${alias}.role='owner' OR (${alias}.actor_kind='human'
+    AND EXISTS (SELECT 1 FROM team_workspace_memberships admin WHERE admin.tenant_id=${alias}.tenant_id AND admin.workspace_id=${alias}.workspace_id
+      AND admin.user_id=${alias}.user_id AND admin.status='active' AND admin.role IN ('owner','admin'))
+    AND EXISTS (SELECT 1 FROM collaboration_rooms managed WHERE managed.tenant_id=${alias}.tenant_id AND managed.workspace_id=${alias}.workspace_id
+      AND managed.room_id=${alias}.room_id AND managed.kind<>'dm')
+    AND NOT EXISTS (SELECT 1 FROM collaboration_memberships holder WHERE holder.tenant_id=${alias}.tenant_id AND holder.workspace_id=${alias}.workspace_id
+      AND holder.room_id=${alias}.room_id AND holder.role='owner' AND holder.status='active' AND ${teamMemberSql(scope, "holder")})))`;
+}
+
+export async function canManageCollaborationRoom(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, roomId: string): Promise<boolean> {
+  await ensureCollaborationSchema(env);
+  await ensureCollaborationScopeSchema(env, scope);
+  return Boolean(await env.AGENT_AUDIT.prepare(
+    `SELECT 1 FROM collaboration_memberships m WHERE m.tenant_id=? AND m.workspace_id=? AND m.room_id=? AND m.user_id=? AND m.status='active' AND ${teamMemberSql(scope, "m")} AND ${roomManagerSql(scope, "m")}`,
+  ).bind(scope.tenantId, scope.workspaceId, roomId, scope.userId).first());
+}
+
 export async function isCollaborationWorkspaceMember(env: Pick<Env, "AGENT_AUDIT">, scope: CollaborationScope, userId = scope.userId): Promise<boolean> {
   if (scope.workspaceId === COLLAB_WORKSPACE_ID) return true;
   if (!isTeamWorkspaceId(scope.workspaceId)) return false;
@@ -742,7 +765,7 @@ export async function addCollaborationMember(
   const caps = input.kind === "human" ? ALL_HUMAN_CAPABILITIES : AGENT_CAPABILITIES;
   const role = input.kind === "human" ? "member" : "agent";
   const result = await env.AGENT_AUDIT.prepare(
-    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at) SELECT ?,?,?,?,?,?,?,?,'active',?,?,? WHERE EXISTS (SELECT 1 FROM collaboration_memberships owner WHERE owner.tenant_id=? AND owner.workspace_id=? AND owner.room_id=? AND owner.user_id=? AND owner.role='owner' AND owner.status='active' AND ${teamMemberSql(scope, 'owner')}) AND EXISTS (SELECT 1 FROM collaboration_rooms r WHERE r.tenant_id=? AND r.workspace_id=? AND r.room_id=?)
+    `INSERT INTO collaboration_memberships (tenant_id,workspace_id,room_id,user_id,display_name,actor_id,actor_kind,role,status,capabilities_json,profile_version,created_at) SELECT ?,?,?,?,?,?,?,?,'active',?,?,? WHERE EXISTS (SELECT 1 FROM collaboration_memberships manager WHERE manager.tenant_id=? AND manager.workspace_id=? AND manager.room_id=? AND manager.user_id=? AND ${roomManagerSql(scope, 'manager')} AND manager.status='active' AND ${teamMemberSql(scope, 'manager')}) AND EXISTS (SELECT 1 FROM collaboration_rooms r WHERE r.tenant_id=? AND r.workspace_id=? AND r.room_id=?)
       ${isTeamWorkspaceId(scope.workspaceId) ? "AND EXISTS (SELECT 1 FROM team_workspace_memberships target WHERE target.tenant_id=? AND target.workspace_id=? AND target.user_id=? AND target.status='active')" : ""}
       AND NOT EXISTS (SELECT 1 FROM collaboration_slack_room_links l
         WHERE l.tenant_id=? AND l.workspace_id=? AND l.room_id=?
@@ -852,7 +875,7 @@ export async function removeCollaborationMember(
   await ensureCollaborationScopeSchema(env, scope);
   const results = await env.AGENT_AUDIT.batch([
     env.AGENT_AUDIT.prepare(
-      `UPDATE collaboration_memberships SET status='removed',removed_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id=? AND role<>'owner' AND status='active' AND EXISTS (SELECT 1 FROM collaboration_memberships owner WHERE owner.tenant_id=? AND owner.workspace_id=? AND owner.room_id=? AND owner.user_id=? AND owner.role='owner' AND owner.status='active' AND ${teamMemberSql(scope, 'owner')}) RETURNING actor_id`,
+      `UPDATE collaboration_memberships SET status='removed',removed_at=? WHERE tenant_id=? AND workspace_id=? AND room_id=? AND actor_id=? AND role<>'owner' AND status='active' AND EXISTS (SELECT 1 FROM collaboration_memberships manager WHERE manager.tenant_id=? AND manager.workspace_id=? AND manager.room_id=? AND manager.user_id=? AND ${roomManagerSql(scope, 'manager')} AND manager.status='active' AND ${teamMemberSql(scope, 'manager')}) RETURNING actor_id`,
     ).bind(
       removedAt,
       scope.tenantId,

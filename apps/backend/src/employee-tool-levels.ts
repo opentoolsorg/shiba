@@ -11,6 +11,8 @@ export type EmployeeToolLevel = "ask" | "auto" | "off";
 export const EMPLOYEE_TOOL_LEVELS: readonly EmployeeToolLevel[] = ["ask", "auto", "off"];
 
 const ASK_OR_OFF_ONLY = new Set(["queue_run", "integrations.execute", "send_email"]);
+/** Reads that send data out in their arguments, such as a page address. They ask until a person sets Auto. */
+const ASK_BY_DEFAULT_READS = new Set(["browser_open"]);
 
 export const EMPLOYEE_DELEGATION_TOOL = "delegate_agent";
 export const EMPLOYEE_DELEGATION_CAPABILITY_ID = `mcp:shiba:${EMPLOYEE_DELEGATION_TOOL}`;
@@ -27,13 +29,13 @@ export function allowedEmployeeToolLevels(toolName: string): EmployeeToolLevel[]
   return ASK_OR_OFF_ONLY.has(toolName) ? ["ask", "off"] : ["ask", "auto", "off"];
 }
 
-export function defaultEmployeeToolLevel(risk: "read" | "external_write"): "ask" | "auto" {
-  return risk === "read" ? "auto" : "ask";
+export function defaultEmployeeToolLevel(toolName: string, risk: "read" | "external_write"): "ask" | "auto" {
+  return risk === "read" && !ASK_BY_DEFAULT_READS.has(toolName) ? "auto" : "ask";
 }
 
 /** A stored level that is no longer allowed for its tool falls back to Ask, never to Auto. */
 export function effectiveEmployeeToolLevel(toolName: string, risk: "read" | "external_write", stored: string | undefined): EmployeeToolLevel {
-  if (stored === undefined) return defaultEmployeeToolLevel(risk);
+  if (stored === undefined) return defaultEmployeeToolLevel(toolName, risk);
   if (!isEmployeeToolLevel(stored) || !allowedEmployeeToolLevels(toolName).includes(stored)) return "ask";
   return stored;
 }

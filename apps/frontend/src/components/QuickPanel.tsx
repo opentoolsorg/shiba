@@ -37,24 +37,58 @@ async function panelRequest<T>(path: string, workspaceId: string, init: RequestI
   return body;
 }
 
-function useIdentity(): Identity {
-  const [identity, setIdentity] = useState<Identity>({ state: "loading" });
+/**
+ * The shell keeps this page loaded while the panel is hidden, and the person
+ * signs in and out in the main window. So the account is read again each time
+ * the panel comes back. `session` changes when a signed-in account goes away,
+ * so nothing it typed or attached passes to the next account. `checking` holds
+ * back a send until the account behind the page is known again.
+ */
+function useIdentity(): { identity: Identity; session: number; checking: boolean } {
+  const [current, setCurrent] = useState<{ identity: Identity; session: number }>({ identity: { state: "loading" }, session: 0 });
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/whoami", { redirect: "manual", cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (response.type === "opaqueredirect" || response.status === 401) return setIdentity({ state: "signed-out" });
-        const body = (await response.json().catch(() => null)) as { agent?: unknown } | null;
-        if (!response.ok || typeof body?.agent !== "string") return setIdentity({ state: "error" });
-        const actor = body.agent.trim().toLowerCase();
-        setIdentity({ state: "signed-in", actorId: EMAIL.test(actor) ? actor : null });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setIdentity({ state: "error" });
-      });
-    return () => controller.abort();
+    let controller = new AbortController();
+    const settle = (next: Identity) => setCurrent((previous) => {
+      const before = previous.identity;
+      if (before.state !== "signed-in") return { ...previous, identity: next };
+      // A failed check does not prove that the account changed.
+      if (next.state === "error" || (next.state === "signed-in" && next.actorId === before.actorId)) return previous;
+      return { identity: next, session: previous.session + 1 };
+    });
+    const check = () => {
+      controller.abort();
+      const request = new AbortController();
+      controller = request;
+      setChecking(true);
+      const finish = (next: Identity) => {
+        if (request.signal.aborted) return;
+        settle(next);
+        setChecking(false);
+      };
+      void fetch("/api/whoami", { redirect: "manual", cache: "no-store", signal: request.signal })
+        .then(async (response) => {
+          if (response.type === "opaqueredirect" || response.status === 401) return finish({ state: "signed-out" });
+          const body = (await response.json().catch(() => null)) as { agent?: unknown } | null;
+          if (!response.ok || typeof body?.agent !== "string") return finish({ state: "error" });
+          const actor = body.agent.trim().toLowerCase();
+          finish({ state: "signed-in", actorId: EMAIL.test(actor) ? actor : null });
+        })
+        .catch(() => finish({ state: "error" }));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
-  return identity;
+  return { ...current, checking };
 }
 
 function rememberedRoom(workspaceId: string): string {
@@ -86,7 +120,11 @@ function initialWorkspace(workspaces: readonly TeamWorkspaceSummary[], selected:
  * the person started.
  */
 export function QuickPanel(): JSX.Element {
-  const identity = useIdentity();
+  const { identity, session, checking } = useIdentity();
+  return <PanelForAccount key={session} identity={identity} checking={checking} />;
+}
+
+function PanelForAccount({ identity, checking }: { identity: Identity; checking: boolean }): JSX.Element {
   const actorId = identity.state === "signed-in" ? identity.actorId : null;
   const directory = useTeamWorkspaceDirectory({ actorId, enabled: Boolean(actorId) });
   const [workspaceId, setWorkspaceId] = useState("");
@@ -186,7 +224,7 @@ export function QuickPanel(): JSX.Element {
   }, [rooms]);
 
   const room = rooms?.find((item) => item.roomId === roomId);
-  const canSend = Boolean(room && text.trim() && !sending);
+  const canSend = Boolean(room && text.trim() && !sending && !checking);
 
   const send = (event: FormEvent) => {
     event.preventDefault();

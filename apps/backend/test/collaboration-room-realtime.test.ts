@@ -366,6 +366,25 @@ describe("authenticated shared-room realtime", () => {
     expect(sockets).toHaveLength(64);
   });
 
+  it("shows people to each other when they open the room at the same moment", async () => {
+    const { room, sockets } = await fixture();
+    vi.stubGlobal("WebSocketPair", class { 0 = new Socket(); 1 = new Socket(); });
+    const people = [scope.userId, "teammate@example.test"];
+    await Promise.all(people.map(async (actor) => {
+      try {
+        await room.fetch(new Request("https://internal/internal/collaboration-room", { headers: { Upgrade: "websocket", "x-shiba-room-tenant": identity.tenantId, "x-shiba-room-workspace": identity.workspaceId, "x-shiba-room-session": identity.roomId, "x-shiba-room-actor": actor, "x-shiba-room-viewer": crypto.randomUUID() } }));
+      } catch (error) {
+        // Node's Response rejects the 101 status that Workers use for an upgrade.
+        if (!(error instanceof RangeError)) throw error;
+      }
+    }));
+    expect(sockets).toHaveLength(2);
+    for (const socket of sockets) {
+      const latest = socket.events.filter((event) => event.type === "collaboration:presence").at(-1);
+      expect((latest?.viewers as Array<{ label: string }>).map((viewer) => viewer.label).sort()).toEqual([...people].sort());
+    }
+  });
+
   it("shares authenticated presence and rejects message, execution, approval and server-frame forgery", async () => {
     const { room, addSocket, db } = await fixture();
     const owner = await addSocket("owner@example.test");
@@ -473,6 +492,37 @@ describe("authenticated shared-room realtime", () => {
     for (const client of clients.slice(0, 2)) expect(client.events[1]).toMatchObject({ kind: "message.created", payload: { message: { body: "Instant message" } } });
     expect(performance.now() - sentAt).toBeLessThan(1000);
     expect(clients[2]!.events).toEqual([]);
+  });
+
+  it("tells the room when a reaction or a pin changes, and stays quiet when the change is refused", async () => {
+    const { env, room, addSocket } = await fixture();
+    const teammate = await addSocket("teammate@example.test");
+    env.ConversationRoom = { getByName: () => room } as unknown as Env["ConversationRoom"];
+    const published: Array<Record<string, unknown>> = [];
+    env.WorkspaceEvents = { getByName: () => ({ fetch: async (request: Request) => {
+      published.push(await request.json() as Record<string, unknown>);
+      return Response.json({ ok: true });
+    } }) } as unknown as Env["WorkspaceEvents"];
+    const send = async (path: string, method: string, body: unknown) => (await handleCollaborationWithRealtime(new Request(`https://worker.test/api/collaboration${path}`, {
+      method, headers: { Origin: "https://worker.test", "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }), env))!;
+    const posted = await (await send(`/rooms/${identity.roomId}/messages`, "POST", { body: "Ship it?" })).json() as { message: { messageId: string } };
+    const target = { roomId: identity.roomId, messageId: posted.message.messageId };
+    for (const [path, method, body, status] of [
+      ["/reactions", "POST", { ...target, emoji: "👍" }, 201],
+      ["/reactions", "DELETE", { ...target, emoji: "👍" }, 200],
+      ["/pins", "POST", target, 201],
+      ["/pins", "DELETE", target, 200],
+    ] as const) {
+      published.length = 0; teammate.events = [];
+      expect((await send(path, method, body)).status).toBe(status);
+      expect(teammate.events).toContainEqual({ type: "collaboration:refresh", roomId: identity.roomId });
+      expect(published).toEqual([expect.objectContaining({ kind: "collaboration.change", entityId: identity.roomId, audience: { roomId: identity.roomId } })]);
+    }
+    published.length = 0; teammate.events = [];
+    expect((await send("/reactions", "POST", { ...target, messageId: "msg_unknown", emoji: "👍" })).status).toBe(404);
+    expect(teammate.events).toEqual([]);
+    expect(published).toEqual([]);
   });
 
   it("publishes a room-list patch after create without requiring the room socket binding", async () => {

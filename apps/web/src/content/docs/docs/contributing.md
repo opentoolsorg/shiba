@@ -58,7 +58,7 @@ Follow these rules:
 - Review generated code before you send it.
 - Checks do not run by themselves on a new pull request. A maintainer adds a label to start them.
 
-Shiba uses the AGPL-3.0-only license. When you send a pull request, you agree that your work has the same license.
+Shiba uses the AGPL-3.0-only license, and the same code is offered under a paid [commercial license](/licensing/). When you send a pull request, you agree to the terms under **License** in [`CONTRIBUTING.md`](https://github.com/opentoolsorg/shiba/blob/main/CONTRIBUTING.md). You keep the copyright in your work.
 
 ## Change a pinned tool
 

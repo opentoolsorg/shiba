@@ -12,6 +12,7 @@ it("shows DM unread badges and the active room's online count", () => {
     onTab={vi.fn()} onCreate={vi.fn()} onTitle={vi.fn()} onVisibility={vi.fn()} onOpenSaved={vi.fn()} onSelectRoom={vi.fn()} />);
   expect(screen.getByRole("radio", { name: "DMs (3)" })).toBeTruthy();
   expect(within(screen.getByRole("button", { name: /Asha/ })).getByText("3")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /3 unread/ })).toBeTruthy();
   expect(screen.getByLabelText("2 online")).toBeTruthy();
   expect(within(screen.getByRole("button", { name: /Ben/ })).queryByLabelText("2 online")).toBeNull();
 });

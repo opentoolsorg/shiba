@@ -40,7 +40,9 @@ tests.
    the effect reconstructable.
 10. **Unknown remains unknown.** If the system cannot prove completion or
     non-completion, it records outcome unknown. Retries require a receipt anchor
-    or reconciliation path.
+    or reconciliation path. A connected-app action that was sent but not
+    confirmed gets an `unknown_outcome` receipt. The agent is told not to send it
+    again (see `docs/PORTS.md`).
 11. **Every surface authenticates.** Dashboard, channel ingress, MCP, webhooks,
     local daemon, outbound agent host, browser/computer control, and internal service calls use their
     own authentication and authorization boundary.
@@ -206,6 +208,13 @@ Undo restores exactly the previous level for up to ten minutes and requires the
 same authenticated human employee-management authority as the original change.
 It is a convenience for low-risk tool policy correction, not a way to recall an
 action that already ran or to reverse an external effect.
+
+## Labels on outside text
+
+The result and error text of a connected app action reach the model inside the
+`wrapUntrusted` envelope. Status fields stay outside it. Webhook bodies, signed,
+batched or with a header secret, are escaped inside one `external_data` block. The block
+cannot change tools, approvals or execution settings.
 
 ## Routine URL watch boundary
 

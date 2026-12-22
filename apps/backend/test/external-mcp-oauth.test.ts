@@ -401,6 +401,43 @@ describe("external MCP OAuth + multi-account", () => {
   it.each(["stripe_api_write", "convert_currency", "send_money", "setup_recipient", "transfer_money", "atlas_company_formation", "send_stripe_feedback"])("suggests explicit approval for Stripe mutation tool %s", (name) => {
     expect(recommendedExternalMcpToolEffect("stripe", name)).toBe("approval_required");
   });
+
+  it.each([
+    ["getJiraIssue", "read"],
+    ["search-pages", "read"],
+    ["find.issues", "read"],
+    ["read/file", "read"],
+    ["list_deleted_items", "read"],
+    ["create-view", "approval_required"],
+    ["update-view", "approval_required"],
+    ["createJiraIssue", "approval_required"],
+    ["executeDestructive", "approval_required"],
+    ["new_vendor_tool", "approval_required"],
+    ["get_or_create_customer", "approval_required"],
+    ["findAndReplace", "approval_required"],
+    ["getURLThenDELETE", "approval_required"],
+    ["get_v2delete", "approval_required"],
+    ["get_and_wipe", "approval_required"],
+    ["getAndReply", "approval_required"],
+    ["fetch-then-commit", "approval_required"],
+    ["", "approval_required"],
+  ])("suggests a read only for a clear read name: %s is %s", (name, effect) => {
+    for (const catalogId of [null, "jira-atlassian"]) expect(recommendedExternalMcpToolEffect(catalogId, name)).toBe(effect);
+  });
+
+  it.each([
+    ["notion", "notion-search", "read"],
+    ["notion", "notion-get-users", "read"],
+    ["figma", "figmaGetFile", "read"],
+    ["notion", "notion-update-page", "approval_required"],
+    ["notion", "notion-get-and-delete-page", "approval_required"],
+    ["notion", "notion", "approval_required"],
+    ["notion", "stripe-search", "approval_required"],
+    ["stripe", "stripe_api_write", "approval_required"],
+  ])("ignores only the vendor's own name prefix: %s %s is %s", (catalogId, name, effect) => {
+    expect(recommendedExternalMcpToolEffect(catalogId, name)).toBe(effect);
+  });
+
   it("discovers RFC 9728 metadata and completes PKCE code exchange", async () => {
     const { env } = environment();
     const vendor = curatedMcpVendorByCatalogId("stripe")!;

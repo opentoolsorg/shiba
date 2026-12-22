@@ -7,12 +7,11 @@ import { isImeComposing } from "../ime";
 import { formatBytes } from "../ui-helpers";
 import { ComposerModelNotice, useComposerModelGate } from "./ComposerModelGate";
 import type { MenuController } from "@ui-sdk/react/menu";
+import { composerBoxClass, composerIconButtonClass, composerSendButtonClass } from "./ui/button-classes";
 import { Menu, MenuCheckboxItem, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./ui/Menu";
 
 const CREATE_CHOICES = ["image", "video", "report", "page", "spreadsheet", "slides", "document", "chart"] as const;
 export type ChatCreateChoice = typeof CREATE_CHOICES[number];
-
-const ICON_BUTTON = "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-(--muted-foreground-1) transition-colors hover:bg-(--secondary) hover:text-(--fg) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring) touch:size-11";
 
 /** A follow-up the person typed while a response was still streaming. */
 export interface ChatQueueItem {
@@ -163,7 +162,7 @@ export function ChatMessageComposer({
             onSubmit(event, { computerRunId });
           } else onSubmit(event);
         }}
-        className="w-full @container rounded-[24px] border border-(--input-border) bg-(--input) shadow-composer flex flex-col gap-1 px-2.5 pt-2 pb-2 relative group transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklch,var(--ring)_60%,var(--input-border))] focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--ring)_14%,transparent),0_8px_24px_-12px_color-mix(in_oklch,var(--fg)_18%,transparent)]"
+        className={`${composerBoxClass} @container flex flex-col gap-1 px-2.5 pt-2 pb-2 relative group`}
       >
         {queue && queue.items.length > 0 ? (
           <div role="group" aria-label="Queued messages" data-testid="chat-queue" className="flex flex-col gap-0.5 border-b border-(--line) pb-2">
@@ -250,7 +249,7 @@ export function ChatMessageComposer({
               disabled={!hasToolsMenu}
               aria-label="Add to message"
               title={hasToolsMenu ? "Add to message" : "Attachments are not available in Chat yet"}
-              className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
+              className={`${composerIconButtonClass} disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <Plus aria-hidden="true" className="size-4" />
             </MenuTrigger>
@@ -308,7 +307,7 @@ export function ChatMessageComposer({
             </MenuContent>
           </Menu>
           {mentionMenu ? (
-            <MenuTrigger controller={mentionMenu} aria-label="Mention" className={ICON_BUTTON}>
+            <MenuTrigger controller={mentionMenu} aria-label="Mention" className={composerIconButtonClass}>
               <AtSign aria-hidden="true" className="size-4" />
             </MenuTrigger>
           ) : null}
@@ -317,7 +316,7 @@ export function ChatMessageComposer({
             aria-label={voice.recording ? "Stop voice input" : "Voice input"}
             disabled={busy || streaming || voice.busy}
             onClick={voice.toggle}
-            className={`${ICON_BUTTON} disabled:opacity-50`}
+            className={`${composerIconButtonClass} disabled:opacity-50`}
           >
             <Mic aria-hidden="true" className={`size-4 ${voice.recording ? "text-(--destructive)" : ""}`} />
           </button>
@@ -385,7 +384,7 @@ export function ChatMessageComposer({
               disabled={modelBlocked || attachmentsUploading || value.trim() === "" || (streaming ? !queue : busy)}
               aria-describedby={modelBlocked ? modelReasonId : undefined}
               title={streaming && queue && !modelBlocked ? "Queue this message to send when the response finishes" : undefined}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-(--primary) text-(--primary-text) transition hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ring)"
+              className={composerSendButtonClass}
               aria-label={streaming && queue ? "Queue message" : "Send message"}
             >
               <ArrowUp className="size-4" strokeWidth={2.5} aria-hidden="true" />

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runInputHash, type PendingApproval } from "@shiba/shared";
 import { handleCollaborationApproval } from "../src/collaboration-approval-routes.js";
+import { collaborationRoomName } from "../src/collaboration-room-access.js";
+import { handleCollaborationWithRealtime } from "../src/collaboration-room-routes.js";
 import { bindCollaborationContextApproval, freezeCollaborationContext } from "../src/collaboration-context.js";
 import { createCollaborationMemory, revokeCollaborationMemory } from "../src/collaboration-memory.js";
 import { addCollaborationMember, cancelRejectedCollaborationHandoff, createCollaborationRoom, createRootCollaborationHandoff, humanActorId,
@@ -71,7 +73,7 @@ async function fixture(handoffId = HANDOFF) {
     customAgentId: profile.id, customAgentVersion: 1, collaborationHandoffId: handoffId, orgId,
     expectedDeliverables: ["report.md"], envNames: ["REPORT_MODE"], envDigest: "d".repeat(64), envSealed: "fixture-encrypted-never-public" };
   const hash = () => runInputHash({ ...state.approval!, baseBranch: state.approval!.baseBranch ?? "main", publishPullRequest: state.approval!.publishPullRequest ?? false });
-  const send = (method = "GET", body?: unknown, user = OWNER, headers: Record<string, string> = {}) => handleCollaborationApproval(new Request(`https://dashboard.test/api/collaboration/rooms/${ROOM}/handoffs/${handoffId}/approval`, {
+  const send = (method = "GET", body?: unknown, user = OWNER, headers: Record<string, string> = {}, handle = handleCollaborationApproval) => handle(new Request(`https://dashboard.test/api/collaboration/rooms/${ROOM}/handoffs/${handoffId}/approval`, {
     method, headers: { Cookie: "fixture-human", "X-Fixture-User": user, "X-Shiba-Workspace": workspace.workspaceId, origin: "https://dashboard.test", "Content-Type": "application/json", ...headers },
     ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
   }), env);
@@ -180,6 +182,29 @@ describe("requester-only collaboration run approval", () => {
     expect((await f.send("POST", { expectedInputHash, reviewed: true, approved }))?.status).toBe(approved ? 409 : 404);
     expect(state.decisions).toBe(1);
     expect(f.sqlite.prepare("SELECT status FROM collaboration_handoffs WHERE handoff_id=?").get(HANDOFF)).toMatchObject({ status: approved ? "active" : "cancelled" });
+  });
+  it.each([true, false])("tells the room after a decision (approved: %s), never after a read or a refused decision", async (approved) => {
+    const f = await fixture();
+    const identity = { tenantId: "self-hosted", workspaceId: f.workspace.workspaceId, roomId: ROOM };
+    const decided: Array<string | undefined> = [];
+    const getByName = vi.fn(() => ({ notifyCollaborationChange: async () => { decided.push(state.approval?.status); } }));
+    f.env.ConversationRoom = { getByName } as unknown as Env["ConversationRoom"];
+    const published: Array<Record<string, unknown>> = [];
+    f.env.WorkspaceEvents = { getByName: () => ({ fetch: async (request: Request) => {
+      published.push(await request.json() as Record<string, unknown>);
+      return Response.json({ ok: true });
+    } }) } as unknown as Env["WorkspaceEvents"];
+    const send = (method: string, body?: unknown) => f.send(method, body, OWNER, {}, handleCollaborationWithRealtime);
+
+    expect((await send("GET"))?.status).toBe(200);
+    expect((await send("POST", { expectedInputHash: "0".repeat(64), reviewed: true, approved }))?.status).toBe(409);
+    expect(decided).toEqual([]);
+    expect(published).toEqual([]);
+
+    expect((await send("POST", { expectedInputHash: f.hash(), reviewed: true, approved }))?.status).toBe(200);
+    expect(getByName).toHaveBeenCalledWith(collaborationRoomName(identity));
+    expect(decided).toEqual([approved ? "approved" : "rejected"]);
+    expect(published).toEqual([expect.objectContaining({ kind: "collaboration.change", entityId: ROOM, audience: { roomId: ROOM }, payload: {} })]);
   });
   it("closes only the rejected child handoff, never its parent or siblings", async () => {
     const f = await fixture();

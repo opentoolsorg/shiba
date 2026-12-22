@@ -70,7 +70,7 @@ export function normalizeTranscriptText(input: string): string {
     .trim();
 }
 
-function extractJsonObject(text: string): string {
+export function extractJsonObject(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced?.[1] ?? text).trim();
   const first = candidate.indexOf("{");

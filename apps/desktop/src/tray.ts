@@ -32,6 +32,7 @@ const DISCONNECTABLE: DesktopDaemonState[] = ["starting", "idle", "busy", "offli
 const RETRYABLE: DesktopDaemonState[] = ["conflict", "crashed"];
 
 export function statusLabel(s: DesktopStatus): string {
+  if (s.reason === "operator-only") return "Local runs need an operator account";
   return LABELS[s.state];
 }
 
