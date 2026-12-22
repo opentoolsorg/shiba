@@ -139,7 +139,7 @@ authz on top. Dynamic-import handlers marked †.
 
 | Handler (file) | Paths | Route-local authz |
 |---|---|---|
-| `enforceTeamMemberApiPolicy` (`team-member-auth.ts`) | policy gate, not a route | Denies restricted better-auth "invited" members per-path allowlists; no-op for unauthenticated |
+| `enforceTeamMemberApiPolicy` (`team-member-auth.ts`) | policy gate, not a route | Denies restricted better-auth "invited" members per-path allowlists; no-op for unauthenticated. `refuseRestrictedEmployeeRun` in the same file refuses their runs (`POST /api/collaboration/rooms/{id}/handoffs` to an employee, `POST /api/employee-goals/{id}/execute`) with 403 `deployment_operator_required` before any write |
 | `handleRunOutputArchives` (`run-output-archive-routes.ts`) | `/api/run-output-archives*` | better-auth **bootstrap** session only; 403 otherwise; rejects `authorization`/`X-Shiba-Workspace` headers |
 | `handleSlackInstallations` (`slack-installations-routes.ts`) | `/api/slack/installations*` (non-callback) | native workspace **owner** via `resolveOrgForApiRequest` + membership; CSRF/origin checks |
 | `handleSlackCoworker`† (`slack-coworker-routes.ts`) | `/api/slack/coworker*` | member `verify()` + workspace binding |

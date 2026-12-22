@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CollaborationView } from "./CollaborationView";
 import { personalFixture, PERSONAL_WORKSPACE } from "../personal-execution-fixtures";
 import { teamModelFixture, TEAM_MODEL_ROOM } from "../team-model-fixtures";
+import { INVITED_RUN_NOTICE } from "../run-access";
 
 beforeEach(() => vi.stubGlobal("WebSocket", undefined));
 
@@ -1347,6 +1348,37 @@ describe("CollaborationView embedded team conversation", () => {
     expect(
       fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "POST"),
     ).toBe(false);
+  });
+
+  it("tells an invited person what they can do, and lets them assign a task to a person only", async () => {
+    const peer = { ...roomDetail.members[0]!, actorId: "human:peer@example.test", userId: "peer@example.test", displayName: "Peer", role: "member" };
+    const agent = { ...peer, actorId: "agent:reviewer", displayName: "Reviewer", actorKind: "agent" };
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.endsWith("/handoffs") && init?.method === "POST") {
+        bodies.push(JSON.parse(String(init.body)));
+        return jsonResponse({ handoff: {} }, 201);
+      }
+      if (path === "/api/collaboration/rooms") return jsonResponse({ rooms: [roomDetail.room] });
+      if (path === "/api/collaboration/rooms/room-1") return jsonResponse({ ...roomDetail, members: [...roomDetail.members, peer, agent] });
+      return jsonResponse({ agents: [], computers: [] });
+    }));
+    render(<CollaborationView workspaceId="ws_team" canStartRuns={false} />);
+    await screen.findByRole("log", { name: "Conversation messages" });
+    expect(screen.queryByText("Request employee work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Assign a task" }));
+    const work = screen.getByRole("tabpanel", { name: "Work" });
+    expect(within(work).getByRole("note").textContent).toContain(INVITED_RUN_NOTICE);
+    expect(within(work).queryByLabelText("Employee execution target")).toBeNull();
+    const recipient = within(work).getByLabelText("Handoff recipient");
+    expect(within(recipient).getByRole("option", { name: /Peer/ })).toBeTruthy();
+    expect(within(recipient).queryByRole("option", { name: /Reviewer/ })).toBeNull();
+    fireEvent.change(recipient, { target: { value: peer.actorId } });
+    fireEvent.change(within(work).getByLabelText("Task ID"), { target: { value: "brief" } });
+    fireEvent.change(within(work).getByLabelText("Task instructions"), { target: { value: "Check the brief." } });
+    fireEvent.click(within(work).getByRole("button", { name: "Assign task" }));
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ recipientActorId: peer.actorId, task: "Check the brief." })]));
   });
 
   it("mounts only authorized available run activity on explicit execution selection and clears it on room denial", async () => {

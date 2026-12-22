@@ -58,6 +58,7 @@ import { DeliverablePreview } from "./DeliverablePreview";
 import type { PersonalExecutionGrant } from "../personal-execution-client";
 import { memberIdentityLabel } from "../team-workspaces-client";
 import { employeeRole } from "../employee-templates";
+import { INVITED_RUN_NOTICE } from "../run-access";
 
 interface Room {
   roomId: string;
@@ -428,6 +429,8 @@ export interface CollaborationViewProps {
   renderApproval?: (handoff: CollaborationExecutionHandoff, refreshRoom: () => void) => ReactNode;
   /** Set by a host that can switch to or create a team workspace; shown instead of rooms when none is selected. */
   teamWorkspaceAction?: { label: string; onSelect: () => void };
+  /** False for a person who joined by invitation: the server refuses their runs, also for a workspace admin. */
+  canStartRuns?: boolean;
 }
 
 type DetailTab = "members" | "context" | "work" | "coordination" | "slack" | "execution";
@@ -880,6 +883,7 @@ function ScopedCollaborationView({
   onTaskDraftConsumed,
   renderExecution,
   renderApproval,
+  canStartRuns = true,
 }: CollaborationViewProps): JSX.Element {
   const api = useCallback(
     <T,>(path: string, init?: RequestInit) =>
@@ -1811,7 +1815,9 @@ function ScopedCollaborationView({
     setDraftReplacement(null);
     onTaskDraftConsumed?.(incomingTaskDraft.id);
   };
-  const recipients = members.filter((member) => member.actorId !== effectiveActorId);
+  /** Without a run of their own, a person can only assign a task to another person. */
+  const canAskEmployee = canStartRuns || personalExecutionMode;
+  const recipients = members.filter((member) => member.actorId !== effectiveActorId && (canAskEmployee || member.actorKind === "human"));
   // Mirrors the request body sent below: grantedCapabilities is never set, so the
   // backend applies this default — a parent can only be continued when its own
   // grants cover it and both its lineage and shared root budget allow another handoff.
@@ -2486,6 +2492,7 @@ function ScopedCollaborationView({
                   cursorsShown={showCursors}
                   onShowRooms={() => setShowRooms(true)}
                   onShowPeople={() => openDetails("members")}
+                  workLabel={canStartRuns ? undefined : "Assign a task"}
                   onRequestWork={() => openDetails("work")}
                   onOpenNotes={() => openDetails("context")}
                   onOpenSlack={() => openDetails("slack")}
@@ -2589,7 +2596,7 @@ function ScopedCollaborationView({
                             handoffStatus={item.messageKind === "handoff" ? handoffCardStatus(item, detail) : undefined}
                             routerCandidates={routerCandidates}
                             reviewLabel={handoff?.status === "active" ? (handoff.senderUserId === currentUserId ? "Review request" : "View request") : undefined}
-                            canReassign={item.messageKind === "handoff" && detail.messages.some((message) => message.messageId === item.threadRootId && Boolean(message.body.trim()))}
+                            canReassign={canStartRuns && item.messageKind === "handoff" && detail.messages.some((message) => message.messageId === item.threadRootId && Boolean(message.body.trim()))}
                             canEdit={canEditMessage(item)}
                             canDelete={canDeleteMessage(item)}
                             slackLinks={activeSlackLinks}
@@ -3086,14 +3093,19 @@ function ScopedCollaborationView({
                     <TabsPanel value="work" id="collaboration-panel-work" keepMounted className="p-3">
                       <h3 className="mb-1 text-xs font-semibold">Handoffs</h3>
                       <p className="mb-3 text-[12px] text-(--muted-foreground-2)">{handoffSelectionSummary(selectedMessageIds.length, selectedMemoryIds.length)}</p>
+                      {!canStartRuns && <div role="note" className="mb-3 space-y-2 rounded-md border border-(--border-1) p-3 text-xs">
+                        <p>Assign a task to a person here. To ask an employee, mention it in the chat. It answers there with the company&apos;s AI key.</p>
+                        <p className="text-(--muted-foreground-2)">{INVITED_RUN_NOTICE}</p>
+                      </div>}
                       {workspaceId && <div className="mb-3">
                         <label className="block text-xs">Account for this room task<select
                           aria-label="Account for this room task" value={personalExecutionMode ? "personal" : "deployment"}
                           onChange={(event) => {
                             setPersonalExecutionMode(event.target.value === "personal"); setPersonalGrant(null); personalGrantIntent.current = ""; setHandoffRequestId("");
                             if (event.target.value === "personal") { setWorkDestination("repository"); setParentHandoffId(""); }
+                            if (!canStartRuns) setRecipientActorId("");
                           }} className="mt-1 min-h-11 w-full min-w-0 rounded-md border border-(--border-1) bg-(--card) p-2 text-xs">
-                          <option value="deployment">Existing deployment execution</option><option value="personal">My own Claude or Codex account</option>
+                          <option value="deployment">{canStartRuns ? "Existing deployment execution" : "No AI run, a person does it"}</option><option value="personal">My own Claude or Codex account</option>
                         </select></label>
                         {personalExecutionMode && detailTab === "work" && <div className="mt-2"><PersonalExecutionSetup key={`${workspaceId}:${activeRoomId}:${detail.currentUserId}`}
                           workspaceId={workspaceId} actorId={detail.currentUserId} selected={personalGrant}
@@ -3141,7 +3153,7 @@ function ScopedCollaborationView({
                           short, relevant sources.
                         </p>
                         <textarea
-                          aria-label="Employee task request"
+                          aria-label={canAskEmployee ? "Employee task request" : "Task instructions"}
                           value={task}
                           onChange={(event) => {
                             setTask(event.target.value);
@@ -3152,7 +3164,7 @@ function ScopedCollaborationView({
                           placeholder="Describe the work to request"
                           className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
                         />
-                        <select
+                        {canAskEmployee && <select
                           aria-label="Employee work destination"
                           value={workDestination}
                           disabled={personalExecutionMode}
@@ -3167,8 +3179,8 @@ function ScopedCollaborationView({
                           <option value="artifact-workspace">
                             Artifact workspace (no repository)
                           </option>
-                        </select>
-                        {personalExecutionMode ? <p className="wrap-break-word text-xs text-(--muted-foreground-2)">{personalGrant
+                        </select>}
+                        {!canAskEmployee ? null : personalExecutionMode ? <p className="wrap-break-word text-xs text-(--muted-foreground-2)">{personalGrant
                           ? `Pinned personal task: ${personalGrant.snapshot.repoUrl} · ${personalGrant.snapshot.codingModel}. The server resolves the selected account and machine from grant v${personalGrant.version}.`
                           : "Select a current personal grant above. Public repository tasks only; cloud and deployment-machine execution stay unavailable in this mode."}</p> : workDestination === "artifact-workspace" ? (
                           <>
@@ -3203,7 +3215,7 @@ function ScopedCollaborationView({
                             />
                           </>
                         )}
-                        {!personalExecutionMode && (
+                        {canStartRuns && !personalExecutionMode && (
                           <select
                             aria-label="Employee execution target"
                             value={executionTarget}
@@ -3225,11 +3237,11 @@ function ScopedCollaborationView({
                             ))}
                           </select>
                         )}
-                        <p className="text-[12px] text-(--muted-foreground-2)">
+                        {canAskEmployee && <p className="text-[12px] text-(--muted-foreground-2)">
                           Employee app-tool grants cover only supported Shiba Worker actions. Coding
                           harness shell and CLI access are separate and are not restricted by those
                           app-tool grants.
-                        </p>
+                        </p>}
                         <select
                           aria-label="Parent handoff"
                           value={parentHandoffId}
@@ -3260,7 +3272,7 @@ function ScopedCollaborationView({
                           }}
                           className="min-h-11 rounded-md border border-(--input-border) bg-(--input) px-2 py-2 text-base sm:text-[13px]"
                         >
-                          <option value="">Select recipient</option>
+                          <option value="">{canAskEmployee || recipients.length > 0 ? "Select recipient" : "No other person is in this chat"}</option>
                           {recipients.map((member) => (
                             <option key={member.actorId} value={member.actorId}>
                               {memberLabel(member, member.userId)} ·{" "}
@@ -3273,7 +3285,7 @@ function ScopedCollaborationView({
                           disabled={busy || parentUnavailable || !taskId.trim() || !recipientActorId || !task.trim() || (personalExecutionMode && !personalGrant)}
                           className="min-h-11 rounded-md border border-(--border-1) px-2 py-2 text-xs disabled:opacity-50"
                         >
-                          Request / create handoff
+                          {canAskEmployee ? "Request / create handoff" : "Assign task"}
                         </button>
                       </form>
                       <ul className="mt-3 flex flex-col gap-2">
@@ -3405,7 +3417,7 @@ function ScopedCollaborationView({
                         ))}
                       {detail.handoffs.length === 0 && (
                         <p className="text-xs text-(--muted-foreground-2)">
-                          Request employee work to create an approval and share its results here.
+                          {canStartRuns ? "Request employee work to create an approval and share its results here." : "Results of approved employee work in this chat show here."}
                         </p>
                       )}
                     </TabsPanel>

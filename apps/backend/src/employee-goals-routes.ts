@@ -52,6 +52,7 @@ import {
 import { computeEmployeeGoalReadiness } from "./role-journey-contracts.js";
 import { assessRepositoryRunEvidence } from "./role-verifiers.js";
 import { isTeamScopedRecord, queueCollaborationRun } from "./runs-routes.js";
+import { refuseRestrictedEmployeeRun } from "./team-member-auth.js";
 import {
   deriveGoalDeliverableVersions,
   GOAL_DELIVERABLE_LINEAGE_DEPTH,
@@ -705,6 +706,8 @@ export async function handleEmployeeGoals(request: Request, env: Env): Promise<R
     if (action === "execute" && request.method === "POST") {
       const parsed = employeeGoalExecutionRequestSchema.safeParse(await readBody(request));
       if (!parsed.success) return json({ error: "Invalid execution request.", code: "invalid_input" }, 400);
+      const refused = await refuseRestrictedEmployeeRun(request, env);
+      if (refused) return refused;
       const readiness = await computeEmployeeGoalReadiness(env, { orgId: auth.orgId, goal: existing.goal, plan: existing.currentPlan.plan });
       if (readiness.state !== "ready") {
         return json({ error: "This goal is not ready to execute. Resolve the readiness findings first.", code: "goal_not_ready", readiness }, 409);

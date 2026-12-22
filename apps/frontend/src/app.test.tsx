@@ -3213,6 +3213,8 @@ describe("app Work and Threads routing", () => {
     expect(window.location.pathname).toBe("/threads/");
     expect(window.location.search).toBe("?tab=collaboration");
     expect(screen.queryByRole("textbox", { name: "Task draft" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Assign a task" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Request employee work" })).toBeNull();
   });
 
   it("unmounts cached private mail and never revives a private socket in a team workspace", async () => {

@@ -69,6 +69,7 @@ import type { Env } from "./env.js";
 import { resolveTeamCollaborationScope } from "./team-collaboration-scope.js";
 import { resolveRequestIdentity } from "./request-auth.js";
 import { queueCollaborationRun } from "./runs-routes.js";
+import { refuseRestrictedEmployeeRun } from "./team-member-auth.js";
 import { hasEmployeeRunToolGrants, isSupportedEmployeeToolScope, resolveEmployeeRunToolContext } from "./employee-run-tools.js";
 import { signInternalRequest } from "./edge-identity.js";
 import { readOrchestratorApproval } from "./agents/orchestrator-operations.js";
@@ -1644,6 +1645,8 @@ export async function handleCollaboration(
           (input.parentHandoffId === null ? prior.remainingBudget === input.remainingBudget : prior.remainingBudget <= input.remainingBudget);
       const handoffConflict = () => json({ error: "Handoff could not be created; the membership or remaining handoff budget may have changed." }, 409);
       const prepareEmployeeWork = async () => {
+        const refused = body.personalExecution === undefined ? await refuseRestrictedEmployeeRun(request, env) : null;
+        if (refused) return refused;
         const task = typeof body.task === "string" ? body.task.trim() : "";
         if (!task || task.length > 4_000) {
           return invalidBody(

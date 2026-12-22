@@ -14,7 +14,7 @@ import { DASHBOARD_ORG_ID, resolveOrgForApiRequest, type ResolvedOrgAuth } from 
 import { resolveTeamHandoffRunScope } from "./collaboration-run-scope.js";
 import { collaborationExecutorIdentity } from "./collaboration-executor.js";
 import { COLLAB_TENANT_ID, COLLAB_WORKSPACE_ID } from "./collaboration-store.js";
-import { isRestrictedTeamMember } from "./team-member-auth.js";
+import { isRestrictedTeamMember, refuseRestrictedEmployeeRun } from "./team-member-auth.js";
 import { deliverableStorageKey } from "./run-deliverables.js";
 import { deliverableResponse, deliverableViewOptions } from "./deliverable-response.js";
 import { buildRunProof } from "./run-proof.js";
@@ -193,10 +193,8 @@ export async function queueCollaborationRun(
   env: Env,
   input: { task: string; repoUrl?: string; executionTarget?: ExecutionTarget; expectedDeliverables?: string[]; customAgentId: string; profileVersion: number; commandId: string; executorAgentName?: string; collaborationHandoffId?: string; runtime?: "sandbox" | "local"; targetMachineId?: string; personalExecution?: PersonalExecutionSnapshot },
 ): Promise<Response | null> {
-  if (env.BETTER_AUTH_SECRET && await isRestrictedTeamMember(request, env) && !input.personalExecution) {
-    return Response.json({ error: "Employee execution requires a deployment operator. Explicit personal-provider execution grants for invited team members are not available yet." },
-      { status: 403, headers: { "Cache-Control": "no-store" } });
-  }
+  const refused = input.personalExecution ? null : await refuseRestrictedEmployeeRun(request, env);
+  if (refused) return refused;
   const headers = new Headers(request.headers);
   headers.delete("content-length");
   const forwarded = new Request(new URL("/api/runs", request.url), {

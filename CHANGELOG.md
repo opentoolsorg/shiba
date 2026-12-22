@@ -153,6 +153,7 @@ How to use this file:
   device refresh tokens in addition to existing API-key and bearer redaction.
 
 ### Fixed
+- A person who joined by invitation sees what they can do before they type. A room shows **Assign a task** for people, and rooms and employee goals say who can request a run. Before, the form accepted the request, refused it, and left an open handoff in the room. The rule is the same: an invited account cannot start a run.
 - The website's articles and docs match the app again. They say who can run tasks today, which answers need no approval, and what differs in a team workspace. **Jobs** has its own docs page. Three articles and five docs pages moved into others, and their old addresses redirect.
 - **Home** and employee cards no longer show the name of a Slack channel that turned private. Shiba checks a name with Slack again after five minutes. Threads in private channels count only for people who manage the employee.
 - A name in code, or in a package such as `@shiba/shared`, is not a mention.
