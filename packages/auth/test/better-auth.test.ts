@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { makeSignature } from "better-auth/crypto";
 import { describe, expect, it, vi } from "vitest";
 import { betterAuthFor, ensureBetterAuthSchema, handleBetterAuth, resolveBetterAuthSessionAccount, resolveBetterAuthUserId, type BetterAuthLaneEnv } from "../src/better-auth.js";
 import { applyAuthMigrations } from "./fixtures/auth-migrations.js";
@@ -307,6 +308,31 @@ describe("request session resolution", () => {
     const accepted = await f.auth.api.getSession({ headers: f.request.headers });
     f.getSession.mockResolvedValueOnce({ ...accepted, session: { ...accepted?.session, id: "another-session" } } as never);
     expect(await resolveBetterAuthUserId(f.request, f.env)).toBeNull();
+  });
+
+  it("reports the new expiry when Better Auth extends the session during the check", async () => {
+    const f = await signedIn();
+    f.sqlite.prepare('UPDATE "session" SET expiresAt=?').run(new Date(Date.now() + 86_400_000).toISOString());
+    // Hold the extension until the parallel read has started, as with a real D1 delay.
+    const prepare = vi.spyOn(f.db, "prepare");
+    f.getSession.mockImplementationOnce(async input => {
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+      return f.auth.api.getSession(input);
+    });
+    const account = await resolveBetterAuthSessionAccount(withoutCookieCache(f.request), f.env);
+    const stored = Date.parse(String(f.sqlite.prepare('SELECT expiresAt FROM "session"').get()?.expiresAt));
+    expect(stored).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    expect(account?.sessionExpiresAt).toBe(stored);
+  });
+
+  it.each([
+    ["the same name", (cookie: string) => cookie],
+    ["the secure prefix", (cookie: string) => `__Secure-${cookie}`],
+  ])("keeps the session Better Auth accepts when a second cookie with %s holds another token", async (_name, rename) => {
+    const f = await signedIn();
+    const other = `better-auth.session_token=${encodeURIComponent(`ended.${await makeSignature("ended", "s".repeat(32))}`)}`;
+    const request = withoutCookieCache(f.request, cookie => `${cookie}; ${rename(other)}`);
+    expect(await resolveBetterAuthUserId(request, f.env)).toBe("local@example.test");
   });
 
   it("falls back to the session id when the token cannot be read from a cookie", async () => {

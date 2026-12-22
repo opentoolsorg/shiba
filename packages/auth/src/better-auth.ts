@@ -685,7 +685,10 @@ async function readSessionAccount(
       readSignedSessionToken(request, env.BETTER_AUTH_SECRET!).then(token => token ? readCurrentSession(db, "token", token) : undefined),
     ]);
     if (!session?.user?.id || !session.session.id) return null;
-    const row = current === undefined ? await readCurrentSession(db, "id", session.session.id) : current;
+    // Read again when the first read followed another cookie, or came before
+    // Better Auth extended the session: callers compare the stored expiry.
+    const usable = current?.sessionId === session.session.id && new Date(current.expiresAt) >= new Date(session.session.expiresAt);
+    const row = usable ? current : await readCurrentSession(db, "id", session.session.id);
     if (!row || row.sessionId !== session.session.id || row.policy.accountId !== session.user.id) return null;
     const { policy } = row;
     if (row.email.trim().toLowerCase() !== policy.email ||
