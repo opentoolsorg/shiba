@@ -61,7 +61,7 @@ const mockThreads: WebThread[] = [
 
 describe("AgentsPanel", () => {
   it("pins the chief tile first without static role group headings", () => {
-    render(<AgentsPanel scope="personal" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} agents={mockAgents} threads={mockThreads} />);
+    render(<AgentsPanel active="" agents={mockAgents} threads={mockThreads} />);
     const list = screen.getByRole("list", { name: "Employees" });
     expect(list.querySelector("h3")).toBeNull();
     expect(screen.getByRole("button", { name: /Shiba threads/ })).toBeTruthy();
@@ -76,10 +76,7 @@ describe("AgentsPanel", () => {
     const onSearchAll = vi.fn();
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={onScopeChange}
         active="agent-1"
-        onSelect={vi.fn()}
         onNewAgent={onNewAgent}
         onNewChat={onNewChat}
         onSearchAll={onSearchAll}
@@ -107,10 +104,7 @@ describe("AgentsPanel", () => {
   it("renders real custom agents without static owner or workspace subtitles", () => {
     const { rerender } = render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="agent-1"
-        onSelect={vi.fn()}
         ownerName="Alice"
         agents={mockAgents}
         threads={mockThreads}
@@ -124,10 +118,7 @@ describe("AgentsPanel", () => {
 
     rerender(
       <AgentsPanel
-        scope="workspace"
-        onScopeChange={vi.fn()}
         active="agent-1"
-        onSelect={vi.fn()}
         workspaceName="Acme Corp"
         agents={mockAgents}
         threads={mockThreads}
@@ -139,15 +130,11 @@ describe("AgentsPanel", () => {
 
   it("expands an agent with > and triggers onNewThread with the plus action", () => {
     const onSelectAgent = vi.fn();
-    const onSelect = vi.fn();
     const onNewThread = vi.fn();
 
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={onSelect}
         onSelectAgent={onSelectAgent}
         onNewThread={onNewThread}
         agents={mockAgents}
@@ -158,7 +145,6 @@ describe("AgentsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: false }));
     expect(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true })).toBeTruthy();
     expect(onSelectAgent).not.toHaveBeenCalled();
-    expect(onSelect).not.toHaveBeenCalled();
 
     const plusBtn = screen.getByRole("button", { name: "New thread with Research Partner" });
     fireEvent.click(plusBtn);
@@ -169,10 +155,7 @@ describe("AgentsPanel", () => {
     const onSelectAgent = vi.fn();
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         onSelectAgent={onSelectAgent}
         onNewThread={vi.fn()}
         agents={mockAgents}
@@ -190,10 +173,7 @@ describe("AgentsPanel", () => {
   it("falls back to expanding the row when no open handler is supplied", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
       />,
@@ -205,10 +185,7 @@ describe("AgentsPanel", () => {
   it("shows thread matches when searching by employee role or thread title", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
       />,
@@ -226,7 +203,7 @@ describe("AgentsPanel", () => {
   });
 
   it("reveals a matching thread without overwriting the employee's collapsed state", () => {
-    render(<AgentsPanel scope="personal" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} agents={mockAgents} threads={mockThreads} />);
+    render(<AgentsPanel active="" agents={mockAgents} threads={mockThreads} />);
     const employee = screen.getByRole("button", { name: "Show Research Partner threads", expanded: false });
     fireEvent.click(employee);
     fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true }));
@@ -255,10 +232,7 @@ describe("AgentsPanel", () => {
     }));
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="run-0"
-        onSelect={vi.fn()}
         onSelectRun={onSelectRun}
         onLoadMoreRuns={onLoadMoreRuns}
         runs={runs}
@@ -281,14 +255,10 @@ describe("AgentsPanel", () => {
 
   it("expands agent threads and selects a thread", () => {
     const onSelectThread = vi.fn();
-    const onSelect = vi.fn();
 
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={onSelect}
         onSelectThread={onSelectThread}
         onOpenAgent={vi.fn()}
         agents={mockAgents}
@@ -312,7 +282,6 @@ describe("AgentsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Competitor analysis/ }));
     expect(onSelectThread).toHaveBeenCalledWith("thread-1");
-    expect(onSelect).toHaveBeenCalledWith("thread-1");
 
     fireEvent.click(screen.getByRole("button", { name: "Show Research Partner threads", expanded: true }));
     expect(screen.queryByText("Competitor analysis")).toBeNull();
@@ -321,10 +290,7 @@ describe("AgentsPanel", () => {
   it("shows a loading state instead of an empty Shiba thread while sessions load", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="default"
-        onSelect={vi.fn()}
         threadsLoading
       />,
     );
@@ -335,10 +301,7 @@ describe("AgentsPanel", () => {
   it("searches employee names and thread titles without hiding matching conversations", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
       />,
@@ -360,10 +323,7 @@ describe("AgentsPanel", () => {
     const onNewThread = vi.fn();
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         onSelectThread={onSelectThread}
         onNewThread={onNewThread}
         agents={mockAgents}
@@ -390,10 +350,7 @@ describe("AgentsPanel", () => {
   it("shows only nonzero in-progress counts and live thread status", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="thread-3"
-        onSelect={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
         threadStates={{ "thread-3": "working" }}
@@ -414,10 +371,7 @@ describe("AgentsPanel", () => {
   it("shows the most urgent status as the row subtitle, amber for needs-you", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="default"
-        onSelect={vi.fn()}
         agents={mockAgents}
         threads={mockThreads}
         threadStates={{ "thread-1": "waiting", "thread-3": "working", "thread-2": "working" }}
@@ -434,10 +388,7 @@ describe("AgentsPanel", () => {
     const onNewThread = vi.fn();
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="default"
-        onSelect={vi.fn()}
         onNewThread={onNewThread}
         agents={mockAgents}
         threads={mockThreads}
@@ -458,10 +409,7 @@ describe("AgentsPanel", () => {
     localStorage.removeItem("shiba.agents.pinned");
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
       />,
     );
@@ -480,63 +428,24 @@ describe("AgentsPanel", () => {
   });
 
   it("always includes the built-in Shiba employee", () => {
-    render(<AgentsPanel scope="personal" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} />);
+    render(<AgentsPanel active="" />);
     expect(screen.getByText("Shiba")).toBeTruthy();
     expect(screen.queryByText("No agents yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "Hire your first teammate" })).toBeNull();
   });
 
-  it("shows a team only its own employees, and no link that the area already has", () => {
-    render(<AgentsPanel scope="workspace" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} showDefault={false} />);
+  it("shows a team only its own employees, and no link that the menu already has", () => {
+    render(<AgentsPanel active="" showDefault={false} />);
     expect(screen.queryByText("Shiba")).toBeNull();
     expect(screen.queryByText("Default session")).toBeNull();
     expect(screen.queryByRole("button", { name: "Jobs" })).toBeNull();
     expect(screen.getByText("No employees yet")).toBeTruthy();
   });
 
-  it("renders panel navigation items for Tool policy, Swarm, and Tasks", () => {
-    const onSelect = vi.fn();
-    render(
-      <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
-        active="employee-tools"
-        onSelect={onSelect}
-        agents={mockAgents}
-      />,
-    );
-
-    const toolsBtn = screen.getByRole("button", { name: /Tool policy/ });
-    const swarmBtn = screen.getByRole("button", { name: /Swarm/ });
-    const tasksBtn = screen.getByRole("button", { name: /Tasks/ });
-
-    expect(toolsBtn.getAttribute("aria-current")).toBe("page");
-    expect(swarmBtn.getAttribute("aria-current")).toBeNull();
-    expect(tasksBtn.getAttribute("aria-current")).toBeNull();
-
-    fireEvent.click(swarmBtn);
-    expect(onSelect).toHaveBeenCalledWith("swarm");
-
-    fireEvent.click(tasksBtn);
-    expect(onSelect).toHaveBeenCalledWith("tasks");
-  });
-
-  it("leaves the Tool policy, Swarm and Tasks links out for a team", () => {
-    render(
-      <AppShell activeView="custom-agents" onNavigate={vi.fn()} pendingApprovalCount={0} workspaceMenu={{ workspaces: [], selectedWorkspaceId: "workspace-1", onSelect: vi.fn(), onCreate: vi.fn() }}>
-        <AgentsPanel scope="workspace" onScopeChange={vi.fn()} active="" onSelect={vi.fn()} agents={mockAgents} showDefault={false} />
-      </AppShell>,
-    );
-    for (const name of ["Tool policy", "Swarm", "Tasks"]) expect(screen.queryByRole("button", { name })).toBeNull();
-  });
-
   it("filters agents using the search input", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
       />,
     );
@@ -556,10 +465,7 @@ describe("AgentsPanel", () => {
     const onSelectThread = vi.fn();
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={onSelectThread}
         onSelectThread={onSelectThread}
         agents={mockAgents}
         threads={[{ id: "orphan", name: "Archived employee thread", agentName: "web:user:orphan", updatedAt: 500, metadata: { customAgentId: "archived-agent" } }]}
@@ -577,10 +483,7 @@ describe("AgentsPanel", () => {
   it("orders the chief first without exposing role group chrome", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
       />,
     );
@@ -595,10 +498,7 @@ describe("AgentsPanel", () => {
   it("reports no matches when the search excludes every agent", () => {
     render(
       <AgentsPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active=""
-        onSelect={vi.fn()}
         agents={mockAgents}
       />,
     );

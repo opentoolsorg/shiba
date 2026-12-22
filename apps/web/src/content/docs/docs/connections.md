@@ -10,7 +10,7 @@ Use this page to let an AI employee work in the apps your team already uses. Sta
 | Choice | What it decides | Where to set it |
 | --- | --- | --- |
 | Model connection | Which AI service does the work. | **Providers** in **Settings** |
-| App connection | Which account Shiba may sign in to, such as a project tracker. | Personal: **Extensions → Connectors**. Team: **Extensions**, under **Workspace-shared app accounts**. |
+| App connection | Which account Shiba may sign in to, such as a project tracker. | Personal: **Apps → Connectors**. Team: **Apps**, under **Workspace-shared app accounts**. |
 | Employee permissions | Which tools and resources one employee may use. | Personal: **Employees → Tool policy**. Team: the **Review … permissions** button on the shared account. |
 
 A connected account gives no employee access. A person gives access to each employee. A team workspace does not get your personal account. It needs its own account, which an owner or admin connects.
@@ -19,7 +19,7 @@ A connected account gives no employee access. A person gives access to each empl
 
 ## Connect an app in your personal workspace
 
-1. Open **Extensions → Connectors** and find the app.
+1. Open **Apps → Connectors** and find the app.
 2. Read its setup status. A listed app is an option, not a connected account.
 3. Sign in with the account you want the employee to use.
 4. Open **Employees → Tool policy**. Grant the employee the tools and resources it needs.
@@ -33,7 +33,7 @@ If an account expires, choose **Reconnect** next to it. To replace an account th
 
 You must be an owner or admin of the workspace.
 
-1. Select the team workspace and open **Extensions**.
+1. Select the team workspace and open **Apps**.
 2. Under **Workspace-shared app accounts**, choose **Browse workspace app catalog** and pick the app.
 3. Read the sharing text and tick the box. Then choose **Continue to app sign-in**.
 4. Sign in with an account that you may share with this workspace.
@@ -79,7 +79,7 @@ In Slack, Teams, Discord and Telegram, the task stops without this card. Your ad
 
 **MCP** is a standard way to connect AI tools. You can add a remote MCP server or start from a preset.
 
-A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Extensions → MCP** and check the server and its sign-in. Then review and enable each tool.
+A preset is only a starting configuration. It does not connect an account or approve any tool. Open **Apps → MCP** and check the server and its sign-in. Then review and enable each tool.
 
 To connect the other way, from an MCP client to Shiba, see [MCP clients](/docs/mcp/).
 

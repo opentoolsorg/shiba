@@ -1,4 +1,4 @@
-import { CheckSquare, ChevronRight, Command, MessageSquare, Network, Pin, Plus, Search, Sliders, Users, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Command, MessageSquare, Pin, Plus, Search, X } from "lucide-react";
 import { type JSX, useId, useState } from "react";
 import { readPinned, writePinned } from "../agent-pins";
 import type { WebThread } from "../agent-threads";
@@ -10,21 +10,11 @@ import { AgentThreadList, agentRunState, type ThreadRunState } from "./AgentThre
 import type { CustomAgentWire } from "./CustomAgentsView";
 import { statusLabel } from "../ui-helpers";
 import type { SessionItem } from "./SessionsSidebar";
-import { isViewListedForScope } from "../app-navigation";
-import { useTeamWorkspaceSelected } from "../layouts/AppShell";
-import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem, type Scope } from "./ui/ContextPanel";
+import { ContextPanel, PanelGroup, PanelIconButton, PanelNavItem } from "./ui/ContextPanel";
 
 const DEFAULT_AGENT_ID = "shiba";
-const FOOTER_ITEMS = [
-  ["employee-tools", "Tool policy", Sliders],
-  ["swarm", "Swarm", Network],
-  ["tasks", "Tasks", CheckSquare],
-] as const;
 export interface AgentsPanelProps {
-  scope: Scope;
-  onScopeChange: (scope: Scope) => void;
   active: string;
-  onSelect: (id: string) => void;
   agents?: CustomAgentWire[];
   threads?: WebThread[];
   threadsLoading?: boolean;
@@ -43,9 +33,6 @@ export interface AgentsPanelProps {
   /** Opens this bot's page with its own panel, instead of leaving for the roster. */
   onOpenAgent?: (id?: string) => void;
   onNewAgent?: () => void;
-  /** Opens the roster page of every employee. Absent where the area links above already have Employees and Jobs. */
-  onOpenRoster?: () => void;
-  rosterActive?: boolean;
   /** False in a team: the built-in Shiba and its default session belong to one person. */
   showDefault?: boolean;
   ownerName?: string;
@@ -73,10 +60,7 @@ const hoverReveal =
 
 /** Secondary panel for Agents: the default chief of staff plus every custom agent, each with its threads. */
 export function AgentsPanel({
-  scope,
-  onScopeChange,
   active,
-  onSelect,
   agents = [],
   threads = [],
   threadsLoading = false,
@@ -92,8 +76,6 @@ export function AgentsPanel({
   onSelectAgent,
   onOpenAgent,
   onNewAgent,
-  onOpenRoster,
-  rosterActive = false,
   showDefault = true,
   ownerName,
   workspaceName,
@@ -102,8 +84,6 @@ export function AgentsPanel({
   className = "",
 }: AgentsPanelProps): JSX.Element {
   const listId = useId();
-  const teamSelected = useTeamWorkspaceSelected();
-  const footerItems = FOOTER_ITEMS.filter(([id]) => isViewListedForScope(id, teamSelected));
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -183,10 +163,7 @@ export function AgentsPanel({
     ? [selectedRun, ...recentRuns.slice(0, 7)]
     : recentRuns;
 
-  const openThread = (id: string) => {
-    onSelectThread?.(id);
-    onSelect(id);
-  };
+  const openThread = (id: string) => onSelectThread?.(id);
 
   const actions = (
     <>
@@ -225,8 +202,6 @@ export function AgentsPanel({
     <ContextPanel
       title="Employees"
       actions={actions}
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
     >
       {searchOpen ? (
@@ -276,10 +251,6 @@ export function AgentsPanel({
             {query ? "No matching employees" : "No employees yet"}
           </p>
         ) : null}
-        {onOpenRoster ? <>
-          <PanelNavItem icon={CheckSquare} label="Jobs" active={active === "jobs"} onClick={() => onSelect("jobs")} />
-          <PanelNavItem icon={Users} label="All employees" active={rosterActive} onClick={onOpenRoster} />
-        </> : null}
         <ul className="flex flex-col gap-0.5" aria-label="Employees">
           {rows.map((row) => {
             const isDefault = row.id === DEFAULT_AGENT_ID;
@@ -448,22 +419,6 @@ export function AgentsPanel({
           </PanelGroup>
         ) : null}
       </div>
-
-      {footerItems.length > 0 ? <div className="mt-auto flex shrink-0 items-center border-t border-(--border-1) px-1 pt-1">
-        {footerItems.map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={active === id ? "page" : undefined}
-            onClick={() => onSelect(id)}
-            className={`flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[12px] transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-(--ring) ${active === id ? "bg-(--secondary) font-medium text-(--fg)" : "text-(--muted-foreground-3) hover:bg-(--secondary-hover) hover:text-(--fg)"}`}
-            aria-label={label}
-          >
-            <Icon className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span className="truncate">{id === "employee-tools" ? "Policy" : label}</span>
-          </button>
-        ))}
-      </div> : null}
     </ContextPanel>
   );
 }

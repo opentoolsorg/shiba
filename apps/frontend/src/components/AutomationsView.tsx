@@ -157,8 +157,6 @@ function TriggerFlow(): JSX.Element {
 }
 
 export interface AutomationsPanelProps {
-  scope: Scope;
-  onScopeChange: (scope: Scope) => void;
   active: string;
   onSelect: (id: string) => void;
   automations?: AutomationRecord[];
@@ -170,8 +168,6 @@ export interface AutomationsPanelProps {
  * Secondary panel for Automations.
  */
 export function AutomationsPanel({
-  scope,
-  onScopeChange,
   active,
   onSelect,
   automations = [],
@@ -181,8 +177,6 @@ export function AutomationsPanel({
   return (
     <ContextPanel
       title="Automations"
-      scope={scope}
-      onScopeChange={onScopeChange}
       className={className}
       actions={
         onNewAutomation ? (

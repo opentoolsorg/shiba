@@ -193,7 +193,7 @@ async function openSidebarThread(thread: RegExp, employee: string) {
   fireEvent.click(await screen.findByRole("button", { name: thread }));
 }
 
-/** Settings is not a rail icon; it is the account menu's Settings item. */
+/** The account menu keeps its own Settings item. */
 async function openSettingsFromAccountMenu() {
   const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
   const account = within(rail).getByRole("button", { name: /· workspace$|^Workspace profile$/ });
@@ -305,7 +305,6 @@ describe("app employee onboarding", () => {
     await act(async () => finish(Response.json({}, { status: 503 })));
     expect((await screen.findByText(/Agent created. Start a new thread from its sidebar row/)).textContent).toContain("503");
     expect(screen.queryByRole("heading", { name: "Set up your AI employees" })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
     let retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     fireEvent.click(retry);
@@ -314,7 +313,6 @@ describe("app employee onboarding", () => {
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(2));
     await act(async () => finish(Response.json({}, { status: 503 })));
     await screen.findByText(/Could not create an employee thread/);
-    fireEvent.click(await screen.findByRole("button", { name: "All employees" }));
     retry = await screen.findByRole("button", { name: "New thread with Research bot" });
     fireEvent.click(retry);
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(3));
@@ -446,12 +444,11 @@ describe("app Work and Threads routing", () => {
     expect(within(crumbs).getByText("Remote Access").getAttribute("aria-current")).toBe("page");
   });
 
-  it("highlights the rail area whose side panel is showing", async () => {
+  it("highlights the menu area whose side panel is showing", async () => {
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     window.history.replaceState(null, "", "/collaboration/");
     render(<App />);
     await screen.findByRole("complementary", { name: "Chats" });
-    // Scope to the rail: the open area directory also lists same-named destinations.
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
     expect(rail.getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBe("page");
     expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBeNull();
@@ -796,7 +793,6 @@ describe("app Work and Threads routing", () => {
     expect(screen.queryByRole("region", { name: "What should your first AI employee help with?" })).toBeNull();
     expect(fetch).not.toHaveBeenCalledWith("/api/sessions/recent-run/resume", { method: "POST" });
 
-    const insights = within(screen.getByRole("navigation", { name: "Insights navigation" }));
     // Pull requests left navigation; it is still reachable by link.
     await act(async () => {
       window.history.pushState(null, "", "/work/?tab=diff");
@@ -804,12 +800,16 @@ describe("app Work and Threads routing", () => {
     });
     const diffRun = await screen.findByRole("combobox", { name: "Select run for diff inspection" });
     fireEvent.change(diffRun, { target: { value: otherRun.runId } });
-    fireEvent.click(insights.getByRole("button", { name: "Usage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Analytics" }));
     const usageRow = await screen.findByRole("row", { name: new RegExp(otherRun.task) });
     expect(usageRow.hasAttribute("aria-current")).toBe(false);
     expect(document.activeElement).not.toBe(usageRow);
     expect(window.location.search).toBe("?tab=analytics");
 
+    // Analytics was reached through Settings, so Back passes Settings first.
+    await act(async () => { window.history.back(); });
+    await waitFor(() => expect(window.location.pathname + window.location.search).toContain("/settings/?section="));
     await act(async () => { window.history.back(); });
     await screen.findByRole("combobox", { name: "Select run for diff inspection" });
     await act(async () => { window.history.back(); });
@@ -1404,7 +1404,6 @@ describe("app Work and Threads routing", () => {
     window.history.replaceState(null, "", "/");
     render(<App />);
     await screen.findByText(/What should Shiba work on\?/);
-    // Scope to the rail: the open area directory also lists same-named destinations.
     const rail = within(screen.getByRole("navigation", { name: "Workspace areas" }));
     expect(rail.getByRole("button", { name: "Employees" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(rail.getByRole("button", { name: "Chats" }));
@@ -2028,7 +2027,13 @@ describe("app Work and Threads routing", () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Assignee" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Builder" }));
+    const rail = screen.getByRole("complementary", { name: "Primary Left Rail" });
+    // The menu lists Builder too; the choice is the one in the open picker.
+    fireEvent.click(await waitFor(() => {
+      const option = screen.getAllByRole("button", { name: "Builder" }).find((button) => !rail.contains(button));
+      if (!option) throw new Error("The assignee picker has no Builder yet.");
+      return option;
+    }));
     const title = screen.getByRole("textbox", { name: "Describe a task" });
     fireEvent.change(title, { target: { value: task.title } });
     fireEvent.keyDown(title, { key: "Enter" });
@@ -2105,8 +2110,6 @@ describe("app Work and Threads routing", () => {
 
     render(<App />);
     await screen.findByRole("heading", { name: "Room A" });
-    // The area directory starts open, so Rooms is already listed.
-    expect(screen.getByRole("button", { name: "Chats directory" }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Group chats" }));
     await waitFor(() => expect(window.location.pathname).toBe("/threads/"));
     expect(window.location.search).toBe("?tab=collaboration");
@@ -2290,7 +2293,7 @@ describe("app Work and Threads routing", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Employee" })).toHaveProperty("value", builder.id));
   }, 15_000);
 
-  it("keeps the Employees directory aligned with the rail on the personal employee landing", async () => {
+  it("lists the Employees pages in the menu on the personal employee landing", async () => {
     window.history.replaceState(null, "", "/");
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     render(<App />);
@@ -2322,7 +2325,7 @@ describe("app Work and Threads routing", () => {
     }
   });
 
-  it("offers no way to Automations in a team by shortcut or search", async () => {
+  it("offers no way to Automations in a team by menu, phone drawer, shortcut or search", async () => {
     const id = `ws_${"d".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/work/");
     const originalFetch = fetch;
@@ -2335,16 +2338,22 @@ describe("app Work and Threads routing", () => {
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     render(<App />);
-    const destinations = await screen.findByRole("navigation", { name: "Work destinations" });
-    await waitFor(() => expect(within(destinations).queryByRole("button", { name: "Approvals" })).toBeNull());
+    const areas = within(await screen.findByRole("navigation", { name: "Workspace areas" }));
+    fireEvent.click(await areas.findByRole("button", { name: "More" }));
+    await waitFor(() => expect(areas.queryByRole("button", { name: "Automations" })).toBeNull());
     fireEvent.keyDown(window, { key: "6", code: "Digit6", altKey: true });
     expect(window.location.pathname + window.location.search).not.toContain("automations");
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Workspace navigation" }));
+    expect(drawer.getByRole("button", { name: "Home" })).toBeTruthy();
+    expect(drawer.queryByRole("button", { name: "Automations" })).toBeNull();
+    fireEvent.click(drawer.getByRole("button", { name: "Close sidebar" }));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("Go to Files")).toBeTruthy();
     expect(screen.queryByText("Go to Automations")).toBeNull();
   });
 
-  it("keeps personal sessions out of the Chats panel in workspace scope", async () => {
+  it("shows no personal sessions beside a team's chats", async () => {
     const id = `ws_${"e".repeat(24)}`, actor = "owner@example.com";
     window.history.replaceState(null, "", "/threads/");
     const originalFetch = fetch;
@@ -2359,10 +2368,10 @@ describe("app Work and Threads routing", () => {
     localStorage.setItem(`shiba:team-workspace:${encodeURIComponent(actor)}`, id);
     localStorage.setItem(ONBOARDING_DISMISSED_KEY, "true");
     render(<App />);
-    const chats = await screen.findByRole("complementary", { name: "Chats" });
-    fireEvent.click(screen.getByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /(· workspace|^Workspace profile)$/ }));
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Design team" }).getAttribute("aria-checked")).toBe("true"));
-    expect(within(chats).queryByRole("button", { name: "Workspace" })).toBeNull();
+    // A team's chats are listed in the page itself, so there is no second list beside it.
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chats" })).toBeNull());
     expect(screen.queryByText("Recents")).toBeNull();
     expect(screen.queryByText("Personal secret plan")).toBeNull();
     expect(screen.queryByText("Private budget notes")).toBeNull();
@@ -2833,8 +2842,8 @@ describe("app Work and Threads routing", () => {
       window.history.replaceState(null, "", "/chief-of-staff/");
       stub();
       render(<App />);
-      await screen.findByRole("region", { name: "Chief of staff" });
-      fireEvent.click(await screen.findByRole("button", { name: /Finance Auditor/ }));
+      const page = await screen.findByRole("region", { name: "Chief of staff" });
+      fireEvent.click(await within(page).findByRole("button", { name: /Finance Auditor/ }));
       await screen.findByRole("button", { name: "Back to employees" });
     });
   });
@@ -2935,8 +2944,8 @@ describe("app Work and Threads routing", () => {
       fireEvent.click(screen.getByRole("button", { name: "Open Company brain" }));
     }
     if (entry === "menu") {
-      const directory = await screen.findByRole("navigation", { name: "Settings destinations" });
-      fireEvent.click(await within(directory).findByRole("button", { name: "Memory" }));
+      fireEvent.click(await screen.findByRole("button", { name: "More" }));
+      fireEvent.click(await within(screen.getByRole("navigation", { name: "Workspace areas" })).findByRole("button", { name: "Company brain" }));
     }
     expect(await screen.findByRole("form", { name: "Add a fact" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Open this feature in your personal workspace" })).toBeNull();
@@ -3086,7 +3095,8 @@ describe("app Work and Threads routing", () => {
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: "Design team" });
     expect(localStorage.getItem(`shiba:team-workspace:${encodeURIComponent(actor)}`)).toBe(id);
-    expect(window.location.pathname).toBe("/home/");
+    // The address follows in an effect after the heading is on screen.
+    await waitFor(() => expect(window.location.pathname).toBe("/home/"));
   });
 
   it("keeps a team on Employees when the link names that view", async () => {

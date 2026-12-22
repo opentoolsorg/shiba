@@ -81,3 +81,16 @@ export function employeeStatus(
   const stamps = [...threads.map((thread) => thread.updatedAt), ...tasks.map((task) => task.updatedAt)];
   return { kind: "quiet", lastActiveAt: stamps.length ? Math.max(...stamps) : null };
 }
+
+/** Title of the newest thing an employee did, from the same sources as its status. Null when there is none. */
+export function latestEmployeeWork(
+  employeeId: string,
+  threads: readonly WebThread[],
+  tasks: readonly TeamWorkItem[],
+): string | null {
+  const work = [
+    ...agentThreads([...threads], employeeId).map((thread) => ({ title: thread.name, updatedAt: thread.updatedAt })),
+    ...tasks.filter((task) => taskBelongsToEmployee(task, employeeId)),
+  ];
+  return work.reduce<(typeof work)[number] | null>((newest, item) => (newest && newest.updatedAt >= item.updatedAt ? newest : item), null)?.title ?? null;
+}

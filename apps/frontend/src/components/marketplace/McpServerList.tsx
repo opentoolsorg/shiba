@@ -7,7 +7,7 @@ const link = "text-(--text-link) underline underline-offset-2 focus-visible:outl
 /** Read-only view of the curated MCP presets (the data behind /api/v1/extensions/mcp/directory). */
 export function McpServerList({ personalScope = true }: { personalScope?: boolean } = {}): JSX.Element {
   return <section aria-label="MCP servers" className="mt-5">
-    <p className="text-sm text-(--muted-foreground-2)">{CURATED_MCP_VENDORS.length} vendor-documented remote MCP presets. A listing is not a live compatibility check, and nothing here connects a server. Connections are set up separately in Extensions.</p>
+    <p className="text-sm text-(--muted-foreground-2)">{CURATED_MCP_VENDORS.length} vendor-documented remote MCP presets. A listing is not a live compatibility check, and nothing here connects a server. Connections are set up separately in Apps.</p>
     <ul className="mt-3 divide-y divide-(--border-1) rounded-2xl border border-(--border-1)">
       {CURATED_MCP_VENDORS.map((vendor) => <li key={vendor.catalogId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
         <div className="min-w-0"><h3 className="text-sm font-semibold">{vendor.name}</h3><p className="text-xs text-(--muted-foreground-2)">Connection methods: {vendor.connectionMethods.map((method) => METHOD_LABEL[method]).join(", ")}</p></div>

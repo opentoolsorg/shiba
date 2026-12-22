@@ -5,7 +5,7 @@ description: Pair your own computer with Shiba, run approved tasks on it, read i
 
 Use **Remote Access** to pair a computer that you want Shiba to work on. You can then send an approved task to that computer instead of the cloud.
 
-Open the account menu at the bottom of the icon rail and select **Remote access**. You can also find it in the Settings directory, or go to `/settings/?tab=remote`.
+Open the account menu at the bottom of the menu and select **Remote access**. You can also find it under **Settings** in the menu, or go to `/settings/?tab=remote`.
 
 Only deployment operators can see and manage paired computers. A paired computer belongs to the whole installation, not to one workspace. A workspace owner or admin who is not a deployment operator sees this note: "Paired computers are managed by deployment operators and are not listed for your account."
 

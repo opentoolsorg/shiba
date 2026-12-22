@@ -21,8 +21,6 @@ describe("MailboxPanel", () => {
 
     render(
       <MailboxPanel
-        scope="personal"
-        onScopeChange={onScopeChange}
         active="inbox"
         onSelect={onSelect}
         counts={{ inbox: 12, unread: 3, sent: 5, drafts: 2, queued: 1 }}
@@ -49,8 +47,6 @@ describe("MailboxPanel", () => {
 
     render(
       <MailboxPanel
-        scope="personal"
-        onScopeChange={onScopeChange}
         active="inbox"
         onSelect={onSelect}
       />,
@@ -70,8 +66,6 @@ describe("MailboxPanel", () => {
 
     render(
       <MailboxPanel
-        scope="workspace"
-        onScopeChange={vi.fn()}
         active="inbox"
         onSelect={vi.fn()}
         onCompose={onCompose}
@@ -97,8 +91,6 @@ describe("MailboxPanel", () => {
 
     render(
       <MailboxPanel
-        scope="personal"
-        onScopeChange={vi.fn()}
         active="inbox"
         onSelect={vi.fn()}
       />,

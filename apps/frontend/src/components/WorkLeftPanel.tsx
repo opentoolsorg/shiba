@@ -1,9 +1,7 @@
-import { AppAreaNavigation } from "../layouts/AppShell";
 import { type JSX, useState } from "react";
 import { ChevronRight, Clock, Inbox, LayoutGrid, List, Network, Search } from "lucide-react";
 import { WorkStatusIcon, workListGroup } from "./WorkListView";
 import type { WorkHeaderViewMode } from "./WorkHeader";
-import { WorkspaceHeaderSwitcher } from "./WorkspaceSwitcher";
 
 export type WorkScope = "personal" | "workspace";
 
@@ -17,9 +15,6 @@ export interface WorkLeftPanelTask {
 }
 
 export interface WorkLeftPanelProps {
-  scope: WorkScope;
-  workspaceName?: string;
-  onScopeChange: (scope: WorkScope) => void;
   view: WorkHeaderViewMode;
   onViewChange: (view: WorkHeaderViewMode) => void;
   needsYou: readonly WorkLeftPanelTask[];
@@ -50,8 +45,6 @@ const SECTIONS = [
 const focusRing = "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--ring)";
 
 export function WorkLeftPanel({
-  scope,
-  workspaceName,
   view,
   onViewChange,
   needsYou,
@@ -74,8 +67,6 @@ export function WorkLeftPanel({
 
   return (
     <aside aria-label="Work" className={`shiba-context-panel text-(--fg) ${className}`.trim()}>
-      <WorkspaceHeaderSwitcher scope={scope} workspaceName={workspaceName} className="pb-1" />
-      <AppAreaNavigation />
       <div className="flex shrink-0 items-center justify-between px-1">
         <h2 className="text-[14px] font-semibold">Work</h2>
         {onSearch ? (

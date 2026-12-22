@@ -187,7 +187,7 @@ In the Slack app, add the exact callback address. Also subscribe to `app_uninsta
 ### Install as the owner
 
 1. Sign in to Shiba as a workspace owner with a verified email, and select the team workspace.
-2. Open **Extensions**, then choose **Manage Slack installations**.
+2. Open **Apps**, then choose **Manage Slack installations**.
 3. Select the permissions, confirm that you reviewed them, and choose **Prepare Slack authorization**.
 4. Choose **Open Slack authorization** within ten minutes and allow the app in Slack.
 5. Back in Shiba, review the new installation and choose **Activate reviewed installation**.
@@ -209,7 +209,7 @@ A link tells Shiba which Shiba account belongs to a Slack user. It works only wi
 **Then each person links their own user:**
 
 1. Sign in to Shiba with a verified email and select the team workspace.
-2. Open **Extensions** and choose **Review my Slack task drafts**.
+2. Open **Apps** and choose **Review my Slack task drafts**.
 3. Enter the installation ID in **Managed installation ID**. The workspace owner finds it under **Manage Slack installations**.
 4. Choose **Begin identity link**. Shiba shows a command with a secret. It works once, for ten minutes.
 5. In Slack, send that command, such as `/shiba-link <secret>`. Never post the secret as a normal message.
